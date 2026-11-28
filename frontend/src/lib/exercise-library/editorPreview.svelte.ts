@@ -4,6 +4,7 @@ import { compileExercisePreview, type ExercisePreviewInput } from '#lib/latex/ex
 import type { CompileResult } from '#lib/latex/compiler';
 import { pdfBytesToUrl } from '#lib/latex/pdfPreview';
 import { translate } from '#lib/i18n';
+import { createLoadGuard } from '#lib/utils/loadGuard';
 import { PreviewSync } from '#lib/latex/previewSync.svelte';
 import { DrawnPages } from '#lib/latex/drawnPages.svelte';
 import { fromStore } from 'svelte/store';
@@ -164,9 +165,17 @@ export class EditorPreview {
     ed.setSelection(at, at, flash);
   }
 
-  /** `done`: the drag ended, so the selection flashes once. */
+  /** Drag updates resolve asynchronously (a pdf.js lookup for words without an engine origin): only the newest may write, or a late one overwrites the final selection. */
+  private readonly dragGuard = createLoadGuard();
+  /** The anchor of the drag in progress, resolved once (`PageEditLayer` passes the same `from` for a whole drag). */
+  private dragAnchor: { from: PageClick; at: Promise<ClickTarget | null> } | null = null;
+
+  /** `done`: the drag ended, so the selection flashes once. A head that resolves to no source keeps the last selection. */
   private async pageDrag(paneId: string, from: PageClick, to: PageClick, done: boolean, editor: () => CursorTarget | undefined, body: () => string): Promise<void> {
-    const [a, b] = await Promise.all([this.sync.click(paneId, from, () => body(), false), this.sync.click(paneId, to, () => body(), false)]);
+    const stale = this.dragGuard.begin();
+    if (this.dragAnchor?.from !== from) this.dragAnchor = { from, at: this.sync.click(paneId, from, () => body(), false) };
+    const [a, b] = await Promise.all([this.dragAnchor.at, this.sync.click(paneId, to, () => body(), false)]);
+    if (stale()) return;
     const src = (t: ClickTarget | null) => (t?.kind === 'source' ? { line: t.line, column: t.column } : null);
     const anchor = src(a);
     const head = src(b);

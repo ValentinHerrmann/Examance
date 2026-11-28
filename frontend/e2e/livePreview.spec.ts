@@ -70,8 +70,10 @@ test.describe('live preview', () => {
     const before = swaps;
     await editor.locator('.cm-content').first().click();
     await page.keyboard.press('ControlOrMeta+End');
-    // Typed one key at a time: each keystroke starts a live compile, so several PDFs replace each other while the watch runs.
-    for (const key of ' Und der Hund.') await page.keyboard.type(key, { delay: 120 });
+    // Two edits, each waited for, so two new PDFs replace the shown one while the watch runs (fast typing alone may coalesce into one compile on a slow runner).
+    await page.keyboard.type(' Und der Hund.', { delay: 60 });
+    await expect.poll(() => swaps, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + 1);
+    await page.keyboard.type(' Und die Maus.', { delay: 60 });
     await expect.poll(() => swaps, { timeout: 60_000 }).toBeGreaterThanOrEqual(before + 2);
     const watch = await stopWatch(page);
     expect(watch.frames).toBeGreaterThan(10);

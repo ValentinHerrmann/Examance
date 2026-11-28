@@ -5,15 +5,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { extractSourceMap } from '#lib/latex/sourceMap';
-import { unpackEngine } from './localEngine.mts';
+import { unpackEngine, viteNode } from './localEngine.mts';
 import { SAMPLES } from './samples';
 
 const IDS = ['exam', 'exam-solution', 'exercise-Stromkreis', 'exercise-Klassendiagramm', 'exercise-Struktogramm'];
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'examance-accuracy-'));
 const engineDir = unpackEngine(path.join(work, 'engine'));
 const python = (process.env.PYTHON ?? 'python3').split(' ');
-const viteNode = (script: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
-  spawnSync('npx', ['--no-install', 'vite-node', `scripts/latex-engine/${script}`, ...args], { env: { ...process.env, ...env }, encoding: 'utf8' });
 
 let failed = false;
 try {

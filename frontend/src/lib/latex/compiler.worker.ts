@@ -369,10 +369,8 @@ async function toPdf(rt: Runtime, s: Session, xdv: Uint8Array): Promise<{ pdf: U
   return { pdf: r.exitCode === 0 ? r.outputs.get('/work/main.pdf') : undefined, step: { cmd: cmd.join(' '), stdout: r.stdout, exit_code: r.exitCode } };
 }
 
-async function compile(req: CompileRequest): Promise<void> {
-  const rt = await boot();
-  self.postMessage({ id: req.id, status: 'compiling' });
-  const t: Timings = { formatMs: 0, format: 'none', passes: [], pdfMs: 0 };
+/** The document as XeTeX reads it, with its preamble's format when it has one (the format time goes into `t`). */
+async function documentFor(rt: Runtime, req: CompileRequest, t: Timings): Promise<{ format: string | null; tex: string; args: string[] }> {
   const t0 = performance.now();
   const parts = splitPreamble(req.latexSource);
   const known = parts ? rt.tree.size(`/fmt/${await formatKey(rt.tree.version, assetsDigest, parts[0])}.fmt`) >= 0 : false;
@@ -380,13 +378,32 @@ async function compile(req: CompileRequest): Promise<void> {
   t.formatMs = performance.now() - t0;
   if (format) t.format = known ? 'cached' : 'dumped';
   const tex = format && parts ? withFormat(parts[0], parts[1]) : req.latexSource;
-  const args = [`${BIN_DIR}/xelatex`, '-no-pdf', '-synctex=-1', ...TEX_FLAGS, `-fmt=${format ?? 'xelatex'}`, 'main.tex'];
-  let s = sessionFor(rt, req.session, format);
-  // Low-memory devices keep to the PDF: the outline instance needs memory of its own.
+  return { format, tex, args: [`${BIN_DIR}/xelatex`, '-no-pdf', '-synctex=-1', ...TEX_FLAGS, `-fmt=${format ?? 'xelatex'}`, 'main.tex'] };
+}
+
+/** What a compile that draws its pages hooks into the engine and its passes; nothing on low-memory devices, which keep to the PDF (the outline instance needs memory of its own). */
+function drawingFor(rt: Runtime, req: CompileRequest): { collect?: (page: number, xdv: Uint8Array) => void; afterPass?: () => Promise<void> } {
+  if (!req.drawn || lowMemory) return {};
   const shipped = new Map<number, Uint8Array>();
-  const collect = req.drawn && !lowMemory ? (page: number, xdv: Uint8Array) => shipped.set(page, xdv) : undefined;
+  return { collect: (page, xdv) => shipped.set(page, xdv), afterPass: () => postDrawnPages(rt, req, shipped) };
+}
+
+/** The page count after the last pass, so the pane drops pages the document no longer has. */
+async function postPageCount(rt: Runtime, req: CompileRequest, last: RunResult): Promise<void> {
+  const xdv = last.outputs.get('/work/main.xdv');
+  if (!xdv || last.exitCode !== 0) return;
+  const count = await rendererFor(rt).parse(xdv).then((d) => d.pages.length).catch(() => null);
+  if (count !== null) self.postMessage({ id: req.id, type: 'pages-done', count });
+}
+
+async function compile(req: CompileRequest): Promise<void> {
+  const rt = await boot();
+  self.postMessage({ id: req.id, status: 'compiling' });
+  const t: Timings = { formatMs: 0, format: 'none', passes: [], pdfMs: 0 };
+  const { format, tex, args } = await documentFor(rt, req, t);
+  let s = sessionFor(rt, req.session, format);
+  const { collect, afterPass } = drawingFor(rt, req);
   s.engine.onPage = collect;
-  const afterPass = collect ? () => postDrawnPages(rt, req, shipped) : undefined;
   let last = await typeset(s, req, tex, args, t, afterPass);
   // A stale seed (a macro the document no longer defines) must not fail the compile: retry once from scratch, as the server does.
   if (last.exitCode !== 0 && (req.seedAux ?? []).length > 0) {
@@ -396,11 +413,7 @@ async function compile(req: CompileRequest): Promise<void> {
     last = await typeset(s, { ...req, seedAux: [] }, tex, args, t, afterPass);
   }
   s.engine.onPage = undefined;
-  const xdv = last.outputs.get('/work/main.xdv');
-  if (collect && xdv && last.exitCode === 0) {
-    const count = await rendererFor(rt).parse(xdv).then((d) => d.pages.length).catch(() => null);
-    if (count !== null) self.postMessage({ id: req.id, type: 'pages-done', count });
-  }
+  if (collect) await postPageCount(rt, req, last);
   await finish(rt, req, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0);
 }
 

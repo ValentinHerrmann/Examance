@@ -104,7 +104,7 @@ export class ContentRunner {
 
   run(code: string): void {
     const tokens = tokenize(code);
-    const ops: (number | string | unknown)[] = [];
+    const ops: unknown[] = [];
     const pos = { i: 0 };
     while (pos.i < tokens.length) {
       const t = tokens[pos.i];

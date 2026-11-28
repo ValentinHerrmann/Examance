@@ -18,7 +18,7 @@ import { assetInputs, localSource } from './localTree.mts';
 import { SAMPLES } from './samples';
 
 /** Samples whose pages must all be drawn (the TikZ ones included); the rest report what falls back. */
-const MUST_DRAW = ['exam', 'exam-solution', 'exercise-Stromkreis', 'exercise-Klassendiagramm', 'exercise-Struktogramm'];
+const MUST_DRAW = new Set(['exam', 'exam-solution', 'exercise-Stromkreis', 'exercise-Klassendiagramm', 'exercise-Struktogramm']);
 const SCALE = 2;
 /** Mean absolute grey difference (0-255) a drawn page may have; anti-aliasing alone stays far below. */
 const MAX_MEAN = 1.5;
@@ -82,7 +82,7 @@ for (const sample of SAMPLES) {
     const drawn = await renderer.render(xdv, page.number, SCALE); // NOSONAR: pages draw one after another
     if (!drawn.drawable) {
       report.push(`p${page.number} falls back (${drawn.reason})`);
-      if (MUST_DRAW.includes(sample.id)) failed = true;
+      if (MUST_DRAW.has(sample.id)) failed = true;
       continue;
     }
     const pdfPage = await doc.getPage(page.number); // NOSONAR: as above

@@ -84,7 +84,7 @@ export function parseMap(text: string): Map<string, { file: string | null; enc: 
       else file = name;
     }
     const num = (op: string) => {
-      const m = new RegExp(`(-?[\\d.]+)\\s+${op}`).exec(quoted);
+      const m = new RegExp(String.raw`(-?[\d.]+)\s+${op}`).exec(quoted);
       return m ? Number(m[1]) : null;
     };
     if (!map.has(words[0])) map.set(words[0], { file, enc, slant: num('SlantFont') ?? 0, extend: num('ExtendFont') ?? 1 });
