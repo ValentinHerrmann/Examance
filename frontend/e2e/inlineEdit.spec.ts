@@ -71,6 +71,21 @@ test.describe('inline editing', () => {
     await expect(editor.locator('.bg-primary\\/25').first()).toBeVisible();
     expect(await pagesScrollTop(page)).toBe(top);
 
+    // A drag released outside the pages still ends with its selection, and a plain click afterwards collapses it to a caret (issue #356: the selection got stuck).
+    const viewer = await editor.locator('.embed-pdf-viewer').first().boundingBox();
+    if (!viewer) throw new Error('the viewer has no box');
+    await page.mouse.click(atMaus.x - 45, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
+    await page.mouse.move(atMaus.x - 45, lineY);
+    await page.mouse.down();
+    await page.mouse.move(atMaus.x - 5, lineY, { steps: 6 });
+    await page.mouse.move(viewer.x - 40, lineY, { steps: 6 });
+    await page.mouse.up();
+    await expect(editor.locator('.bg-primary\\/25').first()).toBeVisible();
+    await page.mouse.click(atMaus.x - 20, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
+    await expect(editor.getByTestId('pdf-caret').first()).toBeVisible();
+
     // Space+drag pans the pages and leaves the text alone.
     const before = await readCodeMirror(editor);
     await page.keyboard.down(' ');

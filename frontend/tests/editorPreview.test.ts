@@ -29,3 +29,54 @@ describe('EditorPreview (issue #300)', () => {
     expect(preview.loading).toBe(false);
   });
 });
+
+describe('EditorPreview page drags (issue #356)', () => {
+  type Target = { kind: 'source'; line: number; column: number } | null;
+  const at = (x: number) => ({ page: 1, x, y: 10, clientX: x, clientY: 10 });
+  const source = (column: number): Target => ({ kind: 'source', line: 1, column });
+
+  /** A drag whose `sync.click` lookups resolve only when the test says so, in any order. */
+  function setup() {
+    const preview = new EditorPreview();
+    vi.spyOn(preview.sync, 'editable').mockReturnValue(true);
+    const waiting = new Map<number, ((t: Target) => void)[]>();
+    const click = vi.spyOn(preview.sync, 'click').mockImplementation((_pane, p) => new Promise<Target>((resolve) => waiting.set(p.x, [...(waiting.get(p.x) ?? []), resolve])) as never);
+    /** Resolves every lookup waiting at `x`. */
+    const pending = { get: (x: number) => (t: Target) => (waiting.get(x) ?? []).forEach((resolve) => resolve(t)) };
+    const setSelection = vi.fn();
+    const editor = { setCursor: vi.fn(), setSelection, replaceSelection: vi.fn(), runKey: vi.fn() };
+    const edit = preview.pageEdit('angabe', () => editor, () => 'Die Katze sieht die Maus.');
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+    return { edit, pending, click, setSelection, flush };
+  }
+
+  it('applies only the newest update, so a late lookup never overwrites the final selection', async () => {
+    const { edit, pending, setSelection, flush } = setup();
+    const from = at(0);
+    edit.onDrag!(from, at(5), false);
+    edit.onDrag!(from, at(9), true);
+    pending.get(0)!(source(0));
+    pending.get(9)!(source(9));
+    await flush();
+    // The older move resolves last: it must not replace the final selection.
+    pending.get(5)!(source(5));
+    await flush();
+    expect(setSelection).toHaveBeenCalledTimes(1);
+    expect(setSelection).toHaveBeenLastCalledWith({ line: 1, column: 0 }, { line: 1, column: 9 }, { flash: true });
+  });
+
+  it('resolves the anchor once per drag and keeps the selection when the head has no source', async () => {
+    const { edit, pending, click, setSelection, flush } = setup();
+    const from = at(0);
+    edit.onDrag!(from, at(4), false);
+    pending.get(0)!(source(0));
+    pending.get(4)!(source(4));
+    await flush();
+    edit.onDrag!(from, at(7), true);
+    pending.get(7)!(null);
+    await flush();
+    expect(click.mock.calls.filter(([, p]) => p === from)).toHaveLength(1);
+    expect(setSelection).toHaveBeenCalledTimes(1);
+    expect(setSelection).toHaveBeenLastCalledWith({ line: 1, column: 0 }, { line: 1, column: 4 }, { flash: false });
+  });
+});
