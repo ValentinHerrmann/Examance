@@ -1,6 +1,6 @@
 /** Anonymised statistics of one exam (issue #238, docs/dev/statistics_snapshots.md): an unlinked, shuffled score matrix that outlives the results. The one builder and reader of the payload. */
 import type { ExamRecord, ExamVersion, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
-import { findVersion, hasSeveralVersions, versionIdOf, versionsOf } from '#lib/exam/versions';
+import { exercisesOfVersion, findVersion, hasSeveralVersions, versionIdOf, versionsOf } from '#lib/exam/versions';
 
 /** v2 (issues #339, #348) adds the exam versions; v1 records stay readable. */
 export const STATISTICS_SNAPSHOT_VERSION = 2;
@@ -59,11 +59,11 @@ function shuffle<T>(items: T[]): T[] {
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v);
 
-/** The exam's scores per submission, limited to its own exercises. */
-function scoresBySubmission(scores: ExerciseScoreRecord[], known: Set<string>): Map<string, ExerciseScoreRecord[]> {
+/** The exam's scores per submission, limited to the exercises of its own version (rows kept from another version never count). */
+function scoresBySubmission(scores: ExerciseScoreRecord[], knownOf: (submissionId: string) => Set<string> | undefined): Map<string, ExerciseScoreRecord[]> {
   const out = new Map<string, ExerciseScoreRecord[]>();
   for (const sc of scores) {
-    if (!known.has(sc.exerciseId)) continue;
+    if (!knownOf(sc.submissionId)?.has(sc.exerciseId)) continue;
     const list = out.get(sc.submissionId);
     if (list) list.push(sc);
     else out.set(sc.submissionId, [sc]);
@@ -103,9 +103,11 @@ export function buildStatisticsSnapshot(
   scores: ExerciseScoreRecord[],
   now: Date = new Date(),
 ): StatisticsSnapshot | null {
-  const bySubmission = scoresBySubmission(scores, new Set(exercises.map((ex) => ex.id)));
   // A single-version exam keeps the v1 shape apart from `v`.
   const several = hasSeveralVersions(exam);
+  const known = new Map(versionsOf(exam).map((v) => [v.id, new Set(exercisesOfVersion(exercises, exam, v.id).map((ex) => ex.id))]));
+  const versionOfSubmission = new Map(submissions.map((sub) => [sub.id, versionIdOf(sub, exam)]));
+  const bySubmission = scoresBySubmission(scores, (id) => known.get(versionOfSubmission.get(id) ?? ''));
   const rows = submissions
     .filter((sub) => sub.examId === exam.id)
     .map((sub) => rowOf(sub, bySubmission.get(sub.id) ?? [], several ? findVersion(exam, versionIdOf(sub, exam)).label : undefined))

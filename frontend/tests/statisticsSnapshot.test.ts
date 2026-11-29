@@ -147,6 +147,12 @@ describe('statistics snapshot with exam versions (issues #339, #348)', () => {
     expect(snap.rows.map((row) => row.version).sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['A', 'B']);
   });
 
+  it('leaves out rows a paper kept from another version', () => {
+    // sub-b was moved from A to B: its checked answer to ex-b (A only) stays stored but must not reach the statistics.
+    const snap = buildStatisticsSnapshot(versioned, links, subs, [...subScores, { id: 'x5', submissionId: 'sub-b', exerciseId: 'ex-b', score: 2 } as ExerciseScoreRecord])!;
+    expect(snap.rows.find((row) => row.version === 'B')?.scores).toEqual({ 'ex-a': 10, 'ex-c': 3 });
+  });
+
   it('keeps the v1 shape for a single-version exam', () => {
     const snap = buildStatisticsSnapshot(exam, exercises, submissions, scores)!;
     expect(snap.versions).toBeUndefined();

@@ -169,11 +169,10 @@ export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, 
   return true;
 }
 
-/** Moves a submission to another exam version (verify page): saves `versionId`, re-reads its scan with that version's templates and moves the detections of questions the version does not have to the trash (one group). Hand-typed scores stay. False when the submission is gone. */
+/** Moves a submission to another exam version (verify page): re-reads its scan with that version's templates, then saves `versionId`, so a failed re-read leaves the paper as it was. Unchecked detections of questions the version lacks go to the trash (one group); checked answers and hand-typed scores stay (totals count only the version's questions), so moving back restores them. False when the submission is gone. */
 export async function changeSubmissionVersion(examId: string, submissionId: string, versionId: string, key: CryptoKey): Promise<boolean> {
   const submission = await submissionRepository.getById(examId, submissionId, key);
   if (!submission) return false;
-  await submissionRepository.save({ ...submission, versionId }, key, { omitScan: true });
   const [candidates, mcExercises, ctx] = await Promise.all([
     versionCandidatesLoader(examId, key)(versionId),
     loadExamMcExercises(examId, key),
@@ -188,10 +187,16 @@ export async function changeSubmissionVersion(examId: string, submissionId: stri
       runner.terminate();
     }
   }
+  await submissionRepository.save({ ...submission, versionId }, key, { omitScan: true });
   if (!ctx) return true;
   const own = new Set(resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).map((e) => e.id));
-  const stale = (await scoreRepository.getBySubmissionId(examId, submissionId, key)).filter((row) => row.omrMeta && !own.has(row.exerciseId));
+  const stale = (await scoreRepository.getBySubmissionId(examId, submissionId, key)).filter((row) => staleDetection(row, own));
   const group = newTrashGroup();
   for (const row of stale) await scoreRepository.deleteOne(examId, submissionId, row.exerciseId, { group }); // NOSONAR: deletes run in order, so a failure leaves a clean prefix
   return true;
+}
+
+/** A detection the new version has no question for, which nobody checked: re-reading the scan makes it again, so trashing it loses nothing. */
+export function staleDetection(row: Pick<ExerciseScoreRecord, "exerciseId" | "omrMeta">, own: ReadonlySet<string>): boolean {
+  return !!row.omrMeta && !own.has(row.exerciseId) && !isMcReviewed(row.omrMeta);
 }

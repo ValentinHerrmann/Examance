@@ -9,8 +9,9 @@
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
-  import { nextRetakeLabel } from "#lib/exam/versions";
-  import { faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import AssignVersionsDialog from "#lib/components/students/AssignVersionsDialog.svelte";
+  import { hasSeveralVersions, nextRetakeLabel } from "#lib/exam/versions";
+  import { faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
@@ -33,6 +34,7 @@
   let adding = $state(false);
   let timer: ReturnType<typeof ExamTimerDialog> | undefined = $state();
   let retake: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
+  let assign: ReturnType<typeof AssignVersionsDialog> | undefined = $state();
 
   async function load() {
     const key = get(sessionStore).sessionKey;
@@ -68,6 +70,9 @@
     <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")}>
       {#snippet actions()}
         <Button variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+        {#if exam && hasSeveralVersions(exam)}
+          <Button variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
+        {/if}
         <Button variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         <Button icon={actionIcons.add} disabled={loading || !!error} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
       {/snippet}
@@ -90,6 +95,7 @@
 
 <ExamTimerDialog bind:this={timer} />
 <CreateRetakeDialog bind:this={retake} onDone={load} />
+<AssignVersionsDialog bind:this={assign} onDone={load} />
 
 {#if adding}
   <StudentEditDialog
