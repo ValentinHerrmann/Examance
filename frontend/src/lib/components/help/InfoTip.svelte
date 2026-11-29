@@ -17,7 +17,7 @@
     iconClass?: string;
     spin?: boolean;
     /** Accessible name of the trigger; defaults to "show tip". */
-    label?: string | undefined;
+    label?: string;
   }
 
   let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined }: Props = $props();
