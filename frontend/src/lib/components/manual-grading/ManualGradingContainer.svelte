@@ -25,6 +25,9 @@
   import { goto } from "$app/navigation";
   import { SHOW_ROSTER_TAB } from "#lib/grading/manualRoster";
   import { studentsHref } from "#lib/utils/links";
+  import { buildSubmissionMap } from "#lib/utils/studentLookup";
+  import { manualVersionGroups, type ManualVersionGroup } from "#lib/grading/manualVersionGroups";
+  import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
 
   interface Props {
     examId: string;
@@ -44,6 +47,10 @@
   let students: StudentRecord[] = $state.raw([]);
   let submissions: SubmissionRecord[] = $state.raw([]);
   let scoresMap: Map<string, Record<string, number | null>> = $state.raw(new Map());
+  /** One grid per exam version with students (issues #339, #348); a single group without a header otherwise. */
+  let groups: ManualVersionGroup[] = $state.raw([]);
+  let pasteColumns = $derived(uniqueExercises(exercises));
+  const exercisesOfSubmission = (sub: SubmissionRecord) => (exam ? exercisesForSubmission(exercises, exam, sub) : pasteColumns);
 
   onMount(async () => {
     await refreshAllData();
@@ -87,7 +94,9 @@
         }
         newScoresMap.set(sub.id, mapForSub);
       }
+      const nextGroups = manualVersionGroups(nextExam, nextExercises, nextStudents, await buildSubmissionMap(nextSubmissions, nextStudents));
       if (seq !== refreshSeq) return;
+      groups = nextGroups;
       exam = nextExam;
       exercises = nextExercises;
       students = nextStudents;
@@ -160,29 +169,35 @@
         {submissions}
         onRosterChanged={handleDataChanged}
       />
-    {:else if activeTab === "exercise-first"}
-      <ScoreGrid
-        orientation="exercises"
-        {examId}
-        {exercises}
-        {students}
-        {submissions}
-        {scoresMap}
-        onScoresChanged={handleDataChanged}
-        onOpenRoster={openRoster}
-      />
-    {:else if activeTab === "student-first"}
-      <ScoreGrid
-        orientation="students"
-        {exam}
-        {examId}
-        {exercises}
-        {students}
-        {submissions}
-        {scoresMap}
-        onScoresChanged={handleDataChanged}
-        onOpenRoster={openRoster}
-      />
+    {:else if groups.length === 0}
+      <!-- An exam with several versions and no students yet: the grid's own empty state. -->
+      <ScoreGrid orientation={activeTab === "student-first" ? "students" : "exercises"} {examId} {submissions} {scoresMap} onOpenRoster={openRoster} />
+    {:else}
+      <!-- Keyed by tab: each direction starts fresh, as two separate grids did. -->
+      {#key activeTab}
+      <div class="flex min-w-0 flex-col gap-8">
+        {#each groups as group (group.version?.id ?? "")}
+          <section class="flex min-w-0 flex-col gap-3">
+            {#if group.version}
+              <h2 class="m-0 text-lg font-semibold text-content">
+                {$t(group.version.kind === "retake" ? "versions.retake" : "versions.group", { label: group.version.label })}
+              </h2>
+            {/if}
+            <ScoreGrid
+              orientation={activeTab === "student-first" ? "students" : "exercises"}
+              {exam}
+              {examId}
+              exercises={group.exercises}
+              students={group.students}
+              {submissions}
+              {scoresMap}
+              onScoresChanged={handleDataChanged}
+              onOpenRoster={openRoster}
+            />
+          </section>
+        {/each}
+      </div>
+      {/key}
     {/if}
   </Card>
 </div>
@@ -190,7 +205,8 @@
 {#if showImportModal}
   <PasteImportModal
     {examId}
-    {exercises}
+    exercises={pasteColumns}
+    exercisesOf={exercisesOfSubmission}
     {students}
     {submissions}
     onClose={() => (showImportModal = false)}

@@ -95,9 +95,14 @@ function libraryPayload(manifest: ExerciseZipManifest, files: Files): Row {
 function examPayload(manifest: ExamZipManifest, files: Files): Row {
   const payload = emptyPayload();
   const examId = manifest.exam.id;
+  // A manifest from before versions is one version A holding its own page breaks.
+  const { pageBreaks, ...settings } = manifest.exam;
+  const versions = settings.versions?.length ? settings.versions : [{ id: crypto.randomUUID(), kind: 'group', label: 'A', orderIndex: 0, datum: null, pageBreaks: pageBreaks ?? null }];
+  const firstVersion = versions[0].id;
   // No retention date: the importer's default applies (`serverImport.ts`), and a re-import stays "identical".
   payload.exams.push({
-    ...manifest.exam,
+    ...settings,
+    versions,
     teacherId: '',
     compilationStatus: 'pending',
     createdAt: new Date().toISOString(),
@@ -108,8 +113,8 @@ function examPayload(manifest: ExamZipManifest, files: Files): Row {
     payload.exercises.push(ex);
     payload.exerciseResources.push(...resources(entry, ex.id, files));
   }
-  payload.exerciseExams = (manifest.links ?? []).map((l) => ({ ...l, examId }));
-  payload.examMcGroups = (manifest.mcGroups ?? []).map((g) => ({ ...g, examId, orderIndex: g.orderIndex ?? 1 }));
+  payload.exerciseExams = (manifest.links ?? []).map((l) => ({ ...l, versionId: l.versionId ?? firstVersion, examId }));
+  payload.examMcGroups = (manifest.mcGroups ?? []).map((g) => ({ ...g, versionId: g.versionId ?? firstVersion, examId, orderIndex: g.orderIndex ?? 1 }));
   return payload;
 }
 

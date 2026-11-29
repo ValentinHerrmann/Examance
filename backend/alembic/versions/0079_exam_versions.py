@@ -66,10 +66,11 @@ def upgrade() -> None:
         )
     op.drop_column("exams", "page_breaks")
 
-    a_of = "(SELECT v.id FROM exam_versions v WHERE v.exam_id = {t}.exam_id AND v.label = 'A')"
-
     op.add_column("exam_exercises", sa.Column("version_id", sa.Uuid(), nullable=True))
-    op.execute(f"UPDATE exam_exercises SET version_id = {a_of.format(t='exam_exercises')}")
+    op.execute(
+        "UPDATE exam_exercises SET version_id = (SELECT v.id FROM exam_versions v"
+        " WHERE v.exam_id = exam_exercises.exam_id AND v.label = 'A')"
+    )
     op.alter_column("exam_exercises", "version_id", nullable=False)
     op.create_foreign_key(
         "fk_exam_exercises_version_id", "exam_exercises", "exam_versions",
@@ -81,7 +82,10 @@ def upgrade() -> None:
     op.create_index("ix_exam_exercises_exam_id", "exam_exercises", ["exam_id"])
 
     op.add_column("exam_mc_groups", sa.Column("version_id", sa.Uuid(), nullable=True))
-    op.execute(f"UPDATE exam_mc_groups SET version_id = {a_of.format(t='exam_mc_groups')}")
+    op.execute(
+        "UPDATE exam_mc_groups SET version_id = (SELECT v.id FROM exam_versions v"
+        " WHERE v.exam_id = exam_mc_groups.exam_id AND v.label = 'A')"
+    )
     op.alter_column("exam_mc_groups", "version_id", nullable=False)
     op.create_foreign_key(
         "fk_exam_mc_groups_version_id", "exam_mc_groups", "exam_versions",
@@ -90,7 +94,10 @@ def upgrade() -> None:
     op.create_index("ix_exam_mc_groups_version_id", "exam_mc_groups", ["version_id"])
 
     op.add_column("scan_submissions", sa.Column("version_id", sa.Uuid(), nullable=True))
-    op.execute(f"UPDATE scan_submissions SET version_id = {a_of.format(t='scan_submissions')}")
+    op.execute(
+        "UPDATE scan_submissions SET version_id = (SELECT v.id FROM exam_versions v"
+        " WHERE v.exam_id = scan_submissions.exam_id AND v.label = 'A')"
+    )
     op.create_foreign_key(
         "fk_scan_submissions_version_id", "scan_submissions", "exam_versions",
         ["version_id"], ["id"], ondelete="SET NULL",

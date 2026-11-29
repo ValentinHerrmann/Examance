@@ -21,7 +21,10 @@
 
   interface Props {
     examId: string;
+    /** The pasted score columns: each exercise once, whichever versions link it. */
     exercises?: ExerciseRecord[];
+    /** The exercises a submission is scored on (its exam version's); default: every column. */
+    exercisesOf?: (sub: SubmissionRecord) => ExerciseRecord[];
     students?: StudentRecord[];
     submissions?: SubmissionRecord[];
     onClose?: () => void;
@@ -31,6 +34,7 @@
   let {
     examId,
     exercises = [],
+    exercisesOf,
     students = [],
     submissions = [],
     onClose = () => {},
@@ -205,7 +209,6 @@
 
   async function importRows() {
     const key = get(sessionStore).sessionKey;
-    const exerciseIds = exercises.map((ex) => ex.id);
     // One read for the whole exam instead of one per row; the rows carry OMR data a pasted score must not drop.
     const existingBySub = new Map<string, Map<string, ExerciseScoreRecord>>();
     for (const row of await scoreRepository.getByExamId(examId, key)) {
@@ -240,6 +243,7 @@
           pseudonymHmac: row.matchedStudent.pseudonymHmac,
           pseudonymVersion: row.matchedStudent.pseudonymVersion,
           createdAt: new Date().toISOString(),
+          ...(row.matchedStudent.versionId ? { versionId: row.matchedStudent.versionId } : {}),
         };
         await submissionRepository.save(sub, key);
         submissions.push(sub);
@@ -248,12 +252,14 @@
       if (!sub) continue;
 
       // Only valid pasted values are written; blank or out-of-range cells leave the stored score as it is.
+      // Columns of exercises outside the student's version are not written.
+      const own = new Set((exercisesOf?.(sub) ?? exercises).map((ex) => ex.id));
       const values = new Map<string, number | null>();
       exercises.forEach((ex, idx) => {
         const val = row.scores[idx];
-        if (val !== null && val !== undefined && !isNaN(val) && val >= 0 && val <= ex.maxPoints) values.set(ex.id, val);
+        if (own.has(ex.id) && typeof val === "number" && !isNaN(val) && val >= 0 && val <= ex.maxPoints) values.set(ex.id, val);
       });
-      await saveSubmissionScores(examId, sub, exerciseIds, values, {
+      await saveSubmissionScores(examId, sub, [...own], values, {
         existing: existingBySub.get(sub.id) ?? new Map(),
       });
     }

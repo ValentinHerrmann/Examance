@@ -92,6 +92,34 @@ async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanSca
   return imageData;
 }
 
+/** The rows one re-read page changes: hand-typed scores stay, verified rows only take the fresh detection. */
+function rescorePage(
+  response: { results: Parameters<typeof buildOmrScoreRecord>[0][]; pageStats: Parameters<typeof buildOmrScoreRecord>[1]["pageStats"] },
+  existingByExercise: Map<string, ExerciseScoreRecord>,
+  submissionId: string,
+  run: Parameters<typeof buildOmrScoreRecord>[1]["run"],
+  counts: RereadCounts,
+): ExerciseScoreRecord[] {
+  const out: ExerciseScoreRecord[] = [];
+  for (const r of response.results) {
+    const existing = existingByExercise.get(r.exerciseId);
+    if (existing && !existing.omrMeta && existing.score !== undefined) continue;
+    const fresh = buildOmrScoreRecord(r, { id: existing?.id ?? crypto.randomUUID(), submissionId, run, pageStats: response.pageStats });
+    if (!existing || !isMcReviewed(existing.omrMeta)) {
+      out.push(fresh);
+      counts.updated++;
+      continue;
+    }
+    // Unchanged when this run could not read the question.
+    const merged = mergeRedetectionIntoVerified(existing, fresh);
+    if (merged !== existing) {
+      out.push(merged);
+      counts.redetectedVerified++;
+    }
+  }
+  return out;
+}
+
 /** Re-reads one submission's scan and writes its MC rows once: verified rows keep answer, score and review (only the detection is refreshed), hand-typed scores without a detection are never touched. Adds to *counts*; false when the scan could not be opened. */
 export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, counts: RereadCounts): Promise<boolean> {
   const { examId, key, templates, answerKeys, omrRun, runOmr } = deps;
@@ -132,22 +160,7 @@ export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, 
       const response = read.res;
       const rowRun = withTemplate(omrRun, read.template);
       if (response.alignmentFailed) counts.alignmentFailures++;
-      for (const r of response.results) {
-        const existing = existingByExercise.get(r.exerciseId);
-        if (existing && !existing.omrMeta && existing.score !== undefined) continue;
-        const fresh = buildOmrScoreRecord(r, { id: existing?.id ?? crypto.randomUUID(), submissionId: sub.id, run: rowRun, pageStats: response.pageStats });
-        if (existing && isMcReviewed(existing.omrMeta)) {
-          // Unchanged when this run could not read the question.
-          const merged = mergeRedetectionIntoVerified(existing, fresh);
-          if (merged !== existing) {
-            rescored.push(merged);
-            counts.redetectedVerified++;
-          }
-        } else {
-          rescored.push(fresh);
-          counts.updated++;
-        }
-      }
+      rescored.push(...rescorePage(response, existingByExercise, sub.id, rowRun, counts));
     }
   } finally {
     await loadingTask.destroy();

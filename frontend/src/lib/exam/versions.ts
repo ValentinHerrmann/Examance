@@ -204,5 +204,11 @@ export function remapVersions(
 
 /** A summary of the versions for comparing two copies of an exam: labels, dates and break counts. */
 export function versionsSummary(exam: WithVersions): string {
-  return versionsOf(exam).map((v) => `${v.label}${v.datum ? ` ${v.datum}` : ''}${v.pageBreaks?.length ? ` ·${v.pageBreaks.length}` : ''}`).join(', ');
+  return versionsOf(exam)
+    .map((v) => {
+      const date = v.datum ? ' ' + v.datum : '';
+      const breaks = v.pageBreaks?.length ? ' ·' + v.pageBreaks.length : '';
+      return v.label + date + breaks;
+    })
+    .join(', ');
 }

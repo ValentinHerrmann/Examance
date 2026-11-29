@@ -292,14 +292,14 @@ export async function getCurrentExamVariant(
   const useLocal = effectiveLatexCompilation() === "local";
   const src = await prepareExamSources(input, useLocal);
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
-  return (await getCachedFor({ kind: "exam", id: input.exam.id, variant }, variant === "angabe" ? src.angabeTex : src.loesungTex, useLocal, opts)) ?? null;
+  return (await getCachedFor({ kind: "exam", id: examCacheId(input.exam), variant }, variant === "angabe" ? src.angabeTex : src.loesungTex, useLocal, opts)) ?? null;
 }
 
 /** The cached Angabe/Lösung if they were compiled from the exam's current sources; "stale" when this exam was compiled before but its exercises, order or header changed since (issue #135); null when never compiled. */
 export async function getCurrentExamPreview(
   input: ExamSourceInput & { draft?: boolean }
 ): Promise<{ angabe: CachedCompileEntry; loesung: CachedCompileEntry } | "stale" | null> {
-  const id = input.exam.id;
+  const id = examCacheId(input.exam);
   const variant = sheetVariant(input.draft);
   const hadAny = (await hasCompiledSlot({ kind: "exam", id, variant })) || (await hasCompiledSlot({ kind: "exam", id, variant: "loesung" }));
   if (!hadAny) return null;

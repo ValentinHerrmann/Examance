@@ -4,7 +4,8 @@
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox, Modal, Select, TableScroller, TextInput, actionIcons } from "#lib/components/ui";
-  import type { StudentRecord } from "#lib/db/schema";
+  import type { ExamRecord, StudentRecord } from "#lib/db/schema";
+  import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import { editWarnings, EDITABLE_FIELDS, newListedStudent, nextClassPosition, type EditableField } from "#lib/students/classList";
   import { nameKey } from "#lib/lms/contacts";
   import { studentRepository } from "#lib/repositories/studentRepository";
@@ -20,17 +21,21 @@
     onClose: () => void;
     /** Adds one new student to this exam instead of editing `students` (issue #212); it gets a sticker payload like an imported one. */
     createIn?: string;
+    /** An exam with several versions (issues #339, #348) gets a column for the planned version of each student. */
+    exam?: Pick<ExamRecord, "id" | "versions"> | null;
   }
 
-  let { students, all, hasSubmission, onSaved, onClose, createIn }: Props = $props();
+  let { students, all, hasSubmission, onSaved, onClose, createIn, exam = null }: Props = $props();
+  let versionChoices = $derived(exam && hasSeveralVersions(exam) ? versionsOf(exam) : null);
 
   /** One row of the edit buffer: the text fields, and the time extension as typed value and unit. */
-  type Row = Record<EditableField, string> & { extValue: string; extUnit: ExtensionUnit; largePrint: boolean };
+  type Row = Record<EditableField, string> & { extValue: string; extUnit: ExtensionUnit; largePrint: boolean; versionId: string };
   const rowOf = (st?: StudentRecord): Row => ({
     ...(Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, st?.[f] ?? ""])) as Record<EditableField, string>),
     extValue: st?.timeExtension ? String(st.timeExtension.value).replace(".", ",") : "",
     extUnit: st?.timeExtension?.unit ?? "%",
     largePrint: st?.largePrint === true,
+    versionId: st?.versionId ?? "",
   });
   // Local edit buffer: one plain object per row.
   let rows = $state(untrack(() => (createIn ? [rowOf()] : students.map(rowOf))));
@@ -53,12 +58,14 @@
       for (const f of EDITABLE_FIELDS) next[f] = row[f].trim() || undefined;
       next.timeExtension = extensionFrom(row.extValue, row.extUnit);
       next.largePrint = row.largePrint || undefined;
+      // Only touched while the column is shown, so a single-version exam never loses a stored plan.
+      if (versionChoices) next.versionId = row.versionId || undefined;
       return next;
     });
   }
 
   let after = $derived(edited());
-  let changed = $derived(after.filter((st, i) => EDITABLE_FIELDS.some((f) => (st[f] ?? "") !== (students[i][f] ?? "")) || !sameExtension(st.timeExtension, students[i].timeExtension) || !!st.largePrint !== !!students[i].largePrint));
+  let changed = $derived(after.filter((st, i) => EDITABLE_FIELDS.some((f) => (st[f] ?? "") !== (students[i][f] ?? "")) || !sameExtension(st.timeExtension, students[i].timeExtension) || !!st.largePrint !== !!students[i].largePrint || (st.versionId ?? "") !== (students[i].versionId ?? "")));
   let createNotices = $derived.by(() => {
     const name = rows[0]?.studentName.trim() ?? "";
     if (!name) return [{ key: "lms.students.edit.warn.emptyName" as const, name: "", blocking: true }];
@@ -82,7 +89,7 @@
       const key = get(sessionStore).sessionKey;
       if (createIn) {
         const position = nextClassPosition(all);
-        const student = { ...(await newListedStudent(createIn, rows[0])), timeExtension: extensionFrom(rows[0].extValue, rows[0].extUnit), ...(rows[0].largePrint ? { largePrint: true } : {}) };
+        const student = { ...(await newListedStudent(createIn, rows[0])), timeExtension: extensionFrom(rows[0].extValue, rows[0].extUnit), ...(rows[0].largePrint ? { largePrint: true } : {}), ...(versionChoices && rows[0].versionId ? { versionId: rows[0].versionId } : {}) };
         await studentRepository.save(position === undefined ? student : { ...student, classPosition: position }, key);
         onSaved();
         return;
@@ -102,7 +109,7 @@
     <TableScroller maxHeight="max-h-96">
       <table class="data-table data-table-compact w-full">
         <thead>
-          <tr>{#each EDITABLE_FIELDS as f (f)}<th>{$t(COLUMNS[f])}</th>{/each}<th>{$t("lms.students.colExtension")}</th><th>{$t("lms.students.colLargePrint")}</th></tr>
+          <tr>{#each EDITABLE_FIELDS as f (f)}<th>{$t(COLUMNS[f])}</th>{/each}<th>{$t("lms.students.colExtension")}</th><th>{$t("lms.students.colLargePrint")}</th>{#if versionChoices}<th>{$t("versions.column")}</th>{/if}</tr>
         </thead>
         <tbody>
           {#each rows as row, i (createIn ? i : students[i].pseudonymHmac)}
@@ -120,6 +127,14 @@
                 </div>
               </td>
               <td class="text-center"><Checkbox bind:checked={row.largePrint} aria-label={$t("lms.students.colLargePrint")} disabled={busy} /></td>
+              {#if versionChoices}
+                <td>
+                  <Select size="sm" bind:value={row.versionId} aria-label={$t("versions.column")} disabled={busy}>
+                    <option value="">{$t("versions.unassigned")}</option>
+                    {#each versionChoices as v (v.id)}<option value={v.id}>{$t(v.kind === "retake" ? "versions.retake" : "versions.group", { label: v.label })}</option>{/each}
+                  </Select>
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>

@@ -8,7 +8,9 @@
   import { Alert, Button, PageShell, Spinner, actionIcons } from "#lib/components/ui";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
-  import { faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
+  import { nextRetakeLabel } from "#lib/exam/versions";
+  import { faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
@@ -30,6 +32,7 @@
   let error = $state("");
   let adding = $state(false);
   let timer: ReturnType<typeof ExamTimerDialog> | undefined = $state();
+  let retake: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
 
   async function load() {
     const key = get(sessionStore).sessionKey;
@@ -65,6 +68,7 @@
     <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")}>
       {#snippet actions()}
         <Button variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+        <Button variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         <Button icon={actionIcons.add} disabled={loading || !!error} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
       {/snippet}
     </ExamPageHeader>
@@ -78,13 +82,14 @@
       <!-- From xl the import sits beside the list instead of pushing it down. -->
       <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
         <div class="min-w-0 lg:order-2"><StudentImport {examId} {students} onImported={load} /></div>
-        <div class="min-w-0 lg:order-1"><RosterManager {examId} {students} {submissions} listMode onRosterChanged={load} /></div>
+        <div class="min-w-0 lg:order-1"><RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} /></div>
       </div>
     {/if}
   </div>
 </PageShell>
 
 <ExamTimerDialog bind:this={timer} />
+<CreateRetakeDialog bind:this={retake} onDone={load} />
 
 {#if adding}
   <StudentEditDialog
@@ -92,6 +97,7 @@
     all={students}
     hasSubmission={(st) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac)}
     createIn={examId}
+    {exam}
     onSaved={() => {
       adding = false;
       void load();

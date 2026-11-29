@@ -51,7 +51,8 @@
     const next = withSavedExam(ctx, exam);
     if (!next) return;
     ctx = next;
-    const exercises = next.exercises;
+    // Every version's exercises, like the stamp the exam layout computes.
+    const exercises = next.allExercises ?? next.exercises;
     examChecksState.update((cs) => (cs && cs.examId === exam.id && cs.stamps ? { ...cs, stamps: { ...cs.stamps, content: contentStamp(exam, exercises) } } : cs));
   }
 

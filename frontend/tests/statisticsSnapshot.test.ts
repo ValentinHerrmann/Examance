@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeExamResults } from '#lib/analytics/examResults';
 import { mergeKeptStatistics } from '#lib/analytics/keptStatistics';
-import { buildStatisticsSnapshot, remapSnapshot, snapshotRecords } from '#lib/analytics/statisticsSnapshot';
+import { buildStatisticsSnapshot, remapSnapshot, snapshotRecords, type StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
 import { hasUnreadable, rebuildAction } from '#lib/analytics/statisticsRebuild';
 import type { MaybeUndecryptable } from '#lib/db/decryptGuard';
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
@@ -112,5 +112,67 @@ describe('hasUnreadable', () => {
 
   it('ignores an unreadable score of an exercise no longer in the exam', () => {
     expect(check({ scores: [{ exerciseId: 'gone', decryptFailed: 'error' }] })).toBe(false);
+  });
+});
+
+describe('statistics snapshot with exam versions (issues #339, #348)', () => {
+  const versions = [
+    { id: 'v-a', kind: 'group', label: 'A', orderIndex: 0 },
+    { id: 'v-b', kind: 'group', label: 'B', orderIndex: 1 },
+  ] as ExamRecord['versions'];
+  const versioned = { ...exam, versions } as ExamRecord;
+  // ex-a is linked in both versions; ex-b only in A, ex-c only in B.
+  const links = [
+    { ...exercises[0], versionId: 'v-a' },
+    { ...exercises[1], versionId: 'v-a' },
+    { ...exercises[0], versionId: 'v-b' },
+    { id: 'ex-c', name: 'C', maxPoints: 6, questionType: 'free_text', penalty: 0, versionId: 'v-b' },
+  ] as ExerciseRecord[];
+  const subs = [
+    { id: 'sub-a', examId: 'exam-1', pseudonymHmac: 'a'.repeat(64), totalScore: 12, createdAt: '2026-02-01', versionId: 'v-a' },
+    { id: 'sub-b', examId: 'exam-1', pseudonymHmac: 'b'.repeat(64), totalScore: 13, createdAt: '2026-02-01', versionId: 'v-b' },
+  ] as SubmissionRecord[];
+  const subScores = [
+    { id: 'x1', submissionId: 'sub-a', exerciseId: 'ex-a', score: 8 },
+    { id: 'x2', submissionId: 'sub-a', exerciseId: 'ex-b', score: 4 },
+    { id: 'x3', submissionId: 'sub-b', exerciseId: 'ex-a', score: 10 },
+    { id: 'x4', submissionId: 'sub-b', exerciseId: 'ex-c', score: 3 },
+  ] as ExerciseScoreRecord[];
+
+  it('writes v2 with versions, row labels and each exercise once with its versions', () => {
+    const snap = buildStatisticsSnapshot(versioned, links, subs, subScores)!;
+    expect(snap.v).toBe(2);
+    expect(snap.versions).toEqual([{ id: 'v-a', label: 'A', kind: 'group' }, { id: 'v-b', label: 'B', kind: 'group' }]);
+    expect(snap.exercises.map((ex) => [ex.id, ex.versionIds])).toEqual([['ex-a', ['v-a', 'v-b']], ['ex-b', ['v-a']], ['ex-c', ['v-b']]]);
+    expect(snap.rows.map((row) => row.version).sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['A', 'B']);
+  });
+
+  it('keeps the v1 shape for a single-version exam', () => {
+    const snap = buildStatisticsSnapshot(exam, exercises, submissions, scores)!;
+    expect(snap.versions).toBeUndefined();
+    expect(snap.rows.every((row) => row.version === undefined)).toBe(true);
+    expect(snap.exercises.every((ex) => ex.versionIds === undefined)).toBe(true);
+  });
+
+  it('reads v2 back with each paper scored against its own version', () => {
+    const live = computeExamResults(versioned, links, subs, subScores);
+    const records = snapshotRecords(buildStatisticsSnapshot(versioned, links, subs, subScores)!);
+    const kept = computeExamResults(records.exam, records.exercises, records.submissions, records.scores);
+    expect(kept.stats.summary).toEqual(live.stats.summary);
+    expect([...(kept.maxPointsByVersion ?? new Map())]).toEqual([['v-a', 14], ['v-b', 16]]);
+  });
+
+  it('reads a v1 record written before versions', () => {
+    const v1 = { v: 1, computedAt: '2026-03-01T00:00:00.000Z', exam: { id: 'exam-1', title: 'SA 1' }, exercises: [{ id: 'ex-a', maxPoints: 10 }], rows: [{ total: 7, scores: { 'ex-a': 7 } }] } as unknown as StatisticsSnapshot;
+    const records = snapshotRecords(v1);
+    expect(records.exam.versions).toBeUndefined();
+    expect(records.submissions[0].versionId).toBeUndefined();
+    expect(computeExamResults(records.exam, records.exercises, records.submissions, records.scores).stats.results[0].percentage).toBe(70);
+  });
+
+  it('remaps version ids on import', () => {
+    const snap = remapSnapshot(buildStatisticsSnapshot(versioned, links, subs, subScores)!, 'exam-2', (id) => `${id}-new`);
+    expect(snap.versions?.map((v) => v.id)).toEqual(['v-a-new', 'v-b-new']);
+    expect(snap.exercises.find((ex) => ex.id === 'ex-a-new')?.versionIds).toEqual(['v-a-new', 'v-b-new']);
   });
 });

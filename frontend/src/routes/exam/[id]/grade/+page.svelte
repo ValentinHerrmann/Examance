@@ -33,6 +33,7 @@
   import { penSeenStore } from "#lib/stores/penInput";
   import { createAutosave } from "#lib/utils/autosave";
   import { initReviews, resetReviews, showReview } from "#lib/sharing/reviewService";
+  import { exercisesForSubmission, uniqueExercises, versionIdOf } from "#lib/exam/versions";
 
   interface Props {
     params?: Record<string, string>;
@@ -45,12 +46,43 @@
   // Raw: these records go straight back to repositories (currentSub is saved as-is).
   let exam = $state.raw<ExamRecord | null>(null);
   let submissions: SubmissionRecord[] = $state.raw([]);
-  let exercises: ExerciseRecord[] = $state.raw([]);
+  /** Every version's exercise links; a student is graded only on their own version's (issues #339, #348). */
+  let allExercises: ExerciseRecord[] = $state.raw([]);
   /** Printed score boxes the viewer fills in (issue #187); null when the exam has no usable layout. */
   let scoreBoxes: ScoreBoxContext | null = $state.raw(null);
 
   let currentIndex = $derived($gradingStore.currentIndex);
   let currentSub = $derived(submissions[currentIndex]);
+
+  /** The exercises a submission is graded on: its version's. */
+  function exercisesFor(sub: SubmissionRecord | undefined): ExerciseRecord[] {
+    if (!exam) return uniqueExercises(allExercises);
+    return exercisesForSubmission(allExercises, exam, sub ?? {});
+  }
+  let exercises = $derived(exercisesFor(currentSub));
+
+  /** Keeps the stamp target inside the shown version: a target of another version's exercise would grade nothing. */
+  function selectFirstTargetIfForeign(list: ExerciseRecord[]) {
+    const active = get(gradingStore).activeExerciseId;
+    if (list.length > 0 && (!active || !list.some((ex) => ex.id === active))) selectTarget(gradingTargets(list)[0]);
+  }
+
+  // Score-box layouts per version, loaded once each; the shown one follows the current student's version.
+  const scoreBoxLoads = new Map<string, Promise<ScoreBoxContext | null>>();
+  let scoreBoxVersion = $derived(exam ? versionIdOf(currentSub ?? {}, exam) : null);
+  $effect(() => {
+    const versionId = scoreBoxVersion;
+    if (!versionId) return;
+    let load = scoreBoxLoads.get(versionId);
+    if (!load) {
+      load = loadScoreBoxContext(examId, get(sessionStore).sessionKey, versionId);
+      scoreBoxLoads.set(versionId, load);
+    }
+    scoreBoxes = null;
+    void load.then((ctx) => {
+      if (scoreBoxVersion === versionId) scoreBoxes = ctx;
+    });
+  });
   let scoreInputs = $derived($gradingStore.scoreInputs);
 
   let gradedCount = $derived(
@@ -85,9 +117,7 @@
     }
     const key = get(sessionStore).sessionKey;
     exam = (await loadExamEncrypted(examId, key)) || null;
-    exercises = await loadExamExercisesEncrypted(examId, key);
-    if (exercises.length > 0 && !get(gradingStore).activeExerciseId) selectTarget(gradingTargets(exercises)[0]);
-    void loadScoreBoxContext(examId, key).then((ctx) => (scoreBoxes = ctx));
+    allExercises = await loadExamExercisesEncrypted(examId, key);
     reviewsReady = initReviews(examId);
     try {
       submissions = await submissionRepository.getByExamId(examId, key);
@@ -104,8 +134,10 @@
       if (idx >= 0) gradingStore.setCurrentIndex(idx);
     }
     const targetExerciseId = page.url.searchParams.get('exerciseId');
+    const shown = exercisesFor(submissions[get(gradingStore).currentIndex]);
     // Through the targets: an exercise with parts and no points of its own is never the target itself (issue #234).
-    if (targetExerciseId) selectTarget(gradingTargets(exercises).find((tg) => tg.exercise.id === targetExerciseId));
+    if (targetExerciseId) selectTarget(gradingTargets(shown).find((tg) => tg.exercise.id === targetExerciseId));
+    selectFirstTargetIfForeign(shown);
     if (submissions.length > 0) {
       await initExerciseScores(submissions[get(gradingStore).currentIndex]);
     }
@@ -190,7 +222,8 @@
     gradingStore.setPartInputs({});
     gradingStore.setMcState({});
     gradingStore.markClean();
-    if (exercises.length > 0 && !get(gradingStore).activeExerciseId) selectTarget(gradingTargets(exercises)[0]);
+    const subExercises = exercisesFor(sub);
+    selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
     scoresLoadError = "";
     let existingScores: ExerciseScoreRecord[];
@@ -218,7 +251,7 @@
     }
     if (seq !== loadSeq) return;
 
-    const sheet = buildGradingSheet(sub.id, existingScores, exercises, subStrokes);
+    const sheet = buildGradingSheet(sub.id, existingScores, subExercises, subStrokes);
     loadedScores = sheet.loadedScores;
     loadedFor = sub.id;
     // Typed scores are not stored as such; flag them so the viewer's recalculation keeps them.
@@ -263,9 +296,10 @@
     const { currentStrokes: strokes, strokesSubmissionId } = get(gradingStore);
     // Strokes still from the previous student (scan not loaded yet) must neither be written here nor clear this student's own annotations: leave the annotation layer untouched.
     const ownsStrokes = strokesSubmissionId === sub.id;
-    const values = new Map(exercises.map((ex) => [ex.id, scoreInputs[ex.id] ?? null]));
+    const subExercises = exercisesFor(sub);
+    const values = new Map(subExercises.map((ex) => [ex.id, scoreInputs[ex.id] ?? null]));
     const mcState = get(gradingStore).mcState;
-    const mc = Object.fromEntries(exercises.filter(isMcQuestion).map((ex) => [ex.id, mcState[ex.id]]));
+    const mc = Object.fromEntries(subExercises.filter(isMcQuestion).map((ex) => [ex.id, mcState[ex.id]]));
     const parts = get(gradingStore).partInputs;
 
     if (scoresLoadError) {
@@ -299,7 +333,7 @@
     await saveSubmissionScores(
       examId,
       sub,
-      exercises.map((ex) => ex.id),
+      subExercises.map((ex) => ex.id),
       values,
       { mc, existing: loadedScores, clearAnnotations, parts },
     );

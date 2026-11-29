@@ -2,6 +2,7 @@
 import type { ExamExerciseRecord, ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import type { StoredStatistics } from '#lib/repositories/statisticsRepository';
 import { snapshotRecords } from './statisticsSnapshot';
+import { maxPointsByVersion } from './examResults';
 
 export interface AnalyticsInput {
   exams: ExamRecord[];
@@ -16,8 +17,8 @@ export interface MergedAnalytics extends AnalyticsInput {
   statsOnlyExamIds: Set<string>;
   /** Records whose exam was deleted (the teacher chose to keep them). */
   deletedExams: StoredStatistics[];
-  /** Maximum points per record-backed exam, from the record's exercise list. */
-  maxPointsByExam: Map<string, number>;
+  /** Maximum points per record-backed exam and version id (issues #339, #348), from the record's exercise list. */
+  maxPointsByExam: Map<string, Map<string, number>>;
 }
 
 const hasResult = (s: SubmissionRecord) => typeof s.totalScore === 'number' && !Number.isNaN(s.totalScore);
@@ -44,14 +45,18 @@ export function mergeKeptStatistics(live: AnalyticsInput, stored: StoredStatisti
       out.deletedExams.push(record);
     }
     out.statsOnlyExamIds.add(record.examId);
+    const linked = new Set<string>();
     for (const ex of records.exercises) {
+      // A v2 record lists an exercise once per version that links it; the exam counts it once.
+      if (linked.has(ex.id)) continue;
+      linked.add(ex.id);
       out.examExercises.push({ examId: record.examId, exerciseId: ex.id });
       if (!knownExercises.has(ex.id)) {
         knownExercises.add(ex.id);
         out.exercises.push(ex);
       }
     }
-    out.maxPointsByExam.set(record.examId, records.exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0));
+    out.maxPointsByExam.set(record.examId, maxPointsByVersion(records.exam, records.exercises));
     out.submissions.push(...records.submissions);
     out.scores.push(...records.scores);
   }

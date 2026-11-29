@@ -100,6 +100,46 @@ Never save a bound copy; `mapExamRecordToApi` sends none of these fields.
   - A hyphen never occurs in a hex tag, so the two forms cannot be confused.
 - **Layout step.** It locks the page-code switch while there are several versions.
 
+## Scanning and MC check
+
+- **Version of a paper.** The first page code of a paper decides its version (`lib/scan/scanVersions.ts`); a code without a label is version A.
+- **Mixed papers.** When a student's pages name two versions, the paper keeps the first and the ingest warns (`mixedVersions`). The other pages go to the end of the scan without being read for MC; a scanned page is never dropped.
+- **Planned version.** A paper that differs from the student's planned `versionId` gets a `versionMismatch` warning, and the scan wins.
+- **Joining scans.** New pages only fill an earlier scan of the same version.
+- **Stored version.** The submission stores `versionId` only when the exam has several versions and a code was read.
+- **Templates per version.** `versionCandidatesLoader` (`grading/omrTemplatePins.ts`) loads each version's pins and current layout once, on its first scanned page.
+- **MC check.** It shows a version badge per paper and lets the teacher move a paper to another version (`components/verify/SubmissionVersionSelect`, `grading/mcRerun.ts` `changeSubmissionVersion`). The scan is then read again with that version's layout. Detected answers to questions the new version does not have go to the trash as one group; hand-typed scores stay.
+
+## Printing per version
+
+- **Print step.** It has a tab per version (`?v=<label>`). Each tab prints its version from a bound context.
+- **Saving layout.** The layout is saved only through `unbindVersion` (`lib/exam/versionPrint.ts`), so a bound copy is never stored.
+- **Personalised copies.** Each student gets their planned version. Students without one block the copies while the exam has several versions.
+- **Copies order** (`step_checks` print plan `copiesOrder`): one PDF in roster order (A B A B …) or one PDF per version.
+- **Pins.** Copies pin every version their students write.
+- **Content stamp.** `contentStamp` always covers every version's exercises and, with several versions, every version's date and breaks. Callers pass `allExercises`.
+
+## Grading and results
+
+- **Grading a paper.** A paper is graded against its own version's exercises (`exercisesForSubmission`) and that version's maximum, with the shared grading key. The grade page loads score boxes per version.
+- **Paper grading.** It shows one grid per version (`grading/manualVersionGroups.ts`): a student goes under their submission's version, else their planned one, else the default.
+- **Results.** `computeExamResults` scores per version (`maxPointsByVersion`), and the CSV gets a "Version" column only with several versions.
+- **Results tab.** It filters by version (`VersionTabs` with `allId`) and shows `stats/VersionFairnessCard` (`lib/analytics/versionFairness.ts`): the average % per version and position, flagged at 15 points or more.
+- **Statistics snapshot.** It has payload version 2 (`docs/dev/statistics_snapshots.md`), and readers accept 1 and 2.
+
+## Students and archives
+
+- **Students step.** The planned version is set through `StudentEditDialog` (a column only with several versions). **Create retake** (`components/students/CreateRetakeDialog`) preselects students without a paper, derives the next retake from the default version and assigns them.
+- **Exports and archives.** The raw ZIP holds one PDF set per version. The manifest carries `versions`, and an older manifest's `pageBreaks` becomes version A's. Archive imports mint fresh version ids and remap links, groups, submissions and breaks.
+
+## Known gaps
+
+- **Examtimer.** The export carries no per-student date, so a retake's own date does not reach it.
+- **Shared print ticks.** The ticks of the exam and solution jobs are shared across versions.
+- **Pinned-layout note.** The note on the MC check page compares against the default version only.
+- **Unknown labels.** An unknown label on a page code (a deleted version) falls back to the default version.
+- **Older clients.** An older client treats a version-2 statistics record as unreadable.
+
 ## Structure check
 
 `structureIssues` compares a version with the first one, position by position:

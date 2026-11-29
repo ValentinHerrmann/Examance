@@ -1,6 +1,7 @@
 import { printedDatum } from '#lib/utils/examLabel';
 import type { ExamRecord, ExerciseRecord, StudentRecord } from '#lib/db/schema';
 import { printSettingsOf, type PrintSettings } from '#lib/exam/printLayout';
+import { hasSeveralVersions, versionsOf } from '#lib/exam/versions';
 
 /** One tick the teacher set by hand: when, and the fingerprint of what it was set for (issue #212). */
 export interface StepCheck {
@@ -12,9 +13,13 @@ export interface StepCheck {
 export const PRINT_JOBS = ['exam', 'qr', 'copies', 'copiesA3', 'solution'] as const;
 export type PrintJobId = (typeof PRINT_JOBS)[number];
 
+export type CopiesOrder = 'roster' | 'perVersion';
+
 /** Hand-set print choices that do not shape the sheet: the solution only when wanted, and who arranges booklet pages. Plain copies with stickers vs personalised copies is the exam's `printMode` (issue #220). */
 export interface PrintPlan {
     solution: boolean;
+    /** Exams with several versions (issues #339, #348): personalised copies as one PDF in roster order (each student in their version) or one PDF per version; unset = roster. */
+    copiesOrder?: CopiesOrder;
     /** Booklet exams (issue #220): Examance imposes A3 sheets, or the printer's booklet function gets one A4 file per copy; unset = impose. */
     booklet?: 'impose' | 'printer';
 }
@@ -80,7 +85,7 @@ function stampedPrint(exam: ExamRecord) {
 
 const LEGACY_PRINT = JSON.stringify(stampedPrint({} as ExamRecord));
 
-/** What the printed exam and solution depend on: the exam's content and layout fields and its exercises in order. */
+/** What the printed exam and solution depend on: the exam's content and layout fields and its exercises in order; pass every version's exercises (`allExercises`). */
 export function contentStamp(exam: ExamRecord, exercises: ExerciseRecord[]): string {
     const e = exam;
     const print = stampedPrint(e);
@@ -88,16 +93,19 @@ export function contentStamp(exam: ExamRecord, exercises: ExerciseRecord[]): str
         // The printed date line, so an exam whose minutes only moved out of the date text (migration 0067) keeps its stamp.
         e.title, e.testart, e.grade, e.klasse, e.durationMinutes || e.readingMinutes ? printedDatum(e) : e.datum, e.nr, e.fach, e.lehrernachname, e.infoText,
         // The 1 stands where the never-used `numVersions` was, so older stamps stay valid.
-        e.latexPreamble, e.latexTemplate, 1, e.pageBreaks, e.nameLine,
+        // The first version's breaks where the exam's own stood (issues #339, #348), bound or not, so single-version stamps stay as they were.
+        e.latexPreamble, e.latexTemplate, 1, versionsOf(e)[0].pageBreaks ?? null, e.nameLine,
         e.mcCorrectionHint, e.extraNotes,
-        // Only for a bound version other than a single one (issues #339, #348), so single-version stamps stay as they were.
-        ...(e.versionLabel ? [e.versionLabel, e.versionDatum ?? null] : []),
+        // With several versions every version's date and breaks, so a change in any of them outdates the ticks.
+        ...(hasSeveralVersions(e) ? [versionsOf(e).map((v) => [v.label, v.datum ?? null, v.pageBreaks ?? null])] : []),
         // Only when set, so stamps of exams without an override (all older ones) stay as they were.
         ...(e.course ? [e.course] : []),
         // Only when they differ from the old layout, so stamps of older exams stay as they were.
         ...(JSON.stringify(print) === LEGACY_PRINT ? [] : [print]),
     ];
-    const body = exercises.map((x) => [x.id, x.version, x.orderIndex, x.mcGroupId, x.subIndex, x.maxPoints, x.latexBody]);
+    // The version only with several versions, so single-version stamps stay as they were.
+    const several = hasSeveralVersions(e);
+    const body = exercises.map((x) => [x.id, x.version, x.orderIndex, x.mcGroupId, x.subIndex, x.maxPoints, x.latexBody, ...(several ? [x.versionId ?? null] : [])]);
     return fingerprint(JSON.stringify([head, body]));
 }
 
@@ -106,7 +114,7 @@ const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a <
 
 /** What the QR stickers, copies and key slips depend on: the exam's students, their names and what is printed with them (time extension, large print). */
 export function studentsStamp(students: StudentRecord[], baseMinutes?: number | null): string {
-    const rows = students.map((s) => JSON.stringify([s.pseudonymHmac, s.studentName ?? '', s.studentNumber ?? '', ...(s.timeExtension ? [s.timeExtension.value, s.timeExtension.unit] : []), ...(s.largePrint ? ['A3'] : [])]));
+    const rows = students.map((s) => JSON.stringify([s.pseudonymHmac, s.studentName ?? '', s.studentNumber ?? '', ...(s.timeExtension ? [s.timeExtension.value, s.timeExtension.unit] : []), ...(s.largePrint ? ['A3'] : []), ...(s.versionId ? ['v', s.versionId] : [])]));
     rows.sort(byCodeUnits);
     // A share prints its minutes, so it follows working and reading time.
     if (baseMinutes && students.some((s) => s.timeExtension?.unit === '%')) rows.push(String(baseMinutes));
@@ -221,6 +229,7 @@ export function stepChecksField(value: unknown): StepChecks | undefined {
     }
     const plan = raw.printPlan;
     const booklet = plan?.booklet === 'impose' || plan?.booklet === 'printer' ? { booklet: plan.booklet } : {};
-    const printPlan: PrintPlan | undefined = plan && typeof plan === 'object' ? { solution: plan.solution === true, ...booklet } : undefined;
+    const copiesOrder = plan?.copiesOrder === 'roster' || plan?.copiesOrder === 'perVersion' ? { copiesOrder: plan.copiesOrder } : {};
+    const printPlan: PrintPlan | undefined = plan && typeof plan === 'object' ? { solution: plan.solution === true, ...booklet, ...copiesOrder } : undefined;
     return { print, ...(printPlan ? { printPlan } : {}), printMade, mc: mcField(raw.mc) };
 }

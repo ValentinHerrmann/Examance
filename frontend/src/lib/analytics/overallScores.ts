@@ -27,11 +27,12 @@ export function examMaxPoints(exercises: Pick<ExerciseRecord, "maxPoints">[]): n
   return exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0);
 }
 
-/** `maxPointsByExam` maps an exam id to its maximum points. Pass only the submissions the page currently includes: whatever it filters on, the histogram follows. */
-export function calculateOverallScoreDistribution(
-  submissions: (Pick<SubmissionRecord, "examId" | "totalScore"> & { id?: string })[],
-  maxPointsByExam: ReadonlyMap<string, number>,
+/** `maxPointsByExam` maps an exam id to its maximum points, or gives each submission's own maximum (its exam version's, issues #339, #348). Pass only the submissions the page currently includes: whatever it filters on, the histogram follows. */
+export function calculateOverallScoreDistribution<S extends Pick<SubmissionRecord, "examId" | "totalScore"> & { id?: string }>(
+  submissions: S[],
+  maxPointsByExam: ReadonlyMap<string, number> | ((submission: S) => number | undefined),
 ): OverallScoreDistribution {
+  const maxOf = typeof maxPointsByExam === "function" ? maxPointsByExam : (s: S) => maxPointsByExam.get(s.examId);
   const results: ExamResult[] = [];
   let ungraded = 0;
   let withoutMaxPoints = 0;
@@ -42,7 +43,7 @@ export function calculateOverallScoreDistribution(
       ungraded++;
       continue;
     }
-    const max = maxPointsByExam.get(submission.examId);
+    const max = maxOf(submission);
     if (max === undefined || !(max > 0)) { // NOSONAR: negation also skips NaN
       withoutMaxPoints++;
       continue;

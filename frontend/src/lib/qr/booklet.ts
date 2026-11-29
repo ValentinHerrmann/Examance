@@ -29,8 +29,11 @@ function drawFoldMark(lib: PdfLib, sheet: PDFPage, x: number, h: number): void {
   for (const [from, to] of [[5 * MM, 15 * MM], [h - 15 * MM, h - 5 * MM]]) sheet.drawLine({ start: { x, y: from }, end: { x, y: to }, thickness: 1.2, color });
 }
 
-/** *pdf* holds copies of *pagesPerCopy* A4 pages each; the result has every copy as its own A3 booklet, one after the other. *offsetMm* shifts every sheet's content to the right (negative: left), for a printer that prints off-centre (issue #228). */
-export async function imposeBooklet(pdf: Uint8Array, pagesPerCopy: number, offsetMm = 0): Promise<Uint8Array> {
+/** Pages of the copy at *index*: one count for all copies, or one per copy (versions of different length in one stack). */
+const copyPages = (pagesPerCopy: number | readonly number[], index: number): number => (typeof pagesPerCopy === 'number' ? pagesPerCopy : (pagesPerCopy[index] ?? 0));
+
+/** *pdf* holds copies of *pagesPerCopy* A4 pages each (a list: one count per copy); the result has every copy as its own A3 booklet, one after the other. *offsetMm* shifts every sheet's content to the right (negative: left), for a printer that prints off-centre (issue #228). */
+export async function imposeBooklet(pdf: Uint8Array, pagesPerCopy: number | readonly number[], offsetMm = 0): Promise<Uint8Array> {
   const lib = await import('pdf-lib');
   const src = await lib.PDFDocument.load(pdf);
   const out = await lib.PDFDocument.create();
@@ -39,12 +42,15 @@ export async function imposeBooklet(pdf: Uint8Array, pagesPerCopy: number, offse
   const embedded = await out.embedPages(src.getPages());
   const [w, h] = count ? [embedded[0].width, embedded[0].height] : [210 * MM, 297 * MM];
   const dx = offsetMm * MM;
-  for (let start = 0; start < count; start += pagesPerCopy) {
-    const n = Math.min(pagesPerCopy, count - start);
+  let copy = 0;
+  for (let start = 0; start < count; ) {
+    const n = Math.min(copyPages(pagesPerCopy, copy++) || count, count - start);
+    const first = start;
+    start += n;
     for (const side of bookletSides(n)) {
       const sheet = out.addPage([2 * w, h]);
-      if (side.left) sheet.drawPage(embedded[start + side.left - 1], { x: dx, y: 0 });
-      if (side.right) sheet.drawPage(embedded[start + side.right - 1], { x: w + dx, y: 0 });
+      if (side.left) sheet.drawPage(embedded[first + side.left - 1], { x: dx, y: 0 });
+      if (side.right) sheet.drawPage(embedded[first + side.right - 1], { x: w + dx, y: 0 });
       drawFoldMark(lib, sheet, w + dx, h);
     }
   }
@@ -110,16 +116,20 @@ export async function scaleToA3(pdf: Uint8Array): Promise<Uint8Array> {
   return out.save();
 }
 
-/** *pdf* split into one PDF per copy of *pagesPerCopy* pages, named by *names* in order. */
-export async function splitCopies(pdf: Uint8Array, pagesPerCopy: number, names: readonly string[]): Promise<{ name: string; pdf: Uint8Array }[]> {
+/** *pdf* split into one PDF per copy of *pagesPerCopy* pages (a list: per copy), named by *names* in order. */
+export async function splitCopies(pdf: Uint8Array, pagesPerCopy: number | readonly number[], names: readonly string[]): Promise<{ name: string; pdf: Uint8Array }[]> {
   const lib = await import('pdf-lib');
   const src = await lib.PDFDocument.load(pdf);
   const files: { name: string; pdf: Uint8Array }[] = [];
-  for (let start = 0, i = 0; start < src.getPageCount(); start += pagesPerCopy, i++) {
+  let i = 0;
+  for (let start = 0; start < src.getPageCount(); ) {
     const doc = await lib.PDFDocument.create(); // NOSONAR: one copy's file at a time keeps memory flat for large classes
-    const indices = Array.from({ length: Math.min(pagesPerCopy, src.getPageCount() - start) }, (_, k) => start + k);
+    const index = i++;
+    const length = Math.min(copyPages(pagesPerCopy, index) || src.getPageCount(), src.getPageCount() - start);
+    const indices = Array.from({ length }, (_, k) => start + k);
+    start += length;
     for (const page of await doc.copyPages(src, indices)) doc.addPage(page); // NOSONAR: as above
-    files.push({ name: names[i] ?? String(i + 1), pdf: await doc.save() }); // NOSONAR: as above
+    files.push({ name: names[index] ?? String(index + 1), pdf: await doc.save() }); // NOSONAR: as above
   }
   return files;
 }

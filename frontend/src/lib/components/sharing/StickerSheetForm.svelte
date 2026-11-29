@@ -8,7 +8,11 @@
   import { downloadBlob } from "#lib/utils/download";
   import { ZipBuilder } from "#lib/export/zip";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";
-  import { renderExamCopies } from "#lib/qr/examCopies";
+  import { renderExamCopies, type ExamCopies } from "#lib/qr/examCopies";
+  import type { ExamRecord } from "#lib/db/schema";
+  import type { CopiesOrder } from "#lib/exam/examChecks";
+  import { copyRuns, copyVersionOf, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
+  import { hasSeveralVersions } from "#lib/exam/versions";
   import { imposeBooklet, scaleToA3, splitCopies } from "#lib/qr/booklet";
   import { renderStickerSheet, STICKER_GRID, type StickerEntry } from "#lib/qr/stickerSheet";
   import { loadStickerEntries, stickerIdIssues } from "#lib/sharing/stickerEntries";
@@ -27,6 +31,8 @@
     keysOnly?: boolean;
     /** The compiled student sheet; offers printing onto exam copies. */
     loadExamPdf?: () => Promise<Uint8Array>;
+    /** An exam with several versions (issues #339, #348): each student's copy is made from their planned version's sheet, in this order; `loadPdf` gives the current sheet of one version. */
+    versionPlan?: { exam: Pick<ExamRecord, "id" | "versions">; order: CopiesOrder; loadPdf: (versionId: string) => Promise<Uint8Array> };
     /** Why exam copies cannot be printed (shown next to the greyed-out option), or null. */
     copiesUnavailable?: string | null;
     /** True while a PDF is being made; a dialog keeps itself open meanwhile. */
@@ -56,6 +62,7 @@
     exam: givenExam,
     keysOnly: startKeysOnly = false,
     loadExamPdf,
+    versionPlan,
     copiesUnavailable = null,
     busy = $bindable(false),
     output: fixedOutput,
@@ -95,6 +102,9 @@
   let onlyKeys = $derived(!copiesMode && keysOnly);
   // Personalised page codes name the student by sticker ID (issue #220): a shared ID blocks copies, a missing one leaves only the cover code.
   let idIssues = $derived(copiesMode ? stickerIdIssues(entries ?? examEntries) : null);
+  // With several versions every student needs a planned version (the Students step sets it).
+  let severalVersions = $derived(!!versionPlan && hasSeveralVersions(versionPlan.exam));
+  let unplanned = $derived(copiesMode && severalVersions && versionPlan ? unplannedStudents(entries ?? examEntries, versionPlan.exam) : []);
   let error = $state("");
   let loadedExam = $state.raw<ExamFileFields | undefined>(undefined);
   let fileExam = $derived<ExamFileFields>(givenExam ?? loadedExam ?? {});
@@ -128,27 +138,65 @@
     onDone?.(kind);
   }
 
-  /** The copies as the chosen print way needs them: A4 one after the other, A3 booklets, or (for the printer's booklet function) a ZIP with one A4 file per student. With `largePrint` every sheet is enlarged to A3, always as loose sheets (issue #265). */
-  async function deliverCopies(list: StickerEntry[], examPdf: Uint8Array) {
-    const issues = stickerIdIssues(list);
-    if (issues.duplicates.length) throw new Error($t("sharing.stickers.idDuplicates", { names: issues.duplicates.join(", ") }));
-    const { pdf, pagesPerCopy } = await renderExamCopies(examPdf, list, { examTitle: fileExam.title ?? "", examId });
-    if (largePrint) {
-      deliver(await scaleToA3(pdf), "copies", examFileName(fileExam, [FILE_KIND.copiesA3], "pdf"));
-      return;
-    }
-    if (booklet === "impose") {
-      deliver(await imposeBooklet(pdf, pagesPerCopy, bookletOffsetMm), "copies", examFileName(fileExam, [FILE_KIND.booklets], "pdf"));
-      return;
-    }
+  /** One run of copies as the chosen print way needs them: A4 one after the other, A3 booklets, or (for the printer's booklet function) a ZIP with one A4 file per student. With `largePrint` every sheet is enlarged to A3, always as loose sheets (issue #265). *suffix* (a version label) joins the file names. */
+  async function arrangeCopies(list: StickerEntry[], { pdf, pagesPerEntry }: ExamCopies, suffix?: string) {
+    const name = (kind: string, ext = "pdf") => examFileName(fileExam, [kind, suffix], ext);
+    if (largePrint) return { pdf: await scaleToA3(pdf), fileName: name(FILE_KIND.copiesA3) };
+    if (booklet === "impose") return { pdf: await imposeBooklet(pdf, pagesPerEntry, bookletOffsetMm), fileName: name(FILE_KIND.booklets) };
     if (booklet === "printer") {
       const zip = new ZipBuilder();
-      const files = await splitCopies(pdf, pagesPerCopy, list.map((e, i) => examFileName(fileExam, [e.number ?? String(i + 1).padStart(3, "0"), e.label])));
+      const files = await splitCopies(pdf, pagesPerEntry, list.map((e, i) => examFileName(fileExam, [e.number ?? String(i + 1).padStart(3, "0"), e.label, suffix])));
       for (const file of files) zip.add(`${file.name}.pdf`, file.pdf);
-      deliver(pdf, "copies", examFileName(fileExam, [FILE_KIND.copies], "pdf"), { bytes: zip.toBytes(), fileName: examFileName(fileExam, [FILE_KIND.copies], "zip"), type: "application/zip" });
+      return { pdf, fileName: name(FILE_KIND.copies), download: { bytes: zip.toBytes(), fileName: name(FILE_KIND.copies, "zip"), type: "application/zip" } };
+    }
+    return { pdf, fileName: name(FILE_KIND.copies) };
+  }
+
+  /** The preview of several runs in one PDF. */
+  async function mergePdfs(pdfs: Uint8Array[]): Promise<Uint8Array> {
+    const lib = await import("pdf-lib");
+    const out = await lib.PDFDocument.create();
+    for (const bytes of pdfs) {
+      const src = await lib.PDFDocument.load(bytes); // NOSONAR: one PDF at a time
+      for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page); // NOSONAR: as above
+    }
+    return out.save();
+  }
+
+  async function deliverCopies(list: StickerEntry[], examPdf: Uint8Array | undefined) {
+    const issues = stickerIdIssues(list);
+    if (issues.duplicates.length) throw new Error($t("sharing.stickers.idDuplicates", { names: issues.duplicates.join(", ") }));
+    const base = { examTitle: fileExam.title ?? "", examId };
+    if (!versionPlan || !severalVersions) {
+      if (!examPdf) return;
+      const made = await arrangeCopies(list, await renderExamCopies(examPdf, list, base));
+      deliver(made.pdf, "copies", made.fileName, made.download);
       return;
     }
-    deliver(pdf, "copies", examFileName(fileExam, [FILE_KIND.copies], "pdf"));
+    const exam = versionPlan.exam;
+    const missing = unplannedStudents(list, exam);
+    if (missing.length) throw new Error($t("versions.print.unplanned", { names: missing.join(", ") }));
+    // Each version's sheet once, whoever writes it.
+    const sheets = new Map<string, Uint8Array>();
+    for (const version of versionsInUse(list, exam)) sheets.set(version.id, await versionPlan.loadPdf(version.id)); // NOSONAR: one compile at a time
+    const options = { ...base, versionOf: copyVersionOf(exam) };
+    const runs = copyRuns(list, exam, versionPlan.order);
+    if (runs.length === 1 && !runs[0].version) {
+      const made = await arrangeCopies(list, await renderExamCopies(sheets, list, options));
+      deliver(made.pdf, "copies", made.fileName, made.download);
+      return;
+    }
+    // One file per version: the preview shows them one after the other, the download is a ZIP of them.
+    const zip = new ZipBuilder();
+    const parts: Uint8Array[] = [];
+    for (const run of runs) {
+      const made = await arrangeCopies(run.entries, await renderExamCopies(sheets, run.entries, options), run.version?.label); // NOSONAR: one version at a time
+      parts.push(made.pdf);
+      zip.add(made.download?.fileName ?? made.fileName, made.download?.bytes ?? made.pdf);
+    }
+    let kind: string = booklet === "impose" ? FILE_KIND.booklets : FILE_KIND.copies;
+    if (largePrint) kind = FILE_KIND.copiesA3;
+    deliver(await mergePdfs(parts), "copies", examFileName(fileExam, [kind], "pdf"), { bytes: zip.toBytes(), fileName: examFileName(fileExam, [kind], "zip"), type: "application/zip" });
   }
 
   async function download() {
@@ -160,9 +208,9 @@
         error = $t("sharing.stickers.empty");
         return;
       }
-      if (copiesMode && loadExamPdf) {
+      if (copiesMode && (loadExamPdf || versionPlan)) {
         progress = $t("sharing.stickers.compiling");
-        await deliverCopies(list, await loadExamPdf());
+        await deliverCopies(list, severalVersions ? undefined : await loadExamPdf?.());
         return;
       }
       const pdf = await renderStickerSheet(list, {
@@ -229,6 +277,9 @@
     <Alert severity="danger">{loadError}</Alert>
   {/if}
 
+  {#if unplanned.length}
+    <Alert severity="danger">{$t("versions.print.unplanned", { names: unplanned.join(", ") })} <a href={studentsHref(examId)}>{$t("versions.print.assignInStudents")}</a></Alert>
+  {/if}
   {#if idIssues?.duplicates.length}
     <Alert severity="danger">{$t("sharing.stickers.idDuplicates", { names: idIssues.duplicates.join(", ") })} <a href={studentsHref(examId)}>{$t("lms.students.manage")}</a></Alert>
   {:else if idIssues?.missing.length}

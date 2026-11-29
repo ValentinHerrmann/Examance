@@ -3,10 +3,11 @@ import { get } from 'svelte/store';
 import { buildGradesCsv } from '#lib/analytics/csvExport';
 import { buildGradeRows, computeExamResults, gradingState, type GradeRow, type GradingState } from '#lib/analytics/examResults';
 import { logExportAction } from '#lib/gdpr/exportAudit';
-import { buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { bindContext, buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { compileExamPreview, prepareExamSources } from '#lib/exam/examPreview';
 import { printSettingsOf } from '#lib/exam/printLayout';
-import { versionsOf } from '#lib/exam/versions';
+import { exercisesOfVersion, uniqueExercises, versionIdOf, versionsOf } from '#lib/exam/versions';
+import { unbindVersion } from '#lib/exam/versionPrint';
 import { translate, type TranslationKey } from '#lib/i18n';
 import { mergeResources } from '#lib/latex/resources';
 import { stripSourceMarkers } from '#lib/latex/sourceMap';
@@ -17,7 +18,7 @@ import { awaitSessionReady, sessionStore } from '#lib/stores/session';
 import { renderGradedPdf } from './gradedPdf';
 import { anyReviewPrint, DEFAULT_REVIEW_PRINT, type ReviewPrintOptions } from './reviewPrint';
 import { reviewRepository } from '#lib/repositories/reviewRepository';
-import { loadScoreBoxContext } from '#lib/grading/scoreBoxes';
+import { loadScoreBoxContext, type ScoreBoxContext } from '#lib/grading/scoreBoxes';
 import { addLatexProjectFiles } from './latexAssets';
 import type { ExportProgress, ExportResult } from './progress';
 import { renderSummaryPdf, type SummaryInput } from './summaryPdf';
@@ -43,7 +44,7 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 const GRADED_SUFFIX: Record<GradingState, string> = { complete: '', partial: FILE_KIND.partial, ungraded: FILE_KIND.ungraded };
 
 type ExamContext = NonNullable<Awaited<ReturnType<typeof loadExamCompileContext>>>;
-type CompileInput = ExamContext & { examItems: ReturnType<typeof buildExamItems>; key: CryptoKey };
+type CompileInput = ExamContext & { allExercises: ExerciseRecord[]; examItems: ReturnType<typeof buildExamItems>; key: CryptoKey };
 
 export async function runExamExport(
   examId: string,
@@ -58,7 +59,9 @@ export async function runExamExport(
   progress(translate('export.exam.steps.loading'));
   const ctx = await loadExamCompileContext(examId, key);
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
-  const compileInput: CompileInput = { ...ctx, examItems: buildExamItems(ctx.exercises, ctx.mcGroups), key };
+  // Unbound: names and results belong to the whole exam; the sheets bind each version themselves (`versionInputs`).
+  const compileInput: CompileInput = { ...ctx, allExercises: ctx.allExercises ?? ctx.exercises, exam: unbindVersion(ctx.exam), examItems: buildExamItems(ctx.exercises, ctx.mcGroups), key };
+  ctx.exam = compileInput.exam;
 
   const zip = new ZipBuilder();
   const warnings: string[] = [];
@@ -78,7 +81,8 @@ export async function runExamExport(
   if (has('latex')) {
     await part('export.exam.options.latex', async () => {
       progress(translate('export.exam.steps.latex'));
-      zip.add(examFileName(ctx.exam, [FILE_KIND.latex], 'zip'), await buildLatexZip(compileInput));
+      // One LaTeX project per version; the file name carries its label.
+      for (const input of versionInputs(compileInput)) zip.add(examFileName(input.exam, [FILE_KIND.latex], 'zip'), await buildLatexZip(input)); // NOSONAR: one version at a time
       // The exam and its exercises in importable form: this ZIP can be imported again (issue #145).
       warnings.push(...(await addReimportData(zip, compileInput)));
     });
@@ -144,7 +148,7 @@ async function addResultParts(o: {
   if (has('summary')) {
     await o.part('export.exam.options.summary', async () => {
       progress(translate('export.exam.steps.summary'));
-      zip.add(examFileName(ctx.exam, [FILE_KIND.summary], 'pdf'), await renderSummaryPdf(await summaryInput(ctx.exam, o.compileInput.exercises, results, o.key)));
+      zip.add(examFileName(ctx.exam, [FILE_KIND.summary], 'pdf'), await renderSummaryPdf(await summaryInput(ctx.exam, o.compileInput.allExercises, results, o.key)));
     });
   }
   if (!has('graded') && !has('gradedCombined')) return;
@@ -155,7 +159,9 @@ async function addResultParts(o: {
 
 /** `manifest.json` plus one `exercises/<name>/` folder per linked exercise, read back by `archive/zipImport.ts`. Settings only: results, scans and the logo never go into a re-importable ZIP. */
 async function addReimportData(zip: ZipBuilder, input: CompileInput): Promise<string[]> {
-  const { exam, exercises, key } = input;
+  const { exam, key } = input;
+  // Every version's exercises, each once.
+  const exercises = uniqueExercises(input.allExercises);
   const warnings: string[] = [];
   const structure = await examRepository.getStructure(exam.id);
   // Folders are claimed first (in order), then the exercises' files load together.
@@ -208,11 +214,12 @@ async function addReimportData(zip: ZipBuilder, input: CompileInput): Promise<st
     exercises: entries,
     links: structure.links.map((l) => ({
       exerciseId: l.exerciseId,
+      versionId: l.versionId,
       orderIndex: l.orderIndex ?? 1,
       mcGroupId: l.mcGroupId ?? null,
       subIndex: l.subIndex ?? null,
     })),
-    mcGroups: structure.mcGroups.map((g) => ({ id: g.id, title: g.title, scoringText: g.scoringText, orderIndex: g.orderIndex })),
+    mcGroups: structure.mcGroups.map((g) => ({ id: g.id, versionId: g.versionId, title: g.title, scoringText: g.scoringText, orderIndex: g.orderIndex })),
   };
   zip.add(ZIP_MANIFEST, JSON.stringify(manifest, null, 2));
   return warnings;
@@ -230,12 +237,25 @@ async function buildLatexZip(input: CompileInput): Promise<Uint8Array> {
   return latex.toBytes();
 }
 
+/** One compile input per version (a single exam: the one version, unlabelled), each bound so its sheets carry its label and breaks. */
+function versionInputs(input: CompileInput): CompileInput[] {
+  return versionsOf(input.exam).map((v) => {
+    const bound = bindContext(input, v.id);
+    return { ...bound, allExercises: input.allExercises, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: input.key };
+  });
+}
+
+/** One PDF set (task sheet and solution) per version; file names carry the version label. */
 async function addCompiledPdfs(zip: ZipBuilder, input: CompileInput): Promise<string[]> {
-  const res = await compileExamPreview(input);
-  zip.add(`pdf/${examFileName(input.exam, [FILE_KIND.exam], 'pdf')}`, res.angabe.pdfBytes);
-  zip.add(`pdf/${examFileName(input.exam, [FILE_KIND.solution], 'pdf')}`, res.loesung.pdfBytes);
-  if (!res.missingGraphics.length) return [];
-  return [translate('export.exam.warnings.missingGraphics', { files: [...new Set(res.missingGraphics)].join(', ') })];
+  const missing: string[] = [];
+  for (const one of versionInputs(input)) {
+    const res = await compileExamPreview(one); // NOSONAR: one version at a time
+    zip.add(`pdf/${examFileName(one.exam, [FILE_KIND.exam], 'pdf')}`, res.angabe.pdfBytes);
+    zip.add(`pdf/${examFileName(one.exam, [FILE_KIND.solution], 'pdf')}`, res.loesung.pdfBytes);
+    missing.push(...res.missingGraphics);
+  }
+  if (!missing.length) return [];
+  return [translate('export.exam.warnings.missingGraphics', { files: [...new Set(missing)].join(', ') })];
 }
 
 async function summaryInput(exam: ExamContext['exam'], exercises: ExerciseRecord[], results: LoadedResults, key: CryptoKey | null): Promise<SummaryInput> {
@@ -256,13 +276,13 @@ export async function renderExamSummaryPdf(examId: string): Promise<Uint8Array> 
   if (!key) throw new Error(translate('dashboard.sessionState.lockedTitle'));
   const ctx = await loadExamCompileContext(examId, key);
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
-  return renderSummaryPdf(await summaryInput(ctx.exam, ctx.exercises, await loadResults({ exam: ctx.exam, exercises: ctx.exercises, key }), key));
+  return renderSummaryPdf(await summaryInput(ctx.exam, ctx.allExercises ?? ctx.exercises, await loadResults({ exam: ctx.exam, allExercises: ctx.allExercises ?? ctx.exercises, key }), key));
 }
 
 export type LoadedResults = Awaited<ReturnType<typeof loadResults>>;
 
-/** Students, submissions (without scan bytes; `forEachGradedPdf` fetches each), scores and grade rows of an exam, through the repositories (so from wherever the account's mode keeps results); `rows[i]` belongs to `students[i]`. */
-export async function loadResults({ exam, exercises, key }: Pick<CompileInput, 'exam' | 'exercises' | 'key'>) {
+/** Students, submissions (without scan bytes; `forEachGradedPdf` fetches each), scores and grade rows of an exam, through the repositories (so from wherever the account's mode keeps results); `rows[i]` belongs to `students[i]`. *allExercises* holds every version's links: each submission is scored on its own version's. */
+export async function loadResults({ exam, allExercises: exercises = [], key }: Pick<ExamContext, 'exam' | 'allExercises'> & { key: CryptoKey | null }) {
   const [submissions, students, scoreRecords] = await Promise.all([
     submissionRepository.getByExamId(exam.id, key),
     studentRepository.getByExamId(exam.id, key),
@@ -270,7 +290,7 @@ export async function loadResults({ exam, exercises, key }: Pick<CompileInput, '
   ]);
   const computed = computeExamResults(exam, exercises, submissions, scoreRecords);
   const rows = await buildGradeRows(exam, students, submissions, computed);
-  return { submissions, students, scoreRecords, computed, rows };
+  return { exam, exercises, submissions, students, scoreRecords, computed, rows };
 }
 
 /** The objections per submission id; nothing is read when no review part is chosen, and a failed read becomes a warning. */
@@ -287,7 +307,7 @@ async function loadReviewItems(examId: string, key: CryptoKey, options: ReviewPr
 
 /** Renders the graded PDF of each submission (one at a time, which keeps memory bounded) and hands it to *onPdf*; a submission without a scan or a failing render becomes a warning. *only* limits it to those submission ids. */
 export async function forEachGradedPdf(
-  { submissions, scoreRecords, computed, rows }: LoadedResults,
+  { exam, exercises, submissions, scoreRecords, computed, rows }: LoadedResults,
   key: CryptoKey,
   fallbackKey: CryptoKey | null,
   onPdf: (pdf: Uint8Array, row: GradeRow | undefined, state: GradingState, name: string) => Promise<void> | void,
@@ -299,7 +319,16 @@ export async function forEachGradedPdf(
   const scoresBySubmission = new Map<string, typeof scoreRecords>();
   for (const sc of scoreRecords) scoresBySubmission.set(sc.submissionId, [...(scoresBySubmission.get(sc.submissionId) ?? []), sc]);
   const chosen = options.only ? submissions.filter((sub) => options.only?.has(sub.id)) : submissions;
-  const scoreBoxes = chosen.length > 0 ? await loadScoreBoxContext(chosen[0].examId, key) : null;
+  // One score-box layout per version, loaded on first use.
+  const boxLoads = new Map<string, Promise<ScoreBoxContext | null>>();
+  const scoreBoxesOf = (versionId: string) => {
+    let load = boxLoads.get(versionId);
+    if (!load) {
+      load = loadScoreBoxContext(exam.id, key, versionId);
+      boxLoads.set(versionId, load);
+    }
+    return load;
+  };
   const reviewPrint = options.reviewPrint ?? DEFAULT_REVIEW_PRINT;
   const reviewBySubmission = chosen.length > 0 ? await loadReviewItems(chosen[0].examId, key, reviewPrint, warnings) : new Map<string, GradingReviewItem[]>();
 
@@ -318,7 +347,10 @@ export async function forEachGradedPdf(
         warnings.push(translate('export.exam.warnings.noScan', { name }));
         continue;
       }
-      const pdf = await renderGradedPdf(full, scoresBySubmission.get(sub.id) ?? [], key, { fallbackKey, scoreBoxes, studentName: row?.studentName, review: { items: reviewBySubmission.get(sub.id) ?? [], options: reviewPrint } }); // NOSONAR: one scan at a time keeps memory bounded
+      const versionId = versionIdOf(sub, exam);
+      const scoreBoxes = await scoreBoxesOf(versionId); // NOSONAR: cached per version
+      const own = exercisesOfVersion(exercises, exam, versionId);
+      const pdf = await renderGradedPdf(full, scoresBySubmission.get(sub.id) ?? [], key, { fallbackKey, scoreBoxes, exercises: own, studentName: row?.studentName, review: { items: reviewBySubmission.get(sub.id) ?? [], options: reviewPrint } }); // NOSONAR: one scan at a time keeps memory bounded
       await onPdf(pdf, row, gradingState(resultBySubmission.get(sub.id)), name); // NOSONAR: one scan at a time keeps memory bounded
     } catch (err) {
       warnings.push(translate('export.exam.warnings.gradedOne', { name, error: errorText(err) }));
@@ -401,7 +433,7 @@ export async function renderCombinedGradedPdf(
   const ctx = await loadExamCompileContext(examId, key);
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
   await logExportAction(examId, 'PDF', key);
-  const results = await loadResults({ exam: ctx.exam, exercises: ctx.exercises, key });
+  const results = await loadResults({ exam: ctx.exam, allExercises: ctx.allExercises ?? ctx.exercises, key });
   const combined = await pdfCollector(ctx.exam.title || 'exam', options.duplex ?? true);
   const warnings = await forEachGradedPdf(byStudentName(results), key, fallbackSessionKey, (pdf) => combined.add(pdf), { progress: options.progress, reviewPrint: options.reviewPrint && withoutAttachment(options.reviewPrint) });
   return { pdf: combined.pageCount > 0 ? await combined.save() : null, pageCount: combined.pageCount, warnings };
