@@ -181,6 +181,10 @@ export const help = {
                 h: 'Zeitzuschlag, Großdruck und Timer',
                 p1: 'Tragen Sie bei den Prüfungsdaten die Arbeitszeit und bei Bedarf eine Einlesezeit in Minuten ein. Auf der Seite Schüler bekommt jede Person bei Bedarf einen Zeitzuschlag (in Minuten oder Prozent) und Großdruck (A3). Der Zuschlag steht neben dem Namen auf Aufklebern und Exemplaren, Großdruck-Exemplare kommen als eigene A3-Datei. „Timer“ übergibt Arbeitszeit, Einlesezeit und Zuschläge an den Examtimer im Prüfungsraum.',
             },
+            s7: {
+                h: 'Gruppen und Nachtermine',
+                p1: 'Mit „+“ neben den Reitern im Schritt Aufgaben legen Sie Gruppe B (bis D) gegen Abschreiben oder einen Nachtermin (N, N2 …) an. Jede Version hat eigene Aufgaben, MC-Blöcke und Seitenumbrüche; Kopfdaten, Layout, Bewertungsmaßstab, Schüler und Ergebnisse bleiben gemeinsam. Der Titel bekommt „– B“, die Seitencodes nennen die Version, und der Scan sortiert jede Seite selbst richtig ein.',
+            },
         },
         scanning: {
             title: 'Scannen & Zuordnen',

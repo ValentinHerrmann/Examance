@@ -53,8 +53,9 @@ UI text lives in typed catalogs under `src/lib/i18n/`.
 ## Exams and MC (details: `docs/dev/mc_model.md`)
 
 - Grading and statistics are strictly per question (`exerciseId`); `ExamMcGroup` is only LaTeX layout metadata.
-- **Group membership lives on the junction row** (`examExercises.mcGroupId`/`subIndex`, Dexie key `[examId+exerciseId]`): a `put`/`bulkPut` that omits them silently dissolves the group. Merge onto the stored record.
-- `PATCH /exams/{id}` replaces `mc_groups` and `exercise_links` wholesale; `buildExamLinkPayload()` in `exam/[id]/content/+page.svelte` is the single builder of both.
+- **Group membership lives on the junction row** (`examExercises.mcGroupId`/`subIndex`, Dexie key `[examId+versionId+exerciseId]`): a `put`/`bulkPut` that omits them or `versionId` silently dissolves the group. Merge onto the stored record.
+- `PATCH /exams/{id}` replaces `versions`, `mc_groups` and `exercise_links` wholesale; `buildExamLinkPayload()` in `lib/exam/versionContent.ts` is the single builder of all three.
+- **Exam versions** (A–D groups, retakes N…N9; issues #339, #348, `docs/dev/exam_versions.md`): picked, labelled, bound and compared only through `lib/exam/versions.ts` (`versionsOf`, `versionIdOf`, `bindVersion`, `exercisesForSubmission`, `structureIssues`, …). Anything that prints, reads a template or grades works on one version: get a bound context from `loadExamCompileContext(examId, key, versionId)` / `bindContext`; per-exercise statistics use `uniqueExercises`. Version tabs only through `exam/VersionTabs`, structure warnings through `exam/VersionStructureNotice`. A single-version exam must look and print exactly as before.
 - The editor's MC question is LaTeX, never escaped; options and answer key are read from the LaTeX (`printedMcOptions`), the stored `correct_answers` is only a fallback.
 - `routes/exam/new` only creates an empty exam (`ExamMetadataEditor` in `create` mode); selection, groups, order and preview live on the Exam step (`routes/exam/[id]/content`), layout and logo on the Layout step (`routes/exam/[id]/layout`); LaTeX packages come only from the account and the exercises (no exam level, issue #272), the grading key on Statistics. There is no second preamble builder.
 
