@@ -462,7 +462,7 @@ describe('.bgproj Archive Packer and Unpacker', () => {
       kind: 'exam',
       formatVersion: 1,
       exportedAt: new Date().toISOString(),
-      exam: { id: 'exam-zip', title: 'ZIP Exam', numVersions: 1, nameLine: false, extraNotes: null, pageBreaks: null },
+      exam: { id: 'exam-zip', title: 'ZIP Exam', nameLine: false, extraNotes: null, versions: [] },
       exercises: [{
         id: 'ex-zip', exerciseGroupId: null, variantKey: null, name: 'Zip', topic: null, grade: null, subject: null,
         questionType: 'free_text', options: [], correctAnswers: [], penalty: 0, maxPoints: 2, version: 1,

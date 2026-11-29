@@ -6,17 +6,40 @@ import { resultsAreLocal, storagePolicyStore } from '#lib/stores/storagePolicy';
 import { decryptExam } from '#lib/db/dbEncryption';
 import { serverVersion } from '#lib/crypto/pseudonymKey';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
-import type { ExamRecord, ExamExerciseRecord, ExamMcGroupRecord, ExtraNotes } from '#lib/db/schema';
+import type { ExamRecord, ExamExerciseRecord, ExamMcGroupRecord, ExamVersion, ExtraNotes } from '#lib/db/schema';
 import { invalidateOwner } from '#lib/latex/compileCache';
 import { newTrashGroup, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedExamRows } from '#lib/trash/localTrash';
 import { stepChecksField, type StepChecks } from '#lib/exam/examChecks';
 import { splitLegacyDatum } from '#lib/utils/examLabel';
 
-/** Undefined (unknown) stays undefined so a later save leaves the server's value alone. */
-function pageBreaksField(value: unknown): string[] | null | undefined {
-  if (value === undefined) return undefined;
+function pageBreaksField(value: unknown): string[] | null {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
+}
+
+/** The versions from the API (snake_case) or a stored record (camelCase); undefined when the source has none (an old copy). */
+function versionsField(value: unknown): ExamVersion[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  return value.map((v: any, idx: number) => ({
+    id: String(v.id),
+    kind: v.kind === 'retake' ? 'retake' : 'group',
+    label: String(v.label),
+    orderIndex: v.order_index ?? v.orderIndex ?? idx,
+    datum: v.datum ?? null,
+    pageBreaks: pageBreaksField(v.page_breaks !== undefined ? v.page_breaks : v.pageBreaks),
+  }));
+}
+
+/** The versions as the API takes them (`PATCH /exams/{id}` replaces the list). */
+export function versionsToApi(versions: ExamVersion[]): unknown[] {
+  return versions.map((v) => ({
+    id: v.id,
+    kind: v.kind,
+    label: v.label,
+    order_index: v.orderIndex,
+    datum: v.datum || null,
+    page_breaks: v.pageBreaks && v.pageBreaks.length > 0 ? v.pageBreaks : null,
+  }));
 }
 
 /** Accepts the API (snake_case) and the local (camelCase) shape; undefined stays undefined. */
@@ -88,7 +111,9 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     lehrernachname: raw.lehrernachname,
     infoText: raw.info_text || raw.infoText,
     gradingKey: raw.grading_key || raw.gradingKey,
-    pageBreaks: pageBreaksField(raw.page_breaks !== undefined ? raw.page_breaks : raw.pageBreaks),
+    versions: versionsField(raw.versions),
+    // Only a copy sealed before versions carries breaks of its own; `versionsOf` reads them as version A's.
+    ...(raw.versions ? {} : { pageBreaks: pageBreaksField(raw.page_breaks ?? raw.pageBreaks) }),
     nameLine: (raw.name_line ?? raw.nameLine) === true,
     mcCorrectionHint: (raw.mc_correction_hint ?? raw.mcCorrectionHint) === true,
     ...printFieldsOf(raw),
@@ -97,7 +122,6 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     stepChecks: stepChecksField(raw.step_checks !== undefined ? raw.step_checks : raw.stepChecks),
     latexPreamble: raw.latex_preamble || raw.latexPreamble,
     latexTemplate: raw.latex_template || raw.latexTemplate,
-    numVersions: raw.num_versions || raw.numVersions || 1,
     retentionUntil: raw.retention_until || raw.retentionUntil || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
     compilationStatus: raw.compilation_status || raw.compilationStatus || 'pending',
     createdAt: raw.created_at || raw.createdAt || new Date().toISOString(),
@@ -128,8 +152,6 @@ export function mapExamRecordToApi(exam: ExamRecord): any {
     lehrernachname: exam.lehrernachname,
     info_text: exam.infoText,
     grading_key: exam.gradingKey,
-    // Empty or null clears the breaks, undefined leaves them alone.
-    page_breaks: exam.pageBreaks,
     // Undefined leaves the stored choice alone.
     name_line: exam.nameLine,
     mc_correction_hint: exam.mcCorrectionHint,
@@ -170,6 +192,7 @@ export const examRepository = {
       return {
         links: (remote.exercises ?? []).map((e: any, idx: number) => ({
           examId,
+          versionId: e.version_id,
           exerciseId: e.id,
           orderIndex: e.order_index ?? idx + 1,
           mcGroupId: e.mc_group_id ?? undefined,
@@ -178,6 +201,7 @@ export const examRepository = {
         mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
           id: g.id,
           examId,
+          versionId: g.version_id,
           title: g.title,
           scoringText: g.scoring_text,
           orderIndex: g.order_index ?? idx + 1,
@@ -335,7 +359,8 @@ export const examRepository = {
         await db.submissions.where('examId').equals(id).delete();
         await db.examStudents.where('examId').equals(id).delete();
         await db.students.where('examId').equals(id).delete();
-        await db.omrTemplates.delete(id); // id === examId (one template per exam)
+        // One template per version, all under the exam's id index.
+        await db.omrTemplates.where('examId').equals(id).delete();
       }
     );
   },

@@ -15,6 +15,7 @@ import { getAccountPackages } from "#lib/latex/packageSettings";
 import { translate } from "#lib/i18n";
 import { printSettingsOf, printsNameLine, type PaperStyle } from "#lib/exam/printLayout";
 import { extraSheetCodesLatex, pageCodesLatex } from "#lib/exam/pageCodes";
+import { boundVersion, examCacheId, pageCodeLabel } from "#lib/exam/versions";
 
 /** One `\Aufgabe` block of the exam and the exercise ids it scores (several for an MC group); block i is exam position i + 1 (`\thePunkte`). */
 export interface ExerciseBlock {
@@ -121,8 +122,8 @@ export function buildExamLatex(
 \begin{document}
 \Testart{${exam.testart || "Kurzarbeit"}}
 \Klasse{${examCourse(exam)}}
-\Datum{${printedDatum(exam)}}
-\Nr{${exam.nr || "1"}}
+\Datum{${printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam)}}
+\Nr{${exam.nr || "1"}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
 
 ${exerciseInputs}
 ${extraNotesLatex(exam.extraNotes)}
@@ -164,7 +165,7 @@ function pageCodeDefinitions(exam: ExamRecord, options: string): string {
   // Extra pages carry the writing space's heading and note, also when the rest-of-page area is off.
   const notes = exam.extraNotes ?? DEFAULT_EXTRA_NOTES;
   const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}`;
-  return [print.pageCodes && pageCodesLatex(exam.id), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
+  return [print.pageCodes && pageCodesLatex(exam.id, undefined, pageCodeLabel(boundVersion(exam))), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
 }
 
 /** The exam-independent extra sheet (issue #228): one duplex sheet of *paper*, a sticker spot on the front and the code `EXM1:X` on both sides. */
@@ -260,14 +261,14 @@ export async function compileExamPreview(input: ExamPreviewInput): Promise<ExamP
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo, synctex: true };
 
   const angabePromise = compileWithCache(
-    { kind: "exam", id: exam.id, variant: sheetVariant(input.draft) },
+    { kind: "exam", id: examCacheId(exam), variant: sheetVariant(input.draft) },
     src.angabeTex,
     useLocal,
     input.onStatus,
     opts
   );
   const compileLoesung = () =>
-    compileWithCache({ kind: "exam", id: exam.id, variant: "loesung" }, src.loesungTex, useLocal, undefined, opts);
+    compileWithCache({ kind: "exam", id: examCacheId(exam), variant: "loesung" }, src.loesungTex, useLocal, undefined, opts);
   // The server has two compile slots, so both sheets run at once (issue #341); the browser engine is one queue anyway.
   const loesungPromise = input.solution !== false && !useLocal ? compileLoesung() : null;
   // Never left unhandled while the task sheet is awaited: its error surfaces at the await below.

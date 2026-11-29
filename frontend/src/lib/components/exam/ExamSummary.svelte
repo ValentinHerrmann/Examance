@@ -5,6 +5,7 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { examCourse } from "#lib/utils/examLabel";
+  import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import { Badge, LinkButton } from "#lib/components/ui";
   import LogoPreview from "#lib/components/logo/LogoPreview.svelte";
   import type { ExamLogoPreview, LogoSource } from "#lib/latex/logo";
@@ -67,8 +68,8 @@
   {:else if exam.createdAt}
     <span>{$t("dashboard.examList.dateLabel", { date: $fmt.date(exam.createdAt) })}</span>
   {/if}
-  {#if exam.numVersions && exam.numVersions > 1}
-    <span>{$t("dashboard.examList.versionsCount", { count: exam.numVersions })}</span>
+  {#if hasSeveralVersions(exam)}
+    <span>{$t("dashboard.examList.versionsCount", { count: versionsOf(exam).length })} ({versionsOf(exam).map((v) => (v.datum ? `${v.label} ${v.datum}` : v.label)).join(", ")})</span>
   {/if}
 </div>
 {#if exam.retentionUntil}

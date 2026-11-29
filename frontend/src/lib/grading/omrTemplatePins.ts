@@ -4,6 +4,8 @@ import { api } from "#lib/api/client";
 import { base64ToUint8Array, uint8ArrayToBase64 } from "#lib/crypto/aesGcm";
 import { enqueueOrThrow } from "#lib/services/offlineQueue";
 import type { OmrPinSource, OmrTemplateCandidate } from "./omrTemplateChoice";
+import { boundVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
+import type { ExamVersion } from "#lib/db/schema";
 import { computeOmrTemplateHash, prepareOmrTemplate, type ExamCompileContext, type ExamItemRef } from "./omrTemplatePrep";
 
 interface PinRow {
@@ -18,6 +20,12 @@ interface PinRow {
 type LayoutContext = ExamCompileContext & { examItems?: ExamItemRef[] };
 
 const pinsPath = (examId: string) => `/exams/${examId}/omr-template-pins`;
+
+/** The pins of one exam version: a pin names its version in its sealed payload (absent = A). */
+export function pinsOfVersion(pins: OmrTemplateCandidate[], version: Pick<ExamVersion, 'label'>): OmrTemplateCandidate[] {
+  const label = pageCodeLabel(version);
+  return pins.filter((pin) => (pin.payload.versionLabel ?? null) === label);
+}
 
 /** The exam's pins, newest first; a pin that does not open is skipped (logged), never shown as another layout. Throws on a failed read. */
 export async function listOmrTemplatePins(examId: string, key: CryptoKey | null): Promise<OmrTemplateCandidate[]> {
@@ -36,7 +44,7 @@ export async function listOmrTemplatePins(examId: string, key: CryptoKey | null)
 
 /** The current layout's template: the stored one while its hash matches, else a fresh capture. Throws with the reason when none can be made. */
 export async function loadCurrentOmrTemplate(examId: string, key: CryptoKey | null, ctx: LayoutContext, onProgress?: (msg: string) => void): Promise<OmrTemplateCandidate> {
-  const existing = await loadOmrTemplateEncrypted(examId, key);
+  const existing = await loadOmrTemplateEncrypted(examId, key, omrTemplateKey(examId, boundVersion(ctx.exam)));
   const hash = await computeOmrTemplateHash(ctx);
   if (existing?.payload && existing.record.exercisesHash === hash) return { hash, payload: existing.payload };
   const res = await prepareOmrTemplate({ ...ctx, examId, key, onProgress });
@@ -86,7 +94,9 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 export async function loadOmrTemplateCandidates(examId: string, key: CryptoKey | null, ctx: LayoutContext | null, onProgress?: (msg: string) => void): Promise<OmrCandidatesResult> {
   const out: OmrCandidatesResult = { candidates: [] };
   try {
-    out.candidates = await listOmrTemplatePins(examId, key);
+    const pins = await listOmrTemplatePins(examId, key);
+    // Only the scanned version's layouts: a B page never reads with A's boxes.
+    out.candidates = ctx ? pinsOfVersion(pins, boundVersion(ctx.exam)) : pins;
   } catch (err) {
     out.pinsError = messageOf(err);
   }
@@ -107,7 +117,7 @@ export interface OmrPinState {
 }
 
 export async function omrPinState(ctx: LayoutContext, key: CryptoKey | null): Promise<OmrPinState | null> {
-  const pins = await listOmrTemplatePins(ctx.exam.id, key);
+  const pins = pinsOfVersion(await listOmrTemplatePins(ctx.exam.id, key), boundVersion(ctx.exam));
   if (pins.length === 0) return null;
   const hash = await computeOmrTemplateHash(ctx);
   return { pinnedAt: pins[0].pinnedAt ?? "", differs: pins[0].hash !== hash };

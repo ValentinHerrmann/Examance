@@ -87,8 +87,11 @@ export function contentStamp(exam: ExamRecord, exercises: ExerciseRecord[]): str
     const head = [
         // The printed date line, so an exam whose minutes only moved out of the date text (migration 0067) keeps its stamp.
         e.title, e.testart, e.grade, e.klasse, e.durationMinutes || e.readingMinutes ? printedDatum(e) : e.datum, e.nr, e.fach, e.lehrernachname, e.infoText,
-        e.latexPreamble, e.latexTemplate, e.numVersions, e.pageBreaks, e.nameLine,
+        // The 1 stands where the never-used `numVersions` was, so older stamps stay valid.
+        e.latexPreamble, e.latexTemplate, 1, e.pageBreaks, e.nameLine,
         e.mcCorrectionHint, e.extraNotes,
+        // Only for a bound version other than a single one (issues #339, #348), so single-version stamps stay as they were.
+        ...(e.versionLabel ? [e.versionLabel, e.versionDatum ?? null] : []),
         // Only when set, so stamps of exams without an override (all older ones) stay as they were.
         ...(e.course ? [e.course] : []),
         // Only when they differ from the old layout, so stamps of older exams stay as they were.

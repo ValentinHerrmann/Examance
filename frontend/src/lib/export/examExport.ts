@@ -6,6 +6,7 @@ import { logExportAction } from '#lib/gdpr/exportAudit';
 import { buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { compileExamPreview, prepareExamSources } from '#lib/exam/examPreview';
 import { printSettingsOf } from '#lib/exam/printLayout';
+import { versionsOf } from '#lib/exam/versions';
 import { translate, type TranslationKey } from '#lib/i18n';
 import { mergeResources } from '#lib/latex/resources';
 import { stripSourceMarkers } from '#lib/latex/sourceMap';
@@ -188,9 +189,8 @@ async function addReimportData(zip: ZipBuilder, input: CompileInput): Promise<st
       infoText: exam.infoText,
       latexPreamble: exam.latexPreamble,
       latexTemplate: exam.latexTemplate,
-      numVersions: exam.numVersions,
       gradingKey: exam.gradingKey,
-      pageBreaks: exam.pageBreaks ?? null,
+      versions: versionsOf(exam),
       nameLine: exam.nameLine ?? false,
       mcCorrectionHint: exam.mcCorrectionHint ?? false,
       pageCodes: exam.pageCodes ?? false,

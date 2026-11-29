@@ -16,7 +16,7 @@ import { parseStudentQr, stickerRawOf } from "#lib/utils/studentQr";
 import { randomCode } from "#lib/utils/randomCode";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 import { qrResultOf, type QrResult } from "#lib/scan/qrText";
-import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
+import { codeMatchesExam, examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { scanViewport } from "#lib/scan/scanViewport";
 import { addPlaceholderPage, attachOriginals, carryAttachments, halfImage, isA3Landscape, isLandscape, placeholderOf, splitA3 } from "#lib/scan/scanPdf";
@@ -258,9 +258,11 @@ export interface PageCodes {
   unknownId?: string;
   /** The page carries the extra-sheet code (`EXM1:X`, issue #228); its student comes from the sticker. */
   extra?: boolean;
+  /** The page code's version label (`pageCodeLabel`); absent for version A (issues #339, #348). */
+  version?: string;
 }
 
-type CodesFound = { student: QrResult | null; page?: number; foreign: boolean; unknownId?: string; extra: boolean };
+type CodesFound = { student: QrResult | null; page?: number; version?: string; foreign: boolean; unknownId?: string; extra: boolean };
 
 /** Adds what one decoded QR text says to *found*. */
 function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, found: CodesFound): void {
@@ -274,11 +276,14 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
     found.student ??= qrResultOf(text);
     return;
   }
-  if (code.tag !== tag) {
+  if (!codeMatchesExam(code, tag)) {
     found.foreign = true;
     return;
   }
-  found.page ??= code.page;
+  if (found.page === undefined) {
+    found.page = code.page;
+    found.version = code.version;
+  }
   if (!code.id) return;
   const raw = ids.get(code.id);
   if (raw) found.student = qrResultOf(raw);
@@ -289,11 +294,12 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
 export function classifyCodes(texts: readonly string[], tag: string, ids: ReadonlyMap<string, string> = new Map()): PageCodes {
   const found: CodesFound = { student: null, foreign: false, extra: false };
   for (const text of texts) readCode(text, tag, ids, found);
-  const { student, page, foreign, unknownId, extra } = found;
+  const { student, page, version, foreign, unknownId, extra } = found;
   const own = page !== undefined;
   return {
     student: foreign && !own ? null : student,
     page,
+    ...(version ? { version } : {}),
     foreign: foreign && !own,
     ...(unknownId && !student ? { unknownId } : {}),
     ...(extra && !own ? { extra: true } : {}),

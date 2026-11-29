@@ -34,6 +34,7 @@ import { isAuthenticated } from "#lib/stores/session";
 import { effectiveLatexCompilation } from "#lib/stores/capabilities";
 import { translate } from "#lib/i18n";
 import { sha256Hex } from "#lib/crypto/hex";
+import { bindVersion, boundVersion, examCacheId, exercisesOfVersion, mcGroupsOfVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
 
 export interface ExamItemRef {
   type: "exercise" | "mc_group";
@@ -75,17 +76,38 @@ export function mapRemoteMcGroups(rawGroups: any[]): McGroup[] {
       typeof m === "string" ? m : m.id,
     ),
     orderIndex: g.order_index ?? g.orderIndex ?? idx + 1,
+    versionId: g.version_id ?? g.versionId,
   }));
 }
 
 export interface ExamCompileContext {
+  /** Bound to one version (`bindVersion`): its page breaks, date and printed label. */
   exam: ExamRecord;
+  /** The bound version's exercises and MC groups. */
   exercises: ExerciseRecord[];
   libraryExercises: ExerciseRecord[];
   mcGroups: McGroup[];
+  /** Every version's exercises and MC groups, for `bindContext` to another version. */
+  allExercises?: ExerciseRecord[];
+  allMcGroups?: McGroup[];
 }
 
-export async function loadExamCompileContext(examId: string, key: CryptoKey | null): Promise<ExamCompileContext | null> {
+/** The same context bound to another version of the exam (issues #339, #348). */
+export function bindContext(ctx: ExamCompileContext, versionId?: string | null): ExamCompileContext {
+  const allExercises = ctx.allExercises ?? ctx.exercises;
+  const allMcGroups = ctx.allMcGroups ?? ctx.mcGroups;
+  return {
+    ...ctx,
+    exam: bindVersion(ctx.exam, versionId),
+    exercises: exercisesOfVersion(allExercises, ctx.exam, versionId),
+    mcGroups: mcGroupsOfVersion(allMcGroups, ctx.exam, versionId),
+    allExercises,
+    allMcGroups,
+  };
+}
+
+/** The exam with its exercises, MC groups and the library, bound to *versionId* (default: the first version). */
+export async function loadExamCompileContext(examId: string, key: CryptoKey | null, versionId?: string | null): Promise<ExamCompileContext | null> {
   let exam: ExamRecord | null = null;
   let exercises: ExerciseRecord[] = [];
   let mcGroups: McGroup[] = [];
@@ -123,7 +145,7 @@ export async function loadExamCompileContext(examId: string, key: CryptoKey | nu
     // The library is optional: MC groups still resolve from the exam's own exercises.
   }
 
-  return { exam, exercises, libraryExercises, mcGroups };
+  return bindContext({ exam, exercises, libraryExercises, mcGroups }, versionId);
 }
 
 type OmrLayoutInput = ExamCompileContext & { examItems?: ExamItemRef[] };
@@ -155,7 +177,7 @@ export type OmrTemplateStatus = "none" | "ready" | "stale";
 /** Whether the stored OMR template still matches the printed layout (same hash as the scan/verify checks); never regenerates one. */
 export async function omrTemplateStatus(ctx: OmrLayoutInput, key: CryptoKey | null): Promise<OmrTemplateStatus> {
   if (resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).length === 0) return "none";
-  const existing = await loadOmrTemplateEncrypted(ctx.exam.id, key);
+  const existing = await loadOmrTemplateEncrypted(ctx.exam.id, key, omrTemplateKey(ctx.exam.id, boundVersion(ctx.exam)));
   if (!existing?.payload) return "none";
   return existing.record.exercisesHash === (await computeOmrTemplateHash(ctx)) ? "ready" : "stale";
 }
@@ -305,7 +327,7 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
 
   // The blank sheet is the exam's Angabe (same builder, options and resources), so it shares that slot: a fresh preview or print compile is reused, the Print step reuses this one, and it starts from the draft's aux files (issue #341).
   const result = await compileWithCache(
-    { kind: "exam", id: examId, variant: "angabe" },
+    { kind: "exam", id: examCacheId(exam), variant: "angabe" },
     fullTex,
     useLocal,
     (status) => {
@@ -335,9 +357,10 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
 
   const blockIds = buildExerciseBlocks(examItems, exercises, libraryExercises, mcGroups).map((b) => b.exerciseIds);
   const positions = mapScorePositions(blockIds, pages);
-  const payload: OmrTemplatePayload = { pages, version: OMR_TEMPLATE_VERSION, positions };
+  const versionLabel = pageCodeLabel(boundVersion(exam));
+  const payload: OmrTemplatePayload = { pages, version: OMR_TEMPLATE_VERSION, positions, ...(versionLabel ? { versionLabel } : {}) };
   const exercisesHash = await hashOmrTemplate(mcExercises, mcGroups, fullTex);
-  await saveOmrTemplateEncrypted(examId, exercisesHash, payload, key);
+  await saveOmrTemplateEncrypted(examId, exercisesHash, payload, key, omrTemplateKey(examId, boundVersion(exam)));
   
   const totalBubbles = pages.reduce((sum, p) => sum + p.bubbles.length, 0);
   const totalScoreBoxes = pages.reduce((sum, p) => sum + (p.scoreBoxes?.length ?? 0), 0);

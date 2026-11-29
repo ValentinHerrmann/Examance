@@ -94,6 +94,7 @@ async function mirrorMcGroups(id: string, groups: McGroup[]): Promise<void> {
   const records = groups.map((g, idx) => ({
     id: g.id,
     examId: id,
+    versionId: g.versionId ?? "",
     title: g.title,
     scoringText: g.scoringText,
     orderIndex: g.orderIndex ?? idx + 1,
@@ -115,11 +116,12 @@ async function mirrorExercises(
   // When the response said nothing about groups, membership comes from the rows we already hold rather than from the response's silence.
   const storedLinks = groupsAreAuthoritative
     ? new Map<string, ExamExerciseRecord>()
-    : new Map((await db.examExercises.where("examId").equals(id).toArray()).map((link) => [link.exerciseId, link]));
+    : new Map((await db.examExercises.where("examId").equals(id).toArray()).map((link) => [`${link.versionId}:${link.exerciseId}`, link]));
   const junctions = remoteExercises.map((ex: any, idx: number) => {
-    const stored = storedLinks.get(ex.id);
+    const stored = storedLinks.get(`${ex.versionId ?? ""}:${ex.id}`);
     return {
       examId: id,
+      versionId: ex.versionId ?? "",
       exerciseId: ex.id,
       orderIndex: ex.orderIndex || idx + 1,
       mcGroupId: ex.mcGroupId ?? stored?.mcGroupId,

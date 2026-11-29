@@ -16,6 +16,7 @@ export function mapApiToExerciseRecord(raw: any): ExerciseRecord {
     orderIndex: raw.order_index ?? raw.orderIndex ?? 0,
     subIndex: raw.sub_index ?? raw.subIndex,
     mcGroupId: raw.mc_group_id || raw.mcGroupId,
+    versionId: raw.version_id ?? raw.versionId,
     title: raw.name || raw.title || 'Exercise',
     name: raw.name || raw.title,
     latexBody: raw.latex_body || raw.latexBody || '',
@@ -88,7 +89,7 @@ export const exerciseRepository = {
             const rawEx = await db.exercises.get(link.exerciseId);
             if (!rawEx) return null;
             const ex = await decryptExercise(rawEx, key);
-            return { ...ex, orderIndex: link.orderIndex, subIndex: link.subIndex, mcGroupId: link.mcGroupId };
+            return { ...ex, orderIndex: link.orderIndex, subIndex: link.subIndex, mcGroupId: link.mcGroupId, versionId: link.versionId };
           })
         );
         return exercises.filter((ex): ex is ExerciseRecord => ex !== null);
