@@ -76,10 +76,10 @@ let failed = false;
 for (const sample of SAMPLES) {
   const { xdv, pdf } = await compile(extractSourceMap(sample.build(sample.exercises)).tex); // NOSONAR: samples compile one after another on one tree
   const doc = await pdfjs.getDocument({ data: pdf.slice(), disableFontFace: true, useSystemFonts: false }).promise; // NOSONAR: as above
-  const parsed = await renderer.parse(xdv); // NOSONAR: as above
+  const prepared = await renderer.prepare(xdv); // NOSONAR: as above
   const report: string[] = [];
-  for (const page of parsed.pages) {
-    const drawn = await renderer.render(xdv, page.number, SCALE); // NOSONAR: pages draw one after another
+  for (const page of prepared.doc.pages) {
+    const drawn = await renderer.render(prepared, page.number, SCALE); // NOSONAR: pages draw one after another
     if (!drawn.drawable) {
       report.push(`p${page.number} falls back (${drawn.reason})`);
       if (MUST_DRAW.has(sample.id)) failed = true;

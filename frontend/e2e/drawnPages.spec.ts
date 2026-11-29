@@ -123,6 +123,29 @@ test.describe('drawn pages', () => {
     console.log(`three pages, edit on page 3, keystroke to page shown (median): drawn pages ${drawn.ms} ms (page ${drawn.page} drawn ${drawn.shippedMs} ms after the compile started), exact PDF ${exact.ms} ms`);
   });
 
+  test('[editor] back from Exact PDF, pages show the newer PDF, not older drawings', async ({ page }) => {
+    // Regression (#357 review): compiles that draw nothing (Exact PDF mode, a cache hit) left older drawings and their page count over the newer PDF.
+    test.setTimeout(300_000);
+    const editor = await openEditor(page, BODY);
+    const sheets = editor.locator('.drawn-pages [data-page]');
+    await expect(editor.locator('.drawn-pages [data-page="1"] canvas')).toBeVisible({ timeout: 60_000 });
+    await editor.locator('.cm-content').first().click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.insertText(['', String.raw`\newpage`, 'Seite zwei.'].join('\n'));
+    await expect(editor.locator('.drawn-pages [data-page="2"] canvas')).toBeVisible({ timeout: 60_000 });
+    // The undo compiles while the exact PDF shows, so it draws nothing.
+    await editor.getByRole('radio', { name: await t(page, 'exercises.editor.previewExact') }).click();
+    await expect(editor.locator('.embed-pdf-viewer embedpdf-container').first()).toBeVisible({ timeout: 30_000 });
+    await editor.locator('.cm-content').first().click();
+    const swapped = page.waitForEvent('console', { predicate: (m) => m.text().startsWith('[preview] swap'), timeout: 60_000 });
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => readCodeMirror(editor)).not.toContain('Seite zwei');
+    await swapped;
+    await editor.getByRole('radio', { name: await t(page, 'exercises.editor.previewDrawn') }).click();
+    await expect(sheets).toHaveCount(1, { timeout: 30_000 });
+    await expect(editor.locator('.drawn-pages [data-page="1"] img')).toBeVisible({ timeout: 30_000 });
+  });
+
   test('[editor] a page with an included PDF shows from the PDF', async ({ page }) => {
     test.setTimeout(300_000);
     const editor = await openEditor(page, `${BODY}\n\n\\includegraphics[width=3cm]{example-image-a.pdf}`);

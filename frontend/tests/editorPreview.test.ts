@@ -30,6 +30,30 @@ describe('EditorPreview (issue #300)', () => {
   });
 });
 
+describe('EditorPreview drawn pages (issue #352)', () => {
+  // Regression: a cache hit after an undo drew nothing, and the pane kept the edited drawing over the older text's PDF.
+  it('records each PDF’s compile, so drawings of an earlier compile count as older', async () => {
+    const preview = new EditorPreview();
+    vi.spyOn(preview, 'drawnMode', 'get').mockReturnValue(true);
+    compileExercisePreview.mockImplementationOnce(async (req: { drawn?: (v: 'angabe') => { onPage: (p: unknown) => void; onDone: (n: number) => void } }) => {
+      const draw = req.drawn!('angabe');
+      draw.onPage({ page: 1, bitmap: { close() {} }, width: 595, height: 842 });
+      draw.onPage({ page: 2, bitmap: { close() {} }, width: 595, height: 842 });
+      draw.onDone(2);
+      return { angabe: pdf, loesung: null, missingGraphics: [] };
+    });
+    await preview.compile(input);
+    const pages = preview.drawn.angabe;
+    const drawnBy = pages.pages[0]!.generation;
+    expect(pages.pdfGeneration(preview.pdfUrl!)).toBe(drawnBy);
+    // The cache hit: a PDF, no pages and no count.
+    compileExercisePreview.mockResolvedValueOnce({ angabe: pdf, loesung: null, missingGraphics: [] });
+    await preview.compile(input);
+    expect(pages.pdfGeneration(preview.pdfUrl!)).toBeGreaterThan(drawnBy);
+    expect(pages.countGeneration).toBe(drawnBy);
+  });
+});
+
 describe('EditorPreview page drags (issue #356)', () => {
   type Target = { kind: 'source'; line: number; column: number } | null;
   const at = (x: number) => ({ page: 1, x, y: 10, clientX: x, clientY: 10 });

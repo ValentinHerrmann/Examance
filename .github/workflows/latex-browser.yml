@@ -16,6 +16,9 @@ on:
       - frontend/src/lib/components/PdfEmbedViewer.svelte
       - frontend/src/lib/components/DualPdfPreview.svelte
       - frontend/src/lib/components/latex/**
+      - frontend/src/lib/components/pdf/**
+      - frontend/src/lib/components/ExerciseEditorModal.svelte
+      - frontend/src/lib/pdf/**
       - frontend/src/lib/exercise-library/editorPreview.svelte.ts
       - frontend/static/core/latex-engine/**
       - frontend/scripts/latex-engine/**
@@ -23,6 +26,7 @@ on:
       - frontend/e2e/clickAccuracy.spec.ts
       - frontend/e2e/livePreview.spec.ts
       - frontend/e2e/drawnPages.spec.ts
+      - frontend/e2e/helpers/**
       - frontend/tests/helpers/fakeTexTree.ts
       - .github/workflows/latex-browser.yml
   push:
@@ -31,6 +35,7 @@ on:
       - backend/latex-assets/**
       - backend/latex-texlive/**
       - frontend/src/lib/latex/**
+      - frontend/src/lib/pdf/**
       - frontend/static/core/latex-engine/**
       - frontend/scripts/latex-engine/**
   workflow_dispatch:

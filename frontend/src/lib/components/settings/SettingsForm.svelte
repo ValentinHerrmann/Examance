@@ -48,7 +48,10 @@
   let previewBusy = $state(false);
   let previewError = $state("");
 
-  async function setPreviewDrawn(next: boolean) {
+  /** Gated: the tile switches only once the account saved the choice (the store follows the save). */
+  async function setPreviewDrawn(event: MouseEvent, next: boolean) {
+    event.preventDefault();
+    if (next === drawnPages || previewBusy) return;
     previewBusy = true;
     previewError = "";
     try {
@@ -158,7 +161,7 @@
             checked={drawnPages}
             disabled={previewBusy || latexCompilation === "server"}
             title={$t("settings.latex.previewDrawn")}
-            onclick={() => setPreviewDrawn(true)}
+            onclick={(e) => setPreviewDrawn(e, true)}
           />
           <OptionTile
             name="previewMode"
@@ -166,7 +169,7 @@
             checked={!drawnPages}
             disabled={previewBusy || latexCompilation === "server"}
             title={$t("settings.latex.previewExact")}
-            onclick={() => setPreviewDrawn(false)}
+            onclick={(e) => setPreviewDrawn(e, false)}
           />
         </div>
         {#if latexCompilation === "server"}

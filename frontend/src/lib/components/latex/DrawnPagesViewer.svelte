@@ -5,7 +5,7 @@
   import type { PageLocator } from "#lib/pdf/embedpdf";
   import { pdfPageSizes, renderPdfPage } from "#lib/pdf/renderPages";
   import { wheelZoomTarget } from "#lib/pdf/wheelZoom";
-  import { nextStamp, type DrawnPages } from "#lib/latex/drawnPages.svelte";
+  import { needsPdfRender, nextStamp, pageCountOf, type DrawnPages } from "#lib/latex/drawnPages.svelte";
   import PageEditLayer, { type PageEditProps } from "#lib/components/latex/PageEditLayer.svelte";
   import ZoomOverlay, { type ZoomChoice } from "#lib/components/pdf/ZoomOverlay.svelte";
 
@@ -29,7 +29,8 @@
   let viewHeight = $state(0);
   /** Fit width or page, or CSS pixels per bp. */
   let zoom = $state<ZoomChoice | number>("fit-width");
-  let pdf = $state.raw<{ url: string; bytes: Uint8Array; sizes: { width: number; height: number }[]; stamp: number } | null>(null);
+  /** The shown PDF; `generation` is the compile it came from. */
+  let pdf = $state.raw<{ url: string; bytes: Uint8Array; sizes: { width: number; height: number }[]; stamp: number; generation: number } | null>(null);
   /** Pages rendered from the PDF: image URL, the PDF's stamp and the width in device pixels. */
   let fromPdf = $state.raw<({ url: string; stamp: number; px: number } | undefined)[]>([]);
   let overlay: ReturnType<typeof ZoomOverlay> | undefined = $state();
@@ -37,7 +38,7 @@
   /** Bumped when page geometry changes, so the edit layer places its marks again. */
   let version = $state(0);
 
-  let count = $derived(pages.count ?? Math.max(pages.pages.length, pdf?.sizes.length ?? 0));
+  let count = $derived(pageCountOf({ count: pages.count, countGeneration: pages.countGeneration, drawnPages: pages.pages.length }, pdf && { generation: pdf.generation, pages: pdf.sizes.length }));
   let sizes = $derived(Array.from({ length: count }, (_, i) => pages.pages[i] ?? pdf?.sizes[i] ?? A4));
   let maxWidth = $derived(Math.max(A4.width, ...sizes.map((s) => s.width)));
   let maxHeight = $derived(Math.max(A4.height, ...sizes.map((s) => s.height)));
@@ -52,11 +53,12 @@
     return choice === "actual" ? 1 : choice;
   }
 
-  /** Which source each page shows: its drawing, unless the PDF's rendering is newer. */
+  /** Which source each page shows: its drawing, unless the PDF's rendering is newer or the drawing comes from an older compile than the PDF. */
   function shown(i: number): { kind: "drawn"; bitmap: ImageBitmap } | { kind: "pdf"; url: string } | null {
     const drawn = pages.pages[i];
     const rendered = fromPdf[i];
-    if (drawn?.bitmap && (!rendered || rendered.stamp < drawn.stamp)) return { kind: "drawn", bitmap: drawn.bitmap };
+    const current = drawn?.bitmap && drawn.generation >= (pdf?.generation ?? 0);
+    if (drawn?.bitmap && (!rendered || (current && rendered.stamp < drawn.stamp))) return { kind: "drawn", bitmap: drawn.bitmap };
     return rendered ? { kind: "pdf", url: rendered.url } : null;
   }
 
@@ -71,37 +73,57 @@
     return { update: draw };
   }
 
-  /** Renders from the PDF the pages that need it, one after another. */
+  /** Renders from the PDF the pages that need it, one after another; a call while it runs makes it go over the pages again afterwards. */
   let rendering = false;
+  let again = false;
   async function renderMissing() {
-    if (rendering || !pdf) return;
+    if (rendering) {
+      again = true;
+      return;
+    }
     rendering = true;
     try {
-      for (let i = 0; i < count; i++) {
-        const current: typeof pdf = pdf;
-        if (!current || i >= current.sizes.length) break;
-        const drawn = pages.pages[i];
-        const px = Math.round(current.sizes[i].width * cssScale * dpr);
-        const rendered = fromPdf[i];
-        const sharpEnough = (scale: number) => scale >= cssScale * dpr * 0.9;
-        const needed = !drawn?.bitmap || !sharpEnough(drawn.scale);
-        if (!needed || (rendered && rendered.stamp === current.stamp && rendered.px >= px * 0.9)) continue;
-        const url = await renderPdfPage(current.bytes, i + 1, px); // NOSONAR: one page at a time keeps the main thread responsive
-        if (pdf !== current) break;
-        const next = [...fromPdf];
-        next[i] = { url, stamp: current.stamp, px };
-        fromPdf = next;
-      }
+      do {
+        again = false;
+        await renderPass(); // NOSONAR: one pass at a time keeps the main thread responsive
+      } while (again);
     } finally {
       rendering = false;
     }
   }
 
+  async function renderPass() {
+    for (let i = 0; i < count; i++) {
+      const current: typeof pdf = pdf;
+      if (!current || i >= current.sizes.length) return;
+      const px = Math.round(current.sizes[i].width * cssScale * dpr);
+      const rendered = fromPdf[i];
+      if (!needsPdfRender(pages.pages[i], current.generation, cssScale * dpr)) continue;
+      if (rendered && rendered.stamp === current.stamp && rendered.px >= px * 0.9) continue;
+      const url = await renderPdfPage(current.bytes, i + 1, px); // NOSONAR: one page at a time keeps the main thread responsive
+      if (pdf !== current) {
+        // A newer PDF came meanwhile: start over with it.
+        again = true;
+        return;
+      }
+      const next = [...fromPdf];
+      next[i] = { url, stamp: current.stamp, px };
+      fromPdf = next;
+    }
+  }
+
   async function loadPdf(url: string) {
-    const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-    const sizes = await pdfPageSizes(bytes);
-    if (src !== url) return;
-    pdf = { url, bytes, sizes, stamp: nextStamp() };
+    try {
+      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      const sizes = await pdfPageSizes(bytes);
+      if (src !== url) return;
+      pdf = { url, bytes, sizes, stamp: nextStamp(), generation: pages.pdfGeneration(url) };
+    } catch (err) {
+      // A URL already replaced (its blob revoked) is no loss; otherwise the pages stay as last drawn.
+      if (src !== url) return;
+      console.warn("Drawn pages: the PDF did not load", err);
+    }
+    // Clicks follow the newest result either way.
     onShown?.(url);
   }
 

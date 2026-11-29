@@ -73,6 +73,8 @@ export class EditorPreview {
   private running = false;
   /** Bumped by `cleanup()` (close, a new editor session): a compile still running for the old one then shows nothing. */
   private generation = 0;
+  /** Numbers every compile, so a pane knows whether its drawings or its PDF are newer (`DrawnPages`). */
+  private compileSeq = 0;
   private liveTimer: ReturnType<typeof setTimeout> | undefined;
   private liveKey = '';
   private lastMessage = '';
@@ -183,9 +185,10 @@ export class EditorPreview {
   }
 
   /** Shows a new task sheet; its clicks and marks take over once the viewer shows it, with `body` as the text it was compiled from. */
-  private setPdf(result: CompileResult, body: string): void {
+  private setPdf(result: CompileResult, body: string, compile: number): void {
     if (this.pdfUrl) URL.revokeObjectURL(this.pdfUrl);
     this.pdfUrl = pdfBytesToUrl(result.pdfBytes);
+    this.drawn.angabe.setPdfGeneration(this.pdfUrl, compile);
     this.sync.setResult('angabe', result, { url: this.pdfUrl, compiled: () => body });
   }
 
@@ -213,10 +216,10 @@ export class EditorPreview {
   }
 
   /** Asks the engine to draw pane `variant`'s pages at the scale it shows them; pages of a stale compile are dropped. */
-  private drawRequest(variant: 'angabe' | 'loesung', stale: () => boolean) {
+  private drawRequest(variant: 'angabe' | 'loesung', stale: () => boolean, compile: number) {
     const pages = this.drawn[variant];
     const scale = pages.scale;
-    pages.begin();
+    pages.begin(compile);
     return {
       scale,
       onPage: (p: Parameters<DrawnPages['put']>[0]) => (stale() ? p.bitmap?.close() : pages.put(p, scale)),
@@ -232,15 +235,16 @@ export class EditorPreview {
     let angabeShown = false;
     const generation = this.generation;
     const stale = () => generation !== this.generation;
+    const compile = ++this.compileSeq;
     try {
       this.lastInput = input;
       const res = await compileExercisePreview({
         ...input,
         solution: this.solutionShown,
-        drawn: this.drawnMode && input.useLocal ? (variant) => this.drawRequest(variant, stale) : undefined,
+        drawn: this.drawnMode && input.useLocal ? (variant) => this.drawRequest(variant, stale, compile) : undefined,
         onAngabe: (angabe) => {
           if (stale()) return;
-          this.setPdf(angabe, input.latexBody);
+          this.setPdf(angabe, input.latexBody, compile);
           angabeShown = true;
           this.showAngabe = true;
         },
@@ -249,11 +253,12 @@ export class EditorPreview {
       // The failure stays on screen until a compile succeeds, so a live recompile does not make its help flicker.
       this.error = '';
       this.log = null;
-      if (!angabeShown) this.setPdf(res.angabe, input.latexBody);
+      if (!angabeShown) this.setPdf(res.angabe, input.latexBody, compile);
       this.solutionStale = !res.loesung;
       if (res.loesung) {
         if (this.solutionUrl) URL.revokeObjectURL(this.solutionUrl);
         this.solutionUrl = pdfBytesToUrl(res.loesung.pdfBytes);
+        this.drawn.loesung.setPdfGeneration(this.solutionUrl, compile);
         this.sync.setResult('loesung', res.loesung, { url: this.solutionUrl, compiled: () => input.latexBody });
       }
       // Now that a PDF exists, open the task-sheet pane so the result is actually visible.

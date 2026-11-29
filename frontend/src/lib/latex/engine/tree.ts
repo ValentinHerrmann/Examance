@@ -63,6 +63,34 @@ async function openCache(version: string): Promise<IDBDatabase | null> {
   }
 }
 
+/** Where kpathsea looks for each kind of font file first (dvipdfmx's map search reads `fonts/map/dvipdfmx` before `fonts/map/pdftex`). */
+const FONT_SUBTREES: Record<string, string[]> = {
+  tfm: ['fonts/tfm/'],
+  pfb: ['fonts/type1/'],
+  pfa: ['fonts/type1/'],
+  enc: ['fonts/enc/'],
+  map: ['fonts/map/dvipdfmx/', 'fonts/map/pdftex/'],
+};
+
+/** Font file name to its path under the tree root, in kpathsea's precedence: `texmf-var` before `texmf-dist` (TEXMFVAR comes first in TEXMF), then the format's own subtree, then path order. Only `.map` names repeat in TeX Live 2026 (`lm-*.map`, `arabicdigits.map`, …). */
+export function fontIndexOf(paths: Iterable<string>): Map<string, string> {
+  const rank = (rel: string): [number, number] => {
+    const inTree = rel.slice(rel.indexOf('/') + 1);
+    const ext = rel.slice(rel.lastIndexOf('.') + 1);
+    const subtree = (FONT_SUBTREES[ext] ?? []).findIndex((dir) => inTree.startsWith(dir));
+    return [rel.startsWith('texmf-var/') ? 0 : 1, subtree < 0 ? 99 : subtree];
+  };
+  const fonts = [...paths].filter((rel) => rel.startsWith('texmf-dist/fonts/') || rel.startsWith('texmf-var/fonts/'));
+  const keyed = fonts.map((rel) => ({ rel, rank: rank(rel) }));
+  keyed.sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || compareCodeUnits(a.rel, b.rel));
+  const index = new Map<string, string>();
+  for (const { rel } of keyed) {
+    const base = rel.slice(rel.lastIndexOf('/') + 1);
+    if (!index.has(base)) index.set(base, `${TREE_ROOT}/${rel}`);
+  }
+  return index;
+}
+
 export class LazyTree implements Tree {
   private readonly bytes = new Map<string, Uint8Array>();
   private readonly loading = new Map<string, Promise<Uint8Array>>();
@@ -115,16 +143,9 @@ export class LazyTree implements Tree {
 
   private fontIndex: Map<string, string> | null = null;
 
-  /** The full path of a font support file (.pfb, .enc, .tfm, .map) by its name, as kpathsea finds it; the first in path order wins (drawn pages, issue #352). */
+  /** The full path of a font support file (.pfb, .enc, .tfm, .map) by its name, as kpathsea finds it (`fontIndexOf`; drawn pages, issue #352). */
   findFont(name: string): string | null {
-    if (!this.fontIndex) {
-      this.fontIndex = new Map();
-      for (const rel of Object.keys(this.manifest.files).sort(compareCodeUnits)) {
-        if (!rel.startsWith('texmf-dist/fonts/') && !rel.startsWith('texmf-var/fonts/')) continue;
-        const base = rel.slice(rel.lastIndexOf('/') + 1);
-        if (!this.fontIndex.has(base)) this.fontIndex.set(base, `${TREE_ROOT}/${rel}`);
-      }
-    }
+    this.fontIndex ??= fontIndexOf(Object.keys(this.manifest.files));
     return this.fontIndex.get(name) ?? null;
   }
 

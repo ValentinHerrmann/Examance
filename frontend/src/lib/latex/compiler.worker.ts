@@ -10,7 +10,7 @@ import { BIN_DIR, DEFAULT_MEMORY_BUDGET, EngineUnavailableError, TexEngine, type
 import { idb, LazyTree, TREE_ROOT, type TreeManifest, type TreeSource } from './engine/tree';
 import { dumpSource, FORMAT_LINE_SHIFT, formatKey, splitPreamble, TEX_FLAGS, withFormat } from './engine/format';
 import { pdfInputs } from './engine/pdfStep';
-import { PageRenderer, type CanvasHost } from './engine/xdvRender/renderer';
+import { PageRenderer, type CanvasHost, type PreparedXdv } from './engine/xdvRender/renderer';
 import type { DrawContext } from './engine/xdvRender/content';
 import { compileLogForUser, describeCompileFailure, extractMissingGraphics, type CompileStep } from './compileLog';
 import templateFiles from './engine/templateFiles.json';
@@ -267,21 +267,27 @@ function rendererFor(rt: Runtime): PageRenderer<ImageBitmap> {
   return renderer;
 }
 
-/** Draws and posts the pages a TeX pass shipped (a later pass that ships a page again redraws it), and forgets them. */
-async function postDrawnPages(rt: Runtime, req: CompileRequest, shipped: Map<number, Uint8Array>): Promise<void> {
+/** Draws and posts the pages a TeX pass shipped (a later pass that ships a page again redraws it), and forgets them; the parsed XDV of the pass, or null when it shipped nothing. */
+async function postDrawnPages(rt: Runtime, req: CompileRequest, shipped: Map<number, Uint8Array>): Promise<PreparedXdv | null> {
   const r = rendererFor(rt);
-  const pages = [...shipped].sort((a, b) => a[0] - b[0]);
+  const pages = [...shipped.keys()].sort((a, b) => a - b);
+  // Every page's snapshot is a prefix of the pass's longest one, and a page reads only itself and earlier forms and colours: parse once.
+  const longest = [...shipped.values()].reduce<Uint8Array | null>((a, b) => (!a || b.length > a.length ? b : a), null);
   shipped.clear();
+  if (!longest) return null;
   try {
-    for (const [page, bytes] of pages) {
-      const drawn = await r.render(bytes, page, req.drawn!.scale); // NOSONAR: pages draw one after another, in order
+    const prepared = await r.prepare(longest);
+    for (const page of pages) {
+      const drawn = await r.render(prepared, page, req.drawn!.scale); // NOSONAR: pages draw one after another, in order
       const { width, height } = drawn.size;
       const bitmap = drawn.drawable ? drawn.image : null;
       self.postMessage({ id: req.id, type: 'page', page, drawable: drawn.drawable, bitmap, width, height }, bitmap ? [bitmap] : []);
     }
+    return prepared;
   } catch (err) {
     // Drawing only saves time: the PDF still shows every page.
     console.warn('[CompilerWorker] Drawing the pages failed', err);
+    return null;
   }
 }
 
@@ -381,18 +387,32 @@ async function documentFor(rt: Runtime, req: CompileRequest, t: Timings): Promis
   return { format, tex, args: [`${BIN_DIR}/xelatex`, '-no-pdf', '-synctex=-1', ...TEX_FLAGS, `-fmt=${format ?? 'xelatex'}`, 'main.tex'] };
 }
 
-/** What a compile that draws its pages hooks into the engine and its passes; nothing on low-memory devices, which keep to the PDF (the outline instance needs memory of its own). */
-function drawingFor(rt: Runtime, req: CompileRequest): { collect?: (page: number, xdv: Uint8Array) => void; afterPass?: () => Promise<void> } {
-  if (!req.drawn || lowMemory) return {};
-  const shipped = new Map<number, Uint8Array>();
-  return { collect: (page, xdv) => shipped.set(page, xdv), afterPass: () => postDrawnPages(rt, req, shipped) };
+interface Drawing {
+  collect: (page: number, xdv: Uint8Array) => void;
+  afterPass: () => Promise<void>;
+  /** The parsed XDV of the last pass that shipped pages (cleared when a pass ships none). */
+  prepared: PreparedXdv | null;
 }
 
-/** The page count after the last pass, so the pane drops pages the document no longer has. */
-async function postPageCount(rt: Runtime, req: CompileRequest, last: RunResult): Promise<void> {
+/** What a compile that draws its pages hooks into the engine and its passes; null on low-memory devices, which keep to the PDF (the outline instance needs memory of its own). */
+function drawingFor(rt: Runtime, req: CompileRequest): Drawing | null {
+  if (!req.drawn || lowMemory) return null;
+  const shipped = new Map<number, Uint8Array>();
+  const d: Drawing = {
+    collect: (page, xdv) => shipped.set(page, xdv),
+    afterPass: async () => {
+      d.prepared = await postDrawnPages(rt, req, shipped);
+    },
+    prepared: null,
+  };
+  return d;
+}
+
+/** The page count after the last pass, so the pane drops pages the document no longer has; from that pass's parse when it shipped pages (its last snapshot ends at the last page). */
+async function postPageCount(rt: Runtime, req: CompileRequest, last: RunResult, prepared: PreparedXdv | null): Promise<void> {
   const xdv = last.outputs.get('/work/main.xdv');
   if (!xdv || last.exitCode !== 0) return;
-  const count = await rendererFor(rt).parse(xdv).then((d) => d.pages.length).catch(() => null);
+  const count = prepared ? prepared.doc.pages.length : await rendererFor(rt).parse(xdv).then((d) => d.pages.length).catch(() => null);
   if (count !== null) self.postMessage({ id: req.id, type: 'pages-done', count });
 }
 
@@ -402,18 +422,20 @@ async function compile(req: CompileRequest): Promise<void> {
   const t: Timings = { formatMs: 0, format: 'none', passes: [], pdfMs: 0 };
   const { format, tex, args } = await documentFor(rt, req, t);
   let s = sessionFor(rt, req.session, format);
-  const { collect, afterPass } = drawingFor(rt, req);
-  s.engine.onPage = collect;
-  let last = await typeset(s, req, tex, args, t, afterPass);
+  let drawing = drawingFor(rt, req);
+  s.engine.onPage = drawing?.collect;
+  let last = await typeset(s, req, tex, args, t, drawing?.afterPass);
   // A stale seed (a macro the document no longer defines) must not fail the compile: retry once from scratch, as the server does.
   if (last.exitCode !== 0 && (req.seedAux ?? []).length > 0) {
     if (req.session) sessions.delete(req.session);
     s = sessionFor(rt, req.session, format);
-    s.engine.onPage = collect;
-    last = await typeset(s, { ...req, seedAux: [] }, tex, args, t, afterPass);
+    // Pages the failed run shipped are never posted.
+    drawing = drawingFor(rt, req);
+    s.engine.onPage = drawing?.collect;
+    last = await typeset(s, { ...req, seedAux: [] }, tex, args, t, drawing?.afterPass);
   }
   s.engine.onPage = undefined;
-  if (collect) await postPageCount(rt, req, last);
+  if (drawing) await postPageCount(rt, req, last, drawing.prepared);
   await finish(rt, req, s, last, args, t, format ? FORMAT_LINE_SHIFT : 0);
 }
 

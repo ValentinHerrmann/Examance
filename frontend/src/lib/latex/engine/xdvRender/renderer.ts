@@ -1,6 +1,6 @@
 /** Drawn pages (issue #352): renders a page of the XDV TeX has written so far, or says it cannot be drawn exactly (the pane then shows that page of the real PDF). */
 import type { DrawContext } from './content';
-import { drawPage, glyphsOf, scanDocument, type PageSize } from './draw';
+import { drawPage, glyphsOf, scanDocument, type DocumentScan, type PageSize } from './draw';
 import { FontStore, type FontTree, type OutlineSource, type PathLike } from './fonts';
 import { NotDrawable } from './pdfObjects';
 import { parseXdv, type ParsedXdv } from './xdv';
@@ -9,6 +9,12 @@ import { parseXdv, type ParsedXdv } from './xdv';
 export interface CanvasHost<B> {
   create(width: number, height: number): { ctx: DrawContext; finish(): B };
   path(): PathLike;
+}
+
+/** A parsed XDV with its scan (`PageRenderer.prepare`). */
+export interface PreparedXdv {
+  doc: ParsedXdv;
+  scan: DocumentScan;
 }
 
 export type RenderedPage<B> = { drawable: true; image: B; size: PageSize } | { drawable: false; reason: string; size: PageSize };
@@ -32,10 +38,14 @@ export class PageRenderer<B> {
     return doc;
   }
 
-  /** Page `number` of `xdv` at `scale` device pixels per bp. */
-  async render(xdv: Uint8Array, number: number, scale: number): Promise<RenderedPage<B>> {
+  /** Parses and scans the XDV once; every page it holds then renders from the result (`render`). */
+  async prepare(xdv: Uint8Array): Promise<PreparedXdv> {
     const doc = await this.parse(xdv);
-    const scan = scanDocument(doc);
+    return { doc, scan: scanDocument(doc) };
+  }
+
+  /** Page `number` of a prepared XDV at `scale` device pixels per bp. */
+  async render({ doc, scan }: PreparedXdv, number: number, scale: number): Promise<RenderedPage<B>> {
     const size = scan.sizes[number] ?? { width: 595.276, height: 841.89 };
     try {
       for (const { font, glyph } of glyphsOf(doc, scan, number)) {
