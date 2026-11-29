@@ -208,7 +208,7 @@
       staged: true,
       useLocal: $effectiveLatexStore === "local",
       key: get(sessionStore).sessionKey,
-    });
+    }, !live);
     errorMsg = preview.errorLine(errorMsg, message);
   }
 

@@ -38,6 +38,10 @@ export class EditorPreview {
   /** The solution compiled for an older source: opening its pane compiles it again. */
   private solutionStale = false;
   private lastInput: PreviewInput | null = null;
+  /** The task-sheet pane opens by itself only on the session's first result; after that a closed pane stays closed while the live preview recompiles (issue #358). */
+  private autoOpened = false;
+  /** An explicit compile (the Preview button) is waiting: its result opens the pane again. */
+  private revealRequested = false;
 
   /** Whether the solution pane is open. While it is closed the live preview compiles only the task sheet (issue #347); opening it compiles the solution if it is behind. */
   get showLoesung(): boolean {
@@ -103,6 +107,8 @@ export class EditorPreview {
     this.lastMessage = '';
     this.showAngabe = false;
     this.showLoesung = false;
+    this.autoOpened = false;
+    this.revealRequested = false;
     if (!exerciseId) return;
     const angabe = getLatestForSlot({ kind: 'exercise', id: exerciseId, variant: 'angabe' });
     if (angabe) this.pdfUrl = pdfBytesToUrl(angabe.pdfBytes);
@@ -192,8 +198,9 @@ export class EditorPreview {
     this.sync.setResult('angabe', result, { url: this.pdfUrl, compiled: () => body });
   }
 
-  /** Compiles task sheet and solution, or, while one runs, after it with the newest input only; resolves to the message for the editor's error line ("" when all went well). */
-  compile(input: PreviewInput): Promise<string> {
+  /** Compiles task sheet and solution, or, while one runs, after it with the newest input only; resolves to the message for the editor's error line ("" when all went well). `reveal` opens the task-sheet pane even if the user closed it. */
+  compile(input: PreviewInput, reveal = false): Promise<string> {
+    if (reveal) this.revealRequested = true;
     return new Promise((resolve) => {
       if (this.queued) this.queued = { input, done: [...this.queued.done, resolve] };
       else this.queued = { input, done: [resolve] };
@@ -229,6 +236,13 @@ export class EditorPreview {
     };
   }
 
+  private revealPane(): void {
+    if (this.autoOpened && !this.revealRequested) return;
+    this.showAngabe = true;
+    this.autoOpened = true;
+    this.revealRequested = false;
+  }
+
   private async compileNow(input: PreviewInput): Promise<string> {
     this.compiled = true;
     this.loading = true;
@@ -246,7 +260,7 @@ export class EditorPreview {
           if (stale()) return;
           this.setPdf(angabe, input.latexBody, compile);
           angabeShown = true;
-          this.showAngabe = true;
+          this.revealPane();
         },
       });
       if (stale()) return '';
@@ -261,8 +275,8 @@ export class EditorPreview {
         this.drawn.loesung.setPdfGeneration(this.solutionUrl, compile);
         this.sync.setResult('loesung', res.loesung, { url: this.solutionUrl, compiled: () => input.latexBody });
       }
-      // Now that a PDF exists, open the task-sheet pane so the result is actually visible.
-      this.showAngabe = true;
+      // Now that a PDF exists, show it, unless the user closed the pane after an earlier result.
+      this.revealPane();
       // A missing figure does not fail the engine: say so instead of handing back a PDF with a silent hole in it.
       return res.missingGraphics.length > 0 ? translate('common.previewMissingGraphic', { name: res.missingGraphics[0] }) : '';
     } catch (err) {
