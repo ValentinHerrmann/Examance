@@ -117,11 +117,13 @@ const conflict = (detail: string): FakeResponse => fail(409, detail, 'ERR_CONFLI
 
 const uuid = (): string => crypto.randomUUID();
 
-/** A valid PDF of *pages* blank A4 pages, for the fake compile jobs. */
+/** A valid PDF of *pages* blank A4 pages, for the fake compile jobs; each page has an (empty) content stream like a real compile, so it can be imposed. */
 function blankPdf(pages: number): Uint8Array {
   const kids = Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ');
+  const contents = pages + 3;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`];
-  for (let i = 0; i < pages; i++) objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] >>');
+  for (let i = 0; i < pages; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents ${contents} 0 R >>`);
+  objs.push('<< /Length 0 >>\nstream\n\nendstream');
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];
   objs.forEach((o, i) => {

@@ -238,6 +238,14 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   await versionList.locator('li[data-version="B"]').getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
   await expect(page).toHaveURL(/[?&]v=B\b/);
   expect(compiles).toEqual([]);
+  // Regression: a version compiled without its solution (not printed) must show in the preview, also after showing another version and back.
+  const rowB = versionList.locator('li[data-version="B"]');
+  await rowB.getByRole('button', { name: label('versions.print.table.compileOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle'))).toHaveCount(0, { timeout: 20_000 });
+  await versionList.locator('li[data-version="A"]').getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'A' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle')).first()).toBeVisible();
+  await rowB.getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle'))).toHaveCount(0);
   // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
   await visit(page, `/exam/${examId}/students`);
   await expect(page.getByRole('button', { name: label('versions.assign.action') })).toBeVisible();

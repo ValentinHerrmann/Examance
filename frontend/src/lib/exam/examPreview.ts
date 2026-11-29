@@ -295,10 +295,10 @@ export async function getCurrentExamVariant(
   return (await getCachedFor({ kind: "exam", id: examCacheId(input.exam), variant }, variant === "angabe" ? src.angabeTex : src.loesungTex, useLocal, opts)) ?? null;
 }
 
-/** The cached Angabe/Lösung if they were compiled from the exam's current sources; "stale" when this exam was compiled before but its exercises, order or header changed since (issue #135); null when never compiled. */
+/** The cached Angabe (and Lösung, null when it was not compiled for the current sources: the Print step compiles it only when printed) if compiled from the exam's current sources; "stale" when this exam was compiled before but its exercises, order or header changed since (issue #135); null when never compiled. */
 export async function getCurrentExamPreview(
   input: ExamSourceInput & { draft?: boolean }
-): Promise<{ angabe: CachedCompileEntry; loesung: CachedCompileEntry } | "stale" | null> {
+): Promise<{ angabe: CachedCompileEntry; loesung: CachedCompileEntry | null } | "stale" | null> {
   const id = examCacheId(input.exam);
   const variant = sheetVariant(input.draft);
   const hadAny = (await hasCompiledSlot({ kind: "exam", id, variant })) || (await hasCompiledSlot({ kind: "exam", id, variant: "loesung" }));
@@ -308,7 +308,7 @@ export async function getCurrentExamPreview(
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
   const angabe = await getCachedFor({ kind: "exam", id, variant }, src.angabeTex, useLocal, opts);
   const loesung = await getCachedFor({ kind: "exam", id, variant: "loesung" }, src.loesungTex, useLocal, opts);
-  return angabe && loesung ? { angabe, loesung } : "stale";
+  return angabe ? { angabe, loesung: loesung ?? null } : "stale";
 }
 
 export type SheetStatus = "current" | "stale" | "none";
