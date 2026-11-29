@@ -11617,6 +11617,16 @@
           "min_bridge_version": {
             "type": "string",
             "title": "Min Bridge Version"
+          },
+          "latex_packages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountLatexPackages"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -41,8 +41,10 @@ Under **Accounts** you decide for every account what it may use:
 | **Compile LaTeX on the server** | the browser compiles |
 | **Share and copy exercises** | no sharing, no copying of shared exercises |
 | **Send graded exams by e-mail and Artemis** | only slips; with it on, e-mail addresses and Artemis tokens pass through the server, see [Send by e-mail](./students#email); e-mail also needs a mail server configured on this installation (teachers see it greyed out otherwise) |
+| **Let AI agents (MCP) work with exams and exercises** | the account cannot create agent tokens; switching it off revokes all of them at once, see [AI agents](./agents#admin) |
+| **Let AI agents access student data (local AI only)** | agent tokens get no access to results, names or scans; only effective with results on the server, and meant only for a local AI |
 
-Exams and exercises always live on the server. Options an account may not use show as "not enabled" for the teacher. Features can be changed at any time; turning off "student data on the server" makes the app move that teacher's results into their browser the next time it opens. Nothing is lost.
+Both AI-agent switches are off for new accounts and domains until you turn them on. Exams and exercises always live on the server. Options an account may not use show as "not enabled" for the teacher. Features can be changed at any time; turning off "student data on the server" makes the app move that teacher's results into their browser the next time it opens. Nothing is lost.
 
 You can also delete accounts here (with the option to keep the exercises without a name).
 

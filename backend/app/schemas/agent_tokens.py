@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.auth import FactorConfirmation
+from app.schemas.latex_packages import AccountLatexPackages
 
 AgentLifetimeDays = Literal[1, 7, 30, 90]
 
@@ -93,3 +94,5 @@ class AgentWhoami(BaseModel):
     expires_at: datetime
     server_version: str
     min_bridge_version: str
+    # The account's LaTeX packages, so the bridge builds documents like the app (`/user/latex-packages` is closed to tokens); only with a LaTeX-read scope.
+    latex_packages: AccountLatexPackages | None = None

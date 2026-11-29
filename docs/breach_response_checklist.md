@@ -33,6 +33,12 @@ authority. Do this first, before Phase 2 below.
   DELETE FROM registration_requests;
   ```
   Accounts that already verified their address and wait for approval hold no token; reject them in the Admin UI if they are suspect.
+- [ ] **1c. Revoke agent tokens (issue #361):** a leaked AI-agent token works until it expires, and one with a student-data permission carries a key that decrypts what its scopes reach. The teacher revokes it in Settings → AI agents (MCP); an admin revokes all of an account's tokens by switching off its AI-agent feature, or every token at once:
+  ```sql
+  DELETE FROM key_envelopes WHERE kind = 'agent';
+  DELETE FROM agent_tokens;
+  ```
+  Check `audit_logs` for `AGENT_TOKEN_CREATED` and the tokens' `last_used_at` / `last_bridge_version` for use you cannot explain.
 - [ ] **2. Rotate Application Secrets:** Immediately update `SECRET_KEY` in environment configuration and restart backend workers.
 - [ ] **3. Inspect Immutable Audit Logs:** Query `audit_logs` table for suspicious `EXPORT` or `DELETE` activities:
   ```sql

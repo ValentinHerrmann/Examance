@@ -368,3 +368,19 @@ async def test_purge_expired_deletes_tokens_and_their_envelopes(
         )
     ).scalars().all()
     assert creds == [fresh_id.bytes]
+
+
+async def test_whoami_hands_latex_packages_only_to_latex_scopes(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """The bridge builds documents like the app; `/user/latex-packages` stays closed to tokens (issue #361)."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    with_latex, _ = await _insert_token(db, teacher, ["exams:read"])
+    without, _ = await _insert_token(db, teacher, ["library:shared"])
+    packages = (await bare.get(f"{V1}/agent/whoami", headers=_bearer(with_latex))).json()
+    assert packages["latex_packages"] == {"entries": [], "all_subject_packages": False}
+    none = (await bare.get(f"{V1}/agent/whoami", headers=_bearer(without))).json()
+    assert none["latex_packages"] is None
+    refused = await bare.get(f"{V1}/user/latex-packages", headers=_bearer(with_latex))
+    assert refused.status_code == 403

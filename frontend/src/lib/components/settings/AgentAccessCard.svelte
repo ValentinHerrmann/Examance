@@ -11,6 +11,7 @@
   import { createCopyState } from "#lib/utils/copyState.svelte";
   import { Alert, Badge, Button, Card, Spinner, actionIcons } from "#lib/components/ui";
   import AgentTokenDialog from "./AgentTokenDialog.svelte";
+  import HelpButton from "#lib/components/help/HelpButton.svelte";
 
   const BRIDGE_PATH = "/agent/examance-mcp.mjs";
 
@@ -25,7 +26,7 @@
 
   let enabled = $derived($featuresStore.agent_access === true);
   let frontendUrl = $derived(typeof location === "undefined" ? "" : location.origin);
-  let env = $derived({ EXAMANCE_URL: frontendUrl, EXAMANCE_API_URL: apiOrigin(), EXAMANCE_TOKEN: "exa_…" });
+  let env = $derived({ EXAMANCE_URL: frontendUrl, EXAMANCE_API_URL: apiOrigin() || frontendUrl, EXAMANCE_TOKEN: "exa_…" });
   let cliSnippet = $derived(["claude mcp add examance", ...Object.entries(env).map(([k, v]) => "-e " + k + "=" + v), "-- node /path/to/examance-mcp.mjs"].join(" "));
   let jsonSnippet = $derived(JSON.stringify({ mcpServers: { examance: { command: "node", args: ["/path/to/examance-mcp.mjs"], env } } }, null, 2));
   let reasonOf = $derived(new Map((list?.scopes ?? []).map((s) => [s.scope, s.unavailable_reason])));
@@ -66,7 +67,10 @@
 
 <div id="agents" class="scroll-mt-16 lg:scroll-mt-4">
   <Card>
-    <h2 class="m-0 mb-2 text-xl font-medium text-content">{$t("agents.heading")}</h2>
+    <div class="mb-2 flex items-center gap-2">
+      <h2 class="m-0 text-xl font-medium text-content">{$t("agents.heading")}</h2>
+      <HelpButton topic="agents" size="sm" />
+    </div>
     <p class="mt-0 mb-4 text-sm text-muted">{$t("agents.intro")}</p>
     {#if !enabled}
       <Alert severity="info" class="mb-4">{$t("agents.disabled")}</Alert>

@@ -185,7 +185,7 @@ VITE_LEGAL_NAME="…" VITE_LEGAL_STREET="…" VITE_LEGAL_POSTCODE_CITY="…" VIT
 npm run build
 ```
 
-The build downloads about 500 MB of browser LaTeX engine files and writes the site to `frontend/build/`. Its version comes from the `VERSION` file of the release.
+The build downloads about 500 MB of browser LaTeX engine files and writes the site to `frontend/build/`. Its version comes from the `VERSION` file of the release. It also bundles the AI-agent connector (`npm run bridge:build`, issue #361) to `build/agent/examance-mcp.mjs`, which teachers download in Settings; serve it with the `/agent/*` headers from `_headers`.
 
 Set them in the build environment or in `frontend/.env` (template: `frontend/.env.example`, git-ignored once copied); the environment wins over the file.
 

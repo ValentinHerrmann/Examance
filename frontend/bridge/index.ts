@@ -1,0 +1,87 @@
+/** Examance MCP connector (issue #361, docs/dev/agent_bridge.md): a stdio MCP server on the teacher's machine that works with their account through an agent token. Logs go to stderr; stdout belongs to the protocol. */
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { setAllSubjectPackages, storedEntries, type LatexPackageEntry } from '#lib/latex/packages';
+import { Api, ApiError } from './api';
+import { pruneOtherVersions } from './cache';
+import { ConfigError, readConfig } from './config';
+import { LocalEngine } from './engine';
+import { exerciseGuide } from './guide';
+import { registerCompileTools } from './tools/compile';
+import { registerExamTools } from './tools/exams';
+import { registerExerciseTools } from './tools/exercises';
+import { registerLibraryTools } from './tools/library';
+import type { ToolContext } from './tools/common';
+
+interface Whoami {
+  token_name: string;
+  effective_scopes: string[];
+  storage_mode: string | null;
+  expires_at: string;
+  server_version: string;
+  min_bridge_version: string;
+  latex_packages: { entries: unknown; all_subject_packages: boolean | null } | null;
+}
+
+const log = (msg: string) => process.stderr.write(`[examance-mcp] ${msg}\n`);
+
+function major(version: string): number | null {
+  const m = /^v?(\d+)\./.exec(version);
+  return m ? Number(m[1]) : null;
+}
+
+function newer(a: string, b: string): boolean {
+  const pa = a.split(/[.+-]/).slice(0, 3).map(Number);
+  const pb = b.split(/[.+-]/).slice(0, 3).map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}
+
+async function main(): Promise<void> {
+  const config = readConfig(process.env, process.argv.slice(2), __BRIDGE_VERSION__);
+  const api = new Api(config);
+  const me = await api.get<Whoami>('/agent/whoami');
+  const serverMajor = major(me.server_version);
+  if (config.version !== '0.0.0' && serverMajor !== null && serverMajor > 0 && major(config.version) !== serverMajor) {
+    throw new ConfigError(`This connector (${config.version}) does not fit Examance ${me.server_version}. Download the current one in Settings → AI agents (MCP).`);
+  }
+  const outdated = config.version !== '0.0.0' && newer(me.server_version, config.version);
+  const notice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
+  if (notice) log(notice);
+  void pruneOtherVersions(config.cacheDir);
+
+  const packages: LatexPackageEntry[] = storedEntries(me.latex_packages?.entries ?? []);
+  setAllSubjectPackages(me.latex_packages?.all_subject_packages === true);
+  const scopes = new Set(me.effective_scopes);
+  const server = new McpServer(
+    { name: 'examance', version: config.version },
+    {
+      instructions: [
+        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing exercises.`,
+        notice,
+        config.allowStudentData ? 'Student data tools are not available in this connector version yet.' : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    },
+  );
+  const ctx: ToolContext = { server, api, config, scopes, notice };
+  registerExerciseTools(ctx);
+  registerExamTools(ctx);
+  registerLibraryTools(ctx);
+  registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
+  server.registerResource(
+    'exercise-writing-guide',
+    'examance://guide/exercise-writing',
+    { title: 'How to write Examance exercises', description: 'LaTeX conventions, template commands and tool rules.', mimeType: 'text/markdown' },
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: exerciseGuide(packages) }] }),
+  );
+  await server.connect(new StdioServerTransport());
+  log(`connected as "${me.token_name}" with ${[...scopes].join(', ') || 'no permissions in effect'}`);
+}
+
+main().catch((err: unknown) => {
+  if (err instanceof ConfigError || err instanceof ApiError) log(err.message);
+  else log(`failed to start: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

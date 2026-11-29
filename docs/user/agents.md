@@ -1,0 +1,62 @@
+---
+editLink: false
+---
+
+# AI agents (MCP)
+
+An AI agent such as **Claude Code**, Claude Desktop or a local AI in LM Studio can work with your Examance account: look through your exercise library, write new exercises, check that they compile, and put exams together. The agent runs on **your computer** and reaches Examance through a small **connector** (MCP) that you download from Examance. Examance itself never talks to the AI provider.
+
+Whether your account may use agents is decided by the administrators of your installation. If it may not, the section in Settings says so and you cannot create tokens.
+
+## Set up the connector {#setup}
+
+1. Install [Node.js](https://nodejs.org/) 22 or newer on your computer.
+2. In Examance open **Settings → AI agents (MCP)** and click **Download the connector**. Save the file `examance-mcp.mjs` in a folder of your choice.
+3. Create an access token (see below) and copy it.
+4. Add the connector to your AI client. Settings shows a ready-made command for **Claude Code** and a configuration block for **other MCP clients** (Claude Desktop, LM Studio, Cline, …). Replace `/path/to/examance-mcp.mjs` with where you saved the file and `exa_…` with your token.
+
+On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast. If Settings reports the connector as **outdated**, download it again.
+
+## Create an access token {#token}
+
+**New token** in Settings opens a dialog:
+
+- **Name**: so you recognise the token later, for example "Claude Code on the school laptop".
+- **Valid for**: 1, 7, 30 or 90 days. After that the token stops working.
+- **Permissions**: tick only what the agent needs (see below). Permissions your account cannot use right now are greyed out with the reason.
+- **Confirm that it is you** with your password, authenticator code or passkey.
+
+The token is shown **only once**. Copy it straight into your AI client's configuration and keep it like a password.
+
+## Permissions {#permissions}
+
+| Permission | What the agent may do |
+|---|---|
+| Read exercises | Read your exercises and their files, and compile them |
+| Write exercises | Create exercises and change them; every change is saved as a **new version**, your earlier version stays. Deleting moves an exercise to the [trash](./trash). |
+| Read exams | Read your exams with their exercises and order, and compile them |
+| Write exams | Create exams, change their details and set their exercises. Exams cannot be deleted by an agent. |
+| Shared exercises | Search exercises colleagues shared and copy them into your library |
+| Compile on the server | Only as a fallback when the engine on your computer fails |
+
+Print layout, students, scanning and grading stay in the app.
+
+## Student data {#student-data}
+
+The four student-data permissions (results, names, scans, suggesting points) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
+
+These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
+
+The student-data tools of the connector are still being built; the permissions can already be set.
+
+## Point suggestions {#suggestions}
+
+With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. While any suggestion is open, results cannot be shared, sent or exported. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+
+## Revoke a token {#revoke}
+
+**Revoke** next to a token in Settings ends it immediately; there is no confirmation. Revoke a token as soon as you no longer use it or suspect someone else has it. Settings also shows when each token was last used and which connector version used it.
+
+## For administrators {#admin}
+
+Two switches per account and per allowed domain control agents: **Let AI agents (MCP) work with exams and exercises** and **Let AI agents access student data (local AI only)**. Both are **off** by default. Switching off AI agents revokes every token of that account at once; switching off student data removes the tokens' key copies, so their student-data permissions stop working.

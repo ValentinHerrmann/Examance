@@ -1,6 +1,6 @@
 # Agent access through a local MCP bridge (issue #361)
 
-Status: **in progress; backend, Settings UI and agent suggestions done, bridge and docs open** (draft PR ValentinHerrmann/Examance#362, branch `claude/pensive-cori-oixlag`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
+Status: **in progress; backend, Settings UI, agent suggestions and the connector's content and compile tools done; student tools open** (draft PR ValentinHerrmann/Examance#362, branch `claude/pensive-cori-oixlag`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
 
 ## Goal
 Teachers want AI agents (Claude Code, local LLM clients) to work with their account:
@@ -143,7 +143,15 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - i18n: a new `agents` namespace in `lib/i18n/de` (source of truth) and `en`, registered in both `index.ts` files. `tests/locale.test.ts` checks that both have the same keys.
 - **API client:** `lib/api/client.ts` uses cookies, `X-Expected-Account` and a refresh lock. The bridge does **not** reuse it; it uses `fetch` with the bearer token.
 
-### Bridge (`frontend/bridge/`, not started)
+### Bridge (`frontend/bridge/`; content and compile done in round 3, student tools open)
+**As built (round 3).** Owner decisions: official `@modelcontextprotocol/sdk` + `zod` (devDependencies, pinned); built, not committed; WASM engine first, then the server; PDFs only as files (`save_pdf`/`pdf_path`); edits through `new-version`; a user cache dir.
+- `scripts/build-bridge.mjs` (`npm run bridge:build`, run by `npm run build`) bundles `bridge/index.ts` with the Rolldown that ships with Vite into the gitignored `static/agent/examance-mcp.mjs` + `SHA256SUMS` (~1.9 MB, mostly the i18n catalogs and the SDK). `__BRIDGE_VERSION__` comes from root `/VERSION`, `__ENGINE_SUMS__` embeds `static/core/latex-engine/SHA256SUMS`. `argon2-browser` is external (never reached). `_headers` serves `/agent/*` as an attachment. `bridge/` is in `tsconfig.json`, so svelte-check covers it.
+- Files: `config.ts` (env, token split, cache dir), `api.ts` (bearer + `X-Examance-Bridge`, `ApiError` with advice), `cache.ts` (atomic writes, path containment, version pruning), `engine.ts` (`createEngineHost` with disk caches for engine files, TeX Live and formats), `compile.ts` (sources from `exerciseSources` / `examContextFromApi` + `examLatexSources`, resources and logo from the API, server fallback only when the engine throws), `guide.ts` (`buildExercisePrompt` plus tool rules), `tools/*.ts`.
+- Tools: `exercises_list`, `exercise_get`, `exercise_usage`, `exercise_create`, `exercise_update` (new version), `exercise_delete` (trash), `exams_list`, `exam_get`, `exam_create`, `exam_update`, `exam_set_exercises` (one version, `buildExamLinkPayload`), `shared_search`, `shared_copy`, `compile_exercise`, `compile_exam`; resource `examance://guide/exercise-writing`. Points always come from the LaTeX (`parse_exercise_score`), so no tool takes `max_points`.
+- `/user/latex-packages` stays closed to tokens; `/agent/whoami` returns the account packages (`latex_packages`) when a LaTeX-read scope holds.
+- Tried end to end against a SQLite backend with the SDK's own client: every content tool works; the WASM compile could not be tried in that container (no TeX Live tree there), so the first real compile is still untested.
+
+**The original plan:**
 - **Build:** `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules into `frontend/static/agent/examance-mcp.mjs`, plus `SHA256SUMS`.
   - It stamps the version from root `/VERSION` (as `frontend/vite.config.ts:54` does) and runs inside `npm run build`.
   - The output is generated, never hand-edited.
@@ -181,29 +189,25 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - **(c) Server:** `POST /compile/latex/jobs`, then poll GET. The request is a `LaTeXRequest` (`backend/app/schemas/latex.py:60`) with the full `.tex` string, inline `resources` or `resource_exercise_ids`, and `logo_exam_id`/`account_logo`.
 
 ## Handoff
-State at the second hand-off (2026-11-29). Nothing has been run against a live stack.
+State at the third hand-off (2026-11-29).
 
 | Part | State |
 |---|---|
 | Design (this file) | done |
-| Frontend pure-module refactor | done (`ef27c91`); exam versions from `main` were merged into `recordCodec.ts` and `examDocument.ts` |
-| Backend | **done**: route-identity scope check, `SCOPE_REQUIRES`, scope info in the list, migration `0080` after `0079_exam_versions`, ruff and mypy clean, `tests/test_agent_tokens.py` (21 passed), `docs/openapi.json` regenerated |
-| Settings UI and token dialog | **done**, svelte-check and eslint clean; not tried in a browser |
-| Agent suggestions | **done except the verify step** (see Browser above) |
-| Bridge | not started |
-| Docs (user guide de+en, security docs) | not started, apart from this file and `backend/CLAUDE.md` |
+| Frontend pure-module refactor | done (`ef27c91`, round 3: `exerciseMapping.ts`, `examMapping.ts`, `examContext.ts`, `mcExamLoad.ts`, `exam/retention.ts`) |
+| Backend | done; round 3 added `latex_packages` to `whoami` (22 tests pass) |
+| Settings UI and token dialog | done; tried in a browser by the owner |
+| Agent suggestions | done except the verify step (see Browser above) |
+| Bridge, content and compile | done; content tools tried end to end, the WASM compile not yet |
+| Bridge, student tools | not started |
+| User guide (de+en) | done: `user/agents.md`, settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 
 ### Next steps, in order
-1. **Try the Settings flow in a browser** against a dev stack: create a content-only token and a student-data token (all three factors), revoke, switch `agent_access` off as admin.
-2. **The bridge** (see Bridge above). The token string is `exa_<id>.<secret>.<keySecret base64url>`; unwrap with `deriveAgentKek` + `unwrapBundle(kek, envelope, teacherId, keyId)` (kind `agent`).
+1. **Try a compile** with the connector against a stack that has TeX Live (preview or `make dev-up`): `compile_exercise` with `save_pdf`, then `compile_exam`. Check the cache dir fills and a second compile is fast.
+2. **Student tools** (round 4): `results_*`, `students_*`, `scans_*` and `scores_suggest` (see Tools and Crypto above). The token string is `exa_<id>.<secret>.<keySecret base64url>`; `config.ts` already keeps `keySecret` in memory. Unwrap with `deriveAgentKek` + `unwrapBundle(kek, envelope, teacherId, keyId)` (kind `agent`), the session key with `deriveSessionKey` and the e-mail from `whoami`. Register them only with `--allow-student-data`.
 3. **Verify step for agent suggestions** (open point above).
-4. **Docs:**
-   - user guides `docs/user/agents.md` and `docs/de/user/agents.md` (same `{#anchors}`), added to the sidebar in `docs/.vitepress/config.mts`; link them from the Settings card;
-   - update `user/settings.md`, `user/admin.md` and the grading pages (AI badge, release block) in both languages;
-   - `docs/data_flow_and_security.md`: the token path, the `agent` envelope outside the pin and why, and the trust boundary (a machine holding `keySecret` can decrypt everything the scopes route to it; the scopes are enforced by the server, not by the key);
-   - `docs/breach_response_checklist.md`: leaked token → revoke; mass revoke through the admin switch;
-   - `docs/hosting.md`: the bridge is served by the frontend.
-5. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted).
+4. **Docs left:** the grading pages (AI badge, release block) in both languages.
+5. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
 6. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
 
 The PR title (user-facing): "Let AI agents such as Claude Code work with your exercises and exams through a downloadable connector (MCP), with per-token permissions; access to student data only when an admin allows it and only with a local AI (#361)".
