@@ -86,6 +86,17 @@ test.describe('inline editing', () => {
     await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
     await expect(editor.getByTestId('pdf-caret').first()).toBeVisible();
 
+    // Two quick drags in a row: the second selection starts at its own start point, never at the first drag's.
+    for (const [from, to] of [[-45, -5], [5, 40]]) {
+      await page.mouse.move(atMaus.x + from, lineY);
+      await page.mouse.down();
+      await page.mouse.move(atMaus.x + to, lineY, { steps: 4 });
+      await page.mouse.up();
+    }
+    await expect.poll(async () => (await editor.locator('.bg-primary\\/25').first().boundingBox())?.x ?? 0).toBeGreaterThan(atMaus.x - 10);
+    await page.mouse.click(atMaus.x - 20, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
+
     // Space+drag pans the pages and leaves the text alone.
     const before = await readCodeMirror(editor);
     await page.keyboard.down(' ');
