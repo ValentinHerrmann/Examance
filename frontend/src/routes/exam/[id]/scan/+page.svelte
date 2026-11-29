@@ -614,7 +614,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ScanDropZone disabled={uploadDisabled} onFiles={handleFiles} />
+  <ScanDropZone disabled={uploadDisabled} onFiles={handleFiles} onRejected={() => (readError = $t("scanning.uploadPanel.pdfOnly"))} />
   <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} helpTopic="scanning">
     {#snippet actions()}
       <UploadButton {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />

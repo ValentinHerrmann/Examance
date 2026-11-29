@@ -36,6 +36,20 @@ describe('EditorPreview (issue #300)', () => {
     compileExercisePreview.mockReset();
   });
 
+  // Regression (issue #358): a failed Preview compile left its reveal behind, and the next live recompile reopened the closed pane.
+  it('drops the reveal of a failed compile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    compileExercisePreview.mockResolvedValueOnce({ angabe: pdf, loesung: pdf, missingGraphics: [] });
+    const preview = new EditorPreview();
+    await preview.compile(input);
+    preview.showAngabe = false;
+    compileExercisePreview.mockRejectedValueOnce(new Error('Undefined control sequence'));
+    await preview.compile(input, true);
+    compileExercisePreview.mockResolvedValueOnce({ angabe: pdf, loesung: pdf, missingGraphics: [] });
+    await preview.compile(input);
+    expect(preview.showAngabe).toBe(false);
+  });
+
   it('resolves the failure message and keeps it for a layout report', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     compileExercisePreview.mockRejectedValueOnce(new Error('Undefined control sequence'));

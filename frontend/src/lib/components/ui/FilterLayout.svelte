@@ -42,6 +42,8 @@
   const isXl = minWidth("xl", true);
   let collapsed = $derived($filterPreference === "collapsed" || ($filterPreference === null && !$isXl));
   let shown = $derived(!collapsed || peek !== null);
+  // The toggle names what it does to the stored state: while peeking it pins the column open.
+  let toggleText = $derived(collapsed ? $t("common.filters.expand") : $t("common.filters.collapse"));
 
   async function fold() {
     const key = peek;
@@ -150,12 +152,12 @@
         type="button"
         class="{itemClass} min-h-9 {shown ? '' : 'justify-center'}"
         aria-expanded={shown}
-        aria-label={collapsed && peek === null ? $t("common.filters.expand") : $t("common.filters.collapse")}
-        title={collapsed && peek === null ? $t("common.filters.expand") : $t("common.filters.collapse")}
+        aria-label={toggleText}
+        title={toggleText}
         onclick={toggle}
       >
-        <Icon icon={shown ? faAnglesLeft : faAnglesRight} />
-        {#if shown}<span class="truncate">{$t("common.filters.collapse")}</span>{/if}
+        <Icon icon={collapsed ? faAnglesRight : faAnglesLeft} />
+        {#if shown}<span class="truncate">{toggleText}</span>{/if}
       </button>
     </div>
   </div>

@@ -4,7 +4,7 @@
   import { t } from "#lib/i18n";
   import type { AutosaveStatus } from "#lib/utils/autosave";
 
-  /** The one save status of a self-saving form (`utils/autosave.ts`, issue #228), for a card or tab header: an icon whose tip holds the words, so its width never changes (issue #358). */
+  /** The one save status of a self-saving form (`utils/autosave.ts`, issue #228), for a card or tab header: an icon whose tip holds the words, so its width never changes (issue #358); a failure also shows its text, so it is never missed. */
   interface Props {
     status: AutosaveStatus;
     class?: string;
@@ -23,7 +23,8 @@
   let text = $derived(look ? $t(look.key, { message: status.error }) : "");
 </script>
 
-<span class="inline-flex shrink-0 items-center {className}">
+<span class="inline-flex min-w-0 items-center {status.state === 'error' ? '' : 'shrink-0'} {className}">
   {#if look}<InfoTip {text} icon={look.icon} iconClass={look.iconClass} spin={look.icon === faSpinner} label={text} />{/if}
+  {#if status.state === "error"}<span class="ms-1 min-w-0 text-sm text-danger-fg" aria-hidden="true">{text}</span>{/if}
   <span class="sr-only" role="status">{text}</span>
 </span>

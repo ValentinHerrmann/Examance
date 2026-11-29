@@ -3,13 +3,14 @@
 </script>
 
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
   import Checkbox from "./Checkbox.svelte";
+  import BadgeScope from "./BadgeScope.svelte";
   import { planTitleRow, textLines, textWidth } from "#lib/utils/titleRowLayout";
 
-  /** Collapsible list card (Artemis group card): row 1 holds the title, `preview` (only while collapsed) and `actions`, row 2 the `badges` (sized `auto` through context). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `footer` is the dashed action row under `body`. */
+  /** Collapsible list card (Artemis group card): row 1 holds the title, `preview` (only while collapsed) and `actions`, row 2 the `badges` (sized `auto` through `BadgeScope`). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `footer` is the dashed action row under `body`. */
   interface Props {
     expanded?: boolean;
     title: string;
@@ -38,7 +39,6 @@
   }: Props = $props();
 
   const bodyId = `expandable-card-${nextId++}`;
-  setContext("badgeSize", "auto");
   let showPreview = $derived(!expanded && !!preview);
 
   let rowEl = $state<HTMLElement>();
@@ -53,7 +53,9 @@
     if (!rowEl || !titleEl || !pillsEl) return;
     const gap = Number.parseFloat(getComputedStyle(rowEl).columnGap) || 0;
     const pillGap = Number.parseFloat(getComputedStyle(pillsEl).columnGap) || 0;
-    const font = getComputedStyle(titleEl).font;
+    const style = getComputedStyle(titleEl);
+    // Built from the longhands: some engines serialise the computed `font` shorthand as "".
+    const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const sideGap = Number.parseFloat(getComputedStyle(pillsEl.parentElement ?? pillsEl).columnGap) || 0;
     const plan = planTitleRow({
       rowWidth: rowEl.clientWidth,
@@ -81,10 +83,15 @@
     const observer = new ResizeObserver(schedule);
     observer.observe(rowEl);
     observer.observe(pillsEl);
+    if (actionsEl) observer.observe(actionsEl);
+    // The pill box has a fixed width side by side, so a changed pill of the same height resizes nothing.
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(pillsEl, { childList: true, subtree: true, characterData: true });
     measure(text);
     return () => {
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
+      mutations.disconnect();
     };
   });
 </script>
@@ -137,7 +144,7 @@
         {/if}
       </div>
       {#if badges}
-        <div class="flex flex-wrap items-center gap-1.5 empty:hidden">{@render badges()}</div>
+        <div class="flex flex-wrap items-center gap-1.5 empty:hidden"><BadgeScope size="auto">{@render badges()}</BadgeScope></div>
       {/if}
     </div>
     <span class="shrink-0 px-1 py-0.5 {expanded ? 'text-accent' : 'text-muted'}" aria-hidden="true">

@@ -7,15 +7,18 @@
     /** True while uploads are off (processing or grading outside Examance): drops are ignored. */
     disabled?: boolean;
     onFiles: (files: File[]) => void;
+    /** A drop held no PDF. */
+    onRejected?: () => void;
   }
 
-  let { disabled = false, onFiles }: Props = $props();
+  let { disabled = false, onFiles, onRejected }: Props = $props();
 
   // Counting enter/leave pairs avoids the flicker when the pointer crosses child elements.
   let depth = $state(0);
   let active = $derived(depth > 0 && !disabled);
 
-  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+  // A drop on an open dialog belongs to the dialog, never to the scan import behind it.
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files") && !document.querySelector('[aria-modal="true"]');
 
   function onDragEnter(e: DragEvent) {
     if (!hasFiles(e)) return;
@@ -38,6 +41,7 @@
     if (disabled) return;
     const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
     if (files.length > 0) onFiles(files);
+    else onRejected?.();
   }
 </script>
 

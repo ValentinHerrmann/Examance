@@ -8,7 +8,7 @@
   /** Tag / status badge (Artemis spec). Colour is never the only signal; pair it with a word or an icon. */
   interface Props {
     severity?: Severity;
-    /** `xs` for counts inside nav items and table cells; `auto` is `xs` below xl and `sm` from xl (the default inside `ExpandableCard`). */
+    /** `xs` for counts inside nav items and table cells; `auto` is `xs` below xl and `sm` from xl (the default in `ExpandableCard`'s chip row through `BadgeScope`). */
     size?: "xs" | "sm" | "auto";
     icon?: IconDefinition | undefined;
     title?: string | undefined;
@@ -18,7 +18,7 @@
 
   let {
     severity = "secondary",
-    size = getContext<"auto" | undefined>("badgeSize") ?? "sm",
+    size = getContext<"xs" | "sm" | "auto" | undefined>("badgeSize") ?? "sm",
     icon = undefined,
     title = undefined,
     class: className = "",
