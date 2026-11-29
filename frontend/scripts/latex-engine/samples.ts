@@ -1,6 +1,6 @@
 /** Synthetic sample documents for engine measurements (node-run.mts, docs/dev/latex_performance.md), assembled by the production builders; no real data. */
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
-import { buildExamLatex, buildExerciseInputs } from '#lib/exam/examPreview';
+import { buildExamLatex, buildExerciseInputs } from '#lib/exam/examDocument';
 import { buildExerciseDocument } from '#lib/latex/exercisePreview';
 import { formatExerciseLatex } from '#lib/latex/scoreParser';
 

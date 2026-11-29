@@ -22,7 +22,7 @@ function summary(raw: any) {
 
 const content = {
   name: z.string().min(1).max(200).describe('Title shown in the library and printed as the exercise heading.'),
-  latex_body: z.string().min(1).describe('The exercise LaTeX without preamble (see the examance://guide/exercise-writing resource). The points follow from its \\BE marks; there is no separate points field.'),
+  latex_body: z.string().min(1).describe(String.raw`The exercise LaTeX without preamble (see the examance://guide/exercise-writing resource). The points follow from its \BE marks; there is no separate points field.`),
   topic_tag: z.string().max(200).optional(),
   grade: z.string().max(50).optional().describe('School year, e.g. "9".'),
   subject: z.string().max(100).optional(),

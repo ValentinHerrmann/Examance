@@ -13,6 +13,7 @@ vi.mock('../src/lib/stores/session', () => ({
   sessionStore: session,
   hasLegacyLocalVault: () => false,
   removeLegacyLocalVault: () => {},
+  sessionFallbackKeys: () => [],
 }));
 
 vi.mock('../src/lib/stores/capabilities', () => ({

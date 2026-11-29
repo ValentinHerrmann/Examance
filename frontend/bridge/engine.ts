@@ -1,4 +1,5 @@
 /** The browser's LaTeX engine (`lib/latex/engine/host.ts`, issue #346) under Node: engine files from the frontend checked against the checksums of this build, TeX Live and the bundled assets from the API, all cached on disk, so the bridge compiles exactly like the app. */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createEngineHost, inflateAndVerify, parseEngineSums, type CompileAnswer, type EngineFileName, type EngineHost, type FormatCache } from '#lib/latex/engine/host';
 import type { TreeManifest, TreeSource } from '#lib/latex/engine/tree';
@@ -62,7 +63,7 @@ async function loadAssets(api: Api): Promise<{ path: string; content: Uint8Array
   const out: { path: string; content: Uint8Array }[] = [];
   for (const f of files) {
     const { bytes } = await api.bytes(`/latex-assets/${f.path.split('/').map(encodeURIComponent).join('/')}`); // NOSONAR: one asset at a time keeps the request rate low
-    if ((await sha256Hex(bytes)) !== f.sha256) throw new Error(`LaTeX asset '${f.path}' does not match the server manifest.`);
+    if (createHash('sha256').update(bytes).digest('hex') !== f.sha256) throw new Error(`LaTeX asset '${f.path}' does not match the server manifest.`);
     out.push({ path: f.path, content: bytes });
   }
   return out;

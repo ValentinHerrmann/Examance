@@ -51,11 +51,14 @@ ADMIN_USERS = "/api/v1/admin/users"
 ADMIN_DOMAINS = "/api/v1/admin/allowed-domains"
 
 WRONG_PASSWORD = "not-the-password-1"  # noqa: S105 - test fixture credential
+# The AI-agent switches stay off unless an admin turns them on (issue #361).
+AGENT_OFF = {"agent_access": False, "agent_student_data": False}
 ALL_FEATURES = {
     "server_results": True,
     "server_latex": True,
     "exercise_sharing": True,
     "result_delivery": True,
+    **AGENT_OFF,
 }
 
 
@@ -669,6 +672,7 @@ async def test_feature_switches_drive_the_account_capabilities(
         "server_latex": True,
         "exercise_sharing": True,
         "result_delivery": True,
+        **AGENT_OFF,
     }
     caps = await capabilities()
     assert caps["allowed_storage_modes"] == ["hybrid"]
@@ -727,6 +731,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "server_latex": False,
         "exercise_sharing": True,
         "result_delivery": True,
+        **AGENT_OFF,
     }
 
     async def listed() -> set[str]:
@@ -743,6 +748,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "server_latex": False,
         "exercise_sharing": True,
         "result_delivery": True,
+        **AGENT_OFF,
     }
 
     removed = await client.delete(f"{ADMIN_DOMAINS}/{entry['id']}")

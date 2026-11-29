@@ -9,6 +9,7 @@ import { findVersion } from '#lib/exam/versions';
 import type { LatexPackageEntry } from '#lib/latex/packages';
 import type { ExerciseRecord } from '#lib/db/schema';
 import type { Api } from './api';
+import { within } from './cache';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
 
@@ -74,8 +75,16 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
   throw new Error('The server compile timed out.');
 }
 
+/** A PDF path the agent asked for, kept to `.pdf` files under the working directory or the cache, so a misled agent cannot overwrite other files. */
+function pdfTarget(config: BridgeConfig, target: string): string {
+  const full = path.resolve(target);
+  const inside = [process.cwd(), config.cacheDir].some((root) => within(root, full) === full);
+  if (!inside || path.extname(full).toLowerCase() !== '.pdf') throw new Error(`pdf_path must be a .pdf file under ${process.cwd()} or ${config.cacheDir}.`);
+  return full;
+}
+
 async function savePdf(config: BridgeConfig, pdf: Uint8Array, name: string, target?: string): Promise<string> {
-  const file = target ? path.resolve(target) : path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
+  const file = target ? pdfTarget(config, target) : path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, pdf);
   return file;

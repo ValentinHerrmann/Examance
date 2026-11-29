@@ -80,8 +80,10 @@ async function main(): Promise<void> {
   log(`connected as "${me.token_name}" with ${[...scopes].join(', ') || 'no permissions in effect'}`);
 }
 
-main().catch((err: unknown) => {
+try {
+  await main();
+} catch (err: unknown) {
   if (err instanceof ConfigError || err instanceof ApiError) log(err.message);
   else log(`failed to start: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
-});
+}

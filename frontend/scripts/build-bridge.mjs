@@ -24,6 +24,8 @@ fs.rmSync(outDir, { recursive: true, force: true });
 await build({
   input: path.join(root, 'bridge', 'index.ts'),
   platform: 'node',
+  // The app's tsconfig extends the one `svelte-kit sync` generates, which a clean CI checkout lacks; the alias below is all the bridge needs.
+  tsconfig: false,
   resolve: { alias: { '#lib': path.join(root, 'src', 'lib') } },
   transform: {
     define: {

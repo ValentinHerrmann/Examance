@@ -31,7 +31,10 @@ export class Api {
   }
 
   private url(path: string, query?: Query): string {
+    // Paths carry tool arguments: only an absolute API path may pass, and the result must stay on the API origin.
+    if (!path.startsWith('/') || path.startsWith('//') || path.split(/[/?#]/).some((part) => part === '..' || part === '.')) throw new Error(`Refused API path '${path}'.`);
     const url = new URL(this.base + path);
+    if (url.origin !== new URL(this.base).origin) throw new Error(`Refused API path '${path}'.`);
     for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
     return url.toString();
   }

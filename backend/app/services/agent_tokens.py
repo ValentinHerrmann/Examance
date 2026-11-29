@@ -23,7 +23,7 @@ from app.services.capabilities import agent_scope_allowed
 from app.services.key_envelope import AGENT_KIND
 from app.services.tokens import aware, hash_token
 
-TOKEN_PREFIX = "exa_"  # noqa: S105 - a public prefix, not a secret
+TOKEN_PREFIX = "exa_"  # noqa: S105  # a public prefix, not a secret
 LIFETIME_DAYS = (1, 7, 30, 90)
 MAX_TOKENS_PER_ACCOUNT = 20
 SECRET_BYTES = 32
