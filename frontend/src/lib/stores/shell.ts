@@ -15,8 +15,8 @@ export type SidebarPreference = 'open' | 'collapsed' | null;
 
 function collapsePreference(key: string) {
     const saved = safeLocalStorage.getItem(key);
-    const initial: Record<string, SidebarPreference> = { true: 'collapsed', false: 'open' };
-    const store = writable<SidebarPreference>((saved && initial[saved]) || null);
+    const initial = new Map<string | null, SidebarPreference>([['true', 'collapsed'], ['false', 'open']]);
+    const store = writable<SidebarPreference>(initial.get(saved) ?? null);
     return {
         store,
         set(collapsed: boolean): void {
