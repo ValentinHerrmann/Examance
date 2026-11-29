@@ -12,6 +12,7 @@ Aufgaben liegen in Ihrer Bibliothek, nicht in einer Prüfung. Sie schreiben jede
 
 Jede Aufgabe ist mit **Jahrgang**, **Fach** und **Thema** verschlagwortet. Die Filter oben grenzen die Bibliothek ein:
 
+- Auf schmaleren Bildschirmen (zum Beispiel einem iPad) ist die Filterspalte zu einer Leiste mit einem Symbol je Filter eingeklappt; ein Punkt am Symbol zeigt einen gesetzten Filter. Ein Tipp auf ein Symbol klappt die Spalte nur kurz auf: Sobald Sie einen Filter gewählt haben (Auswahl getroffen, Suche mit Enter bestätigt), klappt sie nach einer Sekunde wieder ein, nie während Sie tippen. Escape oder ein Tipp daneben klappt sie ohne Änderung ein. Die Schaltfläche unten in der Leiste klappt die Spalte dauerhaft auf oder ein.
 - Die Zahlen an den Themen zählen nur, was zu den übrigen Filtern passt; Themen ohne Treffer werden ausgeblendet.
 - **Sortieren nach** ordnet die Liste nach Name, letzter Änderung, Punkten, Jahrgang oder Fach. Ihr Browser merkt sich die Wahl.
 - Klappen Sie einen Eintrag auf, sehen Sie je Variante, in welchen Prüfungen die Aufgabe verwendet wird. Ein Klick auf eine Prüfung zeigt eine kurze Übersicht, von der aus Sie sie in einem neuen Tab öffnen können.

@@ -12,6 +12,7 @@ Exercises live in your library, not inside an exam. You write each one once, tag
 
 Every exercise is tagged with **grade**, **subject** and **topic**. The filters at the top narrow the library down:
 
+- On narrower screens (an iPad, for example) the filter column is folded into a rail with one icon per filter; a dot on an icon marks a filter that is set. Tapping an icon opens the column only briefly: once you have chosen a filter (picked an option, confirmed the search with Enter), it folds again after a second, never while you type. Escape or a tap elsewhere folds it without a change. The button at the bottom of the rail opens or folds the column for good.
 - The numbers next to the topics count only what matches the other filters; topics without matches are hidden.
 - **Sort by** orders the list by name, last change, points, grade or subject. Your browser remembers the choice.
 - Expand an entry to see, per variant, which exams use the exercise. Click an exam for a short overview, from where you can open it in a new tab.

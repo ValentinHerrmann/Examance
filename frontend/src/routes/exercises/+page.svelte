@@ -11,7 +11,7 @@
   import { apiErrorMessage } from "#lib/api/client";
   import { get } from "svelte/store";
   import { isServerBacked } from "#lib/utils/serverBacked";
-  import { countActiveFilters, facetOptions, matchesExerciseFilters, uniqueSorted } from "#lib/utils/listFilter";
+  import { countActiveFilters, facetOptions, filterSections, matchesExerciseFilters, uniqueSorted } from "#lib/utils/listFilter";
   import { GROUP_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortGroups } from "#lib/utils/listSort";
   import { t, translate, type TranslationKey } from "#lib/i18n";
 
@@ -24,7 +24,7 @@
   import { loadExamUsage, usageKey, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
   import { createExpandSet } from "#lib/utils/expandSet";
   import { createLazyMap } from "#lib/utils/lazyMap";
-  import { faBook, faCodePullRequest, faPause, faPlay, faPlus, faShareNodes, faEyeSlash, faFileZipper, faFileImport } from "@fortawesome/free-solid-svg-icons";
+  import { faBook, faCodePullRequest, faPause, faPlay, faPlus, faShareNodes, faTag, faEyeSlash, faFileZipper, faFileImport } from "@fortawesome/free-solid-svg-icons";
   import { importArchiveInteractively } from "#lib/services/archiveService";
   import { IMPORT_ACCEPT } from "#lib/archive/format";
   import ExerciseGroupList from "#lib/components/exercise-library/ExerciseGroupList.svelte";
@@ -155,6 +155,13 @@
     value,
     label: $t(`common.sort.${value}`),
   })));
+  let filterRail = $derived(filterSections({
+    search: searchQuery,
+    sortable: sortOptions.length > 0,
+    grade: { options: availableGrades, selected: selectedGrade },
+    subject: { options: availableSubjects, selected: selectedSubject },
+    pills: { options: topicPillOptions, selected: selectedTopic, labelKey: "common.filters.topic", icon: faTag },
+  }));
 
   let selectedGroups = $derived(activeView === "own" ? filteredGroups.filter((g) => selection.has(g.groupId)) : []);
 
@@ -422,6 +429,7 @@
     title={$t("exercises.page.filtersTitle")}
     toggleLabel={$t("exercises.page.showFilters")}
     activeCount={activeFilterCount}
+    sections={filterRail}
     busy={isLoading}
   >
     {#snippet filters({ close })}

@@ -41,6 +41,9 @@ export const common = {
     filters: {
         expand: 'Filter einblenden',
         collapse: 'Filter ausblenden',
+        search: 'Suche',
+        testart: 'Testart',
+        active: 'aktiv',
         grade: 'Klasse',
         allGrades: 'Alle Klassen',
         gradeOption: 'Klasse {grade}',

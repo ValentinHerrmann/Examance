@@ -20,7 +20,7 @@ The **printed class** (`\Klasse` on the cover sheet) is made from grade and clas
 
 **Save** and **Discard changes** appear only once you have changed something.
 
-The optional **topic** (for example "Recursion") organises your exams in the overview, where you can filter and search by it. It is never printed. The overview can also be sorted by date, title, grade or subject.
+The optional **topic** (for example "Recursion") organises your exams in the overview, where you can filter and search by it. It is never printed. The overview can also be sorted by date, title, grade or subject. How the filter column folds into a rail of icons on narrower screens is described under [Exercise library](exercises.md#library).
 
 To change the header data later, edit them directly in the **Details** card on the **Overview** and choose **Save** (**Discard changes** goes back; leaving the page with unsaved changes asks first). The card holds only the exam's details: title, test type, grade/class, date, working time in minutes, number, subject, teacher, topic and the retention date. Layout settings are in the [Layout step](#layout), the grading key under [Results](./results#grading-key).
 

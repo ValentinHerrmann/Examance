@@ -22,7 +22,7 @@
   import { createExpandSet } from '#lib/utils/expandSet';
   import { createLazyMap } from '#lib/utils/lazyMap';
   import { loadExamLogoPreview, type ExamLogoPreview } from '#lib/latex/logo';
-  import { countActiveFilters, facetOptions, matchesQuery, uniqueSorted } from '#lib/utils/listFilter';
+  import { countActiveFilters, facetOptions, filterSections, matchesQuery, uniqueSorted } from '#lib/utils/listFilter';
   import { EXAM_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortExams } from '#lib/utils/listSort';
   import { faPlus, faUpload } from '@fortawesome/free-solid-svg-icons';
 
@@ -115,6 +115,14 @@
   let sortOptions = $derived(
     EXAM_SORT_KEYS.map((value) => ({ value, label: $t(`common.sort.${value}`) }))
   );
+  let filterRail = $derived(filterSections({
+    search: searchQuery,
+    sortable: sortOptions.length > 0,
+    grade: { options: availableGrades, selected: selectedGradeFilter },
+    subject: { options: availableSubjects, selected: selectedSubjectFilter },
+    topic: { options: availableTopics, selected: selectedTopicFilter },
+    pills: { options: testartOptions, selected: selectedTestartFilter, labelKey: 'common.filters.testart' },
+  }));
 
   onMount(async () => {
     try {
@@ -389,6 +397,7 @@
         title={$t('dashboard.header.filtersTitle')}
         toggleLabel={$t('dashboard.header.showFilters')}
         activeCount={activeFilterCount}
+        sections={filterRail}
         busy={isRefreshing}
       >
         {#snippet filters()}

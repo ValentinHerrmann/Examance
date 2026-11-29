@@ -1,4 +1,6 @@
 import type { ExerciseRecord } from "#lib/db/schema";
+import { faArrowDownWideShort, faBook, faGraduationCap, faLayerGroup, faMagnifyingGlass, faTag, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+import type { TranslationKey } from "#lib/i18n";
 import { compareText } from "./listSort";
 
 /** Distinct, non-empty values of `pick`, sorted. */
@@ -55,4 +57,42 @@ export function matchesExerciseFilters(
 /** Number of active filters: `"ALL"` selections and blank search do not count. */
 export function countActiveFilters(search: string, ...selections: string[]): number {
   return (search.trim() !== "" ? 1 : 0) + selections.filter((s) => s !== "ALL").length;
+}
+
+export type FilterSectionKey = "search" | "sort" | "grade" | "subject" | "topic" | "pills";
+
+/** One entry of the collapsed filter rail (`ui/FilterLayout`); `key` matches the `data-filter-section` wrapper in `common/ListFilterPanel`. */
+export interface FilterSection {
+  key: FilterSectionKey;
+  icon: IconDefinition;
+  labelKey: TranslationKey;
+  active: boolean;
+}
+
+type Facet = { options: readonly unknown[]; selected: string };
+
+/** Rail entries for exactly the sections `ListFilterPanel` shows; a facet with no options shows only while one is selected. */
+export function filterSections(f: {
+  search: string;
+  sortable?: boolean;
+  grade?: Facet;
+  subject?: Facet;
+  topic?: Facet;
+  pills?: Facet & { labelKey: TranslationKey; icon?: IconDefinition };
+}): FilterSection[] {
+  const shown = (facet?: Facet): facet is Facet => !!facet && (facet.options.length > 0 || facet.selected !== "ALL");
+  const sections: FilterSection[] = [
+    { key: "search", icon: faMagnifyingGlass, labelKey: "common.filters.search", active: f.search.trim() !== "" },
+  ];
+  if (f.sortable) sections.push({ key: "sort", icon: faArrowDownWideShort, labelKey: "common.sort.label", active: false });
+  const facets: [FilterSectionKey, Facet | undefined, IconDefinition, TranslationKey][] = [
+    ["grade", f.grade, faGraduationCap, "common.filters.grade"],
+    ["subject", f.subject, faBook, "common.filters.subject"],
+    ["topic", f.topic, faTag, "common.filters.topic"],
+    ["pills", f.pills, f.pills?.icon ?? faLayerGroup, f.pills?.labelKey ?? "common.filters.testart"],
+  ];
+  for (const [key, facet, icon, labelKey] of facets) {
+    if (shown(facet)) sections.push({ key, icon, labelKey, active: facet.selected !== "ALL" });
+  }
+  return sections;
 }
