@@ -431,6 +431,12 @@ function createSessionStore() {
 
 export const sessionStore = createSessionStore();
 
+/** Decrypt-only fallbacks to inject into `decrypt`/`openBytes`: an explicit fallback (else the session's PBKDF2 key), then the legacy key; none outside a window. */
+export function sessionFallbackKeys(fallbackKey?: CryptoKey | null): (CryptoKey | null)[] {
+  const s = typeof window !== 'undefined' ? get(sessionStore) : null;
+  return [fallbackKey ?? s?.fallbackSessionKey ?? null, s?.legacySessionKey ?? null];
+}
+
 /** True when the session has active crypto keys. */
 export const isUnlocked = derived(
   sessionStore,

@@ -76,7 +76,7 @@ describe('booklet offset (issue #228)', () => {
 
 describe('digital grading off (issue #228)', () => {
   it('prints no corner markers and keeps personalised copies with their cut corner (issue #272)', async () => {
-    const { withExamOptions } = await import('../src/lib/exam/examPreview');
+    const { withExamOptions } = await import('../src/lib/exam/examDocument');
     const exam = { pageCodes: true, printMode: 'copies', digitalGrading: false, resultsQrBox: true, nameLine: true } as const;
     expect(printSettingsOf(exam)).toMatchObject({ mode: 'copies', pageCodes: true, digitalGrading: false, cutCorner: true, foldStrip: false });
     const options = withExamOptions('sans', exam).split(',');
@@ -86,7 +86,7 @@ describe('digital grading off (issue #228)', () => {
   });
 
   it('switches each scan aid on its own (issue #272)', async () => {
-    const { withExamOptions } = await import('../src/lib/exam/examPreview');
+    const { withExamOptions } = await import('../src/lib/exam/examDocument');
     const opts = (exam: Parameters<typeof withExamOptions>[1]) => withExamOptions('sans', exam).split(',');
     expect(opts({ cutCorner: false })).toEqual(['sans', 'ohneecke']);
     expect(opts({ printLayout: 'booklet', foldStrip: false })).toEqual(['sans', 'broschuere', 'ohnefalz']);

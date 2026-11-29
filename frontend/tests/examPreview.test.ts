@@ -8,7 +8,7 @@ vi.mock('../src/lib/latex/compileCache', () => ({
 vi.mock('../src/lib/repositories/exerciseResourceRepository', () => ({ exerciseResourceRepository: {} }));
 vi.mock('../src/lib/latex/packageSettings', () => ({ getAccountPackages: vi.fn().mockResolvedValue([]) }));
 
-import { buildExamLatex, buildExerciseBlocks, withExamOptions } from '../src/lib/exam/examPreview';
+import { buildExamLatex, buildExerciseBlocks, withExamOptions } from '../src/lib/exam/examDocument';
 import { mapScorePositions } from '../src/lib/grading/omrTemplatePrep';
 import type { ExamRecord } from '../src/lib/db/schema';
 

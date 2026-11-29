@@ -22,7 +22,8 @@ import {
 } from "#lib/db/dbEncryption";
 import { computeMcExercisesHash, resolveMcExercises } from "#lib/grading/mcExerciseHash";
 import { compileWithCache } from "#lib/latex/compileCache";
-import { buildExamLatex, buildExerciseBlocks, buildExerciseInputs, collectExamResources } from "#lib/exam/examPreview";
+import { collectExamResources } from "#lib/exam/examPreview";
+import { buildExamLatex, buildExerciseBlocks, buildExerciseInputs } from "#lib/exam/examDocument";
 import { parseOmrUri, scoreBoxKey } from "./omrUri";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";

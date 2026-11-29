@@ -5,7 +5,7 @@ import { get } from 'svelte/store';
 import { db, vaultTables } from './db';
 import type { WorkspaceManifestRecord, WorkspaceOwner } from './schema';
 import { decrypt, encrypt } from '#lib/crypto/aesGcm';
-import { hasLegacyLocalVault, removeLegacyLocalVault, sessionStore } from '#lib/stores/session';
+import { hasLegacyLocalVault, removeLegacyLocalVault, sessionFallbackKeys, sessionStore } from '#lib/stores/session';
 import {
   armStorageModeSwitch,
   disarmStorageModeSwitch,
@@ -155,7 +155,7 @@ async function claim(manifest: WorkspaceManifestRecord): Promise<WorkspaceManife
 async function canaryOpens(manifest: WorkspaceManifestRecord): Promise<boolean> {
   if (!manifest.canaryCt || !manifest.canaryIv) return false;
   try {
-    const plain = await decrypt(get(sessionStore).sessionKey, manifest.canaryCt, manifest.canaryIv);
+    const plain = await decrypt(get(sessionStore).sessionKey, manifest.canaryCt, manifest.canaryIv, sessionFallbackKeys());
     return decoder.decode(plain) === CANARY_TEXT;
   } catch {
     return false;
@@ -173,7 +173,7 @@ async function existingDataOpens(): Promise<boolean> {
       .first();
     if (!sealed) continue;
     try {
-      await decrypt(key, sealed.payloadCt, sealed.payloadIv);
+      await decrypt(key, sealed.payloadCt, sealed.payloadIv, sessionFallbackKeys());
       return true;
     } catch {
       return false;

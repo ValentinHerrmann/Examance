@@ -6,7 +6,8 @@
   import { get } from "svelte/store";
   import { buildExamItems, loadExamCompileContext, type ExamCompileContext } from "#lib/grading/omrTemplatePrep";
   import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
-  import { examHasWithheldCode, getCurrentExamVariant } from "#lib/exam/examPreview";
+  import { getCurrentExamVariant } from "#lib/exam/examPreview";
+  import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { saveExamLayout, withSavedExam, type ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import { contentStamp } from "#lib/exam/examChecks";
   import { examChecksState } from "#lib/stores/shell";

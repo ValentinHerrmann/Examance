@@ -9,8 +9,15 @@ import { mergeResources, type LatexResourceFile } from './resources';
 import { loadLatexAssets } from './assets';
 import type { CompileLogo } from './logo';
 import { LatexCompileError, withSourceLocations } from './compileError';
-import { extractSourceMap, type SourceRange } from './sourceMap';
+import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
 import { latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
+
+/** "Exercise “X”, line n" or "generated document, line n". */
+function describeLocation(loc: SourceLocation): string {
+  return loc.label
+    ? translate('misc.compiler.locationExercise', { label: loc.label, line: String(loc.line) })
+    : translate('misc.compiler.locationGenerated', { line: String(loc.line) });
+}
 
 /** An auxiliary file (`main.aux`, `main.toc`, `main.out`) a compile left behind; seeding the next compile with it usually saves a TeX pass (issue #341). */
 export interface AuxFile {
@@ -310,7 +317,7 @@ export async function compileLatex(
     return { ...result, durationMs, sourceRanges: map.ranges };
   } catch (err) {
     if (!(err instanceof LatexCompileError)) throw err;
-    const located = withSourceLocations(err, map);
+    const located = withSourceLocations(err, map, describeLocation);
     located.files = { names: (opts.resources ?? []).map((r) => r.filename), exerciseIds: opts.resourceExerciseIds ?? [] };
     throw located;
   }

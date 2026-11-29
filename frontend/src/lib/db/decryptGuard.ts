@@ -1,7 +1,5 @@
 /** Refuses writes that would replace real data with blanks: a record that failed to decrypt is marked, and every `encryptX()` calls `assertEncryptable()` first. The marker is a plain field so it survives `{ ...record }`. */
 
-import { vaultIntegrityStore } from '#lib/stores/vaultIntegrity';
-
 /** `'error'`: would not open (wrong key, corruption), reported. `'locked'`: no key yet, silent. */
 export type DecryptFailureReason = 'error' | 'locked';
 
@@ -24,12 +22,8 @@ export class MissingSessionKeyError extends Error {
   }
 }
 
-export function markDecryptFailed<T extends MaybeUndecryptable>(
-  record: T,
-  kind: string,
-  reason: DecryptFailureReason = 'error'
-): T {
-  if (reason === 'error') vaultIntegrityStore.report(kind);
+/** Pure: the caller reports an `'error'` (the browser to `vaultIntegrityStore`). */
+export function markDecryptFailed<T extends MaybeUndecryptable>(record: T, reason: DecryptFailureReason = 'error'): T {
   return { ...record, decryptFailed: reason };
 }
 

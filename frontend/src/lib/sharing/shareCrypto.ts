@@ -179,7 +179,7 @@ export async function openWithKey(
   contentKey: Uint8Array,
   sealed: Pick<SealedShare, 'ciphertext' | 'iv'>
 ): Promise<{ header: ShareHeader; documents: ShareDocuments }> {
-  const plain = await decrypt(await aesKey(contentKey), sealed.ciphertext, sealed.iv, null, aad(shareId));
+  const plain = await decrypt(await aesKey(contentKey), sealed.ciphertext, sealed.iv, [], aad(shareId));
   const headLength = new DataView(plain.buffer, plain.byteOffset, plain.byteLength).getUint32(0);
   const { documents: layout, ...header } = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + headLength))) as StoredHeader;
   let offset = 4 + headLength;
@@ -224,7 +224,7 @@ export async function wrapShareKey(link: ShareLink, contentKey: Uint8Array): Pro
 }
 
 export async function unwrapShareKey(shareId: string, wrapped: Uint8Array): Promise<{ link: ShareLink; contentKey: Uint8Array }> {
-  const plain = await decrypt(await shareWrapKey(), wrapped.subarray(12), wrapped.subarray(0, 12), null, wrapAad(shareId));
+  const plain = await decrypt(await shareWrapKey(), wrapped.subarray(12), wrapped.subarray(0, 12), [], wrapAad(shareId));
   if (plain.length !== TOKEN_BYTES + CONTENT_KEY_BYTES) throw new Error('Wrapped share key has the wrong length.');
   return { link: { shareId, token: plain.slice(0, TOKEN_BYTES) }, contentKey: plain.slice(TOKEN_BYTES) };
 }
@@ -289,6 +289,6 @@ export async function sealReviewPart(shareId: string, contentKey: Uint8Array, pa
 export async function openReviewPart(shareId: string, contentKey: Uint8Array, part: 'objection', ciphertext: Uint8Array, iv: Uint8Array): Promise<ObjectionPayload>;
 export async function openReviewPart(shareId: string, contentKey: Uint8Array, part: 'reply', ciphertext: Uint8Array, iv: Uint8Array): Promise<ReplyPayload>;
 export async function openReviewPart(shareId: string, contentKey: Uint8Array, part: ReviewPart, ciphertext: Uint8Array, iv: Uint8Array) {
-  const plain = await decrypt(await reviewKey(shareId, contentKey), ciphertext, iv, null, reviewAad(shareId, part));
+  const plain = await decrypt(await reviewKey(shareId, contentKey), ciphertext, iv, [], reviewAad(shareId, part));
   return JSON.parse(new TextDecoder().decode(plain)) as ObjectionPayload | ReplyPayload;
 }
