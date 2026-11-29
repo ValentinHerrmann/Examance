@@ -8,7 +8,8 @@ import { joinKey, joinKeys } from "#lib/crypto/pseudonymKey";
 import { studentRepository } from "#lib/repositories/studentRepository";
 import type { ExerciseScoreRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
-import { isMcReviewed } from "#lib/grading/mcVerification";
+import { isScoreReviewed } from "#lib/grading/mcVerification";
+import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
 import { createOmrRun, type OmrPageStats, type OmrRunInfo, type OmrSettingsProfile } from "#lib/grading/omrSettings";
 import { scoreRepository } from "#lib/repositories/scoreRepository";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
@@ -636,12 +637,14 @@ async function fillEarlier(lib: typeof import("pdf-lib"), out: PDFDocument, earl
   return { missing, placed: used };
 }
 
-/** Fresh readings merged onto a joined scan's rows (issue #283): a verified or hand-set row keeps the teacher's decision, merged like the verify page's re-run (`mergeRedetectionIntoVerified`; a hand-set row has no detection and stays as it is); an unverified detection is replaced. */
+/** Fresh readings merged onto a joined scan's rows (issue #283): an agent suggestion stays as it is; a verified or hand-set row keeps the teacher's decision, merged like the verify page's re-run (`mergeRedetectionIntoVerified`; a hand-set row has no detection and stays as it is); an unverified detection is replaced. */
 export function mergeCheckedRows(fresh: readonly ExerciseScoreRecord[], stored: readonly ExerciseScoreRecord[]): ExerciseScoreRecord[] {
   const byExercise = new Map(stored.map((row) => [row.exerciseId, row]));
   return fresh.map((row) => {
     const old = byExercise.get(row.exerciseId);
-    return old && (!old.omrMeta || isMcReviewed(old.omrMeta)) ? mergeRedetectionIntoVerified(old, row) : row;
+    // An agent's suggestion (issue #361) is never replaced by a reading, confirmed or not; merging would also overwrite the suggestion kept in `original`.
+    if (old && isAgentSuggestion(old.omrMeta)) return old;
+    return old && (!old.omrMeta || isScoreReviewed(old.omrMeta)) ? mergeRedetectionIntoVerified(old, row) : row;
   });
 }
 

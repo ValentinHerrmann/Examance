@@ -128,6 +128,16 @@ export const grading: Translations['grading'] = {
         prev: 'Previous student',
         next: 'Next student',
     },
+    agent: {
+        badge: 'AI',
+        badgeHint: 'Point suggestion of an AI agent',
+        unconfirmed: 'Not confirmed yet',
+        note: 'The agent\'s reason: {note}',
+        confirm: 'Confirm',
+        confirmed: 'Confirmed by you',
+        open: '{count} AI suggestions open',
+        releaseBlocked: '{count} point suggestions of an AI agent are not confirmed yet. Results can be shared, sent or exported only once all of them are confirmed.',
+    },
     mcReview: {
         title: 'MC answer review',
         alignmentFailed: 'Page alignment failed for this scan — please grade this exercise manually.',

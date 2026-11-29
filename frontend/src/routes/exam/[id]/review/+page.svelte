@@ -110,7 +110,9 @@
   let limitDays = $derived(expiryLimitDays(expiry, chosenShareStudents));
   let downgradeNames = $derived(sendsPdf ? [] : chosenShareStudents.filter((s) => s.hasSubmission && downgrades(s.share, factor)).map((s) => s.name));
   let reviewValid = $derived(!reviewOn || sendsPdf || (reviewDateValid(reviewDate, limitDays) && reviewDeadline(reviewDate, limitDays) !== null));
-  let canRun = $derived(!running && !waiting && !loading && selected.size > 0 && !setupMissing && reviewValid && (sendsPdf || !factorMuted(factor)));
+  // Open AI suggestions keep results in the app (issue #361); the reason is shown above the steps.
+  let agentOpen = $derived(overview?.unconfirmedAgentScores ?? 0);
+  let canRun = $derived(!running && !waiting && !loading && agentOpen === 0 && selected.size > 0 && !setupMissing && reviewValid && (sendsPdf || !factorMuted(factor)));
 
   function chooseChannel(id: ShareChannelId) {
     channel = id;
@@ -309,6 +311,7 @@
     {#if resultsAreLocal()}
       <Alert severity="info">{$t("sharing.share.hybridNote")}</Alert>
     {/if}
+    {#if agentOpen > 0}<Alert severity="warning">{$t("grading.agent.releaseBlocked", { count: agentOpen })}</Alert>{/if}
     {#if error}<Alert severity="danger">{error}</Alert>{/if}
     {#if revokeWarnings.length}
       <Alert severity="warning" title={$t("review.warnings.revokeSkipped")} onDismiss={() => (revokeWarnings = [])}>

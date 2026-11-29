@@ -1,5 +1,6 @@
 /** Raw exam export (issue #82): graded scans, LaTeX source, compiled PDFs, summary and grades as one plaintext ZIP. */
 import { get } from 'svelte/store';
+import { assertNoUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
 import { buildGradesCsv } from '#lib/analytics/csvExport';
 import { buildGradeRows, computeExamResults, gradingState, type GradeRow, type GradingState } from '#lib/analytics/examResults';
 import { logExportAction } from '#lib/gdpr/exportAudit';
@@ -145,6 +146,8 @@ async function addResultParts(o: {
   const { zip, ctx, has, progress } = o;
   progress(translate('export.exam.steps.results'));
   const results = await loadResults(o.compileInput);
+  // Grades leave the app only once every AI suggestion is confirmed (issue #361).
+  assertNoUnconfirmedAgentScores(results.scoreRecords);
   if (has('csv')) zip.add(examFileName(ctx.exam, [FILE_KIND.grades], 'csv'), buildGradesCsv(results.rows));
   if (has('summary')) {
     await o.part('export.exam.options.summary', async () => {
@@ -411,6 +414,7 @@ export async function renderCombinedGradedPdf(
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
   await logExportAction(examId, 'PDF', key);
   const results = await loadResults({ exam: ctx.exam, allExercises: ctx.allExercises ?? ctx.exercises, key });
+  assertNoUnconfirmedAgentScores(results.scoreRecords);
   const combined = await pdfCollector(ctx.exam.title || 'exam', options.duplex ?? true);
   const warnings = await forEachGradedPdf(byStudentName(results), key, fallbackSessionKey, (pdf) => combined.add(pdf), { progress: options.progress, reviewPrint: options.reviewPrint && withoutAttachment(options.reviewPrint) });
   return { pdf: combined.pageCount > 0 ? await combined.save() : null, pageCount: combined.pageCount, warnings };

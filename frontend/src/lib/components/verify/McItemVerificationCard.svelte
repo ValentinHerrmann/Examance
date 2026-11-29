@@ -13,7 +13,7 @@
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
-  import { isMcReviewed, type McQueueCategory } from "#lib/grading/mcVerification";
+  import { isScoreReviewed, type McQueueCategory } from "#lib/grading/mcVerification";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
   import { safeLocalStorage } from "#lib/utils/storage";
@@ -141,7 +141,7 @@
     scanPdfBytes && omrMeta?.detections && submissionId && exercise?.id
       ? `${submissionId}:${exercise.id}:${omrMeta.detections.pageIndex}:${neighbourRects.map((r) => r.join(",")).join(";")}:${omrMeta.detections.bubbles
           .map((b) => `${b.optionIndex}:${b.state}:${b.rect.join(",")}`)
-          .join("|")}:${isMcReviewed(omrMeta) ? "r" : "u"}`
+          .join("|")}:${isScoreReviewed(omrMeta) ? "r" : "u"}`
       : ""
   );
 
@@ -289,7 +289,7 @@
   // Mirrors computeMcVerificationStats' own isReviewed/isCorrected semantics exactly, so this badge can never drift from the calibration stats.
   type ReviewStatus = "unreviewed" | "confirmedUnchanged" | "manuallyCorrected";
   let reviewStatus = $derived.by((): ReviewStatus => {
-    const reviewed = isMcReviewed(omrMeta);
+    const reviewed = isScoreReviewed(omrMeta);
     if (!reviewed) return "unreviewed";
     return hasOriginal && !isMatchesOriginal ? "manuallyCorrected" : "confirmedUnchanged";
   });

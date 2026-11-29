@@ -5,6 +5,7 @@
   import ScoreRow from "./ScoreRow.svelte";
   import { exerciseParts, hasPartValues, partOverrideKey, REST_KEY, restMax } from "#lib/grading/partScores";
   import { exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
 
   interface Props {
     exercises: ExerciseRecord[];
@@ -22,6 +23,18 @@
   /** The points-outside-the-parts row: shown when the exercise has such points or stamps landed there (then only to correct them, never as the target, issue #234). */
   function showRest(ex: ExerciseRecord): boolean {
     return exerciseParts(ex).length > 0 && (restMax(ex) > 0 || $gradingStore.partInputs[ex.id]?.[REST_KEY] != null);
+  }
+
+  /** The AI suggestion of *ex* for the score row (issue #361); confirming keeps the agent as source and marks it checked. */
+  function agentOf(ex: ExerciseRecord) {
+    const state = $gradingStore.mcState[ex.id];
+    const meta = state?.omrMeta;
+    if (!state || !meta || !isAgentSuggestion(meta)) return undefined;
+    return {
+      note: meta.agentNote,
+      confirmed: !!meta.reviewedAt,
+      onConfirm: () => gradingStore.setMcStateForExercise(ex.id, { ...state, omrMeta: { ...meta, reviewedAt: new Date().toISOString() } }),
+    };
   }
 
   /** An exercise with parts is graded only through them (issue #330): its row selects the first part. */
@@ -44,6 +57,7 @@
       readonlyReason={hasParts ? $t("grading.scoreEntry.sumOfParts") : undefined}
       inputId={`score-${ex.id}`}
       reviewKey={ex.id}
+      agent={agentOf(ex)}
       {onEnter}
       onSelect={() => selectExercise(ex)}
       onValue={(v) => setTotal(ex, v)}

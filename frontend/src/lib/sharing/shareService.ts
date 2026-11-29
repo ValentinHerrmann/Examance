@@ -13,6 +13,7 @@ import { examFileName, FILE_KIND } from '#lib/export/fileName';
 import { logExportAction } from '#lib/gdpr/exportAudit';
 import { bindContext, buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { versionIdOf } from '#lib/exam/versions';
+import { assertNoUnconfirmedAgentScores, countUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
 import { compileExamPreview } from '#lib/exam/examPreview';
 import { examHasWithheldCode } from '#lib/exam/examDocument';
 import { translate } from '#lib/i18n';
@@ -52,6 +53,8 @@ export interface ShareOverview {
   deliveries: ResultDeliveryInfo[];
   /** False when exercise texts are withheld: the solution cannot be built. */
   solutionAvailable: boolean;
+  /** Agent point suggestions not confirmed yet (issue #361): sending is greyed out while any are open. */
+  unconfirmedAgentScores: number;
 }
 
 export interface ShareRequest {
@@ -175,6 +178,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     orphans: shares.filter((s) => !known.has(s.studentKey)),
     deliveries,
     solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
+    unconfirmedAgentScores: countUnconfirmedAgentScores(results.scoreRecords),
   };
 }
 
@@ -336,6 +340,8 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
   const { key, fallbackSessionKey } = await sessionKeys();
   const ctx = await loadExam(request.examId, key);
   const results = await loadResults({ ...ctx, key });
+  // Nothing leaves the app while an AI suggestion waits for the teacher (issue #361).
+  assertNoUnconfirmedAgentScores(results.scoreRecords);
   const keys = await joinKeys(results.students);
   const channel = SHARE_CHANNELS.find((c) => c.id === request.channel);
   const examTitle = ctx.exam.title || translate('sharing.untitledExam');
@@ -443,6 +449,7 @@ export async function republishShare(
   const { key, fallbackSessionKey } = await sessionKeys();
   const ctx = await loadExam(examId, key);
   const results = await loadResults({ ...ctx, key });
+  assertNoUnconfirmedAgentScores(results.scoreRecords);
   const keys = await joinKeys(results.students);
   const index = keys.indexOf(share.studentKey);
   const submissionId = results.rows[index]?.submissionId;

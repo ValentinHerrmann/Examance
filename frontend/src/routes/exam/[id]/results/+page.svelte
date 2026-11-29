@@ -21,6 +21,7 @@
   import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
   import type { McGroup } from '#lib/db/dbEncryption';
   import { exportGradesToCsv } from '#lib/analytics/csvExport';
+  import { assertNoUnconfirmedAgentScores, countUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
   import { snapshotRecords } from '#lib/analytics/statisticsSnapshot';
   import { statisticsRepository, type StoredStatistics } from '#lib/repositories/statisticsRepository';
   import { refreshStatistics } from '#lib/analytics/statisticsSync';
@@ -36,6 +37,8 @@
   let students: StudentRecord[] = [];
   let scores: ExerciseScoreRecord[] = [];
   let showConfirmModal = $state(false);
+  // Open AI suggestions block the grade export (issue #361).
+  let agentOpen = $state(0);
   let totalMaxPoints: number | null = $state(null);
   let stats: ExamStats | null = $state.raw(null);
   // Set when a read failed: the page shows it instead of the "nothing graded yet" text.
@@ -83,6 +86,7 @@
     submissions = [];
     students = [];
     scores = [];
+    agentOpen = 0;
     storedStats = null;
     computedAll = null;
     fairness = null;
@@ -108,6 +112,7 @@
       submissions = loadedSubmissions;
       students = loadedStudents;
       scores = loadedScores;
+      agentOpen = countUnconfirmedAgentScores(loadedScores);
       // MC blocks count as one position in the comparison; only exams with several versions need them.
       if (exam && hasSeveralVersions(exam)) mcGroups = (await loadExamCompileContext(id, key).catch(() => null))?.allMcGroups ?? [];
       if (isStale()) return;
@@ -176,6 +181,7 @@
     showConfirmModal = false;
     const key = get(sessionStore).sessionKey;
     if (!computedAll) return;
+    assertNoUnconfirmedAgentScores(scores);
     // Every student, whatever the filter shows: the file has a version column instead.
     const rows = await buildGradeRows(exam, students, submissions, computedAll);
     await exportGradesToCsv(examId, exam ?? {}, rows, key);
@@ -207,6 +213,7 @@
   onConfirmExport={confirmAndExport}
   onCancelExport={() => (showConfirmModal = false)}
   statsOnly={storedStats !== null}
+  exportBlocked={agentOpen > 0 ? $t('grading.agent.releaseBlocked', { count: agentOpen }) : ''}
   onDeleteStatistics={() => (confirmDeleteStats = true)}
   versionFilter={several && exam ? versionTabs : undefined}
   versionFairness={fairness ? fairnessCard : undefined}

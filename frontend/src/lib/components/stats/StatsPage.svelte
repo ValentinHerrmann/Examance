@@ -28,6 +28,8 @@
     gradingKeyPanel?: Snippet;
     /** Shown from the kept statistics record (issue #238): no students behind the numbers, so no export and no borderline links. */
     statsOnly?: boolean;
+    /** Why the grade export is greyed out (open AI suggestions, issue #361); shown under the header. */
+    exportBlocked?: string;
     onDeleteStatistics?: () => void;
     /** Version tabs above the numbers (issues #339, #348); only passed while the exam has several versions. */
     versionFilter?: Snippet;
@@ -48,6 +50,7 @@
     onCancelExport,
     gradingKeyPanel,
     statsOnly = false,
+    exportBlocked = '',
     onDeleteStatistics,
     versionFilter,
     versionFairness
@@ -84,7 +87,7 @@
       {#if statsOnly && onDeleteStatistics}
         <Button variant="outlined" severity="danger" icon={actionIcons.delete} onClick={onDeleteStatistics}>{$t('stats.page.deleteStatistics')}</Button>
       {:else if !loadError}
-        <Button variant="outlined" severity="secondary" icon={actionIcons.download} onClick={onOpenExport}>{$t('stats.page.exportButton')}</Button>
+        <Button variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!!exportBlocked} title={exportBlocked || undefined} onClick={onOpenExport}>{$t('stats.page.exportButton')}</Button>
       {/if}
     {/snippet}
   </PageHeader>
@@ -94,6 +97,7 @@
   <div class="@container min-w-0 xl:order-1">
   {#if versionFilter}<div class="mb-4 min-w-0">{@render versionFilter()}</div>{/if}
 
+  {#if exportBlocked}<Alert severity="warning" class="mb-6">{exportBlocked}</Alert>{/if}
   {#if statsOnly}
     <Alert severity="info" class="mb-6">{$t('stats.page.statsOnly')}</Alert>
   {:else if submissionCount > 0}

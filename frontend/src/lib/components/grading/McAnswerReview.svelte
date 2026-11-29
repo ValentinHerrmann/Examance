@@ -3,7 +3,7 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { applyMcCorrection, type McQuestionType } from "#lib/grading/mcScore";
-  import { isMcReviewed } from "#lib/grading/mcVerification";
+  import { isScoreReviewed } from "#lib/grading/mcVerification";
   import { t } from "#lib/i18n";
   import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Icon } from "#lib/components/ui";
@@ -28,7 +28,7 @@
   ));
   let provisionalByOption = $derived(new Map(
     (omrMeta?.detections?.bubbles ?? [])
-      .filter((b) => b.detectedState === "ambiguous" && b.provisional !== undefined && !isMcReviewed(omrMeta))
+      .filter((b) => b.detectedState === "ambiguous" && b.provisional !== undefined && !isScoreReviewed(omrMeta))
       .map((b) => [b.optionIndex, b.provisional as boolean])
   ));
   let multiMarkWarning = $derived(isSingleAnswer && selectedOptions.length > 1);

@@ -3,7 +3,8 @@ import type { ExerciseScoreRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { loadExamMcExercises } from './mcExerciseHash';
 import { confirmDetection, restoreOriginalDetection, type McQuestionType } from './mcScore';
-import { isMcReviewed } from './mcVerification';
+import { isScoreReviewed } from './mcVerification';
+import { isAgentSuggestion } from './agentSuggestions';
 
 /** One read for the whole exam, one write per touched submission. */
 async function rewriteScores(
@@ -33,7 +34,8 @@ export async function confirmDetections(
     const wanted = new Set(items.map((i) => `${i.submissionId}:${i.exerciseId}`));
     const at = new Date().toISOString();
     const count = await rewriteScores(examId, key, (sc) => {
-        if (!sc.omrMeta || isMcReviewed(sc.omrMeta) || !wanted.has(`${sc.submissionId}:${sc.exerciseId}`)) return null;
+        // Agent suggestions are confirmed one by one, never in bulk (GDPR Art. 22, issue #361).
+        if (!sc.omrMeta || isScoreReviewed(sc.omrMeta) || isAgentSuggestion(sc.omrMeta) || !wanted.has(`${sc.submissionId}:${sc.exerciseId}`)) return null;
         const res = confirmDetection(sc.selectedOptions ?? [], sc.score ?? 0, sc.omrMeta);
         return { ...sc, selectedOptions: res.nextSelectedOptions, score: res.nextScore, omrMeta: { ...res.nextOmrMeta, reviewedAt: at } };
     });

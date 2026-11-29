@@ -43,7 +43,8 @@ export function buildGradingSheet(
     } else {
       scoreInputs[ex.id] = storedScore(existing);
     }
-    if (isMcQuestion(ex) && existing) {
+    // Agent suggestions (issue #361) live in the MC state too, so confirming one goes through the page's autosave.
+    if (existing && (isMcQuestion(ex) || existing.omrMeta?.source === 'agent')) {
       mcState[ex.id] = { selectedOptions: existing.selectedOptions ?? [], omrMeta: existing.omrMeta };
     }
   }

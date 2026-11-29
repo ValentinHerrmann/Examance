@@ -1,9 +1,10 @@
-/** Opt-in donation of teacher-verified checkbox crops (see docs/data_flow_and_security.md). Privacy rules, keep them: send only when opted in (default off) AND signed in, only `isMcReviewed` questions, with a random per-box token (the account counts for the daily quota only, never stored with a sample); drop unsent data on withdrawal/sign-out, never retry failures. */
+/** Opt-in donation of teacher-verified checkbox crops (see docs/data_flow_and_security.md). Privacy rules, keep them: send only when opted in (default off) AND signed in, only `isScoreReviewed` questions, with a random per-box token (the account counts for the daily quota only, never stored with a sample); drop unsent data on withdrawal/sign-out, never retry failures. */
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { apiUrl } from '#lib/api/origin';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
-import { isMcReviewed } from '#lib/grading/mcVerification';
+import { isScoreReviewed } from '#lib/grading/mcVerification';
+import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import {
   buildTrainingSamples,
   donationLabel,
@@ -93,7 +94,8 @@ export function stageVerifiedQuestion(
 ): void {
   if (!active() || !scanPdfBytes) return;
   const key = keyOf(record.submissionId, record.exerciseId);
-  if (!isMcReviewed(record.omrMeta)) {
+  // Only a teacher's verification of a reading is training data, never an agent's suggestion (issue #361).
+  if (!isScoreReviewed(record.omrMeta) || isAgentSuggestion(record.omrMeta)) {
     staged.delete(key); // e.g. "restore original" undid the verification
     return;
   }
@@ -108,7 +110,7 @@ export async function flushQuestion(submissionId: string, exerciseId: string): P
   if (!entry || !active()) return;
   const { record } = entry;
   const omrMeta = record.omrMeta;
-  if (!omrMeta || !isMcReviewed(omrMeta)) return;
+  if (!omrMeta || !isScoreReviewed(omrMeta) || isAgentSuggestion(omrMeta)) return;
 
   const selected = record.selectedOptions ?? [];
   const label = donationLabel(selected);
