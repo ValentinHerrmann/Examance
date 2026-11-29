@@ -2,6 +2,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Api } from '../api';
 import type { BridgeConfig } from '../config';
+import { log } from '../log';
 
 export interface ToolContext {
   server: McpServer;
@@ -9,25 +10,50 @@ export interface ToolContext {
   config: BridgeConfig;
   /** Effective scopes from `/agent/whoami`; a tool is registered only when its scope holds. */
   scopes: ReadonlySet<string>;
+  /** The account's results mode from `/agent/whoami` (`all-server`, `hybrid` or null before the first choice). */
+  storageMode: string | null;
   /** A line put in front of every answer, e.g. that the connector is outdated; empty when none. */
   notice: string;
 }
 
 type Answer = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
-/** JSON for the agent, errors as `isError` answers (never a crash of the bridge). */
-export function answer(ctx: ToolContext, run: () => Promise<unknown>): Promise<Answer> {
+/** Compact JSON without empty fields: every token the model reads costs time. */
+function compact(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value, (_key, v: unknown) => (v === null || v === '' ? undefined : v));
+}
+
+/** JSON for the agent, errors as `isError` answers (never a crash of the bridge); logs the call's duration and request count to stderr. */
+export async function answer(ctx: ToolContext, tool: string, run: () => Promise<unknown>): Promise<Answer> {
   const prefix = ctx.notice ? `${ctx.notice}\n` : '';
-  return run().then(
-    (value) => ({ content: [{ type: 'text', text: prefix + (typeof value === 'string' ? value : JSON.stringify(value, null, 2)) }] }),
-    (err: unknown) => ({ content: [{ type: 'text', text: prefix + (err instanceof Error ? err.message : String(err)) }], isError: true }),
-  );
+  const started = performance.now();
+  const before = ctx.api.requests;
+  const timing = (outcome: string) => log(`${tool} ${Math.round(performance.now() - started)} ms, ${ctx.api.requests - before} request(s)${outcome}`);
+  try {
+    const text = prefix + compact(await run());
+    timing('');
+    return { content: [{ type: 'text', text }] };
+  } catch (err: unknown) {
+    timing(', failed');
+    return { content: [{ type: 'text', text: prefix + (err instanceof Error ? err.message : String(err)) }], isError: true };
+  }
 }
 
 export const has = (ctx: ToolContext, scope: string) => ctx.scopes.has(scope);
+
+/** Read-only tools load upfront in Claude Code (no tool-search turn before the first question); every other tool stays deferred. */
+export const READ_TOOL = { annotations: { readOnlyHint: true }, _meta: { 'anthropic/alwaysLoad': true } } as const;
 
 /** A path segment from a model-given id: ids are UUIDs, and nothing else may reach the URL. */
 export function idPart(id: string): string {
   if (!/^[0-9a-fA-F-]{8,64}$/.test(id)) throw new Error(`Not a valid id: ${id}`);
   return encodeURIComponent(id);
+}
+
+/** Only the given fields, for a PATCH-like body; throws when nothing is left. */
+export function changesOf(changes: Record<string, unknown>): Record<string, unknown> {
+  const body = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+  if (Object.keys(body).length === 0) throw new Error('Nothing to change.');
+  return body;
 }

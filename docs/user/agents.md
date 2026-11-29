@@ -17,6 +17,12 @@ Whether your account may use agents is decided by the administrators of your ins
 
 On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast. If Settings reports the connector as **outdated**, download it again.
 
+## Faster answers {#speed}
+
+Most of the waiting time is the AI client thinking, not Examance. In Claude Code the reading tools of the connector load at once; the others load when the agent first needs them, which costs an extra step. Start Claude Code with `ENABLE_TOOL_SEARCH=false` to load all tools at once. `claude --debug=mcp` shows how long each tool call took on the Examance side.
+
+Agents can only read and write files on your computer **inside the folder you started them in** (and the connector's cache): images to attach and PDFs they compile.
+
 ## Create an access token {#token}
 
 **New token** in Settings opens a dialog:
@@ -32,10 +38,10 @@ The token is shown **only once**. Copy it straight into your AI client's configu
 
 | Permission | What the agent may do |
 |---|---|
-| Read exercises | Read your exercises and their files, and compile them |
-| Write exercises | Create exercises and change them; every change is saved as a **new version**, your earlier version stays. Deleting moves an exercise to the [trash](./trash). |
+| Read exercises | Read your exercises with all their variants and versions, save their files on your computer, and compile them |
+| Write exercises | Create exercises, add **variants** to an exercise and duplicate exercises; change name, topic, class and subject of all variants at once, mark exercises as favourite or archive them; attach, rename and remove images and PDFs. Every change to the exercise text is saved as a **new version**, your earlier version stays. Deleting moves an exercise to the [trash](./trash). |
 | Read exams | Read your exams with their exercises and order, and compile them |
-| Write exams | Create exams, change their details and set their exercises. Exams cannot be deleted by an agent. |
+| Write exams | Create and duplicate exams (never with students or results), change their details, add, remove and reorder exercises, and add or remove **versions** (groups B–D and retakes, filled with variants of equal points as in the app). Exams cannot be deleted by an agent. |
 | Shared exercises | Search exercises colleagues shared and copy them into your library |
 | Compile on the server | Only as a fallback when the engine on your computer fails |
 

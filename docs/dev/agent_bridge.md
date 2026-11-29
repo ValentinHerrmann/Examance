@@ -147,7 +147,12 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 **As built (round 3).** Owner decisions: official `@modelcontextprotocol/sdk` + `zod` (devDependencies, pinned); built, not committed; WASM engine first, then the server; PDFs only as files (`save_pdf`/`pdf_path`; a `pdf_path` must be a `.pdf` under the working directory or the cache, so a misled agent cannot overwrite other files); edits through `new-version`; a user cache dir.
 - `scripts/build-bridge.mjs` (`npm run bridge:build`, run by `npm run build`) bundles `bridge/index.ts` with the Rolldown that ships with Vite into the gitignored `static/agent/examance-mcp.mjs` + `SHA256SUMS` (~1.9 MB, mostly the i18n catalogs and the SDK). `__BRIDGE_VERSION__` comes from root `/VERSION`, `__ENGINE_SUMS__` embeds `static/core/latex-engine/SHA256SUMS`. `argon2-browser` is external (never reached). `_headers` serves `/agent/*` as an attachment. `bridge/` is in `tsconfig.json`, so svelte-check covers it.
 - Files: `config.ts` (env, token split, cache dir), `api.ts` (bearer + `X-Examance-Bridge`, `ApiError` with advice), `cache.ts` (atomic writes, path containment, version pruning), `engine.ts` (`createEngineHost` with disk caches for engine files, TeX Live and formats), `compile.ts` (sources from `exerciseSources` / `examContextFromApi` + `examLatexSources`, resources and logo from the API, server fallback only when the engine throws), `guide.ts` (`buildExercisePrompt` plus tool rules), `tools/*.ts`.
-- Tools: `exercises_list`, `exercise_get`, `exercise_usage`, `exercise_create`, `exercise_update` (new version), `exercise_delete` (trash), `exams_list`, `exam_get`, `exam_create`, `exam_update`, `exam_set_exercises` (one version, `buildExamLinkPayload`), `shared_search`, `shared_copy`, `compile_exercise`, `compile_exam`; resource `examance://guide/exercise-writing`. Points always come from the LaTeX (`parse_exercise_score`), so no tool takes `max_points`.
+- Tools (round 4a added variants, groups, versions, item edits, exam copy and resource files):
+  - Exercises: `exercises_list`, `exercise_get`, `exercises_get` (up to 20), `exercise_group_get` (variants, optional history), `exercise_usage`, `exercise_create`, `exercise_create_variant` (`new-variant`, then a PATCH of the answer key when the new LaTeX's key differs from the base variant's), `exercise_update` (new version), `exercise_group_update` (`PATCH /exercises/groups/{id}`), `exercise_duplicate`, `exercise_delete` (trash).
+  - Files: `exercise_resource_add` / `_download` / `_rename` / `_delete`; local paths pass `files.ts` `localFile` (under cwd or the cache, PNG/JPG/PDF).
+  - Exams: `exams_list` (filters, points per version), `exam_get` (points, `structureIssues` warnings), `exam_create`, `exam_duplicate`, `exam_update`, `exam_set_exercises`, `exam_add_items`, `exam_remove_items` (all three through `editItems`, the one save path, `buildExamLinkPayload`), `exam_add_version` (`newVersion` + `deriveVersion` as the Exam step), `exam_remove_version` (only in `all-server`: hybrid results are invisible to the bridge).
+  - `shared_search`, `shared_copy`, `compile_exercise`, `compile_exam`; resource `examance://guide/exercise-writing`. Points always come from the LaTeX (`parse_exercise_score`), so no tool takes `max_points`.
+- Speed: read tools carry `_meta["anthropic/alwaysLoad"]` (`READ_TOOL` in `tools/common.ts`), so Claude Code loads them without a tool-search turn; answers are compact JSON without empty fields; independent requests run in parallel; every call logs `<tool> <ms> ms, <n> request(s)` to stderr (`claude --debug=mcp`). Most latency is the client's model turns, not the API (about 1 s per request from far away).
 - `/user/latex-packages` stays closed to tokens; `/agent/whoami` returns the account packages (`latex_packages`) when a LaTeX-read scope holds.
 - Tried end to end against a SQLite backend with the SDK's own client: every content tool works; the WASM compile could not be tried in that container (no TeX Live tree there), so the first real compile is still untested.
 
@@ -189,16 +194,16 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - **(c) Server:** `POST /compile/latex/jobs`, then poll GET. The request is a `LaTeXRequest` (`backend/app/schemas/latex.py:60`) with the full `.tex` string, inline `resources` or `resource_exercise_ids`, and `logo_exam_id`/`account_logo`.
 
 ## Handoff
-State at the third hand-off (2026-11-29).
+State at the fourth hand-off (2026-11-30).
 
 | Part | State |
 |---|---|
 | Design (this file) | done |
 | Frontend pure-module refactor | done (`ef27c91`, round 3: `exerciseMapping.ts`, `examMapping.ts`, `examContext.ts`, `mcExamLoad.ts`, `exam/retention.ts`) |
-| Backend | done; round 3 added `latex_packages` to `whoami` (22 tests pass) |
+| Backend | done; round 4a opened the group PATCH and exam duplicate to the write scopes (23 tests pass) |
 | Settings UI and token dialog | done; tried in a browser by the owner |
 | Agent suggestions | done except the verify step (see Browser above) |
-| Bridge, content and compile | done; content tools tried end to end, the WASM compile not yet |
+| Bridge, content and compile | done; round 4a added variants, versions, item edits, exam copy, files and the speed work (tried against a mock API; on preview by the owner next) |
 | Bridge, student tools | not started |
 | User guide (de+en) | done: `user/agents.md`, settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 

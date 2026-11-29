@@ -25,6 +25,8 @@ type Query = Record<string, string | number | boolean | undefined | null>;
 
 export class Api {
   private readonly base: string;
+  /** Requests sent so far; the tool wrapper logs the difference per call. */
+  requests = 0;
 
   constructor(private readonly config: BridgeConfig) {
     this.base = `${config.apiUrl}/api/v1`;
@@ -47,6 +49,7 @@ export class Api {
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     let res: Response;
+    this.requests++;
     try {
       res = await fetch(this.url(path, opts.query), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
     } catch {

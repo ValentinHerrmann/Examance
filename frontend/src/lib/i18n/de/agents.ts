@@ -10,6 +10,7 @@ export const agents = {
         hint: 'Benötigt Node.js 22 oder neuer. Starten Sie ihn mit „node examance-mcp.mjs“; Adresse und Zugang übergeben Sie als Umgebungsvariablen.',
         claudeCode: 'Claude Code',
         json: 'Andere MCP-Clients (Claude Desktop, LM Studio, Cline, …)',
+        speedHint: 'Schnellere Antworten in Claude Code: Starten Sie es mit ENABLE_TOOL_SEARCH=false, dann lädt es alle Examance-Werkzeuge sofort (die lesenden tun das immer). claude --debug=mcp zeigt, wie lange jeder Werkzeugaufruf gedauert hat.',
         localNote: 'Zugänge mit Schülerdaten gehören nur in einen lokalen oder selbst betriebenen KI-Client. Der Connector gibt Schülerdaten nur mit dem Schalter --allow-student-data weiter.',
         copy: 'Kopieren',
         copied: 'Kopiert',

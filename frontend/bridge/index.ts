@@ -6,11 +6,13 @@ import { Api, ApiError } from './api';
 import { pruneOtherVersions } from './cache';
 import { ConfigError, readConfig } from './config';
 import { LocalEngine } from './engine';
+import { log } from './log';
 import { exerciseGuide } from './guide';
 import { registerCompileTools } from './tools/compile';
 import { registerExamTools } from './tools/exams';
 import { registerExerciseTools } from './tools/exercises';
 import { registerLibraryTools } from './tools/library';
+import { registerResourceTools } from './tools/resources';
 import type { ToolContext } from './tools/common';
 
 interface Whoami {
@@ -23,7 +25,6 @@ interface Whoami {
   latex_packages: { entries: unknown; all_subject_packages: boolean | null } | null;
 }
 
-const log = (msg: string) => process.stderr.write(`[examance-mcp] ${msg}\n`);
 
 function major(version: string): number | null {
   const m = /^v?(\d+)\./.exec(version);
@@ -57,7 +58,7 @@ async function main(): Promise<void> {
     { name: 'examance', version: config.version },
     {
       instructions: [
-        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing exercises.`,
+        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly.`,
         notice,
         config.allowStudentData ? 'Student data tools are not available in this connector version yet.' : '',
       ]
@@ -65,10 +66,11 @@ async function main(): Promise<void> {
         .join('\n'),
     },
   );
-  const ctx: ToolContext = { server, api, config, scopes, notice };
+  const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, notice };
   registerExerciseTools(ctx);
   registerExamTools(ctx);
   registerLibraryTools(ctx);
+  registerResourceTools(ctx);
   registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
   server.registerResource(
     'exercise-writing-guide',

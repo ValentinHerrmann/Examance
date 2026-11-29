@@ -384,3 +384,43 @@ async def test_whoami_hands_latex_packages_only_to_latex_scopes(
     assert none["latex_packages"] is None
     refused = await bare.get(f"{V1}/user/latex-packages", headers=_bearer(with_latex))
     assert refused.status_code == 403
+
+
+async def test_write_tokens_may_update_groups_and_duplicate_exams(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    cookie, bare = await client_factory(2)
+    await _teacher(cookie, db)
+    created = await cookie.post(
+        f"{V1}/exercises",
+        json={"id": str(uuid.uuid4()), "name": "Group", "latex_body": r"Text \BE{1}"},
+    )
+    assert created.status_code == 201, created.text
+    group_id = created.json()["exercise_group_id"]
+    exam_id = str(uuid.uuid4())
+    retention = (datetime.now(tz=UTC) + timedelta(days=30)).date().isoformat()
+    exam = await cookie.post(
+        f"{V1}/exams", json={"id": exam_id, "title": "E", "retention_until": retention}
+    )
+    assert exam.status_code == 201, exam.text
+    duplicate = {"retention_until": retention, "pseudonym_version": 2}
+
+    reader = await _raw_token(cookie, ["exercises:read", "exams:read"])
+    res = await bare.patch(
+        f"{V1}/exercises/groups/{group_id}", json={"name": "X"}, headers=_bearer(reader)
+    )
+    assert res.status_code == 403
+    assert _code(res) == "ERR_AGENT_SCOPE"
+    res = await bare.post(f"{V1}/exams/{exam_id}/duplicate", json=duplicate, headers=_bearer(reader))
+    assert res.status_code == 403
+    assert _code(res) == "ERR_AGENT_SCOPE"
+
+    writer = await _raw_token(cookie, ["exercises:write", "exams:write"])
+    res = await bare.patch(
+        f"{V1}/exercises/groups/{group_id}", json={"name": "Renamed"}, headers=_bearer(writer)
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["name"] == "Renamed"
+    res = await bare.post(f"{V1}/exams/{exam_id}/duplicate", json=duplicate, headers=_bearer(writer))
+    assert res.status_code == 201, res.text
+    assert res.json()["id"] != exam_id

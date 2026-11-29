@@ -12,6 +12,7 @@ export const agents: Translations['agents'] = {
         hint: 'Needs Node.js 22 or newer. Start it with "node examance-mcp.mjs"; pass the address and the token as environment variables.',
         claudeCode: 'Claude Code',
         json: 'Other MCP clients (Claude Desktop, LM Studio, Cline, …)',
+        speedHint: 'Faster answers in Claude Code: start it with ENABLE_TOOL_SEARCH=false so all Examance tools load at once (the reading tools always do). claude --debug=mcp shows how long each tool call took.',
         localNote: 'Tokens with student data belong only in a local or self-hosted AI client. The connector passes on student data only with the --allow-student-data switch.',
         copy: 'Copy',
         copied: 'Copied',

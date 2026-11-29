@@ -17,6 +17,12 @@ Ob Ihr Konto Agenten verwenden darf, entscheidet die Administration Ihrer Instal
 
 Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell. Melden die Einstellungen den Connector als **veraltet**, laden Sie ihn neu herunter.
 
+## Schnellere Antworten {#speed}
+
+Die meiste Wartezeit entsteht beim Nachdenken des KI-Clients, nicht in Examance. In Claude Code laden die lesenden Werkzeuge des Connectors sofort; die übrigen laden erst, wenn der Agent sie braucht, was einen zusätzlichen Schritt kostet. Starten Sie Claude Code mit `ENABLE_TOOL_SEARCH=false`, damit alle Werkzeuge sofort laden. `claude --debug=mcp` zeigt, wie lange jeder Werkzeugaufruf auf Examance-Seite gedauert hat.
+
+Dateien auf Ihrem Rechner lesen und schreiben Agenten nur **im Ordner, in dem Sie sie gestartet haben** (und im Cache des Connectors): Bilder zum Anhängen und PDFs, die sie kompilieren.
+
 ## Zugang erstellen {#token}
 
 **Neuer Zugang** in den Einstellungen öffnet einen Dialog:
@@ -32,10 +38,10 @@ Der Zugang wird **nur einmal** angezeigt. Kopieren Sie ihn direkt in die Konfigu
 
 | Berechtigung | Was der Agent darf |
 |---|---|
-| Aufgaben lesen | Ihre Aufgaben und deren Dateien lesen und kompilieren |
-| Aufgaben schreiben | Aufgaben anlegen und ändern; jede Änderung wird als **neue Version** gespeichert, Ihre bisherige Version bleibt erhalten. Löschen verschiebt eine Aufgabe in den [Papierkorb](./trash). |
+| Aufgaben lesen | Ihre Aufgaben mit allen Varianten und Versionen lesen, ihre Dateien auf Ihrem Rechner speichern und sie kompilieren |
+| Aufgaben schreiben | Aufgaben anlegen, einer Aufgabe **Varianten** hinzufügen und Aufgaben duplizieren; Name, Thema, Jahrgangsstufe und Fach aller Varianten auf einmal ändern, Aufgaben als Favorit markieren oder archivieren; Bilder und PDFs anhängen, umbenennen und entfernen. Jede Änderung am Aufgabentext wird als **neue Version** gespeichert, Ihre bisherige Version bleibt erhalten. Löschen verschiebt eine Aufgabe in den [Papierkorb](./trash). |
 | Prüfungen lesen | Ihre Prüfungen mit Aufgaben und Reihenfolge lesen und kompilieren |
-| Prüfungen schreiben | Prüfungen anlegen, ihre Angaben ändern und ihre Aufgaben festlegen. Löschen kann ein Agent Prüfungen nicht. |
+| Prüfungen schreiben | Prüfungen anlegen und duplizieren (nie mit Schülerinnen, Schülern oder Ergebnissen), ihre Angaben ändern, Aufgaben hinzufügen, entfernen und umordnen sowie **Versionen** hinzufügen oder entfernen (Gruppen B–D und Nachschriften, wie in der App mit punktgleichen Varianten gefüllt). Löschen kann ein Agent Prüfungen nicht. |
 | Geteilte Aufgaben | In Aufgaben suchen, die Kolleginnen und Kollegen geteilt haben, und sie in die eigene Sammlung übernehmen |
 | Auf dem Server kompilieren | Nur als Ausweg, wenn die Engine auf Ihrem Rechner versagt |
 

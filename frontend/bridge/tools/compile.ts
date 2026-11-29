@@ -19,7 +19,7 @@ export function registerCompileTools(ctx: ToolContext, deps: CompileDeps): void 
         inputSchema: { exercise_id: z.string().optional(), latex_body: z.string().optional(), name: z.string().optional(), ...output },
         annotations: { readOnlyHint: true },
       },
-      (args) => answer(ctx, () => compileExercise(deps, { exerciseId: args.exercise_id, latexBody: args.latex_body, name: args.name, solution: args.solution, savePdf: args.save_pdf, pdfPath: args.pdf_path })),
+      (args) => answer(ctx, 'compile_exercise', () => compileExercise(deps, { exerciseId: args.exercise_id, latexBody: args.latex_body, name: args.name, solution: args.solution, savePdf: args.save_pdf, pdfPath: args.pdf_path })),
     );
   }
   if (has(ctx, 'exams:read')) {
@@ -31,7 +31,7 @@ export function registerCompileTools(ctx: ToolContext, deps: CompileDeps): void 
         inputSchema: { exam_id: z.string(), version: z.string().optional().describe('Version id or label, e.g. "B".'), ...output },
         annotations: { readOnlyHint: true },
       },
-      (args) => answer(ctx, () => compileExam(deps, { examId: args.exam_id, version: args.version, solution: args.solution, savePdf: args.save_pdf, pdfPath: args.pdf_path })),
+      (args) => answer(ctx, 'compile_exam', () => compileExam(deps, { examId: args.exam_id, version: args.version, solution: args.solution, savePdf: args.save_pdf, pdfPath: args.pdf_path })),
     );
   }
 }

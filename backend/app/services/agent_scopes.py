@@ -46,6 +46,7 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", f"{_V1}/exercises/{{exercise_id}}/new-version"): frozenset({EXERCISES_WRITE}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/new-variant"): frozenset({EXERCISES_WRITE}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/duplicate"): frozenset({EXERCISES_WRITE}),
+    ("PATCH", f"{_V1}/exercises/groups/{{group_id}}"): frozenset({EXERCISES_WRITE}),
     ("GET", f"{_V1}/exercises/{{exercise_id}}/resources"): frozenset({EXERCISES_READ}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/resources"): frozenset({EXERCISES_WRITE}),
     ("GET", f"{_V1}/exercises/{{exercise_id}}/resources/{{resource_id}}"): frozenset(
@@ -65,6 +66,7 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("POST", f"{_V1}/exams"): frozenset({EXAMS_WRITE}),
     ("GET", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_READ}),
     ("PATCH", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_WRITE}),
+    ("POST", f"{_V1}/exams/{{exam_id}}/duplicate"): frozenset({EXAMS_WRITE}),
     ("GET", f"{_V1}/exams/{{exam_id}}/exercises"): frozenset({EXAMS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/logo/file"): frozenset({EXAMS_READ}),
     ("GET", f"{_V1}/latex/template-packages"): _LATEX_READ,

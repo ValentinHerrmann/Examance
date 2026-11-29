@@ -9,9 +9,9 @@ import { findVersion } from '#lib/exam/versions';
 import type { LatexPackageEntry } from '#lib/latex/packages';
 import type { ExerciseRecord } from '#lib/db/schema';
 import type { Api } from './api';
-import { within } from './cache';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
+import { localFile } from './files';
 
 const LOG_TAIL = 4000;
 const LOGO_NAMES: Record<string, string> = { 'image/png': 'examance-logo.png', 'image/jpeg': 'examance-logo.jpg' };
@@ -36,15 +36,13 @@ export interface CompileDeps {
 
 /** The resource files of *exerciseIds*, flat as the compiler expects them (`lib/latex/resources.ts`). */
 async function resourcesOf(api: Api, exerciseIds: readonly string[]): Promise<EngineFile[]> {
-  const files: EngineFile[] = [];
-  for (const id of exerciseIds) {
-    const rows = await api.get<{ id: string; filename: string }[]>(`/exercises/${encodeURIComponent(id)}/resources`); // NOSONAR: owners one at a time
-    for (const row of rows) {
-      const { bytes } = await api.bytes(`/exercises/${encodeURIComponent(id)}/resources/${encodeURIComponent(row.id)}`); // NOSONAR: files one at a time
-      files.push({ filename: row.filename, content: bytes });
-    }
-  }
-  return files;
+  const perExercise = await Promise.all(
+    exerciseIds.map(async (id) => {
+      const rows = await api.get<{ id: string; filename: string }[]>(`/exercises/${encodeURIComponent(id)}/resources`);
+      return Promise.all(rows.map(async (row) => ({ filename: row.filename, content: (await api.bytes(`/exercises/${encodeURIComponent(id)}/resources/${encodeURIComponent(row.id)}`)).bytes })));
+    }),
+  );
+  return perExercise.flat();
 }
 
 /** The logo an exam prints, or none (404) — a compile never fails over the logo, as in the app. */
@@ -75,16 +73,8 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
   throw new Error('The server compile timed out.');
 }
 
-/** A PDF path the agent asked for, kept to `.pdf` files under the working directory or the cache, so a misled agent cannot overwrite other files. */
-function pdfTarget(config: BridgeConfig, target: string): string {
-  const full = path.resolve(target);
-  const inside = [process.cwd(), config.cacheDir].some((root) => within(root, full) === full);
-  if (!inside || path.extname(full).toLowerCase() !== '.pdf') throw new Error(`pdf_path must be a .pdf file under ${process.cwd()} or ${config.cacheDir}.`);
-  return full;
-}
-
 async function savePdf(config: BridgeConfig, pdf: Uint8Array, name: string, target?: string): Promise<string> {
-  const file = target ? pdfTarget(config, target) : path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
+  const file = target ? localFile(config, target, ['.pdf'], 'pdf_path') : path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, pdf);
   return file;

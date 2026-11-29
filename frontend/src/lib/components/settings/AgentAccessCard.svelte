@@ -94,6 +94,7 @@
             {#if state.failed}<span class="text-sm text-danger-fg">{$t("agents.bridge.copyFailed")}</span>{/if}
           </div>
         {/each}
+        <p class="m-0 text-sm text-muted">{$t("agents.bridge.speedHint")}</p>
         <Alert severity="warning">{$t("agents.bridge.localNote")}</Alert>
       </section>
     {/if}
