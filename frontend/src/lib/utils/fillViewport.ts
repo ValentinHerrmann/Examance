@@ -2,13 +2,20 @@
  * Svelte action: sizes an element to the height left in `.app-main` below its top edge, minus the siblings that follow it,
  * the page's bottom padding and the footer (issue #212). Notices that appear above or below then shrink the element instead
  * of making the page scroll. Re-measures on resize and whenever the parent's or the main area's size changes.
+ * With `sticky`, it instead caps a sticky element's max-height to the visible height of `.app-main` minus its `top` offset above and below, so its bottom edge is always on screen.
  */
-export function fillViewport(node: HTMLElement, options: { min?: number } = {}) {
+export function fillViewport(node: HTMLElement, options: { min?: number; sticky?: boolean } = {}) {
   let min = options.min ?? 352;
+  let sticky = options.sticky ?? false;
   const main = node.closest<HTMLElement>('.app-main');
   if (!main) return {};
 
   const measure = () => {
+    if (sticky) {
+      const offset = Number.parseFloat(getComputedStyle(node).top) || 0;
+      node.style.maxHeight = `${Math.floor(main.clientHeight - 2 * offset)}px`;
+      return;
+    }
     const mainTop = main.getBoundingClientRect().top;
     const top = node.getBoundingClientRect().top - mainTop + main.scrollTop;
     let below = 0;
@@ -37,8 +44,9 @@ export function fillViewport(node: HTMLElement, options: { min?: number } = {}) 
   measure();
 
   return {
-    update(next: { min?: number } = {}) {
+    update(next: { min?: number; sticky?: boolean } = {}) {
       min = next.min ?? 352;
+      sticky = next.sticky ?? false;
       schedule();
     },
     destroy() {

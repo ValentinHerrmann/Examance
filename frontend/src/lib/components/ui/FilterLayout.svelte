@@ -6,6 +6,7 @@
   import { filterPreference, setFilterCollapsed } from "#lib/stores/shell";
   import type { FilterSection, FilterSectionKey } from "#lib/utils/listFilter";
   import { createPeekTimer } from "#lib/utils/peekTimer";
+  import { fillViewport } from "#lib/utils/fillViewport";
   import FilterDrawer from "./FilterDrawer.svelte";
   import Icon from "./Icon.svelte";
   import Tooltip from "./Tooltip.svelte";
@@ -109,7 +110,8 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     bind:this={column}
-    class="sticky top-2 hidden max-h-[calc(100dvh-1rem)] min-w-0 flex-col lg:flex"
+    use:fillViewport={{ sticky: true }}
+    class="sticky top-2 hidden min-w-0 flex-col lg:flex"
     onchange={onCommit}
     onclick={onCommit}
     onpointerdown={onHold}
@@ -143,7 +145,7 @@
       {/if}
     </div>
 
-    <div class="mt-2 border-t border-line pt-2">
+    <div class="mt-2 shrink-0 border-t border-line pt-2">
       <button
         type="button"
         class="{itemClass} min-h-9 {shown ? '' : 'justify-center'}"
