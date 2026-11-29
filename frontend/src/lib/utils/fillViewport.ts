@@ -1,3 +1,11 @@
+/** The page's bottom padding (on PageShell's root, `mx-auto w-full`) plus the footer below it in `.app-main`. */
+function bottomChrome(node: HTMLElement, main: HTMLElement): number {
+  const footer = main.querySelector<HTMLElement>(':scope > footer')?.offsetHeight ?? 0;
+  const shell = node.closest<HTMLElement>('.mx-auto.w-full');
+  const pad = shell ? Number.parseFloat(getComputedStyle(shell).paddingBottom) || 0 : 0;
+  return footer + pad;
+}
+
 /**
  * Svelte action: sizes an element to the height left in `.app-main` below its top edge, minus the siblings that follow it,
  * the page's bottom padding and the footer (issue #212). Notices that appear above or below then shrink the element instead
@@ -21,11 +29,7 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
     for (let el = node.nextElementSibling; el; el = el.nextElementSibling) below += (el as HTMLElement).offsetHeight;
     const gap = Number.parseFloat(getComputedStyle(node.parentElement ?? node).rowGap) || 0;
     if (node.nextElementSibling) below += gap * countSiblingsAfter(node);
-    const footer = main.querySelector<HTMLElement>(':scope > footer')?.offsetHeight ?? 0;
-    // PageShell's root (`mx-auto w-full`) carries the page's bottom padding.
-    const shell = node.closest<HTMLElement>('.mx-auto.w-full');
-    const pad = shell ? Number.parseFloat(getComputedStyle(shell).paddingBottom) || 0 : 0;
-    const next = Math.max(min, Math.floor(main.clientHeight - top - below - footer - pad));
+    const next = Math.max(min, Math.floor(main.clientHeight - top - below - bottomChrome(node, main)));
     if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
   };
 
@@ -38,7 +42,8 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
     const parentTop = (node.parentElement ?? node).getBoundingClientRect().top + main.scrollTop;
     let tallest = 0;
     for (const el of node.parentElement?.children ?? []) if (el !== node) tallest = Math.max(tallest, (el as HTMLElement).offsetHeight);
-    const next = Math.floor(Math.max(0, Math.min(visible, Math.max(bottom - parentTop, tallest))));
+    const startView = bottom - parentTop - bottomChrome(node, main);
+    const next = Math.floor(Math.max(0, Math.min(visible, Math.max(startView, tallest))));
     if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
   };
 

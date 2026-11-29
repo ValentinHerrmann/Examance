@@ -14,8 +14,12 @@ describe("titleRowLayout (issue #358)", () => {
     expect(planTitleRow({ rowWidth: 700, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [180], titleWidth: 150, titleLines: lines(150) }).stacked).toBe(false);
   });
 
+  it("puts a two-line title beside pills on two lines when that is as short as stacking", () => {
+    expect(planTitleRow({ rowWidth: 620, sideWidth: 60, gap: 16, pillGap: 6, pillWidths: [140, 130, 110, 120], titleWidth: 400, titleLines: lines(400) })).toEqual({ stacked: false, pillWidth: 277 });
+  });
+
   it("stacks four pills that would squeeze a long title (screenshot case)", () => {
-    expect(planTitleRow({ rowWidth: 620, sideWidth: 60, gap: 16, pillGap: 6, pillWidths: [140, 130, 110, 120], titleWidth: 400, titleLines: lines(400) })).toEqual({ stacked: true });
+    expect(planTitleRow({ rowWidth: 420, sideWidth: 60, gap: 16, pillGap: 6, pillWidths: [140, 130, 110, 120], titleWidth: 400, titleLines: lines(400) })).toEqual({ stacked: true });
   });
 
   it("keeps pills beside a one-line title and lets them wrap (Objektdiagramm case)", () => {

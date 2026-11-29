@@ -24,7 +24,7 @@
 
 <nav
   aria-label={ariaLabel}
-  class="sticky top-0 z-10 -mx-4 mb-4 bg-surface-base px-4 py-2 sm:-mx-6 sm:px-6 lg:top-6 lg:z-auto lg:mx-0 lg:mb-0 lg:w-56 lg:shrink-0 lg:self-start lg:bg-transparent lg:p-0"
+  class="sticky top-0 z-10 -mx-3 mb-4 bg-surface-base px-3 py-2 lg:top-6 lg:z-auto lg:mx-0 lg:mb-0 lg:w-56 lg:shrink-0 lg:self-start lg:bg-transparent lg:p-0"
 >
   <ul class="m-0 flex list-none gap-1 overflow-x-auto p-0 lg:flex-col lg:overflow-visible">
     {#each items as item (item.id)}
