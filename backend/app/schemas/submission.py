@@ -19,6 +19,8 @@ class SubmissionCreate(BaseModel):
     clear_annotations: bool = False
     #: How `pseudonym_hmac` was derived (issue #177); omitted by older clients, which mean 1.
     pseudonym_version: int = Field(default=1, ge=1, le=2)
+    #: The exam version the page codes named (issues #339, #348); absent keeps the stored one.
+    version_id: uuid.UUID | None = None
 
 
 class SubmissionScoreUpdate(BaseModel):
@@ -33,6 +35,7 @@ class SubmissionResponse(BaseModel):
     #: The exam's pseudonym version: how `pseudonym_hmac` was derived (issue #177).
     pseudonym_version: int = 1
     total_score: float | None
+    version_id: uuid.UUID | None = None
     scan_ciphertext_b64: str | None = None
     scan_iv_b64: str | None = None
     annotation_ciphertext_b64: str | None = None

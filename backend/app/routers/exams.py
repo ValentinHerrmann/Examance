@@ -20,6 +20,7 @@ from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
+from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
 from app.models.logo import ExamLogo
 from app.models.teacher import Teacher
@@ -28,6 +29,7 @@ from app.schemas.exam import (
     ExamDuplicate,
     ExamResponse,
     ExamUpdate,
+    ExerciseLinkCreate,
     ExerciseResponse,
     PseudonymList,
     PseudonymRekey,
@@ -42,10 +44,17 @@ from app.services.exam_queries import (
     exercise_response,
     fetch_exam_exercises,
     fetch_exam_mc_groups,
-    fetch_exercises_for_exams,
-    fetch_mc_groups_for_exams,
     find_own_exercise,
     load_exam_response,
+    load_exam_responses,
+)
+from app.services.exam_versions import (
+    apply_page_code_rule,
+    create_versions,
+    default_version_id,
+    fetch_exam_versions,
+    replace_versions,
+    resolve_version_id,
 )
 from app.services.latex_score import parse_exercise_score
 from app.services.logo import get_exam_logo
@@ -86,7 +95,7 @@ _HEADER_FIELDS = (
     "fold_strip",
     "dotted_fields",
 )
-# What a duplicate takes over; the title, retention and page breaks are set separately.
+# What a duplicate takes over; the title, retention and versions are set separately.
 _COPIED_FIELDS = (*_HEADER_FIELDS, "extra_notes")
 # Update keeps the stored value for a null here, except `topic` (null or blank clears it).
 _UPDATED_FIELDS = {"title", "retention_until", *_HEADER_FIELDS}
@@ -121,18 +130,21 @@ def _resolve_mc_group_id(
     return resolved
 
 
-def _dedupe_exercise_links(links: list[Any]) -> list[Any]:
-    """Collapse repeated exercise_ids in an exercise_links payload. (exam_id, exercise_id) is the primary key, so a duplicate (e.g. standalone and as an MC group member) would raise an IntegrityError (500). MC group membership wins, else the first entry."""
-    kept: dict[uuid.UUID, Any] = {}
-    order: list[uuid.UUID] = []
+def _dedupe_exercise_links(
+    links: list[ExerciseLinkCreate], default_version: uuid.UUID
+) -> list[ExerciseLinkCreate]:
+    """Collapse repeated exercise_ids within one version. (version_id, exercise_id) is the primary key, so a duplicate (e.g. standalone and as an MC group member) would raise an IntegrityError (500). MC group membership wins, else the first entry."""
+    kept: dict[tuple[uuid.UUID, uuid.UUID], ExerciseLinkCreate] = {}
+    order: list[tuple[uuid.UUID, uuid.UUID]] = []
     for link in links:
-        existing = kept.get(link.exercise_id)
+        key = (link.version_id or default_version, link.exercise_id)
+        existing = kept.get(key)
         if existing is None:
-            kept[link.exercise_id] = link
-            order.append(link.exercise_id)
+            kept[key] = link
+            order.append(key)
         elif existing.mc_group_id is None and link.mc_group_id is not None:
-            kept[link.exercise_id] = link
-    return [kept[eid] for eid in order]
+            kept[key] = link
+    return [kept[k] for k in order]
 
 
 @router.get("")
@@ -169,18 +181,24 @@ async def list_exams(
 
     query = query.order_by(Exam.created_at.desc())
     result = await db.execute(query)
-    exams = list(result.scalars().all())
+    return await load_exam_responses(list(result.scalars().all()), db)
 
-    exam_ids = [e.id for e in exams]
-    exercises_by_exam = await fetch_exercises_for_exams(exam_ids, db)
-    groups_by_exam = await fetch_mc_groups_for_exams(exam_ids, db)
 
-    return [exam_response(e, exercises_by_exam[e.id], groups_by_exam[e.id]) for e in exams]
+class _Versions:
+    """The exam's version ids, for resolving the version a link or MC group names."""
+
+    def __init__(self, versions: list[ExamVersion]) -> None:
+        self.known = {v.id for v in versions}
+        self.default = default_version_id(versions)
+
+    def resolve(self, requested: uuid.UUID | None) -> uuid.UUID:
+        return resolve_version_id(requested, self.known, self.default)
 
 
 async def _persist_mc_groups(
     exam_id: uuid.UUID,
     mc_groups_data: list[Any],
+    versions: _Versions,
     db: AsyncSession,
 ) -> dict[uuid.UUID, uuid.UUID]:
     """Create ExamMcGroup rows and return the {client_id: db_id} mapping. A client-supplied id is kept verbatim, like Exam.id and Exercise.id: minting a fresh one would desync the client's local (IndexedDB) group records on every write."""
@@ -190,6 +208,7 @@ async def _persist_mc_groups(
         group = ExamMcGroup(
             id=group_id,
             exam_id=exam_id,
+            version_id=versions.resolve(g.version_id),
             title=g.title,
             scoring_text=g.scoring_text,
             order_index=g.order_index,
@@ -214,6 +233,7 @@ async def _link_library_exercises(
     body: ExamCreate,
     exam_id: uuid.UUID,
     mc_group_id_map: dict[uuid.UUID, uuid.UUID],
+    versions: _Versions,
     teacher: Teacher,
     db: AsyncSession,
 ) -> tuple[list[ExerciseRow], int]:
@@ -221,26 +241,30 @@ async def _link_library_exercises(
     linked: list[ExerciseRow] = []
     order = 1
     if body.exercise_links:
-        for link_data in _dedupe_exercise_links(body.exercise_links):
+        for link_data in _dedupe_exercise_links(body.exercise_links, versions.default):
             ex = await _resolve_linkable_exercise(link_data.exercise_id, teacher, db)
             resolved_group_id = _resolve_mc_group_id(link_data.mc_group_id, mc_group_id_map)
+            version_id = versions.resolve(link_data.version_id)
             effective_order = link_data.order_index or order
             link = ExamExercise(
                 exam_id=exam_id,
+                version_id=version_id,
                 exercise_id=ex.id,
                 order_index=effective_order,
                 mc_group_id=resolved_group_id,
                 sub_index=link_data.sub_index,
             )
             db.add(link)
-            linked.append((ex, effective_order, resolved_group_id, link_data.sub_index))
+            linked.append((ex, effective_order, resolved_group_id, link_data.sub_index, version_id))
             order = effective_order + 1
     elif body.exercise_ids:
         for eid in body.exercise_ids:
             ex = await _resolve_linkable_exercise(eid, teacher, db)
-            link = ExamExercise(exam_id=exam_id, exercise_id=ex.id, order_index=order)
+            link = ExamExercise(
+                exam_id=exam_id, version_id=versions.default, exercise_id=ex.id, order_index=order
+            )
             db.add(link)
-            linked.append((ex, order, None, None))
+            linked.append((ex, order, None, None, versions.default))
             order += 1
     return linked, order
 
@@ -249,6 +273,7 @@ async def _create_inline_exercises(
     body: ExamCreate,
     exam_id: uuid.UUID,
     mc_group_id_map: dict[uuid.UUID, uuid.UUID],
+    versions: _Versions,
     teacher: Teacher,
     db: AsyncSession,
     linked: list[ExerciseRow],
@@ -280,13 +305,14 @@ async def _create_inline_exercises(
 
         link = ExamExercise(
             exam_id=exam_id,
+            version_id=versions.default,
             exercise_id=ex.id,
             order_index=order,
             mc_group_id=resolved_group_id,
             sub_index=ex_data.sub_index,
         )
         db.add(link)
-        linked.append((ex, order, resolved_group_id, ex_data.sub_index))
+        linked.append((ex, order, resolved_group_id, ex_data.sub_index, versions.default))
         order += 1
 
 
@@ -301,7 +327,6 @@ async def create_exam(
         **{name: getattr(body, name) for name in ("title", "retention_until", *_HEADER_FIELDS)},
         "teacher_id": teacher.id,
         "pseudonym_version": body.pseudonym_version,
-        "page_breaks": body.page_breaks,
         "extra_notes": body.extra_notes.model_dump() if body.extra_notes else None,
         "step_checks": body.step_checks,
     }
@@ -319,19 +344,23 @@ async def create_exam(
             detail="An exam with this id already exists.",
         ) from None
 
+    version_rows = await create_versions(exam, body.versions, body.page_breaks, db)
+    versions = _Versions(version_rows)
     # Persist MC groups first so we can map client IDs to DB IDs
     mc_group_id_map: dict[uuid.UUID, uuid.UUID] = {}
     if body.mc_groups:
-        mc_group_id_map = await _persist_mc_groups(exam.id, body.mc_groups, db)
+        mc_group_id_map = await _persist_mc_groups(exam.id, body.mc_groups, versions, db)
 
     linked_exercises, order = await _link_library_exercises(
-        body, exam.id, mc_group_id_map, teacher, db
+        body, exam.id, mc_group_id_map, versions, teacher, db
     )
-    await _create_inline_exercises(body, exam.id, mc_group_id_map, teacher, db, linked_exercises, order)
+    await _create_inline_exercises(
+        body, exam.id, mc_group_id_map, versions, teacher, db, linked_exercises, order
+    )
 
     await db.flush()
     mc_groups = await fetch_exam_mc_groups(exam.id, db)
-    return exam_response(exam, linked_exercises, mc_groups)
+    return exam_response(exam, linked_exercises, mc_groups, version_rows)
 
 
 @router.post(
@@ -356,10 +385,22 @@ async def duplicate_exam(
     db.add(exam)
     await db.flush()
 
+    source_versions = await fetch_exam_versions(source.id, db)
+    version_map: dict[uuid.UUID, ExamVersion] = {}
+    for v in source_versions:
+        version_map[v.id] = ExamVersion(
+            id=uuid.uuid4(), exam_id=exam.id, kind=v.kind, label=v.label,
+            order_index=v.order_index, datum=v.datum,
+        )
+    db.add_all(version_map.values())
+    await db.flush()
+    first_version = version_map[source_versions[0].id].id
+
     group_map: dict[uuid.UUID, uuid.UUID] = {}
     for g in await fetch_exam_mc_groups(source.id, db):
         new_group = ExamMcGroup(
-            exam_id=exam.id, title=g.title, scoring_text=g.scoring_text, order_index=g.order_index
+            exam_id=exam.id, version_id=version_map[g.version_id].id, title=g.title,
+            scoring_text=g.scoring_text, order_index=g.order_index,
         )
         db.add(new_group)
         await db.flush()
@@ -367,7 +408,7 @@ async def duplicate_exam(
 
     # Page breaks name exercise or MC-group ids, so they follow every id that changes.
     item_map: dict[str, str] = {str(old): str(new) for old, new in group_map.items()}
-    for ex, order, gid, sidx in await fetch_exam_exercises(source.id, db):
+    for ex, order, gid, sidx, vid in await fetch_exam_exercises(source.id, db):
         if ex.exam_id is not None:
             legacy_id = str(ex.id)
             # A legacy row belongs to its exam and dies with it: give the copy its own row.
@@ -389,6 +430,7 @@ async def duplicate_exam(
         db.add(
             ExamExercise(
                 exam_id=exam.id,
+                version_id=version_map[vid].id if vid else first_version,
                 exercise_id=ex.id,
                 order_index=order,
                 mc_group_id=group_map.get(gid) if gid else None,
@@ -396,8 +438,9 @@ async def duplicate_exam(
             )
         )
 
-    if source.page_breaks:
-        exam.page_breaks = [item_map.get(item, item) for item in source.page_breaks]
+    for v in source_versions:
+        if v.page_breaks:
+            version_map[v.id].page_breaks = [item_map.get(item, item) for item in v.page_breaks]
 
     logo = await get_exam_logo(source.id, db)
     if logo is not None:
@@ -430,24 +473,28 @@ async def list_exam_exercises(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
 ) -> list[ExerciseResponse]:
     """Get exercises linked to a specific exam."""
-    return [exercise_response(row) for row in await fetch_exam_exercises(exam.id, db)]
+    default = default_version_id(await fetch_exam_versions(exam.id, db))
+    return [exercise_response(row, default) for row in await fetch_exam_exercises(exam.id, db)]
 
 
 async def _trash_dropped_links(
     body: ExamUpdate, exam: Exam, trash_scope: trash.TrashScope, db: AsyncSession
 ) -> None:
-    """Copy the exercise links and MC groups this edit drops into the trash (issue #125)."""
+    """Copy the exercise links, MC groups and versions this edit drops into the trash (issue #125)."""
     kept_groups = {g.id for g in body.mc_groups if g.id} if body.mc_groups is not None else None
+    kept_versions = {v.id for v in body.versions} if body.versions is not None else None
+    default = default_version_id(await fetch_exam_versions(exam.id, db))
+    kept: set[tuple[uuid.UUID, uuid.UUID]] | None
     if body.exercise_links is not None:
-        kept: set[uuid.UUID] | None = {link.exercise_id for link in body.exercise_links}
+        kept = {(link.version_id or default, link.exercise_id) for link in body.exercise_links}
     elif body.exercise_ids is not None:
-        kept = set(body.exercise_ids)
+        kept = {(default, eid) for eid in body.exercise_ids}
     else:
         kept = None
-    if kept is None and kept_groups is None:
+    if kept is None and kept_groups is None and kept_versions is None:
         return
     snap = await trash.snapshot_exam_links(
-        db, exam.id, kept_exercises=kept, kept_groups=kept_groups
+        db, exam.id, kept_links=kept, kept_groups=kept_groups, kept_versions=kept_versions
     )
     await trash_scope.capture(db, "exam_links", snap, label=trash.exam_label(exam), exam_id=exam.id)
 
@@ -457,8 +504,6 @@ def _apply_exam_fields(body: ExamUpdate, exam: Exam) -> None:
         # Null clears these; for every other field it means "leave as it is".
         if value is not None or name in ("topic", "duration_minutes", "reading_minutes"):
             setattr(exam, name, value)
-    if "page_breaks" in body.model_fields_set:
-        exam.page_breaks = body.page_breaks or None
     if "step_checks" in body.model_fields_set:
         exam.step_checks = body.step_checks or None
     if "extra_notes" in body.model_fields_set:
@@ -469,8 +514,20 @@ def _apply_exam_fields(body: ExamUpdate, exam: Exam) -> None:
         exam.archived_at = archived_since(exam.archived_at, body.archived)
 
 
+async def _apply_versions(body: ExamUpdate, exam: Exam, db: AsyncSession) -> _Versions:
+    """Replaces the versions when the body names them; older clients' `page_breaks` go to the first version."""
+    if body.versions is not None:
+        rows = await replace_versions(exam, body.versions, db)
+    else:
+        rows = await fetch_exam_versions(exam.id, db)
+        if "page_breaks" in body.model_fields_set:
+            rows[0].page_breaks = body.page_breaks or None
+        apply_page_code_rule(exam, rows)
+    return _Versions(rows)
+
+
 async def _replace_mc_groups(
-    body: ExamUpdate, exam: Exam, db: AsyncSession
+    body: ExamUpdate, exam: Exam, versions: _Versions, db: AsyncSession
 ) -> dict[uuid.UUID, uuid.UUID]:
     """Swaps the exam's MC groups for the body's, or maps the groups already on it; returns the client-to-DB id map."""
     if body.mc_groups is not None:
@@ -482,7 +539,7 @@ async def _replace_mc_groups(
         )
         await db.execute(delete(ExamMcGroup).where(ExamMcGroup.exam_id == exam.id))
         await db.flush()
-        return await _persist_mc_groups(exam.id, body.mc_groups, db)
+        return await _persist_mc_groups(exam.id, body.mc_groups, versions, db)
     # Groups untouched: links may still address the groups already on the exam.
     existing_groups = await fetch_exam_mc_groups(exam.id, db)
     return {g.id: g.id for g in existing_groups}
@@ -492,6 +549,7 @@ async def _replace_exercise_links(
     body: ExamUpdate,
     exam: Exam,
     mc_group_id_map: dict[uuid.UUID, uuid.UUID],
+    versions: _Versions,
     teacher: Teacher,
     db: AsyncSession,
 ) -> None:
@@ -499,11 +557,12 @@ async def _replace_exercise_links(
     if body.exercise_links is not None:
         await db.execute(delete(ExamExercise).where(ExamExercise.exam_id == exam.id))
         await db.flush()
-        for link_data in _dedupe_exercise_links(body.exercise_links):
+        for link_data in _dedupe_exercise_links(body.exercise_links, versions.default):
             ex = await _resolve_linkable_exercise(link_data.exercise_id, teacher, db)
             resolved_group_id = _resolve_mc_group_id(link_data.mc_group_id, mc_group_id_map)
             db.add(ExamExercise(
                 exam_id=exam.id,
+                version_id=versions.resolve(link_data.version_id),
                 exercise_id=ex.id,
                 order_index=link_data.order_index,
                 mc_group_id=resolved_group_id,
@@ -514,7 +573,9 @@ async def _replace_exercise_links(
         order = 1
         for eid in body.exercise_ids:
             ex = await _resolve_linkable_exercise(eid, teacher, db)
-            db.add(ExamExercise(exam_id=exam.id, exercise_id=ex.id, order_index=order))
+            db.add(ExamExercise(
+                exam_id=exam.id, version_id=versions.default, exercise_id=ex.id, order_index=order
+            ))
             order += 1
 
 
@@ -530,8 +591,9 @@ async def update_exam(
     _apply_exam_fields(body, exam)
 
     await _trash_dropped_links(body, exam, trash_scope, db)
-    mc_group_id_map = await _replace_mc_groups(body, exam, db)
-    await _replace_exercise_links(body, exam, mc_group_id_map, teacher, db)
+    versions = await _apply_versions(body, exam, db)
+    mc_group_id_map = await _replace_mc_groups(body, exam, versions, db)
+    await _replace_exercise_links(body, exam, mc_group_id_map, versions, teacher, db)
 
     await db.flush()
     return await load_exam_response(exam, db)

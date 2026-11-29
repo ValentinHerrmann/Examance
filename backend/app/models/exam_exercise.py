@@ -12,10 +12,14 @@ from app.database import Base
 class ExamExercise(Base):
     __tablename__ = "exam_exercises"
 
+    # The primary key is (version_id, exercise_id): one exercise may sit in several versions of an exam.
     exam_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("exams.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # Own index: the primary key leads with exam_id, so an exercise delete's cascade would scan the table.
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("exam_versions.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Own index: the primary key leads with version_id, so an exercise delete's cascade would scan the table.
     exercise_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("exercises.id", ondelete="CASCADE"), primary_key=True, index=True
     )

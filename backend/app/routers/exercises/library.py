@@ -336,14 +336,11 @@ async def get_exercise_usage(
     teacher: CurrentTeacher,
 ) -> ExerciseUsageResponse:
     """Get count and details of non-deleted exams referencing this exercise. Only the caller's own exams are reported, so usage of a published exercise in another teacher's exam is never disclosed."""
-    query = (
-        select(Exam)
-        .join(ExamExercise, ExamExercise.exam_id == Exam.id)
-        .where(
-            ExamExercise.exercise_id == ex.id,
-            Exam.deleted_at.is_(None),
-            Exam.teacher_id == teacher.id,
-        )
+    # A subquery, not a join: an exercise in groups A and B must still count its exam once.
+    query = select(Exam).where(
+        Exam.id.in_(select(ExamExercise.exam_id).where(ExamExercise.exercise_id == ex.id)),
+        Exam.deleted_at.is_(None),
+        Exam.teacher_id == teacher.id,
     )
     res = await db.execute(query)
     exams = list(res.scalars().all())

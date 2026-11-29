@@ -87,7 +87,8 @@ async def test_exam_patch_clears_the_special_columns_only_when_sent(
     url = f"{EXAMS}/{exam['id']}"
 
     untouched = (await client.patch(url, json={"nr": "2"})).json()
-    assert untouched["page_breaks"] == ["a", "b"]
+    # Older clients' breaks land on the first version (issues #339, #348).
+    assert untouched["versions"][0]["page_breaks"] == ["a", "b"]
     # A client that omits `fill` (issue #228) keeps the rest-of-page area on.
     assert untouched["extra_notes"] == {**notes, "fill": True}
 
@@ -97,7 +98,7 @@ async def test_exam_patch_clears_the_special_columns_only_when_sent(
     cleared = (
         await client.patch(url, json={"page_breaks": [], "extra_notes": None})
     ).json()
-    assert (cleared["page_breaks"], cleared["extra_notes"]) == (None, None)
+    assert (cleared["versions"][0]["page_breaks"], cleared["extra_notes"]) == (None, None)
 
 
 @pytest.mark.asyncio

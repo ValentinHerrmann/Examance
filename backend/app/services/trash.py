@@ -35,6 +35,7 @@ from app.dependencies import get_teaching_teacher
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
+from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.exercise_group import ExerciseGroup
@@ -56,6 +57,7 @@ from app.services.tokens import rowcount
 # Parents before children: restore inserts in this order, delete runs it backwards.
 TABLE_ORDER: tuple[str, ...] = (
     "exams",
+    "exam_versions",
     "exam_mc_groups",
     "exam_exercises",
     "exam_logos",
@@ -231,6 +233,7 @@ async def snapshot_exam(db: AsyncSession, exam: Exam) -> Snapshot:
     await db.flush()
     snap = Snapshot(meta={"pseudonym_versions": {str(exam.id): exam.pseudonym_version}})
     await snap.add(db, Exam, Exam.id == exam.id)
+    await snap.add(db, ExamVersion, ExamVersion.exam_id == exam.id)
     await snap.add(db, ExamMcGroup, ExamMcGroup.exam_id == exam.id)
     await snap.add(db, ExamExercise, ExamExercise.exam_id == exam.id)
     await snap.add(db, ExamLogo, ExamLogo.exam_id == exam.id)
@@ -338,20 +341,23 @@ async def snapshot_exam_links(
     db: AsyncSession,
     exam_id: uuid.UUID,
     *,
-    kept_exercises: set[uuid.UUID] | None,
+    kept_links: set[tuple[uuid.UUID, uuid.UUID]] | None,
     kept_groups: set[uuid.UUID] | None,
+    kept_versions: set[uuid.UUID] | None = None,
 ) -> Snapshot:
-    """The exercise links and MC groups an exam edit drops (None: that set is not replaced)."""
+    """The exercise links, MC groups and versions an exam edit drops (None: that set is not replaced); links are keyed (version_id, exercise_id)."""
     await db.flush()
     snap = Snapshot()
+    if kept_versions is not None:
+        await snap.add(db, ExamVersion, ExamVersion.exam_id == exam_id, ExamVersion.id.not_in(kept_versions))
     if kept_groups is not None:
         await snap.add(db, ExamMcGroup, ExamMcGroup.exam_id == exam_id, ExamMcGroup.id.not_in(kept_groups))
-    if kept_exercises is not None:
+    if kept_links is not None:
         await snap.add(
             db,
             ExamExercise,
             ExamExercise.exam_id == exam_id,
-            ExamExercise.exercise_id.not_in(kept_exercises),
+            tuple_(ExamExercise.version_id, ExamExercise.exercise_id).not_in(list(kept_links)),
         )
     return snap
 
