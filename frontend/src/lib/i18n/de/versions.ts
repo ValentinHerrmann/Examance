@@ -27,4 +27,48 @@ export const versions = {
     unassigned: 'Ohne Version',
     column: 'Version',
     all: 'Alle',
+    // Scan and verify (keys added by that work).
+    scan: {
+        mismatch: '{student}: Der Scan ist Version {scanned}, geplant war Version {planned}. Ausgewertet wird Version {scanned}.',
+        mixed: '{student}: Die Seiten nennen zwei Versionen ({kept} und {other}). Die Seiten von Version {other} liegen hinten im Scan, ihre MC-Antworten wurden nicht gelesen.',
+        changeLabel: 'Version dieser Abgabe',
+        changeHint: 'Der Scan hat die Version erkannt. Eine andere Version liest die MC-Antworten mit deren Layout neu.',
+        changeConfirm: 'Diese Abgabe zu Version {label} verschieben? Die MC-Antworten werden mit dem Layout von Version {label} neu gelesen; erkannte Antworten zu Aufgaben, die Version {label} nicht hat, kommen in den Papierkorb.',
+        changing: 'Wird neu gelesen …',
+        changeFailed: 'Die Version konnte nicht geändert werden: {message}',
+    },
+    // Grading, results and statistics.
+    results: {
+        fairnessTitle: 'Vergleich der Versionen',
+        fairnessDescription: 'Durchschnitt in Prozent je Version und je Aufgabe (Position im Ausdruck der Version). Große Abstände deuten auf unterschiedlich schwere Versionen hin.',
+        colPosition: 'Aufgabe',
+        colGap: 'Abstand',
+        overall: 'Gesamt',
+        graded: '{count} bewertet',
+        gapFlagged: 'Abstand {delta} Prozentpunkte',
+        gapBalanced: 'Ausgeglichen ({delta} Prozentpunkte)',
+        empty: 'Noch keine bewerteten Arbeiten in mindestens zwei Versionen.',
+    },
+    // Print, students, export.
+    print: {
+        unplanned: 'Ohne geplante Version: {names}. Für persönliche Kopien braucht jede Schülerin und jeder Schüler eine Version.',
+        assignInStudents: 'Versionen zuweisen',
+        order: {
+            legend: 'Reihenfolge der Kopien',
+            info: 'Bei mehreren Versionen bekommt jede Schülerin und jeder Schüler die Kopie der eigenen Version.',
+            roster: 'Eine Datei, Klassenliste',
+            rosterText: 'Alle in Listenreihenfolge, jede in ihrer Version (A B A B …).',
+            perVersion: 'Eine Datei je Version',
+            perVersionText: 'Ein ZIP mit je einer PDF-Datei pro Version.',
+        },
+        retake: {
+            action: 'Nachtermin anlegen',
+            title: 'Nachtermin anlegen',
+            intro: 'Legt die Version {label} an, gefüllt aus der ersten Version (wo möglich mit anderen Varianten gleicher Punktzahl), und weist sie den gewählten Personen zu.',
+            who: '{count} Personen schreiben den Nachtermin',
+            create: 'Version {label} anlegen',
+            failed: 'Der Nachtermin konnte nicht angelegt werden.',
+            noSource: 'Die erste Version hat keine Aufgaben.',
+        },
+    },
 } as const;

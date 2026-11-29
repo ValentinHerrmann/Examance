@@ -28,4 +28,48 @@ export const versions: Translations['versions'] = {
     unassigned: 'No version',
     column: 'Version',
     all: 'All',
+    // Scan and verify (keys added by that work).
+    scan: {
+        mismatch: '{student}: the scan is version {scanned}, version {planned} was planned. Version {scanned} is graded.',
+        mixed: '{student}: the pages name two versions ({kept} and {other}). The pages of version {other} are kept at the end of the scan; their MC answers were not read.',
+        changeLabel: 'Version of this submission',
+        changeHint: 'The scan detected the version. Another version reads the MC answers again with its layout.',
+        changeConfirm: 'Move this submission to version {label}? The MC answers are read again with the layout of version {label}; detected answers to questions version {label} does not have go to the trash.',
+        changing: 'Reading again …',
+        changeFailed: 'The version could not be changed: {message}',
+    },
+    // Grading, results and statistics.
+    results: {
+        fairnessTitle: 'Comparing versions',
+        fairnessDescription: 'Average percentage per version and per exercise (its position in the version\'s print). Large gaps suggest versions of different difficulty.',
+        colPosition: 'Exercise',
+        colGap: 'Gap',
+        overall: 'Overall',
+        graded: '{count} graded',
+        gapFlagged: 'Gap of {delta} percentage points',
+        gapBalanced: 'Balanced ({delta} percentage points)',
+        empty: 'No graded papers in at least two versions yet.',
+    },
+    // Print, students, export.
+    print: {
+        unplanned: 'No planned version: {names}. Personalised copies need a version for every student.',
+        assignInStudents: 'Assign versions',
+        order: {
+            legend: 'Order of the copies',
+            info: 'With several versions every student gets the copy of their own version.',
+            roster: 'One file, class list',
+            rosterText: 'Everyone in list order, each in their version (A B A B …).',
+            perVersion: 'One file per version',
+            perVersionText: 'A ZIP with one PDF per version.',
+        },
+        retake: {
+            action: 'Create retake',
+            title: 'Create retake',
+            intro: 'Creates version {label}, filled from the first version (with other variants of equal points where possible), and assigns it to the chosen students.',
+            who: '{count} students write the retake',
+            create: 'Create version {label}',
+            failed: 'The retake could not be created.',
+            noSource: 'The first version has no exercises.',
+        },
+    },
 };

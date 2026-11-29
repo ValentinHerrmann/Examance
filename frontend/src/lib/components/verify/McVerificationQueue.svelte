@@ -4,6 +4,8 @@
   import { gradeHref, verifyHref } from "#lib/utils/links";
   import { faChevronDown, faChevronRight, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, CrossLink, Icon } from "#lib/components/ui";
+  import { findVersion, hasSeveralVersions, versionIdOf } from "#lib/exam/versions";
+  import type { ExamRecord } from "#lib/db/schema";
 
   interface Props {
     examId: string;
@@ -13,6 +15,8 @@
     emptyMessage: string;
     /** Queue tag passed on to the item view so Next/Prev stay inside this queue. */
     queueTag: string;
+    /** With several versions each row names its submission's version (issues #339, #348). */
+    exam?: Pick<ExamRecord, "id" | "versions"> | null;
   }
 
   let {
@@ -21,8 +25,11 @@
     items = [],
     studentProgress = new Map(),
     emptyMessage,
-    queueTag
+    queueTag,
+    exam = null
   }: Props = $props();
+
+  let versioned = $derived(exam && hasSeveralVersions(exam) ? exam : null);
 
   let isOpen = $state(true);
 </script>
@@ -67,6 +74,10 @@
                   <span class="text-xs text-muted mx-1.5">•</span>
                   <span class="text-xs text-content">{item.exerciseLabel}</span>
                 </div>
+
+                {#if versioned}
+                  <Badge size="xs">{$t("versions.badge", { label: findVersion(versioned, versionIdOf(item, versioned)).label })}</Badge>
+                {/if}
 
                 {#if item.flaggedOptions.length > 0}
                   <Badge severity="warning" size="xs">

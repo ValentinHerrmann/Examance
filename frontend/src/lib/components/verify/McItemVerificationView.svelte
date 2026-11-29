@@ -13,6 +13,8 @@
   import { openScan } from "#lib/db/dbEncryption";
   import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from "#lib/db/schema";
   import McItemVerificationCard from "#lib/components/verify/McItemVerificationCard.svelte";
+  import SubmissionVersionSelect from "#lib/components/verify/SubmissionVersionSelect.svelte";
+  import { examNavContext } from "#lib/stores/shell";
   import { Alert, Modal, Button } from "#lib/components/ui";
   import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
   import { flushAll, flushQuestion, stageVerifiedQuestion } from "#lib/services/trainingDonation";
@@ -150,10 +152,12 @@
   }
 </script>
 
-<div class="mb-4 flex items-center justify-between">
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
   <Button variant="text" severity="secondary" size="sm" icon={faArrowLeft} onClick={() => leaveTo(verifyHref(examId))}>
     {$t("scanning.verifyItem.backLink")}
   </Button>
+  <!-- The other version's questions differ, so the dashboard reloads after a change. -->
+  <SubmissionVersionSelect {examId} {submissionId} versionId={matchingItem?.versionId} exam={$examNavContext?.exam} onChanged={() => leaveTo(verifyHref(examId))} />
   {#if currentScoreRecord?.omrMeta?.run}
     {@const run = currentScoreRecord.omrMeta.run}
     <!-- The layout this answer was read with (issue #239). -->

@@ -4,9 +4,9 @@ import { api } from "#lib/api/client";
 import { base64ToUint8Array, uint8ArrayToBase64 } from "#lib/crypto/aesGcm";
 import { enqueueOrThrow } from "#lib/services/offlineQueue";
 import type { OmrPinSource, OmrTemplateCandidate } from "./omrTemplateChoice";
-import { boundVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
+import { boundVersion, findVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
 import type { ExamVersion } from "#lib/db/schema";
-import { computeOmrTemplateHash, prepareOmrTemplate, type ExamCompileContext, type ExamItemRef } from "./omrTemplatePrep";
+import { bindContext, computeOmrTemplateHash, loadExamCompileContext, prepareOmrTemplate, type ExamCompileContext, type ExamItemRef } from "./omrTemplatePrep";
 
 interface PinRow {
   layout_hash: string;
@@ -108,6 +108,27 @@ export async function loadOmrTemplateCandidates(examId: string, key: CryptoKey |
     out.currentError = messageOf(err);
   }
   return out;
+}
+
+/** Loads the candidates of each exam version once (by version id or label; absent = the default version), from one compile context: scans of several versions read each page with its own version's layouts. *onProgress* reports the first load of a version. */
+export function versionCandidatesLoader(examId: string, key: CryptoKey | null) {
+  let base: Promise<ExamCompileContext | null> | null = null;
+  const byVersion = new Map<string, Promise<OmrCandidatesResult>>();
+  return async (version?: string | null, onProgress?: (msg: string) => void): Promise<OmrCandidatesResult> => {
+    // A failed read is tried again on the next call, never cached.
+    base ??= loadExamCompileContext(examId, key).catch((err: unknown) => {
+      base = null;
+      throw err;
+    });
+    const ctx = await base;
+    const id = ctx ? findVersion(ctx.exam, version).id : "";
+    let load = byVersion.get(id);
+    if (!load) {
+      load = loadOmrTemplateCandidates(examId, key, ctx ? bindContext(ctx, id) : null, onProgress);
+      byVersion.set(id, load);
+    }
+    return load;
+  };
 }
 
 /** Whether the newest pin differs from the current layout (Exam step and verify note). */
