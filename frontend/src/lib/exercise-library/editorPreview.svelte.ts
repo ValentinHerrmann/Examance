@@ -4,7 +4,11 @@ import { compileExercisePreview, type ExercisePreviewInput } from '#lib/latex/ex
 import type { CompileResult } from '#lib/latex/compiler';
 import { pdfBytesToUrl } from '#lib/latex/pdfPreview';
 import { translate } from '#lib/i18n';
+import { createLoadGuard } from '#lib/utils/loadGuard';
 import { PreviewSync } from '#lib/latex/previewSync.svelte';
+import { DrawnPages } from '#lib/latex/drawnPages.svelte';
+import { fromStore } from 'svelte/store';
+import { capabilitiesStore, effectiveLatexStore } from '#lib/stores/capabilities';
 import type { ClickTarget, PageClick } from '#lib/latex/clickToSource';
 import type { PageEditProps } from '#lib/components/latex/PageEditLayer.svelte';
 import type { EditorKey, EditorPos } from '#lib/components/LatexEditor.svelte';
@@ -50,11 +54,27 @@ export class EditorPreview {
   compiled = $state(false);
   /** Click-to-source and the editor's cursor in both panes (issue #347). */
   readonly sync = new PreviewSync();
+  /** The pages the browser engine drew per pane (issue #352), shown while `drawnMode` is on. */
+  readonly drawn = { angabe: new DrawnPages(), loesung: new DrawnPages() };
+  private readonly caps = fromStore(capabilitiesStore);
+  private readonly engine = fromStore(effectiveLatexStore);
+
+  /** Drawn pages instead of EmbedPDF: the account's choice (drawn by default), only while the browser engine compiles. */
+  get drawnMode(): boolean {
+    return (this.caps.current?.previewDrawnPages ?? true) && this.engine.current === 'local';
+  }
+
+  /** The drawn pages of pane `pane` while they are shown (`DualPdfPreview` `drawn`). */
+  drawnFor(pane: string): DrawnPages | undefined {
+    return this.drawnMode && (pane === 'angabe' || pane === 'loesung') ? this.drawn[pane] : undefined;
+  }
   /** The newest source asked for while a compile ran; only it compiles next, so a stale result never shows last. */
   private queued: { input: PreviewInput; done: ((message: string) => void)[] } | null = null;
   private running = false;
   /** Bumped by `cleanup()` (close, a new editor session): a compile still running for the old one then shows nothing. */
   private generation = 0;
+  /** Numbers every compile, so a pane knows whether its drawings or its PDF are newer (`DrawnPages`). */
+  private compileSeq = 0;
   private liveTimer: ReturnType<typeof setTimeout> | undefined;
   private liveKey = '';
   private lastMessage = '';
@@ -68,6 +88,8 @@ export class EditorPreview {
     this.lastInput = null;
     this.solutionStale = false;
     this.sync.reset();
+    this.drawn.angabe.clear();
+    this.drawn.loesung.clear();
     if (this.pdfUrl) URL.revokeObjectURL(this.pdfUrl);
     if (this.solutionUrl) URL.revokeObjectURL(this.solutionUrl);
     this.pdfUrl = null;
@@ -145,9 +167,17 @@ export class EditorPreview {
     ed.setSelection(at, at, flash);
   }
 
-  /** `done`: the drag ended, so the selection flashes once. */
+  /** Drag updates resolve asynchronously (a pdf.js lookup for words without an engine origin): only the newest may write, or a late one overwrites the final selection. */
+  private readonly dragGuard = createLoadGuard();
+  /** The anchor of the drag in progress, resolved once (`PageEditLayer` passes the same `from` for a whole drag). */
+  private dragAnchor: { from: PageClick; at: Promise<ClickTarget | null> } | null = null;
+
+  /** `done`: the drag ended, so the selection flashes once. A head that resolves to no source keeps the last selection. */
   private async pageDrag(paneId: string, from: PageClick, to: PageClick, done: boolean, editor: () => CursorTarget | undefined, body: () => string): Promise<void> {
-    const [a, b] = await Promise.all([this.sync.click(paneId, from, () => body(), false), this.sync.click(paneId, to, () => body(), false)]);
+    const stale = this.dragGuard.begin();
+    if (this.dragAnchor?.from !== from) this.dragAnchor = { from, at: this.sync.click(paneId, from, () => body(), false) };
+    const [a, b] = await Promise.all([this.dragAnchor.at, this.sync.click(paneId, to, () => body(), false)]);
+    if (stale()) return;
     const src = (t: ClickTarget | null) => (t?.kind === 'source' ? { line: t.line, column: t.column } : null);
     const anchor = src(a);
     const head = src(b);
@@ -155,9 +185,10 @@ export class EditorPreview {
   }
 
   /** Shows a new task sheet; its clicks and marks take over once the viewer shows it, with `body` as the text it was compiled from. */
-  private setPdf(result: CompileResult, body: string): void {
+  private setPdf(result: CompileResult, body: string, compile: number): void {
     if (this.pdfUrl) URL.revokeObjectURL(this.pdfUrl);
     this.pdfUrl = pdfBytesToUrl(result.pdfBytes);
+    this.drawn.angabe.setPdfGeneration(this.pdfUrl, compile);
     this.sync.setResult('angabe', result, { url: this.pdfUrl, compiled: () => body });
   }
 
@@ -184,20 +215,36 @@ export class EditorPreview {
     }
   }
 
+  /** Asks the engine to draw pane `variant`'s pages at the scale it shows them; pages of a stale compile are dropped. */
+  private drawRequest(variant: 'angabe' | 'loesung', stale: () => boolean, compile: number) {
+    const pages = this.drawn[variant];
+    const scale = pages.scale;
+    pages.begin(compile);
+    return {
+      scale,
+      onPage: (p: Parameters<DrawnPages['put']>[0]) => (stale() ? p.bitmap?.close() : pages.put(p, scale)),
+      onDone: (count: number) => {
+        if (!stale()) pages.done(count);
+      },
+    };
+  }
+
   private async compileNow(input: PreviewInput): Promise<string> {
     this.compiled = true;
     this.loading = true;
     let angabeShown = false;
     const generation = this.generation;
     const stale = () => generation !== this.generation;
+    const compile = ++this.compileSeq;
     try {
       this.lastInput = input;
       const res = await compileExercisePreview({
         ...input,
         solution: this.solutionShown,
+        drawn: this.drawnMode && input.useLocal ? (variant) => this.drawRequest(variant, stale, compile) : undefined,
         onAngabe: (angabe) => {
           if (stale()) return;
-          this.setPdf(angabe, input.latexBody);
+          this.setPdf(angabe, input.latexBody, compile);
           angabeShown = true;
           this.showAngabe = true;
         },
@@ -206,11 +253,12 @@ export class EditorPreview {
       // The failure stays on screen until a compile succeeds, so a live recompile does not make its help flicker.
       this.error = '';
       this.log = null;
-      if (!angabeShown) this.setPdf(res.angabe, input.latexBody);
+      if (!angabeShown) this.setPdf(res.angabe, input.latexBody, compile);
       this.solutionStale = !res.loesung;
       if (res.loesung) {
         if (this.solutionUrl) URL.revokeObjectURL(this.solutionUrl);
         this.solutionUrl = pdfBytesToUrl(res.loesung.pdfBytes);
+        this.drawn.loesung.setPdfGeneration(this.solutionUrl, compile);
         this.sync.setResult('loesung', res.loesung, { url: this.solutionUrl, compiled: () => input.latexBody });
       }
       // Now that a PDF exists, open the task-sheet pane so the result is actually visible.

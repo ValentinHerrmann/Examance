@@ -1,4 +1,6 @@
 /** The server's pinned TeX Live tree as the engine sees it (issue #346): sizes from the manifest, bytes fetched on first read and kept in IndexedDB. */
+import { compareCodeUnits } from '#lib/utils/compare';
+
 
 /** Where the engine mounts the tree: the server's own prefix, so kpathsea derives the same variables from the same texmf.cnf. */
 export const TREE_ROOT = '/opt/texlive';
@@ -61,6 +63,34 @@ async function openCache(version: string): Promise<IDBDatabase | null> {
   }
 }
 
+/** Where kpathsea looks for each kind of font file first (dvipdfmx's map search reads `fonts/map/dvipdfmx` before `fonts/map/pdftex`). */
+const FONT_SUBTREES: Record<string, string[]> = {
+  tfm: ['fonts/tfm/'],
+  pfb: ['fonts/type1/'],
+  pfa: ['fonts/type1/'],
+  enc: ['fonts/enc/'],
+  map: ['fonts/map/dvipdfmx/', 'fonts/map/pdftex/'],
+};
+
+/** Font file name to its path under the tree root, in kpathsea's precedence: `texmf-var` before `texmf-dist` (TEXMFVAR comes first in TEXMF), then the format's own subtree, then path order. Only `.map` names repeat in TeX Live 2026 (`lm-*.map`, `arabicdigits.map`, …). */
+export function fontIndexOf(paths: Iterable<string>): Map<string, string> {
+  const rank = (rel: string): [number, number] => {
+    const inTree = rel.slice(rel.indexOf('/') + 1);
+    const ext = rel.slice(rel.lastIndexOf('.') + 1);
+    const subtree = (FONT_SUBTREES[ext] ?? []).findIndex((dir) => inTree.startsWith(dir));
+    return [rel.startsWith('texmf-var/') ? 0 : 1, subtree < 0 ? 99 : subtree];
+  };
+  const fonts = [...paths].filter((rel) => rel.startsWith('texmf-dist/fonts/') || rel.startsWith('texmf-var/fonts/'));
+  const keyed = fonts.map((rel) => ({ rel, rank: rank(rel) }));
+  keyed.sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || compareCodeUnits(a.rel, b.rel));
+  const index = new Map<string, string>();
+  for (const { rel } of keyed) {
+    const base = rel.slice(rel.lastIndexOf('/') + 1);
+    if (!index.has(base)) index.set(base, `${TREE_ROOT}/${rel}`);
+  }
+  return index;
+}
+
 export class LazyTree implements Tree {
   private readonly bytes = new Map<string, Uint8Array>();
   private readonly loading = new Map<string, Promise<Uint8Array>>();
@@ -92,11 +122,6 @@ export class LazyTree implements Tree {
     return new LazyTree(manifest, source, cache ? await openCache(manifest.version) : null);
   }
 
-  /** Paths fetched so far (the template list is recorded from this, scripts/latex-engine/node-run.mts). */
-  loadedPaths(): string[] {
-    return [...this.bytes.keys()];
-  }
-
   get version(): string {
     return this.manifest.version;
   }
@@ -114,6 +139,14 @@ export class LazyTree implements Tree {
 
   isDir(path: string): boolean {
     return this.dirs.has(path);
+  }
+
+  private fontIndex: Map<string, string> | null = null;
+
+  /** The full path of a font support file (.pfb, .enc, .tfm, .map) by its name, as kpathsea finds it (`fontIndexOf`; drawn pages, issue #352). */
+  findFont(name: string): string | null {
+    this.fontIndex ??= fontIndexOf(Object.keys(this.manifest.files));
+    return this.fontIndex.get(name) ?? null;
   }
 
   cached(path: string): Uint8Array | null {

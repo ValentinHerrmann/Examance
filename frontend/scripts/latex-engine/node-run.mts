@@ -2,37 +2,14 @@
 // Usage: npx vite-node scripts/latex-engine/node-run.mts <engine dir with xetex.wasm, xdvipdfmx.wasm, icudt78l.dat> <doc.tex> [edits.json]
 // Reads the TeX Live tree from TEXLIVE_ROOT (default /opt/texlive, the backend image's) with the endpoint's filters (backend/app/services/texlive_tree.py).
 // edits.json: [{ "label": "...", "tex": "<full edited document>" }]; prints one JSON line per measurement; KEEP=<dir> writes the outputs and main.pdf.
-// RECORD_TREE=<json file> merges the tree files this run read into that list (src/lib/latex/engine/templateFiles.json is recorded so).
 import fs from 'node:fs';
 import path from 'node:path';
 import { TexEngine, type RunResult } from '../../src/lib/latex/engine/engine';
-import { compareCodeUnits } from '../../src/lib/utils/compare';
-import { LazyTree, type TreeSource } from '../../src/lib/latex/engine/tree';
+import { LazyTree } from '../../src/lib/latex/engine/tree';
+import { assetInputs, localSource } from './localTree.mts';
 
 const [engineDir, docPath, editsPath] = process.argv.slice(2);
 if (!engineDir || !docPath) throw new Error('usage: node-run.mts <engine dir> <doc.tex> [edits.json]');
-const root = process.env.TEXLIVE_ROOT ?? '/opt/texlive';
-const assetsDir = path.resolve('../backend/latex-assets');
-const examanceCnf = path.resolve('../backend/latex-texlive/texmf.cnf');
-const SKIPPED = ['texmf-dist/doc/', 'texmf-dist/source/', 'texmf-dist/scripts/'];
-
-function localSource(): TreeSource {
-  const files: Record<string, number> = {};
-  if (fs.existsSync(path.join(root, 'texmf.cnf'))) files['texmf.cnf'] = fs.statSync(path.join(root, 'texmf.cnf')).size;
-  for (const top of ['texmf-dist', 'texmf-var']) {
-    for (const rel of fs.readdirSync(path.join(root, top), { recursive: true }) as string[]) {
-      const name = `${top}/${rel}`;
-      const st = fs.statSync(path.join(root, name));
-      if (st.isFile() && !SKIPPED.some((s) => name.startsWith(s))) files[name] = st.size;
-    }
-  }
-  files['examance/texmf.cnf'] = fs.statSync(examanceCnf).size;
-  return {
-    manifest: async () => ({ version: 'local', files }),
-    file: async (rel) => new Uint8Array(fs.readFileSync(rel === 'examance/texmf.cnf' ? examanceCnf : path.join(root, rel))),
-  };
-}
-
 const tree = await LazyTree.open(localSource(), false);
 const xetex = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xetex.wasm')));
 const xdvipdfmx = await WebAssembly.compile(fs.readFileSync(path.join(engineDir, 'xdvipdfmx.wasm')));
@@ -45,13 +22,7 @@ const make = (incremental = true) =>
   new TexEngine({ module: xetex, tree, icuData, format, incremental, checkpointEveryMs: Number(process.env.CHECKPOINT_MS ?? 150), memoryBudget: Number(process.env.MEMORY_BUDGET ?? 900 * 2 ** 20) });
 
 function withAssets(e: TexEngine): TexEngine {
-  for (const rel of fs.readdirSync(assetsDir, { recursive: true }) as string[]) {
-    const abs = path.join(assetsDir, rel);
-    if (!fs.statSync(abs).isFile()) continue;
-    const bytes = new Uint8Array(fs.readFileSync(abs));
-    e.inputs.set(rel, bytes);
-    if (rel.startsWith('sty/') && /\.(sty|tex)$/.test(rel)) e.inputs.set(rel.slice(4), bytes);
-  }
+  for (const [rel, bytes] of assetInputs()) e.inputs.set(rel, bytes);
   return e;
 }
 
@@ -101,13 +72,6 @@ log({ step: 'first', ms: first.ms, passes: first.passes, exit: first.r.exitCode,
 if (process.env.KEEP) {
   for (const [p, b] of first.r.outputs) fs.writeFileSync(path.join(process.env.KEEP, path.basename(p)), b);
   if (pdf?.pdf) fs.writeFileSync(path.join(process.env.KEEP, 'main.pdf'), pdf.pdf);
-}
-
-if (process.env.RECORD_TREE) {
-  const file = process.env.RECORD_TREE;
-  const before: string[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-  const now = tree.loadedPaths().map((p) => p.slice('/opt/texlive/'.length));
-  fs.writeFileSync(file, `${JSON.stringify([...new Set([...before, ...now])].sort(compareCodeUnits), null, 1)}\n`);
 }
 
 const edits: { label: string; tex: string }[] = editsPath ? JSON.parse(fs.readFileSync(editsPath, 'utf8')) : [];

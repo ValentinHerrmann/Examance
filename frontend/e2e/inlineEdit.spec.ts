@@ -1,7 +1,7 @@
 /** Inline editing in the exercise editor's preview (issue #347), with the real browser engine: the code editor's cursor shows as a caret in the page, a click on the page puts the cursor on that character (or at the line's end beside it), a drag selects, Space+drag pans, and typing on the page goes into the LaTeX there. The fake API serves the TeX Live tree from a local install (`tests/helpers/fakeTexTree.ts`); without one the spec skips. */
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './helpers/guards';
-import { exerciseEditor, readCodeMirror, setCodeMirror, signInFirstTime, t } from './helpers/flows';
+import { exerciseEditor, readCodeMirror, setCodeMirror, showExactPdf, signInFirstTime, t } from './helpers/flows';
 import { gotoExerciseLibrary } from './helpers/nav';
 import { hasLocalTexTree } from '../tests/helpers/fakeTexTree';
 
@@ -44,6 +44,7 @@ test.describe('inline editing', () => {
     await setCodeMirror(page, editor, `${BODY}\n\n${FILLER}`, 0);
     await editor.getByRole('button', { name: await t(page, 'exercises.editor.previewButton') }).click();
     await expect(editor.getByRole('img', { name: await t(page, 'common.pdfPage') }).first()).toBeVisible({ timeout: 240_000 });
+    await showExactPdf(page, editor);
 
     // The code editor's cursor between M and a of the second "Maus" shows as a caret in the page.
     await editor.locator('.cm-content').first().click();
@@ -70,6 +71,32 @@ test.describe('inline editing', () => {
     await page.mouse.up();
     await expect(editor.locator('.bg-primary\\/25').first()).toBeVisible();
     expect(await pagesScrollTop(page)).toBe(top);
+
+    // A drag released outside the pages still ends with its selection, and a plain click afterwards collapses it to a caret (issue #356: the selection got stuck).
+    const viewer = await editor.locator('.embed-pdf-viewer').first().boundingBox();
+    if (!viewer) throw new Error('the viewer has no box');
+    await page.mouse.click(atMaus.x - 45, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
+    await page.mouse.move(atMaus.x - 45, lineY);
+    await page.mouse.down();
+    await page.mouse.move(atMaus.x - 5, lineY, { steps: 6 });
+    await page.mouse.move(viewer.x - 40, lineY, { steps: 6 });
+    await page.mouse.up();
+    await expect(editor.locator('.bg-primary\\/25').first()).toBeVisible();
+    await page.mouse.click(atMaus.x - 20, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
+    await expect(editor.getByTestId('pdf-caret').first()).toBeVisible();
+
+    // Two quick drags in a row: the second selection starts at its own start point, never at the first drag's.
+    for (const [from, to] of [[-45, -5], [5, 40]]) {
+      await page.mouse.move(atMaus.x + from, lineY);
+      await page.mouse.down();
+      await page.mouse.move(atMaus.x + to, lineY, { steps: 4 });
+      await page.mouse.up();
+    }
+    await expect.poll(async () => (await editor.locator('.bg-primary\\/25').first().boundingBox())?.x ?? 0).toBeGreaterThan(atMaus.x - 10);
+    await page.mouse.click(atMaus.x - 20, lineY);
+    await expect(editor.locator('.bg-primary\\/25')).toHaveCount(0);
 
     // Space+drag pans the pages and leaves the text alone.
     const before = await readCodeMirror(editor);

@@ -41,8 +41,12 @@
   let composing = false;
   let tapped = false;
   let dragFrom: PageClick | null = null;
+  /** Counts presses, so a slow anchor lookup of an earlier press never becomes a later drag's anchor. */
+  let pressSeq = 0;
   let dragging = false;
   let downAt: { x: number; y: number } | null = null;
+  /** The last pointer position of a mouse drag, to finish it when the pointer is lost instead of released. */
+  let lastMove: { x: number; y: number } | null = null;
   const taps = createTapTracker();
   /** Panning like a hand tool: the middle button, or the left one while Space is held. */
   let panFrom: { x: number; y: number } | null = null;
@@ -74,6 +78,7 @@
     taps.down(e);
     dragging = false;
     dragFrom = null;
+    const press = ++pressSeq;
     clearTimeout(longPress);
     if (edit.onText && e.pointerType === "mouse" && (e.button === 1 || (e.button === 0 && spaceHeld))) {
       // The middle button's own autoscroll and the page's selection would fight the pan.
@@ -95,7 +100,14 @@
       }, LONG_PRESS_MS);
     }
     downAt = e.pointerType === "mouse" && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
-    if (downAt && edit.onDrag) void pointAt(e.clientX, e.clientY).then((p) => (dragFrom = p));
+    lastMove = null;
+    if (downAt && edit.onDrag) {
+      // Captured, so a release outside the pages still ends the drag here.
+      if (edit.onText) host.setPointerCapture?.(e.pointerId);
+      void pointAt(e.clientX, e.clientY).then((p) => {
+        if (press === pressSeq) dragFrom = p;
+      });
+    }
   }
 
   let moveFrame = 0;
@@ -111,6 +123,7 @@
     if (!dragging && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
     dragging = true;
     const { clientX, clientY } = e;
+    lastMove = { x: clientX, y: clientY };
     cancelAnimationFrame(moveFrame);
     moveFrame = requestAnimationFrame(() => {
       void pointAt(clientX, clientY).then((to) => {
@@ -132,13 +145,29 @@
     }
     tapped = taps.up(e) && !dragging;
     downAt = null;
-    if (!dragging) return;
+    if (host.hasPointerCapture?.(e.pointerId)) host.releasePointerCapture(e.pointerId);
+    if (dragging) finishDrag(e.clientX, e.clientY);
+  }
+
+  /** The final selection of a drag; nothing a later move frame resolves can follow it. */
+  function finishDrag(clientX: number, clientY: number) {
     const from = dragFrom;
     cancelAnimationFrame(moveFrame);
-    void pointAt(e.clientX, e.clientY).then((to) => {
+    dragging = false;
+    lastMove = null;
+    void pointAt(clientX, clientY).then((to) => {
       if (to && from) edit.onDrag?.(from, to, true);
     });
     focusInput();
+  }
+
+  /** The pointer went away without a release (capture lost, pointer cancelled): a drag in progress ends where it last was. */
+  function onLost(e: PointerEvent) {
+    if (e.type === "pointercancel") taps.cancel(e);
+    if (!downAt) return;
+    downAt = null;
+    if (dragging && lastMove) finishDrag(lastMove.x, lastMove.y);
+    dragging = false;
   }
 
   // Clicks carry the count (1, 2, 3); a click that ended a pan or a drag is not a tap and does nothing.
@@ -211,13 +240,15 @@
     h.addEventListener("pointerdown", onDown, { capture: true });
     h.addEventListener("pointermove", onMove, { capture: true, passive: true });
     h.addEventListener("pointerup", onUp, { capture: true, passive: true });
-    h.addEventListener("pointercancel", taps.cancel, { capture: true, passive: true });
+    h.addEventListener("pointercancel", onLost, { capture: true, passive: true });
+    h.addEventListener("lostpointercapture", onLost, { capture: true, passive: true });
     h.addEventListener("click", onClick, { capture: true });
     return () => {
       h.removeEventListener("pointerdown", onDown, { capture: true });
       h.removeEventListener("pointermove", onMove, { capture: true });
       h.removeEventListener("pointerup", onUp, { capture: true });
-      h.removeEventListener("pointercancel", taps.cancel, { capture: true });
+      h.removeEventListener("pointercancel", onLost, { capture: true });
+      h.removeEventListener("lostpointercapture", onLost, { capture: true });
       h.removeEventListener("click", onClick, { capture: true });
     };
   });
