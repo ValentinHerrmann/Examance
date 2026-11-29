@@ -7,6 +7,7 @@
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
   import Checkbox from "./Checkbox.svelte";
+  import { planTitleRow, textLines } from "#lib/utils/titleRowLayout";
 
   /** Collapsible list card (Artemis group card): row 1 holds the title, `preview` (only while collapsed) and `actions`, row 2 the `badges` (sized `auto` through context). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `footer` is the dashed action row under `body`. */
   interface Props {
@@ -39,6 +40,51 @@
   const bodyId = `expandable-card-${nextId++}`;
   setContext("badgeSize", "auto");
   let showPreview = $derived(!expanded && !!preview);
+
+  let rowEl = $state<HTMLElement>();
+  let titleEl = $state<HTMLElement>();
+  let pillsEl = $state<HTMLElement>();
+  let actionsEl = $state<HTMLElement>();
+  // Stacked until measured, so a title is never squeezed on first paint.
+  let stacked = $state(true);
+  let pillWidth = $state(0);
+
+  function measure(text: string) {
+    if (!rowEl || !titleEl || !pillsEl) return;
+    const gap = Number.parseFloat(getComputedStyle(rowEl).columnGap) || 0;
+    const pillGap = Number.parseFloat(getComputedStyle(pillsEl).columnGap) || 0;
+    const font = getComputedStyle(titleEl).font;
+    const plan = planTitleRow({
+      rowWidth: rowEl.clientWidth,
+      sideWidth: actionsEl ? actionsEl.offsetWidth + gap : 0,
+      gap,
+      pillGap,
+      pillWidths: [...pillsEl.children].map((el) => (el as HTMLElement).offsetWidth),
+      titleLines: (width) => textLines(text, font, width),
+    });
+    stacked = plan.stacked;
+    pillWidth = plan.stacked ? 0 : plan.pillWidth;
+  }
+
+  $effect(() => {
+    const text = title;
+    if (!showPreview || !rowEl || !pillsEl) return;
+    let frame = 0;
+    const schedule = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        measure(text);
+      });
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(rowEl);
+    observer.observe(pillsEl);
+    measure(text);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
 </script>
 
 <div class="rounded-xl border border-line bg-surface-raised">
@@ -53,10 +99,11 @@
       </span>
     {/if}
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-      <!-- Row 1: title, then preview and actions on the right; on phones the preview drops under the title. -->
-      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <h3 class="m-0 min-w-0 flex-1 text-base font-semibold wrap-anywhere text-content xl:text-lg">
+      <!-- Row 1: the title, then the preview pills and actions; both get their own rows when sharing one would squeeze the title (utils/titleRowLayout). -->
+      <div bind:this={rowEl} class="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+        <h3 class="m-0 min-w-0 text-base font-semibold wrap-anywhere text-content xl:text-lg {showPreview && stacked ? 'basis-full' : 'flex-1'}">
           <button
+            bind:this={titleEl}
             type="button"
             class="cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             aria-expanded={expanded}
@@ -67,15 +114,23 @@
             }}
           >{title}</button>
         </h3>
-        {#if showPreview}
-          <div class="order-last flex min-w-0 basis-full flex-wrap gap-1.5 sm:order-none sm:basis-auto">
-            {@render preview?.()}
+        {#if showPreview || actions}
+          <div class="flex min-w-0 items-start gap-x-2 {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
+            {#if showPreview}
+              <div
+                bind:this={pillsEl}
+                class="flex min-w-0 flex-wrap justify-end gap-1.5 *:max-w-full *:truncate *:whitespace-nowrap {stacked ? 'flex-1' : ''}"
+                style:width={stacked ? undefined : `${pillWidth}px`}
+              >
+                {@render preview?.()}
+              </div>
+            {/if}
+            {#if actions}
+              <span bind:this={actionsEl} class="flex shrink-0 items-center gap-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="presentation">
+                {@render actions?.()}
+              </span>
+            {/if}
           </div>
-        {/if}
-        {#if actions}
-          <span class="flex items-center gap-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="presentation">
-            {@render actions?.()}
-          </span>
         {/if}
       </div>
       {#if badges}
