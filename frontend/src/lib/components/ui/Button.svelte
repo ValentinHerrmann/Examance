@@ -21,6 +21,8 @@
     iconOnly?: boolean;
     disabled?: boolean;
     loading?: boolean;
+    /** Spins the icon without disabling the button (a status shown as an icon). */
+    spin?: boolean;
     /** Toggle buttons: sets aria-pressed and the selected colours. */
     pressed?: boolean | undefined;
     block?: boolean;
@@ -42,6 +44,7 @@
     iconOnly = false,
     disabled = false,
     loading = false,
+    spin = false,
     pressed = undefined,
     block = false,
     title = undefined,
@@ -126,7 +129,7 @@
     {...anchorRest}
     onclick={(event) => (isDisabled ? event.preventDefault() : onClick?.(event))}
   >
-    {#if leadingIcon}<Icon icon={leadingIcon} spin={loading} />{/if}
+    {#if leadingIcon}<Icon icon={leadingIcon} spin={loading || spin} />{/if}
     {#if !iconOnly}{@render children?.()}{/if}
     {#if iconRight && !iconOnly}<Icon icon={iconRight} />{/if}
   </a>
@@ -142,7 +145,7 @@
     {...buttonRest}
     onclick={(event) => (isDisabled ? undefined : onClick?.(event))}
   >
-    {#if leadingIcon}<Icon icon={leadingIcon} spin={loading} />{/if}
+    {#if leadingIcon}<Icon icon={leadingIcon} spin={loading || spin} />{/if}
     {#if !iconOnly}{@render children?.()}{/if}
     {#if iconRight && !iconOnly}<Icon icon={iconRight} />{/if}
   </button>

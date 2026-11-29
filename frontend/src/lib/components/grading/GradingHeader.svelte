@@ -104,8 +104,7 @@
       title={$t("grading.actions.next")}
       ariaLabel={$t("grading.actions.next")}
     />
-    <!-- Icon only beside the arrows (a failure keeps its text, SaveStatus does that itself). -->
-    <SaveStatus status={saveStatus} labelClass="sr-only" />
+    <SaveStatus status={saveStatus} />
   </div>
 
   <div class="flex flex-wrap items-center gap-2">

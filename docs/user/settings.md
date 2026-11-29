@@ -73,7 +73,7 @@ A single exam can override the logo in the **Cover** section of the exam's Layou
 
 ## LaTeX packages {#packages}
 
-*Belongs to your account.* Lists the packages the template loads, and lets you add packages, TikZ libraries and options for all your exams. See [LaTeX packages](./exercises#packages) for how account, exam and exercise packages combine. Every change is saved by itself as soon as the list is valid; the heading shows **Saving…** and then **Saved**.
+*Belongs to your account.* Lists the packages the template loads, and lets you add packages, TikZ libraries and options for all your exams. See [LaTeX packages](./exercises#packages) for how account, exam and exercise packages combine. Every change is saved by itself as soon as the list is valid; the heading shows an icon (spinner: saving, tick: saved, warning sign: failed; tap or hover it for the details).
 
 The switch **Always load all subject packages** (saved at once) makes every document load the packages for chemistry, circuits, UML, structograms, source code and SVG, even when it does not use them. Leave it off for faster compiling; the template list marks these packages as **loaded when used**.
 
@@ -87,7 +87,7 @@ The switch **Always load all subject packages** (saved at once) makes every docu
 
 - Changes apply only to **future** detection runs (new scans or **Re-run MC detection**). Detected and verified results do not change.
 - Every run records the values it used, so the verification view can compare them.
-- Every change is saved by itself; the card header shows **Saving…** and then **Saved**. A value outside its allowed range is marked red and saved only once it is valid.
+- Every change is saved by itself; the card header shows an icon (spinner: saving, tick: saved, warning sign: failed; tap or hover it for the details). A value outside its allowed range is marked red and saved only once it is valid.
 - **Reset to defaults** restores the built-in values.
 
 ## Sharing new exercises {#share-default}
