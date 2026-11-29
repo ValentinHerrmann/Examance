@@ -2,7 +2,7 @@
  * Svelte action: sizes an element to the height left in `.app-main` below its top edge, minus the siblings that follow it,
  * the page's bottom padding and the footer (issue #212). Notices that appear above or below then shrink the element instead
  * of making the page scroll. Re-measures on resize and whenever the parent's or the main area's size changes.
- * With `sticky`, it instead caps a sticky element's max-height to the visible height of `.app-main` minus its `top` offset above and below, so its bottom edge is always on screen.
+ * With `sticky`, it instead caps a sticky element's max-height to the space between its on-screen top and the bottom of `.app-main` (re-measured on scroll), so its bottom edge is on screen before and after it sticks.
  */
 export function fillViewport(node: HTMLElement, options: { min?: number; sticky?: boolean } = {}) {
   let min = options.min ?? 352;
@@ -13,7 +13,9 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
   const measure = () => {
     if (sticky) {
       const offset = Number.parseFloat(getComputedStyle(node).top) || 0;
-      node.style.maxHeight = `${Math.floor(main.clientHeight - 2 * offset)}px`;
+      const box = main.getBoundingClientRect();
+      const top = Math.max(node.getBoundingClientRect().top, box.top + offset);
+      node.style.maxHeight = `${Math.max(0, Math.floor(box.top + main.clientHeight - top - offset))}px`;
       return;
     }
     const mainTop = main.getBoundingClientRect().top;
@@ -41,6 +43,7 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
   observer.observe(main);
   if (node.parentElement) observer.observe(node.parentElement);
   window.addEventListener('resize', schedule);
+  main.addEventListener('scroll', schedule, { passive: true });
   measure();
 
   return {
@@ -53,6 +56,7 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('resize', schedule);
+      main.removeEventListener('scroll', schedule);
     },
   };
 }
