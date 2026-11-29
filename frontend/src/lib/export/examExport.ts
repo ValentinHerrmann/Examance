@@ -31,6 +31,7 @@ import type { ExerciseRecord, GradingReviewItem } from '#lib/db/schema';
 import { snapshotRecords } from '#lib/analytics/statisticsSnapshot';
 import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import { compareText } from '#lib/utils/listSort';
+import { pdfCollector, type PdfCollector } from '#lib/export/pdfCollector';
 
 /** The scan-aid switches as printed (issue #272); older ZIPs without them import as their grading switch. */
 function scanAidsOf(exam: Parameters<typeof printSettingsOf>[0]) {
@@ -389,30 +390,6 @@ export function addGradedScans(o: {
     },
     { progress: (done, total) => o.progress(translate('export.exam.steps.graded'), done, total), reviewPrint: o.combined ? withoutAttachment(o.reviewPrint) : o.reviewPrint }
   );
-}
-
-type PdfCollector = Awaited<ReturnType<typeof pdfCollector>>;
-
-/** Appends PDFs into one document; `duplex` pads each to an even page count, so two-sided printing starts every student on a new sheet. */
-async function pdfCollector(title: string, duplex: boolean) {
-  const lib = await import('pdf-lib');
-  const out = await lib.PDFDocument.create();
-  out.setTitle(title);
-  return {
-    async add(bytes: Uint8Array) {
-      const src = await lib.PDFDocument.load(bytes);
-      const pages = await out.copyPages(src, src.getPageIndices());
-      for (const page of pages) out.addPage(page);
-      if (duplex && pages.length % 2 === 1) {
-        const { width, height } = pages[pages.length - 1].getSize();
-        out.addPage([width, height]);
-      }
-    },
-    get pageCount() {
-      return out.getPageCount();
-    },
-    save: () => out.save(),
-  };
 }
 
 /** The results with submissions in the order of the student names (a print stack sorted like the class list). */

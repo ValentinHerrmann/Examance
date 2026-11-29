@@ -48,11 +48,16 @@
   let layoutVersion = $state(0);
   // Only what the plan prints: the planned sheets while current, made sticker or copies PDFs as extra panes.
   let shown = $state<PrintPreviews | undefined>(undefined);
-  const paneTitle = { exam: "exam.print.job.examBooklet", qr: "exam.print.job.qr", copies: "exam.print.job.copies", copiesA3: "exam.print.job.copiesA3", extra: "exam.print.extra.title" } as const;
+  // Several versions: the preview shows one version's compiled sheets (eye or compile in its row) or the made print files ("create print files").
+  let view = $state<"version" | "files">("version");
+  const paneTitle = { solution: "exam.print.job.solution", qr: "exam.print.job.qr", copies: "exam.print.job.copies", copiesA3: "exam.print.job.copiesA3", extra: "exam.print.extra.title" } as const;
+  let examTitle = $derived(shown?.imposed ? ("exam.print.job.examBooklet" as const) : ("exam.print.job.exam" as const));
   let extraPanes = $derived(
-    (["exam", "qr", "copies", "copiesA3", "extra"] as const).flatMap((job) =>
-      shown?.jobs[job] ? [{ id: job, title: $t(paneTitle[job]), url: shown.jobs[job] ?? null, fileName: shown.fileNames[job] }] : []
-    )
+    several && view === "version"
+      ? []
+      : (["exam", "solution", "qr", "copies", "copiesA3", "extra"] as const).flatMap((job) =>
+          shown?.jobs[job] ? [{ id: job, title: $t(job === "exam" ? examTitle : paneTitle[job]), url: shown.jobs[job] ?? null, fileName: shown.fileNames[job] }] : []
+        )
   );
 
   const key = () => get(sessionStore).sessionKey;
@@ -73,6 +78,7 @@
   let compiling = $state<string | null>(null);
   let versionError = $state("");
   let solutionPrinted = $derived(($examChecksState?.examId === examId ? $examChecksState.checks.printPlan : null)?.solution ?? DEFAULT_PRINT_PLAN.solution);
+  let previewSheets = $derived(several && view === "version" ? { angabe: true, loesung: solutionPrinted } : { angabe: shown?.angabe ?? false, loesung: shown?.loesung ?? false });
 
   async function loadPins() {
     if (!ctx) return;
@@ -127,6 +133,7 @@
     loadError = "";
     statuses = new Map();
     versionError = "";
+    view = "version";
     await awaitSessionReady();
     let loaded: ExamCompileContext | null = null;
     try {
@@ -191,12 +198,14 @@
     await refreshStatuses([versionId]);
   }
 
+  /** A row's compile button: compiles exactly that version, then shows it. */
   async function compileVersion(versionId: string) {
     if (compiling) return;
     compiling = versionId;
     versionError = "";
     try {
       await compileOne(versionId);
+      showVersion(versionId);
     } catch (err) {
       versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -227,6 +236,7 @@
 
   /** Shows another version in the preview (nothing compiles); its pinned layouts follow; the URL keeps it (`?v=<label>`). */
   function showVersion(versionId: string) {
+    view = "version";
     if (!ctx || versionId === activeVersionId) return;
     ctx = bindContext(ctx, versionId);
     layoutVersion++;
@@ -313,7 +323,7 @@
             {entries}
             {statuses}
             solution={solutionPrinted}
-            previewId={activeVersionId}
+            previewId={view === "version" ? activeVersionId : ""}
             {compiling}
             onCompile={compileVersion}
             onCompileAll={() => void compileMissing()}
@@ -339,6 +349,7 @@
           versionPlan={several ? { exam: ctx.exam, loadPdf: (id) => versionSheet(id) } : undefined}
           versions={several ? { statuses, loadSheet: versionSheet, compileMissing: () => compileMissing(true) } : undefined}
           {activeVersionId}
+          onShowFiles={() => (view = "files")}
           bind:shown
         >
           {#snippet pins()}
@@ -362,9 +373,9 @@
             {refreshSources}
             toolbar={false}
             {extraPanes}
-            sheets={{ angabe: shown?.angabe ?? false, loesung: shown?.loesung ?? false }}
+            sheets={previewSheets}
             currentOnly
-            emptyHint={$t(several && statuses.get(activeVersionId)?.angabe !== "current" ? "versions.print.table.previewEmpty" : "exam.print.previewEmpty")}
+            emptyHint={$t(several && view === "version" ? "versions.print.table.previewEmpty" : "exam.print.previewEmpty")}
             bind:compile
             bind:status={preview}
           />

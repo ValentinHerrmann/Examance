@@ -3,10 +3,12 @@
   export interface PrintPreviews {
     angabe: boolean;
     loesung: boolean;
-    /** `extra` is the exam-independent extra sheet (issue #228). */
-    jobs: Partial<Record<"exam" | "qr" | "copies" | "copiesA3" | "extra", string>>;
+    /** `extra` is the exam-independent extra sheet (issue #228); `exam` and `solution` with several versions hold every printed version's sheet. */
+    jobs: Partial<Record<"exam" | "solution" | "qr" | "copies" | "copiesA3" | "extra", string>>;
     /** Download names of those PDFs, as the plan's own buttons save them (issue #337). */
-    fileNames: Partial<Record<"exam" | "qr" | "copies" | "copiesA3" | "extra", string>>;
+    fileNames: Partial<Record<"exam" | "solution" | "qr" | "copies" | "copiesA3" | "extra", string>>;
+    /** The `exam` file is imposed as A3 booklet sheets. */
+    imposed: boolean;
   }
 </script>
 
@@ -42,6 +44,7 @@
   import type { StickerEntry } from "#lib/qr/stickerSheet";
   import { bookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
   import { slug } from "#lib/export/zip";
+  import { pdfCollector } from "#lib/export/pdfCollector";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";
   import { clampBookletOffset, MAX_BOOKLET_OFFSET, printFileKey, stickersPerCopy, type PrintSettings } from "#lib/exam/printLayout";
   import type { ExamLayoutPatch } from "#lib/exam/saveExamLayout";
@@ -93,10 +96,12 @@
     };
     /** The version the shown task sheet and solution are bound to; part of the made files' keys. */
     activeVersionId?: string;
+    /** The plan makes print files ("create print files" or a job's own button): the page shows the files instead of one version. */
+    onShowFiles?: () => void;
     class?: string;
   }
 
-  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", class: className = "" }: Props = $props();
+  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", onShowFiles, class: className = "" }: Props = $props();
 
   let cs = $derived($examChecksState && $examChecksState.examId === examId ? $examChecksState : null);
   let stamps = $derived(cs?.stamps ? printStamps(cs.stamps.content, cs.stamps.students, print) : null);
@@ -140,6 +145,8 @@
   let studentCount = $derived(entries?.length ?? 0);
 
   type Level = "ok" | "warn" | "info";
+  // The made files a key, a pane or a download belongs to.
+  type FileJob = "exam" | "solution" | "qr" | "copies" | "copiesA3";
   let readiness = $derived.by(() => {
     const rows: { level: Level; text: string; href?: string }[] = [];
     rows.push(exerciseCount > 0 ? { level: "ok", text: $t("exam.print.ready.exercises", { count: exerciseCount }) } : { level: "warn", text: $t("exam.print.ready.noExercises"), href: contentHref(examId) });
@@ -166,7 +173,9 @@
   const levelClass = { ok: "text-success-fg", warn: "text-warning-fg", info: "text-muted" };
 
   /** The key a made file must carry to be current (layout, arranging, sticker count; the imposed sheet also the compiled sheet it came from). */
-  function fileKey(job: "exam" | "qr" | "copies" | "copiesA3"): string {
+  function fileKey(job: FileJob): string {
+    // Several versions: the combined sheets follow the content (every version's), the printed versions and the arranging.
+    if (job === "solution" || (multi && job === "exam")) return `${job === "exam" ? printFileKey("exam", booklet, 0, "empty", print.bookletOffsetMm) : job}:${stamps?.exam ?? ""}:${sheetVersions.map((v) => v.id).join(",")}`;
     const key = printFileKey(job, booklet, stickers, "empty", print.bookletOffsetMm);
     if (job === "exam") return `${key}:${preview?.version ?? 0}:${activeVersionId}`;
     return severalVersions && (job === "copies" || job === "copiesA3") ? `${key}:${copiesOrder}` : key;
@@ -231,6 +240,7 @@
     if (preparing) return;
     preparing = true;
     error = "";
+    onShowFiles?.();
     try {
       if (multi && versions) {
         await versions.compileMissing();
@@ -246,7 +256,9 @@
         await tick();
       }
       for (const job of jobs) {
-        if (job === "exam" && imposed && jobPdf.exam?.key !== fileKey("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
+        if (multi && (job === "exam" || job === "solution")) {
+          if (jobPdf[job]?.key !== fileKey(job)) await combineVersions(job); // NOSONAR: one PDF at a time
+        } else if (job === "exam" && imposed && jobPdf.exam?.key !== fileKey("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
         if ((job === "qr" || job === "copies" || job === "copiesA3") && !(made(job) && jobPdf[job])) await creators[job]?.(); // NOSONAR: one PDF at a time
       }
       if (!extraMade) await makeExtraSheet();
@@ -257,7 +269,7 @@
     }
   }
 
-  function keep(job: "exam" | "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile, key = fileKey(job)) {
+  function keep(job: FileJob, pdf: Uint8Array, fileName: string, download?: SavedFile, key = fileKey(job)) {
     const old = jobPdf[job];
     if (old) URL.revokeObjectURL(old.url);
     const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
@@ -266,6 +278,7 @@
 
   function gotPdf(job: "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile) {
     keep(job, pdf, fileName, download);
+    onShowFiles?.();
     recordMade(job);
     if (job !== "qr") pinCopies("download");
   }
@@ -284,6 +297,21 @@
     const lib = await import("pdf-lib");
     const pages = (await lib.PDFDocument.load(pdf)).getPageCount();
     keep("exam", await imposeBooklet(pdf, pages, print.bookletOffsetMm), examFileName(exam, [FILE_KIND.booklet], "pdf"), undefined, key);
+  }
+
+  /** Several versions: every printed version's current sheet once, in version order (imposed for a booklet Examance arranges), so the files view shows all of them. */
+  async function combineVersions(job: "exam" | "solution") {
+    if (!versions) return;
+    const key = fileKey(job);
+    const examKind = imposed ? FILE_KIND.booklet : FILE_KIND.exam;
+    const fileName = examFileName(sharedExam, [job === "solution" ? FILE_KIND.solution : examKind], "pdf");
+    const lib = await import("pdf-lib");
+    const out = await pdfCollector(fileName, true);
+    for (const v of sheetVersions) {
+      const pdf = await versions.loadSheet(v.id, job === "exam" ? "angabe" : "loesung"); // NOSONAR: one version at a time, in order
+      await out.add(job === "exam" && imposed ? await imposeBooklet(pdf, (await lib.PDFDocument.load(pdf)).getPageCount(), print.bookletOffsetMm) : pdf); // NOSONAR: as above
+    }
+    keep(job, await out.save(), fileName, undefined, key);
   }
 
   async function countPages() {
@@ -391,12 +419,16 @@
   });
   // The preview shows only what the plan prints, and only while it fits the current content.
   $effect.pre(() => {
-    // The imposed sheet is the previewed version's, shown while current even when other versions are not compiled yet.
-    const ready = (job: "exam" | "qr" | "copies" | "copiesA3") => (job === "exam" ? pdfCurrent && jobPdf.exam?.key === fileKey("exam") : made(job));
-    const madeJobs = (["exam", "qr", "copies", "copiesA3"] as const).filter((job) => jobPdf[job]?.url && jobs.includes(job) && ready(job));
+    // Several versions: the combined sheets while every printed version is current; one version: the imposed sheet of the current task sheet.
+    const ready = (job: FileJob) => {
+      if (multi && (job === "exam" || job === "solution")) return made(job) && jobPdf[job]?.key === fileKey(job);
+      return job === "exam" ? pdfCurrent && jobPdf.exam?.key === fileKey("exam") : made(job);
+    };
+    const madeJobs = (["exam", "solution", "qr", "copies", "copiesA3"] as const).filter((job) => jobPdf[job]?.url && jobs.includes(job) && ready(job));
     const next: PrintPreviews = {
-      angabe: jobs.includes("exam") && !imposed,
-      loesung: jobs.includes("solution"),
+      angabe: !multi && jobs.includes("exam") && !imposed,
+      loesung: !multi && jobs.includes("solution"),
+      imposed,
       jobs: {
         ...Object.fromEntries(madeJobs.map((job) => [job, jobPdf[job]?.url])),
         ...(extraMade && extraSheet ? { extra: extraSheet.url } : {}),
@@ -408,10 +440,10 @@
     };
     untrack(() => (shown = next));
   });
-  // Examance arranges the booklet: the previewed sheet is imposed as soon as it is current (local, no compile), so the preview shows it at once.
+  // One version and Examance arranges the booklet: the sheet is imposed as soon as it is current (local, no compile), so the preview shows it at once.
   let imposingFor = "";
   $effect.pre(() => {
-    const want = imposed && pdfCurrent && jobs.includes("exam") ? fileKey("exam") : "";
+    const want = !multi && imposed && pdfCurrent && jobs.includes("exam") ? fileKey("exam") : "";
     const have = jobPdf.exam?.key;
     untrack(() => {
       if (!want || want === have || imposingFor === want) return;

@@ -88,7 +88,7 @@ export const versions: Translations['versions'] = {
         },
         table: {
             title: 'Versions',
-            intro: 'Each version is compiled on its own, and only when you press its compile icon (arrows) or "Compile all". The eye puts a version in the preview without compiling it.',
+            intro: 'Each version is compiled on its own, and only when you press its compile icon (arrows) or "Compile all". The compile icon then shows that version in the preview; the eye shows a version without compiling it. "Compile all and create print files" shows the print files of all versions.',
             summary: '{ready} of {count} compiled',
             compileAll: 'Compile all',
             compileOne: 'Compile {name}',

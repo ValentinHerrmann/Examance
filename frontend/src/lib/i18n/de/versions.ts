@@ -87,7 +87,7 @@ export const versions = {
         },
         table: {
             title: 'Versionen',
-            intro: 'Jede Version wird einzeln kompiliert, und nur wenn Sie auf ihr Kompilieren-Symbol (Pfeile) oder „Alle kompilieren“ drücken. Das Auge zeigt eine Version in der Vorschau, ohne sie zu kompilieren.',
+            intro: 'Jede Version wird einzeln kompiliert, und nur wenn Sie auf ihr Kompilieren-Symbol (Pfeile) oder „Alle kompilieren“ drücken. Das Kompilieren-Symbol zeigt die Version danach in der Vorschau; das Auge zeigt eine Version, ohne sie zu kompilieren. „Alle kompilieren und Druckdateien erstellen“ zeigt die Druckdateien aller Versionen.',
             summary: '{ready} von {count} kompiliert',
             compileAll: 'Alle kompilieren',
             compileOne: '{name} kompilieren',
