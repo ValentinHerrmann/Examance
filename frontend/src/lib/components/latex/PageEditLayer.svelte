@@ -41,6 +41,8 @@
   let composing = false;
   let tapped = false;
   let dragFrom: PageClick | null = null;
+  /** Counts presses, so a slow anchor lookup of an earlier press never becomes a later drag's anchor. */
+  let pressSeq = 0;
   let dragging = false;
   let downAt: { x: number; y: number } | null = null;
   /** The last pointer position of a mouse drag, to finish it when the pointer is lost instead of released. */
@@ -76,6 +78,7 @@
     taps.down(e);
     dragging = false;
     dragFrom = null;
+    const press = ++pressSeq;
     clearTimeout(longPress);
     if (edit.onText && e.pointerType === "mouse" && (e.button === 1 || (e.button === 0 && spaceHeld))) {
       // The middle button's own autoscroll and the page's selection would fight the pan.
@@ -101,7 +104,9 @@
     if (downAt && edit.onDrag) {
       // Captured, so a release outside the pages still ends the drag here.
       if (edit.onText) host.setPointerCapture?.(e.pointerId);
-      void pointAt(e.clientX, e.clientY).then((p) => (dragFrom = p));
+      void pointAt(e.clientX, e.clientY).then((p) => {
+        if (press === pressSeq) dragFrom = p;
+      });
     }
   }
 

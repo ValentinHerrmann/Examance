@@ -79,4 +79,19 @@ describe('EditorPreview page drags (issue #356)', () => {
     expect(setSelection).toHaveBeenCalledTimes(1);
     expect(setSelection).toHaveBeenLastCalledWith({ line: 1, column: 0 }, { line: 1, column: 4 }, { flash: false });
   });
+
+  it('resolves a new anchor for a new drag', async () => {
+    const { edit, pending, click, setSelection, flush } = setup();
+    edit.onDrag!(at(0), at(4), true);
+    pending.get(0)!(source(0));
+    pending.get(4)!(source(4));
+    await flush();
+    const second = at(20);
+    edit.onDrag!(second, at(24), true);
+    pending.get(20)!(source(20));
+    pending.get(24)!(source(24));
+    await flush();
+    expect(click.mock.calls.filter(([, p]) => p === second)).toHaveLength(1);
+    expect(setSelection).toHaveBeenLastCalledWith({ line: 1, column: 20 }, { line: 1, column: 24 }, { flash: true });
+  });
 });
