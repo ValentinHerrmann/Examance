@@ -5,7 +5,7 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { examCourse } from "#lib/utils/examLabel";
-  import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
+  import { exercisesOfVersion, hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import { Badge, LinkButton } from "#lib/components/ui";
   import LogoPreview from "#lib/components/logo/LogoPreview.svelte";
   import type { ExamLogoPreview, LogoSource } from "#lib/latex/logo";
@@ -31,6 +31,12 @@
   }
 
   let { exam, part = "body", stats = undefined, exercises: used, logo, onOpenExercise, actions }: Props = $props();
+
+  // One list per version: the links hold an exercise once per version that uses it (issues #339, #348).
+  let versionLists = $derived(
+    used?.status === "ready" ? versionsOf(exam).map((version) => ({ version, exercises: exercisesOfVersion(used.value, exam, version.id) })) : []
+  );
+  let severalVersions = $derived(hasSeveralVersions(exam));
 
   const SOURCE_LABEL = {
     default: "logo.source.default",
@@ -99,23 +105,30 @@
   {:else if used.value.length === 0}
     <p class="m-0 text-sm text-muted">{$t("dashboard.examList.noExercises")}</p>
   {:else}
-    <ol class="m-0 flex list-none flex-col gap-1 p-0">
-      {#each used.value as ex, i (ex.id)}
-        {@const name = ex.title || ex.name || $t("dashboard.examList.untitledExercise")}
-        <li class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-content">
-          <span class="w-6 shrink-0 text-right text-muted">{i + 1}.</span>
-          {#if onOpenExercise}
-            <LinkButton onClick={() => onOpenExercise(ex)}>{name}</LinkButton>
-          {:else}
-            <span class="min-w-0 break-words">{name}</span>
-          {/if}
-          <Badge>v{ex.version ?? 1}</Badge>
-          {#if ex.variantKey && ex.variantKey !== "_General"}
-            <Badge severity="info">{ex.variantKey}</Badge>
-          {/if}
-        </li>
-      {/each}
-    </ol>
+    {#each versionLists as list (list.version.id)}
+      {#if severalVersions}
+        <h5 class="m-0 mt-2 mb-1 text-xs font-semibold text-muted">
+          {$t(list.version.kind === "retake" ? "versions.retake" : "versions.group", { label: list.version.label })}
+        </h5>
+      {/if}
+      <ol class="m-0 flex list-none flex-col gap-1 p-0">
+        {#each list.exercises as ex, i (ex.id)}
+          {@const name = ex.title || ex.name || $t("dashboard.examList.untitledExercise")}
+          <li class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-content">
+            <span class="w-6 shrink-0 text-right text-muted">{i + 1}.</span>
+            {#if onOpenExercise}
+              <LinkButton onClick={() => onOpenExercise(ex)}>{name}</LinkButton>
+            {:else}
+              <span class="min-w-0 break-words">{name}</span>
+            {/if}
+            <Badge>v{ex.version ?? 1}</Badge>
+            {#if ex.variantKey && ex.variantKey !== "_General"}
+              <Badge severity="info">{ex.variantKey}</Badge>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+    {/each}
   {/if}
 </div>
 
