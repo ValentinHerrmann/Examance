@@ -1,7 +1,7 @@
 /** Proposals from a linked copy back to the shared original (issue #65): submit, list, review, decide. Online-only (never the offline queue); every call is `silentError`, the library page reports inline. */
 
 import type { ExerciseRecord } from '#lib/db/schema';
-import { mapApiToExerciseRecord } from '#lib/repositories/exerciseRepository';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { api } from './client';
 
 export type ContributionStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';

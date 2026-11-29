@@ -6,7 +6,8 @@ import { enqueueOrThrow } from "#lib/services/offlineQueue";
 import type { OmrPinSource, OmrTemplateCandidate } from "./omrTemplateChoice";
 import { boundVersion, findVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
 import type { ExamVersion } from "#lib/db/schema";
-import { bindContext, computeOmrTemplateHash, loadExamCompileContext, prepareOmrTemplate, type ExamCompileContext, type ExamItemRef } from "./omrTemplatePrep";
+import { computeOmrTemplateHash, loadExamCompileContext, prepareOmrTemplate } from "./omrTemplatePrep";
+import { bindContext, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
 
 interface PinRow {
   layout_hash: string;

@@ -38,7 +38,8 @@
   import { createPreviewFlow } from '#lib/stores/previewFlow';
   import { compileExamPreview, getCurrentExamPreview } from '#lib/exam/examPreview';
   import { examReportFiles } from '#lib/layout-report/collect';
-  import { buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+  import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+  import { buildExamItems } from '#lib/exam/examContext';
 
   let exams: ExamRecord[] = $state.raw([]);
   let duplicatingExamId: string | null = $state(null);

@@ -1,6 +1,6 @@
 import type { ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
-import type { ExamItemRef } from '#lib/grading/omrTemplatePrep';
+import type { ExamItemRef } from '#lib/exam/examContext';
 
 /** The exam's item order with vanished refs dropped and new exercises/groups appended; the rendered and the stored order both come from here. */
 export function computeExamItems(current: ExamItemRef[], exs: ExerciseRecord[], groups: McGroup[]): ExamItemRef[] {

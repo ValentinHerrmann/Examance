@@ -11,7 +11,7 @@ vi.mock('../src/lib/db/dbEncryption', () => ({
   encryptExercise: async (ex: ExerciseRecord) => ({ ...ex, sealed: true }),
   loadExercisesEncrypted: () => loadExercisesEncrypted(),
 }));
-vi.mock('../src/lib/repositories/exerciseRepository', () => ({ mapApiToExerciseRecord: (row: { id: string; code_withheld?: boolean }) => ({ id: row.id, codeWithheld: !!row.code_withheld }) }));
+vi.mock('../src/lib/exercise-library/exerciseMapping', () => ({ mapApiToExerciseRecord: (row: { id: string; code_withheld?: boolean }) => ({ id: row.id, codeWithheld: !!row.code_withheld }) }));
 vi.mock('../src/lib/utils/serverBacked', () => ({ isServerBacked: () => serverBacked }));
 
 const { loadLibraryExercises } = await import('../src/lib/exercise-library/loadLibrary');

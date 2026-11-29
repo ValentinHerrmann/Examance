@@ -2,7 +2,7 @@ import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
 import type { McGroup } from "#lib/db/dbEncryption";
 import { compileWithCache, getCachedFor, hasCompiledSlot, type CachedCompileEntry } from "#lib/latex/compileCache";
 import type { CompileResult } from "#lib/latex/compiler";
-import type { ExamItemRef } from "#lib/grading/omrTemplatePrep";
+import type { ExamItemRef } from "#lib/exam/examContext";
 import { exerciseResourceRepository } from "#lib/repositories/exerciseResourceRepository";
 import { resolveCompileLogo, type CompileLogo } from "#lib/latex/logo";
 import type { LatexResourceFile } from "#lib/latex/resources";

@@ -5,7 +5,7 @@ import { api } from '#lib/api/client';
 import { saveExamEncrypted } from '#lib/db/dbEncryption';
 import type { ExamRecord } from '#lib/db/schema';
 import { isAuthenticated, sessionStore } from '#lib/stores/session';
-import { extraNotesToApi } from '#lib/repositories/examRepository';
+import { extraNotesToApi } from '#lib/exam/examMapping';
 
 const API_FIELDS = {
   infoText: 'info_text',

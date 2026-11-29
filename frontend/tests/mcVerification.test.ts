@@ -3,7 +3,7 @@ import { computeMcVerificationStats } from "../src/lib/grading/mcVerification";
 import { submissionRepository } from "../src/lib/repositories/submissionRepository";
 import { studentRepository } from "../src/lib/repositories/studentRepository";
 import { scoreRepository } from "../src/lib/repositories/scoreRepository";
-import * as mcExerciseHash from "../src/lib/grading/mcExerciseHash";
+import * as mcExamLoad from "../src/lib/grading/mcExamLoad";
 
 vi.mock("../src/lib/repositories/submissionRepository", () => ({
   submissionRepository: {
@@ -23,7 +23,7 @@ vi.mock("../src/lib/repositories/scoreRepository", () => ({
   },
 }));
 
-vi.mock("../src/lib/grading/mcExerciseHash", () => ({
+vi.mock("../src/lib/grading/mcExamLoad", () => ({
   loadExamMcExercises: vi.fn(),
 }));
 
@@ -46,7 +46,7 @@ describe("computeMcVerificationStats", () => {
 
     const mockStudents = [] as any[];
 
-    vi.mocked(mcExerciseHash.loadExamMcExercises).mockResolvedValue(mockExercises);
+    vi.mocked(mcExamLoad.loadExamMcExercises).mockResolvedValue(mockExercises);
     vi.mocked(submissionRepository.getByExamId).mockResolvedValue(mockSubmissions);
     vi.mocked(studentRepository.getByExamId).mockResolvedValue(mockStudents);
 
@@ -88,7 +88,7 @@ describe("computeMcVerificationStats", () => {
     const mockExercises = [{ id: "ex-1", questionType: "sc", title: "Q1", maxPoints: 1, penalty: 0 }] as any[];
     const mockSubmissions = [{ id: "sub-1", examId: "exam-100", pseudonymHash: "hash-1" }] as any[];
 
-    vi.mocked(mcExerciseHash.loadExamMcExercises).mockResolvedValue(mockExercises);
+    vi.mocked(mcExamLoad.loadExamMcExercises).mockResolvedValue(mockExercises);
     vi.mocked(submissionRepository.getByExamId).mockResolvedValue(mockSubmissions);
     vi.mocked(studentRepository.getByExamId).mockResolvedValue([] as any[]);
 
@@ -115,7 +115,7 @@ describe("computeMcVerificationStats", () => {
       { id: "sub-2", examId: "exam-100", pseudonymHash: "hash-2" },
     ] as any[];
 
-    vi.mocked(mcExerciseHash.loadExamMcExercises).mockResolvedValue(mockExercises);
+    vi.mocked(mcExamLoad.loadExamMcExercises).mockResolvedValue(mockExercises);
     vi.mocked(submissionRepository.getByExamId).mockResolvedValue(mockSubmissions);
     vi.mocked(studentRepository.getByExamId).mockResolvedValue([] as any[]);
 

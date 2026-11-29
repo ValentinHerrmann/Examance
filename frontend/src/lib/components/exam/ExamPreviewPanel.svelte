@@ -19,7 +19,8 @@
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
   import { fmt } from "#lib/utils/format";
-  import { prepareOmrTemplate, omrTemplateStatus, type ExamItemRef } from "#lib/grading/omrTemplatePrep";
+  import { prepareOmrTemplate, omrTemplateStatus } from "#lib/grading/omrTemplatePrep";
+  import type { ExamItemRef } from "#lib/exam/examContext";
   import { omrPinState, type OmrPinState } from "#lib/grading/omrTemplatePins";
   import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
   import { compileFailure, type CompileFailure } from "#lib/latex/compileError";

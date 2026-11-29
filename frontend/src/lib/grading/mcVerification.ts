@@ -1,5 +1,5 @@
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
+import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
 import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { studentRepository } from "#lib/repositories/studentRepository";

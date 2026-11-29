@@ -11,7 +11,8 @@ import { shareReviewOptions, type ReviewPrintOptions } from '#lib/export/reviewP
 import { loadReviewPrint } from '#lib/export/reviewPrintPrefs';
 import { examFileName, FILE_KIND } from '#lib/export/fileName';
 import { logExportAction } from '#lib/gdpr/exportAudit';
-import { bindContext, buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { bindContext, buildExamItems } from '#lib/exam/examContext';
 import { versionIdOf } from '#lib/exam/versions';
 import { assertNoUnconfirmedAgentScores, countUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
 import { compileExamPreview } from '#lib/exam/examPreview';

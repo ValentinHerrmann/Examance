@@ -2,7 +2,7 @@
 
 import { DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord, type ExerciseRecord, type ExtraNotes } from "#lib/db/schema";
 import type { McGroup } from "#lib/db/dbEncryption";
-import type { ExamItemRef } from "#lib/grading/omrTemplatePrep";
+import type { ExamItemRef } from "#lib/exam/examContext";
 import { escapeLatex, formatExerciseLatex, formatMcGroupLatex } from "#lib/latex/scoreParser";
 import { printedMcOptions } from "#lib/latex/mcOptions";
 import { examCourse, printedDatum } from "#lib/utils/examLabel";

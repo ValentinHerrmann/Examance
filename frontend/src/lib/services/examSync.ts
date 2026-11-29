@@ -3,8 +3,8 @@ import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { decryptExam, encryptExam, encryptExercise } from '#lib/db/dbEncryption';
-import { mapApiToExamRecord } from '#lib/repositories/examRepository';
-import { mapApiToExerciseRecord } from '#lib/repositories/exerciseRepository';
+import { mapApiToExamRecord } from '#lib/exam/examMapping';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { offlineQueue } from '#lib/services/offlineQueue';
 import { isServerBacked } from '#lib/utils/serverBacked';
 

@@ -37,7 +37,7 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { encodeBinary } from './binary';
 import { api } from '#lib/api/client';
-import { mapApiToExerciseRecord } from '#lib/repositories/exerciseRepository';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { addMissing, bump, newReport, type ArchiveReport } from './report';
 import { exportExamLogo, type ArchivedExamLogo } from '#lib/latex/logo';
 

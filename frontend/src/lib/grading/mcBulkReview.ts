@@ -1,7 +1,7 @@
 /** Bulk changes to MC review marks (issue #212): confirm every sure detection at once, and put detections back to unreviewed (all, or one bulk run). */
 import type { ExerciseScoreRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
-import { loadExamMcExercises } from './mcExerciseHash';
+import { loadExamMcExercises } from './mcExamLoad';
 import { confirmDetection, restoreOriginalDetection, type McQuestionType } from './mcScore';
 import { isScoreReviewed } from './mcVerification';
 import { isAgentSuggestion } from './agentSuggestions';

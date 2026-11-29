@@ -28,84 +28,16 @@ import { parseOmrUri, scoreBoxKey } from "./omrUri";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";
 import { resolveCompileLogo } from "#lib/latex/logo";
-import { mapApiToExerciseRecord } from "#lib/repositories/exerciseRepository";
+import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
+import { mapApiToExamRecord } from "#lib/exam/examMapping";
+import { bindContext, buildExamItems, mapRemoteMcGroups, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
 import { api } from "#lib/api/client";
-import { examRepository, mapApiToExamRecord } from "#lib/repositories/examRepository";
+import { examRepository } from "#lib/repositories/examRepository";
 import { isAuthenticated } from "#lib/stores/session";
 import { effectiveLatexCompilation } from "#lib/stores/capabilities";
 import { translate } from "#lib/i18n";
 import { sha256Hex } from "#lib/crypto/hex";
-import { bindVersion, boundVersion, examCacheId, exercisesOfVersion, mcGroupsOfVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
-
-export interface ExamItemRef {
-  type: "exercise" | "mc_group";
-  id: string;
-}
-
-/** Rebuilds the item order from persisted order indices; members share their group's index and are not emitted alone. */
-export function buildExamItems(exs: ExerciseRecord[], groups: McGroup[]): ExamItemRef[] {
-  const memberIds = new Set(groups.flatMap((g) => g.memberIds));
-  const entries: { order: number; item: ExamItemRef }[] = [];
-
-  exs.forEach((ex, idx) => {
-    if (memberIds.has(ex.id)) return;
-    entries.push({ order: ex.orderIndex ?? idx + 1, item: { type: "exercise", id: ex.id } });
-  });
-
-  groups.forEach((g, idx) => {
-    const memberOrders = g.memberIds
-      .map((id) => exs.find((e) => e.id === id)?.orderIndex)
-      .filter((o): o is number => typeof o === "number");
-    const order =
-      g.orderIndex ??
-      (memberOrders.length > 0 ? Math.min(...memberOrders) : exs.length + idx + 1);
-    entries.push({ order, item: { type: "mc_group", id: g.id } });
-  });
-
-  return entries
-    .map((entry, idx) => ({ ...entry, idx }))
-    .sort((a, b) => a.order - b.order || a.idx - b.idx)
-    .map((entry) => entry.item);
-}
-
-export function mapRemoteMcGroups(rawGroups: any[]): McGroup[] {
-  return rawGroups.map((g: any, idx: number) => ({
-    id: g.id,
-    title: g.title,
-    scoringText: g.scoring_text ?? g.scoringText,
-    memberIds: (g.member_ids || g.members || []).map((m: any) =>
-      typeof m === "string" ? m : m.id,
-    ),
-    orderIndex: g.order_index ?? g.orderIndex ?? idx + 1,
-    versionId: g.version_id ?? g.versionId,
-  }));
-}
-
-export interface ExamCompileContext {
-  /** Bound to one version (`bindVersion`): its page breaks, date and printed label. */
-  exam: ExamRecord;
-  /** The bound version's exercises and MC groups. */
-  exercises: ExerciseRecord[];
-  libraryExercises: ExerciseRecord[];
-  mcGroups: McGroup[];
-  /** Every version's exercises and MC groups, for `bindContext` to another version. */
-  allExercises?: ExerciseRecord[];
-  allMcGroups?: McGroup[];
-}
-
-/** The same context bound to another version of the exam (issues #339, #348). */
-export function bindContext(ctx: ExamCompileContext, versionId?: string | null): ExamCompileContext {
-  const allExercises = ctx.allExercises ?? ctx.exercises;
-  const allMcGroups = ctx.allMcGroups ?? ctx.mcGroups;
-  return {
-    ...ctx,
-    exam: bindVersion(ctx.exam, versionId),
-    exercises: exercisesOfVersion(allExercises, ctx.exam, versionId),
-    mcGroups: mcGroupsOfVersion(allMcGroups, ctx.exam, versionId),
-    allExercises,
-    allMcGroups,
-  };
-}
+import { boundVersion, examCacheId, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
 
 /** The exam with its exercises, MC groups and the library, bound to *versionId* (default: the first version). */
 export async function loadExamCompileContext(examId: string, key: CryptoKey | null, versionId?: string | null): Promise<ExamCompileContext | null> {

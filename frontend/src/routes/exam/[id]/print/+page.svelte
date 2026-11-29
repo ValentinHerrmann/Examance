@@ -5,7 +5,8 @@
   import { untrack } from "svelte";
   import { browser } from "$app/env";
   import { get } from "svelte/store";
-  import { bindContext, buildExamItems, loadExamCompileContext, type ExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import { bindContext, buildExamItems, type ExamCompileContext } from "#lib/exam/examContext";
   import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
   import { compileExamPreview, examSheetStatus, getCurrentExamVariant } from "#lib/exam/examPreview";
   import { examHasWithheldCode } from "#lib/exam/examDocument";
