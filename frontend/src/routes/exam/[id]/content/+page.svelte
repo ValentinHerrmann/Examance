@@ -6,11 +6,16 @@
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { db } from "#lib/db/db";
-  import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
-  import { saveExamEncrypted, type McGroup } from "#lib/db/dbEncryption";
+  import type { ExamRecord, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
+  import type { McGroup } from "#lib/db/dbEncryption";
   import { loadExamCompileContext, type ExamItemRef } from "#lib/grading/omrTemplatePrep";
-  import { prunePageBreaks, togglePageBreak } from "#lib/exam/pageBreaks";
+  import { togglePageBreak } from "#lib/exam/pageBreaks";
   import { computeExamItems } from "#lib/exam/examItems";
+  import { bindVersion, defaultVersion, findVersion, newVersion, nextGroupLabel, nextRetakeLabel, versionIdOf, versionsOf, type VersionContent } from "#lib/exam/versions";
+  import { buildExamLinkPayload, deriveVersion, splitByVersion } from "#lib/exam/versionContent";
+  import { submissionRepository } from "#lib/repositories/submissionRepository";
+  import VersionTabs from "#lib/components/exam/VersionTabs.svelte";
+  import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
   import { loadExamData, loadLibraryExercises, type ExamLoadTarget } from "#lib/exam/loadExam";
   import { api } from "#lib/api/client";
   import { sessionStore, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
@@ -22,9 +27,10 @@
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import { t, translate } from "#lib/i18n";
-  import { Alert, ConfirmDialog, PageShell, Tabs } from "#lib/components/ui";
+  import { Alert, Button, ConfirmDialog, Field, PageShell, Tabs, TextInput } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import { faEye, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
+  import { actionIcons } from "#lib/components/ui";
 
   let examId = $derived(page.params.id || "");
 
@@ -39,6 +45,13 @@
   let loaded = $state(false);
   // Bumped by every edit that changes the printed exam; the preview panel marks itself outdated.
   let layoutVersion = $state(0);
+  // Every version's content (issues #339, #348); `exercises`/`mcGroups`/`examItems` hold the active one's while it is edited.
+  let versionContents: Map<string, VersionContent> = $state.raw(new Map());
+  let activeVersionId = $state("");
+  let versionNotice = $state("");
+  let versionError = $state("");
+  let removingVersion = $state(false);
+  let boundExam = $derived(exam ? bindVersion(exam, activeVersionId) : null);
 
   // Wide screens show the preview next to the editor; narrow ones get it as a third tab.
   const isXl = minWidth("xl", true);
@@ -72,6 +85,7 @@
     const key = get(sessionStore).sessionKey;
     try {
       if (!(await loadExamData(id, { key, authenticated: $isAuthenticated, isStale }, loadTarget))) return;
+      if (exam) adoptVersions(exam, exercises, mcGroups, page.url.searchParams.get("v"));
       const library = await loadLibraryExercises(key);
       if (library) libraryExercises = library;
       if (!isStale()) loaded = true;
@@ -86,9 +100,92 @@
     const ctx = await loadExamCompileContext(exam.id, get(sessionStore).sessionKey);
     if (!ctx) return;
     exam = ctx.exam;
-    exercises = ctx.exercises;
-    mcGroups = ctx.mcGroups;
+    adoptVersions(ctx.exam, ctx.allExercises ?? ctx.exercises, ctx.allMcGroups ?? ctx.mcGroups, activeVersionId);
     libraryExercises = ctx.libraryExercises;
+  }
+
+  /** Splits freshly loaded links by version and shows *preferred* (an id or label), else the active or the first version. */
+  function adoptVersions(record: ExamRecord, allExercises: ExerciseRecord[], allGroups: McGroup[], preferred: string | null) {
+    versionContents = splitByVersion(record, allExercises, allGroups);
+    const wanted = preferred || activeVersionId;
+    showVersion(findVersion(record, wanted).id);
+  }
+
+  function showVersion(versionId: string) {
+    const content = versionContents.get(versionId) ?? { exercises: [], mcGroups: [], items: [] };
+    activeVersionId = versionId;
+    exercises = content.exercises;
+    mcGroups = content.mcGroups;
+    examItems = content.items;
+  }
+
+  /** Keeps the active version's edits in `versionContents` before another version is shown or saved. */
+  function stashActive() {
+    if (!activeVersionId) return;
+    versionContents = new Map(versionContents).set(activeVersionId, { exercises, mcGroups, items: getEffectiveExamItems() });
+  }
+
+  function switchVersion(versionId: string) {
+    if (!exam || versionId === activeVersionId) return;
+    stashActive();
+    showVersion(versionId);
+    versionNotice = "";
+    versionError = "";
+    const url = new URL(page.url.href);
+    const version = findVersion(exam, versionId);
+    if (version.id === defaultVersion(exam).id) url.searchParams.delete("v");
+    else url.searchParams.set("v", version.label);
+    // Native history like `takeUrlParam`: only the address bar changes, the page is not reloaded.
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    afterLayoutChange();
+  }
+
+  /** A new group or retake, filled from the active version with other variants of equal points (issues #339, #348). */
+  async function addVersion(kind: ExamVersionKind) {
+    if (!exam) return;
+    const version = newVersion(exam, kind);
+    if (!version) return;
+    stashActive();
+    const source = versionContents.get(activeVersionId) ?? { exercises, mcGroups, items: examItems };
+    const used = [...versionContents.values()].flatMap((c) => c.exercises.map((ex) => ex.id));
+    const content = deriveVersion(source, version.id, libraryExercises, used);
+    // Several versions are told apart only by their page codes; the server forces them on too.
+    exam = { ...exam, versions: [...versionsOf(exam), version], pageCodes: true };
+    versionContents = new Map(versionContents).set(version.id, content);
+    switchVersion(version.id);
+    versionNotice = translate("versions.added", { label: version.label });
+    await saveExerciseLinks();
+  }
+
+  /** Deletes the active version; only one without results (the server checks its own, hybrid results are counted here). */
+  async function removeActiveVersion() {
+    if (!exam) return;
+    const version = findVersion(exam, activeVersionId);
+    try {
+      const subs = await submissionRepository.getByExamId(exam.id, get(sessionStore).sessionKey);
+      if (subs.some((sub) => versionIdOf(sub, exam!) === version.id)) {
+        versionError = translate("versions.removeHasResults", { label: version.label });
+        return;
+      }
+    } catch (err) {
+      versionError = err instanceof Error ? err.message : String(err);
+      return;
+    }
+    const rest = versionsOf(exam).filter((v) => v.id !== version.id);
+    const contents = new Map(versionContents);
+    contents.delete(version.id);
+    exam = { ...exam, versions: rest };
+    versionContents = contents;
+    // The deleted version's edits must not be stashed back.
+    activeVersionId = "";
+    switchVersion(rest[0].id);
+    await saveExerciseLinks();
+  }
+
+  async function setRetakeDate(value: string) {
+    if (!exam) return;
+    exam = { ...exam, versions: versionsOf(exam).map((v) => (v.id === activeVersionId ? { ...v, datum: value.trim() || null } : v)) };
+    await saveExerciseLinks();
   }
 
   function afterLayoutChange() {
@@ -128,16 +225,11 @@
     await saveExerciseLinks();
   }
 
-  /** A break belongs to the item id, so it follows the item through reordering. */
+  /** A break belongs to the item id, so it follows the item through reordering; each version keeps its own. */
   async function toggleExamPageBreak(itemId: string) {
     if (!exam) return;
-    const next = togglePageBreak(exam.pageBreaks, itemId);
-    exam = { ...exam, pageBreaks: prunePageBreaks(next, getEffectiveExamItems().map((i) => i.id)) };
-    const record = exam;
-    await linksSave
-      .track(saveExamEncrypted(record, get(sessionStore).sessionKey))
-      .then(afterLayoutChange)
-      .catch((err) => console.error("Failed to save page breaks:", err));
+    exam = { ...exam, versions: versionsOf(exam).map((v) => (v.id === activeVersionId ? { ...v, pageBreaks: togglePageBreak(v.pageBreaks, itemId) } : v)) };
+    await saveExerciseLinks();
   }
 
   async function removeExerciseLink(id: string) {
@@ -150,52 +242,6 @@
     return computeExamItems(examItems, exercises, mcGroups);
   }
 
-  interface ExamLinkPayload {
-    mcGroupsPayload: any[];
-    exerciseLinksPayload: any[];
-    mcGroupRecords: any[];
-    examExerciseRecords: any[];
-    items: ExamItemRef[];
-  }
-
-  /** Single builder for both the Dexie records and the server payload. MC group members are emitted only under their group: listing them standalone too duplicated the (exam, exercise) primary key. */
-  function buildExamLinkPayload(): ExamLinkPayload {
-    const currentExamId = exam?.id ?? "";
-    const items = getEffectiveExamItems();
-    const mcGroupsPayload: any[] = [];
-    const exerciseLinksPayload: any[] = [];
-    const mcGroupRecords: any[] = [];
-    const examExerciseRecords: any[] = [];
-    const linkedExerciseIds = new Set<string>();
-    let order = 1;
-
-    for (const item of items) {
-      if (item.type === "exercise") {
-        if (linkedExerciseIds.has(item.id)) continue;
-        linkedExerciseIds.add(item.id);
-        exerciseLinksPayload.push({ exercise_id: item.id, order_index: order });
-        examExerciseRecords.push({ examId: currentExamId, exerciseId: item.id, orderIndex: order });
-        order++;
-      } else if (item.type === "mc_group") {
-        const group = mcGroups.find((g) => g.id === item.id);
-        if (!group) continue;
-        mcGroupsPayload.push({ id: group.id, title: group.title, scoring_text: group.scoringText, order_index: order });
-        mcGroupRecords.push({ id: group.id, examId: currentExamId, title: group.title, scoringText: group.scoringText, orderIndex: order });
-        let subIndex = 1;
-        for (const exId of group.memberIds) {
-          if (linkedExerciseIds.has(exId)) continue;
-          linkedExerciseIds.add(exId);
-          exerciseLinksPayload.push({ exercise_id: exId, order_index: order, mc_group_id: group.id, sub_index: subIndex });
-          examExerciseRecords.push({ examId: currentExamId, exerciseId: exId, orderIndex: order, mcGroupId: group.id, subIndex });
-          subIndex++;
-        }
-        order++;
-      }
-    }
-
-    return { mcGroupsPayload, exerciseLinksPayload, mcGroupRecords, examExerciseRecords, items };
-  }
-
   /** The Exercises tab saves at once; its header shows the status (issue #228). */
   const linksSave = createAutosave({ run: async () => {}, message: () => translate("exam.page.exerciseLinks.saveFailed") });
 
@@ -206,12 +252,10 @@
   async function writeExerciseLinks() {
     if (!exam) return;
     const currentExamId = exam.id;
-    const { mcGroupsPayload, exerciseLinksPayload, mcGroupRecords, examExerciseRecords, items } = buildExamLinkPayload();
-    examItems = items;
-    // Breaks of removed items go with them; the server is told only when the list changed.
-    const pageBreaks = prunePageBreaks(exam.pageBreaks, items.map((i) => i.id));
-    const breaksChanged = JSON.stringify(pageBreaks) !== JSON.stringify(exam.pageBreaks ?? null);
-    if (breaksChanged) exam = { ...exam, pageBreaks };
+    stashActive();
+    const { versions, body, mcGroupRecords, examExerciseRecords, items } = buildExamLinkPayload(exam, versionContents);
+    exam = { ...exam, versions };
+    examItems = items.get(activeVersionId) ?? examItems;
 
     try {
       // One transaction: this is a delete-then-reinsert of the exam's entire link set, and an interruption between the two would leave the exam with zero exercises and zero MC groups.
@@ -228,11 +272,7 @@
 
     try {
       // silentError: the failure shows in the tab's save status, and the global HTTP error modal on top of an autosave is pure noise.
-      await api.patch(
-        `/exams/${currentExamId}`,
-        { mc_groups: mcGroupsPayload, exercise_links: exerciseLinksPayload, ...(breaksChanged ? { page_breaks: pageBreaks } : {}) },
-        { silentError: true },
-      );
+      await api.patch(`/exams/${currentExamId}`, body, { silentError: true });
     } finally {
       afterLayoutChange();
     }
@@ -267,7 +307,20 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="content" title={$t("exam.sidebar.content")} helpTopic="examCreation" />
+  <ExamPageHeader {examId} step="content" title={$t("exam.sidebar.content")} helpTopic="examCreation">
+    {#snippet actions()}
+      {#if exam}
+        <VersionTabs
+          versions={versionsOf(exam)}
+          value={activeVersionId}
+          onChange={switchVersion}
+          onAdd={addVersion}
+          canAddGroup={nextGroupLabel(exam) !== null}
+          canAddRetake={nextRetakeLabel(exam) !== null}
+        />
+      {/if}
+    {/snippet}
+  </ExamPageHeader>
 
   {#if isLocalFallback}
     <Alert severity="warning" class="mb-6">{$t("exam.page.localFallback.banner")}</Alert>
@@ -285,6 +338,34 @@
   {#if !exam}
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else}
+    {@const activeVersion = findVersion(exam, activeVersionId)}
+    {#if versionNotice}
+      <Alert severity="info" class="mb-4" onDismiss={() => (versionNotice = "")}>{versionNotice}</Alert>
+    {/if}
+    {#if versionError}
+      <Alert severity="danger" class="mb-4">{versionError}</Alert>
+    {/if}
+    {#if versionsOf(exam).length > 1}
+      <div class="mb-4 flex flex-wrap items-end gap-3">
+        {#if activeVersion.kind === "retake"}
+          <Field compact label={$t("versions.retakeDate")} info={$t("versions.retakeDateHint")}>
+            {#snippet children({ id })}
+              <TextInput {id} size="sm" value={activeVersion.datum ?? ""} placeholder={exam?.datum ?? ""} onchange={(e) => setRetakeDate((e.currentTarget as HTMLInputElement).value)} />
+            {/snippet}
+          </Field>
+        {/if}
+        <Button variant="text" size="sm" severity="danger" icon={actionIcons.delete} onClick={() => (removingVersion = true)}>{$t("versions.remove")}</Button>
+      </div>
+      {#if activeVersion.id !== defaultVersion(exam).id}
+        <VersionStructureNotice
+          class="mb-4"
+          baseLabel={defaultVersion(exam).label}
+          label={activeVersion.label}
+          base={versionContents.get(defaultVersion(exam).id)}
+          current={{ exercises, mcGroups, items: effectiveItems }}
+        />
+      {/if}
+    {/if}
     <!-- From xl a two-row grid: tabs beside the preview toolbar, the card beside the PDF, so both columns line up (issue #212). -->
     <div class="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div class="flex min-w-0 flex-col gap-4 xl:contents {shownTab === 'preview' ? 'hidden' : ''}">
@@ -303,7 +384,7 @@
             onMoveExamItem={moveExamItem}
             onRemoveMcGroup={removeMcGroup}
             onEditMcGroup={(groupId) => picker?.editMcGroup(groupId)}
-            pageBreaks={exam.pageBreaks ?? []}
+            pageBreaks={boundExam?.pageBreaks ?? []}
             onTogglePageBreak={toggleExamPageBreak}
             onOpenExercise={(ex) => (quickEditEx = ex)}
           />
@@ -315,7 +396,7 @@
           <Tabs items={tabItems} value={shownTab} label={$t("exam.content.tabsLabel")} onChange={(id) => (tab = id as typeof tab)} class="mb-4 xl:hidden" />
         {/if}
         <ExamPreviewPanel
-          {exam}
+          exam={boundExam ?? exam}
           {exercises}
           {libraryExercises}
           {mcGroups}
@@ -345,6 +426,17 @@
   onSaveLinks={saveExerciseLinks}
   onQuickEdit={(ex) => (quickEditEx = ex)}
   onNewExercise={() => (creatingExercise = true)}
+/>
+
+<ConfirmDialog
+  open={removingVersion}
+  title={$t("versions.removeTitle", { label: exam ? findVersion(exam, activeVersionId).label : "" })}
+  message={$t("versions.removeMessage")}
+  confirmText={$t("versions.remove")}
+  cancelText={$t("common.cancel")}
+  severity="danger"
+  onConfirm={async () => { removingVersion = false; await removeActiveVersion(); }}
+  onCancel={() => (removingVersion = false)}
 />
 
 <ExerciseEditorModal
