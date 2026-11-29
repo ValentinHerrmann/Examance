@@ -88,7 +88,20 @@
   }
 </script>
 
-<Modal open={true} size="medium" {title} onClose={running ? undefined : onClose} closeOnEscape={!running} {error}>
+{#snippet actions()}
+  <Button variant="outlined" severity="secondary" disabled={running} onClick={onClose}>{$t("common.cancel")}</Button>
+  {#if format === "backup"}
+    <Button icon={faLock} loading={running} disabled={running || !backupReady(password, passwordRepeat)} onClick={start}>
+      {$t("export.backup.download")}
+    </Button>
+  {:else}
+    <Button icon={faFileZipper} loading={running} disabled={running || (options.length > 0 && selected.size === 0)} onClick={start}>
+      {$t("export.dialog.download")}
+    </Button>
+  {/if}
+{/snippet}
+
+<Modal open={true} size="medium" {title} onClose={running ? undefined : onClose} closeOnEscape={!running} {error} footer={finished ? undefined : actions}>
   {#if finished}
     <Alert severity="warning" title={$t("export.dialog.doneWithWarnings")}>
       <ul class="list-disc pl-5">
@@ -120,21 +133,4 @@
       <ExportProgressBar class="mt-6" {step} {fraction} />
     {/if}
   {/if}
-
-  {#snippet footer()}
-    {#if finished}
-      <Button onClick={onClose}>{$t("common.close")}</Button>
-    {:else}
-      <Button variant="outlined" severity="secondary" disabled={running} onClick={onClose}>{$t("common.cancel")}</Button>
-      {#if format === "backup"}
-        <Button icon={faLock} loading={running} disabled={running || !backupReady(password, passwordRepeat)} onClick={start}>
-          {$t("export.backup.download")}
-        </Button>
-      {:else}
-        <Button icon={faFileZipper} loading={running} disabled={running || (options.length > 0 && selected.size === 0)} onClick={start}>
-          {$t("export.dialog.download")}
-        </Button>
-      {/if}
-    {/if}
-  {/snippet}
 </Modal>

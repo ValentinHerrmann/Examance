@@ -305,7 +305,7 @@
 <PageShell width="fluid">
   <ExamPageHeader {examId} step="review" title={$t("sharing.share.title")} hint={$t("sharing.share.intro")} helpTopic="stats" />
 
-  <div class="flex min-w-0 flex-col gap-6">
+  <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
     {#if resultsAreLocal()}
       <Alert severity="info">{$t("sharing.share.hybridNote")}</Alert>
     {/if}
@@ -367,9 +367,9 @@
     {:else if overview}
       <!-- From xl the student list is on the left, channel, options and send on the right. -->
       <!-- The right column sets the height; the list fills it and scrolls inside, so both columns end together. -->
-      <div class="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)]">
-        <div class="relative min-w-0 xl:min-h-[24rem]">
-      <Card class="flex flex-col xl:absolute xl:inset-0">
+      <div class="grid min-w-0 grid-cols-1 gap-4 xl:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
+        <div class="relative min-w-0 lg:min-h-[24rem]">
+      <Card class="flex flex-col lg:absolute lg:inset-0">
         <h2 class="mt-0 mb-4 text-base font-semibold">{@render step(1, $t("sharing.share.students"))}</h2>
         <ShareStudents
           fill
@@ -386,7 +386,7 @@
       </Card>
 
         </div>
-        <div class="flex min-w-0 flex-col gap-6">
+        <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
       <Card>
         <h2 class="mt-0 mb-4 text-base font-semibold">{@render step(2, $t("sharing.share.channel"))}</h2>
         <ShareChannel
@@ -428,7 +428,7 @@
       </Card>
 
       <!-- Step 4 stays in view while scrolling through the steps above. -->
-      <div class="sticky bottom-0 z-[1] rounded-xl xl:static border border-line bg-surface-raised p-4 shadow-sm">
+      <div class="sticky bottom-0 z-[1] rounded-xl lg:static border border-line bg-surface-raised p-2 xl:p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="m-0 text-base font-semibold">{@render step(4, $t("sharing.page.send"))}</h2>
           <Button icon={sendsMessage ? actionIcons.send : actionIcons.share} loading={running} disabled={!canRun} onClick={run}>

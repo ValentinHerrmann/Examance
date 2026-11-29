@@ -43,7 +43,6 @@ export const workspace = {
         missingHeadingExport: 'Nicht im Archiv',
         withheldHeading: 'Bewusst nicht enthalten',
         problemsHeading: 'Technische Details ({count})',
-        close: 'Schließen',
         kind: {
             exams: 'Prüfungen',
             exercises: 'Aufgaben',

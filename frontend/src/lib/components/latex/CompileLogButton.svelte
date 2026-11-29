@@ -37,7 +37,6 @@
         {clipboard.copied ? $t("misc.compiler.logCopied") : $t("misc.compiler.logCopy")}
       </Button>
       <Button severity="secondary" onClick={download}>{$t("misc.compiler.logDownload")}</Button>
-      <Button onClick={() => (open = false)}>{$t("misc.compiler.logClose")}</Button>
     {/snippet}
   </Modal>
 {/if}

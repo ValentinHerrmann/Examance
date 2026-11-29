@@ -20,7 +20,7 @@ Nach der Prüfung wird der ganze Stapel beschriebener Bögen zu einem PDF. Exama
 
 ## Die Scans einlesen {#import}
 
-Im Schritt **Scans** der Prüfung liest **Scan-Dateien auswählen (nur PDF)** die Dateien ein. Examance
+Im Schritt **Scans** der Prüfung liest **Scan-Dateien auswählen (nur PDF)** in der Seitenkopfzeile die Dateien ein; Sie können PDFs auch an beliebiger Stelle der Seite ablegen. Examance
 
 1. liest den QR-Aufkleber auf dem Deckblatt und ordnet die Seiten dieser Person zu,
 2. fasst die Seiten je Schüler zu einer Abgabe („Bogen“) zusammen,

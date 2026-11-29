@@ -12,7 +12,7 @@
   import Alert from "./Alert.svelte";
   import Button from "./Button.svelte";
 
-  /** The single dialog shell (Artemis spec): backdrop, z-index, focus, scroll lock, Escape and the phone sheet are decided once. Widths: small 32rem, medium 48rem, large 72rem, full = viewport minus a 1rem frame; below `sm` all but `small` become a full-height sheet. The panel is a size container: use `@md:`/`@xl:` container variants inside, never viewport `sm:`/`lg:`. */
+  /** The single dialog shell (Artemis spec): backdrop, z-index, focus, scroll lock, Escape and the phone sheet are decided once. Widths: small 32rem, medium 48rem, large 72rem, full = viewport minus a 1rem frame (4px below `xl`); below `sm` all but `small` become a full-height sheet. The panel is a size container: use `@md:`/`@xl:` container variants inside, never viewport `sm:`/`lg:`. */
   type Size = "small" | "medium" | "large" | "full";
 
   interface Props {
@@ -33,6 +33,10 @@
     error?: string;
     errorActions?: Snippet;
     header?: Snippet;
+    /** Beside the close button, e.g. the `SaveStatus` of a form that saves itself (no footer button just to close). */
+    status?: Snippet;
+    /** The close button spins and is disabled while closing flushes a save. */
+    closing?: boolean;
     children?: Snippet;
     footer?: Snippet;
   }
@@ -51,6 +55,8 @@
     error = "",
     errorActions,
     header,
+    status,
+    closing = false,
     children,
     footer,
   }: Props = $props();
@@ -153,7 +159,9 @@
   let panelShape = $derived(isSheet
     ? `h-dvh ${sheetHeight} sm:rounded-xl sm:border sm:border-line sm:shadow-xl`
     : `max-h-[90dvh] rounded-xl border border-line shadow-xl ${tall ? "sm:h-[90dvh]" : ""}`);
-  let overlayShape = $derived(isSheet ? "items-stretch sm:items-center sm:p-4" : "items-center p-4");
+  // A full-size dialog keeps only a 4px frame below `xl`, so tablets get the room (issue #358).
+  let sheetFrame = $derived(size === "full" ? "sm:p-1 xl:p-4" : "sm:p-4");
+  let overlayShape = $derived(isSheet ? `items-stretch sm:items-center ${sheetFrame}` : "items-center p-4");
 
   $effect.pre(() => {
     const isOpen = open;
@@ -186,16 +194,17 @@
       {#if header || title || onClose}
         <header
           class="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 {isSheet
-            ? 'pt-[max(1rem,env(safe-area-inset-top))] sm:pt-4'
-            : 'pt-4'}"
+            ? 'pt-[max(0.5rem,env(safe-area-inset-top))] xl:pt-4'
+            : 'pt-2 xl:pt-4'}"
         >
           <div class="min-w-0 flex-1">
             {#if header}{@render header()}{:else}
               {#if title}
-                <h2 class="m-0 truncate text-xl font-semibold text-content">{title}</h2>
+                <h2 class="m-0 truncate text-lg font-semibold text-content xl:text-xl">{title}</h2>
               {/if}
             {/if}
           </div>
+          {#if status}<div class="flex shrink-0 items-center">{@render status()}</div>{/if}
           {#if onClose}
             <Button
               variant="text"
@@ -204,6 +213,7 @@
               iconOnly
               icon={faXmark}
               ariaLabel={$t("common.close")}
+              loading={closing}
               onClick={requestClose}
             />
           {/if}
@@ -211,6 +221,7 @@
       {/if}
 
       <div
+        data-content
         class="scroll-pane min-h-0 flex-1 overflow-y-auto overscroll-contain {bare
           ? ''
           : 'px-4 pb-4'} {!bare && !(header || title || onClose) ? 'pt-4' : ''}"

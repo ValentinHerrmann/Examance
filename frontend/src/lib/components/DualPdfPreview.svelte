@@ -160,9 +160,9 @@
     class="flex min-w-0 flex-col gap-1.5 {shrinkWhenCollapsed && allCollapsed ? 'flex-none' : 'w-full flex-1'}"
     style="height: {height};"
   >
-    <div class="flex min-h-0 min-w-0 flex-1 gap-2 overflow-hidden">
+    <div class="flex min-h-0 min-w-0 flex-1 gap-1 overflow-hidden xl:gap-2">
       {#each panes as pane (pane.id)}
-        <div class="{paneShell} {pane.shown ? 'min-w-0 flex-1' : 'w-10 shrink-0'}">
+        <div class="{paneShell} {pane.shown ? 'min-w-0 flex-1' : 'w-8 shrink-0'}">
           {#if pane.shown}
             <div class="flex w-full items-center justify-between gap-2 border-b border-line bg-surface-sunken px-2 py-0.5 text-content">
               <button

@@ -24,6 +24,6 @@
   let { width = "wide", flush = false, center = false, class: className = "", children }: Props = $props();
 </script>
 
-<div class="mx-auto w-full min-w-0 px-4 sm:px-6 {flush ? '' : 'py-4 sm:py-6'} {center ? 'flex flex-1 flex-col justify-center' : ''} {widths[width]} {className}">
+<div class="mx-auto w-full min-w-0 {flush ? 'px-3 xl:px-6' : 'p-3 xl:px-6 xl:py-6'} {center ? 'flex flex-1 flex-col justify-center' : ''} {widths[width]} {className}" data-content>
   {@render children?.()}
 </div>

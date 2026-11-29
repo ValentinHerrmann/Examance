@@ -36,20 +36,22 @@
   }: Props = $props();
 </script>
 
-<div class="mb-4">
-  {#if back}
-    <a
-      href={back.href}
-      class="mb-1 inline-flex items-center gap-2 text-sm text-muted no-underline hover:text-content"
-    >
-      <Icon icon={faArrowLeft} />{back.label}
-    </a>
-  {/if}
+<div class="mb-2 xl:mb-4">
   <div class="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
     <div class="min-w-40 flex-1">
       <div class="flex min-w-0 items-center gap-2">
+        {#if back}
+          <a
+            href={back.href}
+            class="inline-flex shrink-0 items-center gap-2 text-sm text-muted no-underline hover:text-content"
+            aria-label={back.label}
+            title={back.label}
+          >
+            <Icon icon={faArrowLeft} /><span class="sr-only sm:not-sr-only">{back.label}</span>
+          </a>
+        {/if}
         {#if level === "h1"}
-          <h1 class="m-0 flex min-w-0 items-baseline gap-2 text-2xl font-normal text-content">
+          <h1 class="m-0 flex min-w-0 items-baseline gap-2 text-xl font-normal xl:text-2xl text-content">
             {#if context}<span class="sr-only max-w-[24ch] truncate text-base text-muted sm:not-sr-only" title={context}>{context}</span><span class="hidden text-base text-muted sm:inline" aria-hidden="true">/</span>{/if}<span class="min-w-0 break-normal">{title}</span>
           </h1>
         {:else}

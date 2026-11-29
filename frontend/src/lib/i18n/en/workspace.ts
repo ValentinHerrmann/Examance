@@ -45,7 +45,6 @@ export const workspace: Translations['workspace'] = {
         missingHeadingExport: 'Not in the archive',
         withheldHeading: 'Deliberately not included',
         problemsHeading: 'Technical details ({count})',
-        close: 'Close',
         kind: {
             exams: 'Exams',
             exercises: 'Exercises',

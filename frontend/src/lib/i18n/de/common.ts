@@ -39,6 +39,8 @@ export const common = {
         deleteAnyway: 'Trotzdem löschen',
     },
     filters: {
+        expand: 'Filter einblenden',
+        collapse: 'Filter ausblenden',
         grade: 'Klasse',
         allGrades: 'Alle Klassen',
         gradeOption: 'Klasse {grade}',

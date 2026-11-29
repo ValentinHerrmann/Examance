@@ -16,7 +16,7 @@
   let objections = $derived($examNavContext?.examId === examId ? $examNavContext.progress.review?.objections : undefined);
 </script>
 
-<div class="px-4 pt-3 sm:px-6">
+<div class="px-3 pt-2 xl:px-6 xl:pt-3">
   <Tabs
     compact
     label={$t("exam.sidebar.review")}

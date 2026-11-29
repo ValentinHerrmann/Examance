@@ -378,22 +378,22 @@
   </PageHeader>
 
   {#if isLocalFallback}
-    <Alert severity="danger" class="mb-6">{$t("exercises.page.localFallback")}</Alert>
+    <Alert severity="danger" class="mb-3 xl:mb-6">{$t("exercises.page.localFallback")}</Alert>
   {/if}
   {#if errorMsg}
-    <Alert severity="danger" class="mb-6">{errorMsg}</Alert>
+    <Alert severity="danger" class="mb-3 xl:mb-6">{errorMsg}</Alert>
   {/if}
   {#if sharingNotice}
-    <Alert severity="success" class="mb-6" onDismiss={() => (sharingNotice = "")}>{sharingNotice}</Alert>
+    <Alert severity="success" class="mb-3 xl:mb-6" onDismiss={() => (sharingNotice = "")}>{sharingNotice}</Alert>
   {/if}
   {#if flagError}
-    <Alert severity="danger" class="mb-6" onDismiss={() => (flagError = "")}>{flagError}</Alert>
+    <Alert severity="danger" class="mb-3 xl:mb-6" onDismiss={() => (flagError = "")}>{flagError}</Alert>
   {/if}
   {#if sharingError}
-    <Alert severity="danger" class="mb-6" onDismiss={() => (sharingError = "")}>{sharingError}</Alert>
+    <Alert severity="danger" class="mb-3 xl:mb-6" onDismiss={() => (sharingError = "")}>{sharingError}</Alert>
   {/if}
   {#if sharingEnabled && sharingPaused}
-    <Alert severity="warning" class="mb-6">
+    <Alert severity="warning" class="mb-3 xl:mb-6">
       {$t("exercises.sharing.pause.banner")}
       {#snippet actions()}
         <Button size="sm" variant="outlined" severity="secondary" icon={faPlay} loading={isPauseBusy} onClick={() => sharingFlow?.togglePause()}>{$t("exercises.sharing.pause.resume")}</Button>
@@ -414,7 +414,7 @@
     />
   {/if}
   {#if activeView === "shared" && sharedError}
-    <Alert severity="danger" class="mb-6">{sharedError}</Alert>
+    <Alert severity="danger" class="mb-3 xl:mb-6">{sharedError}</Alert>
   {/if}
 
   <!-- Below `lg` the filter panel moves into a drawer; see FilterDrawer. -->

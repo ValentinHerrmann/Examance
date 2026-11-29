@@ -172,7 +172,7 @@
   </div>
 {/snippet}
 
-<Card padded={false} class="p-3 sm:p-5" title={$t("exam.exerciseList.heading", { count: totalItemCount })}>
+<Card padded={false} class="p-3 xl:p-5" title={$t("exam.exerciseList.heading", { count: totalItemCount })}>
   {#snippet actions()}
     <SaveStatus status={saveStatus} />
     <!-- Guidance behind ⓘ, like the Print step (issue #228). -->
@@ -193,7 +193,7 @@
         </span>
       </button>
     {:else}
-      <p class="m-0 rounded-md border border-dashed border-line-strong p-8 text-center text-muted">{$t("exam.exerciseList.empty")}</p>
+      <p class="m-0 rounded-md border border-dashed border-line-strong py-4 xl:p-8 text-center text-muted">{$t("exam.exerciseList.empty")}</p>
     {/if}
   {:else}
     <p class="m-0 mb-3 text-sm text-muted">{$t("exam.exerciseList.summary", { count: totalItemCount, points: totalPoints })}</p>

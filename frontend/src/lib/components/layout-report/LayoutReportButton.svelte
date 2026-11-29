@@ -108,7 +108,14 @@
   </Button>
 {/if}
 
-<Modal {open} size="medium" title={$t("layoutReport.dialog.title")} onClose={close} {error}>
+{#snippet actions()}
+  <Button variant="text" severity="secondary" onClick={close}>{$t("common.cancel")}</Button>
+  <Button variant="solid" loading={sending} disabled={!canSend} onClick={send}>
+    {sending ? $t("layoutReport.dialog.sending") : $t("layoutReport.dialog.submit")}
+  </Button>
+{/snippet}
+
+<Modal {open} size="medium" title={$t("layoutReport.dialog.title")} onClose={close} {error} footer={sent ? undefined : actions}>
   {#if sent}
     <Alert severity="success">{$t("layoutReport.dialog.sent")}</Alert>
   {:else}
@@ -161,15 +168,4 @@
       </p>
     </div>
   {/if}
-
-  {#snippet footer()}
-    {#if sent}
-      <Button variant="solid" onClick={close}>{$t("common.close")}</Button>
-    {:else}
-      <Button variant="text" severity="secondary" onClick={close}>{$t("common.cancel")}</Button>
-      <Button variant="solid" loading={sending} disabled={!canSend} onClick={send}>
-        {sending ? $t("layoutReport.dialog.sending") : $t("layoutReport.dialog.submit")}
-      </Button>
-    {/if}
-  {/snippet}
 </Modal>

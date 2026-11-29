@@ -289,10 +289,10 @@
 {/snippet}
 
 {#if props.isLoading}
-  <div class="p-12 text-center text-muted">{$t("exercises.groupList.loading")}</div>
+  <div class="py-4 xl:p-12 text-center text-muted">{$t("exercises.groupList.loading")}</div>
 {:else if filteredGroups.length === 0}
   {#if !props.error}
-    <div class="flex flex-col items-center gap-4 p-12 text-center text-muted">
+    <div class="flex flex-col items-center gap-4 py-4 xl:p-12 text-center text-muted">
       {#if shared}
         <p class="m-0">{$t("exercises.sharing.empty")}</p>
       {:else if own}
