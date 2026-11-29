@@ -27,6 +27,7 @@ function flattenRemoteStructure(remoteExamsRaw: any[]) {
       mcGroupRecords.push({
         id: g.id,
         examId: e.id,
+        versionId: g.version_id,
         title: g.title,
         scoringText: g.scoring_text,
         orderIndex: g.order_index,
@@ -37,6 +38,7 @@ function flattenRemoteStructure(remoteExamsRaw: any[]) {
       remoteExercises.push(mapApiToExerciseRecord(ex));
       junctionRecords.push({
         examId: e.id,
+        versionId: ex.version_id,
         exerciseId: ex.id,
         orderIndex: ex.order_index ?? (idx + 1),
         // MC membership MUST be carried over: junctions are written with bulkPut on the [examId+exerciseId] key, so one rebuilt without mcGroupId/subIndex overwrites the stored one, erasing MC group membership (empty group, members shown as standalone exercises).
@@ -50,11 +52,10 @@ function flattenRemoteStructure(remoteExamsRaw: any[]) {
 
 /** Prune before writing: the server is authoritative for these tables in server-backed modes, so a link or group it no longer knows about must not survive locally and resurface as a phantom exercise/group. */
 async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: any[], mcGroupRecords: any[]): Promise<void> {
-  const keptLinks = new Set(junctionRecords.map((j) => `${j.examId}\u0000${j.exerciseId}`));
-  const staleLinks = (await db.examExercises.where('examId').anyOf(syncedExamIds).toArray()).filter(
-    (link) => !keptLinks.has(`${link.examId}\u0000${link.exerciseId}`)
-  );
-  await db.examExercises.bulkDelete(staleLinks.map((link) => [link.examId, link.exerciseId]));
+  const keyOf = (link: { examId: string; versionId: string; exerciseId: string }) => `${link.examId}\u0000${link.versionId}\u0000${link.exerciseId}`;
+  const keptLinks = new Set(junctionRecords.map(keyOf));
+  const staleLinks = (await db.examExercises.where('examId').anyOf(syncedExamIds).toArray()).filter((link) => !keptLinks.has(keyOf(link)));
+  await db.examExercises.bulkDelete(staleLinks.map((link) => [link.examId, link.versionId, link.exerciseId]));
 
   const keptGroups = new Set(mcGroupRecords.map((g) => `${g.examId}\u0000${g.id}`));
   const staleGroups = (await db.examMcGroups.where('examId').anyOf(syncedExamIds).toArray()).filter(

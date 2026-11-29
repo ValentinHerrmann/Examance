@@ -10,10 +10,11 @@ Analytics used to be computed only from raw results. They therefore vanished whe
 | Exams, exercises, grading key, MC groups, print layouts | Not about pupils | Server (both modes) |
 | Statistics record | Anonymised score matrix, still sealed client-side | Server (both modes) |
 
-The record (`frontend/src/lib/analytics/statisticsSnapshot.ts`, payload `v: 1`) holds:
+The record (`frontend/src/lib/analytics/statisticsSnapshot.ts`, payload `v: 2`; `v: 1` records stay readable) holds:
 - **exam metadata**: title, type, class/course, date, subject, topic, number of versions and grading key, never `lehrernachname`, so the record still reads after the exam is deleted;
 - **exercise metadata**: id, name, maximum points, question type, variant and group;
 - **one row per graded paper**: `{total, scores: {exerciseId: points}, mc: {exerciseId: options}}`, shuffled with `crypto.getRandomValues`.
+- **exam versions** (v2, issues #339, #348, only while the exam has several versions): `versions: [{id, label, kind}]` in print order, `versionIds` on each exercise (an exercise linked in several versions is listed once) and `version` (the label) on each row. A version label is not personal data; the record stays sealed anyway. A single-version exam writes the v1 shape apart from `v`.
 
 A row never carries a pseudonym, submission id, timestamp, scan, annotation or `omrMeta`. The admin switch `server_results` does not gate the record, because it holds no per-student data. In a very small class a row can still be recognisable to someone who knows the class, which is why the record stays sealed under the data key (AAD `examStats:v1:<examId>`): only the teacher can open it.
 
@@ -39,11 +40,11 @@ A row never carries a pseudonym, submission id, timestamp, scan, annotation or `
 
 ## Reading
 
-- `snapshotRecords()` turns a record into stand-in exam, exercise, submission and score records (ids `stats:<exam>:<n>`). Every existing statistics function therefore reads it unchanged.
+- `snapshotRecords()` turns a record into stand-in exam, exercise, submission and score records (ids `stats:<exam>:<n>`). Every existing statistics function therefore reads it unchanged. It reads v1 and v2 (`READABLE_SNAPSHOT_VERSIONS`, also checked by `statisticsRepository`): a v2 exercise comes back once per version that links it and a row's label becomes the stand-in submission's `versionId`, so each paper is scored against its own version's maximum.
 - **Results page**: falls back to the record when no results are left. It then hides the CSV export and the borderline links, and offers "Delete my personal statistics".
 - **Analytics** (`lib/analytics/keptStatistics.ts`): an exam without graded results here counts through its record. Records of deleted exams are listed with a delete action.
 - **ZIP export**: `summary.pdf` (`export/examExport.ts`) uses the record when no results are left.
-- **Password archive** (`.examance`): carries the decrypted records of the exams in scope as `examStatistics`. If the records cannot be read, the backup is still made and its report says they are missing. The importer rebuilds the record from imported results and otherwise re-seals the archived one, with its exam and exercise ids remapped (`remapSnapshot`).
+- **Password archive** (`.examance`): carries the decrypted records of the exams in scope as `examStatistics`. If the records cannot be read, the backup is still made and its report says they are missing. The importer rebuilds the record from imported results and otherwise re-seals the archived one, with its exam, exercise and version ids remapped (`remapSnapshot`).
 - **Storage-mode move**: needs nothing, because the record is on the server in both modes.
 
 Endpoints (`backend/app/routers/exam_statistics.py`, all behind `get_teaching_teacher`): `GET /statistics`, `GET /exams/{id}/statistics` (`null` without a record, so the browser logs no error), `PUT /exams/{id}/statistics`, `PATCH /statistics/{id}`, `DELETE /statistics/{id}`.

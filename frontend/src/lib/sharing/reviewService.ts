@@ -6,6 +6,7 @@ import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
 import type { GradingReviewItem, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { reviewStore, type ReviewThread } from '#lib/grading/reviewStore';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { exercisesOfVersion, mcGroupsOfVersion, versionsOf } from '#lib/exam/versions';
 import { awaitSessionReady, sessionStore } from '#lib/stores/session';
 import { reviewRepository } from '#lib/repositories/reviewRepository';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
@@ -84,7 +85,12 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 export async function loadReviewSources(examId: string, key: CryptoKey) {
   const [shares, rows, students, ctx] = await Promise.all([listResultShares(examId), listExamReviews(examId), studentRepository.getByExamId(examId, key), loadExamCompileContext(examId, key)]);
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
-  const items = buildReviewItems(ctx.exercises, ctx.mcGroups, []);
+  // Every version's items; an exercise linked in several versions keeps its first version's label.
+  const seen = new Set<string>();
+  const [allExercises, allGroups] = [ctx.allExercises ?? ctx.exercises, ctx.allMcGroups ?? ctx.mcGroups];
+  const items = versionsOf(ctx.exam)
+    .flatMap((v) => buildReviewItems(exercisesOfVersion(allExercises, ctx.exam, v.id), mcGroupsOfVersion(allGroups, ctx.exam, v.id), []))
+    .filter((item) => !seen.has(item.key) && seen.add(item.key));
   return { shares, rows, students, items, itemKeys: new Set(items.map((item) => item.key)) as ReadonlySet<string> };
 }
 
@@ -224,9 +230,9 @@ function pendingMailOf(share: ResultShareInfo, published: Republished, studentKe
   return { context: { examId: loaded?.examId ?? '', examTitle: published.examTitle, expiresAt: new Date(share.expiresAt), language: MAIL_LANGUAGE }, student: published.student, studentKey, url: shareUrl(location.origin, published.link) };
 }
 
-/** The submission's gradable items with their current points. */
-async function currentItems(examId: string, submissionId: string, key: CryptoKey): Promise<ReviewItem[]> {
-  const [ctx, scores] = await Promise.all([loadExamCompileContext(examId, key), scoreRepository.getBySubmissionId(examId, submissionId, key)]);
+/** The submission's gradable items (of its version) with their current points. */
+async function currentItems(examId: string, sub: SubmissionRecord, key: CryptoKey): Promise<ReviewItem[]> {
+  const [ctx, scores] = await Promise.all([loadExamCompileContext(examId, key, sub.versionId), scoreRepository.getBySubmissionId(examId, sub.id, key)]);
   return ctx ? buildReviewItems(ctx.exercises, ctx.mcGroups, scores) : [];
 }
 
@@ -246,7 +252,7 @@ async function publishReply(examId: string, sub: SubmissionRecord, thread: Revie
   };
   if (!share) {
     // No link to republish: the current scores still tell whether an item was answered by its points.
-    await save({ before: [], after: await currentItems(examId, sub.id, key) });
+    await save({ before: [], after: await currentItems(examId, sub, key) });
     return { published: null, complete: allAnswered(kept.record?.items ?? []) };
   }
   const published = await republishShare(examId, share, { beforeRender: save });

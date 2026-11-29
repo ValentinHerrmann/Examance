@@ -26,6 +26,8 @@ export interface StickerEntry {
   extension?: string;
   /** The student's copy is enlarged to A3 and goes into its own file (issue #265). */
   largePrint?: boolean;
+  /** The exam version the student is planned to write (issues #339, #348), as stored; read it with `versionIdOf`. */
+  versionId?: string;
   /** The QR text; the scan stores it as the student's raw id. */
   payload: string;
 }

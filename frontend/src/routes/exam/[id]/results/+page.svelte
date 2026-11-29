@@ -12,8 +12,14 @@
   import { studentRepository } from '#lib/repositories/studentRepository';
   import { sessionStore, awaitSessionReady } from '#lib/stores/session';
   import { t, translate } from '#lib/i18n';
-  import type { ExamStats } from '#lib/analytics/stats';
-  import { buildGradeRows, computeExamResults } from '#lib/analytics/examResults';
+  import { summarizeExam, type ExamStats } from '#lib/analytics/stats';
+  import { buildGradeRows, computeExamResults, type ComputedResults } from '#lib/analytics/examResults';
+  import { versionFairness, type VersionFairness } from '#lib/analytics/versionFairness';
+  import VersionFairnessCard from '#lib/components/stats/VersionFairnessCard.svelte';
+  import VersionTabs from '#lib/components/exam/VersionTabs.svelte';
+  import { hasSeveralVersions, versionIdOf, versionsOf } from '#lib/exam/versions';
+  import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+  import type { McGroup } from '#lib/db/dbEncryption';
   import { exportGradesToCsv } from '#lib/analytics/csvExport';
   import { snapshotRecords } from '#lib/analytics/statisticsSnapshot';
   import { statisticsRepository, type StoredStatistics } from '#lib/repositories/statisticsRepository';
@@ -39,6 +45,20 @@
   let confirmDeleteStats = $state(false);
   let deleteStatsBusy = $state(false);
   let deleteStatsError = $state('');
+  // Version filter and comparison (issues #339, #348); both only while the exam has several versions.
+  const ALL_VERSIONS = '__all__';
+  let versionFilter = $state(ALL_VERSIONS);
+  let mcGroups: McGroup[] = [];
+  let fairness: VersionFairness | null = $state.raw(null);
+  /** Every version's results, for the export and the comparison; `stats` may be filtered to one version. */
+  let computedAll: ComputedResults | null = null;
+  /** The grading key last shown (the stored one or a preview), so a filter change keeps it. */
+  let shownKey: GradingKeyConfig | undefined;
+  let several = $derived(exam ? hasSeveralVersions(exam) : false);
+  let shownSubmissions = $derived.by(() => {
+    const current = exam;
+    return current && versionFilter !== ALL_VERSIONS ? submissions.filter((s) => versionIdOf(s, current) === versionFilter) : submissions;
+  });
 
   // Once per exam id: the reactive block and onMount can both fire on one visit.
   let loadedExamId = '';
@@ -64,6 +84,10 @@
     students = [];
     scores = [];
     storedStats = null;
+    computedAll = null;
+    fairness = null;
+    mcGroups = [];
+    versionFilter = ALL_VERSIONS;
     confirmDeleteStats = false;
     loadError = '';
     await awaitSessionReady();
@@ -84,6 +108,9 @@
       submissions = loadedSubmissions;
       students = loadedStudents;
       scores = loadedScores;
+      // MC blocks count as one position in the comparison; only exams with several versions need them.
+      if (exam && hasSeveralVersions(exam)) mcGroups = (await loadExamCompileContext(id, key).catch(() => null))?.allMcGroups ?? [];
+      if (isStale()) return;
       if (recompute(exam?.gradingKey)?.results.length) {
         // Catches up a rebuild a closed tab never ran, so the kept record matches what is shown here.
         refreshStatistics(id).catch((err) => console.warn('Statistics not updated:', err));
@@ -129,17 +156,28 @@
 
   /** Statistics under a grading key: the stored one, or the one being edited (issue #212). */
   function recompute(gradingKey: GradingKeyConfig | undefined): ExamStats | null {
-    const computed = computeExamResults(exam && gradingKey ? { ...exam, gradingKey } : exam, exercises, submissions, scores);
-    totalMaxPoints = computed.totalMaxPoints;
-    stats = computed.stats;
+    shownKey = gradingKey;
+    const keyed = exam && gradingKey ? { ...exam, gradingKey } : exam;
+    const computed = computeExamResults(keyed, exercises, submissions, scores);
+    computedAll = computed;
+    fairness = keyed && hasSeveralVersions(keyed) ? versionFairness(keyed, exercises, mcGroups, computed.stats.results, scores) : null;
+    const filtered = versionFilter !== ALL_VERSIONS;
+    totalMaxPoints = filtered ? (computed.maxPointsByVersion?.get(versionFilter) ?? computed.totalMaxPoints) : computed.totalMaxPoints;
+    stats = filtered ? summarizeExam(computed.stats.results.filter((r) => r.versionId === versionFilter), keyed?.gradingKey) : computed.stats;
     return computed.stats;
+  }
+
+  function filterVersion(id: string) {
+    versionFilter = id;
+    recompute(shownKey);
   }
 
   async function confirmAndExport() {
     showConfirmModal = false;
     const key = get(sessionStore).sessionKey;
-    if (!stats) return;
-    const rows = await buildGradeRows(exam, students, submissions, { stats, totalMaxPoints });
+    if (!computedAll) return;
+    // Every student, whatever the filter shows: the file has a version column instead.
+    const rows = await buildGradeRows(exam, students, submissions, computedAll);
     await exportGradesToCsv(examId, exam ?? {}, rows, key);
   }
 
@@ -148,19 +186,30 @@
   });
 </script>
 
+{#snippet versionTabs()}
+  {#if exam}
+    <VersionTabs versions={versionsOf(exam)} value={versionFilter} onChange={filterVersion} allId={ALL_VERSIONS} />
+  {/if}
+{/snippet}
+{#snippet fairnessCard()}
+  {#if fairness}<VersionFairnessCard {fairness} />{/if}
+{/snippet}
+
 <StatsPage
   {exam}
   {stats}
   {loadError}
   {totalMaxPoints}
-  submissionCount={submissions.length}
-  submissionIds={submissions.map((s) => s.id)}
+  submissionCount={shownSubmissions.length}
+  submissionIds={shownSubmissions.map((s) => s.id)}
   {showConfirmModal}
   onOpenExport={() => (showConfirmModal = true)}
   onConfirmExport={confirmAndExport}
   onCancelExport={() => (showConfirmModal = false)}
   statsOnly={storedStats !== null}
   onDeleteStatistics={() => (confirmDeleteStats = true)}
+  versionFilter={several && exam ? versionTabs : undefined}
+  versionFairness={fairness ? fairnessCard : undefined}
 >
   {#snippet gradingKeyPanel()}
     {#if exam}

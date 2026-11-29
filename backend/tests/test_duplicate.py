@@ -109,7 +109,10 @@ async def test_duplicate_exam_relinks_without_results(setup) -> None:
     (group,) = dup["mc_groups"]
     assert group["id"] != source["mc_groups"][0]["id"]
     assert group["member_ids"] == [ex["id"]]
-    assert dup["page_breaks"] == [group["id"]]
+    (version,) = dup["versions"]
+    assert version["id"] != source["versions"][0]["id"]
+    assert version["page_breaks"] == [group["id"]]
+    assert group["version_id"] == version["id"]
     subs = await a.get(f"{EXAMS}/{dup['id']}/submissions")
     assert subs.status_code == 200
     assert subs.json() == []

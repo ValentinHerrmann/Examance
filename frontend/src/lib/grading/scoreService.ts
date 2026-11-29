@@ -128,13 +128,15 @@ export async function createStudentWithSubmission(
 }
 
 /** The empty submission paper grading attaches to, for a student who has none yet (e.g. one entered on the Students page). */
-export async function submissionForStudent(examId: string, student: Pick<StudentRecord, 'pseudonymHmac' | 'pseudonymVersion'>): Promise<SubmissionRecord> {
+export async function submissionForStudent(examId: string, student: Pick<StudentRecord, 'pseudonymHmac' | 'pseudonymVersion' | 'versionId'>): Promise<SubmissionRecord> {
   const submission: SubmissionRecord = {
     id: crypto.randomUUID(),
     examId,
     pseudonymHmac: student.pseudonymHmac,
     pseudonymVersion: student.pseudonymVersion,
     createdAt: new Date().toISOString(),
+    // A paper-graded student wrote their planned version (issues #339, #348).
+    ...(student.versionId ? { versionId: student.versionId } : {}),
   };
   await submissionRepository.save(submission, get(sessionStore).sessionKey);
   return submission;

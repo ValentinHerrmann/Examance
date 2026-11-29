@@ -18,6 +18,7 @@ export function mapApiToSubmissionRecord(s: any, fallbackExamId: string): Submis
     pseudonymHmac: s.pseudonym_hmac,
     pseudonymVersion: serverVersion(s),
     totalScore: s.total_score ?? s.totalScore,
+    ...((s.version_id ?? s.versionId) ? { versionId: s.version_id ?? s.versionId } : {}),
     createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     scanCt: s.scan_ciphertext_b64 ? base64ToUint8Array(s.scan_ciphertext_b64) : undefined,
     scanIv: s.scan_iv_b64 ? base64ToUint8Array(s.scan_iv_b64) : undefined,
@@ -44,6 +45,8 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     pseudonym_hmac: version === 2 ? submission.pseudonymHmac : await pseudonymBase(submission.pseudonymHmac),
     pseudonym_version: version,
     total_score: submission.totalScore ?? null,
+    // Absent keeps the stored version (issues #339, #348).
+    version_id: submission.versionId || undefined,
     scan_ciphertext_b64: sendScan && submission.scanCt ? uint8ArrayToBase64(submission.scanCt) : undefined,
     scan_iv_b64: sendScan && submission.scanIv ? uint8ArrayToBase64(submission.scanIv) : undefined,
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
@@ -70,6 +73,8 @@ function mergeStoredRow(
     merged.annotationCt = stored.annotationCt;
     merged.annotationIv = stored.annotationIv;
   }
+  // Like the server: an absent version keeps the stored one (issues #339, #348).
+  if (!plain.versionId && stored.versionId) merged.versionId = stored.versionId;
   // The sealed payload holds only the total and is bound to the id, so the stored one stays valid as is.
   if (plain.totalScore === undefined && !opts.clearTotal && stored.payloadCt) {
     merged.payloadCt = stored.payloadCt;

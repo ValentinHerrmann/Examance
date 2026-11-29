@@ -206,6 +206,15 @@ export class BlindGradeDB extends Dexie {
     this.version(15).stores({
       compiledPdfs: 'slotKey, [lastAccess+sizeBytes]',
     });
+
+    // v16/v17 (issues #339, #348): links are keyed per exam version. Dexie cannot change a primary key in place, so v16 drops the table and v17 recreates it; it is only a mirror of the server's links, refilled by the next exam load or sync (`loadExam.ts`, `examSync.ts`).
+    this.version(16).stores({
+      examExercises: null,
+    });
+    this.version(17).stores({
+      examExercises: '[examId+versionId+exerciseId], examId, versionId, exerciseId, orderIndex, mcGroupId',
+      examMcGroups: 'id, examId, versionId, orderIndex',
+    });
   }
 }
 

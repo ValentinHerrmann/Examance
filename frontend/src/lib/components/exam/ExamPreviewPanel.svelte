@@ -26,6 +26,7 @@
   import CompileErrorHelp from "#lib/components/latex/CompileErrorHelp.svelte";
   import { compileExamPreview, getCurrentExamPreview } from "#lib/exam/examPreview";
   import { printSettingsOf } from "#lib/exam/printLayout";
+  import { examCacheId } from "#lib/exam/versions";
   import { pdfBytesToUrl } from "#lib/latex/pdfPreview";
   import { getLatestForSlot } from "#lib/latex/compileCache";
   import { sessionStore } from "#lib/stores/session";
@@ -202,7 +203,7 @@
       solutionOutdated = false;
       return;
     }
-    const id = exam.id;
+    const id = examCacheId(exam);
     const shown =
       cached === "stale"
         ? {

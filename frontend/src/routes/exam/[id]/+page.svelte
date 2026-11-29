@@ -8,6 +8,7 @@
   import { get } from "svelte/store";
   import type { ExamRecord, ExerciseRecord, SubmissionRecord } from "#lib/db/schema";
   import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import { exercisesOfVersion } from "#lib/exam/versions";
   import { loadExamSubmissions } from "#lib/exam/loadExam";
   import { continueStep } from "#lib/exam/examProgress";
   import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
@@ -65,7 +66,8 @@
       const exs = await loadExamExercisesEncrypted(id, key);
       if (isStale()) return;
       exam = record;
-      exercises = exs;
+      // The first version's exercises: points and counts of one printed exam (issues #339, #348).
+      exercises = record ? exercisesOfVersion(exs, record) : exs;
       if (!record) loadError = translate("exam.page.examNotFoundOrDeleted");
     } catch (err) {
       if (!isStale()) loadError = err instanceof Error ? err.message : String(err);

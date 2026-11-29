@@ -9,7 +9,8 @@ import type { OmrDetectionParams } from "./omrSettings";
 import { pdfRectToNormalized, registerPage, type Homography } from "./omrRegistration";
 import { computeOmrTemplateHash, loadExamCompileContext, OMR_TEMPLATE_VERSION } from "./omrTemplatePrep";
 import { formatPoints } from "./omrOverlay";
-import { listOmrTemplatePins } from "./omrTemplatePins";
+import { listOmrTemplatePins, pinsOfVersion } from "./omrTemplatePins";
+import { boundVersion, omrTemplateKey } from "#lib/exam/versions";
 import { scoreBoxKey } from "./omrUri";
 import { REST_KEY, type PartScores } from "./partScores";
 
@@ -26,17 +27,18 @@ export interface ScoreBoxContext {
   params: OmrDetectionParams;
 }
 
-/** The exam's score-box layout: the newest pin (issue #239, the layout last printed), else the stored template while it matches the exam; null without one. Never compiles. */
-export async function loadScoreBoxContext(examId: string, key: CryptoKey | null): Promise<ScoreBoxContext | null> {
+/** The score-box layout of one exam version (the submission's): the newest pin (issue #239, the layout last printed), else the stored template while it matches the exam; null without one. Never compiles. */
+export async function loadScoreBoxContext(examId: string, key: CryptoKey | null, versionId?: string | null): Promise<ScoreBoxContext | null> {
   try {
-    const ctx = await loadExamCompileContext(examId, key);
+    const ctx = await loadExamCompileContext(examId, key, versionId);
     if (!ctx) return null;
     const usable = (p: OmrTemplatePayload | null | undefined): p is OmrTemplatePayload & { positions: Record<number, string[]> } =>
       !!p && (p.version ?? 1) >= OMR_TEMPLATE_VERSION && !!p.positions && p.pages.some((pg) => (pg.scoreBoxes?.length ?? 0) > 0);
-    const pins = await listOmrTemplatePins(examId, key).catch(() => []);
+    const version = boundVersion(ctx.exam);
+    const pins = pinsOfVersion(await listOmrTemplatePins(examId, key).catch(() => []), version);
     let payload = pins.map((pin) => pin.payload).find(usable);
     if (!payload) {
-      const stored = await loadOmrTemplateEncrypted(examId, key);
+      const stored = await loadOmrTemplateEncrypted(examId, key, omrTemplateKey(examId, version));
       if (!usable(stored?.payload) || (await computeOmrTemplateHash(ctx)) !== stored!.record.exercisesHash) return null;
       payload = stored!.payload;
     }

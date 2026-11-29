@@ -8,6 +8,7 @@
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { untrack } from "svelte";
+  import { findVersion, hasSeveralVersions } from "#lib/exam/versions";
 
   interface Props {
     examId: string;
@@ -34,6 +35,9 @@
     onPrev,
     onNext
   }: Props = $props();
+
+  // Only exams printed in several versions show which one this booklet is.
+  let versionLabel = $derived(exam && currentSub && hasSeveralVersions(exam) ? findVersion(exam, currentSub.versionId).label : null);
 
   // A version-1 value can be the QR text including the student's name (issue #80): never render it, only the keyed pseudonym (what the server stores once re-keyed).
   let displayId = $state("");
@@ -93,6 +97,9 @@
       <span class="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-muted" title={displayId}>
         {$t("grading.header.idPrefix")}{displayId.substring(0, 10)}...
       </span>
+      {#if versionLabel}
+        <Badge severity="info" size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
+      {/if}
     </div>
     <Button
       size="sm"

@@ -47,11 +47,16 @@
   let { examId, submission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget }: Props = $props();
 
   // ExerciseRecord.mcGroupId/subIndex are not populated for exam-linked exercises (the exam-specific placement lives only in ExamExerciseRecord) — load the real group/letter mapping once per exam for the "a) 1/2" sub-exercise sum stamp in drawOmrDetections().
-  let subExerciseLetters: Map<string, string> = $state.raw(new Map());
+  let mcGroups: { memberIds: string[] }[] = $state.raw([]);
   let loadedGroupsExamId: string | null = null;
+  // Only groups of the shown exercises: another exam version may group the same exercise differently.
+  let subExerciseLetters = $derived.by(() => {
+    const shown = new Set(exercises.map((ex) => ex.id));
+    return buildSubLabelMap(mcGroups.filter((g) => g.memberIds.every((id) => shown.has(id))));
+  });
 
   async function loadMcGroupLetters(id: string) {
-    subExerciseLetters = buildSubLabelMap(await loadLocalMcGroups(id).catch(() => []));
+    mcGroups = await loadLocalMcGroups(id).catch(() => []);
   }
 
   // One scan + overlay canvas pair per page, stacked in a single scroll pane (like the read-only PDF previews). Stroke coordinates stay in each page's own canvas pixels (pdf.js scale 2), so annotations saved by the old one-page-at-a-time viewer line up unchanged.

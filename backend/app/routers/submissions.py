@@ -16,6 +16,7 @@ from app.dependencies import (
     get_teaching_teacher,
 )
 from app.models.exam import Exam
+from app.models.exam_version import ExamVersion
 from app.models.exercise_score import ExerciseScore
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
@@ -69,6 +70,7 @@ def _to_response(
         pseudonym_hmac=sub.pseudonym_hmac,
         pseudonym_version=pseudonym_version,
         total_score=sub.total_score,
+        version_id=sub.version_id,
         scan_iv_b64=encode_b64_or_none(sub.scan_iv),
         annotation_ciphertext_b64=encode_b64_or_none(sub.annotation_ciphertext),
         annotation_iv_b64=encode_b64_or_none(sub.annotation_iv),
@@ -187,6 +189,20 @@ def _decode_upload(body: SubmissionCreate) -> _DecodedUpload:
     return scan_bytes, scan_iv, ann_bytes, ann_iv
 
 
+async def _require_exam_version(body: SubmissionCreate, exam: Exam, db: AsyncSession) -> None:
+    """A submission may only name a version of its own exam. 422, not 409: the offline queue would count a 409 as applied."""
+    if body.version_id is None:
+        return
+    found = await db.scalar(
+        select(ExamVersion.id).where(ExamVersion.id == body.version_id, ExamVersion.exam_id == exam.id)
+    )
+    if found is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Unknown version_id for this exam.",
+        )
+
+
 async def _upsert_existing(
     body: SubmissionCreate,
     exam: Exam,
@@ -214,6 +230,8 @@ async def _upsert_existing(
     existing_sub.retention_until = None
     if body.total_score is not None:
         existing_sub.total_score = body.total_score
+    if body.version_id is not None:
+        existing_sub.version_id = body.version_id
     if scan_bytes is not None:
         await store_scan(db, existing_sub, exam.id, existing_sub.id, scan_bytes)
         existing_sub.scan_iv = scan_iv
@@ -256,6 +274,7 @@ async def upload_submission(
 ) -> SubmissionResponse:
     """Upload encrypted scan submission."""
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
+    await _require_exam_version(body, exam, db)
     await _ensure_student_identity(body, exam, db)
     uploaded = _decode_upload(body)
     scan_bytes, scan_iv, ann_bytes, ann_iv = uploaded
@@ -271,6 +290,7 @@ async def upload_submission(
         exam_id=exam.id,
         pseudonym_hmac=body.pseudonym_hmac,
         total_score=body.total_score,
+        version_id=body.version_id,
         scan_iv=scan_iv,
         annotation_ciphertext=ann_bytes,
         annotation_iv=ann_iv,

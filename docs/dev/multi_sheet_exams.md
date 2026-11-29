@@ -33,7 +33,8 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
 
 - **Payload** (`lib/exam/pageCodes.ts`), QR level Q:
   - plain sheet: `EXM1:<tag>:<page>`;
-  - personalised copy: `EXM1:<tag>:<page>:<id>`.
+  - personalised copy: `EXM1:<tag>:<page>:<id>`;
+  - a version other than A (issues #339, #348, `docs/dev/exam_versions.md`): `EXM1:<tag6>-<label>:<page>[:<id>]`, six tag characters so the label costs no QR version; `codeMatchesExam` matches both forms.
   - `<tag>` is the first 8 hex characters of the exam id, in upper case.
   - `<id>` is the sticker's ID (`parseStudentQr(payload).studentNumber`: the 6-character sticker ID or the Mebis/Artemis id), never the name.
   - Both stay at QR version 1 or 2 (`tests/pageCodes.test.ts`). At 14 mm that is about 0.5 mm per module, so about 4.4 px per module at the app's 216 dpi render. ZXing is reliable from about 3 px per module, so 200 ppi scans work.

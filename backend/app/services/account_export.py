@@ -16,6 +16,7 @@ from app.models.logo import ExamLogo
 from app.models.teacher import Teacher
 from app.schemas.binary import encode_b64
 from app.services.capabilities import account_features
+from app.services.exam_versions import fetch_versions_for_exams
 from app.services.logo import get_teacher_logo
 
 
@@ -55,6 +56,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
             await db.execute(select(ExamLogo).where(ExamLogo.exam_id.in_([e.id for e in exams])))
         ).scalars()
     }
+    versions_by_exam = await fetch_versions_for_exams([e.id for e in exams], db)
     audit_entries = (
         await db.execute(
             select(AuditLog)
@@ -131,7 +133,11 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "results_purged_at": _iso(exam.results_purged_at),
                 # "account": prints the account's exam_logo; "none": no logo; "custom": own file.
                 "logo": _exam_logo_export(exam_logos.get(exam.id)),
-                "page_breaks": exam.page_breaks,
+                # Printed versions (A/B groups, retakes) with their own page breaks and dates.
+                "versions": [
+                    {"label": v.label, "kind": v.kind, "datum": v.datum, "page_breaks": v.page_breaks}
+                    for v in versions_by_exam.get(exam.id, [])
+                ],
                 "name_line": exam.name_line,
                 "mc_correction_hint": exam.mc_correction_hint,
                 "page_codes": exam.page_codes,

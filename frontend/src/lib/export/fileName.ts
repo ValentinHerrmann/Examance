@@ -13,6 +13,10 @@ export type ExamFileFields = {
   testart?: string | null;
   nr?: string | null;
   title?: string | null;
+  /** A bound version's printed label (`bindVersion`): appended to every name, so versions never overwrite each other. */
+  versionLabel?: string | null;
+  /** A retake's own date, when it has one. */
+  versionDatum?: string | null;
 };
 
 /** Fixed German file-kind suffixes; never translated, so names stay the same for every teacher. */
@@ -62,13 +66,13 @@ function isoDay(date: Date): string {
 
 /** `2026-11-05_Informatik_10a_Kurzarbeit_1`; the slugged title (else `exam`) when subject, course, type and number are all empty. */
 export function examFileBase(exam: ExamFileFields): string {
-  const date = parseExamDatum(exam.datum ?? undefined);
+  const date = parseExamDatum(exam.versionDatum || exam.datum || undefined);
   const meta = [exam.fach, examCourse(exam), exam.testart, exam.nr].map((p) => slug(p ?? '', '')).filter(Boolean);
   return clip([date ? isoDay(date) : UNDATED, ...(meta.length ? meta : [slug(exam.title ?? '', 'exam')])].join('_'), MAX_BASE);
 }
 
 /** `examFileBase` plus the slugged non-empty `parts` (student, file kind) and the extension (without dot; empty for a folder name). */
 export function examFileName(exam: ExamFileFields, parts: (string | null | undefined)[], ext = ''): string {
-  const name = [examFileBase(exam), ...parts.map((p) => clip(slug(p ?? '', ''), MAX_PART))].filter(Boolean).join('_');
+  const name = [examFileBase(exam), ...[...parts, exam.versionLabel].map((p) => clip(slug(p ?? '', ''), MAX_PART))].filter(Boolean).join('_');
   return ext ? `${name}.${ext}` : name;
 }

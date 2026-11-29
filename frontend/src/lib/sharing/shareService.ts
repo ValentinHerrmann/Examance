@@ -5,13 +5,14 @@ import type { GradingState } from '#lib/analytics/examResults';
 import { createResultShare, listExamReviews, type ExamReviewInfo, type ResealedReview, listResultDeliveries, listResultShares, openResultShare, revokeAllResultShares, revokeResultShare, updateResultShareContent, type ResultDeliveryInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
 import { personalKey } from '#lib/crypto/stickerKey';
-import type { StudentRecord } from '#lib/db/schema';
+import type { StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { forEachGradedPdf, loadResults } from '#lib/export/examExport';
 import { shareReviewOptions, type ReviewPrintOptions } from '#lib/export/reviewPrint';
 import { loadReviewPrint } from '#lib/export/reviewPrintPrefs';
 import { examFileName, FILE_KIND } from '#lib/export/fileName';
 import { logExportAction } from '#lib/gdpr/exportAudit';
-import { buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { bindContext, buildExamItems, loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
+import { versionIdOf } from '#lib/exam/versions';
 import { compileExamPreview, examHasWithheldCode } from '#lib/exam/examPreview';
 import { translate } from '#lib/i18n';
 import type { Locale } from '#lib/i18n/types';
@@ -123,6 +124,14 @@ async function loadExam(examId: string, key: CryptoKey) {
   return ctx;
 }
 
+type ExamCtx = Awaited<ReturnType<typeof loadExam>>;
+
+/** The context bound to a submission's version (issues #339, #348): its exercises, MC groups and solution. */
+function contextOfSubmission(ctx: ExamCtx, submissions: readonly SubmissionRecord[], submissionId: string | null | undefined): ExamCtx {
+  const sub = submissions.find((s) => s.id === submissionId);
+  return bindContext(ctx, versionIdOf(sub ?? {}, ctx.exam));
+}
+
 const displayName = (st: StudentRecord) => formatStudentName(st.studentName) || st.fallbackCode || '?';
 
 /** The second secret of a share: the student's personal key from their sticker or exam copy, for the code factor too, so code slips double as a reprint of a lost key; a fresh code only for students without a sticker. */
@@ -164,13 +173,13 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     students,
     orphans: shares.filter((s) => !known.has(s.studentKey)),
     deliveries,
-    solutionAvailable: !examHasWithheldCode(ctx.exercises),
+    solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
   };
 }
 
 /** Shares the chosen students' graded PDFs and returns the slips to print. A student who cannot be served, or whose PDF fails, becomes a warning. */
 /** The sample solution as a PDF, or an error the dialog shows: a requested solution is never silently left out. */
-async function compileSolution(ctx: Awaited<ReturnType<typeof loadExam>>, key: CryptoKey, warnings: string[]): Promise<Uint8Array> {
+async function compileSolution(ctx: ExamCtx, key: CryptoKey, warnings: string[]): Promise<Uint8Array> {
   if (examHasWithheldCode(ctx.exercises)) throw new Error(translate('sharing.share.solutionWithheld'));
   const res = await compileExamPreview({ ...ctx, examItems: buildExamItems(ctx.exercises, ctx.mcGroups), key });
   if (res.missingGraphics.length) {
@@ -343,11 +352,15 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
   });
   warnings.push(...noSubmissionWarnings(results.students, results.rows, keys, request.studentKeys));
 
-  // Before anything is uploaded: a failed compile ends the run with nothing shared.
-  let solution: Uint8Array | undefined;
+  // Before anything is uploaded: a failed compile ends the run with nothing shared. One solution per version the chosen students wrote.
+  const solutions = new Map<string, Uint8Array>();
   if (request.includeSolution && !delivery.sendsPdf) {
     progress('solution');
-    solution = await compileSolution(ctx, key, warnings);
+    for (const submissionId of bySubmission.keys()) {
+      const versionCtx = contextOfSubmission(ctx, results.submissions, submissionId);
+      const versionId = versionCtx.exam.boundVersionId ?? '';
+      if (!solutions.has(versionId)) solutions.set(versionId, await compileSolution(versionCtx, key, warnings)); // NOSONAR: one compile per version, in turn
+    }
   }
 
   const scoresBySubmission = new Map<string, typeof results.scoreRecords>();
@@ -378,7 +391,9 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
         const old = replaced.get(keys[index]);
         if (old && !(await keptBeforeReplace(request.examId, old, row?.submissionId, key, name, warnings, [...threads.values()]))) return;
         const code = await shareCode(request.factor, stickerRawOf(student));
-        const items = () => buildReviewItems(ctx.exercises, ctx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []);
+        const versionCtx = contextOfSubmission(ctx, results.submissions, row?.submissionId);
+        const solution = solutions.get(versionCtx.exam.boundVersionId ?? '');
+        const items = () => buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []);
         const stored = await storeStudentShare({ request, studentKey: keys[index], old, code, header: { filename, examTitle }, items, docs: { graded: pdf, solution }, threads, name, warnings });
         if (!stored) return;
         const { link, expiresAt } = stored;
@@ -438,7 +453,8 @@ export async function republishShare(
   const before = opened.header.items ?? [];
   // The header's points are about to be overwritten: record the objection with the points it was made against.
   await keepObjection(examId, share, submissionId, key, { contentKey, items: before });
-  const after = share.reviewUntil ? buildReviewItems(ctx.exercises, ctx.mcGroups, results.scoreRecords.filter((sc) => sc.submissionId === submissionId)) : [];
+  const versionCtx = contextOfSubmission(ctx, results.submissions, submissionId);
+  const after = share.reviewUntil ? buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, results.scoreRecords.filter((sc) => sc.submissionId === submissionId)) : [];
   await options.beforeRender?.({ before, after });
 
   let graded: Uint8Array | undefined;

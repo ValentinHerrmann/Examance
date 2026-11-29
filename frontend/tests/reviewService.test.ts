@@ -20,7 +20,7 @@ vi.mock('#lib/stores/session', () => ({ awaitSessionReady: vi.fn(async () => und
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: { getByExamId: vi.fn(async () => [{ email: 'a@b.c' }]) } }));
 vi.mock('#lib/repositories/reviewRepository', () => ({ reviewRepository: { getBySubmission: vi.fn(async () => mocks.record), save: vi.fn(async () => undefined) } }));
 vi.mock('#lib/repositories/scoreRepository', () => ({ scoreRepository: { getBySubmissionId: vi.fn(async () => []) } }));
-vi.mock('#lib/grading/omrTemplatePrep', () => ({ loadExamCompileContext: vi.fn(async () => ({ exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] })) }));
+vi.mock('#lib/grading/omrTemplatePrep', () => ({ loadExamCompileContext: vi.fn(async () => ({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] })) }));
 vi.mock('#lib/sharing/shareService', () => ({ republishShare: vi.fn() }));
 vi.mock('#lib/sharing/delivery', () => ({ mailReviewReply: vi.fn() }));
 vi.mock('#lib/sharing/shareCrypto', async (importOriginal) => ({
@@ -216,7 +216,7 @@ describe('sendReviewReply completeness (issue #280)', () => {
 
   beforeEach(async () => {
     vi.mocked(replyToShareReview).mockReset();
-    vi.mocked(loadExamCompileContext).mockResolvedValue({ exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }, { id: 'ex-2', maxPoints: 4, orderIndex: 2 }], mcGroups: [] } as never);
+    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }, { id: 'ex-2', maxPoints: 4, orderIndex: 2 }], mcGroups: [] } as never);
     vi.mocked(openReviewPart).mockResolvedValue({ items: { 'ex-1': 'Too strict', 'ex-2': 'Missed a step' } } as never);
     mocks.openShareReview.mockResolvedValue(undefined);
     await initReviews('exam');
@@ -224,7 +224,7 @@ describe('sendReviewReply completeness (issue #280)', () => {
   });
 
   afterEach(() => {
-    vi.mocked(loadExamCompileContext).mockResolvedValue({ exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] } as never);
+    vi.mocked(loadExamCompileContext).mockResolvedValue({ exam: { id: 'exam-1' }, exercises: [{ id: 'ex-1', maxPoints: 4, orderIndex: 1 }], mcGroups: [] } as never);
     vi.mocked(openReviewPart).mockResolvedValue({ items: { 'ex-1': 'Too few points', 'ghost': 'unknown item', 'ex-2': 7 } } as never);
   });
 

@@ -16,6 +16,8 @@ export interface CsvExportRow {
   grade: string;
   /** Empty unless the submission is only partly corrected. */
   status: string;
+  /** Exam version label; only set while the exam has several versions (issues #339, #348), which adds the column. */
+  version?: string;
 }
 
 // Text starting with these is run as a formula by Excel and LibreOffice (CSV injection); numbers are written as numbers.
@@ -29,13 +31,15 @@ function csvCell(value: number | string): string {
 
 /** RFC 4180 CSV bytes with a UTF-8 BOM (Excel). The header stays English: it is a machine-readable interchange format, and German spreadsheets import it either way. */
 export function buildGradesCsv(rows: CsvExportRow[]): Uint8Array {
+  const withVersion = rows.some((row) => row.version !== undefined);
   const lines = [
-    'Pseudonym ID,Fallback Code,Student Name,Total Score,Max Points,Percentage,Grade,Status',
+    `Pseudonym ID,Fallback Code,Student Name,${withVersion ? 'Version,' : ''}Total Score,Max Points,Percentage,Grade,Status`,
     ...rows.map((row) =>
       [
         row.studentPseudonymId,
         row.fallbackCode,
         row.studentName,
+        ...(withVersion ? [row.version ?? ''] : []),
         row.totalScore,
         row.maxPoints,
         row.percentage,

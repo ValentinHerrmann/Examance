@@ -1,0 +1,202 @@
+/** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
+import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
+import { isMcReviewed } from "#lib/grading/mcVerification";
+import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
+import { createOmrRun, type OmrRunInfo } from "#lib/grading/omrSettings";
+import { loadExamMcExercises, resolveMcExercises } from "#lib/grading/mcExerciseHash";
+import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
+import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
+import { submissionRepository } from "#lib/repositories/submissionRepository";
+import { newTrashGroup } from "#lib/trash/group";
+import { omrSettingsStore } from "#lib/stores/omrSettings";
+import { get } from "svelte/store";
+import { scoreRepository } from "#lib/repositories/scoreRepository";
+import { openScan } from "#lib/db/dbEncryption";
+import { loadPdfjs } from "#lib/pdf/pdfjs";
+import { scanViewport } from "#lib/scan/scanViewport";
+import { spawnOmrWorker } from "#lib/workers/spawn";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from "#lib/db/schema";
+import type { OmrExerciseAnswerKey, OmrWorkerRequest, OmrWorkerResponse } from "#lib/workers/omrWorker";
+
+/** The answer keys the OMR worker scores bubbles with; keyed by exercise id, so one list serves every version (each template holds only its version's boxes). */
+export function omrAnswerKeysOf(mcExercises: readonly ExerciseRecord[]): OmrExerciseAnswerKey[] {
+  return mcExercises.map((e) => ({
+    exerciseId: e.id,
+    questionType: e.questionType as "mc" | "sc" | "tf",
+    correctAnswers: e.correctAnswers ?? [],
+    penalty: e.penalty ?? 0,
+    maxPoints: e.maxPoints,
+  }));
+}
+
+/** One dedicated OMR worker, one request at a time. */
+export function spawnOmrRunner(): { run: (req: OmrWorkerRequest) => Promise<OmrWorkerResponse>; terminate: () => void } {
+  const worker = spawnOmrWorker();
+  const run = (req: OmrWorkerRequest): Promise<OmrWorkerResponse> =>
+    new Promise((resolve, reject) => {
+      const onMessage = (event: MessageEvent<OmrWorkerResponse>) => {
+        worker.removeEventListener("message", onMessage);
+        worker.removeEventListener("error", onError);
+        resolve(event.data);
+      };
+      const onError = (err: ErrorEvent) => {
+        worker.removeEventListener("message", onMessage);
+        worker.removeEventListener("error", onError);
+        reject(err.error || new Error(err.message));
+      };
+      worker.addEventListener("message", onMessage);
+      worker.addEventListener("error", onError);
+      worker.postMessage(req);
+    });
+  return { run, terminate: () => worker.terminate() };
+}
+
+export interface RereadCounts {
+  updated: number;
+  redetectedVerified: number;
+  alignmentFailures: number;
+  pagesSkippedNoTemplate: number;
+}
+
+export const emptyRereadCounts = (): RereadCounts => ({ updated: 0, redetectedVerified: 0, alignmentFailures: 0, pagesSkippedNoTemplate: 0 });
+
+export interface RereadDeps {
+  examId: string;
+  key: CryptoKey;
+  /** The templates of the submission's version: pins newest first, then the current layout. */
+  templates: readonly OmrTemplateCandidate[];
+  answerKeys: OmrExerciseAnswerKey[];
+  /** One settings snapshot per re-run, stamped into every row it writes. */
+  omrRun: OmrRunInfo;
+  runOmr: (req: OmrWorkerRequest) => Promise<OmrWorkerResponse>;
+}
+
+const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =>
+  templates.some((t) => {
+    const p = t.payload.pages[pageNum - 1];
+    return p && (p.bubbles.length > 0 || p.fiducials.length > 0);
+  });
+
+async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
+  const pdfPage = await pdfDoc.getPage(pageNum);
+  const viewport = scanViewport(pdfPage, scanScale);
+  const canvas = document.createElement("canvas");
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  pdfPage.cleanup();
+  return imageData;
+}
+
+/** The rows one re-read page changes: hand-typed scores stay, verified rows only take the fresh detection. */
+function rescorePage(
+  response: { results: Parameters<typeof buildOmrScoreRecord>[0][]; pageStats: Parameters<typeof buildOmrScoreRecord>[1]["pageStats"] },
+  existingByExercise: Map<string, ExerciseScoreRecord>,
+  submissionId: string,
+  run: Parameters<typeof buildOmrScoreRecord>[1]["run"],
+  counts: RereadCounts,
+): ExerciseScoreRecord[] {
+  const out: ExerciseScoreRecord[] = [];
+  for (const r of response.results) {
+    const existing = existingByExercise.get(r.exerciseId);
+    if (existing && !existing.omrMeta && existing.score !== undefined) continue;
+    const fresh = buildOmrScoreRecord(r, { id: existing?.id ?? crypto.randomUUID(), submissionId, run, pageStats: response.pageStats });
+    if (!existing || !isMcReviewed(existing.omrMeta)) {
+      out.push(fresh);
+      counts.updated++;
+      continue;
+    }
+    // Unchanged when this run could not read the question.
+    const merged = mergeRedetectionIntoVerified(existing, fresh);
+    if (merged !== existing) {
+      out.push(merged);
+      counts.redetectedVerified++;
+    }
+  }
+  return out;
+}
+
+/** Re-reads one submission's scan and writes its MC rows once: verified rows keep answer, score and review (only the detection is refreshed), hand-typed scores without a detection are never touched. Adds to *counts*; false when the scan could not be opened. */
+export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, counts: RereadCounts): Promise<boolean> {
+  const { examId, key, templates, answerKeys, omrRun, runOmr } = deps;
+  if (!sub.scanCt || !sub.scanIv) return false;
+  let pdfBytes: Uint8Array;
+  try {
+    pdfBytes = await openScan(sub.id, sub.scanCt, sub.scanIv, key);
+  } catch (err) {
+    console.warn(`Failed to decrypt scan for submission ${sub.id}:`, err);
+    return false;
+  }
+  const existingScores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
+  const existingByExercise = new Map(existingScores.map((s) => [s.exerciseId, s]));
+  // Collected across every page and written once: a per-result write was one request per MC question per pupil.
+  const rescored: ExerciseScoreRecord[] = [];
+  const scanScale = omrRun.params.scanScale;
+  const pdfjsLib = await loadPdfjs();
+  const loadingTask = pdfjsLib.getDocument({ data: pdfBytes });
+  const pdfDoc = await loadingTask.promise;
+  // The template this submission fit before is tried first.
+  let preferred = existingScores.find((s) => s.omrMeta?.run?.templateHash)?.omrMeta?.run?.templateHash;
+  try {
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+      if (!hasBoxes(templates, pageNum)) {
+        counts.pagesSkippedNoTemplate++;
+        continue;
+      }
+      const imageData = await renderScanPage(pdfDoc, pageNum, scanScale); // NOSONAR: one page at a time keeps memory bounded
+      if (!imageData) continue;
+      const read = await readWithTemplates(templates, preferred, pageNum, async (pageTemplate) => {
+        const res = await runOmr({ type: "OMR_PROCESS", imageData, pageTemplate, scanScale, answerKeys, params: omrRun.params });
+        if (res.type === "OMR_RESULT") return res;
+        console.warn(`[RerunMC] Submission ${sub.id}, page ${pageNum}: worker returned ${res.type} — ${res.message}`);
+        return null;
+      });
+      if (!read) continue;
+      if (read.fits) preferred = read.template.hash;
+      const response = read.res;
+      const rowRun = withTemplate(omrRun, read.template);
+      if (response.alignmentFailed) counts.alignmentFailures++;
+      rescored.push(...rescorePage(response, existingByExercise, sub.id, rowRun, counts));
+    }
+  } finally {
+    await loadingTask.destroy();
+  }
+  await scoreRepository.saveMany(examId, sub.id, rescored, key);
+  return true;
+}
+
+/** Moves a submission to another exam version (verify page): re-reads its scan with that version's templates, then saves `versionId`, so a failed re-read leaves the paper as it was. Unchecked detections of questions the version lacks go to the trash (one group); checked answers and hand-typed scores stay (totals count only the version's questions), so moving back restores them. False when the submission is gone. */
+export async function changeSubmissionVersion(examId: string, submissionId: string, versionId: string, key: CryptoKey): Promise<boolean> {
+  const submission = await submissionRepository.getById(examId, submissionId, key);
+  if (!submission) return false;
+  const [candidates, mcExercises, ctx] = await Promise.all([
+    versionCandidatesLoader(examId, key)(versionId),
+    loadExamMcExercises(examId, key),
+    loadExamCompileContext(examId, key, versionId),
+  ]);
+  if (candidates.candidates.length > 0) {
+    const runner = spawnOmrRunner();
+    try {
+      const omrRun = createOmrRun("rerun", get(omrSettingsStore));
+      await rereadSubmission(submission, { examId, key, templates: candidates.candidates, answerKeys: omrAnswerKeysOf(mcExercises), omrRun, runOmr: runner.run }, emptyRereadCounts());
+    } finally {
+      runner.terminate();
+    }
+  }
+  await submissionRepository.save({ ...submission, versionId }, key, { omitScan: true });
+  if (!ctx) return true;
+  const own = new Set(resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).map((e) => e.id));
+  const stale = (await scoreRepository.getBySubmissionId(examId, submissionId, key)).filter((row) => staleDetection(row, own));
+  const group = newTrashGroup();
+  for (const row of stale) await scoreRepository.deleteOne(examId, submissionId, row.exerciseId, { group }); // NOSONAR: deletes run in order, so a failure leaves a clean prefix
+  return true;
+}
+
+/** A detection the new version has no question for, which nobody checked: re-reading the scan makes it again, so trashing it loses nothing. */
+export function staleDetection(row: Pick<ExerciseScoreRecord, "exerciseId" | "omrMeta">, own: ReadonlySet<string>): boolean {
+  return !!row.omrMeta && !own.has(row.exerciseId) && !isMcReviewed(row.omrMeta);
+}

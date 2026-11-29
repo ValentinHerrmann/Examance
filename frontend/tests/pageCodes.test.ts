@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import QRCode from 'qrcode';
-import { EXTRA_SHEET_CODE, examTag, extraSheetCodesLatex, isExtraSheetCode, pageCodeText, pageCodesLatex, parsePageCode, qrRuns } from '../src/lib/exam/pageCodes';
+import { EXTRA_SHEET_CODE, codeMatchesExam, examTag, extraSheetCodesLatex, isExtraSheetCode, pageCodeText, pageCodesLatex, parsePageCode, qrRuns } from '../src/lib/exam/pageCodes';
 
 describe('page codes (issue #220)', () => {
   it('tags an exam with eight upper-case hex characters', () => {
@@ -48,6 +48,31 @@ describe('page codes (issue #220)', () => {
 
   it('defines one code per page', () => {
     expect(pageCodesLatex('1a2b3c4d-0000-0000-0000-000000000000', 3).split('\n')).toHaveLength(3);
+  });
+});
+
+describe('page codes of exam versions (issues #339, #348)', () => {
+  it('leaves version A unchanged and round-trips other labels', () => {
+    expect(pageCodeText({ tag: '1A2B3C4D', page: 3 })).toBe('EXM1:1A2B3C4D:3');
+    expect(pageCodeText({ tag: '1A2B3C4D', version: 'N9', page: 3 })).toBe('EXM1:1A2B3C-N9:3');
+    expect(parsePageCode('EXM1:1A2B3C-N9:3:12345')).toEqual({ tag: '1A2B3C', version: 'N9', page: 3, id: '12345' });
+    expect(parsePageCode('EXM1:1A2B3C-B:40')).toEqual({ tag: '1A2B3C', version: 'B', page: 40 });
+    expect(parsePageCode('EXM1:1A2B3C-N1:3')).toBeNull();
+  });
+
+  it('matches its exam by the shortened tag', () => {
+    const code = parsePageCode(pageCodeText({ tag: '1A2B3C4D', version: 'B', page: 1 }))!;
+    expect(codeMatchesExam(code, '1A2B3C4D')).toBe(true);
+    expect(codeMatchesExam(code, '1A2B3C99')).toBe(true);
+    expect(codeMatchesExam(code, 'FFFFFFFF')).toBe(false);
+    expect(codeMatchesExam(parsePageCode('EXM1:1A2B3C:1')!, '1A2B3C4D')).toBe(false);
+  });
+
+  it('keeps versioned codes at QR version 2, also personalised ones', () => {
+    for (const id of [undefined, 'A1B2C3', 'x7k2pq', '1234567890']) {
+      const text = pageCodeText({ tag: '1A2B3C4D', version: 'N9', page: 38, ...(id ? { id } : {}) });
+      expect(QRCode.create(text, { errorCorrectionLevel: 'Q' }).version).toBeLessThanOrEqual(2);
+    }
   });
 });
 

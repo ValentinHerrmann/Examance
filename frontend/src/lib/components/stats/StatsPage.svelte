@@ -29,6 +29,10 @@
     /** Shown from the kept statistics record (issue #238): no students behind the numbers, so no export and no borderline links. */
     statsOnly?: boolean;
     onDeleteStatistics?: () => void;
+    /** Version tabs above the numbers (issues #339, #348); only passed while the exam has several versions. */
+    versionFilter?: Snippet;
+    /** The comparison of the versions, under the charts. */
+    versionFairness?: Snippet;
   }
 
   let {
@@ -44,7 +48,9 @@
     onCancelExport,
     gradingKeyPanel,
     statsOnly = false,
-    onDeleteStatistics
+    onDeleteStatistics,
+    versionFilter,
+    versionFairness
   }: Props = $props();
 
   const PRESETS: Record<string, TranslationKey> = {
@@ -86,6 +92,7 @@
   <div class="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
   {#if gradingKeyPanel}<div class="min-w-0 xl:order-2">{@render gradingKeyPanel()}</div>{/if}
   <div class="@container min-w-0 xl:order-1">
+  {#if versionFilter}<div class="mb-4 min-w-0">{@render versionFilter()}</div>{/if}
 
   {#if statsOnly}
     <Alert severity="info" class="mb-6">{$t('stats.page.statsOnly')}</Alert>
@@ -166,6 +173,7 @@
   {:else}
     <Card class="text-sm text-muted">{$t('stats.page.emptyStats')}</Card>
   {/if}
+  {#if versionFairness && !loadError}<div class="mt-6 min-w-0">{@render versionFairness()}</div>{/if}
 
   </div>
   </div>

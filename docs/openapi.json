@@ -12534,6 +12534,14 @@
             "type": "array",
             "title": "Mc Groups",
             "default": []
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionIn"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
           }
         },
         "type": "object",
@@ -12669,6 +12677,18 @@
             ],
             "title": "Id"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -12703,6 +12723,11 @@
             "format": "uuid",
             "title": "Exam Id"
           },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -12729,6 +12754,7 @@
         "required": [
           "id",
           "exam_id",
+          "version_id",
           "title",
           "scoring_text",
           "order_index"
@@ -12913,20 +12939,6 @@
             ],
             "title": "Grading Key"
           },
-          "page_breaks": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page Breaks"
-          },
           "name_line": {
             "type": "boolean",
             "title": "Name Line",
@@ -13091,6 +13103,14 @@
             },
             "type": "array",
             "title": "Mc Groups",
+            "default": []
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionResponse"
+            },
+            "type": "array",
+            "title": "Versions",
             "default": []
           }
         },
@@ -13662,6 +13682,20 @@
               }
             ],
             "title": "Mc Groups"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExamVersionIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versions"
           }
         },
         "type": "object",
@@ -13696,6 +13730,123 @@
           "title"
         ],
         "title": "ExamUsageItem"
+      },
+      "ExamVersionIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "group",
+              "retake"
+            ],
+            "title": "Kind",
+            "default": "group"
+          },
+          "label": {
+            "type": "string",
+            "pattern": "^(?:[A-D]|N[2-9]?)$",
+            "title": "Label"
+          },
+          "order_index": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Order Index",
+            "default": 0
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "page_breaks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Breaks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ExamVersionIn",
+        "description": "One version of the exam; `PATCH` replaces the whole list. The id is the client's and kept."
+      },
+      "ExamVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "order_index": {
+            "type": "integer",
+            "title": "Order Index",
+            "default": 0
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "page_breaks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Breaks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ExamVersionResponse"
       },
       "ExerciseCreate": {
         "properties": {
@@ -14039,6 +14190,18 @@
             "format": "uuid",
             "title": "Exercise Id"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
           "order_index": {
             "type": "integer",
             "maximum": 10000.0,
@@ -14323,6 +14486,18 @@
               }
             ],
             "title": "Sub Index"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
           },
           "is_shared": {
             "type": "boolean",
@@ -18086,6 +18261,18 @@
             "minimum": 1.0,
             "title": "Pseudonym Version",
             "default": 1
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
           }
         },
         "type": "object",
@@ -18125,6 +18312,18 @@
               }
             ],
             "title": "Total Score"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
           },
           "scan_ciphertext_b64": {
             "anyOf": [

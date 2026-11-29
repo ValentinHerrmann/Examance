@@ -32,6 +32,7 @@ import { archiveKeyId, archivedPseudonym, importedPseudonym } from './pseudonyms
 import { decodeBinary } from './binary';
 import { importPayloadToServer } from './serverImport';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
+import { remapVersions } from '#lib/exam/versions';
 import { addMissing, bump, newReport, type ArchiveReport } from './report';
 import { refreshStatistics } from '#lib/analytics/statisticsSync';
 import { remapSnapshot, type StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
@@ -221,9 +222,10 @@ function dropRetiredPackages(exams: any[]): void {
 }
 
 async function mirrorExam(ctx: ApplyContext, exam: any): Promise<void> {
-  const { idMap, mcGroupIdMap } = ctx.result;
-  const pageBreaks = remapPageBreaks(exam.pageBreaks, idMap, mcGroupIdMap);
-  await db.exams.put(await encryptExam({ ...exam, id: ctx.remap(exam.id), pageBreaks }, ctx.activeKey));
+  const { idMap, mcGroupIdMap, versionIdMap } = ctx.result;
+  // Versions carry their own breaks; only a copy from before versions still has them on the exam.
+  const breaks = exam.versions?.length ? { pageBreaks: undefined, versions: remapVersions(exam.versions, versionIdMap, idMap, mcGroupIdMap) } : { pageBreaks: remapPageBreaks(exam.pageBreaks, idMap, mcGroupIdMap) };
+  await db.exams.put(await encryptExam({ ...exam, id: ctx.remap(exam.id), ...breaks }, ctx.activeKey));
 }
 
 async function mirrorExercise(ctx: ApplyContext, ex: any): Promise<void> {
@@ -298,11 +300,16 @@ async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<any, Pseudonym>> 
   );
 }
 
+/** The planned or scanned version of a result row under the id this import created it with (an exam kept as it was keeps its ids); nothing for rows without one. */
+function versionField(ctx: ApplyContext, item: any): { versionId?: string } {
+  return item.versionId ? { versionId: ctx.result.versionIdMap.get(item.versionId) ?? item.versionId } : {};
+}
+
 async function importStudent(ctx: ApplyContext, item: any, pseudonyms: Map<any, Pseudonym>): Promise<void> {
   const { report, errors, decided, local, activeKey } = ctx;
   if (skipForMissingExam(ctx, item.examId, 'students')) return;
   const { pseudonymId: _legacy, ...archivedStudent } = item;
-  const student = { ...archivedStudent, ...pseudonyms.get(item), examId: ctx.remap(item.examId) };
+  const student = { ...archivedStudent, ...pseudonyms.get(item), examId: ctx.remap(item.examId), ...versionField(ctx, item) };
   try {
     if (local) await saveStudentEncrypted(student, activeKey);
     else await serverResultWriters.student(student.examId, student, activeKey);
@@ -323,7 +330,7 @@ async function importSubmission(
   if (skipForMissingExam(ctx, item.examId, 'submissions')) return;
   const { pseudonymHash: _legacy, ...archivedSub } = item;
   const sub = await resealScans(
-    { ...archivedSub, ...pseudonyms.get(item), id: remapSubmission(item.id), examId: ctx.remap(item.examId) },
+    { ...archivedSub, ...pseudonyms.get(item), id: remapSubmission(item.id), examId: ctx.remap(item.examId), ...versionField(ctx, item) },
     activeKey,
     report,
     ctx.labelOf(item.examId)
@@ -461,7 +468,9 @@ async function importResults(ctx: ApplyContext): Promise<void> {
 /** MC groups before the junctions (which carry mcGroupId). A group whose exam got a fresh id needs its own fresh id too, else re-importing into the source DB would rewrite the original exam's groups. Both sides share one map, so membership survives. */
 async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
   const { payload, remap } = ctx;
-  const { mcGroupIdMap } = ctx.result;
+  const { mcGroupIdMap, versionIdMap } = ctx.result;
+  // An archive from before versions names none: "" is the default version, as in the exam mirror (`loadExam.ts`); undefined is no valid part of the link key.
+  const versionOf = (id: string | undefined) => (id ? (versionIdMap.get(id) ?? id) : '');
   if (Array.isArray(payload.examMcGroups) && payload.examMcGroups.length > 0) {
     const groupRecords = payload.examMcGroups.map((g: any) => {
       const remappedExamId = remap(g.examId);
@@ -469,7 +478,7 @@ async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
       const groupId =
         mcGroupIdMap.get(g.id) ?? (remappedExamId === g.examId ? g.id : crypto.randomUUID());
       if (groupId !== g.id) mcGroupIdMap.set(g.id, groupId);
-      return { ...g, id: groupId, examId: remappedExamId };
+      return { ...g, id: groupId, examId: remappedExamId, versionId: versionOf(g.versionId) };
     });
     await db.examMcGroups.bulkPut(groupRecords);
   }
@@ -480,6 +489,7 @@ async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
         ...j,
         examId: remap(j.examId),
         exerciseId: remap(j.exerciseId),
+        versionId: versionOf(j.versionId),
         mcGroupId: j.mcGroupId ? (mcGroupIdMap.get(j.mcGroupId) ?? j.mcGroupId) : undefined,
       }))
     );

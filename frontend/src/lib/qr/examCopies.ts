@@ -11,16 +11,26 @@ import { PAGE_CODE_EC, examTag, pageCodeText } from '#lib/exam/pageCodes';
 import { MM, TAB_SIDE, TAB_TOP } from './cutCorner';
 import { labelParts, type StickerEntry } from './stickerSheet';
 
+/** The version a copy is printed as (issues #339, #348): its id picks the compiled sheet, its label goes into the page codes (null for A). */
+export interface CopyVersion {
+  id: string;
+  label: string | null;
+}
+
 export interface ExamCopiesOptions {
   examTitle: string;
   /** The exam, for the tag in personalised page codes. */
   examId: string;
+  /** Needed with one compiled sheet per version: the version each student writes. */
+  versionOf?: (entry: StickerEntry) => CopyVersion;
 }
 
 export interface ExamCopies {
   pdf: Uint8Array;
-  /** Pages of each copy: every copy has the same count, so booklets and per-student files split the PDF by it. */
+  /** Pages of the first copy: with one version every copy has the same count, so booklets and per-student files split the PDF by it. */
   pagesPerCopy: number;
+  /** Pages of each copy in order (versions of one stack may differ in length). */
+  pagesPerEntry: number[];
 }
 
 type Rect = [number, number, number, number];
@@ -117,11 +127,10 @@ interface CopyContext {
   lib: PdfLib;
   out: PDFDocument;
   fonts: LabelFonts;
-  targets: StampTargets[];
   tag: string;
 }
 
-function addCopy({ lib, out, fonts, targets, tag }: CopyContext, pages: PDFPage[], entry: StickerEntry, key: string): void {
+function addCopy({ lib, out, fonts, tag }: CopyContext, targets: StampTargets[], version: string | null, pages: PDFPage[], entry: StickerEntry, key: string): void {
   for (const page of pages) out.addPage(page);
   const first = pages[0];
   // A student without a sticker ID keeps the plain page codes: only the cover names them (the Print step warns).
@@ -130,7 +139,7 @@ function addCopy({ lib, out, fonts, targets, tag }: CopyContext, pages: PDFPage[
     // The box's sticker instructions stay for spare plain copies; on a personalised copy they would show through the code.
     for (const box of targets[i]?.qrBoxes ?? []) stampQr(lib, page, box, entry.payload, QR_SIZE, 0.1 * CM);
     const code = targets[i]?.pageCode;
-    if (code && id) stampQr(lib, page, code, pageCodeText({ tag, page: i + 1, id }), code[2] - code[0], 0, PAGE_CODE_EC);
+    if (code && id) stampQr(lib, page, code, pageCodeText({ tag, ...(version ? { version } : {}), page: i + 1, id }), code[2] - code[0], 0, PAGE_CODE_EC);
   });
   drawCornerTab(lib, first, fonts, entry, key);
   // Later pages carry their outer corner's cut line from the sheet itself (Schulaufgabe.sty).
@@ -141,23 +150,40 @@ function addCopy({ lib, out, fonts, targets, tag }: CopyContext, pages: PDFPage[
   }
 }
 
-/** One PDF with a copy of *examPdf* (the compiled student sheet) per entry, in list order. */
-export async function renderExamCopies(examPdf: Uint8Array, entries: readonly StickerEntry[], options: ExamCopiesOptions): Promise<ExamCopies> {
-  const targets = await findStampTargets(examPdf);
-  if (!targets[0]?.qrBoxes.length) throw new Error(translate('sharing.stickers.noQrBox'));
-  const tag = examTag(options.examId);
+/** One PDF with a copy of *examPdf* (the compiled student sheet; with versions a map from version id to its sheet, see `options.versionOf`) per entry, in list order. */
+export async function renderExamCopies(examPdf: Uint8Array | ReadonlyMap<string, Uint8Array>, entries: readonly StickerEntry[], options: ExamCopiesOptions): Promise<ExamCopies> {
   const lib = await import('pdf-lib');
-  const src = await lib.PDFDocument.load(examPdf);
+  const sheets = examPdf instanceof Map ? examPdf : new Map([['', examPdf as Uint8Array]]);
+  const versionOf = (entry: StickerEntry): CopyVersion => (examPdf instanceof Map && options.versionOf ? options.versionOf(entry) : { id: '', label: null });
+  // Each sheet is read once, whoever writes it.
+  const loaded = new Map<string, { src: PDFDocument; targets: StampTargets[] }>();
+  for (const [id, pdf] of sheets) {
+    const targets = await findStampTargets(pdf); // NOSONAR: one sheet at a time
+    if (!targets[0]?.qrBoxes.length) throw new Error(translate('sharing.stickers.noQrBox'));
+    loaded.set(id, { src: await lib.PDFDocument.load(pdf), targets }); // NOSONAR: as above
+  }
+  const tag = examTag(options.examId);
   const out = await lib.PDFDocument.create();
   out.setTitle(options.examTitle || translate('sharing.stickers.copiesTitle'));
   const fonts = await embedLabelFonts(lib, out);
+  const sheetOf = (entry: StickerEntry) => {
+    const sheet = loaded.get(versionOf(entry).id);
+    if (!sheet) throw new Error(translate('sharing.stickers.noQrBox'));
+    return sheet;
+  };
   // Copied and keyed up front, each copy with its own page objects; pages are then added in list order.
   const [copies, keys] = await Promise.all([
-    Promise.all(entries.map(() => out.copyPages(src, src.getPageIndices()))),
+    Promise.all(entries.map((entry) => out.copyPages(sheetOf(entry).src, sheetOf(entry).src.getPageIndices()))),
     Promise.all(entries.map((entry) => personalKey(entry.payload))),
   ]);
-  const ctx: CopyContext = { lib, out, fonts, targets, tag };
-  entries.forEach((entry, i) => addCopy(ctx, copies[i], entry, keys[i]));
-  const pagesPerCopy = entries.length ? out.getPageCount() / entries.length : src.getPageCount();
-  return { pdf: await out.save(), pagesPerCopy };
+  const ctx: CopyContext = { lib, out, fonts, tag };
+  const pagesPerEntry: number[] = [];
+  entries.forEach((entry, i) => {
+    const before = out.getPageCount();
+    addCopy(ctx, sheetOf(entry).targets, versionOf(entry).label, copies[i], entry, keys[i]);
+    pagesPerEntry.push(out.getPageCount() - before);
+  });
+  const first = loaded.values().next().value?.src.getPageCount() ?? 0;
+  const pagesPerCopy = pagesPerEntry[0] ?? first;
+  return { pdf: await out.save(), pagesPerCopy, pagesPerEntry };
 }

@@ -14,7 +14,6 @@
     computeMcVerificationStats,
     mcQueue,
     summarizeMcCheck,
-    isMcReviewed,
     type McVerificationStats,
     type McDetectionItem,
   } from "#lib/grading/mcVerification";
@@ -24,27 +23,15 @@
   import { verifyHref } from "#lib/utils/links";
   import McDetectionSettingsPanel from "#lib/components/verify/McDetectionSettingsPanel.svelte";
   import McRerunDialog from "#lib/components/verify/McRerunDialog.svelte";
-  import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
   import { createOmrRun } from "#lib/grading/omrSettings";
-  import { spawnOmrWorker } from "#lib/workers/spawn";
   import { omrSettingsStore } from "#lib/stores/omrSettings";
-  import { loadPdfjs } from "#lib/pdf/pdfjs";
-  import { scanViewport } from "#lib/scan/scanViewport";
-  import { openScan } from "#lib/db/dbEncryption";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
   import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
-  import { loadOmrTemplateCandidates, omrPinState, type OmrPinState } from "#lib/grading/omrTemplatePins";
-  import { readWithTemplates, withTemplate } from "#lib/grading/omrTemplateChoice";
+  import { omrPinState, versionCandidatesLoader, type OmrPinState } from "#lib/grading/omrTemplatePins";
+  import { emptyRereadCounts, omrAnswerKeysOf, rereadSubmission, spawnOmrRunner } from "#lib/grading/mcRerun";
   import { restoreDetections } from "#lib/grading/mcBulkReview";
-  import type {
-    OmrWorkerRequest,
-    OmrWorkerResponse,
-    OmrExerciseAnswerKey,
-  } from "#lib/workers/omrWorker";
-  import type { ExerciseScoreRecord } from "#lib/db/schema";
-  import { scoreRepository } from "#lib/repositories/scoreRepository";
-  import { examMcState } from "#lib/stores/shell";
+  import { examMcState, examNavContext } from "#lib/stores/shell";
   import McSureCheck from "#lib/components/verify/McSureCheck.svelte";
   import McReviewProgress from "#lib/components/verify/McReviewProgress.svelte";
 
@@ -138,13 +125,12 @@
 
     try {
       const key = get(sessionStore).sessionKey;
-      // Pins first (issue #239), then the current layout; each submission is re-read with the template it was read with before.
-      const compileCtx = await loadExamCompileContext(examId, key);
-      const loaded = await loadOmrTemplateCandidates(examId, key, compileCtx, (msg) => {
+      // Pins first (issue #239), then the current layout; each submission is re-read with its own version's templates, the one it fit before first.
+      const candidatesOf = versionCandidatesLoader(examId, key);
+      const loaded = await candidatesOf(undefined, (msg) => {
         rerunMcMessage = `${translate("scanning.verify.autoPreparingTemplate")} - ${msg}`;
       });
-      const templates = loaded.candidates;
-      if (templates.length === 0) {
+      if (loaded.candidates.length === 0) {
         rerunMcMessage = "";
         rerunMcError = translate("scanning.verify.autoPrepareFailed", { message: loaded.currentError ?? loaded.pinsError ?? translate("scanning.examContextNotFound") });
         return;
@@ -162,42 +148,12 @@
         return;
       }
 
-      const answerKeys: OmrExerciseAnswerKey[] = mcExercises.map((e) => ({
-        exerciseId: e.id,
-        questionType: e.questionType as "mc" | "sc" | "tf",
-        correctAnswers: e.correctAnswers ?? [],
-        penalty: e.penalty ?? 0,
-        maxPoints: e.maxPoints,
-      }));
-
-      const pdfjsLib = await loadPdfjs();
-
-      const worker = spawnOmrWorker();
-      const runOmr = (req: OmrWorkerRequest): Promise<OmrWorkerResponse> =>
-        new Promise((resolve, reject) => {
-          const onMessage = (event: MessageEvent<OmrWorkerResponse>) => {
-            worker.removeEventListener("message", onMessage);
-            worker.removeEventListener("error", onError);
-            resolve(event.data);
-          };
-          const onError = (err: ErrorEvent) => {
-            worker.removeEventListener("message", onMessage);
-            worker.removeEventListener("error", onError);
-            reject(err.error || new Error(err.message));
-          };
-          worker.addEventListener("message", onMessage);
-          worker.addEventListener("error", onError);
-          worker.postMessage(req);
-        });
-
+      const answerKeys = omrAnswerKeysOf(mcExercises);
+      const runner = spawnOmrRunner();
       // One settings snapshot for the whole re-run, stamped into every row it writes.
       const omrRun = createOmrRun("rerun", get(omrSettingsStore));
-      const scanScale = omrRun.params.scanScale;
+      const counts = emptyRereadCounts();
       let processed = 0;
-      let updated = 0;
-      let redetectedVerified = 0;
-      let alignmentFailures = 0;
-      let pagesSkippedNoTemplate = 0;
 
       try {
         for (const sub of submissions) {
@@ -206,91 +162,14 @@
             current: processed,
             total: submissions.length,
           });
-          if (!sub.scanCt || !sub.scanIv || !key) continue;
-
-          let pdfBytes: Uint8Array;
-          try {
-            pdfBytes = await openScan(sub.id, sub.scanCt, sub.scanIv, key);
-          } catch (err) {
-            console.warn(`Failed to decrypt scan for submission ${sub.id}:`, err);
-            continue;
-          }
-
-          const existingScores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
-          const existingByExercise = new Map(existingScores.map((s) => [s.exerciseId, s]));
-
-          // Collected across every page of this booklet and written once — a per-result write here was one request per MC question per pupil.
-          const rescored: ExerciseScoreRecord[] = [];
-
-          const loadingTask = pdfjsLib.getDocument({ data: pdfBytes });
-          const pdfDoc = await loadingTask.promise;
-          // The template this submission fit before is tried first.
-          let preferred = existingScores.find((s) => s.omrMeta?.run?.templateHash)?.omrMeta?.run?.templateHash;
-          // Pages render at scale 3 now; free pdf.js memory per page and per booklet.
-          try {
-            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-              if (!templates.some((t) => { const p = t.payload.pages[pageNum - 1]; return p && (p.bubbles.length > 0 || p.fiducials.length > 0); })) {
-                pagesSkippedNoTemplate++;
-                continue;
-              }
-
-              const pdfPage = await pdfDoc.getPage(pageNum);
-              const viewport = scanViewport(pdfPage, scanScale);
-              const canvas = document.createElement("canvas");
-              canvas.width = viewport.width;
-              canvas.height = viewport.height;
-              const ctx = canvas.getContext("2d");
-              if (!ctx) continue;
-              await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
-              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              pdfPage.cleanup();
-
-              const read = await readWithTemplates(templates, preferred, pageNum, async (pageTemplate) => {
-                const res = await runOmr({ type: "OMR_PROCESS", imageData, pageTemplate, scanScale, answerKeys, params: omrRun.params });
-                if (res.type === "OMR_RESULT") return res;
-                console.warn(`[RerunMC] Submission ${sub.id}, page ${pageNum}: worker returned ${res.type} — ${res.message}`);
-                return null;
-              });
-              if (!read) continue;
-              if (read.fits) preferred = read.template.hash;
-              const response = read.res;
-              const rowRun = withTemplate(omrRun, read.template);
-
-              if (response.alignmentFailed) alignmentFailures++;
-
-              for (const r of response.results) {
-                const existing = existingByExercise.get(r.exerciseId);
-                // Hand-typed scores (no detection at all) are never touched.
-                if (existing && !existing.omrMeta && existing.score !== undefined) continue;
-
-                const fresh = buildOmrScoreRecord(r, {
-                  id: existing?.id ?? crypto.randomUUID(),
-                  submissionId: sub.id,
-                  run: rowRun,
-                  pageStats: response.pageStats,
-                });
-                if (existing && isMcReviewed(existing.omrMeta)) {
-                  // Verified: the teacher's answer and score stay; only the detection is refreshed, so the stats show how these settings would have read the sheet. (Unchanged when this run could not read the question.)
-                  const merged = mergeRedetectionIntoVerified(existing, fresh);
-                  if (merged !== existing) {
-                    rescored.push(merged);
-                    redetectedVerified++;
-                  }
-                } else {
-                  rescored.push(fresh);
-                  updated++;
-                }
-              }
-            }
-          } finally {
-            await loadingTask.destroy();
-          }
-
-          await scoreRepository.saveMany(examId, sub.id, rescored, key);
+          if (!key) continue;
+          const templates = (await candidatesOf(sub.versionId)).candidates; // NOSONAR: loaded once per version
+          await rereadSubmission(sub, { examId, key, templates, answerKeys, omrRun, runOmr: runner.run }, counts); // NOSONAR: one booklet at a time keeps memory bounded
         }
       } finally {
-        worker.terminate();
+        runner.terminate();
       }
+      const { updated, redetectedVerified, alignmentFailures, pagesSkippedNoTemplate } = counts;
 
       rerunMcMessage =
         translate("scanning.verify.rerunComplete", { updated, processed }) +
@@ -477,6 +356,7 @@
               studentProgress={failedProgress}
               emptyMessage={$t("scanning.verify.emptyFailed")}
               queueTag="failed"
+              exam={$examNavContext?.exam}
             />
             <McVerificationQueue
               {examId}
@@ -485,6 +365,7 @@
               studentProgress={unsureProgress}
               emptyMessage={$t("scanning.verify.emptyUnsure")}
               queueTag="unsure"
+              exam={$examNavContext?.exam}
             />
             <McVerificationQueue
               {examId}
@@ -493,6 +374,7 @@
               studentProgress={confidentProgress}
               emptyMessage={$t("scanning.verify.emptyOther")}
               queueTag="confident"
+              exam={$examNavContext?.exam}
             />
           </div>
         </div>
