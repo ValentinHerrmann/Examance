@@ -130,7 +130,7 @@ async def require_server_results_writable(  # NOSONAR(S7503)
 
 
 # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
-async def require_agent_access(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503)
+async def require_agent_access(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503) # noqa: RUF029
     """The signed-in teacher, if their account may create agent tokens for the MCP bridge (issue #361)."""
     if not capabilities_for(teacher).features.get("agent_access"):
         raise _not_allowed("Agent access is not enabled for this account.")

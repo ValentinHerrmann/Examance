@@ -26,9 +26,7 @@
   let enabled = $derived($featuresStore.agent_access === true);
   let frontendUrl = $derived(typeof location === "undefined" ? "" : location.origin);
   let env = $derived({ EXAMANCE_URL: frontendUrl, EXAMANCE_API_URL: apiOrigin(), EXAMANCE_TOKEN: "exa_…" });
-  let cliSnippet = $derived(
-    `claude mcp add examance ${Object.entries(env).map(([k, v]) => `-e ${k}=${v}`).join(" ")} -- node /path/to/examance-mcp.mjs`
-  );
+  let cliSnippet = $derived(["claude mcp add examance", ...Object.entries(env).map(([k, v]) => "-e " + k + "=" + v), "-- node /path/to/examance-mcp.mjs"].join(" "));
   let jsonSnippet = $derived(JSON.stringify({ mcpServers: { examance: { command: "node", args: ["/path/to/examance-mcp.mjs"], env } } }, null, 2));
   let reasonOf = $derived(new Map((list?.scopes ?? []).map((s) => [s.scope, s.unavailable_reason])));
 

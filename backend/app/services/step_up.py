@@ -76,6 +76,13 @@ async def confirm_factor(
                 second_factor=True,
             )
         return
+    await _confirm_passkey(db, request, teacher, confirmation)
+
+
+async def _confirm_passkey(
+    db: AsyncSession, request: Request, teacher: Teacher, confirmation: FactorConfirmation
+) -> None:
+    """Return when the passkey ceremony in *confirmation* was answered by one of *teacher*'s passkeys, else 403."""
     handle, challenge, answer = (
         confirmation.handle,
         confirmation.challenge_b64,

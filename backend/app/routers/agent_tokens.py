@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
@@ -142,7 +143,7 @@ async def create_agent_token(
     body: AgentTokenCreate,
     request: Request,
     db: DB,
-    teacher: Teacher = Depends(require_agent_access),
+    teacher: Annotated[Teacher, Depends(require_agent_access)],
 ) -> AgentTokenCreated:
     """Create a token after a fresh factor confirmation; the full token is answered only here. A student scope needs the browser-built `agent` key envelope, stored in the same transaction."""
     scopes = _checked_scopes(teacher, body.scopes)

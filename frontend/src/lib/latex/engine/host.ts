@@ -440,6 +440,8 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     boot: () => boot().then(() => undefined),
     setAssets,
     compile,
-    dropSession: (key) => void sessions.delete(key),
+    dropSession: (key) => {
+      sessions.delete(key);
+    },
   };
 }

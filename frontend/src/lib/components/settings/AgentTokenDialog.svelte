@@ -10,7 +10,8 @@
   import { passkeyAssertion } from "#lib/services/secondFactor";
   import { sessionStore } from "#lib/stores/session";
   import { createCopyState } from "#lib/utils/copyState.svelte";
-  import { Alert, Button, Checkbox, Field, Modal, OptionTile, Radio, Select, TextInput, controlClass } from "#lib/components/ui";
+  import { Alert, Button, Checkbox, Field, Modal, Radio, Select, TextInput, controlClass } from "#lib/components/ui";
+  import AgentScopeTile from "./AgentScopeTile.svelte";
 
   interface Props {
     /** After a token was created, so the list reloads. */
@@ -84,6 +85,14 @@
     if (!next.has("scores:write")) scoresAck = false;
   }
 
+  /** The tile's line: why it is unavailable, else what it allows and the scope it pulls in. */
+  function scopeText(info: AgentScopeInfo): string {
+    if (info.unavailable_reason) return $t(`agents.reasons.${info.unavailable_reason}`);
+    const text = $t(`agents.scopes.${info.scope}.text`);
+    if (!info.requires) return text;
+    return [text, $t("agents.dialog.requires", { scope: $t(`agents.scopes.${info.requires}.title`) })].join(" ");
+  }
+
   async function confirmation(): Promise<FactorConfirmation> {
     if (factor === "password") return { factor, password };
     if (factor === "totp") return { factor, code: code.trim() };
@@ -118,21 +127,6 @@
     }
   }
 </script>
-
-{#snippet scopeTile(info: AgentScopeInfo, marked: boolean)}
-  {@const reason = info.unavailable_reason}
-  <div class={["rounded-md", marked && "ring-2 ring-warning ring-offset-2 ring-offset-surface-raised"]}>
-    <OptionTile
-      type="checkbox"
-      compact
-      checked={selected.has(info.scope)}
-      disabled={busy || reason !== null}
-      title={$t(`agents.scopes.${info.scope}.title`)}
-      text={reason ? $t(`agents.reasons.${reason}`) : info.requires ? `${$t(`agents.scopes.${info.scope}.text`)} ${$t("agents.dialog.requires", { scope: $t(`agents.scopes.${info.requires}.title`) })}` : $t(`agents.scopes.${info.scope}.text`)}
-      onToggle={(on) => toggle(info.scope, on)}
-    />
-  </div>
-{/snippet}
 
 <Modal open={isOpen} size="medium" tall title={created ? $t("agents.dialog.createdTitle") : $t("agents.dialog.title")} onClose={close} error={error || undefined}>
   {#if created}
@@ -169,14 +163,18 @@
       <section class="flex flex-col gap-2">
         <h3 class="m-0 text-base font-medium text-content">{$t("agents.groups.content")}</h3>
         <div class="grid gap-2 @md:grid-cols-2">
-          {#each contentScopes as info (info.scope)}{@render scopeTile(info, false)}{/each}
+          {#each contentScopes as info (info.scope)}
+            <AgentScopeTile {info} text={scopeText(info)} checked={selected.has(info.scope)} disabled={busy} onToggle={(on) => toggle(info.scope, on)} />
+          {/each}
         </div>
       </section>
 
       <section class="flex flex-col gap-2">
         <h3 class="m-0 text-base font-medium text-content">{$t("agents.groups.students")}</h3>
         <div class="grid gap-2 @md:grid-cols-2">
-          {#each studentScopes as info (info.scope)}{@render scopeTile(info, selected.has(info.scope) && !localAck)}{/each}
+          {#each studentScopes as info (info.scope)}
+            <AgentScopeTile {info} text={scopeText(info)} checked={selected.has(info.scope)} disabled={busy} marked={selected.has(info.scope) && !localAck} onToggle={(on) => toggle(info.scope, on)} />
+          {/each}
         </div>
         {#if wantsStudentData}
           <div class="rounded-md border-2 border-warning p-3">

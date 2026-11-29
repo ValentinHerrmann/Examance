@@ -137,13 +137,15 @@
   let keyScoreDiffers = $derived(keyScore !== null && Math.abs(keyScore - score) > 1e-9);
 
   // Redraws when bubble positions/states, submission or exercise change; the ids avoid template-key collisions across submissions.
-  let cropKey = $derived(
-    scanPdfBytes && omrMeta?.detections && submissionId && exercise?.id
-      ? `${submissionId}:${exercise.id}:${omrMeta.detections.pageIndex}:${neighbourRects.map((r) => r.join(",")).join(";")}:${omrMeta.detections.bubbles
-          .map((b) => `${b.optionIndex}:${b.state}:${b.rect.join(",")}`)
-          .join("|")}:${isScoreReviewed(omrMeta) ? "r" : "u"}`
-      : ""
-  );
+  /** Changes whenever the crop must be redrawn: the boxes, their neighbours and the review state. */
+  function cropKeyOf(): string {
+    if (!scanPdfBytes || !omrMeta?.detections || !submissionId || !exercise?.id) return "";
+    const neighbours = neighbourRects.map((r) => r.join(",")).join(";");
+    const boxes = omrMeta.detections.bubbles.map((b) => [b.optionIndex, b.state, b.rect.join(",")].join(":")).join("|");
+    const reviewed = isScoreReviewed(omrMeta) ? "r" : "u";
+    return [submissionId, exercise.id, omrMeta.detections.pageIndex, neighbours, boxes, reviewed].join(":");
+  }
+  let cropKey = $derived(cropKeyOf());
 
   let lastLoadedCropKey = "";
 

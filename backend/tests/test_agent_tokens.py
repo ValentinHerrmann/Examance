@@ -104,7 +104,8 @@ def _code(res) -> str | None:  # type: ignore[no-untyped-def]
 def test_parse_accepts_only_two_part_tokens() -> None:
     token_id, raw, _ = agent_tokens.mint()
     parsed = agent_tokens.parse(raw)
-    assert parsed is not None and parsed[0] == token_id
+    assert parsed is not None
+    assert parsed[0] == token_id
     secret = raw.split(".")[1]
     assert len(secret) == 43
     assert agent_tokens.parse(f"{raw}.{secret}") is None
