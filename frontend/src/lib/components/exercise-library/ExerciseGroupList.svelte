@@ -107,11 +107,8 @@
 
   const variantPillBase =
     "rounded-xl border border-line bg-surface-sunken px-2 py-0.5 text-xs text-muted";
-  const variantPillHasVariant =
-    "rounded-xl border border-info bg-info/15 px-2 py-0.5 text-xs text-info-fg";
 
   const variantLabelBase = "rounded-md bg-surface-inset px-2.5 py-1 text-sm font-bold text-content";
-  const variantLabelHasVariant = "rounded-md bg-info/25 px-2.5 py-1 text-sm font-bold text-info-fg";
 </script>
 
 {#snippet ownBadges(group: ExerciseGroup, o: OwnProps)}
@@ -369,7 +366,7 @@
           {#each group.variants.keys() as vKey}
             {@const vMembers = group.variants.get(vKey) || []}
             {@const latestVer = vMembers[0]?.version || 1}
-            <span class={vKey !== '_General' ? variantPillHasVariant : variantPillBase}>
+            <span class={variantPillBase}>
               {vKey} <strong>v{latestVer}</strong>
               {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0]) })}{/if}
             </span>
@@ -380,7 +377,7 @@
           {#each group.variants as [vKey, vMembers], vIdx}
             <div class="{vIdx === group.variants.size - 1 ? '' : 'mb-2 border-b border-line pb-2'}">
               <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span class={vKey !== '_General' ? variantLabelHasVariant : variantLabelBase}>
+                <span class={variantLabelBase}>
                   {vKey}
                 </span>
                 {#if vMembers[0]}

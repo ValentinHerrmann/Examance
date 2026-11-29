@@ -1,4 +1,4 @@
-/** Whether a card title shares its row with nowrap pills (issue #358): the title wraps to at most 3 lines and the pills to no more lines than the title, else both get their own rows. */
+/** Whether a card title shares its row with nowrap pills (issue #358): beside a one-line title the pills wrap freely; a wrapped title (at most 3 lines) takes pills on no more lines than itself; otherwise both get their own rows. The layout with the fewest rows wins. */
 
 export const MAX_TITLE_LINES = 3;
 /** Below this width a title reads as squeezed even if it fits the line rule. */
@@ -38,32 +38,53 @@ export interface TitleRowInput {
   rowWidth: number;
   /** Width of what follows the pills (actions plus their gap); 0 without actions. */
   sideWidth: number;
-  /** Gap between the title and the pills, and between pills. */
+  /** Space between the title and the pills. */
   gap: number;
   pillGap: number;
   pillWidths: readonly number[];
+  /** The title's natural one-line width. */
+  titleWidth: number;
   /** Lines the title takes at a given width. */
   titleLines: (width: number) => number;
 }
 
-/** Picks the side-by-side split with the fewest rows (ties: fewer title lines), or stacks when none keeps the rules. */
-export function planTitleRow({ rowWidth, sideWidth, gap, pillGap, pillWidths, titleLines }: TitleRowInput): TitleRowPlan {
+type Candidate = { rows: number; title: number; plan: TitleRowPlan };
+
+/** Picks the layout with the fewest rows (ties: side by side, then fewer title lines). */
+export function planTitleRow({ rowWidth, sideWidth, gap, pillGap, pillWidths, titleWidth, titleLines }: TitleRowInput): TitleRowPlan {
   if (pillWidths.length === 0) return { stacked: false, pillWidth: 0 };
-  let best: { rows: number; title: number; pillWidth: number } | null = null;
+  const widest = Math.max(...pillWidths);
+  const candidates: Candidate[] = [];
+  // One-line title: the pills take all the room after it and wrap freely.
+  const oneLine = Math.ceil(titleWidth) + 1;
+  const rest = Math.floor(rowWidth - sideWidth - gap - oneLine);
+  if (rest >= widest) candidates.push({ rows: packLines(pillWidths, pillGap, rest), title: 1, plan: { stacked: false, pillWidth: rest } });
+  // Wrapped title: at most 3 lines, and the pills on no more lines than the title.
   for (let k = 1; k <= Math.min(MAX_TITLE_LINES, pillWidths.length); k++) {
     const pillWidth = minPackWidth(pillWidths, pillGap, k) + 1;
-    const titleWidth = rowWidth - pillWidth - sideWidth - gap;
-    if (titleWidth < MIN_TITLE_WIDTH) continue;
-    const title = titleLines(titleWidth);
+    const width = rowWidth - pillWidth - sideWidth - gap;
+    if (width < MIN_TITLE_WIDTH) continue;
+    const title = titleLines(width);
     const pills = packLines(pillWidths, pillGap, pillWidth);
     if (title > MAX_TITLE_LINES || pills > title) continue;
-    const rows = Math.max(title, pills);
-    if (!best || rows < best.rows || (rows === best.rows && title < best.title)) best = { rows, title, pillWidth };
+    candidates.push({ rows: Math.max(title, pills), title, plan: { stacked: false, pillWidth } });
   }
-  return best ? { stacked: false, pillWidth: best.pillWidth } : { stacked: true };
+  const stackedTitle = titleLines(rowWidth);
+  const stacked: Candidate = { rows: stackedTitle + packLines(pillWidths, pillGap, Math.max(widest, rowWidth - sideWidth)), title: stackedTitle, plan: { stacked: true } };
+  // The best side-by-side layout (ties: fewer title lines) beats stacking unless stacking needs fewer rows.
+  const best = candidates.reduce<Candidate | null>((a, b) => (!a || b.rows < a.rows || (b.rows === a.rows && b.title < a.title) ? b : a), null);
+  return best && best.rows <= stacked.rows ? best.plan : stacked.plan;
 }
 
 let ctx: CanvasRenderingContext2D | null = null;
+
+/** Width of `text` on one line in `font`. */
+export function textWidth(text: string, font: string): number {
+  ctx ??= document.createElement("canvas").getContext("2d");
+  if (!ctx) return Number.POSITIVE_INFINITY;
+  ctx.font = font;
+  return ctx.measureText(text.trim().replace(/\s+/g, " ")).width;
+}
 
 /** Lines `text` wraps to at `width` in `font` (word wrap; a word wider than the line breaks anywhere, like `wrap-anywhere`). */
 export function textLines(text: string, font: string, width: number): number {

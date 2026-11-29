@@ -11,19 +11,25 @@ describe("titleRowLayout (issue #358)", () => {
   });
 
   it("keeps one pill beside the title", () => {
-    expect(planTitleRow({ rowWidth: 700, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [180], titleLines: lines(150) })).toEqual({ stacked: false, pillWidth: 181 });
+    expect(planTitleRow({ rowWidth: 700, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [180], titleWidth: 150, titleLines: lines(150) }).stacked).toBe(false);
   });
 
-  it("stacks four pills that would squeeze a one-line title (screenshot case)", () => {
-    expect(planTitleRow({ rowWidth: 620, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [140, 130, 110, 120], titleLines: lines(230) })).toEqual({ stacked: true });
+  it("stacks four pills that would squeeze a long title (screenshot case)", () => {
+    expect(planTitleRow({ rowWidth: 620, sideWidth: 60, gap: 16, pillGap: 6, pillWidths: [140, 130, 110, 120], titleWidth: 400, titleLines: lines(400) })).toEqual({ stacked: true });
+  });
+
+  it("keeps pills beside a one-line title and lets them wrap (Objektdiagramm case)", () => {
+    const plan = planTitleRow({ rowWidth: 620, sideWidth: 60, gap: 16, pillGap: 6, pillWidths: [100, 150, 130, 140], titleWidth: 120, titleLines: lines(120) });
+    expect(plan).toEqual({ stacked: false, pillWidth: 423 });
+    expect(packLines([100, 150, 130, 140], 6, 423)).toBe(2);
   });
 
   it("allows pills on two lines beside a two-line title", () => {
-    const plan = planTitleRow({ rowWidth: 700, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [140, 140, 140], titleLines: lines(380) });
+    const plan = planTitleRow({ rowWidth: 700, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [140, 140, 140], titleWidth: 380, titleLines: lines(380) });
     expect(plan.stacked).toBe(false);
   });
 
   it("stacks when the title would need more than three lines", () => {
-    expect(planTitleRow({ rowWidth: 500, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [200], titleLines: lines(1000) })).toEqual({ stacked: true });
+    expect(planTitleRow({ rowWidth: 500, sideWidth: 60, gap: 8, pillGap: 6, pillWidths: [200], titleWidth: 1000, titleLines: lines(1000) })).toEqual({ stacked: true });
   });
 });

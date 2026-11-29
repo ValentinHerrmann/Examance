@@ -7,7 +7,7 @@
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
   import Checkbox from "./Checkbox.svelte";
-  import { planTitleRow, textLines } from "#lib/utils/titleRowLayout";
+  import { planTitleRow, textLines, textWidth } from "#lib/utils/titleRowLayout";
 
   /** Collapsible list card (Artemis group card): row 1 holds the title, `preview` (only while collapsed) and `actions`, row 2 the `badges` (sized `auto` through context). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `footer` is the dashed action row under `body`. */
   interface Props {
@@ -54,12 +54,14 @@
     const gap = Number.parseFloat(getComputedStyle(rowEl).columnGap) || 0;
     const pillGap = Number.parseFloat(getComputedStyle(pillsEl).columnGap) || 0;
     const font = getComputedStyle(titleEl).font;
+    const sideGap = Number.parseFloat(getComputedStyle(pillsEl.parentElement ?? pillsEl).columnGap) || 0;
     const plan = planTitleRow({
       rowWidth: rowEl.clientWidth,
-      sideWidth: actionsEl ? actionsEl.offsetWidth + gap : 0,
+      sideWidth: actionsEl ? actionsEl.offsetWidth + sideGap : 0,
       gap,
       pillGap,
       pillWidths: [...pillsEl.children].map((el) => (el as HTMLElement).offsetWidth),
+      titleWidth: textWidth(text, font),
       titleLines: (width) => textLines(text, font, width),
     });
     stacked = plan.stacked;
@@ -89,7 +91,7 @@
 
 <div class="rounded-xl border border-line bg-surface-raised">
   <div
-    class="flex cursor-pointer items-start gap-2 rounded-t-xl px-3 py-2 transition-colors hover:bg-highlight xl:gap-3 xl:px-4 xl:py-3 {expanded ? '' : 'rounded-b-xl'}"
+    class="flex cursor-pointer items-start gap-2 rounded-t-xl px-3 py-3 transition-colors hover:bg-highlight xl:gap-3 xl:px-4 xl:py-4 {expanded ? '' : 'rounded-b-xl'}"
     role="presentation"
     onclick={onToggle}
   >
@@ -98,9 +100,9 @@
         <Checkbox checked={selected} onChange={onSelect} aria-label={title} />
       </span>
     {/if}
-    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
       <!-- Row 1: the title, then the preview pills and actions; both get their own rows when sharing one would squeeze the title (utils/titleRowLayout). -->
-      <div bind:this={rowEl} class="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+      <div bind:this={rowEl} class="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1">
         <h3 class="m-0 min-w-0 text-base font-semibold wrap-anywhere text-content xl:text-lg {showPreview && stacked ? 'basis-full' : 'flex-1'}">
           <button
             bind:this={titleEl}
@@ -115,7 +117,8 @@
           >{title}</button>
         </h3>
         {#if showPreview || actions}
-          <div class="flex min-w-0 items-start gap-x-2 {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
+          <!-- The offset centres a 22px pill on the title's first line (24px, 28px from xl); baseline alignment would pick its last line. -->
+          <div class="mt-px flex min-w-0 items-start gap-x-2 xl:mt-[3px] {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
             {#if showPreview}
               <div
                 bind:this={pillsEl}
