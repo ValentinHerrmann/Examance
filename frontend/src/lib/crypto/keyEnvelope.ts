@@ -10,7 +10,8 @@ export const ENVELOPE_VERSION = 1;
 /** Argon2id parameters for the password and recovery-code KEKs. */
 export const KEK_KDF_PARAMS = { t: 3, m: 65536, p: 4 } as const;
 
-export type EnvelopeKind = 'password' | 'recovery' | 'passkey';
+/** `agent`: a copy for one agent token's bridge (issue #361); the server never lists it with the browser's set, so it is outside the pinned fingerprint. */
+export type EnvelopeKind = 'password' | 'recovery' | 'passkey' | 'agent';
 
 /** What a wrap protects: not just the DEK. `decrypt()` walks primary -> fallback -> legacy, so records may open only under superseded PBKDF2 keys. Migration is the only moment all three exist together, so all are captured; wrapping the DEK alone would strand those records at the first passwordless sign-in. */
 export interface KeyBundle {
@@ -45,6 +46,7 @@ const INFO: Record<EnvelopeKind, string> = {
   password: 'examance-kek-password-v1',
   recovery: 'examance-kek-recovery-v1',
   passkey: 'examance-kek-passkey-v1',
+  agent: 'examance-kek-agent-v1',
 };
 
 export function randomBytes(length: number): Uint8Array {
@@ -155,6 +157,11 @@ export async function unwrapWithSecret(
 /** Derive the key-encryption key from a passkey's PRF output. */
 export async function derivePrfKek(prfOutput: Uint8Array, salt: Uint8Array): Promise<CryptoKey> {
   return hkdfKek(prfOutput, salt, 'passkey');
+}
+
+/** Derive the KEK of an agent token's wrap from its 32-byte random key secret (high entropy, so HKDF suffices; the bridge derives the same in Node). */
+export async function deriveAgentKek(keySecret: Uint8Array, salt: Uint8Array): Promise<CryptoKey> {
+  return hkdfKek(keySecret, salt, 'agent');
 }
 
 /** AAD for a wrap: binds ciphertext to account, factor and DEK generation, so a wrap can't be replayed under another kind or key generation. Does not stop a server substituting the whole set; see `envelopeFingerprint`. */

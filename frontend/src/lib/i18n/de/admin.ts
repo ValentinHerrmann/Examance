@@ -41,6 +41,8 @@ export const admin = {
         server_latex: 'LaTeX auf dem Server kompilieren',
         exercise_sharing: 'Aufgaben teilen und übernehmen',
         result_delivery: 'Korrigierte Arbeiten per E-Mail und Artemis verschicken',
+        agent_access: 'KI-Agenten (MCP) mit Prüfungen und Aufgaben arbeiten lassen',
+        agent_student_data: 'KI-Agenten Zugriff auf Schülerdaten erlauben (nur lokale KI)',
         exercisesAlways: 'Prüfungen und Aufgaben liegen immer auf dem Server.',
     },
     pending: {
@@ -72,6 +74,8 @@ export const admin = {
         columnLatex: 'LaTeX auf Server',
         columnSharing: 'Aufgaben teilen',
         columnDelivery: 'E-Mail & Artemis',
+        columnAgents: 'KI-Agenten',
+        columnAgentStudents: 'Agenten: Schülerdaten',
         columnActions: 'Aktionen',
         statusActive: 'Aktiv',
         statusInvited: 'Eingeladen',

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Always-allowed domains (issue #53): a verified registration from a listed domain is approved on the spot with that domain's features. Changes apply to future registrations only.
   import { faTrash } from "@fortawesome/free-solid-svg-icons";
-  import { ALL_FEATURES_ON, type AccountFeature, type AccountFeatures, type AllowedDomain } from "#lib/api/admin";
+  import { DEFAULT_FEATURES, type AccountFeature, type AccountFeatures, type AllowedDomain } from "#lib/api/admin";
   import { t } from "#lib/i18n";
   import { Alert, Button, Field, TextInput } from "#lib/components/ui";
   import FeatureMatrix from "./FeatureMatrix.svelte";
@@ -19,12 +19,12 @@
   let { domains, busy, onAdd, onToggleFeature, onRemove }: Props = $props();
 
   let newDomain = $state("");
-  let features = $state<AccountFeatures>({ ...ALL_FEATURES_ON });
+  let features = $state<AccountFeatures>({ ...DEFAULT_FEATURES });
 
   async function submit() {
     if (await onAdd(newDomain.trim(), $state.snapshot(features))) {
       newDomain = "";
-      features = { ...ALL_FEATURES_ON };
+      features = { ...DEFAULT_FEATURES };
     }
   }
 </script>

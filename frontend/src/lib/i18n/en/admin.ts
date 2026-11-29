@@ -43,6 +43,8 @@ export const admin: Translations['admin'] = {
         server_latex: 'Compile LaTeX on the server',
         exercise_sharing: 'Share and copy exercises',
         result_delivery: 'Send graded exams by e-mail and Artemis',
+        agent_access: 'Let AI agents (MCP) work with exams and exercises',
+        agent_student_data: 'Let AI agents access student data (local AI only)',
         exercisesAlways: 'Exams and exercises always live on the server.',
     },
     pending: {
@@ -74,6 +76,8 @@ export const admin: Translations['admin'] = {
         columnLatex: 'LaTeX on server',
         columnSharing: 'Exercise sharing',
         columnDelivery: 'E-mail & Artemis',
+        columnAgents: 'AI agents',
+        columnAgentStudents: 'Agents: student data',
         columnActions: 'Actions',
         statusActive: 'Active',
         statusInvited: 'Invited',

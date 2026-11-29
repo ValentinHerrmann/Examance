@@ -8,8 +8,10 @@ import {
 import { deriveSessionKey } from '#lib/crypto/sessionKey';
 import { base64ToUint8Array, stripBase64Padding, toArrayBuffer, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import {
+  ENVELOPE_VERSION,
   KEK_KDF_PARAMS,
   buildBundle,
+  deriveAgentKek,
   derivePrfKek,
   deriveSecretKek,
   envelopeFingerprint,
@@ -480,6 +482,45 @@ export function vaultFromSession(): OpenedVault | null {
     legacy: state.legacyMasterKeyRaw,
     keyId: currentKeyId(),
     migrated: false,
+  };
+}
+
+/** An agent token's key copy as the API takes it (`AgentEnvelopeIn`). */
+export interface AgentEnvelopePayload {
+  kdf: 'hkdf';
+  kdf_salt_b64: string;
+  kdf_params: Record<string, number>;
+  wrapped_bundle_b64: string;
+  wrap_iv_b64: string;
+  key_id_b64: string;
+  envelope_version: number;
+}
+
+/** Wrap the open session's key bundle for one agent token (issue #361): returns the payload for the create request and the key secret, which only the token string shown once carries. The pin is left alone on purpose: the server never lists agent wraps with the browser's set, and it cannot forge one without the secret. */
+export async function buildAgentEnvelope(
+  teacherId: string,
+  vault: OpenedVault,
+): Promise<{ payload: AgentEnvelopePayload; keySecret: Uint8Array }> {
+  const keySecret = randomBytes(32);
+  const salt = randomBytes(16);
+  const kek = await deriveAgentKek(keySecret, salt);
+  const bundle = buildBundle(vault.dek, vault.fallback, vault.legacy);
+  const wrapped = await wrapBundle(kek, bundle, teacherId, 'agent', vault.keyId);
+  const envelope: KeyEnvelope = { kind: 'agent', credentialIdB64: null, kdf: 'hkdf', kdfSalt: salt, kdfParams: {}, ...wrapped };
+  if (!(await verifyWrap(kek, envelope, teacherId, vault.keyId, vault.dek))) {
+    throw new Error('The agent key copy failed its own round-trip check.');
+  }
+  return {
+    keySecret,
+    payload: {
+      kdf: 'hkdf',
+      kdf_salt_b64: uint8ArrayToBase64(salt),
+      kdf_params: {},
+      wrapped_bundle_b64: uint8ArrayToBase64(wrapped.wrappedBundle),
+      wrap_iv_b64: uint8ArrayToBase64(wrapped.wrapIv),
+      key_id_b64: uint8ArrayToBase64(vault.keyId),
+      envelope_version: ENVELOPE_VERSION,
+    },
   };
 }
 
