@@ -7871,6 +7871,267 @@
         }
       }
     },
+    "/api/v1/user/agent-tokens": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List Agent Tokens",
+        "description": "The account's live agent tokens; expired ones stay listed until retention removes them.",
+        "operationId": "list_agent_tokens_api_v1_user_agent_tokens_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTokenList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Create Agent Token",
+        "description": "Create a token after a fresh factor confirmation; the full token is answered only here. A student scope needs the browser-built `agent` key envelope, stored in the same transaction.",
+        "operationId": "create_agent_token_api_v1_user_agent_tokens_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTokenCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTokenCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/user/agent-tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Revoke Agent Token",
+        "description": "Revoke a token at once: the row and its key copy are deleted.",
+        "operationId": "revoke_agent_token_api_v1_user_agent_tokens__token_id__delete",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/whoami": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Whoami",
+        "description": "What the bridge may do: account, scopes after the capability check, storage mode and the versions it must fit.",
+        "operationId": "whoami_api_v1_agent_whoami_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentWhoami"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/envelope": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Agent Envelope",
+        "description": "The token's own `agent` key copy; only while a student scope holds (switch on, \"all-server\").",
+        "operationId": "agent_envelope_api_v1_agent_envelope_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEnvelopeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash": {
       "get": {
         "tags": [
@@ -10502,12 +10763,22 @@
             "type": "boolean",
             "title": "Result Delivery",
             "default": true
+          },
+          "agent_access": {
+            "type": "boolean",
+            "title": "Agent Access",
+            "default": false
+          },
+          "agent_student_data": {
+            "type": "boolean",
+            "title": "Agent Student Data",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "AccountFeatures",
-        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209)."
+        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), agent_access and agent_student_data (MCP bridge, issue #361; off by default)."
       },
       "AccountFeaturesUpdate": {
         "properties": {
@@ -10554,6 +10825,28 @@
               }
             ],
             "title": "Result Delivery"
+          },
+          "agent_access": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Access"
+          },
+          "agent_student_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Student Data"
           }
         },
         "additionalProperties": false,
@@ -10940,6 +11233,406 @@
           "password_set"
         ],
         "title": "AdminUserResponse"
+      },
+      "AgentEnvelopeIn": {
+        "properties": {
+          "kdf": {
+            "type": "string",
+            "const": "hkdf",
+            "title": "Kdf"
+          },
+          "kdf_salt_b64": {
+            "type": "string",
+            "title": "Kdf Salt B64"
+          },
+          "kdf_params": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Kdf Params"
+          },
+          "wrapped_bundle_b64": {
+            "type": "string",
+            "title": "Wrapped Bundle B64"
+          },
+          "wrap_iv_b64": {
+            "type": "string",
+            "title": "Wrap Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "envelope_version": {
+            "type": "integer",
+            "title": "Envelope Version",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "kdf",
+          "kdf_salt_b64",
+          "wrapped_bundle_b64",
+          "wrap_iv_b64",
+          "key_id_b64"
+        ],
+        "title": "AgentEnvelopeIn",
+        "description": "The data key wrapped in the browser under HKDF(keySecret); AAD `<teacher id>|agent|<key id base64url>|<envelope version>` as for every wrap."
+      },
+      "AgentEnvelopeOut": {
+        "properties": {
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "kdf": {
+            "type": "string",
+            "title": "Kdf"
+          },
+          "kdf_salt_b64": {
+            "type": "string",
+            "title": "Kdf Salt B64"
+          },
+          "kdf_params": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Kdf Params"
+          },
+          "wrapped_bundle_b64": {
+            "type": "string",
+            "title": "Wrapped Bundle B64"
+          },
+          "wrap_iv_b64": {
+            "type": "string",
+            "title": "Wrap Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "envelope_version": {
+            "type": "integer",
+            "title": "Envelope Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "teacher_id",
+          "kdf",
+          "kdf_salt_b64",
+          "kdf_params",
+          "wrapped_bundle_b64",
+          "wrap_iv_b64",
+          "key_id_b64",
+          "envelope_version"
+        ],
+        "title": "AgentEnvelopeOut"
+      },
+      "AgentScopeInfo": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "student_data": {
+            "type": "boolean",
+            "title": "Student Data"
+          },
+          "requires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "student_data",
+          "requires",
+          "unavailable_reason"
+        ],
+        "title": "AgentScopeInfo",
+        "description": "One scope as the token dialog renders it: display order, whether it touches student data, the scope it needs, and why it is unavailable now (None = available)."
+      },
+      "AgentTokenCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "lifetime_days": {
+            "type": "integer",
+            "enum": [
+              1,
+              7,
+              30,
+              90
+            ],
+            "title": "Lifetime Days",
+            "default": 30
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Scopes"
+          },
+          "envelope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentEnvelopeIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/FactorConfirmation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "scopes",
+          "confirmation"
+        ],
+        "title": "AgentTokenCreate"
+      },
+      "AgentTokenCreated": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "agent_token": {
+            "$ref": "#/components/schemas/AgentTokenOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "agent_token"
+        ],
+        "title": "AgentTokenCreated",
+        "description": "Shown once. `token` is the server part; the browser appends `.<keySecret>` for the bridge."
+      },
+      "AgentTokenList": {
+        "properties": {
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/AgentTokenOut"
+            },
+            "type": "array",
+            "title": "Tokens"
+          },
+          "server_version": {
+            "type": "string",
+            "title": "Server Version"
+          },
+          "min_bridge_version": {
+            "type": "string",
+            "title": "Min Bridge Version"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/AgentScopeInfo"
+            },
+            "type": "array",
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "server_version",
+          "min_bridge_version",
+          "scopes"
+        ],
+        "title": "AgentTokenList"
+      },
+      "AgentTokenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "effective_scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Scopes"
+          },
+          "has_key_envelope": {
+            "type": "boolean",
+            "title": "Has Key Envelope"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "last_bridge_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Bridge Version"
+          },
+          "bridge_outdated": {
+            "type": "boolean",
+            "title": "Bridge Outdated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "effective_scopes",
+          "has_key_envelope",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "last_bridge_version",
+          "bridge_outdated"
+        ],
+        "title": "AgentTokenOut"
+      },
+      "AgentWhoami": {
+        "properties": {
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "token_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Token Id"
+          },
+          "token_name": {
+            "type": "string",
+            "title": "Token Name"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "effective_scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Scopes"
+          },
+          "storage_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mode"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "server_version": {
+            "type": "string",
+            "title": "Server Version"
+          },
+          "min_bridge_version": {
+            "type": "string",
+            "title": "Min Bridge Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "teacher_id",
+          "email",
+          "token_id",
+          "token_name",
+          "scopes",
+          "effective_scopes",
+          "storage_mode",
+          "expires_at",
+          "server_version",
+          "min_bridge_version"
+        ],
+        "title": "AgentWhoami"
       },
       "AllowedDomainRequest": {
         "properties": {
@@ -14893,6 +15586,86 @@
         "title": "ExtraNotes",
         "description": "The writing space's heading and note and the rest-of-page area (issues #156, #228); heights in cm, the layout fills the page within them."
       },
+      "FactorConfirmation": {
+        "properties": {
+          "factor": {
+            "type": "string",
+            "enum": [
+              "password",
+              "totp",
+              "passkey"
+            ],
+            "title": "Factor"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "challenge_b64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge B64"
+          },
+          "credential_json": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16384
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "factor"
+        ],
+        "title": "FactorConfirmation",
+        "description": "One factor proven again: `password`; `totp` with `code`; or `passkey` with a ceremony from `POST /webauthn/login/options` (`handle`, `challenge_b64`, `credential_json`)."
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -18828,6 +19601,10 @@
     {
       "name": "keys",
       "description": "Wrapped copies of the client's data-encryption key. Opaque to the server: ciphertext, a public salt and public KDF parameters only."
+    },
+    {
+      "name": "agents",
+      "description": "Personal agent tokens for the local MCP bridge (issue #361). Token management needs a browser session; agent tokens reach only the routes of their scopes."
     },
     {
       "name": "meta",

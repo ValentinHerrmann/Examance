@@ -47,10 +47,20 @@ class AgentTokenOut(BaseModel):
     bridge_outdated: bool
 
 
+class AgentScopeInfo(BaseModel):
+    """One scope as the token dialog renders it: display order, whether it touches student data, the scope it needs, and why it is unavailable now (None = available)."""
+
+    scope: str
+    student_data: bool
+    requires: str | None
+    unavailable_reason: str | None
+
+
 class AgentTokenList(BaseModel):
     tokens: list[AgentTokenOut]
     server_version: str
     min_bridge_version: str
+    scopes: list[AgentScopeInfo]
 
 
 class AgentTokenCreated(BaseModel):

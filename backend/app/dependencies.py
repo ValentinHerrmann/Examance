@@ -107,12 +107,7 @@ async def _agent_teacher(
     from app.services.capabilities import agent_scope_allowed
 
     context = await _authenticate_agent(request, db, raw, access_token)
-    route = request.scope.get("route")
-    root = request.scope.get("root_path") or ""
-    path = request.url.path
-    if root and path.startswith(root):
-        path = path[len(root) :]
-    required = required_scopes(request.method, path, getattr(route, "path_format", None))
+    required = required_scopes(request.method, request.scope.get("route"))
     if required is None:
         raise _agent_scope_refused("Agent tokens cannot use this endpoint.")
     # Agents never erase for good; GDPR erasure stays a decision made in the app.

@@ -16,6 +16,7 @@ from app.models.teacher import Teacher
 from app.schemas.agent_tokens import (
     AgentEnvelopeIn,
     AgentEnvelopeOut,
+    AgentScopeInfo,
     AgentTokenCreate,
     AgentTokenCreated,
     AgentTokenList,
@@ -26,7 +27,7 @@ from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, enco
 from app.schemas.key_envelope import KEY_ID_BYTES
 from app.services import agent_tokens
 from app.services import audit as audit_svc
-from app.services.agent_scopes import ALL_SCOPES, STUDENT_SCOPES
+from app.services.agent_scopes import ALL_SCOPES, SCOPE_REQUIRES, STUDENT_SCOPES
 from app.services.capabilities import agent_scope_allowed, require_agent_access
 from app.services.key_envelope import AGENT_KIND, MAX_WRAPPED_BUNDLE_BYTES, current_key_id
 from app.services.step_up import confirm_factor
@@ -69,6 +70,9 @@ def _checked_scopes(teacher: Teacher, requested: list[str]) -> list[str]:
                 detail=f"The scope {scope} is not available for this account.",
                 headers={"code": "ERR_AGENT_SCOPE", "X-Agent-Scope-Reason": reason},
             )
+    for scope, needed in SCOPE_REQUIRES.items():
+        if scope in requested and needed not in requested:
+            raise _bad_request(f"The scope {scope} needs {needed}.", "ERR_AGENT_SCOPE_REQUIRES")
     return [s for s in ALL_SCOPES if s in requested]
 
 
@@ -116,6 +120,15 @@ async def list_agent_tokens(db: DB, teacher: CurrentTeacher) -> AgentTokenList:
         tokens=[_to_out(row, teacher) for row in rows],
         server_version=settings.APP_VERSION,
         min_bridge_version=agent_tokens.min_bridge_version(),
+        scopes=[
+            AgentScopeInfo(
+                scope=scope,
+                student_data=scope in STUDENT_SCOPES,
+                requires=SCOPE_REQUIRES.get(scope),
+                unavailable_reason=agent_scope_allowed(teacher, scope),
+            )
+            for scope in ALL_SCOPES
+        ],
     )
 
 

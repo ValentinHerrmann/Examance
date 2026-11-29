@@ -1,9 +1,10 @@
 """Agent token scopes and the default-deny route table (issue #361, docs/dev/agent_bridge.md). An agent token reaches only the routes listed here; never add an /auth, /keys, /user, /admin, trash purge, sharing/delivery or agent-token route."""
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Sequence
 
-from starlette.routing import compile_path
+from fastapi.routing import iter_route_contexts
+from starlette.routing import BaseRoute
 
 EXERCISES_READ = "exercises:read"
 EXERCISES_WRITE = "exercises:write"
@@ -27,11 +28,13 @@ CONTENT_SCOPES = (
 )
 STUDENT_SCOPES = (RESULTS_READ, STUDENTS_READ, SCANS_READ, SCORES_WRITE)
 ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
+# A scope that only makes sense with another: suggestions sit in encrypted rows, so the bridge must read a row before it may write one.
+SCOPE_REQUIRES: dict[str, str] = {SCORES_WRITE: RESULTS_READ}
 
 _V1 = "/api/v1"
 _LATEX_READ = frozenset({EXERCISES_READ, EXAMS_READ})
 
-# (method, full route template) -> scopes of which the token needs any one.
+# (method, full route `path_format`, so no `:path` convertors) -> scopes of which the token needs any one.
 ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     # Own exercise library; DELETE goes through the trash.
     ("GET", f"{_V1}/exercises"): frozenset({EXERCISES_READ}),
@@ -67,9 +70,9 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/latex/template-packages"): _LATEX_READ,
     # The files both LaTeX engines read; the bridge's WASM engine fetches them like the browser.
     ("GET", f"{_V1}/texlive/index.json"): _LATEX_READ,
-    ("GET", f"{_V1}/texlive/{{tree_path:path}}"): _LATEX_READ,
+    ("GET", f"{_V1}/texlive/{{tree_path}}"): _LATEX_READ,
     ("GET", f"{_V1}/latex-assets/index.json"): _LATEX_READ,
-    ("GET", f"{_V1}/latex-assets/{{asset_path:path}}"): _LATEX_READ,
+    ("GET", f"{_V1}/latex-assets/{{asset_path}}"): _LATEX_READ,
     ("POST", f"{_V1}/compile/latex/jobs"): frozenset({COMPILE_SERVER}),
     ("GET", f"{_V1}/compile/latex/jobs/{{job_id}}"): frozenset({COMPILE_SERVER}),
     # Student data, ciphertext only: the bridge decrypts locally.
@@ -103,28 +106,45 @@ FORBIDDEN_PREFIXES = (
 )
 
 
-def _compiled() -> list[tuple[str, str, Any, frozenset[str]]]:
-    entries = []
-    for (method, template), scopes in ROUTE_SCOPES.items():
+def _check_table() -> None:
+    for _method, template in ROUTE_SCOPES:
         if template.startswith(FORBIDDEN_PREFIXES) or "/shares" in template:
             raise RuntimeError(f"agent scope table must not list {template}")
-        regex, path_format, _ = compile_path(template)
-        entries.append((method, path_format, regex, scopes))
-    return entries
 
 
-_ENTRIES = _compiled()
+_check_table()
+
+# id(APIRoute) -> (method -> scopes), filled once by `bind_routes` after every router is included.
+_BOUND: dict[int, dict[str, frozenset[str]]] = {}
 
 
-def required_scopes(method: str, path: str, route_path_format: str | None) -> frozenset[str] | None:
-    """The scopes (any one suffices) the matched route needs, or None when agents may not call it. The concrete *path* must match a full template, and the matched route's own template must end it, so a sub-router's relative "/{id}" cannot stand in for another route."""
-    if not route_path_format:
+def bind_routes(routes: Sequence[BaseRoute]) -> None:
+    """Resolve every table entry to the route object FastAPI dispatches to, so requests are checked by route identity, never by comparing templates; fails at startup when an entry has no route or a route object is mounted under a second, unlisted path."""
+    found: dict[int, dict[str, frozenset[str]]] = {}
+    paths_of: dict[int, set[str]] = {}
+    seen: set[tuple[str, str]] = set()
+    for ctx in iter_route_contexts(routes):
+        route, path_format = ctx.original_route, ctx.path_format
+        if not path_format:
+            continue
+        paths_of.setdefault(id(route), set()).add(path_format)
+        for method in ctx.methods or ():
+            scopes = ROUTE_SCOPES.get((method, path_format))
+            if scopes is not None:
+                found.setdefault(id(route), {})[method] = scopes
+                seen.add((method, path_format))
+    missing = sorted(set(ROUTE_SCOPES) - seen)
+    if missing:
+        raise RuntimeError(f"agent scope table lists routes that do not exist: {missing}")
+    for route_id in found:
+        if len(paths_of[route_id]) > 1:
+            raise RuntimeError(f"agent-reachable route is mounted twice: {sorted(paths_of[route_id])}")
+    _BOUND.clear()
+    _BOUND.update(found)
+
+
+def required_scopes(method: str, route: object) -> frozenset[str] | None:
+    """The scopes (any one suffices) the dispatched *route* needs for *method*, or None when agents may not call it (default deny, also before `bind_routes` ran)."""
+    if route is None:
         return None
-    for entry_method, path_format, regex, scopes in _ENTRIES:
-        if (
-            entry_method == method
-            and path_format.endswith(route_path_format)
-            and regex.match(path)
-        ):
-            return scopes
-    return None
+    return _BOUND.get(id(route), {}).get(method)

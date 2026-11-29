@@ -50,7 +50,7 @@ from app.routers import (
     user,
     webauthn,
 )
-from app.services import blob_store
+from app.services import agent_scopes, blob_store
 
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
@@ -321,6 +321,8 @@ def create_app() -> FastAPI:
                 body["blob_store"] = "unavailable"
         return body
 
+    # Last, once every router is in: agent tokens reach exactly the routes resolved here (issue #361).
+    agent_scopes.bind_routes(app.routes)
     return app
 
 
