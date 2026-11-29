@@ -2,7 +2,7 @@
  * Svelte action: sizes an element to the height left in `.app-main` below its top edge, minus the siblings that follow it,
  * the page's bottom padding and the footer (issue #212). Notices that appear above or below then shrink the element instead
  * of making the page scroll. Re-measures on resize and whenever the parent's or the main area's size changes.
- * With `sticky`, it instead caps a sticky element's max-height to the space between its on-screen top and the bottom of `.app-main` (re-measured on scroll), so its bottom edge is on screen before and after it sticks.
+ * With `sticky`, it instead sets a sticky element's height to the space between its on-screen top and the bottom of `.app-main` (re-measured on scroll), so its bottom edge sits at the screen bottom before and after it sticks, however little it holds (capped by the start view and the tallest sibling).
  */
 export function fillViewport(node: HTMLElement, options: { min?: number; sticky?: boolean } = {}) {
   let min = options.min ?? 352;
@@ -12,10 +12,7 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
 
   const measure = () => {
     if (sticky) {
-      const offset = Number.parseFloat(getComputedStyle(node).top) || 0;
-      const box = main.getBoundingClientRect();
-      const top = Math.max(node.getBoundingClientRect().top, box.top + offset);
-      node.style.maxHeight = `${Math.max(0, Math.floor(box.top + main.clientHeight - top - offset))}px`;
+      measureSticky();
       return;
     }
     const mainTop = main.getBoundingClientRect().top;
@@ -29,6 +26,19 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
     const shell = node.closest<HTMLElement>('.mx-auto.w-full');
     const pad = shell ? Number.parseFloat(getComputedStyle(shell).paddingBottom) || 0 : 0;
     const next = Math.max(min, Math.floor(main.clientHeight - top - below - footer - pad));
+    if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
+  };
+
+  const measureSticky = () => {
+    const offset = Number.parseFloat(getComputedStyle(node).top) || 0;
+    const box = main.getBoundingClientRect();
+    const bottom = box.top + main.clientHeight - offset;
+    const visible = bottom - Math.max(node.getBoundingClientRect().top, box.top + offset);
+    // Never taller than the start view or the tallest sibling, or the growing column would lengthen the page as it scrolls.
+    const parentTop = (node.parentElement ?? node).getBoundingClientRect().top + main.scrollTop;
+    let tallest = 0;
+    for (const el of node.parentElement?.children ?? []) if (el !== node) tallest = Math.max(tallest, (el as HTMLElement).offsetHeight);
+    const next = Math.floor(Math.max(0, Math.min(visible, Math.max(bottom - parentTop, tallest))));
     if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
   };
 
