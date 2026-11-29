@@ -1,4 +1,4 @@
-"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209). The frontend renders from `capabilities_for`; endpoints enforce it."""
+"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_agent_access` and `allow_agent_student_data` (issue #361). The frontend renders from `capabilities_for`; endpoints enforce it."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,9 +9,22 @@ from app.config import settings
 from app.dependencies import get_teaching_teacher
 from app.models.teacher import STORAGE_MODES, Teacher
 from app.services import email as email_svc
+from app.services.agent_scopes import (
+    ALL_SCOPES,
+    COMPILE_SERVER,
+    LIBRARY_SHARED,
+    STUDENT_SCOPES,
+)
 
 # The switches an admin can set per account, by their API name. Order is display order.
-ACCOUNT_FEATURES = ("server_results", "server_latex", "exercise_sharing", "result_delivery")
+ACCOUNT_FEATURES = (
+    "server_results",
+    "server_latex",
+    "exercise_sharing",
+    "result_delivery",
+    "agent_access",
+    "agent_student_data",
+)
 
 
 @dataclass(frozen=True)
@@ -37,6 +50,9 @@ def account_features(teacher: Teacher) -> dict[str, bool]:
         "server_latex": teacher.allow_server_latex,
         "exercise_sharing": teacher.allow_exercise_sharing,
         "result_delivery": teacher.allow_result_delivery,
+        "agent_access": teacher.allow_agent_access,
+        # Without agent access the student switch means nothing, so it never reads as on alone.
+        "agent_student_data": teacher.allow_agent_access and teacher.allow_agent_student_data,
     }
 
 
@@ -111,3 +127,31 @@ async def require_server_results_writable(  # NOSONAR(S7503)
     if teacher.storage_mode == "all-server":
         return teacher
     raise _not_allowed("Storing grading results on the server is not enabled for this account.")
+
+
+# Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
+async def require_agent_access(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503)
+    """The signed-in teacher, if their account may create agent tokens for the MCP bridge (issue #361)."""
+    if not capabilities_for(teacher).features.get("agent_access"):
+        raise _not_allowed("Agent access is not enabled for this account.")
+    return teacher
+
+
+def agent_scope_allowed(teacher: Teacher, scope: str) -> str | None:
+    """None if *teacher* may use agent token *scope* now, else the reason code; the one decision point, re-run on every agent request."""
+    if scope not in ALL_SCOPES:
+        return "unknown_scope"
+    features = capabilities_for(teacher).features
+    if not features.get("agent_access"):
+        return "agent_access"
+    if scope == LIBRARY_SHARED and not features.get("exercise_sharing"):
+        return "exercise_sharing"
+    if scope == COMPILE_SERVER and not features.get("server_latex"):
+        return "server_latex"
+    if scope in STUDENT_SCOPES:
+        if not features.get("agent_student_data"):
+            return "agent_student_data"
+        # In hybrid mode results live only in the browser; the server holds nothing to hand out.
+        if teacher.storage_mode != "all-server":
+            return "storage_mode"
+    return None

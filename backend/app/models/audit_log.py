@@ -88,6 +88,9 @@ class AuditLog(Base):
             # Objections through the result link (issue #226, migration 0066).
             "REVIEW_SUBMITTED",
             "REVIEW_REPLIED",
+            # Agent tokens for the MCP bridge (issue #361, migration 0079).
+            "AGENT_TOKEN_CREATED",
+            "AGENT_TOKEN_REVOKED",
             name="audit_action",
         ),
         nullable=False,

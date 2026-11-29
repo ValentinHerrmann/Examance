@@ -31,6 +31,7 @@ from app.models.student_identity import StudentIdentity
 from app.models.teacher import Teacher
 from app.models.trash_item import TrashItem
 from app.services import (
+    agent_tokens,
     blob_store,
     exam_statistics,
     result_deliveries,
@@ -188,6 +189,8 @@ async def run(*, dry_run: bool = False) -> int:
             PasswordResetToken.expires_at < now, PasswordResetToken.used_at.isnot(None)
         )
         stale_reset_count = await _count(db, PasswordResetToken, stale_reset_filter)
+        # Expired agent tokens (issue #361) and their key copies: nothing can present them any more.
+        expired_agent_count = await agent_tokens.purge_expired(db, now, dry_run=True)
 
         # 13. Trash entries past their grace period (issue #125); their scan files go with them.
         expired_trash = list(await db.scalars(select(TrashItem).where(TrashItem.purge_after < now)))
@@ -213,6 +216,7 @@ async def run(*, dry_run: bool = False) -> int:
             + len(purge_exam_ids)
             + stale_refresh_count
             + stale_reset_count
+            + expired_agent_count
             + len(expired_trash)
             + expired_share_count
             + stale_delivery_count
@@ -308,6 +312,8 @@ async def run(*, dry_run: bool = False) -> int:
 
         if stale_reset_count:
             await db.execute(delete(PasswordResetToken).where(stale_reset_filter))
+
+        await agent_tokens.purge_expired(db, now)
 
         # Audit the exam expiries. Deliberately no entry per erased student record: that would recreate, in the audit trail, the very identifiers the erasure is meant to remove.
         db.add_all(

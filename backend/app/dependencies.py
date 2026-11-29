@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import jwt
-from fastapi import Cookie, Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import DbDep
+from app.models.agent_token import AgentToken
 from app.models.exam import Exam
 from app.models.exercise import Exercise
 from app.models.scan_submission import ScanSubmission
@@ -66,12 +67,79 @@ async def _decode_session(
     return teacher, payload
 
 
+@dataclass(frozen=True)
+class AgentContext:
+    """A verified agent request (services/agent_tokens.authenticate): the token, its account and the scopes that hold right now."""
+
+    token: AgentToken
+    teacher: Teacher
+    scopes: tuple[str, ...]
+
+
+def _agent_scope_refused(detail: str, reason: str | None = None) -> HTTPException:
+    headers = {"code": "ERR_AGENT_SCOPE"}
+    if reason:
+        headers["X-Agent-Scope-Reason"] = reason
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail, headers=headers)
+
+
+async def _authenticate_agent(
+    request: Request, db: AsyncSession, raw: str, access_token: str | None
+) -> AgentContext:
+    """Verify an agent token; a request carrying a session cookie as well is refused, so one request never mixes the two credentials."""
+    # Imported here: services.capabilities imports this module.
+    from app.services import agent_tokens
+
+    if access_token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Send either a session cookie or an agent token, not both.",
+            headers={"code": "ERR_AGENT_CREDENTIALS"},
+        )
+    return await agent_tokens.authenticate(request, db, raw)
+
+
+async def _agent_teacher(
+    request: Request, db: AsyncSession, raw: str, access_token: str | None
+) -> Teacher:
+    """The account behind an agent token, only on a route the scope table lists for one of its effective scopes (default deny, services/agent_scopes.py)."""
+    from app.services.agent_scopes import required_scopes
+    from app.services.capabilities import agent_scope_allowed
+
+    context = await _authenticate_agent(request, db, raw, access_token)
+    route = request.scope.get("route")
+    root = request.scope.get("root_path") or ""
+    path = request.url.path
+    if root and path.startswith(root):
+        path = path[len(root) :]
+    required = required_scopes(request.method, path, getattr(route, "path_format", None))
+    if required is None:
+        raise _agent_scope_refused("Agent tokens cannot use this endpoint.")
+    # Agents never erase for good; GDPR erasure stays a decision made in the app.
+    if request.query_params.get("permanent", "").lower() not in ("", "false", "0"):
+        raise _agent_scope_refused("Agent tokens cannot delete permanently.")
+    if not required & set(context.scopes):
+        held = sorted(required & set(context.token.scopes))
+        reason = agent_scope_allowed(context.teacher, held[0]) if held else "missing_scope"
+        raise _agent_scope_refused(
+            "This agent token lacks the permission for this endpoint.", reason
+        )
+    return context.teacher
+
+
 async def get_current_teacher(
+    request: Request,
     db: DB,
     access_token: str | None = Cookie(default=None),
     x_expected_account: str | None = Header(default=None, include_in_schema=False),
+    authorization: str | None = Header(default=None, include_in_schema=False),
 ) -> Teacher:
-    """The signed-in Teacher of a full session, else 401/403."""
+    """The signed-in Teacher of a full session, or of an agent token on a route its scopes allow (issue #361); else 401/403."""
+    from app.services.agent_tokens import bearer_agent_token
+
+    raw_agent = bearer_agent_token(authorization)
+    if raw_agent is not None:
+        return await _agent_teacher(request, db, raw_agent, access_token)
     teacher, payload = await _decode_session(access_token, x_expected_account, db)
     # Everything outside the login and enrollment endpoints needs a session that two distinct factors earned. A token minted halfway through a sign-in, or for an account that has not finished enrolling, reaches nothing else.
     scope = payload.get("scope", "full")
@@ -121,10 +189,11 @@ async def get_pending_teacher(
 
 # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
 async def get_admin_teacher(  # NOSONAR(S7503)
+    request: Request,
     teacher: Teacher = Depends(get_current_teacher),
 ) -> Teacher:
-    """Require admin role."""
-    if teacher.role != "admin":
+    """Require admin role, from a session cookie only: an agent token never reaches an admin endpoint."""
+    if teacher.role != "admin" or getattr(request.state, "agent_token", None) is not None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required.")
     return teacher
 
@@ -223,8 +292,28 @@ async def require_not_frozen(
         await maintenance.ensure_teaching_allowed(db, code="ERR_MAINTENANCE_ACCOUNT_PAUSED")
 
 
+async def get_agent_context(
+    request: Request,
+    db: DB,
+    access_token: str | None = Cookie(default=None),
+    authorization: str | None = Header(default=None, include_in_schema=False),
+) -> AgentContext:
+    """An agent token's verified context, for the agent-only `/agent/*` endpoints; a cookie session gets 401 there."""
+    from app.services.agent_tokens import bearer_agent_token
+
+    raw_agent = bearer_agent_token(authorization)
+    if raw_agent is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="An agent token is required.",
+            headers={"WWW-Authenticate": "Bearer", "code": "ERR_AGENT_TOKEN_INVALID"},
+        )
+    return await _authenticate_agent(request, db, raw_agent, access_token)
+
+
 # FastAPI's recommended dependency form; new signatures use these instead of `= Depends(...)` defaults.
 CurrentTeacher = Annotated[Teacher, Depends(get_current_teacher)]
 AdminTeacher = Annotated[Teacher, Depends(get_admin_teacher)]
 TeachingTeacher = Annotated[Teacher, Depends(get_teaching_teacher)]
 PendingTeacher = Annotated[PendingSession, Depends(get_pending_teacher)]
+AgentSession = Annotated[AgentContext, Depends(get_agent_context)]

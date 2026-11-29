@@ -19,7 +19,7 @@ class AuditLogResponse(BaseModel):
 
 
 class AccountFeatures(BaseModel):
-    """The per-account admin switches (app/services/capabilities.py): server_results ("all-server" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209)."""
+    """The per-account admin switches (app/services/capabilities.py): server_results ("all-server" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), agent_access and agent_student_data (MCP bridge, issue #361; off by default)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -27,6 +27,8 @@ class AccountFeatures(BaseModel):
     server_latex: bool = True
     exercise_sharing: bool = True
     result_delivery: bool = True
+    agent_access: bool = False
+    agent_student_data: bool = False
 
 
 class AccountFeaturesUpdate(BaseModel):
@@ -38,6 +40,8 @@ class AccountFeaturesUpdate(BaseModel):
     server_latex: bool | None = None
     exercise_sharing: bool | None = None
     result_delivery: bool | None = None
+    agent_access: bool | None = None
+    agent_student_data: bool | None = None
 
 
 class AdminCreateUserRequest(BaseModel):

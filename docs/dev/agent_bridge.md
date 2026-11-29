@@ -1,168 +1,216 @@
-# Plan: MCP for agents (issue #361)
+# Agent access through a local MCP bridge (issue #361)
 
-## Context
-Teachers want AI agents (Claude Code, local LLM clients) to work with their Examance account: write exercises and exams, compile LaTeX, and, only with a local/self-hosted LLM, read results and suggest scores. Data is zero-knowledge encrypted: the server can read exams/exercises/LaTeX (plaintext) but never student PII, scores, scans or statistics. Today, auth is cookie-only with multi-factor sign-in; there are no API tokens and no non-browser client.
+Status: **in progress, handed off mid-implementation** (draft PR ValentinHerrmann/Examance#362, branch `claude/pensive-cori-oixlag`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
 
-**Decisions (from the owner):**
-- **Bridge:** local only. A stdio MCP server ("bridge") runs on the teacher's machine. It calls the existing REST API with an agent token and decrypts student data locally. There is no MCP endpoint on the server.
-- **Distribution:** the instance serves a single bundled `.mjs` for download. Outdated bridges are reported in Settings and by the bridge itself.
-- **Auth:** personal agent tokens now; OAuth (for a future remote endpoint) goes into a follow-up issue.
-- **Admin switches, both default off:** `allow_agent_access` and `allow_agent_student_data`. They also exist on allowed domains.
-- **Token scopes:** fine-grained, all off by default.
-  - Non-personal: `exercises:read`, `exercises:write`, `exams:read`, `exams:write`, `library:shared` (needs `exercise_sharing`), `compile:server` (needs `server_latex`).
-  - Student data, each needing `allow_agent_student_data` and `all-server` mode: `results:read` (scores, totals, grades, statistics), `students:read` (names), `scans:read` (scans + annotations), `scores:write`.
-  - Student scopes need a "local/self-hosted LLM only" acknowledgement. `scores:write` carries a loud legal warning (EU AI Act high-risk for learning-outcome evaluation; GDPR Art. 22).
-- **Hybrid mode:** student scopes are greyed out with the reason. Bridge tools answer "results are stored only in your browser".
-- **Key transport:** the token string is `exa_<id>.<serverSecret>[.<keySecret>]`. The server sees only `exa_<id>.<serverSecret>`. `keySecret` unwraps a new `agent` key envelope that the browser creates.
-- **Compile order:** WASM engine in Node, then local `xelatex`, then the server (needs `compile:server`).
-- **Agent scores** are suggestions, handled like semi-automatic MC readings:
-  - They count, and show as open items in the verify step.
-  - Result links, e-mail/Artemis delivery and grade export are blocked while any agent suggestion is unconfirmed.
-- **Token lifetime:** 1, 7, 30 or 90 days (default 30). Creating a token needs re-entry of a factor. Revoking is immediate.
-- **UI:** a new Settings section "Agents (MCP)" in the Account group.
+## Goal
+Teachers want AI agents (Claude Code, local LLM clients) to work with their account:
+- write exercises and exams, and compile LaTeX;
+- with a **local/self-hosted LLM only**, read results and suggest scores.
 
-**Security callout:** this PR touches auth, crypto (new envelope kind) and retention. Read `docs/data_flow_and_security.md` and `docs/breach_response_checklist.md` first and update both.
+Security, privacy and authentication come first. Every feature is off until it is turned on explicitly and in fine-grained steps.
 
-## Step 0: design doc first (refactor spans many files)
-`docs/dev/agent_bridge.md` covers:
-- the threat model, the token format, the scope table and default-deny rules;
-- the envelope lifecycle and the outdated-bridge protocol;
-- the hybrid limitation, the compile chain, and the agent-suggestion model.
+## Constraints found during research
+- **Zero knowledge** (`docs/data_flow_and_security.md`):
+  - Plaintext on the server: exams (title, template, metadata, grading key), exercises (`latex_body`, points, MC answers, tags), and `scan_submission.total_score` / `pseudonym_hmac`.
+  - Ciphertext only the browser can open:
+    - `student_identity.pii_ciphertext`
+    - `scan_submission.scan_ciphertext` (or a file at `scan_path`) and `annotation_ciphertext`
+    - `exercise_score.payload_ciphertext`
+    - `exam_statistics.payload_ciphertext`
+    - result shares and review threads
+- **Key hierarchy:**
+  - The DEK is random and wrapped once per factor in `key_envelopes` (`routers/keys.py`, `services/key_envelope.py`). The wrapped payload is a bundle `{dek, fallback, legacy}`, with AAD `teacher_id|kind|key_id|envelope_version`.
+  - The password KEK is Argon2id (t=3, 64 MB, p=4) followed by HKDF.
+  - Session key = HKDF(DEK, nonce from the email) (`frontend/src/lib/crypto/keyDerivation.ts` `getUserSessionNonce`, `sessionKey.ts` `deriveSessionKey`).
+  - Records use AES-256-GCM, AAD `<kind>:v1:<ids>` lower-cased.
+  - Pseudonyms are `HMAC(K_exam, SHA-256(raw))`, with `K_exam` = HKDF(DEK, examId).
+  - The browser pins a SHA-256 fingerprint of the envelope set in localStorage. A new envelope therefore triggers the "did you make this change?" alarm unless the browser that created it updates the pin.
+- **Hybrid mode:** students, submissions and scores live only in the browser's IndexedDB. No out-of-browser client can reach them.
+- **Auth before this work:**
+  - Cookie-only JWTs: access 15 min, refresh 7 days, rotating and single-use, where reuse revokes the whole family.
+  - Multi-factor login through an `auth_pending` cookie (`routers/auth/session.py`).
+  - `_decode_session` in `backend/app/dependencies.py` reads the cookie, never an Authorization header.
+  - There were no API tokens.
+  - `middleware/origin_guard.py` lets requests without an `Origin` through, so a CLI is not blocked.
+- **Passkey PRF** can't run in Node, so a headless client needs its own envelope.
 
-Link it from the root `CLAUDE.md` deep-dive list and from `docs/.vitepress/config.mts`.
+## Decisions (owner, 2026-11-29)
+| Topic | Decision |
+|---|---|
+| Where MCP runs | **Local bridge only**: a stdio MCP server on the teacher's machine. It calls the existing REST API with an agent token and decrypts locally. There is no MCP endpoint on the server. A remote endpoint plus OAuth 2.1 is a follow-up issue. |
+| Distribution | The instance serves a single bundled `examance-mcp.mjs` for download (`node examance-mcp.mjs`). Outdated bridges are reported in Settings and by the bridge itself. |
+| Auth | Personal agent tokens now; OAuth later (follow-up issue). |
+| Admin switches | `allow_agent_access` and `allow_agent_student_data`, both **default off**, on `teachers` and `allowed_email_domains`. |
+| Scopes | Fine-grained per token, all off by default (table below). |
+| Student data | All four student scopes can be toggled per token. Each needs the student admin switch, `all-server` mode, and an acknowledgement that it may be used only with a local/self-hosted LLM. `scores:write` shows a **loud legal warning**: the EU AI Act lists AI that evaluates learning outcomes as high-risk (Annex III), and GDPR Art. 22 applies. |
+| Hybrid mode | Student scopes are greyed out with the reason. Bridge tools answer "results are stored only in your browser". There is no browser relay. |
+| Key transport | The token string is `exa_<id>.<serverSecret>[.<keySecret>]`. The server only ever receives `exa_<id>.<serverSecret>`. `keySecret` unwraps an `agent` key envelope that the browser created. |
+| Compile | WASM engine in Node first, then a local `xelatex`, then the server (needs `compile:server` and `server_latex`). |
+| Agent scores | Handled like semi-automatic MC readings: they count and show as open items in the verify step. **On top of that**, result links, e-mail/Artemis delivery and grade export are blocked until every agent suggestion is confirmed. |
+| Lifetime | 1, 7, 30 or 90 days, default 30. |
+| Creating a token | Requires re-entering a factor (step-up). Revoking needs no confirmation and takes effect at once. |
+| UI | A new Settings section, "Agents (MCP)", in the Account group. |
 
-## Backend (`backend/app`)
-1. **Model + migration `0079_agent_tokens`:**
-   - **`agent_tokens` table** with columns:
-     - `id` (uuid, the public `<id>`), `teacher_id`, `name`
-     - `secret_hash` (SHA-256 via `services/tokens.hash_token`; high entropy, so no Argon2)
-     - `scopes` (JSON list), `has_key_envelope`
-     - `created_at`, `expires_at`, `revoked_at`
-     - `last_used_at`, `last_bridge_version`
-   - **Columns** `allow_agent_access` and `allow_agent_student_data` (bool, `server_default=false`) on `teachers` and `allowed_email_domains`, following `0054_result_delivery.py`.
-   - **`key_envelope_kind` enum** gains `agent`. `credential_id` = the token id, so the existing `uq_key_envelope_factor` holds.
-   - **`audit_log` actions:** `AGENT_TOKEN_CREATED` and `AGENT_TOKEN_REVOKED`. A migration is needed only if the action is constrained.
-2. **`services/capabilities.py`:** add `agent_access` and `agent_student_data` to `ACCOUNT_FEATURES`. Admins are always false. Add the gates `require_agent_access` and `agent_scope_allowed(teacher, scope)`, which also checks `exercise_sharing`, `server_latex` and the storage mode for student scopes. This stays the single decision point.
-3. **`services/agent_tokens.py`:**
-   - parse the token, look it up by id, compare hashes in constant time;
-   - check expiry and revocation;
-   - re-check the capabilities on every request, so a switch turned off blocks the token at once;
-   - update `last_used_at` (throttled through `ephemeral_store`) and the bridge version;
-   - apply a per-token rate limit through `ephemeral_store`.
-4. **Auth path (`dependencies.py`):**
-   - `_decode_session` stays cookie-only.
-   - `get_current_teacher` / `get_teaching_teacher` additionally accept `Authorization: Bearer exa_…` only when the matched route and method appear in a central **scope table** (`services/agent_scopes.py`: `(method, route path) -> scope`). Every other route rejects agent tokens with `403 ERR_AGENT_SCOPE`, so access is default-deny.
-   - The token goes on `request.state.agent_token` for audit.
-   - Auth, keys, user settings, agent-token management, trash purge, account deletion and all `/admin/*` routes are never in the table.
-5. **Router `routers/agent_tokens.py`**, registered in `main.py` under `/api/v1`:
-   - `GET/POST /user/agent-tokens` and `DELETE /user/agent-tokens/{id}`.
-   - These use the cookie session only, with `TeachingTeacher` + `require_agent_access`.
-   - POST requires a fresh factor confirmation: reuse the existing re-auth used for sensitive actions (find it in `routers/auth/`; if none exists, add a short-lived `step_up` claim via the factor endpoints).
-   - POST optionally takes the client-built `agent` envelope (ciphertext + AAD fields) and stores it in the same transaction. Revoking deletes the envelope.
-   - `GET /agent/envelope` (agent token only, requires any student scope) returns that token's envelope.
-   - `GET /agent/whoami` returns scopes, mode, `/VERSION` and the minimum bridge version.
-6. **Outdated bridge:**
-   - The bridge sends `X-Examance-Bridge: <semver>`; the server stores it per token.
-   - Another major version gets `409 ERR_BRIDGE_INCOMPATIBLE`.
-   - The token list returns `bridge_outdated`.
-7. **Agent suggestions and release blocking:** scores are ciphertext, so the server cannot see `source: 'agent'`. Release is blocked client-side in the share/delivery/export flows. Server-side enforcement is impossible by design, which the design doc states.
-8. **Admin:**
-   - `routers/admin/features.py` and the `schemas/admin.py` `AccountFeatures*` schemas pick up the two new keys.
-   - Turning `agent_access` off also revokes the account's tokens and deletes their agent envelopes.
-9. **Regenerate** `docs/openapi.json` and the frontend API types.
+### Scopes
+| Scope | Needs | Allows |
+|---|---|---|
+| `exercises:read` | `agent_access` | list/get exercises and resources; read `/texlive/*` and `/latex-assets/*` |
+| `exercises:write` | | create/update exercises and resources; delete goes through the trash |
+| `exams:read` | | list/get exams; also gives LaTeX tree/assets read |
+| `exams:write` | | create/update exams, assign and reorder exercises |
+| `library:shared` | `exercise_sharing` | search the shared library and copy exercises |
+| `compile:server` | `server_latex` | server compile jobs (fallback only) |
+| `results:read` | `agent_student_data` + `all-server` | scores, totals, grades, statistics |
+| `students:read` | same | decrypt student identities (without it, only pseudonyms) |
+| `scans:read` | same | scans and annotations |
+| `scores:write` | same + legal warning | write score **suggestions** |
 
-## Frontend, browser (`frontend/src`)
-1. **Pure modules (the reuse refactor that keeps behaviour):**
-   - `lib/crypto/aesGcm.ts`: remove the `sessionStore` import and inject the fallback key from `dbEncryption.ts`.
-   - `lib/crypto/recordCodec.ts` (new): the field lists, AAD builders and encrypt/decrypt for SCORE, STUDENT, SUBMISSION/annotation and statistics, moved out of `lib/db/dbEncryption.ts`, which then uses it. There is one codec, never a copy.
-   - Document builders: split the pure string parts of `latex/exercisePreview.ts` (`buildExerciseDocument`) and `exam/examPreview.ts` (`buildExamLatex`, `prepareExamSources`) into modules with no store, i18n or repository imports. Packages, resources and the logo become injected inputs. The browser callers keep their behaviour.
-   - Engine host: split `latex/compiler.worker.ts` into a host-neutral core (load wasm, a `TreeSource`, format handling, run) and the browser worker shell. `engine/engine.ts`, `format.ts`, `pdfStep.ts` and `tree.ts` are already almost pure.
-2. **Agent suggestions** (`lib/db/schema.ts` `OmrScoreMeta`, `grading/mcVerification.ts`, `mcScore.ts`, `mcBulkReview.ts`):
-   - Widen `source` to `'omr' | 'manual' | 'agent'` and add an optional `agentNote` (the model's rationale).
-   - `isMcReviewed` becomes `isScoreReviewed`; rename it at every caller and delete the old name.
-   - Verify queues (`/exam/[id]/verify`) list agent suggestions for free-text exercises too, through the existing card/bulk components extended with a prop, not new ones.
-   - `summarizeMcCheck` counts them.
-   - Grading view: highlight and badge them.
-   - Release block: one helper, `hasUnconfirmedAgentScores(examId)`, used by result-link creation, delivery and grade export, which are disabled with the reason.
-3. **`stores/capabilities.ts`:** add `FeatureName` entries and the `admin.features.*` labels. `FeatureMatrix`/`FeatureSwitches` render them automatically.
-4. **Settings section "Agents (MCP)":**
-   - Add it to `lib/settings/sections.ts` and to `navItems` in `routes/settings/+page.svelte`. It is greyed out with the reason when `agent_access` is off.
-   - Components in `lib/components/settings/`:
-     - `AgentAccessCard.svelte`: bridge download, a copy-ready client config snippet (Claude Code / Claude Desktop / generic stdio), and the token list with scopes, expiry, last used, bridge version, an outdated badge and revoke.
-     - `AgentTokenDialog.svelte`, opened via an exported `open()`:
-       - name, lifetime and `OptionTile type="checkbox"` scope tiles;
-       - unavailable scopes are greyed out with the reason;
-       - student scopes need an acknowledgement checkbox;
-       - `scores:write` shows a red legal warning and needs a second confirmation;
-       - factor re-entry;
-       - shows the token once, with copy.
-   - The student-scope envelope is built in the browser: generate a 32-byte `keySecret`, derive the KEK with HKDF-SHA-256 (high entropy, no Argon2), and wrap the DEK with `lib/crypto/keyEnvelope.ts` (extended with the `agent` kind). Then update the fingerprint pin as an own change, through `keyEnvelopeService`.
-5. **i18n:** a new `agents` namespace in `de` (source) and `en`, registered in both index files, plus `admin.features.*` and the release-block reasons.
-6. **In-app help** links to the new user-guide sections.
+The bridge also has a local flag, `--allow-student-data`, that defaults to off. Without it, student tools are not registered even when the token has the scopes.
 
-## Bridge (`frontend/bridge/`, bundled into `static/agent/examance-mcp.mjs`)
-1. **Build:**
-   - `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules above. It stamps the version from `/VERSION` and runs inside `npm run build`.
-   - It writes a `SHA256SUMS` next to the bundle. The output is generated, never hand-edited.
-   - Check the CSP `_headers` and the Pages build.
-2. **Config:**
-   - Environment variables: `EXAMANCE_URL` and `EXAMANCE_TOKEN`.
-   - The flag `--allow-student-data` defaults to off. Student tools stay unregistered without it, which adds a local opt-in on top of the token scopes.
-   - The secret is never logged; logs go to stderr only.
-3. **Startup:**
-   - Call `GET /agent/whoami` and register only the tools its scopes allow.
-   - On another major version, exit with a clear message.
-   - When outdated, warn on stderr and in the MCP server `instructions`, and prefix tool results with a notice linking to the Settings download.
-4. **Tools (each gated by scope):**
+## Architecture
 
-   | Area | Tools |
-   |---|---|
-   | Exercises | `list`, `get`, `create`, `update`, `delete` (delete goes through the trash) |
-   | Exams | `list`, `get`, `create`, `update`, assign/reorder exercises |
-   | Shared library | `search`, `copy` |
-   | Compile | exercise or exam; returns errors and log excerpts (via `latex/compileError.ts`, `errorHelp.ts`), PDF path on request |
-   | `results_*` | scores, totals, grades, statistics |
-   | `students_*` | names, pseudonym map |
-   | `scans_*` | page images, annotations |
-   | `scores_suggest` | writes through the score PUT with `omrMeta.source = 'agent'` and `agentNote`; never overwrites a reviewed or manual row (same rule as `scan/ingest.ts:614`) |
+### Backend
+- **Model:** `agent_tokens` table (`models/agent_token.py`, migration `0079_agent_tokens.py`) with columns:
+  - `id` (uuid, the public `<id>`), `teacher_id` (cascade), `name`
+  - `secret_hash` (SHA-256 via `services/tokens.hash_token`; the secret is high-entropy, so no Argon2)
+  - `scopes` (JSON), `has_key_envelope`
+  - `created_at`, `expires_at`, `revoked_at`
+  - `last_used_at`, `last_bridge_version`
+- **New envelope kind:** `key_envelope_kind` gains `agent`, with `credential_id` = the token id, so `uq_key_envelope_factor` still holds.
+- **Audit actions:** `AGENT_TOKEN_CREATED` and `AGENT_TOKEN_REVOKED`.
+- **Capabilities:**
+  - `services/capabilities.py` gets the features `agent_access` and `agent_student_data`; admins are always false.
+  - `agent_scope_allowed(teacher, scope) -> reason | None` is the single decision point.
+- **`services/agent_scopes.py`:** scope constants and a **default-deny table** mapping `(method, route path template)` to the set of scopes that grant it, plus `FORBIDDEN_PREFIXES` (`/auth`, `/keys`, `/user`, `/admin`, trash purge, account deletion, result shares/deliveries, agent-token management).
+- **`services/agent_tokens.py`:**
+  - `mint`, `parse` (regex `^exa_[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$`, so a token with a key part is rejected and the key secret never reaches the server);
+  - `authenticate`: constant-time compare, expiry/revocation check, a capability re-check on every request, a 600 req/min rate limit and a throttled `last_used_at`, both through `ephemeral_store`;
+  - the bridge version check through header `X-Examance-Bridge` (another major version → `409 ERR_BRIDGE_INCOMPATIBLE`);
+  - `revoke`, `drop_envelopes`, `purge_expired` (called from `services/retention.py`);
+  - at most 20 tokens per account.
+- **`services/step_up.py`:** `confirm_factor` re-checks a password or TOTP (or passkey) inside the create request.
+- **`dependencies.py`:** `_decode_session` stays cookie-only. `get_current_teacher` / `get_teaching_teacher` additionally accept `Authorization: Bearer exa_…`, but only for routes in the scope table, and set `request.state.agent_token`. Every other route answers `403 ERR_AGENT_SCOPE`. The admin, pending and enroll dependencies never accept agent tokens.
+- **`routers/agent_tokens.py`:**
+  - `GET/POST /user/agent-tokens` and `DELETE /user/agent-tokens/{id}`, cookie session only.
+  - `GET /agent/whoami` (effective scopes, storage mode, server version, minimum bridge version).
+  - `GET /agent/envelope` (only with a student scope).
+- **Admin:** turning `agent_access` off revokes all of the account's tokens and deletes their envelopes (`routers/admin/features.py`).
+- **Release block:** the server cannot see `source: 'agent'` inside encrypted scores, so release is blocked client-side. Server-side enforcement is impossible by design.
 
-   MCP resources expose the exercise-writing guide from `latex/llmContext.ts`, which is reused, not duplicated.
-5. **Crypto in the bridge:**
-   - Fetch the envelope, then `HKDF(keySecret)` gives the KEK, which unwraps the DEK.
-   - The session key and `K_exam` come from the existing `keyDerivation.ts` / `pseudonymKey.ts`.
-   - Records are decrypted through `recordCodec.ts`. Keys live in process memory only.
-   - In hybrid mode the student tools return the "browser only" reason.
-6. **Compile chain:**
-   - **(a) WASM, the default.** A Node host for the engine core:
-     - fetches the engine `.gz` from `/core/latex-engine/` and verifies its `SHA256SUMS`;
-     - `TreeSource` reads `/texlive/*` and `/latex-assets/*` with the token (add both routes to the scope table under any compile scope);
-     - caches to `~/.cache/examance-mcp/<version>/`.
-   - **(b) Local `xelatex`** if (a) fails: write the document plus assets to a temp dir and set `TEXINPUTS`. Results are flagged "may differ from the server".
-   - **(c) The server** via `/compile/latex/jobs` if both fail and `compile:server` is granted.
+### Browser
+- **Pure modules (done, commit `ef27c91`):**
 
-## Docs
-- **User guide:**
-  - New pages `docs/user/agents.md` and `docs/de/user/agents.md`, with the same anchors. They cover setup with Claude Code, local LLM clients, scopes, warnings, the hybrid limitation, updating the bridge, and revoking.
-  - Update `user/settings.md` and `user/admin.md` (both languages).
-  - Add the pages to the sidebar in `config.mts`.
-- **`docs/data_flow_and_security.md`:** agent tokens, the `agent` envelope, the trust boundary (a local machine holding the DEK can decrypt everything), and the default-deny scope table.
-- **`docs/breach_response_checklist.md`:** leaked token → revoke; admin switch off → mass revoke.
-- **`docs/hosting.md`:** the bridge is served by the frontend.
-- **Agent notes:** `backend/CLAUDE.md` gets the rule "agent tokens only via the scope table; never add auth/keys/admin routes". `frontend/CLAUDE.md` gets the rules "recordCodec is the only codec" and "builders stay pure".
-- **Follow-up issues:** OAuth plus a remote MCP endpoint for hosted clients; the hybrid-mode browser relay (only if wanted).
+  | Module | Exports |
+  |---|---|
+  | `lib/crypto/recordCodec.ts` | `aadFor`, `BYTES_AAD`, `sealBytes`/`openBytes`, `sealJson`/`openJson`, `sealRecord`/`openRecord`, plus `SCORE_CODEC`, `STUDENT_CODEC`, `SUBMISSION_CODEC`, `EXAM_CODEC`, `EXERCISE_CODEC`, `REVIEW_CODEC`, `AUDIT_CODEC` |
+  | `lib/crypto/pseudonymCore.ts` | `examPseudonymKey`, `keyFromRawWith`, `joinKeyWith` |
+  | `lib/latex/documentBuilder.ts` | `getPreamble`, `buildExerciseDocument`, `exerciseSources` |
+  | `lib/exam/examDocument.ts` | `buildExamLatex`, `examLatexSources`, … |
+  | `lib/latex/engine/host.ts` | `createEngineHost`, `parseEngineSums`, `inflateAndVerify` |
 
-## Critical files
-- `backend/app/dependencies.py`, `services/capabilities.py`, new `services/agent_tokens.py`, `services/agent_scopes.py`, `routers/agent_tokens.py`, `models/key_envelope.py`, `models/teacher.py`, `routers/admin/features.py`, `alembic/versions/0079_*`
-- `frontend/src/lib/crypto/{aesGcm,keyEnvelope}.ts`, new `recordCodec.ts`, `lib/db/dbEncryption.ts`, `lib/db/schema.ts`, `lib/grading/{mcVerification,mcScore,mcBulkReview}.ts`, `lib/latex/{exercisePreview,compiler.worker}.ts`, `lib/exam/examPreview.ts`, `stores/capabilities.ts`, `routes/settings/+page.svelte`, new `frontend/bridge/`
+  `dbEncryption.ts`, `pseudonymKey.ts`, `exercisePreview.ts`, `examPreview.ts` and `compiler.worker.ts` are browser shells around these modules and stay **not** Node-safe. The bridge must import only the pure modules.
+- **Agent suggestions (not started):**
+  - In `lib/db/schema.ts`, `OmrScoreMeta.source` becomes `'omr' | 'manual' | 'agent'`, plus an optional `agentNote`.
+  - Rename `isMcReviewed` (`lib/grading/mcVerification.ts:14`) to `isScoreReviewed` at every caller.
+  - Confirming keeps `source: 'agent'` and sets `reviewedAt`, so the provenance stays visible.
+  - Reuse `confirmDetection` (`grading/mcScore.ts`) and `confirmDetections`/`restoreDetections` (`grading/mcBulkReview.ts`), and extend the verify components (`components/verify/McItemVerificationCard`/`View`, `McSureCheck`) to handle free-text rows too.
+  - `summarizeMcCheck` (`routes/exam/[id]/+layout.svelte:87`) counts the suggestions, and the grading view highlights them (`components/grading/McAnswerReview.svelte`).
+  - `scan/ingest.ts:614` must never overwrite agent rows.
+  - One helper, `hasUnconfirmedAgentScores`, disables result-link creation, delivery and grade export, each greyed out with the reason.
+  - Today unreviewed OMR rows already count everywhere (`lib/analytics`, `lib/sharing` and `lib/export` don't filter on review state).
+- **Settings "Agents (MCP)" (not started):**
+  - Add it to `lib/settings/sections.ts` and to `navItems` in `routes/settings/+page.svelte` (around line 150), using `ReviewMailCard.svelte` as the template.
+  - `AgentAccessCard.svelte`: bridge download, client config snippets, and the token list with scopes, expiry, last used, bridge version, an outdated badge and revoke.
+  - `AgentTokenDialog.svelte`, opened through an exported `open()`:
+    - name, lifetime and `OptionTile type="checkbox"` scope tiles;
+    - scopes that aren't available are greyed out with the reason;
+    - acknowledgement checkboxes for the student scopes;
+    - a red legal warning plus a second confirmation for `scores:write`;
+    - step-up;
+    - the token shown once.
+  - The envelope for student scopes is built in the browser:
+    1. Generate a 32-byte `keySecret`.
+    2. Derive the KEK with HKDF-SHA-256 (high entropy, so no Argon2).
+    3. Wrap the DEK bundle with `lib/crypto/keyEnvelope.ts` extended by the `agent` kind.
+    4. POST it together with the token request.
+    5. Update the fingerprint pin through `lib/services/keyEnvelopeService.ts`.
+  - Capabilities: add the `FeatureName` entries in `stores/capabilities.ts` and the `admin.features.*` labels; `components/admin/FeatureMatrix.svelte` and `FeatureSwitches.svelte` render them automatically.
+  - i18n: a new `agents` namespace in `lib/i18n/de` (source of truth) and `en`, registered in both `index.ts` files. `tests/locale.test.ts` checks that both have the same keys.
+- **API client:** `lib/api/client.ts` uses cookies, `X-Expected-Account` and a refresh lock. The bridge does **not** reuse it; it uses `fetch` with the bearer token.
 
-## Verification (basic only; a human does the extensive testing)
-- **Backend:** `make lint` and new focused tests:
-  - token parse/expiry/revoke;
-  - default deny, including a test that walks `app.routes` and fails if a `/auth`, `/admin`, `/keys` or `/user` route appears in the scope table;
-  - an admin switch turned off blocks a live token;
-  - student scope refused in hybrid mode;
-  - a different major bridge version gets 409.
-- **Frontend:** `npx svelte-check --threshold error`, `npm run lint`, the locale key-parity test, and a regression test showing `recordCodec` round-trips match the old `dbEncryption` output byte for byte.
-- **Bridge:** build it, then run `node static/agent/examance-mcp.mjs` against the dev stack (`make dev-up`) with a token. Connect Claude Code (`claude mcp add`), list tools, create an exercise and compile it via WASM. Then rename the engine path to force the xelatex fallback and the server fallback.
-- **OpenAPI and CI:** regenerate `docs/openapi.json`, run `make sonar-check` before pushing, and run `cd docs && npm run docs:build` (catches dead links).
-- **PR title (user-facing):** "Let AI agents such as Claude Code work with your exercises and exams through a downloadable connector (MCP), with per-token permissions; access to student data only when an admin allows it and only with a local AI (#361)".
+### Bridge (`frontend/bridge/`, not started)
+- **Build:** `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules into `frontend/static/agent/examance-mcp.mjs`, plus `SHA256SUMS`.
+  - It stamps the version from root `/VERSION` (as `frontend/vite.config.ts:54` does) and runs inside `npm run build`.
+  - The output is generated, never hand-edited.
+  - Mark `argon2-browser` external or unreachable: `keyDerivation.ts` imports it lazily.
+  - Check `static/_headers` and `docs/dev/build_and_csp.md`.
+- **Config:** env vars `EXAMANCE_URL` and `EXAMANCE_TOKEN`, plus the flag `--allow-student-data`. Never log the token; logs go to stderr.
+- **Startup:**
+  - Strip the key part off the token, then call `GET /agent/whoami` with the header `X-Examance-Bridge`.
+  - Register only the tools its scopes allow.
+  - On a major-version mismatch, exit with a clear message.
+  - When outdated, warn on stderr and in the server `instructions`, and prefix tool results with a short notice.
+- **Tools:**
+  - **Exercises:** list, get, create, update, delete (delete goes through the trash).
+  - **Exams:** list, get, create, update, assign/reorder exercises.
+  - **Shared library:** search, copy.
+  - **Compile:** an exercise or an exam. It returns errors and log excerpts (`latex/compileError.ts`, `errorHelp.ts`); the PDF path only on request.
+  - **`results_*`, `students_*`, `scans_*`:** read.
+  - **`scores_suggest`:** writes `omrMeta = { source: 'agent', confidence, agentNote, original }` without `reviewedAt` through `PUT /exams/{id}/submissions/{sid}/scores` (idempotent per `(submission_id, exercise_id)`). It never overwrites reviewed or manual rows.
+  - **Resource:** the exercise-writing guide from `latex/llmContext.ts` (`exercisePrompt.ts` shows how it is used).
+- **Crypto:**
+  1. `GET /agent/envelope`.
+  2. HKDF(keySecret) gives the KEK, which unwraps the DEK bundle.
+  3. The session key comes from `deriveSessionKey` (nonce from the account e-mail; check what `whoami` must return for it, e.g. the nonce input).
+  4. Records are opened with `recordCodec`; `K_exam` comes from `pseudonymCore`.
+  5. Keys live in memory only.
+- **Compile chain:**
+  - **(a) WASM:** `createEngineHost` with:
+    - `loadEngineFile`, which fetches `/core/latex-engine/*.gz` from the frontend origin and checks it with `inflateAndVerify` against SHA256SUMS;
+    - a `TreeSource` over `/api/v1/texlive/*`;
+    - `setAssets` from `/api/v1/latex-assets/*` (both need auth, so they are in the scope table);
+    - `canvas: null`, and a disk cache in `~/.cache/examance-mcp/<version>/`;
+    - a memory budget of about 900 MB (`engine.ts:25`).
+  - **(b) Local `xelatex`:** a temp dir holding the document and assets, with `TEXINPUTS` set. The result is flagged "may differ from the server".
+  - **(c) Server:** `POST /compile/latex/jobs`, then poll GET. The request is a `LaTeXRequest` (`backend/app/schemas/latex.py:60`) with the full `.tex` string, inline `resources` or `resource_exercise_ids`, and `logo_exam_id`/`account_logo`.
+
+## Handoff
+State at the hand-off (2026-11-29). The session ran out of quota; nothing below has been run against a live stack.
+
+| Part | State |
+|---|---|
+| Design (this file) | done |
+| Frontend pure-module refactor | **done**, commit `ef27c91`. svelte-check showed 0 errors and lint was clean; 75 related tests passed. |
+| Backend | **partial**, committed as WIP. The files exist and `ruff check app` passes. The worker stopped while doing the admin features, registration and approval defaults. Not done: mypy, a review of `dependencies.py` and `routers/keys.py` (it must decide whether `agent` envelopes are kept out of the unlock list the browser uses; check that the fingerprint pin still includes them), the tests, and regenerating `docs/openapi.json`. |
+| Agent suggestions | not started |
+| Settings UI | not started |
+| Bridge | not started |
+| Docs (user guide de+en, security docs) | not started |
+
+### Next steps, in order
+1. **Finish and review the backend:**
+   - Read the whole diff (`git show` of the WIP commit). It is security-critical: check that bearer tokens can reach only routes in the scope table, and that the admin, auth, keys and user routes are unreachable.
+   - Finish the admin feature defaults (`routers/admin/users.py` approve/invite, `routers/admin/domains.py`, `services/registration.py`).
+   - Run `cd backend && ruff check app && mypy app`.
+   - Write tests in `backend/tests/`:
+     - token parse, expiry and revoke;
+     - a test that walks `app.routes` and asserts every scope-table entry is a real route and that none starts with a forbidden prefix;
+     - an admin switch turned off blocks a live token;
+     - a student scope is refused in hybrid mode;
+     - a bridge major mismatch gets 409;
+     - a token with the key part is rejected.
+   - Regenerate `docs/openapi.json` with its generator. Never hand-edit it.
+2. **Agent suggestions** in grading (see Browser above).
+3. **Settings section and token dialog**, including the browser-built envelope and the pin update.
+4. **The bridge.**
+5. **Docs:**
+   - user guides `docs/user/agents.md` and `docs/de/user/agents.md` (same `{#anchors}`), added to the sidebar in `docs/.vitepress/config.mts`;
+   - update `user/settings.md` and `user/admin.md` in both languages;
+   - `docs/data_flow_and_security.md`: the token path, the `agent` envelope, and the trust boundary (a machine holding `keySecret` can decrypt everything the scopes route to it; the scopes are enforced by the server, not by the key);
+   - `docs/breach_response_checklist.md`: leaked token → revoke; mass revoke through the admin switch;
+   - `docs/hosting.md`: the bridge is served by the frontend;
+   - `backend/CLAUDE.md`: "agent tokens only via the scope table".
+6. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted).
+7. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
+
+The PR title (user-facing): "Let AI agents such as Claude Code work with your exercises and exams through a downloadable connector (MCP), with per-token permissions; access to student data only when an admin allows it and only with a local AI (#361)".

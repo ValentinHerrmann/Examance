@@ -1,0 +1,98 @@
+"""Fresh factor confirmation for sensitive actions of a signed-in account (first user: agent tokens, issue #361). One factor (password, authenticator code or passkey) is proven again inside the request; failures count toward the sign-in throttle. Answers 403, never 401: the app reads a 401 outside /auth as an expired session."""
+from __future__ import annotations
+
+from typing import NoReturn
+
+from fastapi import HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.teacher import Teacher
+from app.schemas.auth import FactorConfirmation
+from app.services import audit as audit_svc
+from app.services import login_throttle
+from app.services import mfa as mfa_svc
+from app.services import webauthn as webauthn_svc
+from app.services.crypto import verify_password_async
+
+
+async def _refuse(
+    db: AsyncSession,
+    request: Request,
+    teacher: Teacher,
+    *,
+    detail: str,
+    code: str,
+    second_factor: bool = False,
+    count: bool = True,
+) -> NoReturn:
+    """403 for a refused factor. Committed before the raise: `get_db` rolls back on an exception, taking the failure count and the audit row with it."""
+    if count:
+        await login_throttle.register_failure(
+            db, teacher.email, teacher, second_factor=second_factor
+        )
+        await audit_svc.log(db, request, teacher, "LOGIN_FAILED")
+    await db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, detail=detail, headers={"code": code}
+    )
+
+
+async def confirm_factor(
+    db: AsyncSession, request: Request, teacher: Teacher, confirmation: FactorConfirmation
+) -> None:
+    """Return when *confirmation* proves one of *teacher*'s factors now, else 403 (or 429 while the account is locked)."""
+    await login_throttle.assert_not_locked(teacher.email, teacher)
+    if confirmation.factor == "password":
+        stored = teacher.password_hash
+        if (
+            not confirmation.password
+            or stored is None
+            or not await verify_password_async(confirmation.password, stored)
+        ):
+            await _refuse(
+                db, request, teacher, detail="Invalid credentials.", code="ERR_INVALID_CREDENTIALS"
+            )
+        await login_throttle.register_success(db, teacher.email, teacher)
+        return
+    if confirmation.factor == "totp":
+        outcome = await mfa_svc.verify_totp(db, teacher, confirmation.code or "")
+        if outcome == "replayed":
+            # A genuine code whose window is spent: not a guess, so it costs no attempt.
+            await _refuse(
+                db,
+                request,
+                teacher,
+                detail="That code has already been used. Wait for the next one.",
+                code="ERR_MFA_CODE_ALREADY_USED",
+                count=False,
+            )
+        if outcome != "ok":
+            await _refuse(
+                db,
+                request,
+                teacher,
+                detail="Invalid authentication code.",
+                code="ERR_MFA_INVALID_CODE",
+                second_factor=True,
+            )
+        return
+    handle, challenge, answer = (
+        confirmation.handle,
+        confirmation.challenge_b64,
+        confirmation.credential_json,
+    )
+    credential = None
+    if handle and challenge and answer:
+        try:
+            credential = await webauthn_svc.verify_authentication(db, handle, challenge, answer)
+        except Exception:  # noqa: BLE001 - every ceremony failure reads alike
+            credential = None
+    # Another account's passkey proves nothing about this one.
+    if credential is None or credential.teacher_id != teacher.id:
+        await _refuse(
+            db,
+            request,
+            teacher,
+            detail="The passkey could not be verified.",
+            code="ERR_PASSKEY_FAILED",
+        )
