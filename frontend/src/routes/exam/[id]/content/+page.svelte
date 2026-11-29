@@ -62,16 +62,16 @@
   // Only the newest loadExam() run may write: interleaved runs each delete and re-write this exam's examMcGroups/examExercises rows, which left the local MC groups empty.
   let loadSeq = 0;
 
-  // loadExamData() writes straight into the page state, so a load that fails midway keeps what it had set.
+  // Every version's links land here, never in the rendered lists: an exercise in A and B would repeat its key (each_key_duplicate); adoptVersions() splits them.
+  let loadedLinks: { exercises: ExerciseRecord[]; mcGroups: McGroup[] } = { exercises: [], mcGroups: [] };
+  // loadExamData() writes the exam straight into the page state, so a load that fails midway keeps what it had set.
   const loadTarget: ExamLoadTarget = {
     get exam() { return exam; },
     set exam(value) { exam = value; },
-    get exercises() { return exercises; },
-    set exercises(value) { exercises = value; },
-    get mcGroups() { return mcGroups; },
-    set mcGroups(value) { mcGroups = value; },
-    get examItems() { return examItems; },
-    set examItems(value) { examItems = value; },
+    get allExercises() { return loadedLinks.exercises; },
+    set allExercises(value) { loadedLinks = { ...loadedLinks, exercises: value }; },
+    get allMcGroups() { return loadedLinks.mcGroups; },
+    set allMcGroups(value) { loadedLinks = { ...loadedLinks, mcGroups: value }; },
     get isLocalFallback() { return isLocalFallback; },
     set isLocalFallback(value) { isLocalFallback = value; },
     get errorMsg() { return errorMsg; },
@@ -85,7 +85,7 @@
     const key = get(sessionStore).sessionKey;
     try {
       if (!(await loadExamData(id, { key, authenticated: $isAuthenticated, isStale }, loadTarget))) return;
-      if (exam) adoptVersions(exam, exercises, mcGroups, page.url.searchParams.get("v"));
+      if (exam) adoptVersions(exam, loadedLinks.exercises, loadedLinks.mcGroups, page.url.searchParams.get("v"));
       const library = await loadLibraryExercises(key);
       if (library) libraryExercises = library;
       if (!isStale()) loaded = true;
@@ -135,8 +135,8 @@
     const version = findVersion(exam, versionId);
     if (version.id === defaultVersion(exam).id) url.searchParams.delete("v");
     else url.searchParams.set("v", version.label);
-    // Native history like `takeUrlParam`: only the address bar changes, the page is not reloaded.
-    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    // Kit's shallow routing: only the address bar changes; raw history calls conflict with its router.
+    void goto(url, { state: page.state, shallow: true, replace: true });
     afterLayoutChange();
   }
 

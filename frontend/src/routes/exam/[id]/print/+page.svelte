@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Print step (issue #212): the print plan with its jobs and ticks beside the compiled exam (the Exam tab's compile card).
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
   import { untrack } from "svelte";
   import { browser } from "$app/env";
   import { get } from "svelte/store";
@@ -159,7 +160,8 @@
     const url = new URL(page.url.href);
     if (version.id === defaultVersion(ctx.exam).id) url.searchParams.delete("v");
     else url.searchParams.set("v", version.label);
-    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    // Kit's shallow routing: only the address bar changes; raw history calls conflict with its router.
+    void goto(url, { state: page.state, shallow: true, replace: true });
   }
 
   /** The current compiled student sheet of one version (personalised copies need those of all their students' versions); unchanged sources come from the compile cache. */

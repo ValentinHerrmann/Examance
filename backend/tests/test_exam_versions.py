@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import secrets
 import uuid
 from datetime import date, timedelta
 from typing import Any
@@ -94,7 +95,8 @@ async def test_version_with_results_cannot_be_dropped(client: AsyncClient, db: A
     a = exam["versions"][0]
     retake = _version("N", kind="retake", order=1, datum="12.03.2027")
     assert (await client.patch(url, json={"versions": [a, retake]})).status_code == 200
-    pseudonym = "b" * 64
+    # Unique per run: the test database keeps committed rows, and other tests look a fixed pseudonym up with scalar_one().
+    pseudonym = secrets.token_hex(32)
     student = await client.post(
         f"{url}/students",
         json={

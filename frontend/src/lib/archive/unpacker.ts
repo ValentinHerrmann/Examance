@@ -469,7 +469,8 @@ async function importResults(ctx: ApplyContext): Promise<void> {
 async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
   const { payload, remap } = ctx;
   const { mcGroupIdMap, versionIdMap } = ctx.result;
-  const versionOf = (id: string | undefined) => (id ? (versionIdMap.get(id) ?? id) : undefined);
+  // An archive from before versions names none: "" is the default version, as in the exam mirror (`loadExam.ts`); undefined is no valid part of the link key.
+  const versionOf = (id: string | undefined) => (id ? (versionIdMap.get(id) ?? id) : '');
   if (Array.isArray(payload.examMcGroups) && payload.examMcGroups.length > 0) {
     const groupRecords = payload.examMcGroups.map((g: any) => {
       const remappedExamId = remap(g.examId);

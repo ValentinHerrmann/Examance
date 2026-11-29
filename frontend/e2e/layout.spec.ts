@@ -196,6 +196,36 @@ test('[layout] a shared result with objections shows one field per item', async 
   await expect(page.getByRole('button', { name: label('review.form.submit') })).toBeEnabled();
 });
 
+/** Regression (issues #339, #348): with an exercise linked in versions A and B, steps that rendered every link in one keyed list crashed with each_key_duplicate (a 500). The `pageIssues` guard fails on the logged error. */
+test('[layout] every step of an exam with two versions opens', async ({ page }) => {
+  const examId = await seedWorkspace(page);
+  // Version B linked to the same exercise, written the way the Exam step saves it (one PATCH with versions and links).
+  await page.evaluate(async (exam) => {
+    const { api } = await import(/* @vite-ignore */ '/src/lib/api/client.ts');
+    const current = await api.get<any>(`/exams/${exam}`);
+    const versionA = current.versions[0];
+    const versionB = { id: crypto.randomUUID(), kind: 'group', label: 'B', order_index: 1, datum: null, page_breaks: null };
+    const links = current.exercises.flatMap((ex: any, idx: number) =>
+      [versionA, versionB].map((v) => ({ exercise_id: ex.id, order_index: idx + 1, version_id: v.id, mc_group_id: null, sub_index: null }))
+    );
+    await api.patch(`/exams/${exam}`, { versions: [versionA, versionB], exercise_links: links, mc_groups: [] });
+  }, examId);
+
+  const errorTitle = label('dashboard.error.title');
+  for (const route of mainRoutes(examId).filter((r) => r.name.startsWith('exam-') && r.name !== 'exam-new')) {
+    await visit(page, route.path);
+    await expect.soft(page.getByRole('heading', { level: 1, name: errorTitle }), route.name).toHaveCount(0);
+  }
+  // Switching to B on the Exam step shows B's list and puts it in the address.
+  await visit(page, `/exam/${examId}/content`);
+  await page.getByRole('tab', { name: label('versions.group', { label: 'B' }) }).click();
+  await expect(page).toHaveURL(/[?&]v=B\b/);
+  // The dashboard card lists each version's exercises.
+  await visit(page, '/');
+  await page.getByRole('button', { name: /Layout exam/, expanded: false }).first().click();
+  await expect(page.getByRole('heading', { name: label('versions.group', { label: 'B' }) })).toBeVisible();
+});
+
 /** Regression (issue #226): confirming the print options of a paper with an objection closed the dialog and downloaded nothing. */
 test('[layout] the scan page downloads the graded PDF of a paper with an objection', async ({ page }) => {
   const examId = await seedWorkspace(page);

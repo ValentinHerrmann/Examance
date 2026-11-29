@@ -6,7 +6,8 @@ import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
-import { remapVersions, versionsSummary } from '#lib/exam/versions';
+import { remapVersions, versionsOf, versionsSummary } from '#lib/exam/versions';
+import { compareCodeUnits } from '#lib/utils/compare';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import type { ExamRecord, StudentRecord } from '#lib/db/schema';
 import { archiveKeyId, archivedJoinKey, archivedPseudonym } from './pseudonyms';
@@ -85,6 +86,12 @@ function extraNotesSummary(notes: Row | null | undefined): string | null {
 }
 
 
+/** The versions shown as labels, dates and break counts, compared by the break ids: a moved break with the same count is still a change. */
+function versionsKeyed(exam: ExamRecord): Keyed {
+  const key = versionsOf(exam).map((v) => [v.label, v.datum ?? null, [...(v.pageBreaks ?? [])].map(String).sort(compareCodeUnits)]);
+  return { shown: versionsSummary(exam), key: JSON.stringify(key) };
+}
+
 const SPECS: KindSpec[] = [
   {
     kind: 'exam',
@@ -100,7 +107,7 @@ const SPECS: KindSpec[] = [
       printLayout: (r) => JSON.stringify(printSettingsOf(r)),
       extraNotes: (r) => extraNotesSummary(r.extraNotes),
       // Labels, dates and page breaks of the groups and retakes (issues #339, #348).
-      versions: (r) => versionsSummary(r as ExamRecord),
+      versions: (r) => versionsKeyed(r as ExamRecord),
     },
     text: (r) => r.latexPreamble ?? '',
     optional: ['retentionUntil'],

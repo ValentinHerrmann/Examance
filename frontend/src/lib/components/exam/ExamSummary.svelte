@@ -105,30 +105,35 @@
   {:else if used.value.length === 0}
     <p class="m-0 text-sm text-muted">{$t("dashboard.examList.noExercises")}</p>
   {:else}
-    {#each versionLists as list (list.version.id)}
-      {#if severalVersions}
-        <h5 class="m-0 mt-2 mb-1 text-xs font-semibold text-muted">
-          {$t(list.version.kind === "retake" ? "versions.retake" : "versions.group", { label: list.version.label })}
-        </h5>
-      {/if}
-      <ol class="m-0 flex list-none flex-col gap-1 p-0">
-        {#each list.exercises as ex, i (ex.id)}
-          {@const name = ex.title || ex.name || $t("dashboard.examList.untitledExercise")}
-          <li class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-content">
-            <span class="w-6 shrink-0 text-right text-muted">{i + 1}.</span>
-            {#if onOpenExercise}
-              <LinkButton onClick={() => onOpenExercise(ex)}>{name}</LinkButton>
-            {:else}
-              <span class="min-w-0 break-words">{name}</span>
-            {/if}
-            <Badge>v{ex.version ?? 1}</Badge>
-            {#if ex.variantKey && ex.variantKey !== "_General"}
-              <Badge severity="info">{ex.variantKey}</Badge>
-            {/if}
-          </li>
-        {/each}
-      </ol>
-    {/each}
+    <!-- Versions side by side, wrapping when there is no room (issues #339, #348). -->
+    <div class="flex flex-wrap gap-x-6 gap-y-3">
+      {#each versionLists as list (list.version.id)}
+        <section class="min-w-0 flex-1 basis-56">
+          {#if severalVersions}
+            <h5 class="m-0 mb-1 text-xs font-semibold text-muted">
+              {$t(list.version.kind === "retake" ? "versions.retake" : "versions.group", { label: list.version.label })}
+            </h5>
+          {/if}
+          <ol class="m-0 flex list-none flex-col gap-1 p-0">
+            {#each list.exercises as ex, i (ex.id)}
+              {@const name = ex.title || ex.name || $t("dashboard.examList.untitledExercise")}
+              <li class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-content">
+                <span class="w-6 shrink-0 text-right text-muted">{i + 1}.</span>
+                {#if onOpenExercise}
+                  <LinkButton onClick={() => onOpenExercise(ex)}>{name}</LinkButton>
+                {:else}
+                  <span class="min-w-0 break-words">{name}</span>
+                {/if}
+                <Badge>v{ex.version ?? 1}</Badge>
+                {#if ex.variantKey && ex.variantKey !== "_General"}
+                  <Badge severity="info">{ex.variantKey}</Badge>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        </section>
+      {/each}
+    </div>
   {/if}
 </div>
 

@@ -54,6 +54,8 @@ The user guide section is [Groups and retakes](../user/exams#versions).
 - **Older copies.** A local copy sealed before versions has `pageBreaks` instead; `versionsOf` reads it as one version A with those breaks.
 - **Dexie v16/v17.** These recreate `examExercises` with the key `[examId+versionId+exerciseId]`. The table is only a mirror of the server's links (exams always live on the server), so v17 starts it empty and the next exam load or `examSync` fills it.
 - **Invariant.** A put that omits `versionId`, `mcGroupId` or `subIndex` corrupts the exam's structure. Merge onto the stored record (`docs/dev/mc_model.md`).
+- **Links list an exercise once per version.** `loadExamExercisesEncrypted`, the exam response's `exercises`, `ExamLoadTarget.allExercises` and a context's `allExercises` repeat an exercise that sits in several versions. Never render them in a keyed `{#each}` (`each_key_duplicate`, a 500): split with `splitByVersion` / `exercisesOfVersion`, or dedupe with `uniqueExercises`. A row without a version (an older archive) is stored with `versionId: ""`, the default version; `undefined` is no valid key.
+- **e2e coverage.** The fake API (`tests/helpers/fakeApi.ts`) knows versions, and `layout.spec.ts` opens every exam step of an A/B exam that shares an exercise.
 - **`SubmissionRecord.versionId`** is plaintext, like the server column. In hybrid mode it stays in this browser with the results.
 - **`StudentRecord.versionId`** is the planned version, sealed in the student payload. The scanned page codes decide in the end.
 - **Removed field.** The unused `numVersions` is gone. `contentStamp` keeps a constant `1` in its slot, so older print stamps stay valid.

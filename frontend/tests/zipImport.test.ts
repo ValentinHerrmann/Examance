@@ -49,7 +49,8 @@ describe('readZipExport', () => {
     );
 
     expect(payload.exams).toHaveLength(1);
-    expect(payload.exams[0]).toMatchObject({ id: 'exam-1', title: 'Probe', nameLine: true, pageBreaks: ['ex-1'] });
+    // A manifest from before versions: its page breaks become version A's.
+    expect(payload.exams[0]).toMatchObject({ id: 'exam-1', title: 'Probe', nameLine: true, versions: [expect.objectContaining({ label: 'A', pageBreaks: ['ex-1'] })] });
     expect(payload.exams[0].retentionUntil).toBeUndefined();
     expect(payload.exercises[0]).toMatchObject({ id: 'ex-1', name: 'Bruchrechnen', exerciseGroupId: 'grp-1', latexBody: '\\begin{Aufgabe}x\\end{Aufgabe}' });
     expect(payload.exerciseResources).toEqual([expect.objectContaining({ exerciseId: 'ex-1', filename: 'fig.png', dataB64: 'AQID' })]);

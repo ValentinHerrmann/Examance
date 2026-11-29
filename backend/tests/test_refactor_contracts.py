@@ -147,10 +147,14 @@ async def test_exam_duplicate_copies_every_header_field(
 
     assert copy["id"] != exam["id"]
     assert copy["title"] == "Original (Kopie)"
-    skipped = {"id", "title", "created_at", "exercises", "mc_groups"}
+    # Versions get fresh ids on purpose (a copy never shares them); everything else about them is copied.
+    skipped = {"id", "title", "created_at", "exercises", "mc_groups", "versions"}
     assert {k: v for k, v in copy.items() if k not in skipped} == {
         k: v for k, v in exam.items() if k not in skipped
     }
+    without_id = [{k: v for k, v in version.items() if k != "id"} for version in exam["versions"]]
+    assert [{k: v for k, v in version.items() if k != "id"} for version in copy["versions"]] == without_id
+    assert {v["id"] for v in copy["versions"]}.isdisjoint({v["id"] for v in exam["versions"]})
 
 
 @pytest.mark.asyncio
