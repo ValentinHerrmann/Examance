@@ -4,6 +4,7 @@ import { parseExerciseScore } from '#lib/latex/scoreParser';
 
 export const ZIP_MANIFEST = 'manifest.json';
 export const ZIP_FORMAT_VERSION = 1;
+/** Older exam manifests carried the page breaks of the single version as `exam.pageBreaks`; `versions` replaced them and the importer reads them as version A. */
 
 export interface ZipExerciseEntry {
   id?: string;
@@ -41,10 +42,12 @@ export interface ExerciseZipManifest {
 
 /** The exam's own settings; retention, owner and compile state are the importer's. */
 /** The exam's layout fields travel exactly as stored (`ExamRecord`); absent ones read as their defaults in older ZIPs. */
-type ZipExamLayout = Pick<ExamRecord, 'pageBreaks' | 'nameLine' | 'mcCorrectionHint' | 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'extraNotes'>;
+type ZipExamLayout = Pick<ExamRecord, 'versions' | 'nameLine' | 'mcCorrectionHint' | 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'extraNotes'>;
 
 export interface ZipExamSettings extends ZipExamLayout {
   id: string;
+  /** Only in manifests from before versions. */
+  pageBreaks?: string[] | null;
   title?: string;
   testart?: string;
   grade?: string;
@@ -62,7 +65,6 @@ export interface ZipExamSettings extends ZipExamLayout {
   infoText?: string;
   latexPreamble?: string;
   latexTemplate?: string;
-  numVersions?: number;
   gradingKey?: GradingKeyConfig;
 }
 
@@ -73,8 +75,8 @@ export interface ExamZipManifest {
   exportedAt: string;
   exam: ZipExamSettings;
   exercises: ZipExerciseEntry[];
-  links: { exerciseId: string; orderIndex: number; mcGroupId?: string | null; subIndex?: number | null }[];
-  mcGroups: { id: string; title: string; scoringText: string; orderIndex?: number }[];
+  links: { exerciseId: string; versionId?: string; orderIndex: number; mcGroupId?: string | null; subIndex?: number | null }[];
+  mcGroups: { id: string; versionId?: string; title: string; scoringText: string; orderIndex?: number }[];
 }
 
 export function manifestHeader() {

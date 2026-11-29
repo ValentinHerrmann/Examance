@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
+  import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -125,6 +126,9 @@
       >
         {#snippet badges()}
           <ExamSummary {exam} {stats} part="badges" />
+          {#if hasSeveralVersions(exam)}
+            <Badge severity="secondary">{$t("dashboard.examList.versionsCount", { count: versionsOf(exam).length })}</Badge>
+          {/if}
           {#if examDateUnclear(exam)}
             <Badge severity="warning" title={$t("exam.metadataEditor.datumUnclear")}>{$t("common.listSections.unclearBadge")}</Badge>
           {/if}

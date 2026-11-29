@@ -257,7 +257,10 @@
       const key = get(sessionStore).sessionKey;
       const ctx = await loadExamCompileContext(exam.id, key);
       if (!ctx) return null;
-      return getCurrentExamPreview({ ...ctx, examItems: buildExamItems(ctx.exercises, ctx.mcGroups), key });
+      const cached = await getCurrentExamPreview({ ...ctx, examItems: buildExamItems(ctx.exercises, ctx.mcGroups), key });
+      // The dashboard shows both sheets: a missing solution compiles both again.
+      if (!cached || cached === 'stale') return cached;
+      return cached.loesung ? { angabe: cached.angabe, loesung: cached.loesung } : 'stale';
     },
     reportFiles: async (exam, angabeUrl, loesungUrl) => {
       const key = get(sessionStore).sessionKey;

@@ -160,25 +160,28 @@ export async function decryptOmrTemplate(
 }
 
 /** Loads the OMR template for an exam (undefined if none has been captured yet). */
+/** *templateId* is `omrTemplateKey(examId, version)`: the exam id for version A. */
 export async function loadOmrTemplateEncrypted(
   examId: string,
-  key: CryptoKey | null
+  key: CryptoKey | null,
+  templateId: string = examId
 ): Promise<{ record: OmrTemplateRecord; payload: OmrTemplatePayload | null } | undefined> {
-  const record = await db.omrTemplates.get(examId);
+  const record = await db.omrTemplates.get(templateId);
   if (!record) return undefined;
   const payload = await decryptOmrTemplate(record, key);
   return { record, payload };
 }
 
-/** Saves (overwrites) the OMR template for an exam. `id` is always set to `examId`. */
+/** Saves (overwrites) the OMR template of one exam version; *templateId* as in `loadOmrTemplateEncrypted`. */
 export async function saveOmrTemplateEncrypted(
   examId: string,
   exercisesHash: string,
   payload: OmrTemplatePayload,
-  key: CryptoKey | null
+  key: CryptoKey | null,
+  templateId: string = examId
 ): Promise<string> {
   const tpl: OmrTemplateRecord = {
-    id: examId,
+    id: templateId,
     examId,
     exercisesHash,
     createdAt: new Date().toISOString(),
@@ -285,6 +288,8 @@ export interface McGroup {
   scoringText: string;
   memberIds: string[];
   orderIndex?: number;
+  /** The exam version the group belongs to; missing means the first version. */
+  versionId?: string;
 }
 
 export async function loadLocalMcGroups(examId: string): Promise<McGroup[]> {
@@ -301,6 +306,7 @@ export async function loadLocalMcGroups(examId: string): Promise<McGroup[]> {
         scoringText: g.scoringText,
         memberIds: links.map((l) => l.exerciseId),
         orderIndex: g.orderIndex,
+        versionId: g.versionId,
       };
     })
   );

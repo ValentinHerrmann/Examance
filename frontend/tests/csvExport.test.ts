@@ -26,4 +26,12 @@ describe('buildGradesCsv', () => {
   it('keeps numbers and ordinary names unchanged', () => {
     expect(dataLine(buildGradesCsv([row('Anna Müller')]))).toBe('"p1","F1","Anna Müller","12","20","-1.5","2",""');
   });
+
+  it('adds a version column only when rows carry a version (issues #339, #348)', () => {
+    const header = (csv: Uint8Array) => new TextDecoder().decode(csv.slice(3)).split('\r\n')[0];
+    expect(header(buildGradesCsv([row('Anna')]))).not.toContain('Version');
+    const csv = buildGradesCsv([{ ...row('Anna'), version: 'B' }]);
+    expect(header(csv)).toBe('Pseudonym ID,Fallback Code,Student Name,Version,Total Score,Max Points,Percentage,Grade,Status');
+    expect(dataLine(csv)).toBe('"p1","F1","Anna","B","12","20","-1.5","2",""');
+  });
 });

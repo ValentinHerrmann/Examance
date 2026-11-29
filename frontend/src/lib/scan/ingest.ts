@@ -16,8 +16,10 @@ import { parseStudentQr, stickerRawOf } from "#lib/utils/studentQr";
 import { randomCode } from "#lib/utils/randomCode";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 import { qrResultOf, type QrResult } from "#lib/scan/qrText";
-import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
+import { codeMatchesExam, examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
+import { versionIdOf } from "#lib/exam/versions";
+import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
 import { addPlaceholderPage, attachOriginals, carryAttachments, halfImage, isA3Landscape, isLandscape, placeholderOf, splitA3 } from "#lib/scan/scanPdf";
 import type {
@@ -45,6 +47,8 @@ export interface StudentBooklet {
   studentNumber?: string;
   isUnmatched: boolean;
   pageRefs: PdfPageRef[];
+  /** The version label its first page code named (A for a code without one, issues #339, #348); absent while no page code was read. */
+  versionLabel?: string;
 }
 
 export type { QrResult };
@@ -74,7 +78,11 @@ export type IngestWarning =
   /** Printed pages this student's scan already holds (scanned again, or a second student whose sticker was not read): kept at the end, their MC answers not read (issue #283). */
   | { kind: "repeatedPages"; student: string; pages: number[]; graded: boolean }
   /** The exam's row for this student could not be decrypted: it is left as it is (never sealed over), the scan still joins. */
-  | { kind: "studentUnreadable"; student: string };
+  | { kind: "studentUnreadable"; student: string }
+  /** The scan names another version than the one planned for this student on the Students page; the scan wins (labels). */
+  | { kind: "versionMismatch"; student: string; scanned: string; planned: string }
+  /** This student's pages name two versions: the booklet keeps the first, the other pages are kept after its pages without MC reading. */
+  | { kind: "mixedVersions"; student: string; kept: string; other: string };
 
 export interface OmrSummary {
   alignmentFailures: number;
@@ -116,8 +124,10 @@ export interface IngestDeps {
   getSessionKey: () => CryptoKey | null;
   qrPool: Dispatcher<QrWorkerRequest, QrWorkerResponse> | null;
   omrPool: Dispatcher<OmrWorkerRequest, OmrWorkerResponse> | null;
-  /** Read per page: null while the exam has no usable OMR template (it may finish loading mid-upload). */
-  getOmrContext: () => OmrContext | null;
+  /** Read per page with the booklet's version label (absent: no page code read, the default version): null while that version has no usable OMR template (it may finish loading mid-upload); a promise while another version's templates load. */
+  getOmrContext: (versionLabel?: string) => OmrContext | null | Promise<OmrContext | null>;
+  /** The exam's versions: a page code's label picks the booklet's version; absent reads every page as the default version. */
+  exam?: VersionedExam;
   /** Snapshotted once into the run stamped on every score row (issue #32). */
   omrSettings: OmrSettingsProfile;
   monitor?: { checkMemoryHealth(): void };
@@ -258,9 +268,11 @@ export interface PageCodes {
   unknownId?: string;
   /** The page carries the extra-sheet code (`EXM1:X`, issue #228); its student comes from the sticker. */
   extra?: boolean;
+  /** The page code's version label (`pageCodeLabel`); absent for version A (issues #339, #348). */
+  version?: string;
 }
 
-type CodesFound = { student: QrResult | null; page?: number; foreign: boolean; unknownId?: string; extra: boolean };
+type CodesFound = { student: QrResult | null; page?: number; version?: string; foreign: boolean; unknownId?: string; extra: boolean };
 
 /** Adds what one decoded QR text says to *found*. */
 function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, found: CodesFound): void {
@@ -274,11 +286,14 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
     found.student ??= qrResultOf(text);
     return;
   }
-  if (code.tag !== tag) {
+  if (!codeMatchesExam(code, tag)) {
     found.foreign = true;
     return;
   }
-  found.page ??= code.page;
+  if (found.page === undefined) {
+    found.page = code.page;
+    found.version = code.version;
+  }
   if (!code.id) return;
   const raw = ids.get(code.id);
   if (raw) found.student = qrResultOf(raw);
@@ -289,11 +304,12 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
 export function classifyCodes(texts: readonly string[], tag: string, ids: ReadonlyMap<string, string> = new Map()): PageCodes {
   const found: CodesFound = { student: null, foreign: false, extra: false };
   for (const text of texts) readCode(text, tag, ids, found);
-  const { student, page, foreign, unknownId, extra } = found;
+  const { student, page, version, foreign, unknownId, extra } = found;
   const own = page !== undefined;
   return {
     student: foreign && !own ? null : student,
     page,
+    ...(version ? { version } : {}),
     foreign: foreign && !own,
     ...(unknownId && !student ? { unknownId } : {}),
     ...(extra && !own ? { extra: true } : {}),
@@ -439,18 +455,30 @@ class ScanPass {
     const codes = classifyCodes(texts, tag, this.ids);
     if (codes.foreign) this.warnings.push({ kind: "foreignPage", fileName });
     if (codes.unknownId) this.warnings.push({ kind: "unknownId", fileName, id: codes.unknownId });
-    if (codes.page !== undefined) pageRef.page = codes.page;
     if (codes.extra) pageRef.extra = true;
     // Pages are stored exactly as scanned, never painted over: an uncut name corner stays visible, as exports must show the original (issue #211).
     const booklet = this.collector.addPage(codes.student, pageRef, { foreign: codes.foreign, unknownId: codes.unknownId });
+    if (codes.page !== undefined) this.placeCoded(booklet, pageRef, codes.page, codeVersionLabel(codes.version));
     await this.detectOmr(fileName, imageData, booklet, pageRef);
     this.deps.monitor?.checkMemoryHealth();
   }
 
+  /** A coded page takes its printed slot unless it names another version than the booklet's first code: then it stays a loose page (kept, never read with the wrong template). */
+  private placeCoded(booklet: StudentBooklet, pageRef: PdfPageRef, page: number, label: string): void {
+    booklet.versionLabel ??= label;
+    if (versionsDiffer(this.deps.exam, booklet.versionLabel, label)) {
+      this.warnings.push({ kind: "mixedVersions", student: booklet.studentName || booklet.fallbackCode, kept: booklet.versionLabel, other: label });
+      return;
+    }
+    pageRef.page = page;
+  }
+
   // Reuses the imageData rasterized for the QR decode. The template page is the one the page code names; without codes a booklet page maps 1:1 to the blank template's page index (the exam's own page order).
   private async detectOmr(fileName: string, imageData: ImageData, booklet: StudentBooklet, pageRef: PdfPageRef): Promise<void> {
-    const ctx = this.deps.getOmrContext();
-    if (!this.deps.omrPool || !ctx || pageRef.extra) return;
+    if (!this.deps.omrPool || pageRef.extra) return;
+    // The booklet's version's templates only: a B page never reads with A's boxes.
+    const ctx = await this.deps.getOmrContext(booklet.versionLabel);
+    if (!ctx) return;
     const coded = booklet.pageRefs.some((r) => r.page !== undefined);
     // A code-less page in a coded booklet has no known place: no OMR rather than the wrong template.
     if (coded && pageRef.page === undefined) return;
@@ -495,6 +523,7 @@ export function mergeScannedStudent(existing: StudentRecord | undefined, scanned
     classPosition: existing.classPosition,
     timeExtension: existing.timeExtension,
     largePrint: existing.largePrint,
+    versionId: existing.versionId,
   };
 }
 
@@ -532,10 +561,11 @@ async function submissionToJoin(
   key: CryptoKey | null,
   submissions: readonly SubmissionRecord[],
   anyScan: boolean,
+  sameVersion: (s: SubmissionRecord) => boolean = () => true,
 ): Promise<JoinedScan | null> {
   if (!key) return null;
   const lib = await import("pdf-lib");
-  const own = submissions.filter((s) => s.pseudonymHmac === pseudonymHmac).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const own = submissions.filter((s) => s.pseudonymHmac === pseudonymHmac && sameVersion(s)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   let newest: JoinedScan | null = null;
   for (const summary of own) {
     const sub = summary.scanCt ? summary : await submissionRepository.getById(examId, summary.id, key);
@@ -651,9 +681,9 @@ export async function saveBooklet(
   omrRun: OmrRunInfo,
   omrResults: OmrReading[],
   known: ReadonlyMap<string, StudentRecord> = new Map(),
-  more: { templatePages?: number; warnings?: IngestWarning[]; submissions?: readonly SubmissionRecord[]; pageCodes?: boolean } = {},
+  more: { templatePages?: number; warnings?: IngestWarning[]; submissions?: readonly SubmissionRecord[]; pageCodes?: boolean; exam?: VersionedExam } = {},
 ): Promise<void> {
-  const { templatePages = 0, warnings = [], submissions = [], pageCodes = false } = more;
+  const { templatePages = 0, warnings = [], submissions = [], pageCodes = false, exam } = more;
   const { examId } = deps;
   const lib = await import("pdf-lib");
   const key = deps.getSessionKey();
@@ -661,7 +691,11 @@ export async function saveBooklet(
   const pseudonym = await pseudonymFor(examId, booklet.pseudonymId);
   const coded = booklet.pageRefs.some((r) => r.page !== undefined);
   const extraOnly = onlyExtraPaper(booklet, pageCodes);
-  const earlier = (coded || extraOnly) && !booklet.isUnmatched ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true) : null;
+  // Unset while the exam has one version or no code was read: the default version, as before versions.
+  const versionId = bookletVersionId(exam, booklet.versionLabel);
+  // New pages fill only a scan of their own version.
+  const sameVersion = (s: SubmissionRecord) => !versionId || !exam || versionIdOf(s, exam) === versionId;
+  const earlier = (coded || extraOnly) && !booklet.isUnmatched ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true, sameVersion) : null;
 
   const label = booklet.studentName || booklet.fallbackCode;
   const { scanBuffer, placed, repeated } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings);
@@ -681,7 +715,10 @@ export async function saveBooklet(
     piiCt: new Uint8Array([0]),
     piiIv: new Uint8Array(12),
   };
-  const student = studentToWrite(known.get(await joinKey(scanned)), scanned);
+  const existing = known.get(await joinKey(scanned));
+  const mismatch = versionMismatch(exam, existing?.versionId, versionId, label);
+  if (mismatch) warnings.push(mismatch);
+  const student = studentToWrite(existing, scanned);
   if (student) await saveStudentEncrypted(student, key);
   else warnings.push({ kind: "studentUnreadable", student: label });
 
@@ -702,6 +739,7 @@ export async function saveBooklet(
       examId,
       pseudonymHmac: pseudonym.pseudonymHmac,
       pseudonymVersion: pseudonym.pseudonymVersion,
+      ...(versionId ? { versionId } : {}),
       scanCt,
       scanIv: scanIv || new Uint8Array(12),
       createdAt: earlier?.createdAt ?? new Date().toISOString(),
@@ -732,7 +770,6 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
   const pageCodes = deps.pageCodes === true;
   const joins = booklets.some((b) => b.pageRefs.some((r) => r.page !== undefined) || onlyExtraPaper(b, pageCodes));
   const submissions = joins ? await submissionRepository.getByExamId(deps.examId, deps.getSessionKey()) : [];
-  const templates = deps.getOmrContext()?.templates ?? [];
   let bookletCount = 0;
   for (let bIdx = 0; bIdx < booklets.length; bIdx++) {
     const booklet = booklets[bIdx];
@@ -745,8 +782,9 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
     });
     // The exam's page count from the template this booklet was read with (a reprint may have another).
     const fitted = pass.omr.fitted.get(booklet.pseudonymId);
+    const templates = (await deps.getOmrContext(booklet.versionLabel))?.templates ?? []; // NOSONAR: cached per version after the scan pass
     const templatePages = (templates.find((t) => t.hash === fitted) ?? templates[0])?.payload.pages.length ?? 0;
-    await saveBooklet(booklet, deps, omrRun, pass.omr.resultsFor(booklet.pseudonymId), known, { templatePages, warnings, submissions, pageCodes }); // NOSONAR: one booklet at a time keeps memory bounded and leaves the earlier ones saved when a later one fails
+    await saveBooklet(booklet, deps, omrRun, pass.omr.resultsFor(booklet.pseudonymId), known, { templatePages, warnings, submissions, pageCodes, exam: deps.exam }); // NOSONAR: one booklet at a time keeps memory bounded and leaves the earlier ones saved when a later one fails
     bookletCount++;
   }
 

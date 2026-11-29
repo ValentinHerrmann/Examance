@@ -446,14 +446,16 @@ describe('.bgproj Archive Packer and Unpacker', () => {
   });
 
   it('treats an exam whose page breaks moved as a conflict', async () => {
-    await saveExamEncrypted({ ...exam('exam-breaks', 'Breaks Exam'), pageBreaks: ['ex-a'] }, testKey);
+    await saveExamEncrypted(exam('exam-breaks', 'Breaks Exam'), testKey);
+    // Breaks live on the version (issues #339, #348) and are written with the links, not with the exam record.
+    fakeServer.state.exams.get('exam-breaks').versions[0].page_breaks = ['ex-a'];
     const payload = await decryptArchive(await packBlob(testPassword), testPassword);
-    payload.exams[0].pageBreaks = ['ex-b'];
+    payload.exams[0].versions[0].pageBreaks = ['ex-b'];
 
     const scan = await detectConflicts(payload, testKey);
-    const field = scan.conflicts.find((c) => c.id === 'exam-breaks')?.fields.find((f) => f.key === 'pageBreaks');
+    const field = scan.conflicts.find((c) => c.id === 'exam-breaks')?.fields.find((f) => f.key === 'versions');
     // Same count, different place: shown as the count, compared by the ids.
-    expect(field).toMatchObject({ existing: '1', imported: '1', differs: true });
+    expect(field).toMatchObject({ existing: 'A ·1', imported: 'A ·1', differs: true });
   });
 
   it('imports an exam ZIP with its exercise and file, and finds a second import identical', async () => {
@@ -462,7 +464,7 @@ describe('.bgproj Archive Packer and Unpacker', () => {
       kind: 'exam',
       formatVersion: 1,
       exportedAt: new Date().toISOString(),
-      exam: { id: 'exam-zip', title: 'ZIP Exam', numVersions: 1, nameLine: false, extraNotes: null, pageBreaks: null },
+      exam: { id: 'exam-zip', title: 'ZIP Exam', nameLine: false, extraNotes: null, versions: [] },
       exercises: [{
         id: 'ex-zip', exerciseGroupId: null, variantKey: null, name: 'Zip', topic: null, grade: null, subject: null,
         questionType: 'free_text', options: [], correctAnswers: [], penalty: 0, maxPoints: 2, version: 1,

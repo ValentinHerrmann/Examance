@@ -6,11 +6,12 @@ import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
+import { remapVersions, versionsOf, versionsSummary } from '#lib/exam/versions';
+import { compareCodeUnits } from '#lib/utils/compare';
 import { joinKey } from '#lib/crypto/pseudonymKey';
-import type { StudentRecord } from '#lib/db/schema';
+import type { ExamRecord, StudentRecord } from '#lib/db/schema';
 import { archiveKeyId, archivedJoinKey, archivedPseudonym } from './pseudonyms';
 import { printSettingsOf } from '#lib/exam/printLayout';
-import { compareCodeUnits } from '#lib/utils/compare';
 
 export type ConflictKind = 'exam' | 'exercise' | 'mcGroup' | 'student' | 'submission';
 export type ConflictChoice = 'keep-existing' | 'take-imported' | 'import-as-copy';
@@ -84,11 +85,12 @@ function extraNotesSummary(notes: Row | null | undefined): string | null {
   return notes.description ? `${line} · ${notes.description}` : line;
 }
 
-/** Page breaks compared as a set of ids, shown as their count; null when there are none. */
-const pageBreaksSummary = (breaks: unknown): Keyed => {
-  const ids = Array.isArray(breaks) ? breaks.map(String).sort(compareCodeUnits) : [];
-  return { shown: ids.length ? String(ids.length) : null, key: ids.join(',') };
-};
+
+/** The versions shown as labels, dates and break counts, compared by the break ids: a moved break with the same count is still a change. */
+function versionsKeyed(exam: ExamRecord): Keyed {
+  const key = versionsOf(exam).map((v) => [v.label, v.datum ?? null, [...(v.pageBreaks ?? [])].map(String).sort(compareCodeUnits)]);
+  return { shown: versionsSummary(exam), key: JSON.stringify(key) };
+}
 
 const SPECS: KindSpec[] = [
   {
@@ -97,14 +99,15 @@ const SPECS: KindSpec[] = [
     id: (r) => r.id,
     title: (r) => r.title || r.id,
     fields: {
-      ...props('title', 'testart', 'fach', 'topic', 'grade', 'klasse', 'course', 'datum', 'nr', 'numVersions', 'retentionUntil'),
+      ...props('title', 'testart', 'fach', 'topic', 'grade', 'klasse', 'course', 'datum', 'nr', 'retentionUntil'),
       gradingKey: (r) => r.gradingKey?.preset,
       // Layout switches travel with the exam; without them a layout-only change counted as "identical" and was dropped.
       nameLine: (r) => r.nameLine === true,
       mcCorrectionHint: (r) => r.mcCorrectionHint === true,
       printLayout: (r) => JSON.stringify(printSettingsOf(r)),
       extraNotes: (r) => extraNotesSummary(r.extraNotes),
-      pageBreaks: (r) => pageBreaksSummary(r.pageBreaks),
+      // Labels, dates and page breaks of the groups and retakes (issues #339, #348).
+      versions: (r) => versionsKeyed(r as ExamRecord),
     },
     text: (r) => r.latexPreamble ?? '',
     optional: ['retentionUntil'],
@@ -297,7 +300,7 @@ export function applyResolutions(
   const next: Row = {
     ...payload,
     // Page breaks name exercises / MC groups, which a copy gives fresh ids.
-    exams: rewrite('exams', (r) => r.id, (r) => ({ id: remap(r.id), pageBreaks: remapPageBreaks(r.pageBreaks, idMap) })),
+    exams: rewrite('exams', (r) => r.id, (r) => ({ id: remap(r.id), pageBreaks: remapPageBreaks(r.pageBreaks, idMap), versions: remapVersions(r.versions, idMap, idMap) })),
     exercises: rewrite('exercises', (r) => r.id, (r) => ({ id: remap(r.id), examId: remap(r.examId) })),
     examMcGroups: rewrite('examMcGroups', (r) => r.id, (r) => ({ id: remap(r.id), examId: remap(r.examId) })),
     // `keyedExamId` remembers the exam a pseudonym was keyed for, so a copy is re-keyed, not kept (issue #177).

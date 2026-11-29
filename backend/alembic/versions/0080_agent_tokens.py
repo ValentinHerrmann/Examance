@@ -1,7 +1,7 @@
 """Agent tokens for the local MCP bridge (issue #361): token table, two admin switches, the `agent` key envelope kind
 
-Revision ID: 0079_agent_tokens
-Revises: 0078_preview_drawn_pages
+Revision ID: 0080_agent_tokens
+Revises: 0079_exam_versions
 Create Date: 2026-11-29
 """
 from __future__ import annotations
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0079_agent_tokens"
-down_revision = "0078_preview_drawn_pages"
+revision = "0080_agent_tokens"
+down_revision = "0079_exam_versions"
 branch_labels = None
 depends_on = None
 

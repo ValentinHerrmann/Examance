@@ -262,11 +262,14 @@ async function drawChart(doc: SummaryDoc, stats: ExamStats, title: string) {
   doc.page.drawPage(chart, { x: PAGE.margin, y: doc.y, width: CONTENT_WIDTH, height });
 }
 
-function studentCells(row: GradeRow, maxText: string): string[] {
+function studentCells(row: GradeRow, fallbackMaxText: string): string[] {
   const graded = row.state !== 'ungraded';
   const statusKey = STATUS_LABEL_KEY[row.state];
+  // Versions can differ in their maximum: each row is out of its own version's.
+  const maxText = typeof row.maxPoints === 'number' ? ` / ${formatNumber(row.maxPoints, TWO_DECIMALS)}` : fallbackMaxText;
+  const name = row.studentName || row.fallbackCode || DASH;
   return [
-    row.studentName || row.fallbackCode || DASH,
+    row.version ? `${name} (${row.version})` : name,
     graded ? `${formatNumber(Number(row.totalScore), TWO_DECIMALS)}${maxText}` : DASH,
     graded ? formatPercent(Number(row.percentage) / 100, 1) : DASH,
     graded ? row.grade : DASH,

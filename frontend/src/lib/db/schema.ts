@@ -45,6 +45,22 @@ export const DEFAULT_EXTRA_NOTES: ExtraNotes = {
   maxHeightCm: 12,
 };
 
+export type ExamVersionKind = 'group' | 'retake';
+
+/** One printed variant of an exam: an A–D group or a retake N, N2… (issues #339, #348, `lib/exam/versions.ts`); plaintext layout metadata like the exam's. */
+export interface ExamVersion {
+  /** Client-chosen and kept, like MC group ids. */
+  id: string;
+  kind: ExamVersionKind;
+  /** A–D or N, N2…N9; never relabelled once given. */
+  label: string;
+  orderIndex: number;
+  /** The retake's own date; empty prints the exam's. */
+  datum?: string | null;
+  /** Ids of the exercises / MC groups that start on a new page in this version. */
+  pageBreaks?: string[] | null;
+}
+
 export interface ExamRecord extends MaybeUndecryptable {
   id: string;            // UUID
   teacherId: string;
@@ -69,9 +85,16 @@ export interface ExamRecord extends MaybeUndecryptable {
   infoText?: string;
   latexPreamble?: string;
   latexTemplate?: string;
-  numVersions?: number;
   gradingKey?: GradingKeyConfig;
-  /** Ids of the exercises / MC groups that start on a new page (a break goes before each); layout only. */
+  /** The exam's versions in print order; every exam has at least one (`versionsOf`). */
+  versions?: ExamVersion[];
+  /** Set only by `bindVersion` (`lib/exam/versions.ts`): the version this copy is printed as; never saved. */
+  boundVersionId?: string;
+  /** Set only by `bindVersion`: the label printed in the title, null with a single version; never saved. */
+  versionLabel?: string | null;
+  /** Set only by `bindVersion`: the bound version's own date (retakes); never saved. */
+  versionDatum?: string | null;
+  /** Set only by `bindVersion`: the bound version's page breaks (ids of exercises / MC groups that start on a new page); never saved directly. */
   pageBreaks?: string[] | null;
   /** Prints a handwritten name line next to the QR sticker box (issue #127); layout only. */
   nameLine?: boolean;
@@ -126,6 +149,8 @@ export interface ExerciseRecord extends MaybeUndecryptable {
   teacherId?: string;
   examId?: string;
   orderIndex?: number;
+  /** Inside an exam: the version this link belongs to (issues #339, #348). */
+  versionId?: string;
   mcGroupId?: string;
   subIndex?: number;
   title?: string;
@@ -187,6 +212,8 @@ export interface ExerciseResourceRecord {
 
 export interface ExamExerciseRecord {
   examId: string;
+  /** The exam version this link belongs to (issues #339, #348); part of the key, so one exercise may sit in several versions. */
+  versionId: string;
   exerciseId: string;
   orderIndex: number;
   /** UUID shared by all sub-exercises grouped into one MC Aufgabe block. */
@@ -198,6 +225,7 @@ export interface ExamExerciseRecord {
 export interface ExamMcGroupRecord {
   id: string;          // groupId (UUID)
   examId: string;
+  versionId: string;
   title: string;       // e.g. "Grundlagen"
   scoringText: string; // e.g. "Für jedes korrekte Kreuz 1BE; für jedes falsche -0,5BE. ..."
   orderIndex: number;  // position of this MC block in the exam
@@ -324,6 +352,8 @@ export interface StudentRecord extends MaybeUndecryptable {
   timeExtension?: TimeExtension;
   /** Gets the exam enlarged to A3, in a separate print file (issue #265). Decrypted only. */
   largePrint?: boolean;
+  /** The exam version this student is planned to write (issues #339, #348); the scanned page codes decide in the end. Decrypted only. */
+  versionId?: string;
   /** AES-256-GCM ciphertext of PII (name, student number, etc.). */
   piiCt: Uint8Array;
   /** 12-byte GCM IV for piiCt. */
@@ -342,6 +372,8 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   /** 1 or 2; missing means 1. */
   pseudonymVersion?: PseudonymVersion;
   totalScore?: number;
+  /** The exam version the scanned page codes named (issues #339, #348); missing means the first version. */
+  versionId?: string;
   isPreliminary?: boolean;
   /** AES-256-GCM ciphertext of scan PDF bytes (native PDF with preserved page structure). */
   scanCt?: Uint8Array;
@@ -406,10 +438,12 @@ export interface OmrTemplatePayload {
   version?: number;
   /** Exam position -> the exercise ids its score box sums (one, or an MC group's members). Empty when the capture could not map positions safely. */
   positions?: Record<number, string[]>;
+  /** The page-code label of the exam version this layout prints (`pageCodeLabel`); absent for version A and older captures. */
+  versionLabel?: string;
 }
 
 export interface OmrTemplateRecord {
-  /** Equal to examId — one template per exam. */
+  /** `omrTemplateKey(examId, versionId)`: the exam id for the first version, so older templates stay valid. */
   id: string;
   examId: string;
   /** Hash of the ordered (exerciseId, questionType, options.length, correctAnswers, penalty) tuples this template was built from — used to detect a stale template after an answer-key edit. Never silently regenerated; the UI gates on a mismatch. */

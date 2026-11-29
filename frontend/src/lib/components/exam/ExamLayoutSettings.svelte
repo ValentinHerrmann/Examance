@@ -19,6 +19,7 @@
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
   import { faBookOpen, faBraille, faCopy, faFile, faFileLines, faGripLines, faPenToSquare, faQrcode, faScissors, faSignature, faTableCells, faTag, faUser, faUserSecret, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Button, Card, CrossLink, Field, Icon, SaveStatus, TextInput } from "#lib/components/ui";
+  import { hasSeveralVersions } from "#lib/exam/versions";
 
   /** The Layout step (issue #272): every choice that changes how the exam looks, from presets to the writing paper, beside a live content-free sketch. Every change saves itself; the Print step only prints. */
   interface Props {
@@ -193,6 +194,7 @@
     onpointerleave: () => light(part, false),
   });
 
+  let severalVersions = $derived(hasSeveralVersions(exam));
   let booklet = $derived(printLayout === "booklet");
   let aidsOn = $derived(allScanAidsOn({ digitalGrading, cutCorner, pageCodes, foldStrip, printLayout }));
   /** Every scan aid on at once, e.g. after a paper preset, to grade in Examance. */
@@ -208,7 +210,8 @@
   let aidChoices = $derived<LayoutChoice[]>([
     { value: "markers", checked: digitalGrading, icon: faQrcode, title: $t("exam.layout.grading.markers"), text: $t("exam.layout.grading.markersText"), part: "markers", onPick: (on) => (digitalGrading = on) },
     { value: "cutCorner", checked: cutCorner || copies, icon: faScissors, title: $t("exam.layout.grading.cutCorner"), text: $t("exam.layout.grading.cutCornerText"), disabledReason: copies ? $t("exam.layout.grading.cutCornerCopies") : null, part: "cutCorner", onPick: (on) => (cutCorner = on) },
-    { value: "pageCodes", checked: pageCodes, icon: faTableCells, title: $t("exam.layout.grading.pageCodes"), text: $t(digitalGrading ? "exam.layout.grading.pageCodesText" : "exam.layout.grading.pageCodesUnread"), part: "pageCodes", onPick: (on) => (pageCodes = on) },
+    // Several versions are told apart only by their page codes (issues #339, #348); the server keeps them on too.
+    { value: "pageCodes", checked: pageCodes || severalVersions, icon: faTableCells, title: $t("exam.layout.grading.pageCodes"), text: $t(digitalGrading ? "exam.layout.grading.pageCodesText" : "exam.layout.grading.pageCodesUnread"), disabledReason: severalVersions ? $t("versions.pageCodesLocked") : null, part: "pageCodes", onPick: (on) => (pageCodes = on) },
     { value: "foldStrip", checked: booklet && foldStrip, icon: faBookOpen, title: $t("exam.layout.grading.foldStrip"), text: $t("exam.layout.grading.foldStripText"), disabledReason: booklet ? null : $t("exam.layout.grading.foldStripDuplex"), part: "fold", onPick: (on) => (foldStrip = on) },
   ]);
 

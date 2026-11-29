@@ -11,18 +11,18 @@ import {
   loadLocalMcGroups,
   type McGroup,
 } from "#lib/db/dbEncryption";
-import { buildExamItems, mapRemoteMcGroups, type ExamItemRef } from "#lib/grading/omrTemplatePrep";
+import { mapRemoteMcGroups } from "#lib/grading/omrTemplatePrep";
 import { translate } from "#lib/i18n";
 import { examRepository, mapApiToExamRecord } from "#lib/repositories/examRepository";
 import { mapApiToExerciseRecord } from "#lib/repositories/exerciseRepository";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 
-/** The page state `loadExamData` fills as it goes, so a load that fails midway keeps what it had already set. */
+/** What `loadExamData` fills as it goes, so a load that fails midway keeps what it had already set. */
 export interface ExamLoadTarget {
   exam: ExamRecord | null;
-  exercises: ExerciseRecord[];
-  mcGroups: McGroup[];
-  examItems: ExamItemRef[];
+  /** Every version's links: an exercise appears once per version that uses it, so never render this list; split it with `splitByVersion` (issues #339, #348). */
+  allExercises: ExerciseRecord[];
+  allMcGroups: McGroup[];
   isLocalFallback: boolean;
   /** Set when the exam exists neither on the server nor locally. */
   errorMsg: string;
@@ -54,10 +54,9 @@ export async function loadExamData(id: string, ctx: ExamLoadContext, target: Exa
     const localGroups = await loadLocalMcGroups(id);
     if (isStale()) return false;
     target.exam = localExam;
-    target.exercises = localExercises;
-    target.mcGroups = localGroups;
+    target.allExercises = localExercises;
+    target.allMcGroups = localGroups;
   }
-  target.examItems = buildExamItems(target.exercises, target.mcGroups);
   return true;
 }
 
@@ -68,15 +67,15 @@ async function loadFromServer(id: string, ctx: ExamLoadContext, target: ExamLoad
   if (isStale()) return false;
   target.exam = mapApiToExamRecord(remoteExam);
   const remoteExercises: ExerciseRecord[] = remoteExam.exercises.map(mapApiToExerciseRecord);
-  target.exercises = remoteExercises;
+  target.allExercises = remoteExercises;
   // Only a response that actually carries `mc_groups` may rewrite local grouping — otherwise this would replace every junction's mcGroupId with undefined and dissolve the groups.
   const groupsAreAuthoritative = Array.isArray(remoteExam.mc_groups);
   if (groupsAreAuthoritative) {
-    target.mcGroups = mapRemoteMcGroups(remoteExam.mc_groups);
+    target.allMcGroups = mapRemoteMcGroups(remoteExam.mc_groups);
     if (isStale()) return false;
-    await mirrorMcGroups(id, target.mcGroups);
+    await mirrorMcGroups(id, target.allMcGroups);
   } else {
-    target.mcGroups = await loadLocalMcGroups(id);
+    target.allMcGroups = await loadLocalMcGroups(id);
     if (isStale()) return false;
   }
   if (remoteExercises.length > 0) {
@@ -84,7 +83,7 @@ async function loadFromServer(id: string, ctx: ExamLoadContext, target: ExamLoad
   } else {
     const localExs = await loadExamExercisesEncrypted(id, key);
     if (isStale()) return false;
-    if (localExs.length > 0) target.exercises = localExs;
+    if (localExs.length > 0) target.allExercises = localExs;
   }
   target.isLocalFallback = false;
   return true;
@@ -94,6 +93,7 @@ async function mirrorMcGroups(id: string, groups: McGroup[]): Promise<void> {
   const records = groups.map((g, idx) => ({
     id: g.id,
     examId: id,
+    versionId: g.versionId ?? "",
     title: g.title,
     scoringText: g.scoringText,
     orderIndex: g.orderIndex ?? idx + 1,
@@ -115,11 +115,12 @@ async function mirrorExercises(
   // When the response said nothing about groups, membership comes from the rows we already hold rather than from the response's silence.
   const storedLinks = groupsAreAuthoritative
     ? new Map<string, ExamExerciseRecord>()
-    : new Map((await db.examExercises.where("examId").equals(id).toArray()).map((link) => [link.exerciseId, link]));
+    : new Map((await db.examExercises.where("examId").equals(id).toArray()).map((link) => [`${link.versionId}:${link.exerciseId}`, link]));
   const junctions = remoteExercises.map((ex: any, idx: number) => {
-    const stored = storedLinks.get(ex.id);
+    const stored = storedLinks.get(`${ex.versionId ?? ""}:${ex.id}`);
     return {
       examId: id,
+      versionId: ex.versionId ?? "",
       exerciseId: ex.id,
       orderIndex: ex.orderIndex || idx + 1,
       mcGroupId: ex.mcGroupId ?? stored?.mcGroupId,
@@ -152,8 +153,8 @@ async function loadLocalFallback(
     return true;
   }
   target.isLocalFallback = true;
-  target.exercises = await loadExamExercisesEncrypted(id, key);
-  target.mcGroups = await loadLocalMcGroups(id);
+  target.allExercises = await loadExamExercisesEncrypted(id, key);
+  target.allMcGroups = await loadLocalMcGroups(id);
   return !isStale();
 }
 

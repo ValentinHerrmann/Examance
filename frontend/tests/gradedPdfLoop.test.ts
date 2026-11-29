@@ -22,6 +22,8 @@ describe('forEachGradedPdf', () => {
       return { ...sub(id), scanCt: new Uint8Array([9]), scanIv: new Uint8Array(12) };
     });
     const results = {
+      exam: { id: 'exam-1' },
+      exercises: [],
       submissions: [sub('ok-1'), sub('broken'), sub('ok-2')],
       students: [],
       scoreRecords: [],
@@ -42,7 +44,7 @@ describe('forEachGradedPdf', () => {
 
 /** Regression (issue #226): a ZIP run with the combined print file attached the review to the single files too, and the merge dropped it. */
 describe('addGradedScans', () => {
-  const results = { submissions: [sub('ok-1')], students: [], scoreRecords: [], computed: { stats: { results: [] } }, rows: [] } as unknown as LoadedResults;
+  const results = { exam: { id: 'exam-1' }, exercises: [], submissions: [sub('ok-1')], students: [], scoreRecords: [], computed: { stats: { results: [] } }, rows: [] } as unknown as LoadedResults;
   const run = async (combined: { add: () => Promise<void> } | null) => {
     getById.mockResolvedValue({ ...sub('ok-1'), scanCt: new Uint8Array([9]), scanIv: new Uint8Array(12) });
     renderGradedPdf.mockClear();

@@ -43,7 +43,7 @@ describe('failed reads are never "nothing there" (issue #289)', () => {
   it('answers a failed exercise read from the local links', async () => {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     await db.exercises.put(await encryptExercise({ id: 'ex-1', title: 'Aufgabe' } as ExerciseRecord, key));
-    await db.examExercises.put({ examId: 'exam-1', exerciseId: 'ex-1', orderIndex: 0 } as never);
+    await db.examExercises.put({ examId: 'exam-1', versionId: '', exerciseId: 'ex-1', orderIndex: 0 } as never);
     vi.mocked(api.get).mockRejectedValueOnce(failWith(500));
     await expect(exerciseRepository.getByExamId('exam-1', key)).resolves.toMatchObject([{ id: 'ex-1', title: 'Aufgabe' }]);
   });

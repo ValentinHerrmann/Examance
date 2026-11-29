@@ -2,7 +2,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { test, expect } from './helpers/guards';
-import { label } from './helpers/i18n';
+import { label, text } from './helpers/i18n';
 import { chooseTheme, header, openHelp, openWorkspaceMenu, settleLayout } from './helpers/nav';
 import { exerciseEditor, signInFirstTime, unfoldEditorDetails } from './helpers/flows';
 import { THEMES, mainRoutes, pinTheme, seedWorkspace, visit } from './helpers/seed';
@@ -194,6 +194,74 @@ test('[layout] a shared result with objections shows one field per item', async 
   await expect(first).toHaveValue('');
   await first.fill('Second try');
   await expect(page.getByRole('button', { name: label('review.form.submit') })).toBeEnabled();
+});
+
+/** Regression (issues #339, #348): with an exercise linked in versions A and B, steps that rendered every link in one keyed list crashed with each_key_duplicate (a 500). The `pageIssues` guard fails on the logged error. */
+test('[layout] every step of an exam with two versions opens', async ({ page }) => {
+  const examId = await seedWorkspace(page);
+  // Version B linked to the same exercise, written the way the Exam step saves it (one PATCH with versions and links).
+  await page.evaluate(async (exam) => {
+    const { api } = await import(/* @vite-ignore */ '/src/lib/api/client.ts');
+    const current = await api.get<any>(`/exams/${exam}`);
+    const versionA = current.versions[0];
+    const versionB = { id: crypto.randomUUID(), kind: 'group', label: 'B', order_index: 1, datum: null, page_breaks: null };
+    const links = current.exercises.flatMap((ex: any, idx: number) =>
+      [versionA, versionB].map((v) => ({ exercise_id: ex.id, order_index: idx + 1, version_id: v.id, mc_group_id: null, sub_index: null }))
+    );
+    await api.patch(`/exams/${exam}`, { versions: [versionA, versionB], exercise_links: links, mc_groups: [] });
+  }, examId);
+
+  const errorTitle = label('dashboard.error.title');
+  for (const route of mainRoutes(examId).filter((r) => r.name.startsWith('exam-') && r.name !== 'exam-new')) {
+    await visit(page, route.path);
+    await expect.soft(page.getByRole('heading', { level: 1, name: errorTitle }), route.name).toHaveCount(0);
+  }
+  // Switching to B on the Exam step shows B's list and puts it in the address.
+  await visit(page, `/exam/${examId}/content`);
+  await page.getByRole('tab', { name: label('versions.group', { label: 'B' }) }).click();
+  await expect(page).toHaveURL(/[?&]v=B\b/);
+  // The Print step lists the versions instead of tabs and compiles nothing on its own; "Show" puts B in the preview and the address.
+  const compiles: string[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/compile/')) compiles.push(req.url());
+  });
+  await visit(page, `/exam/${examId}/print`);
+  const versionList = page.getByRole('list', { name: label('versions.print.table.title') });
+  await expect(versionList.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('tablist', { name: label('versions.tabsLabel') })).toHaveCount(0);
+  // The list sits in the left column above the plan, so it never shrinks the preview on the right.
+  if ((page.viewportSize()?.width ?? 0) >= 1280) {
+    const listBox = await versionList.boundingBox();
+    const previewBox = await page.getByText(label('exam.page.pdfPreview.emptyTitle')).first().boundingBox();
+    expect(listBox && previewBox && listBox.x + listBox.width < previewBox.x).toBeTruthy();
+  }
+  await versionList.locator('li[data-version="B"]').getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(page).toHaveURL(/[?&]v=B\b/);
+  expect(compiles).toEqual([]);
+  // Regression: a version compiled without its solution (not printed) must show in the preview, also after showing another version and back.
+  const rowB = versionList.locator('li[data-version="B"]');
+  await rowB.getByRole('button', { name: label('versions.print.table.compileOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle'))).toHaveCount(0, { timeout: 20_000 });
+  await versionList.locator('li[data-version="A"]').getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'A' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle')).first()).toBeVisible();
+  await rowB.getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle'))).toHaveCount(0);
+  // "Create print files" compiles every version and shows the files (one task sheet holding every version); the eye then shows exactly that version's sheet again.
+  // A pane on wide screens, a tab over one pane on phones.
+  const pane = (key: string) => page.getByRole('group', { name: label('editor.pdfPreview.frameTitle', { title: text(key) }) }).or(page.getByRole('tab', { name: text(key), exact: true }));
+  await page.getByRole('button', { name: label('versions.print.table.prepare') }).click();
+  await expect(pane('exam.print.job.exam').first()).toBeVisible({ timeout: 30_000 });
+  await expect(pane('exam.page.pdfPreview.titleAngabe')).toHaveCount(0);
+  await rowB.getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
+  await expect(pane('exam.page.pdfPreview.titleAngabe').first()).toBeVisible();
+  await expect(pane('exam.print.job.exam')).toHaveCount(0);
+  // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
+  await visit(page, `/exam/${examId}/students`);
+  await expect(page.getByRole('button', { name: label('versions.assign.action') })).toBeVisible();
+  // The dashboard card lists each version's exercises.
+  await visit(page, '/');
+  await page.getByRole('button', { name: /Layout exam/, expanded: false }).first().click();
+  await expect(page.getByRole('heading', { name: label('versions.group', { label: 'B' }) })).toBeVisible();
 });
 
 /** Regression (issue #226): confirming the print options of a paper with an objection closed the dialog and downloaded nothing. */

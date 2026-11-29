@@ -9,6 +9,7 @@ import { examCourse, printedDatum } from "#lib/utils/examLabel";
 import { documentLayers, withPackages, type LatexPackageEntry } from "#lib/latex/packages";
 import { printSettingsOf, printsNameLine, type PaperStyle } from "#lib/exam/printLayout";
 import { extraSheetCodesLatex, pageCodesLatex } from "#lib/exam/pageCodes";
+import { boundVersion, pageCodeLabel } from "#lib/exam/versions";
 
 /** One `\Aufgabe` block of the exam and the exercise ids it scores (several for an MC group); block i is exam position i + 1 (`\thePunkte`). */
 export interface ExerciseBlock {
@@ -88,8 +89,8 @@ export function buildExamLatex(
 \begin{document}
 \Testart{${exam.testart || "Kurzarbeit"}}
 \Klasse{${examCourse(exam)}}
-\Datum{${printedDatum(exam)}}
-\Nr{${exam.nr || "1"}}
+\Datum{${printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam)}}
+\Nr{${exam.nr || "1"}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
 
 ${exerciseInputs}
 ${extraNotesLatex(exam.extraNotes)}
@@ -131,7 +132,7 @@ function pageCodeDefinitions(exam: ExamRecord, options: string): string {
   // Extra pages carry the writing space's heading and note, also when the rest-of-page area is off.
   const notes = exam.extraNotes ?? DEFAULT_EXTRA_NOTES;
   const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}`;
-  return [print.pageCodes && pageCodesLatex(exam.id), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
+  return [print.pageCodes && pageCodesLatex(exam.id, undefined, pageCodeLabel(boundVersion(exam))), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
 }
 
 /** The exam-independent extra sheet (issue #228): one duplex sheet of *paper*, a sticker spot on the front and the code `EXM1:X` on both sides. */

@@ -116,6 +116,8 @@ export async function splitScan(
       examId,
       pseudonymHmac: pseudonym.pseudonymHmac,
       pseudonymVersion: pseudonym.pseudonymVersion,
+      // The second part was printed as the same version (issues #339, #348).
+      ...(stored.versionId ? { versionId: stored.versionId } : {}),
       scanCt: part2.ct,
       scanIv: part2.iv,
       createdAt: new Date().toISOString(),

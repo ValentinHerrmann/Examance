@@ -70,6 +70,8 @@ export interface McDetectionItem {
   isCorrected?: boolean;
   /** Detection batch that produced this item; undefined for legacy rows. */
   run?: OmrRunInfo;
+  /** The submission's exam version (issues #339, #348); absent = the default version. */
+  versionId?: string;
 }
 
 export type McQueueCategory = "failed" | "unsure" | "confident";
@@ -257,6 +259,7 @@ function detectionItem(
   return {
     submissionId: sub.id,
     exerciseId: sc.exerciseId,
+    ...(sub.versionId ? { versionId: sub.versionId } : {}),
     studentLabel,
     exerciseLabel: subLetterById.has(sc.exerciseId) ? `${title} ${subLetterById.get(sc.exerciseId)})` : title,
     confidence: omrMeta.confidence,

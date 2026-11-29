@@ -137,6 +137,7 @@ export default withMermaid(defineConfig({
           { text: 'MC and exam data model', link: '/dev/mc_model' },
           { text: 'MC detection (OMR)', link: '/dev/omr' },
           { text: 'Exams with several sheets', link: '/dev/multi_sheet_exams' },
+          { text: 'Exam versions (groups and retakes)', link: '/dev/exam_versions' },
           { text: 'LaTeX in the frontend', link: '/dev/latex' },
           { text: 'LaTeX packages', link: '/dev/latex_packages' },
           { text: 'LaTeX compile speed', link: '/dev/latex_performance' },

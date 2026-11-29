@@ -4,10 +4,11 @@ import { rememberServerVersion } from '#lib/services/pseudonymRekey';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { sessionStore } from '#lib/stores/session';
-import { mapExamRecordToApi } from '#lib/repositories/examRepository';
+import { mapExamRecordToApi, versionsToApi } from '#lib/repositories/examRepository';
 import { mapExerciseRecordToApi } from '#lib/repositories/exerciseRepository';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
+import { remapVersions } from '#lib/exam/versions';
 import { addMissing, bump, type ArchiveReport } from './report';
 
 export interface ServerImportResult {
@@ -15,6 +16,8 @@ export interface ServerImportResult {
   idMap: Map<string, string>;
   /** Archived MC group id → the fresh id it was created under. */
   mcGroupIdMap: Map<string, string>;
+  /** Archived exam version id → the fresh id it was created under (server ids are global, so a copy never reuses them). */
+  versionIdMap: Map<string, string>;
   /** Human-readable failures; import continues past each one. */
   errors: string[];
   /** Archived exam ids that were created successfully. */
@@ -87,6 +90,7 @@ interface ImportContext {
   reusedExerciseIds: Set<string>;
   linkedExercisesByExam: Map<string, Set<string>>;
   exerciseName: Map<string, string>;
+  versionIdMap: Map<string, string>;
 }
 
 /** One archived exercise: linked when this account owns it already, else created, re-using the group id its group's first member got. */
@@ -190,22 +194,31 @@ function examBody(
   mcGroupIdMap: Map<string, string>
 ): Record<string, any> {
   const { idMap } = ctx;
+  const { versionIdMap } = ctx;
+  // Each version's breaks name exercises and MC groups, whose ids may have changed. An archive from before versions holds its breaks on the exam: they become version A.
+  let versions = remapVersions(exam.versions, versionIdMap, idMap, mcGroupIdMap);
+  let legacyVersionId: string | undefined;
+  if (!versions?.length && exam.pageBreaks?.length) {
+    legacyVersionId = crypto.randomUUID();
+    versions = [{ id: legacyVersionId, kind: 'group', label: 'A', orderIndex: 0, datum: null, pageBreaks: remapPageBreaks(exam.pageBreaks, idMap, mcGroupIdMap) ?? null }];
+  }
+  const versionOf = (id: string | undefined) => (id ? (versionIdMap.get(id) ?? id) : legacyVersionId);
   const exercise_links = links.map((j) => ({
     exercise_id: idMap.get(j.exerciseId) ?? j.exerciseId,
+    version_id: versionOf(j.versionId),
     order_index: j.orderIndex ?? 1,
     mc_group_id: j.mcGroupId ? (mcGroupIdMap.get(j.mcGroupId) ?? j.mcGroupId) : undefined,
     sub_index: j.subIndex,
   }));
   const mc_groups = groups.map((g) => ({
     id: mcGroupIdMap.get(g.id) ?? g.id,
+    version_id: versionOf(g.versionId),
     title: g.title,
     scoring_text: g.scoringText,
     order_index: g.orderIndex ?? 1,
   }));
-  // Breaks name exercises and MC groups, whose ids may have changed above.
-  const page_breaks = remapPageBreaks(exam.pageBreaks, idMap, mcGroupIdMap);
   // An imported exam keys its pseudonyms from the start; the importer re-keys the archived ones into it (issue #177).
-  const body: Record<string, any> = { ...mapExamRecordToApi(exam), page_breaks, exercise_links, mc_groups, pseudonym_version: 2 };
+  const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
   // ZIP exports carry no retention date; a fresh exam gets a new exam's default.
   if (!body.retention_until) {
     body.retention_until = new Date(Date.now() + DEFAULT_RETENTION_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -284,6 +297,7 @@ export async function importPayloadToServer(
     reusedExerciseIds: new Set<string>(),
     linkedExercisesByExam: new Map<string, Set<string>>(),
     exerciseName: new Map(exercises.map((ex) => [ex.id, ex.name || ex.title || ex.id])),
+    versionIdMap: new Map(exams.flatMap((exam) => (exam.versions ?? []).map((v) => [v.id, crypto.randomUUID()] as const))),
   };
 
   await importExercises(ctx, exercises);
@@ -298,5 +312,5 @@ export async function importPayloadToServer(
   await importExams(ctx, exams, junctions, mcGroups, mcGroupIdMap);
 
   const { idMap, errors, createdExamIds, createdExerciseIds, linkedExercisesByExam } = ctx;
-  return { idMap, mcGroupIdMap, errors, createdExamIds, createdExerciseIds, linkedExercisesByExam };
+  return { idMap, mcGroupIdMap, versionIdMap: ctx.versionIdMap, errors, createdExamIds, createdExerciseIds, linkedExercisesByExam };
 }

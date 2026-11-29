@@ -15,7 +15,8 @@
   import StudentMergeDialog from "#lib/components/students/StudentMergeDialog.svelte";
   import StudentOrderMenu from "#lib/components/students/StudentOrderMenu.svelte";
   import { sessionStore } from "#lib/stores/session";
-  import type { StudentRecord, SubmissionRecord } from "#lib/db/schema";
+  import type { ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
+  import { findVersion, hasSeveralVersions } from "#lib/exam/versions";
   import { t } from "#lib/i18n";
   import { extensionLabel } from "#lib/students/timeExtension";
 
@@ -26,9 +27,12 @@
     onRosterChanged?: () => void;
     /** The Students page's class list: no manual-grading add panel (the import does that), the Mebis/Artemis ID column, and unscanned students shown as such. */
     listMode?: boolean;
+    /** With several versions (issues #339, #348) the list shows and edits each student's planned version. */
+    exam?: ExamRecord | null;
   }
 
-  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false }: Props = $props();
+  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false, exam = null }: Props = $props();
+  let showVersions = $derived(listMode && !!exam && hasSeveralVersions(exam));
 
   let newName = $state("");
   let newStudentNumber = $state("");
@@ -233,6 +237,7 @@
             {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colMebisId")}</th><th class="w-px whitespace-normal">{$t("lms.students.colArtemisId")}</th>{/if}
             <th>{$t("grading.manual.roster.colEmail")}</th>
             {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colNeeds")}</th>{/if}
+            {#if showVersions}<th class="w-px whitespace-normal">{$t("versions.column")}</th>{/if}
             <th>{$t("grading.manual.roster.colPseudonym")}</th>
             <th>{$t("grading.manual.roster.colType")}</th>
             <th class="w-px"><span class="sr-only">{$t("grading.manual.roster.colActions")}</span></th>
@@ -252,6 +257,9 @@
               {#if listMode}<td class="tabular-nums">{mebisIdOf(st) ?? "-"}</td><td class="tabular-nums">{artemisIdOf(st) ?? "-"}</td>{/if}
               <td class="whitespace-nowrap">{st.email || "-"}</td>
               {#if listMode}<td class="whitespace-nowrap tabular-nums">{st.timeExtension ? extensionLabel(st.timeExtension) : "-"}{#if st.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}</td>{/if}
+              {#if showVersions && exam}
+                <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted">{$t("versions.unassigned")}</span>{/if}</td>
+              {/if}
               <td>
                 <span class="block max-w-[16ch] truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>
                   {st.fallbackCode || st.pseudonymHmac.slice(0, 8)}
@@ -297,7 +305,7 @@
   />
 {/if}
 {#if editing}
-  <StudentEditDialog students={editing} all={students} {hasSubmission} onSaved={finished} onClose={() => (editing = null)} />
+  <StudentEditDialog students={editing} all={students} {hasSubmission} {exam} onSaved={finished} onClose={() => (editing = null)} />
 {/if}
 {#if merging}
   <StudentMergeDialog {examId} pair={merging} {hasSubmission} onDone={finished} onClose={() => (merging = null)} />

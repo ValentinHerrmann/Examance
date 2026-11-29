@@ -38,6 +38,10 @@ class ScanSubmission(Base):
         ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
     )
     pseudonym_hmac: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # The exam version the scanned page codes named; null only while unknown (issues #339, #348).
+    version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exam_versions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     total_score: Mapped[float | None] = mapped_column(Float, nullable=True)  # Plaintext for stats
     # The scan lives in exactly one of these: `scan_path` is a blob-store ref (services/blob_store), `scan_ciphertext` the in-DB copy. Read it through services/scan_storage, never directly.
     scan_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)

@@ -9,17 +9,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
+from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
-from app.schemas.exam import ExamMcGroupResponse, ExamResponse, ExerciseResponse, ExtraNotes
+from app.schemas.exam import (
+    ExamMcGroupResponse,
+    ExamResponse,
+    ExamVersionResponse,
+    ExerciseResponse,
+    ExtraNotes,
+)
+from app.services.exam_versions import fetch_exam_versions, fetch_versions_for_exams
 
-# (exercise, order_index, mc_group_id, sub_index): the exercise with its place in the exam.
-ExerciseRow = tuple[Exercise, int, uuid.UUID | None, int | None]
+# (exercise, order_index, mc_group_id, sub_index, version_id): the exercise with its place in the exam; version None only for legacy links.
+ExerciseRow = tuple[Exercise, int, uuid.UUID | None, int | None, uuid.UUID | None]
 
 # Columns copied by name. `exercises` stays out: on an Exam it is the ORM relationship of that name, and reading it lazy-loads, which fails on an async session.
 _EXAM_COLUMNS = ExamResponse.model_fields.keys() - {
     "extra_notes",
     "exercises",
     "mc_groups",
+    "versions",
 }
 
 
@@ -39,14 +48,15 @@ async def find_own_exercise(
     )
 
 
-def exercise_response(row: ExerciseRow) -> ExerciseResponse:
+def exercise_response(row: ExerciseRow, default_version: uuid.UUID | None = None) -> ExerciseResponse:
     """An exercise as embedded in an exam. Share state and provenance are library-only fields."""
-    ex, order_index, mc_group_id, sub_index = row
+    ex, order_index, mc_group_id, sub_index, version_id = row
     return ExerciseResponse.from_exercise(
         ex,
         order_index=order_index,
         mc_group_id=mc_group_id,
         sub_index=sub_index,
+        version_id=version_id or default_version,
         is_shared=False,
         shared_at=None,
         copied_from_exercise_id=None,
@@ -54,17 +64,22 @@ def exercise_response(row: ExerciseRow) -> ExerciseResponse:
 
 
 def exam_response(
-    exam: Exam, exercises: list[ExerciseRow], mc_groups: list[ExamMcGroup]
+    exam: Exam,
+    exercises: list[ExerciseRow],
+    mc_groups: list[ExamMcGroup],
+    versions: list[ExamVersion],
 ) -> ExamResponse:
     members: dict[uuid.UUID, list[tuple[int, uuid.UUID]]] = {}
-    for ex, _, group_id, sub_index in exercises:
+    for ex, _, group_id, sub_index, _version in exercises:
         if group_id is not None:
             members.setdefault(group_id, []).append((sub_index or 0, ex.id))
+    default_version = versions[0].id if versions else None
 
     return ExamResponse(
         **{name: getattr(exam, name) for name in _EXAM_COLUMNS},
         extra_notes=ExtraNotes.model_validate(exam.extra_notes) if exam.extra_notes else None,
-        exercises=[exercise_response(row) for row in exercises],
+        versions=[ExamVersionResponse.model_validate(v, from_attributes=True) for v in versions],
+        exercises=[exercise_response(row, default_version) for row in exercises],
         mc_groups=[
             ExamMcGroupResponse.model_validate(g, from_attributes=True).model_copy(
                 update={"member_ids": [mid for _, mid in sorted(members.get(g.id, []))]}
@@ -89,13 +104,14 @@ async def fetch_exercises_for_exams(
             ExamExercise.order_index,
             ExamExercise.mc_group_id,
             ExamExercise.sub_index,
+            ExamExercise.version_id,
         )
         .join(ExamExercise, Exercise.id == ExamExercise.exercise_id)
         .where(ExamExercise.exam_id.in_(exam_ids))
         .order_by(ExamExercise.order_index.asc(), ExamExercise.sub_index.asc())
     )
-    for exam_id, exercise, order, group_id, sub_index in result.all():
-        by_exam[exam_id].append((exercise, order, group_id, sub_index))
+    for exam_id, exercise, order, group_id, sub_index, version_id in result.all():
+        by_exam[exam_id].append((exercise, order, group_id, sub_index, version_id))
 
     # Legacy exams link via exercise.exam_id instead of the junction table.
     legacy_ids = [exam_id for exam_id, rows in by_exam.items() if not rows]
@@ -107,7 +123,7 @@ async def fetch_exercises_for_exams(
         )
         for exercise in legacy.scalars().all():
             if exercise.exam_id is not None:
-                by_exam[exercise.exam_id].append((exercise, exercise.order_index, None, None))
+                by_exam[exercise.exam_id].append((exercise, exercise.order_index, None, None, None))
 
     return by_exam
 
@@ -138,7 +154,19 @@ async def fetch_exam_mc_groups(exam_id: uuid.UUID, db: AsyncSession) -> list[Exa
 
 
 async def load_exam_response(exam: Exam, db: AsyncSession) -> ExamResponse:
-    """*exam* with its current exercises and MC groups, read from the database."""
+    """*exam* with its current exercises, MC groups and versions, read from the database."""
     return exam_response(
-        exam, await fetch_exam_exercises(exam.id, db), await fetch_exam_mc_groups(exam.id, db)
+        exam,
+        await fetch_exam_exercises(exam.id, db),
+        await fetch_exam_mc_groups(exam.id, db),
+        await fetch_exam_versions(exam.id, db),
     )
+
+
+async def load_exam_responses(exams: list[Exam], db: AsyncSession) -> list[ExamResponse]:
+    """Several exams' responses with one query per table."""
+    ids = [e.id for e in exams]
+    exercises = await fetch_exercises_for_exams(ids, db)
+    groups = await fetch_mc_groups_for_exams(ids, db)
+    versions = await fetch_versions_for_exams(ids, db)
+    return [exam_response(e, exercises[e.id], groups[e.id], versions[e.id]) for e in exams]

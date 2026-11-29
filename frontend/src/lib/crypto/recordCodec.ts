@@ -151,8 +151,9 @@ export const EXAM_CODEC: RecordCodec<ExamRecord> = {
   plain: ['id', 'teacherId', 'retentionUntil', 'compilationStatus', 'createdAt', 'isDirty', 'pseudonymVersion'],
   sealed: [
     'title', 'testart', 'grade', 'klasse', 'course', 'datum', 'durationMinutes', 'readingMinutes', 'nr', 'fach', 'topic', 'lehrernachname',
-    'infoText', 'latexPreamble', 'latexTemplate', 'numVersions', 'gradingKey',
-    'pageBreaks', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'printLayout', 'stickerSpots', 'printMode',
+    'infoText', 'latexPreamble', 'latexTemplate', 'gradingKey',
+    // `pageBreaks` only for copies sealed before versions (issues #339, #348): `versionsOf` reads them as version A's.
+    'versions', 'pageBreaks', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'printLayout', 'stickerSpots', 'printMode',
     'paperStyle', 'extraPages', 'bookletOffsetMm', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'extraNotes', 'stepChecks',
     'isFavorite', 'archivedAt',
   ],
@@ -190,7 +191,7 @@ export const REVIEW_CODEC: RecordCodec<GradingReviewRecord> = {
 export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
   kind: 'student',
   plain: ['examId', 'pseudonymHmac', 'pseudonymVersion', 'piiCt', 'piiIv'],
-  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'pseudonymRaw', 'pseudonymBase'],
+  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'versionId', 'pseudonymRaw', 'pseudonymBase'],
   // Only keyed rows: a version-1 row is renamed on the server by the re-key, which must not strand its payload.
   aad: (r) => (r.pseudonymVersion === 2 ? aadFor('student', r.examId, r.pseudonymHmac) : undefined),
 };
@@ -198,7 +199,7 @@ export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {
   kind: 'submission',
   plain: [
-    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'scanCt', 'scanIv', 'annotationCt',
+    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'scanCt', 'scanIv', 'annotationCt',
     'annotationIv', 'createdAt',
   ],
   sealed: ['totalScore'],

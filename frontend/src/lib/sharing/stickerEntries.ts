@@ -15,7 +15,7 @@ export function stickerEntries(students: readonly StudentRecord[], baseMinutes?:
         const raw = stickerRawOf(st);
         if (!raw) return [];
         const extension = st.timeExtension ? { extension: printedExtension(st.timeExtension, baseMinutes) } : {};
-        return [{ label: formatStudentName(st.studentName) || raw, number: positionLabel(position, highest), payload: raw, ...extension, ...(st.largePrint ? { largePrint: true } : {}) }];
+        return [{ label: formatStudentName(st.studentName) || raw, number: positionLabel(position, highest), payload: raw, ...extension, ...(st.largePrint ? { largePrint: true } : {}), ...(st.versionId ? { versionId: st.versionId } : {}) }];
     });
 }
 

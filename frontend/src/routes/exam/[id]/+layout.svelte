@@ -10,6 +10,7 @@
   import type { ExamRecord } from "#lib/db/schema";
   import { examNavContext, examMcState, examChecksState } from "#lib/stores/shell";
   import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import { uniqueExercises } from "#lib/exam/versions";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { listResultDeliveries, listResultShares } from "#lib/api/resultShares";
   import { latestDeliveries, undelivered } from "#lib/sharing/shareService";
@@ -65,7 +66,8 @@
       next.gradedCount = subs.filter((s) => typeof s.totalScore === "number" && !isNaN(s.totalScore)).length;
     }
     const exercises = await attempt(() => loadExamExercisesEncrypted(id, key));
-    next.exerciseCount = exercises?.length;
+    // Links per version would count an exercise in groups A and B twice.
+    next.exerciseCount = exercises ? uniqueExercises(exercises).length : undefined;
     const students = await attempt(() => studentRepository.getByExamId(id, key));
     next.studentCount = students?.length;
     const stamps = exam && exercises && students ? { content: contentStamp(exam, exercises), students: studentsStamp(students, examBaseMinutes(exam)), large: largePrintOf(stickerEntries(students)) } : null;

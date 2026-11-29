@@ -7,6 +7,7 @@ from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_statistics import ExamStatistics
+from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.exercise_group import ExerciseGroup
@@ -63,6 +64,7 @@ __all__ = [
     "WebAuthnCredential",
     "OmrTemplatePin",
     "ExamStatistics",
+    "ExamVersion",
     "OmrTrainingSample",
     "MaintenanceWindow",
     "LayoutReport",

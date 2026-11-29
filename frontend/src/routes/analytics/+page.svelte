@@ -14,9 +14,11 @@
   import type { ExercisePerformance, VariantDetail, VariantGroupComparison } from '#lib/analytics/analyticsTypes';
   import {
     calculateOverallScoreDistribution,
-    examMaxPoints,
     type OverallScoreDistribution,
   } from '#lib/analytics/overallScores';
+  import { maxPointsByVersion } from '#lib/analytics/examResults';
+  import { FAIRNESS_GAP_PERCENT } from '#lib/analytics/versionFairness';
+  import { versionIdOf } from '#lib/exam/versions';
   import AnalyticsStateBanner from '#lib/components/analytics/AnalyticsStateBanner.svelte';
   import KpiSummaryBar from '#lib/components/analytics/KpiSummaryBar.svelte';
   import OverallScoreHistogram from '#lib/components/analytics/OverallScoreHistogram.svelte';
@@ -48,7 +50,7 @@
   let deletingStats: StoredStatistics | null = $state.raw(null);
   let deleteStatsBusy = $state(false);
   let deleteStatsError = $state('');
-  let maxPointsByRecord = new Map<string, number>();
+  let maxPointsByRecord = new Map<string, Map<string, number>>();
   let keptLoadError = $state('');
 
   let displayedExerciseStats = $derived(showAllExercises
@@ -372,7 +374,7 @@
       let isFairnessIssue = false;
       if (validPercents.length >= 2) {
         delta = Math.max(...validPercents) - Math.min(...validPercents);
-        isFairnessIssue = delta >= 15; // 15% discrepancy between variants
+        isFairnessIssue = delta >= FAIRNESS_GAP_PERCENT;
       }
 
       variants.sort((a, b) => compareText(a.variantKey, b.variantKey));
@@ -396,20 +398,28 @@
   }
 }
 
-  // Maxima come from the per-exam exercise list the exam statistics use, so both views share one 100 %.
+  // Maxima come from the per-exam exercise list the exam statistics use, so both views share one 100 %; each submission is out of its own version's maximum (issues #339, #348), never the sum over every version's links.
   async function loadScoreDistribution(submissions: SubmissionRecord[], key: CryptoKey | null) {
-    const known = new Set(exams.map((e) => e.id));
+    const examById = new Map(exams.map((e) => [e.id, e]));
     const gradedExamIds = new Set(
-      submissions.filter((s) => typeof s.totalScore === 'number' && known.has(s.examId)).map((s) => s.examId),
+      submissions.filter((s) => typeof s.totalScore === 'number' && examById.has(s.examId)).map((s) => s.examId),
     );
-    const maxPointsByExam = new Map<string, number>();
+    const maxPointsByExam = new Map<string, Map<string, number>>();
     await Promise.all(
       [...gradedExamIds].map(async (examId) => {
         const kept = maxPointsByRecord.get(examId);
-        maxPointsByExam.set(examId, kept ?? examMaxPoints(await loadExamExercisesEncrypted(examId, key)));
+        const exam = examById.get(examId);
+        if (kept) maxPointsByExam.set(examId, kept);
+        else if (exam) maxPointsByExam.set(examId, maxPointsByVersion(exam, await loadExamExercisesEncrypted(examId, key)));
       }),
     );
-    return calculateOverallScoreDistribution(submissions, maxPointsByExam);
+    return calculateOverallScoreDistribution(submissions, (s) => {
+      const byVersion = maxPointsByExam.get(s.examId);
+      const exam = examById.get(s.examId);
+      if (!byVersion || !exam) return undefined;
+      // A v1 record knows only one maximum, under its own exam id.
+      return byVersion.get(versionIdOf(s, exam)) ?? (byVersion.size === 1 ? [...byVersion.values()][0] : undefined);
+    });
   }
 
   async function deleteKeptStatistics() {

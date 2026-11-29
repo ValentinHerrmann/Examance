@@ -20,6 +20,8 @@ export interface FakeResponse {
 
 export interface Link {
   exercise_id: string;
+  /** The exam version the link belongs to (issues #339, #348); missing means the first one, as the backend reads older clients. */
+  version_id?: string;
   order_index?: number;
   mc_group_id?: string | null;
   sub_index?: number | null;
@@ -115,11 +117,13 @@ const conflict = (detail: string): FakeResponse => fail(409, detail, 'ERR_CONFLI
 
 const uuid = (): string => crypto.randomUUID();
 
-/** A valid PDF of *pages* blank A4 pages, for the fake compile jobs. */
+/** A valid PDF of *pages* blank A4 pages, for the fake compile jobs; each page has an (empty) content stream like a real compile, so it can be imposed. */
 function blankPdf(pages: number): Uint8Array {
   const kids = Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ');
+  const contents = pages + 3;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`];
-  for (let i = 0; i < pages; i++) objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] >>');
+  for (let i = 0; i < pages; i++) objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents ${contents} 0 R >>`);
+  objs.push('<< /Length 0 >>\nstream\n\nendstream');
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];
   objs.forEach((o, i) => {
@@ -960,7 +964,32 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   /** Mirrors the backend's exam topic rule: trimmed, blank means none. */
   const normalizeTopic = (value: unknown) => (typeof value === 'string' ? value.trim() || null : null);
 
+  /** The exam's versions in print order (`exam_versions`); every exam has at least one. */
+  const versionsOfExam = (exam: any): any[] => [...(exam.versions ?? [])].sort((a, b) => a.order_index - b.order_index);
+  const defaultVersionId = (exam: any): string => versionsOfExam(exam)[0]?.id;
+
+  /** `create_versions` / `replace_versions`: a body without versions is one version A holding the legacy `page_breaks`. */
+  function versionsFrom(body: any, fallbackBreaks: unknown): any[] {
+    const list = Array.isArray(body.versions) && body.versions.length > 0
+      ? body.versions
+      : [{ id: uuid(), kind: 'group', label: 'A', order_index: 0, datum: null, page_breaks: fallbackBreaks ?? null }];
+    return list.map((v: any, idx: number) => ({
+      id: v.id ?? uuid(),
+      kind: v.kind ?? 'group',
+      label: v.label,
+      order_index: v.order_index ?? idx,
+      datum: v.datum ?? null,
+      page_breaks: v.page_breaks ?? null,
+    }));
+  }
+
+  /** `apply_page_code_rule`: two or more versions need page codes. */
+  function applyPageCodeRule(exam: any): void {
+    if ((exam.versions ?? []).length >= 2) exam.page_codes = true;
+  }
+
   function examResponse(exam: any) {
+    const fallbackVersion = defaultVersionId(exam);
     const links = (state.links.get(exam.id) ?? [])
       .map((link, idx) => ({ link, idx }))
       .filter(({ link }) => state.exercises.has(link.exercise_id))
@@ -974,6 +1003,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       order_index: link.order_index ?? idx + 1,
       mc_group_id: link.mc_group_id ?? null,
       sub_index: link.sub_index ?? null,
+      version_id: link.version_id ?? fallbackVersion,
     }));
     const mcGroups = (state.mcGroups.get(exam.id) ?? []).map((group) =>
       withDefaults(
@@ -982,6 +1012,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
           scoring_text: '',
           order_index: 1,
           exam_id: exam.id,
+          version_id: fallbackVersion,
           member_ids: exercises
             .filter((ex) => ex.mc_group_id === group.id)
             .sort((a, b) => (a.sub_index ?? 0) - (b.sub_index ?? 0))
@@ -995,9 +1026,9 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       compilation_status: 'pending',
       latex_template: '',
       topic: null,
-      page_breaks: null,
       pseudonym_version: 1,
       ...exam,
+      versions: versionsOfExam(exam),
       exercises,
       mc_groups: mcGroups,
     };
@@ -1010,58 +1041,67 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return new Set(stored.map((group) => group.id));
   }
 
-  /** Collapses repeated exercise ids; the entry carrying MC group membership wins (`_dedupe_exercise_links`). */
-  function dedupeLinks(links: Link[]): Link[] {
+  /** Collapses repeated exercise ids per version; the entry carrying MC group membership wins (`_dedupe_exercise_links`). */
+  function dedupeLinks(links: Link[], fallbackVersion: string): Link[] {
     const kept = new Map<string, Link>();
     for (const link of links) {
-      const existing = kept.get(link.exercise_id);
-      if (!existing || (existing.mc_group_id == null && link.mc_group_id != null)) kept.set(link.exercise_id, link);
+      const key = `${link.version_id ?? fallbackVersion}\u0000${link.exercise_id}`;
+      const existing = kept.get(key);
+      if (!existing || (existing.mc_group_id == null && link.mc_group_id != null)) kept.set(key, link);
     }
     return [...kept.values()];
   }
 
-  /** Validates and normalises incoming links; an error response when one is unusable. */
-  function resolveLinks(links: Link[], groupIds: Set<string>): Link[] | FakeResponse {
+  /** Validates and normalises incoming links; `error` is set when one is unusable. */
+  function resolveLinks(links: Link[], groupIds: Set<string>, versions: any[]): { links: Link[]; error: FakeResponse | null } {
     const out: Link[] = [];
-    for (const link of dedupeLinks(links)) {
-      if (!state.exercises.has(link.exercise_id)) return notFound('Referenced exercise not found.');
+    const versionIds = new Set(versions.map((v) => v.id));
+    const fallbackVersion = versions[0].id;
+    for (const link of dedupeLinks(links, fallbackVersion)) {
+      if (!state.exercises.has(link.exercise_id)) return { links: [], error: notFound('Referenced exercise not found.') };
+      if (link.version_id != null && !versionIds.has(link.version_id)) {
+        return { links: [], error: fail(400, 'Unknown version_id for this exam.', 'ERR_BAD_REQUEST') };
+      }
       if (link.mc_group_id != null && !groupIds.has(link.mc_group_id)) {
-        return fail(400, 'Unknown mc_group_id for this exam.', 'ERR_BAD_REQUEST');
+        return { links: [], error: fail(400, 'Unknown mc_group_id for this exam.', 'ERR_BAD_REQUEST') };
       }
       out.push({
         exercise_id: link.exercise_id,
         order_index: link.order_index ?? out.length + 1,
         mc_group_id: link.mc_group_id ?? null,
         sub_index: link.sub_index ?? null,
+        version_id: link.version_id ?? fallbackVersion,
       });
     }
-    return out;
+    return { links: out, error: null };
   }
 
   function createExam(body: any): FakeResponse {
     const id = body.id ?? uuid();
     if (state.exams.has(id)) return conflict('An exam with this id already exists.');
-    const { exercise_links, exercise_ids, exercises: inline, mc_groups, ...fields } = body;
+    const { exercise_links, exercise_ids, exercises: inline, mc_groups, versions: _versions, page_breaks, ...fields } = body;
+    const versions = versionsFrom(body, page_breaks);
 
     const groupIds = setMcGroups(id, mc_groups ?? []);
     let links: Link[] = [];
     if (exercise_links?.length) {
-      const resolved = resolveLinks(exercise_links, groupIds);
-      if (!Array.isArray(resolved)) {
+      const resolved = resolveLinks(exercise_links, groupIds, versions);
+      if (resolved.error) {
         state.mcGroups.delete(id);
-        return resolved;
+        return resolved.error;
       }
-      links = resolved;
+      links = resolved.links;
     } else if (exercise_ids?.length) {
       const resolved = resolveLinks(
         exercise_ids.map((exerciseId: string, idx: number) => ({ exercise_id: exerciseId, order_index: idx + 1 })),
         groupIds,
+        versions,
       );
-      if (!Array.isArray(resolved)) {
+      if (resolved.error) {
         state.mcGroups.delete(id);
-        return resolved;
+        return resolved.error;
       }
-      links = resolved;
+      links = resolved.links;
     }
 
     // Inline exercises are created and linked after the library ones.
@@ -1084,17 +1124,29 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         order_index: links.length + 1,
         mc_group_id: spec.mc_group_id ?? null,
         sub_index: spec.sub_index ?? null,
+        version_id: versions[0].id,
       });
     }
 
-    state.exams.set(id, { ...fields, topic: normalizeTopic(fields.topic), id, created_at: now() });
+    state.exams.set(id, { ...fields, versions, topic: normalizeTopic(fields.topic), id, created_at: now() });
+    applyPageCodeRule(state.exams.get(id));
     state.links.set(id, links);
     return created(examResponse(state.exams.get(id)));
   }
 
   function updateExam(id: string, body: any): FakeResponse {
     const exam = state.exams.get(id)!;
-    const { exercise_links, exercise_ids, exercises: _inline, mc_groups, archived, ...fields } = body ?? {};
+    const { exercise_links, exercise_ids, exercises: _inline, mc_groups, archived, versions, page_breaks, ...fields } = body ?? {};
+    if (versions != null) {
+      if (!Array.isArray(versions) || versions.length === 0) return fail(400, 'An exam needs at least one version.', 'ERR_BAD_REQUEST');
+      exam.versions = versionsFrom({ versions }, null);
+      // A dropped version takes its links along.
+      const kept = new Set(exam.versions.map((v: any) => v.id));
+      state.links.set(id, (state.links.get(id) ?? []).filter((link) => !link.version_id || kept.has(link.version_id)));
+    } else if (page_breaks !== undefined) {
+      // An older client's `page_breaks` is the first version's.
+      exam.versions = versionsOfExam(exam).map((v, idx) => (idx === 0 ? { ...v, page_breaks: page_breaks ?? null } : v));
+    }
     // Overview flags (issue #252): `archived` sets the date once, like the backend.
     if (archived != null) exam.archived_at = archived ? (exam.archived_at ?? now()) : null;
 
@@ -1110,14 +1162,15 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     const incoming: Link[] | undefined =
       exercise_links ?? exercise_ids?.map((exerciseId: string, idx: number) => ({ exercise_id: exerciseId, order_index: idx + 1 }));
     if (incoming != null) {
-      const resolved = resolveLinks(incoming, groupIds);
-      if (!Array.isArray(resolved)) return resolved;
-      state.links.set(id, resolved);
+      const resolved = resolveLinks(incoming, groupIds, versionsOfExam(exam));
+      if (resolved.error) return resolved.error;
+      state.links.set(id, resolved.links);
     }
 
     for (const [key, value] of Object.entries(fields)) if (value != null && key !== 'id') exam[key] = value;
     // Unlike the other fields, null or blank clears the topic and only an absent key keeps it.
     if ('topic' in fields) exam.topic = normalizeTopic(fields.topic);
+    applyPageCodeRule(exam);
     return ok(examResponse(exam));
   }
 
@@ -1132,10 +1185,13 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       return next;
     });
     state.mcGroups.set(copyId, groups);
+    // Fresh version ids; links and breaks follow them.
+    const versionMap = new Map<string, string>(versionsOfExam(source).map((v) => [v.id, uuid()]));
     state.links.set(
       copyId,
       (state.links.get(id) ?? []).map((link) => ({
         ...link,
+        version_id: link.version_id ? (versionMap.get(link.version_id) ?? link.version_id) : undefined,
         mc_group_id: link.mc_group_id ? (groupMap.get(link.mc_group_id) ?? null) : null,
       })),
     );
@@ -1143,7 +1199,11 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       ...structuredClone(source),
       id: copyId,
       title: `${source.title} (Kopie)`,
-      page_breaks: source.page_breaks?.map((item: string) => groupMap.get(item) ?? item) ?? null,
+      versions: versionsOfExam(source).map((v) => ({
+        ...v,
+        id: versionMap.get(v.id),
+        page_breaks: v.page_breaks?.map((item: string) => groupMap.get(item) ?? item) ?? null,
+      })),
       retention_until: body?.retention_until ?? source.retention_until,
       pseudonym_version: body?.pseudonym_version ?? 1,
       compilation_status: 'pending',

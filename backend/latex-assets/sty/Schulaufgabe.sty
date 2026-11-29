@@ -93,6 +93,9 @@
 \newcommand{\Datum}[1]{\gdef\Datumtext{#1}}
 \newcommand{\Klasse}[1]{\gdef\Klassetext{#1}}
 \newcommand{\Nr}[1]{\gdef\Nrtext{#1}}
+% Exam version (issues #339, #348): " – B" after the title; empty unless the exam has several versions, so other titles print unchanged.
+\gdef\SA@gruppe{}
+\newcommand{\Gruppe}[1]{\gdef\SA@gruppe{\ --\ #1}}
 \newcommand{\LoesungFarbe}[1]{\gdef\LFarbe{#1}}
 
 % ==============================================================================
@@ -351,7 +354,7 @@
     \sbox{\SA@logobox}{\ExamLogo}%
     \setlength{\SA@titlewidth}{\dimexpr\headwidth-\SA@headgap-\wd\SA@logobox-\SA@headindent-8mm\relax}%
     \makebox[\headwidth][l]{\hspace{\SA@headgap}\usebox{\SA@logobox}\hfill\begin{tabular}[b]{@{}c@{}}%
-        \adjustbox{max width=\SA@titlewidth}{\Large \Nrtext. \Testarttesttext \ in \Fachtext}\\[-1pt]%
+        \adjustbox{max width=\SA@titlewidth}{\Large \Nrtext. \Testarttesttext \ in \Fachtext\SA@gruppe}\\[-1pt]%
         \adjustbox{max width=\SA@titlewidth}{\small \SA@infoline}%
     \end{tabular}\hfill\hspace*{\SA@headindent}}%
 }
@@ -376,11 +379,11 @@
     % No space after \SA@firsthead: it fills the whole head width, and a trailing space would wrap the cell and push the header down.
     \SA@firsthead
     \else
-    \ifthenelse{\isodd{\value{page}}}{\hspace{\SA@headgap}\Nrtext. \Testarttesttext \ in \Fachtext}{\hspace{\SA@headgap}Seite \thepage}%
+    \ifthenelse{\isodd{\value{page}}}{\hspace{\SA@headgap}\Nrtext. \Testarttesttext \ in \Fachtext\SA@gruppe}{\hspace{\SA@headgap}Seite \thepage}%
     \fi}
     \rhead{\SA@headreset
     \ifnum\thepage=1\else
-    \ifthenelse{\isodd{\value{page}}}{Seite \thepage}{\Nrtext. \Testarttesttext \ in \Fachtext}\hspace*{\SA@headgap}%
+    \ifthenelse{\isodd{\value{page}}}{Seite \thepage}{\Nrtext. \Testarttesttext \ in \Fachtext\SA@gruppe}\hspace*{\SA@headgap}%
     \fi
     }
     \chead{}}%

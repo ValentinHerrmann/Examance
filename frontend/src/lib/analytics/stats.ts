@@ -42,7 +42,7 @@ export function clampPercentage(value: number): number {
   return Math.min(100, Math.max(0, value));
 }
 
-/** Preliminary percentage from graded exercises only (null/undefined score = not graded), e.g. max {5,3,10,15}, scores {4,1,null,null} gives (4+1)/(5+3) = 62.5%. Null when nothing is graded. */
+/** Preliminary percentage from graded exercises only (null/undefined score = not graded), against the exercises of the submission's own exam version, e.g. max {5,3,10,15}, scores {4,1,null,null} gives (4+1)/(5+3) = 62.5%. Null when nothing is graded. */
 export function calculateSubmissionPercentage(
   exerciseMaxPoints: number[],
   exerciseScores: (number | null | undefined)[],
@@ -248,6 +248,8 @@ export function countAxis(
 
 export interface ExamResult extends PercentageEntry {
   submissionId: string;
+  /** The exam version the submission was graded on (issues #339, #348). */
+  versionId?: string;
 }
 
 /** Everything the exam stats page shows, derived from one list of per-submission results. */

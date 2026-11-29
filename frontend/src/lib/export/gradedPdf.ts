@@ -1,6 +1,7 @@
-import { loadExamExercisesEncrypted, loadLocalMcGroups, openAnnotation, openScan } from '#lib/db/dbEncryption';
+import { loadExamEncrypted, loadExamExercisesEncrypted, loadLocalMcGroups, openAnnotation, openScan } from '#lib/db/dbEncryption';
+import { exercisesForSubmission, uniqueExercises, versionIdOf } from '#lib/exam/versions';
 import { carryAttachments } from '#lib/scan/scanPdf';
-import type { ExerciseScoreRecord, GradingReviewItem, SubmissionRecord } from '#lib/db/schema';
+import type { ExerciseRecord, ExerciseScoreRecord, GradingReviewItem, SubmissionRecord } from '#lib/db/schema';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { buildSubLabelMap } from '#lib/grading/mcGroupLabels';
 import { drawOmrOverlayForPage, type McOverlayState } from '#lib/grading/omrOverlay';
@@ -28,8 +29,10 @@ const RENDER_SCALE = 2;
 export interface GradedPdfOptions {
   /** Legacy-key fallback handed to `openScan`/`openAnnotation` (the session's `fallbackSessionKey`). */
   fallbackKey?: CryptoKey | null;
-  /** Printed score-box layout (`loadScoreBoxContext`), loaded once per exam by batch callers; `undefined` loads it here, `null` skips the boxes. */
+  /** Printed score-box layout of the submission's version (`loadScoreBoxContext`), loaded once per version by batch callers; `undefined` loads it here, `null` skips the boxes. */
   scoreBoxes?: ScoreBoxContext | null;
+  /** The exercises of the submission's version; `undefined` loads them here. */
+  exercises?: ExerciseRecord[];
   /** Student's real name, stamped in red at the top of every page (issue #213); empty stamps nothing, never pass a pseudonym or fallback code. */
   studentName?: string | null;
   /** Objections and replies to print (issue #226); no option ticked or no printable item prints nothing. */
@@ -71,7 +74,7 @@ interface RenderContext {
   strokes: VectorStroke[];
   mcState: Record<string, McOverlayState>;
   scoreInputs: Record<string, number | null | undefined>;
-  exercises: Awaited<ReturnType<typeof loadExamExercisesEncrypted>>;
+  exercises: ExerciseRecord[];
   letters: ReturnType<typeof buildSubLabelMap>;
   boxes: ScoreBoxContext | null;
   boxValues: Map<string, string>;
@@ -150,6 +153,13 @@ async function addPngScan(c: RenderContext, scanBytes: Uint8Array): Promise<void
   await addPage(c, canvas, 1, 72 / 192);
 }
 
+/** The submission's version and its exercises, for a caller that did not load them. */
+async function versionExercises(submission: SubmissionRecord, key: CryptoKey): Promise<{ exercises: ExerciseRecord[]; versionId?: string }> {
+  const [exam, all] = await Promise.all([loadExamEncrypted(submission.examId, key), loadExamExercisesEncrypted(submission.examId, key)]);
+  if (!exam) return { exercises: uniqueExercises(all) };
+  return { exercises: exercisesForSubmission(all, exam, submission), versionId: versionIdOf(submission, exam) };
+}
+
 /** Returns the scan with strokes and OMR detections burned in. Pure bytes: no download, no UI; throws on any failure. */
 export async function renderGradedPdf(
   submission: SubmissionRecord,
@@ -168,9 +178,13 @@ export async function renderGradedPdf(
   }
 
   const { mcState, scoreInputs, partInputs } = scoreInputsOf(scores);
-  const exercises = await loadExamExercisesEncrypted(submission.examId, key);
-  const letters = buildSubLabelMap(await loadLocalMcGroups(submission.examId).catch(() => []));
-  const boxes = options.scoreBoxes === undefined ? await loadScoreBoxContext(submission.examId, key) : options.scoreBoxes;
+  const own = options.exercises ? { exercises: options.exercises, versionId: undefined } : await versionExercises(submission, key);
+  const exercises = own.exercises;
+  const shown = new Set(exercises.map((ex) => ex.id));
+  // Only this version's MC groups: another version may group the same exercise differently.
+  const groups = (await loadLocalMcGroups(submission.examId).catch(() => [])).filter((g) => g.memberIds.every((id) => shown.has(id)));
+  const letters = buildSubLabelMap(groups);
+  const boxes = options.scoreBoxes === undefined ? await loadScoreBoxContext(submission.examId, key, own.versionId) : options.scoreBoxes;
   const boxValues = boxes ? buildScoreBoxValues({ ...boxes, exercises, scoreInputs, partInputs }) : new Map<string, string>();
 
   const lib = await import('pdf-lib');

@@ -20,6 +20,9 @@ class ExamMcGroup(Base):
     exam_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("exam_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="Grundlagen")
     scoring_text: Mapped[str] = mapped_column(
         Text,

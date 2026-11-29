@@ -18,9 +18,9 @@
     openScan,
   } from "#lib/db/dbEncryption";
   import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
-  import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
-  import { loadOmrTemplateCandidates } from "#lib/grading/omrTemplatePins";
-  import type { OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
+  import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
+  import { omrAnswerKeysOf } from "#lib/grading/mcRerun";
+  import { versionsOf } from "#lib/exam/versions";
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { omrSettingsStore } from "#lib/stores/omrSettings";
   import { api } from "#lib/api/client";
@@ -41,10 +41,9 @@
   import type {
     OmrWorkerRequest,
     OmrWorkerResponse,
-    OmrExerciseAnswerKey,
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
-  import { ingestScans, type IngestProgress, type IngestWarning, type OmrSummary } from "#lib/scan/ingest";
+  import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
   import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
@@ -126,9 +125,8 @@
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
   let omrPool: WorkerPool<OmrWorkerRequest, OmrWorkerResponse> | null = null;
 
-  /** Templates a page may have been printed with: pins newest first, then the current layout (issue #239). */
-  let omrTemplates: OmrTemplateCandidate[] = [];
-  let omrAnswerKeys: OmrExerciseAnswerKey[] = [];
+  /** Per exam version label: the templates a page may have been printed with, pins newest first, then the current layout (issues #239, #339, #348). */
+  let omrContextFor: ((label?: string) => Promise<OmrContext | null>) | null = null;
   let omrAvailable = false;
   let omrBanner = $state("");
   // Pages the last upload could not place (issue #220): missing, extra or of another exam. Every page was kept.
@@ -167,10 +165,10 @@
       if (!quiet) omrBanner = message;
     };
     try {
-      const compileCtx = await loadExamCompileContext(examId, key);
+      const candidatesOf = versionCandidatesLoader(examId, key);
       let captured = false;
       // Pins first (issue #239): sheets printed before a later edit are read with the layout they were printed with.
-      const res = await loadOmrTemplateCandidates(examId, key, compileCtx, (msg) => {
+      const res = await candidatesOf(undefined, (msg) => {
         captured = true;
         banner(`${translate("scanning.omrBanner.autoPreparing")} - ${msg}`);
       });
@@ -179,15 +177,15 @@
         banner(translate("scanning.omrBanner.autoPrepareFailed", { message: res.currentError ?? res.pinsError ?? translate("scanning.examContextNotFound") }));
         return;
       }
-      omrTemplates = res.candidates;
-      omrAnswerKeys = mcExercises.map((e) => ({
-        exerciseId: e.id,
-        questionType: e.questionType as "mc" | "sc" | "tf",
-        correctAnswers: e.correctAnswers ?? [],
-        penalty: e.penalty ?? 0,
-        maxPoints: e.maxPoints,
-      }));
+      const answerKeys = omrAnswerKeysOf(mcExercises);
+      // Another version loads on its first scanned page.
+      omrContextFor = async (label) => {
+        const found = await candidatesOf(label);
+        return found.candidates.length ? { templates: found.candidates, answerKeys } : null;
+      };
       omrAvailable = true;
+      // Without MC the templates only serve the score boxes in grading: every version's is prepared.
+      if (quiet) for (const v of versionsOf(get(examNavContext)?.exam ?? { id: examId })) await candidatesOf(v.id); // NOSONAR: one compile at a time
       if (res.pinsError) banner(translate("scanning.omrBanner.pinsFailed", { message: res.pinsError }));
       else banner(captured ? translate("scanning.omrBanner.autoPrepared") : "");
     } catch (err) {
@@ -507,6 +505,8 @@
     if (w.kind === "foreignPage") return translate("scanning.pageNotes.foreign", { fileName: w.fileName });
     if (w.kind === "repeatedPages") return translate(w.graded ? "scanning.pageNotes.repeatedGraded" : "scanning.pageNotes.repeated", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "studentUnreadable") return translate("scanning.pageNotes.studentUnreadable", { student: w.student });
+    if (w.kind === "versionMismatch") return translate("versions.scan.mismatch", { student: w.student, scanned: w.scanned, planned: w.planned });
+    if (w.kind === "mixedVersions") return translate("versions.scan.mixed", { student: w.student, kept: w.kept, other: w.other });
     return null;
   }
 
@@ -535,7 +535,8 @@
         getSessionKey: () => get(sessionStore).sessionKey,
         qrPool,
         omrPool,
-        getOmrContext: () => (omrAvailable ? { templates: omrTemplates, answerKeys: omrAnswerKeys } : null),
+        getOmrContext: (label) => (omrAvailable && omrContextFor ? omrContextFor(label) : null),
+        exam: get(examNavContext)?.exam ?? undefined,
         omrSettings: get(omrSettingsStore),
         monitor,
         onProgress: showIngestProgress,

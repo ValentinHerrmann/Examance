@@ -9,6 +9,7 @@ import type { LatexResourceFile } from "#lib/latex/resources";
 import { effectiveLatexCompilation } from "#lib/stores/capabilities";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { translate } from "#lib/i18n";
+import { examCacheId } from "#lib/exam/versions";
 import type { PaperStyle } from "#lib/exam/printLayout";
 import { examHasWithheldCode, examLatexSources, extraSheetLatex } from "#lib/exam/examDocument";
 
@@ -114,14 +115,14 @@ export async function compileExamPreview(input: ExamPreviewInput): Promise<ExamP
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo, synctex: true };
 
   const angabePromise = compileWithCache(
-    { kind: "exam", id: exam.id, variant: sheetVariant(input.draft) },
+    { kind: "exam", id: examCacheId(exam), variant: sheetVariant(input.draft) },
     src.angabeTex,
     useLocal,
     input.onStatus,
     opts
   );
   const compileLoesung = () =>
-    compileWithCache({ kind: "exam", id: exam.id, variant: "loesung" }, src.loesungTex, useLocal, undefined, opts);
+    compileWithCache({ kind: "exam", id: examCacheId(exam), variant: "loesung" }, src.loesungTex, useLocal, undefined, opts);
   // The server has two compile slots, so both sheets run at once (issue #341); the browser engine is one queue anyway.
   const loesungPromise = input.solution !== false && !useLocal ? compileLoesung() : null;
   // Never left unhandled while the task sheet is awaited: its error surfaces at the await below.
@@ -145,14 +146,14 @@ export async function getCurrentExamVariant(
   const useLocal = effectiveLatexCompilation() === "local";
   const src = await prepareExamSources(input, useLocal);
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
-  return (await getCachedFor({ kind: "exam", id: input.exam.id, variant }, variant === "angabe" ? src.angabeTex : src.loesungTex, useLocal, opts)) ?? null;
+  return (await getCachedFor({ kind: "exam", id: examCacheId(input.exam), variant }, variant === "angabe" ? src.angabeTex : src.loesungTex, useLocal, opts)) ?? null;
 }
 
-/** The cached Angabe/Lösung if they were compiled from the exam's current sources; "stale" when this exam was compiled before but its exercises, order or header changed since (issue #135); null when never compiled. */
+/** The cached Angabe (and Lösung, null when it was not compiled for the current sources: the Print step compiles it only when printed) if compiled from the exam's current sources; "stale" when this exam was compiled before but its exercises, order or header changed since (issue #135); null when never compiled. */
 export async function getCurrentExamPreview(
   input: ExamSourceInput & { draft?: boolean }
-): Promise<{ angabe: CachedCompileEntry; loesung: CachedCompileEntry } | "stale" | null> {
-  const id = input.exam.id;
+): Promise<{ angabe: CachedCompileEntry; loesung: CachedCompileEntry | null } | "stale" | null> {
+  const id = examCacheId(input.exam);
   const variant = sheetVariant(input.draft);
   const hadAny = (await hasCompiledSlot({ kind: "exam", id, variant })) || (await hasCompiledSlot({ kind: "exam", id, variant: "loesung" }));
   if (!hadAny) return null;
@@ -161,5 +162,23 @@ export async function getCurrentExamPreview(
   const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
   const angabe = await getCachedFor({ kind: "exam", id, variant }, src.angabeTex, useLocal, opts);
   const loesung = await getCachedFor({ kind: "exam", id, variant: "loesung" }, src.loesungTex, useLocal, opts);
-  return angabe && loesung ? { angabe, loesung } : "stale";
+  return angabe ? { angabe, loesung: loesung ?? null } : "stale";
+}
+
+export type SheetStatus = "current" | "stale" | "none";
+
+/** Whether each printed sheet of one (bound) exam is compiled from its current sources, without compiling (the Print step's versions table). */
+export async function examSheetStatus(input: ExamSourceInput): Promise<{ angabe: SheetStatus; loesung: SheetStatus }> {
+  const id = examCacheId(input.exam);
+  const [hadAngabe, hadLoesung] = await Promise.all([hasCompiledSlot({ kind: "exam", id, variant: "angabe" }), hasCompiledSlot({ kind: "exam", id, variant: "loesung" })]);
+  if (!hadAngabe && !hadLoesung) return { angabe: "none", loesung: "none" };
+  const useLocal = effectiveLatexCompilation() === "local";
+  const src = await prepareExamSources(input, useLocal);
+  const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
+  const status = async (had: boolean, variant: "angabe" | "loesung", tex: string): Promise<SheetStatus> => {
+    if (!had) return "none";
+    return (await getCachedFor({ kind: "exam", id, variant }, tex, useLocal, opts)) ? "current" : "stale";
+  };
+  const [angabe, loesung] = await Promise.all([status(hadAngabe, "angabe", src.angabeTex), status(hadLoesung, "loesung", src.loesungTex)]);
+  return { angabe, loesung };
 }

@@ -119,7 +119,6 @@ describe('examRepository mapping & saving', () => {
     expect(mapExamRecordToApi(mapped).topic).toBe('Rekursion');
     expect(mapped.latexPreamble).toBe(raw.latex_preamble);
     expect(mapped.latexTemplate).toBe(raw.latex_template);
-    expect(mapped.numVersions).toBe(raw.num_versions);
     expect(mapped.compilationStatus).toBe('compiled');
     expect(mapped.retentionUntil).toBe('2027-08-14');
   });

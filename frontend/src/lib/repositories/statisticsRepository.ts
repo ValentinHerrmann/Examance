@@ -3,7 +3,7 @@ import { api } from '#lib/api/client';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { openExamStatistics, sealExamStatistics } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
-import { STATISTICS_SNAPSHOT_VERSION, type StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
+import { READABLE_SNAPSHOT_VERSIONS, type StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
 
 interface StatisticsRow {
   id: string;
@@ -25,7 +25,7 @@ export interface StoredStatistics {
 async function open(row: StatisticsRow, key: CryptoKey | null): Promise<StoredStatistics | null> {
   try {
     const snapshot = await openExamStatistics<StatisticsSnapshot>(row.exam_id, base64ToUint8Array(row.payload_ciphertext_b64), base64ToUint8Array(row.payload_iv_b64), key);
-    if (snapshot?.v !== STATISTICS_SNAPSHOT_VERSION || snapshot.exam?.id !== row.exam_id) return null;
+    if (!snapshot || !READABLE_SNAPSHOT_VERSIONS.includes(snapshot.v) || snapshot.exam?.id !== row.exam_id) return null;
     return { id: row.id, examId: row.exam_id, keepAfterExamDelete: row.keep_after_exam_delete, snapshot };
   } catch (err) {
     console.warn(`[statistics] record of exam ${row.exam_id} did not open:`, err);

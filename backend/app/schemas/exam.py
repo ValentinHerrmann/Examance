@@ -164,6 +164,8 @@ class ExerciseResponse(BaseModel):
     penalty: float = 0.0
     mc_group_id: uuid.UUID | None = None
     sub_index: int | None = None
+    # The exam version this link belongs to; only set inside an exam.
+    version_id: uuid.UUID | None = None
     # Sharing (issue #65); only filled for the caller's own rows.
     is_shared: bool = False
     shared_at: datetime | None = None
@@ -183,8 +185,60 @@ class ExerciseResponse(BaseModel):
         )
 
 
+VersionKind = Literal["group", "retake"]
+# Groups A–D, retakes N, N2…N9 (issues #339, #348); the bounds keep the page-code QR small.
+VersionLabel = Annotated[str, Field(pattern=r"^(?:[A-D]|N[2-9]?)$")]
+MAX_GROUP_VERSIONS = 4
+MAX_RETAKE_VERSIONS = 9
+
+
+class ExamVersionIn(BaseModel):
+    """One version of the exam; `PATCH` replaces the whole list. The id is the client's and kept."""
+
+    id: uuid.UUID
+    kind: VersionKind = "group"
+    label: VersionLabel
+    order_index: int = Field(default=0, ge=0, le=_MAX_POSITION)
+    datum: str | None = Field(default=None, max_length=100)
+    page_breaks: list[str] | None = None
+
+    _check_page_breaks = field_validator("page_breaks")(check_page_breaks)
+
+    @model_validator(mode="after")
+    def _label_fits_kind(self) -> Self:
+        if (self.kind == "retake") != self.label.startswith("N"):
+            raise ValueError("retakes are labelled N, N2…; groups A to D.")
+        return self
+
+
+def check_versions(value: list[ExamVersionIn] | None) -> list[ExamVersionIn] | None:
+    """At least one version, unique ids and labels, at most 4 groups and 9 retakes."""
+    if value is None:
+        return None
+    if not value:
+        raise ValueError("an exam needs at least one version.")
+    if len({v.id for v in value}) != len(value) or len({v.label for v in value}) != len(value):
+        raise ValueError("version ids and labels must be unique.")
+    if sum(v.kind == "group" for v in value) > MAX_GROUP_VERSIONS:
+        raise ValueError(f"at most {MAX_GROUP_VERSIONS} groups are allowed.")
+    if sum(v.kind == "retake" for v in value) > MAX_RETAKE_VERSIONS:
+        raise ValueError(f"at most {MAX_RETAKE_VERSIONS} retakes are allowed.")
+    return value
+
+
+class ExamVersionResponse(BaseModel):
+    id: uuid.UUID
+    kind: str = "group"
+    label: str
+    order_index: int = 0
+    datum: str | None = None
+    page_breaks: list[str] | None = None
+
+
 class ExamMcGroupCreate(BaseModel):
     id: uuid.UUID | None = None
+    # Null means the exam's first version (older clients).
+    version_id: uuid.UUID | None = None
     title: str = Field(default="Grundlagen", max_length=200)
     scoring_text: str = (
         "Für jedes korrekte Kreuz 1BE; für jedes falsche Kreuz -0,5BE. "
@@ -196,6 +250,7 @@ class ExamMcGroupCreate(BaseModel):
 class ExamMcGroupResponse(BaseModel):
     id: uuid.UUID
     exam_id: uuid.UUID
+    version_id: uuid.UUID
     title: str
     scoring_text: str
     order_index: int
@@ -205,6 +260,8 @@ class ExamMcGroupResponse(BaseModel):
 class ExerciseLinkCreate(BaseModel):
     """Links an existing library exercise to an exam, with optional MC group membership."""
     exercise_id: uuid.UUID
+    # Null means the exam's first version (older clients).
+    version_id: uuid.UUID | None = None
     order_index: int = Field(default=1, ge=0, le=_MAX_POSITION)
     mc_group_id: uuid.UUID | None = None
     sub_index: int | None = Field(default=None, ge=0, le=_MAX_POSITION)
@@ -228,6 +285,7 @@ class ExamCreate(BaseModel):
     lehrernachname: str | None = Field(default=None, max_length=100)
     info_text: str | None = None
     grading_key: dict[str, Any] | None = None
+    # Older clients send the breaks here; they go to the first version.
     page_breaks: list[str] | None = None
     name_line: bool = False
     mc_correction_hint: bool = False
@@ -252,10 +310,17 @@ class ExamCreate(BaseModel):
     exercise_links: list[ExerciseLinkCreate] = []
     exercises: list[ExerciseCreate] = []
     mc_groups: list[ExamMcGroupCreate] = []
+    # Empty creates version A.
+    versions: list[ExamVersionIn] = []
 
     _check_retention = field_validator("retention_until")(validate_retention_until)
     _normalize_topic = field_validator("topic", mode="before")(normalize_topic)
     _check_page_breaks = field_validator("page_breaks")(check_page_breaks)
+
+    @field_validator("versions")
+    @classmethod
+    def _check_versions(cls, value: list[ExamVersionIn]) -> list[ExamVersionIn]:
+        return (check_versions(value) or []) if value else []
 
 
 class ExamDuplicate(BaseModel):
@@ -286,7 +351,7 @@ class ExamUpdate(BaseModel):
     lehrernachname: str | None = Field(default=None, max_length=100)
     info_text: str | None = None
     grading_key: dict[str, Any] | None = None
-    # Absent keeps the stored breaks; null or [] clears them.
+    # Older clients: absent keeps the first version's breaks; null or [] clears them.
     page_breaks: list[str] | None = None
     name_line: bool | None = None
     mc_correction_hint: bool | None = None
@@ -312,10 +377,13 @@ class ExamUpdate(BaseModel):
     exercise_ids: list[uuid.UUID] | None = None
     exercise_links: list[ExerciseLinkCreate] | None = None
     mc_groups: list[ExamMcGroupCreate] | None = None
+    # Absent keeps the versions; a list replaces them (a dropped version with results is refused).
+    versions: list[ExamVersionIn] | None = None
 
     _check_retention = field_validator("retention_until")(validate_retention_until)
     _normalize_topic = field_validator("topic", mode="before")(normalize_topic)
     _check_page_breaks = field_validator("page_breaks")(check_page_breaks)
+    _check_versions = field_validator("versions")(check_versions)
 
 
 class ExamResponse(BaseModel):
@@ -339,7 +407,6 @@ class ExamResponse(BaseModel):
     lehrernachname: str | None = None
     info_text: str | None = None
     grading_key: dict[str, Any] | None = None
-    page_breaks: list[str] | None = None
     name_line: bool = False
     mc_correction_hint: bool = False
     page_codes: bool = False
@@ -363,6 +430,7 @@ class ExamResponse(BaseModel):
     results_purged_at: datetime | None = None
     exercises: list[ExerciseResponse] = []
     mc_groups: list[ExamMcGroupResponse] = []
+    versions: list[ExamVersionResponse] = []
 
 
 class ExamUsageItem(BaseModel):
