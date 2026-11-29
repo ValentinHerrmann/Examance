@@ -106,9 +106,9 @@
   }
 
   const variantPillBase =
-    "rounded-xl border border-line bg-surface-sunken px-2.5 py-1 text-xs text-muted";
+    "rounded-xl border border-line bg-surface-sunken px-2 py-0.5 text-xs text-muted";
   const variantPillHasVariant =
-    "rounded-xl border border-info bg-info/15 px-2.5 py-1 text-xs text-info-fg";
+    "rounded-xl border border-info bg-info/15 px-2 py-0.5 text-xs text-info-fg";
 
   const variantLabelBase = "rounded-md bg-surface-inset px-2.5 py-1 text-sm font-bold text-content";
   const variantLabelHasVariant = "rounded-md bg-info/25 px-2.5 py-1 text-sm font-bold text-info-fg";
@@ -303,7 +303,7 @@
   {/if}
 {:else}
   {#if sections}
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4 xl:gap-6">
       {#each sections as section (section.key)}
         <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
           {#each section.items as group (group.groupId)}
@@ -314,7 +314,7 @@
       {/each}
     </div>
   {:else}
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-2 xl:gap-3">
       {#each filteredGroups as group (group.groupId)}
         {@render groupCard(group, true)}
       {/each}
@@ -350,7 +350,10 @@
               : $t("exercises.groupList.pointsSingle", { max: group.maxPoints })}
           </Badge>
           <ExerciseMetaBadges latex={rep?.latexBody} />
-          <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+          <!-- Collapsed, the variant pills already show the variants. -->
+          {#if isExpanded}
+            <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+          {/if}
           {#if shared}
             <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: shared.sharedBy?.get(group.groupId) ?? "" })}</Badge>
           {:else if own}

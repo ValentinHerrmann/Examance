@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { getContext, type Snippet } from "svelte";
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
 
@@ -8,8 +8,8 @@
   /** Tag / status badge (Artemis spec). Colour is never the only signal; pair it with a word or an icon. */
   interface Props {
     severity?: Severity;
-    /** `xs` for counts inside nav items and table cells. */
-    size?: "xs" | "sm";
+    /** `xs` for counts inside nav items and table cells; `auto` is `xs` below xl and `sm` from xl (the default inside `ExpandableCard`). */
+    size?: "xs" | "sm" | "auto";
     icon?: IconDefinition | undefined;
     title?: string | undefined;
     class?: string;
@@ -18,7 +18,7 @@
 
   let {
     severity = "secondary",
-    size = "sm",
+    size = getContext<"auto" | undefined>("badgeSize") ?? "sm",
     icon = undefined,
     title = undefined,
     class: className = "",
@@ -37,6 +37,7 @@
   const sizes = {
     xs: "gap-1 px-1.5 py-0.5 text-xs",
     sm: "gap-1.5 px-2 py-1 text-sm",
+    auto: "gap-1 px-1.5 py-0.5 text-xs xl:gap-1.5 xl:px-2 xl:py-1 xl:text-sm",
   };
 </script>
 
