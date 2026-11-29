@@ -301,50 +301,51 @@
   {:else if !ctx}
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else}
-    {#if several && !resultsOnly}
-      <PrintVersionsTable
-        class="mb-4"
-        {examId}
-        exam={ctx.exam}
-        contents={versionContents}
-        {entries}
-        {statuses}
-        solution={solutionPrinted}
-        previewId={activeVersionId}
-        {compiling}
-        onCompile={compileVersion}
-        onCompileAll={() => void compileMissing()}
-        onShow={showVersion}
-      />
-      {#if versionError}<Alert severity="danger" class="mb-4">{versionError}</Alert>{/if}
-    {/if}
     <!-- One row: the plan beside the PDFs, which show only what the plan prints (issues #212, #220). -->
     <div class="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <PrintPlan
-        class="xl:col-start-1 xl:row-start-1"
-        {examId}
-        exam={ctx.exam}
-        exerciseCount={ctx.exercises.length}
-        {entries}
-        {entriesError}
-        {preview}
-        {hasMc}
-        copiesUnavailable={copiesBlocked}
-        {loadExamPdf}
-        {downloadPdf}
-        {compile}
-        print={printSettingsOf(ctx.exam)}
-        onPrintChange={savePrint}
-        onPin={pin}
-        versionPlan={several ? { exam: ctx.exam, loadPdf: (id) => versionSheet(id) } : undefined}
-        versions={several ? { statuses, loadSheet: versionSheet, compileMissing: () => compileMissing(true) } : undefined}
-        {activeVersionId}
-        bind:shown
-      >
-        {#snippet pins()}
-          {#if pinnable}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
-        {/snippet}
-      </PrintPlan>
+      <!-- The versions sit above the plan, so the preview keeps the whole right column. -->
+      <div class="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1">
+        {#if several && !resultsOnly}
+          <PrintVersionsTable
+            {examId}
+            exam={ctx.exam}
+            contents={versionContents}
+            {entries}
+            {statuses}
+            solution={solutionPrinted}
+            previewId={activeVersionId}
+            {compiling}
+            onCompile={compileVersion}
+            onCompileAll={() => void compileMissing()}
+            onShow={showVersion}
+          />
+          {#if versionError}<Alert severity="danger">{versionError}</Alert>{/if}
+        {/if}
+        <PrintPlan
+          {examId}
+          exam={ctx.exam}
+          exerciseCount={ctx.exercises.length}
+          {entries}
+          {entriesError}
+          {preview}
+          {hasMc}
+          copiesUnavailable={copiesBlocked}
+          {loadExamPdf}
+          {downloadPdf}
+          {compile}
+          print={printSettingsOf(ctx.exam)}
+          onPrintChange={savePrint}
+          onPin={pin}
+          versionPlan={several ? { exam: ctx.exam, loadPdf: (id) => versionSheet(id) } : undefined}
+          versions={several ? { statuses, loadSheet: versionSheet, compileMissing: () => compileMissing(true) } : undefined}
+          {activeVersionId}
+          bind:shown
+        >
+          {#snippet pins()}
+            {#if pinnable}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
+          {/snippet}
+        </PrintPlan>
+      </div>
       <div class="min-w-0 xl:contents">
         {#if resultsOnly}
           <Alert class="xl:col-start-2 xl:row-start-1" severity="info" title={$t("exam.resultsOnly.badge")}>{$t("exam.resultsOnly.noCompile")}</Alert>

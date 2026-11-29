@@ -1,8 +1,9 @@
 <script lang="ts">
-  // The Print step's versions (issues #339, #348): per version its students, whether its sheets are compiled, and the buttons to compile and preview it (downloads are in the print jobs); nothing compiles unless a button is pressed.
+  // The Print step's versions, one slim row each in the left column (issues #339, #348): its students, whether its sheets are compiled, and icon buttons to compile and preview it (downloads are in the print jobs); nothing compiles unless a button is pressed.
   import { faArrowsRotate, faCircleCheck, faCircleInfo, faEye, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Badge, Button, Card, Icon } from "#lib/components/ui";
+  import { Button, Card, Icon, Spinner } from "#lib/components/ui";
+  import InfoTip from "#lib/components/help/InfoTip.svelte";
   import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
   import type { ExamRecord } from "#lib/db/schema";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
@@ -53,41 +54,38 @@
 </script>
 
 <Card class={className}>
-  <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+  <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-2">
     <h2 class="m-0 text-base font-semibold text-content">{$t("versions.print.table.title")}</h2>
+    <InfoTip text={$t("versions.print.table.intro")} />
     <span class="text-sm text-muted">{$t("versions.print.table.summary", { ready: readyCount, count: versions.length })}</span>
     <Button class="ml-auto" size="sm" variant="outlined" icon={faArrowsRotate} loading={compiling === "*"} disabled={busy || readyCount === versions.length} onClick={onCompileAll}>{$t("versions.print.table.compileAll")}</Button>
   </div>
-  <p class="m-0 mb-3 text-sm text-muted">{$t("versions.print.table.intro")}</p>
-  <ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={$t("versions.print.table.title")}>
+  <ul class="m-0 flex list-none flex-col gap-1 p-0" aria-label={$t("versions.print.table.title")}>
     {#each versions as v (v.id)}
       {@const s = statuses.get(v.id)}
       {@const shown = v.id === previewId}
       {@const current = contents?.get(v.id)}
-      <li class="flex min-w-0 flex-col gap-2 rounded-md border p-3 {shown ? 'border-primary bg-highlight' : 'border-line'}" data-version={v.label}>
-        <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <h3 class="m-0 text-sm font-semibold">{$t(v.kind === "retake" ? "versions.retake" : "versions.group", { label: v.label })}</h3>
+      {@const name = $t(v.kind === "retake" ? "versions.retake" : "versions.group", { label: v.label })}
+      <li class="flex min-w-0 flex-col gap-1 rounded-md border px-2 py-1 {shown ? 'border-primary bg-highlight' : 'border-line'}" data-version={v.label}>
+        <div class="flex min-w-0 items-center gap-x-3">
+          <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            <h3 class="m-0 text-sm font-semibold">{name}</h3>
             {#if v.datum}<span class="text-xs text-muted">{v.datum}</span>{/if}
-            <Badge size="xs" severity="secondary">{$t("versions.print.table.students", { count: counts.get(v.id) ?? 0 })}</Badge>
-            {#if shown}<Badge size="xs" severity="info">{$t("versions.print.table.inPreview")}</Badge>{/if}
+            <span class="text-xs text-muted">{$t("versions.print.table.students", { count: counts.get(v.id) ?? 0 })}</span>
           </div>
-          <div class="flex flex-wrap gap-x-4 gap-y-1">
+          <div class="flex shrink-0 items-center gap-1.5">
             {#each sheetKinds as kind (kind)}
               {@const status = s?.[kind]}
-              <span class="inline-flex items-center gap-1.5 text-sm">
-                {#if status}
-                  <Icon icon={statusIcon[status]} class="w-4 shrink-0 {statusClass[status]}" />
-                  <span>{$t(`versions.print.table.${kind}`)}: {$t(`versions.print.table.status.${status}`)}</span>
-                {:else}
-                  <span class="text-muted">{$t(`versions.print.table.${kind}`)}: …</span>
-                {/if}
-              </span>
+              {#if status}
+                <InfoTip icon={statusIcon[status]} iconClass={statusClass[status]} text={$t("versions.print.table.sheetStatus", { sheet: $t(`versions.print.table.${kind}`), status: $t(`versions.print.table.status.${status}`) })} />
+              {:else}
+                <Spinner class="text-sm text-muted" />
+              {/if}
             {/each}
           </div>
-          <div class="ml-auto flex shrink-0 flex-wrap items-center gap-1">
-            <Button size="sm" variant="outlined" severity={versionReady(s, solution) ? "secondary" : "primary"} icon={faArrowsRotate} loading={compiling === v.id} disabled={busy} onClick={() => onCompile(v.id)}>{$t("versions.print.table.compile")}</Button>
-            <Button size="sm" variant="outlined" severity="secondary" icon={faEye} pressed={shown} disabled={shown} onClick={() => onShow(v.id)}>{$t("versions.print.table.show")}</Button>
+          <div class="flex shrink-0 items-center gap-1">
+            <Button iconOnly size="sm" variant="outlined" severity={versionReady(s, solution) ? "secondary" : "primary"} icon={faArrowsRotate} loading={compiling === v.id} disabled={busy} ariaLabel={$t("versions.print.table.compileOne", { name })} title={$t("versions.print.table.compileOne", { name })} onClick={() => onCompile(v.id)} />
+            <Button iconOnly size="sm" variant="outlined" severity="secondary" icon={faEye} pressed={shown} disabled={shown} ariaLabel={$t("versions.print.table.showOne", { name })} title={$t("versions.print.table.showOne", { name })} onClick={() => onShow(v.id)} />
           </div>
         </div>
         {#if current && v.id !== base.id}
@@ -97,7 +95,7 @@
     {/each}
   </ul>
   {#if unassigned > 0}
-    <p class="m-0 mt-3 flex items-start gap-2 text-sm text-warning-fg">
+    <p class="m-0 mt-2 flex items-start gap-2 text-sm text-warning-fg">
       <Icon icon={faTriangleExclamation} class="mt-0.5 w-4 shrink-0" />
       <span>{$t("versions.print.table.unassigned", { count: unassigned, label: base.label })} <a href={studentsHref(examId)} class="link">{$t("versions.print.assignInStudents")}</a></span>
     </p>

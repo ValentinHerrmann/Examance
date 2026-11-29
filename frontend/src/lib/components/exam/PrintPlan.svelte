@@ -246,7 +246,7 @@
         await tick();
       }
       for (const job of jobs) {
-        if (job === "exam" && imposed && !multi && !made("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
+        if (job === "exam" && imposed && jobPdf.exam?.key !== fileKey("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
         if ((job === "qr" || job === "copies" || job === "copiesA3") && !(made(job) && jobPdf[job])) await creators[job]?.(); // NOSONAR: one PDF at a time
       }
       if (!extraMade) await makeExtraSheet();
@@ -257,11 +257,11 @@
     }
   }
 
-  function keep(job: "exam" | "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile) {
+  function keep(job: "exam" | "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile, key = fileKey(job)) {
     const old = jobPdf[job];
     if (old) URL.revokeObjectURL(old.url);
     const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
-    jobPdf = { ...jobPdf, [job]: { url, bytes: pdf, fileName, key: fileKey(job), download } };
+    jobPdf = { ...jobPdf, [job]: { url, bytes: pdf, fileName, key, download } };
   }
 
   function gotPdf(job: "qr" | "copies" | "copiesA3", pdf: Uint8Array, fileName: string, download?: SavedFile) {
@@ -278,10 +278,12 @@
 
   /** One A3 booklet of the current task sheet, printed as often as needed (a booklet needs a multiple of 4 pages; filler pages or blanks pad it). */
   async function imposeSheet() {
+    // Keyed by the sheet it starts from: showing another version meanwhile must not label this one as current.
+    const key = fileKey("exam");
     const pdf = await loadExamPdf();
     const lib = await import("pdf-lib");
     const pages = (await lib.PDFDocument.load(pdf)).getPageCount();
-    keep("exam", await imposeBooklet(pdf, pages, print.bookletOffsetMm), examFileName(exam, [FILE_KIND.booklet], "pdf"));
+    keep("exam", await imposeBooklet(pdf, pages, print.bookletOffsetMm), examFileName(exam, [FILE_KIND.booklet], "pdf"), undefined, key);
   }
 
   async function countPages() {
@@ -389,7 +391,9 @@
   });
   // The preview shows only what the plan prints, and only while it fits the current content.
   $effect.pre(() => {
-    const madeJobs = (["exam", "qr", "copies", "copiesA3"] as const).filter((job) => jobPdf[job]?.url && jobs.includes(job) && made(job));
+    // The imposed sheet is the previewed version's, shown while current even when other versions are not compiled yet.
+    const ready = (job: "exam" | "qr" | "copies" | "copiesA3") => (job === "exam" ? pdfCurrent && jobPdf.exam?.key === fileKey("exam") : made(job));
+    const madeJobs = (["exam", "qr", "copies", "copiesA3"] as const).filter((job) => jobPdf[job]?.url && jobs.includes(job) && ready(job));
     const next: PrintPreviews = {
       angabe: jobs.includes("exam") && !imposed,
       loesung: jobs.includes("solution"),
@@ -403,6 +407,21 @@
       },
     };
     untrack(() => (shown = next));
+  });
+  // Examance arranges the booklet: the previewed sheet is imposed as soon as it is current (local, no compile), so the preview shows it at once.
+  let imposingFor = "";
+  $effect.pre(() => {
+    const want = imposed && pdfCurrent && jobs.includes("exam") ? fileKey("exam") : "";
+    const have = jobPdf.exam?.key;
+    untrack(() => {
+      if (!want || want === have || imposingFor === want) return;
+      imposingFor = want;
+      imposeSheet()
+        .catch((e) => (error = e instanceof Error ? e.message : String(e)))
+        .finally(() => {
+          if (imposingFor === want) imposingFor = "";
+        });
+    });
   });
 </script>
 

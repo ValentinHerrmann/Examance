@@ -2,7 +2,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { test, expect } from './helpers/guards';
-import { label } from './helpers/i18n';
+import { label, text } from './helpers/i18n';
 import { chooseTheme, header, openHelp, openWorkspaceMenu, settleLayout } from './helpers/nav';
 import { exerciseEditor, signInFirstTime, unfoldEditorDetails } from './helpers/flows';
 import { THEMES, mainRoutes, pinTheme, seedWorkspace, visit } from './helpers/seed';
@@ -229,7 +229,13 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   const versionList = page.getByRole('list', { name: label('versions.print.table.title') });
   await expect(versionList.getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('tablist', { name: label('versions.tabsLabel') })).toHaveCount(0);
-  await versionList.locator('li[data-version="B"]').getByRole('button', { name: label('versions.print.table.show') }).click();
+  // The list sits in the left column above the plan, so it never shrinks the preview on the right.
+  if ((page.viewportSize()?.width ?? 0) >= 1280) {
+    const listBox = await versionList.boundingBox();
+    const previewBox = await page.getByText(label('exam.page.pdfPreview.emptyTitle')).first().boundingBox();
+    expect(listBox && previewBox && listBox.x + listBox.width < previewBox.x).toBeTruthy();
+  }
+  await versionList.locator('li[data-version="B"]').getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
   await expect(page).toHaveURL(/[?&]v=B\b/);
   expect(compiles).toEqual([]);
   // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
