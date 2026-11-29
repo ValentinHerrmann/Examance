@@ -198,24 +198,38 @@
     await refreshStatuses([versionId]);
   }
 
+  // Compiles run one after the other: "create print files" pressed during a row's compile waits for it instead of skipping.
+  let compileQueue: Promise<unknown> = Promise.resolve();
+  function queued<T>(task: () => Promise<T>): Promise<T> {
+    const run = compileQueue.then(task);
+    compileQueue = run.catch(() => undefined);
+    return run;
+  }
+  // Bumped by every eye click and "create print files": a compile that ends later shows its version only when nothing else was asked for meanwhile.
+  let viewAsked = 0;
+
   /** A row's compile button: compiles exactly that version, then shows it. */
-  async function compileVersion(versionId: string) {
-    if (compiling) return;
-    compiling = versionId;
-    versionError = "";
-    try {
-      await compileOne(versionId);
-      showVersion(versionId);
-    } catch (err) {
-      versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      compiling = null;
-    }
+  function compileVersion(versionId: string) {
+    const asked = viewAsked;
+    void queued(async () => {
+      compiling = versionId;
+      versionError = "";
+      try {
+        await compileOne(versionId);
+        if (asked === viewAsked) showVersion(versionId);
+      } catch (err) {
+        versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: err instanceof Error ? err.message : String(err) });
+      } finally {
+        compiling = null;
+      }
+    });
   }
 
   /** "Compile all": only the versions whose printed sheets are not current, one after the other; a failure stops and is reported (the plan's button rethrows it). */
-  async function compileMissing(rethrow = false) {
-    if (!ctx || compiling) return;
+  const compileMissing = (rethrow = false) => queued(() => compileMissingNow(rethrow));
+
+  async function compileMissingNow(rethrow: boolean) {
+    if (!ctx) return;
     const shown = ctx;
     await refreshStatuses();
     compiling = "*";
@@ -236,6 +250,7 @@
 
   /** Shows another version in the preview (nothing compiles); its pinned layouts follow; the URL keeps it (`?v=<label>`). */
   function showVersion(versionId: string) {
+    viewAsked++;
     view = "version";
     if (!ctx || versionId === activeVersionId) return;
     ctx = bindContext(ctx, versionId);
@@ -349,7 +364,10 @@
           versionPlan={several ? { exam: ctx.exam, loadPdf: (id) => versionSheet(id) } : undefined}
           versions={several ? { statuses, loadSheet: versionSheet, compileMissing: () => compileMissing(true) } : undefined}
           {activeVersionId}
-          onShowFiles={() => (view = "files")}
+          onShowFiles={() => {
+            viewAsked++;
+            view = "files";
+          }}
           bind:shown
         >
           {#snippet pins()}

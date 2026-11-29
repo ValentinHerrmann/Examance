@@ -247,13 +247,14 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   await rowB.getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
   await expect(page.getByText(label('exam.page.pdfPreview.emptyTitle'))).toHaveCount(0);
   // "Create print files" compiles every version and shows the files (one task sheet holding every version); the eye then shows exactly that version's sheet again.
-  const pane = (title: string) => page.getByRole('group', { name: label('editor.pdfPreview.frameTitle', { title }) });
+  // A pane on wide screens, a tab over one pane on phones.
+  const pane = (key: string) => page.getByRole('group', { name: label('editor.pdfPreview.frameTitle', { title: text(key) }) }).or(page.getByRole('tab', { name: text(key), exact: true }));
   await page.getByRole('button', { name: label('versions.print.table.prepare') }).click();
-  await expect(pane(text('exam.print.job.exam'))).toHaveCount(1, { timeout: 30_000 });
-  await expect(pane(text('exam.page.pdfPreview.titleAngabe'))).toHaveCount(0);
+  await expect(pane('exam.print.job.exam').first()).toBeVisible({ timeout: 30_000 });
+  await expect(pane('exam.page.pdfPreview.titleAngabe')).toHaveCount(0);
   await rowB.getByRole('button', { name: label('versions.print.table.showOne', { name: text('versions.group', { label: 'B' }) }) }).click();
-  await expect(pane(text('exam.page.pdfPreview.titleAngabe'))).toHaveCount(1);
-  await expect(pane(text('exam.print.job.exam'))).toHaveCount(0);
+  await expect(pane('exam.page.pdfPreview.titleAngabe').first()).toBeVisible();
+  await expect(pane('exam.print.job.exam')).toHaveCount(0);
   // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
   await visit(page, `/exam/${examId}/students`);
   await expect(page.getByRole('button', { name: label('versions.assign.action') })).toBeVisible();
