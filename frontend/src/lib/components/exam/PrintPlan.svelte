@@ -50,8 +50,10 @@
   import { Alert, Badge, Button, Card, Checkbox, Field, Icon, OptionTile, SaveStatus, actionIcons, controlClass, controlCompactClass } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
-  import { hasSeveralVersions } from "#lib/exam/versions";
-  import { unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
+  import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
+  import { copyVersionOf, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
+  import { versionReady, type VersionSheets } from "#lib/exam/versionCompile";
+  import type { ExamVersion } from "#lib/db/schema";
 
   /** The Print step (issue #212): the teacher picks how they print, the page lists the print jobs that follow, each with its readiness, its PDF and a "printed" tick that is only offered once that PDF exists for the current content. */
   interface Props {
@@ -83,12 +85,18 @@
     pins?: Snippet;
     /** The exam's versions and how to get one version's current sheet (issues #339, #348); with several, personalised copies are made per student version. */
     versionPlan?: { exam: Pick<ExamRecord, "id" | "versions">; loadPdf: (versionId: string) => Promise<Uint8Array> };
+    /** With several versions: each version's compile status, one version's current sheet, and compiling the versions that are not current (the plan's button calls it before making files). */
+    versions?: {
+      statuses: ReadonlyMap<string, VersionSheets>;
+      loadSheet: (versionId: string, variant: "angabe" | "loesung") => Promise<Uint8Array>;
+      compileMissing: () => Promise<void>;
+    };
     /** The version the shown task sheet and solution are bound to; part of the made files' keys. */
     activeVersionId?: string;
     class?: string;
   }
 
-  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, activeVersionId = "", class: className = "" }: Props = $props();
+  let { examId, exam, exerciseCount, entries, entriesError, preview, hasMc, copiesUnavailable, loadExamPdf, downloadPdf, compile, print, onPrintChange, shown = $bindable(), onPin, pins, versionPlan, versions, activeVersionId = "", class: className = "" }: Props = $props();
 
   let cs = $derived($examChecksState && $examChecksState.examId === examId ? $examChecksState : null);
   let stamps = $derived(cs?.stamps ? printStamps(cs.stamps.content, cs.stamps.students, print) : null);
@@ -106,6 +114,21 @@
   let copiesOrder = $derived(plan.copiesOrder ?? "roster");
   // The shared sheets (stickers, copies of every version) carry no single version's label in their file names.
   let sharedExam = $derived<ExamFileFields>({ ...exam, versionLabel: null, versionDatum: null });
+  // Several versions: the sheets are printed per version, each as often as it has students (all versions while no student is listed).
+  let multi = $derived(severalVersions && !!versions && !!versionPlan);
+  let sheetVersions = $derived.by<ExamVersion[]>(() => {
+    if (!versionPlan) return [];
+    return entries?.length ? versionsInUse(entries, versionPlan.exam) : versionsOf(versionPlan.exam);
+  });
+  let versionCounts = $derived.by(() => {
+    const out = new Map<string, number>();
+    if (!versionPlan) return out;
+    const versionOf = copyVersionOf(versionPlan.exam);
+    for (const e of entries ?? []) out.set(versionOf(e).id, (out.get(versionOf(e).id) ?? 0) + 1);
+    return out;
+  });
+  const versionCurrent = (id: string, variant: "angabe" | "loesung") => versions?.statuses.get(id)?.[variant] === "current";
+  let versionsReadyCount = $derived(versionPlan ? versionsOf(versionPlan.exam).filter((v) => versionReady(versions?.statuses.get(v.id), plan.solution)).length : 0);
   let booklet = $derived(print.layout === "booklet" ? (plan.booklet ?? "impose") : null);
   // How to print and fold.
   let howTo = $derived<"bookletImpose" | "bookletPrinter" | "duplex">(booklet === "impose" ? "bookletImpose" : booklet === "printer" ? "bookletPrinter" : "duplex");
@@ -122,12 +145,17 @@
     rows.push(exerciseCount > 0 ? { level: "ok", text: $t("exam.print.ready.exercises", { count: exerciseCount }) } : { level: "warn", text: $t("exam.print.ready.noExercises"), href: contentHref(examId) });
     if (entriesError) rows.push({ level: "warn", text: $t("exam.print.ready.studentsFailed") });
     else if (entries) rows.push(studentCount > 0 ? { level: "ok", text: $t("exam.print.ready.students", { count: studentCount }) } : { level: "warn", text: $t("exam.print.ready.noStudents"), href: studentsHref(examId) });
-    if (preview) {
+    if (multi && versionPlan) {
+      const total = versionsOf(versionPlan.exam).length;
+      rows.push({ level: versionsReadyCount === total ? "ok" : "warn", text: $t("versions.print.table.ready", { ready: versionsReadyCount, count: total }) });
+    }
+    if (preview && !multi) {
       rows.push(preview.pdf === "current" ? { level: "ok", text: preview.timing ? `${$t("exam.print.ready.pdfCurrent")} (${preview.timing})` : $t("exam.print.ready.pdfCurrent") } : { level: preview.pdf === "stale" ? "warn" : "info", text: $t(preview.pdf === "stale" ? "exam.print.ready.pdfStale" : "exam.print.ready.pdfNone") });
-      if (hasMc) {
-        const omr = { ready: "omrReady", stale: "omrStale", none: "omrNone", checking: "omrChecking" } as const;
-        rows.push({ level: preview.omr === "ready" ? "ok" : preview.omr === "stale" ? "warn" : "info", text: $t(`exam.print.ready.${omr[preview.omr]}`) });
-      }
+    }
+    if (preview && hasMc) {
+      const omr = { ready: "omrReady", stale: "omrStale", none: "omrNone", checking: "omrChecking" } as const;
+      const omrLevel = { ready: "ok", stale: "warn", none: "info", checking: "info" } as const;
+      rows.push({ level: omrLevel[preview.omr], text: $t(`exam.print.ready.${omr[preview.omr]}`) });
     }
     if (print.mode === "copies" && copiesUnavailable) rows.push({ level: "warn", text: copiesUnavailable });
     const unplanned = print.mode === "copies" && entries && versionPlan ? unplannedStudents(entries, versionPlan.exam) : [];
@@ -146,6 +174,7 @@
 
   /** Whether the job's PDF exists for the current content and print settings: the compiled preview for the sheets (the imposed A3 sheets for an Examance booklet), a made PDF for the QR jobs. */
   function made(job: PrintJobId): boolean {
+    if (multi && (job === "exam" || job === "solution")) return sheetVersions.every((v) => versionCurrent(v.id, job === "exam" ? "angabe" : "loesung"));
     if (job === "solution") return solutionCurrent;
     if (job === "exam") return pdfCurrent && (!imposed || jobPdf.exam?.key === fileKey("exam"));
     // A file made in this visit must also match the print settings; one made before (only its stamp is stored) counts by the stamp.
@@ -203,7 +232,10 @@
     preparing = true;
     error = "";
     try {
-      if (compile && (!pdfCurrent || (plan.solution && !solutionCurrent))) {
+      if (multi && versions) {
+        await versions.compileMissing();
+        await tick();
+      } else if (compile && (!pdfCurrent || (plan.solution && !solutionCurrent))) {
         await compile({ solution: plan.solution });
         // Lets the new preview status (current sheet, its version) reach this component before the files are made from it.
         await tick();
@@ -214,7 +246,7 @@
         await tick();
       }
       for (const job of jobs) {
-        if (job === "exam" && imposed && !made("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
+        if (job === "exam" && imposed && !multi && !made("exam")) await imposeSheet(); // NOSONAR: one PDF at a time
         if ((job === "qr" || job === "copies" || job === "copiesA3") && !(made(job) && jobPdf[job])) await creators[job]?.(); // NOSONAR: one PDF at a time
       }
       if (!extraMade) await makeExtraSheet();
@@ -268,6 +300,25 @@
     downloadBlob(new Blob([file.bytes as BlobPart], { type: file.type }), file.fileName);
     if (job === "exam") onPin?.("download");
     else if (job === "copies" || job === "copiesA3") pinCopies("download");
+  }
+
+  /** One version's current task sheet (imposed as A3 sheets for a booklet Examance arranges) or solution, named with its label. */
+  async function downloadVersionSheet(version: ExamVersion, job: "exam" | "solution") {
+    if (!versions) return;
+    error = "";
+    try {
+      const pdf = await versions.loadSheet(version.id, job === "exam" ? "angabe" : "loesung");
+      const named: ExamFileFields = { ...exam, versionLabel: version.label, versionDatum: version.datum ?? null };
+      if (job === "exam" && imposed) {
+        const pages = (await (await import("pdf-lib")).PDFDocument.load(pdf)).getPageCount();
+        downloadBlob(new Blob([(await imposeBooklet(pdf, pages, print.bookletOffsetMm)) as BlobPart], { type: "application/pdf" }), examFileName(named, [FILE_KIND.booklet], "pdf"));
+      } else {
+        downloadBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), examFileName(named, [job === "exam" ? FILE_KIND.exam : FILE_KIND.solution], "pdf"));
+      }
+      if (job === "exam") onPin?.("download", version.id);
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
   }
 
   /** The plain task sheet or solution; for a booklet Examance arranges, the imposed A3 sheets the preview shows. */
@@ -426,7 +477,7 @@
           <p class="m-0 flex items-start gap-2 rounded-md bg-surface-sunken p-2 text-sm text-content">
             <Icon icon={faPrint} class="mt-0.5 shrink-0 text-muted" />{$t(`exam.print.howTo.${howTo}`)}
           </p>
-          <Button class="self-start" icon={faArrowsRotate} loading={preparing || !!preview?.busy} disabled={preparing || saving || !!preview?.busy || !compile} onClick={prepare}>{$t("exam.print.prepare")}</Button>
+          <Button class="self-start" icon={faArrowsRotate} loading={preparing || !!preview?.busy} disabled={preparing || saving || !!preview?.busy || !compile} onClick={prepare}>{$t(multi ? "versions.print.table.prepare" : "exam.print.prepare")}</Button>
 
           <section class="mt-1 flex min-w-0 flex-col gap-2" aria-labelledby="print-ready-title">
             <h3 id="print-ready-title" class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">{$t("exam.print.ready.title")}</h3>
@@ -462,13 +513,28 @@
             </p>
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            {#if sheet}
+            {#if sheet && multi}
+              <!-- Per version below. -->
+            {:else if sheet}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!made(job)} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadSheet(job === "exam" ? "exam" : "solution")} />
             {:else}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!jobPdf[job]} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadJob(job)} />
             {/if}
           </div>
         </div>
+
+        {#if sheet && multi}
+          <ul class="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={$t("versions.print.table.perVersion")}>
+            {#each sheetVersions as v (v.id)}
+              {@const variant = job === "exam" ? "angabe" : "loesung"}
+              <li>
+                <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.download} disabled={!versionCurrent(v.id, variant)} title={versionCurrent(v.id, variant) ? undefined : $t("versions.print.table.compileFirst", { label: v.label })} onClick={() => downloadVersionSheet(v, job === "exam" ? "exam" : "solution")}>
+                  {job === "exam" && versionCounts.get(v.id) ? $t("versions.print.table.copies", { label: v.label, count: versionCounts.get(v.id) ?? 0 }) : v.label}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
 
         {#if !sheet}
           {#if (job === "copies" || job === "copiesA3") && copiesUnavailable}

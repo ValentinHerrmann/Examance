@@ -41,7 +41,8 @@
   let targets = $derived(students.filter((st) => !withPaper.has(st.pseudonymHmac) && !(onlyUnassigned && hasVersion(st))));
   let ordered = $derived(versions.filter((v) => chosenVersions.has(v.id)).map((v) => v.id));
   let plan = $derived.by(() => {
-    void draw;
+    // Read so "Shuffle again" draws a new split.
+    if (draw < 0) return new Map<string, string>();
     const seq = versionSequence(targets.length, ordered, method);
     return new Map(targets.map((st, i) => [st.pseudonymHmac, seq[i]]));
   });

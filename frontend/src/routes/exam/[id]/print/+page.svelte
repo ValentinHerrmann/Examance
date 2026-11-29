@@ -7,9 +7,9 @@
   import { get } from "svelte/store";
   import { bindContext, buildExamItems, loadExamCompileContext, type ExamCompileContext } from "#lib/grading/omrTemplatePrep";
   import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
-  import { compileExamPreview, examHasWithheldCode, getCurrentExamVariant } from "#lib/exam/examPreview";
+  import { compileExamPreview, examHasWithheldCode, examSheetStatus, getCurrentExamVariant } from "#lib/exam/examPreview";
   import { saveExamLayout, withSavedExam, type ExamLayoutPatch } from "#lib/exam/saveExamLayout";
-  import { contentStamp } from "#lib/exam/examChecks";
+  import { contentStamp, DEFAULT_PRINT_PLAN } from "#lib/exam/examChecks";
   import { examChecksState } from "#lib/stores/shell";
   import { copiesUnavailable, loadStickerEntries } from "#lib/sharing/stickerEntries";
   import { examBaseMinutes } from "#lib/students/timeExtension";
@@ -27,15 +27,15 @@
   import OmrPinList from "#lib/components/exam/OmrPinList.svelte";
   import { computeOmrTemplateHash } from "#lib/grading/omrTemplatePrep";
   import { deleteOmrTemplatePin, listOmrTemplatePins, pinOmrTemplate, pinsOfVersion } from "#lib/grading/omrTemplatePins";
-  import VersionTabs from "#lib/components/exam/VersionTabs.svelte";
-  import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
+  import PrintVersionsTable from "#lib/components/exam/PrintVersionsTable.svelte";
   import { bindVersion, boundVersion, defaultVersion, findVersion, hasSeveralVersions, versionsOf } from "#lib/exam/versions";
+  import { versionsToCompile, type VersionSheets } from "#lib/exam/versionCompile";
   import { splitByVersion } from "#lib/exam/versionContent";
   import { unbindVersion } from "#lib/exam/versionPrint";
   import type { OmrPinSource, OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 
   let examId = $derived(page.params.id || "");
-  // Bound to the version shown in the tab (issues #339, #348); `allExercises` holds every version's.
+  // Bound to the version shown in the preview (issues #339, #348); `allExercises` holds every version's.
   let ctx = $state.raw<ExamCompileContext | null>(null);
   let activeVersionId = $derived(ctx ? boundVersion(ctx.exam).id : "");
   let several = $derived(!!ctx && hasSeveralVersions(ctx.exam));
@@ -68,6 +68,11 @@
   let pinList = $state.raw<OmrTemplateCandidate[] | null>(null);
   let pinError = $state("");
   let currentHash = $state<string | undefined>(undefined);
+  // Several versions: each version's compile status (read from the compile cache, never compiled), the version being compiled ("*" for all) and a failed compile.
+  let statuses = $state.raw<ReadonlyMap<string, VersionSheets>>(new Map());
+  let compiling = $state<string | null>(null);
+  let versionError = $state("");
+  let solutionPrinted = $derived(($examChecksState?.examId === examId ? $examChecksState.checks.printPlan : null)?.solution ?? DEFAULT_PRINT_PLAN.solution);
 
   async function loadPins() {
     if (!ctx) return;
@@ -120,6 +125,8 @@
     pinList = null;
     pinError = "";
     loadError = "";
+    statuses = new Map();
+    versionError = "";
     await awaitSessionReady();
     let loaded: ExamCompileContext | null = null;
     try {
@@ -128,7 +135,10 @@
       if (isStale()) return;
       ctx = loaded;
       if (!loaded) loadError = translate("exam.page.examNotFoundOrDeleted");
-      else void loadPins();
+      else {
+        void loadPins();
+        void refreshStatuses();
+      }
     } catch (err) {
       if (isStale()) return;
       loadError = err instanceof Error ? err.message : String(err);
@@ -149,8 +159,74 @@
     if (fresh && id === examId && ctx?.exam.id === id) ctx = fresh;
   }
 
-  /** Another version's tab: the sheet, solution, booklet and pinned layouts follow it; the URL keeps it (`?v=<label>`). */
-  function switchVersion(versionId: string) {
+  /** Reads whether each version's sheets are compiled from its current sources (`ids`: only those); compiles nothing. */
+  async function refreshStatuses(ids?: string[]) {
+    const shown = ctx;
+    if (!shown || !hasSeveralVersions(shown.exam) || resultsOnly) return;
+    const wanted = ids ?? versionsOf(shown.exam).map((v) => v.id);
+    const read = await Promise.all(
+      wanted.map(async (id) => {
+        const bound = bindContext(shown, id);
+        try {
+          return [id, await examSheetStatus({ ...bound, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: key() })] as const;
+        } catch {
+          return [id, { angabe: "none", loesung: "none" }] as const;
+        }
+      }),
+    );
+    if (ctx?.exam.id !== shown.exam.id) return;
+    const next = new Map(statuses);
+    for (const [id, status] of read) next.set(id, status);
+    statuses = next;
+  }
+
+  /** Compiles one version's task sheet (and the solution when it is printed): the previewed one through the preview, so it shows the result; unchanged sources come from the compile cache. */
+  async function compileOne(versionId: string) {
+    if (!ctx) return;
+    if (versionId === activeVersionId && compile) await compile({ solution: solutionPrinted });
+    else {
+      const bound = bindContext(ctx, versionId);
+      await compileExamPreview({ ...bound, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: key(), solution: solutionPrinted ? undefined : false });
+    }
+    await refreshStatuses([versionId]);
+  }
+
+  async function compileVersion(versionId: string) {
+    if (compiling) return;
+    compiling = versionId;
+    versionError = "";
+    try {
+      await compileOne(versionId);
+    } catch (err) {
+      versionError = translate("versions.print.table.failed", { label: ctx ? findVersion(ctx.exam, versionId).label : "", message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      compiling = null;
+    }
+  }
+
+  /** "Compile all": only the versions whose printed sheets are not current, one after the other; a failure stops and is reported (the plan's button rethrows it). */
+  async function compileMissing(rethrow = false) {
+    if (!ctx || compiling) return;
+    const shown = ctx;
+    await refreshStatuses();
+    compiling = "*";
+    versionError = "";
+    let current = "";
+    try {
+      for (const id of versionsToCompile(versionsOf(shown.exam).map((v) => v.id), statuses, solutionPrinted)) {
+        current = id;
+        await compileOne(id); // NOSONAR: one compile at a time
+      }
+    } catch (err) {
+      versionError = translate("versions.print.table.failed", { label: findVersion(shown.exam, current).label, message: err instanceof Error ? err.message : String(err) });
+      if (rethrow) throw err;
+    } finally {
+      compiling = null;
+    }
+  }
+
+  /** Shows another version in the preview (nothing compiles); its pinned layouts follow; the URL keeps it (`?v=<label>`). */
+  function showVersion(versionId: string) {
     if (!ctx || versionId === activeVersionId) return;
     ctx = bindContext(ctx, versionId);
     layoutVersion++;
@@ -164,12 +240,13 @@
     void goto(url, { state: page.state, shallow: true, replace: true });
   }
 
-  /** The current compiled student sheet of one version (personalised copies need those of all their students' versions); unchanged sources come from the compile cache. */
-  async function versionPdf(versionId: string): Promise<Uint8Array> {
+  /** One version's current compiled sheet (personalised copies need those of all their students' versions); never compiles: a version not compiled yet asks for it. */
+  async function versionSheet(versionId: string, variant: "angabe" | "loesung" = "angabe"): Promise<Uint8Array> {
     if (!ctx) throw new Error(translate("exam.page.examNotFoundOrDeleted"));
     const bound = bindContext(ctx, versionId);
-    const res = await compileExamPreview({ ...bound, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: key(), solution: false });
-    return res.angabe.pdfBytes;
+    const cached = await getCurrentExamVariant({ ...bound, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: key() }, variant);
+    if (!cached) throw new Error(translate("versions.print.table.compileFirst", { label: findVersion(ctx.exam, versionId).label }));
+    return cached.pdfBytes;
   }
 
   /** One current compiled sheet; the job rows only offer it while it is current (the solution may be skipped). */
@@ -194,6 +271,7 @@
     // The made PDFs and ticks are checked against the content stamp, which covers the print settings and every version.
     const exercises = ctx.allExercises ?? ctx.exercises;
     examChecksState.update((cs) => (cs && cs.examId === exam.id && cs.stamps ? { ...cs, stamps: { ...cs.stamps, content: contentStamp(exam, exercises) } } : cs));
+    void refreshStatuses();
   }
 
   async function downloadPdf(variant: "angabe" | "loesung") {
@@ -202,6 +280,12 @@
     const kind = variant === "angabe" ? FILE_KIND.exam : FILE_KIND.solution;
     downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), examFileName(ctx.exam, [kind], "pdf"));
   }
+
+  // A compile through the preview (its version bumps) changes the shown version's row.
+  $effect.pre(() => {
+    const at = preview?.version;
+    if (at !== undefined) untrack(() => void refreshStatuses(activeVersionId ? [activeVersionId] : undefined));
+  });
 
   $effect.pre(() => {
     const id = examId;
@@ -217,15 +301,22 @@
   {:else if !ctx}
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else}
-    {#if several}
-      <VersionTabs class="mb-4" versions={versionsOf(ctx.exam)} value={activeVersionId} onChange={switchVersion} />
-      {#if versionContents && activeVersionId !== defaultVersion(ctx.exam).id}
-        {@const base = defaultVersion(ctx.exam)}
-        {@const current = versionContents.get(activeVersionId)}
-        {#if current}
-          <VersionStructureNotice class="mb-4" base={versionContents.get(base.id)} {current} baseLabel={base.label} label={boundVersion(ctx.exam).label} />
-        {/if}
-      {/if}
+    {#if several && !resultsOnly}
+      <PrintVersionsTable
+        class="mb-4"
+        {examId}
+        exam={ctx.exam}
+        contents={versionContents}
+        {entries}
+        {statuses}
+        solution={solutionPrinted}
+        previewId={activeVersionId}
+        {compiling}
+        onCompile={compileVersion}
+        onCompileAll={() => void compileMissing()}
+        onShow={showVersion}
+      />
+      {#if versionError}<Alert severity="danger" class="mb-4">{versionError}</Alert>{/if}
     {/if}
     <!-- One row: the plan beside the PDFs, which show only what the plan prints (issues #212, #220). -->
     <div class="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -245,7 +336,8 @@
         print={printSettingsOf(ctx.exam)}
         onPrintChange={savePrint}
         onPin={pin}
-        versionPlan={several ? { exam: ctx.exam, loadPdf: versionPdf } : undefined}
+        versionPlan={several ? { exam: ctx.exam, loadPdf: (id) => versionSheet(id) } : undefined}
+        versions={several ? { statuses, loadSheet: versionSheet, compileMissing: () => compileMissing(true) } : undefined}
         {activeVersionId}
         bind:shown
       >
@@ -271,7 +363,7 @@
             {extraPanes}
             sheets={{ angabe: shown?.angabe ?? false, loesung: shown?.loesung ?? false }}
             currentOnly
-            emptyHint={$t("exam.print.previewEmpty")}
+            emptyHint={$t(several && statuses.get(activeVersionId)?.angabe !== "current" ? "versions.print.table.previewEmpty" : "exam.print.previewEmpty")}
             bind:compile
             bind:status={preview}
           />

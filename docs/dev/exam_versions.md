@@ -110,11 +110,12 @@ Never save a bound copy; `mapExamRecordToApi` sends none of these fields.
 - **Joining scans.** New pages only fill an earlier scan of the same version.
 - **Stored version.** The submission stores `versionId` only when the exam has several versions and a code was read.
 - **Templates per version.** `versionCandidatesLoader` (`grading/omrTemplatePins.ts`) loads each version's pins and current layout once, on its first scanned page.
-- **MC check.** It shows a version badge per paper and lets the teacher move a paper to another version (`components/verify/SubmissionVersionSelect`, `grading/mcRerun.ts` `changeSubmissionVersion`). The scan is then read again with that version's layout. Detected answers to questions the new version does not have go to the trash as one group; hand-typed scores stay.
+- **MC check.** It shows a version badge per paper and lets the teacher move a paper to another version (`components/verify/SubmissionVersionSelect`, `grading/mcRerun.ts` `changeSubmissionVersion`). The scan is read again with that version's layout *before* `versionId` is saved, so a failed re-read leaves the paper unchanged. Only unchecked detections of questions the new version does not have go to the trash (one group, `staleDetection`). Checked answers and hand-typed scores stay: totals and the statistics snapshot count only the paper's own version's exercises, and moving the paper back makes them count again.
 
 ## Printing per version
 
-- **Print step.** It has a tab per version (`?v=<label>`). Each tab prints its version from a bound context.
+- **Print step.** No tabs: `exam/PrintVersionsTable` lists every version with its students, task sheet and solution status (`examSheetStatus`, read from the compile cache), **Compile** and **Show** (puts the version in the preview, `?v=<label>`). **Compile all** compiles only versions that are not current (`versionsToCompile`, `lib/exam/versionCompile.ts`); the plan's button does the same and then makes the files.
+- **Nothing compiles implicitly.** Opening the step, showing a version and making copies never compile: personalised copies and the per-version downloads of the task sheet and solution jobs take only current PDFs (`versionSheet` → `getCurrentExamVariant`) and ask to compile a version that is not.
 - **Saving layout.** The layout is saved only through `unbindVersion` (`lib/exam/versionPrint.ts`), so a bound copy is never stored.
 - **Personalised copies.** Each student gets their planned version. Students without one block the copies while the exam has several versions.
 - **Copies order** (`step_checks` print plan `copiesOrder`): one PDF in roster order (A B A B …) or one PDF per version.
@@ -131,7 +132,7 @@ Never save a bound copy; `mapExamRecordToApi` sends none of these fields.
 
 ## Students and archives
 
-- **Students step.** The planned version is set through `StudentEditDialog` (a column only with several versions). **Create retake** (`components/students/CreateRetakeDialog`) preselects students without a paper, derives the next retake from the default version and assigns them.
+- **Students step.** The planned version is set through `StudentEditDialog` (a column only with several versions) or for many students at once through **Assign versions** (`components/students/AssignVersionsDialog`, `lib/exam/versionAssign.ts` `versionSequence`): alternating in list order, in blocks or randomly (even split), for students without a version or everyone; students with a paper keep the version the scan decided. **Create retake** (`components/students/CreateRetakeDialog`) preselects students without a paper, derives the next retake from the default version and assigns them.
 - **Exports and archives.** The raw ZIP holds one PDF set per version. The manifest carries `versions`, and an older manifest's `pageBreaks` becomes version A's. Archive imports mint fresh version ids and remap links, groups, submissions and breaks.
 
 ## Known gaps

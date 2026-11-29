@@ -220,6 +220,21 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   await visit(page, `/exam/${examId}/content`);
   await page.getByRole('tab', { name: label('versions.group', { label: 'B' }) }).click();
   await expect(page).toHaveURL(/[?&]v=B\b/);
+  // The Print step lists the versions instead of tabs and compiles nothing on its own; "Show" puts B in the preview and the address.
+  const compiles: string[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/compile/')) compiles.push(req.url());
+  });
+  await visit(page, `/exam/${examId}/print`);
+  const versionList = page.getByRole('list', { name: label('versions.print.table.title') });
+  await expect(versionList.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('tablist', { name: label('versions.tabsLabel') })).toHaveCount(0);
+  await versionList.locator('li[data-version="B"]').getByRole('button', { name: label('versions.print.table.show') }).click();
+  await expect(page).toHaveURL(/[?&]v=B\b/);
+  expect(compiles).toEqual([]);
+  // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
+  await visit(page, `/exam/${examId}/students`);
+  await expect(page.getByRole('button', { name: label('versions.assign.action') })).toBeVisible();
   // The dashboard card lists each version's exercises.
   await visit(page, '/');
   await page.getByRole('button', { name: /Layout exam/, expanded: false }).first().click();

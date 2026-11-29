@@ -310,3 +310,21 @@ export async function getCurrentExamPreview(
   const loesung = await getCachedFor({ kind: "exam", id, variant: "loesung" }, src.loesungTex, useLocal, opts);
   return angabe && loesung ? { angabe, loesung } : "stale";
 }
+
+export type SheetStatus = "current" | "stale" | "none";
+
+/** Whether each printed sheet of one (bound) exam is compiled from its current sources, without compiling (the Print step's versions table). */
+export async function examSheetStatus(input: ExamSourceInput): Promise<{ angabe: SheetStatus; loesung: SheetStatus }> {
+  const id = examCacheId(input.exam);
+  const [hadAngabe, hadLoesung] = await Promise.all([hasCompiledSlot({ kind: "exam", id, variant: "angabe" }), hasCompiledSlot({ kind: "exam", id, variant: "loesung" })]);
+  if (!hadAngabe && !hadLoesung) return { angabe: "none", loesung: "none" };
+  const useLocal = effectiveLatexCompilation() === "local";
+  const src = await prepareExamSources(input, useLocal);
+  const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo };
+  const status = async (had: boolean, variant: "angabe" | "loesung", tex: string): Promise<SheetStatus> => {
+    if (!had) return "none";
+    return (await getCachedFor({ kind: "exam", id, variant }, tex, useLocal, opts)) ? "current" : "stale";
+  };
+  const [angabe, loesung] = await Promise.all([status(hadAngabe, "angabe", src.angabeTex), status(hadLoesung, "loesung", src.loesungTex)]);
+  return { angabe, loesung };
+}
