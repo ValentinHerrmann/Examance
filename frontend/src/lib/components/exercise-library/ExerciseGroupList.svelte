@@ -106,12 +106,9 @@
   }
 
   const variantPillBase =
-    "rounded-xl border border-line bg-surface-sunken px-2.5 py-1 text-xs text-muted";
-  const variantPillHasVariant =
-    "rounded-xl border border-info bg-info/15 px-2.5 py-1 text-xs text-info-fg";
+    "rounded-xl border border-line bg-surface-sunken px-2 py-0.5 text-xs text-muted";
 
   const variantLabelBase = "rounded-md bg-surface-inset px-2.5 py-1 text-sm font-bold text-content";
-  const variantLabelHasVariant = "rounded-md bg-info/25 px-2.5 py-1 text-sm font-bold text-info-fg";
 </script>
 
 {#snippet ownBadges(group: ExerciseGroup, o: OwnProps)}
@@ -289,10 +286,10 @@
 {/snippet}
 
 {#if props.isLoading}
-  <div class="p-12 text-center text-muted">{$t("exercises.groupList.loading")}</div>
+  <div class="py-4 xl:p-12 text-center text-muted">{$t("exercises.groupList.loading")}</div>
 {:else if filteredGroups.length === 0}
   {#if !props.error}
-    <div class="flex flex-col items-center gap-4 p-12 text-center text-muted">
+    <div class="flex flex-col items-center gap-4 py-4 xl:p-12 text-center text-muted">
       {#if shared}
         <p class="m-0">{$t("exercises.sharing.empty")}</p>
       {:else if own}
@@ -303,7 +300,7 @@
   {/if}
 {:else}
   {#if sections}
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4 xl:gap-6">
       {#each sections as section (section.key)}
         <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
           {#each section.items as group (group.groupId)}
@@ -314,7 +311,7 @@
       {/each}
     </div>
   {:else}
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-2 xl:gap-3">
       {#each filteredGroups as group (group.groupId)}
         {@render groupCard(group, true)}
       {/each}
@@ -350,7 +347,10 @@
               : $t("exercises.groupList.pointsSingle", { max: group.maxPoints })}
           </Badge>
           <ExerciseMetaBadges latex={rep?.latexBody} />
-          <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+          <!-- Collapsed, the variant pills already show the variants. -->
+          {#if isExpanded}
+            <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
+          {/if}
           {#if shared}
             <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: shared.sharedBy?.get(group.groupId) ?? "" })}</Badge>
           {:else if own}
@@ -366,7 +366,7 @@
           {#each group.variants.keys() as vKey}
             {@const vMembers = group.variants.get(vKey) || []}
             {@const latestVer = vMembers[0]?.version || 1}
-            <span class={vKey !== '_General' ? variantPillHasVariant : variantPillBase}>
+            <span class={variantPillBase}>
               {vKey} <strong>v{latestVer}</strong>
               {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0]) })}{/if}
             </span>
@@ -377,7 +377,7 @@
           {#each group.variants as [vKey, vMembers], vIdx}
             <div class="{vIdx === group.variants.size - 1 ? '' : 'mb-2 border-b border-line pb-2'}">
               <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span class={vKey !== '_General' ? variantLabelHasVariant : variantLabelBase}>
+                <span class={variantLabelBase}>
                   {vKey}
                 </span>
                 {#if vMembers[0]}

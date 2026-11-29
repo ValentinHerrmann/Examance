@@ -19,6 +19,37 @@ describe('EditorPreview (issue #300)', () => {
     expect(preview.error).toBe('');
   });
 
+  // Regression (issue #358): every live recompile reopened the pane the user had closed.
+  it('opens the task-sheet pane only on the first result unless a compile asks to reveal it', async () => {
+    compileExercisePreview.mockResolvedValue({ angabe: pdf, loesung: pdf, missingGraphics: [] });
+    const preview = new EditorPreview();
+    await preview.compile(input);
+    expect(preview.showAngabe).toBe(true);
+    preview.showAngabe = false;
+    await preview.compile(input);
+    expect(preview.showAngabe).toBe(false);
+    await preview.compile(input, true);
+    expect(preview.showAngabe).toBe(true);
+    preview.restore(undefined);
+    await preview.compile(input);
+    expect(preview.showAngabe).toBe(true);
+    compileExercisePreview.mockReset();
+  });
+
+  // Regression (issue #358): a failed Preview compile left its reveal behind, and the next live recompile reopened the closed pane.
+  it('drops the reveal of a failed compile', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    compileExercisePreview.mockResolvedValueOnce({ angabe: pdf, loesung: pdf, missingGraphics: [] });
+    const preview = new EditorPreview();
+    await preview.compile(input);
+    preview.showAngabe = false;
+    compileExercisePreview.mockRejectedValueOnce(new Error('Undefined control sequence'));
+    await preview.compile(input, true);
+    compileExercisePreview.mockResolvedValueOnce({ angabe: pdf, loesung: pdf, missingGraphics: [] });
+    await preview.compile(input);
+    expect(preview.showAngabe).toBe(false);
+  });
+
   it('resolves the failure message and keeps it for a layout report', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     compileExercisePreview.mockRejectedValueOnce(new Error('Undefined control sequence'));

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { faArrowRight, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowRight, faCircleInfo, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { openHelp } from "#lib/stores/helpStore";
   import type { HelpTopicId } from "#lib/help/topics";
@@ -11,9 +11,16 @@
     /** When set, the popover offers a link into the full help topic. */
     topic?: HelpTopicId | undefined;
     class?: string;
+    /** Another icon in place of the (i), e.g. a save status (`ui/SaveStatus`); the tip behaves the same. */
+    icon?: IconDefinition;
+    /** Colour classes for that icon. */
+    iconClass?: string;
+    spin?: boolean;
+    /** Accessible name of the trigger; defaults to "show tip". */
+    label?: string;
   }
 
-  let { text, topic = undefined, class: className = "" }: Props = $props();
+  let { text, topic = undefined, class: className = "", icon = faCircleInfo, iconClass = "", spin = false, label = undefined }: Props = $props();
 
   let open = $state(false);
   let wrapper: HTMLElement | undefined = $state();
@@ -43,9 +50,10 @@
           severity="secondary"
           size="sm"
           iconOnly
-          icon={faCircleInfo}
-          ariaLabel={$t("help.ui.showTip")}
-          class="size-6! text-sm pointer-coarse:size-11!"
+          {icon}
+          {spin}
+          ariaLabel={label ?? $t("help.ui.showTip")}
+          class="size-6! text-sm pointer-coarse:size-11! {iconClass}"
           aria-expanded={open}
           aria-describedby={open ? id : undefined}
           onClick={(event) => {

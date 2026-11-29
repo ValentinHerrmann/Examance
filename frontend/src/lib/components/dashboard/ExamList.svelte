@@ -78,7 +78,7 @@
     return section.kind === "archive" ? $t("common.listSections.archive") : $t("common.listSections.all");
   }
 
-  const previewPill = "rounded-xl border border-line bg-surface-sunken px-2.5 py-1 text-xs text-muted";
+  const previewPill = "rounded-xl border border-line bg-surface-sunken px-2 py-0.5 text-xs text-muted";
   let editEx = $state.raw<ExerciseRecord | null>(null);
 
   // The same cheap statuses as the exam sidebar (issue #212); exercises are known once the card was expanded.
@@ -102,7 +102,7 @@
     <EmptyState title={$t("dashboard.examList.noResults")} />
   </Card>
 {:else}
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-4 xl:gap-6">
     {#each sections as section (section.key)}
       <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
         {#each section.items as exam (exam.id)}

@@ -38,6 +38,8 @@ export class EditorPreview {
   /** The solution compiled for an older source: opening its pane compiles it again. */
   private solutionStale = false;
   private lastInput: PreviewInput | null = null;
+  /** The task-sheet pane opens by itself only on the session's first result; after that a closed pane stays closed while the live preview recompiles (issue #358). */
+  private autoOpened = false;
 
   /** Whether the solution pane is open. While it is closed the live preview compiles only the task sheet (issue #347); opening it compiles the solution if it is behind. */
   get showLoesung(): boolean {
@@ -69,7 +71,7 @@ export class EditorPreview {
     return this.drawnMode && (pane === 'angabe' || pane === 'loesung') ? this.drawn[pane] : undefined;
   }
   /** The newest source asked for while a compile ran; only it compiles next, so a stale result never shows last. */
-  private queued: { input: PreviewInput; done: ((message: string) => void)[] } | null = null;
+  private queued: { input: PreviewInput; reveal: boolean; done: ((message: string) => void)[] } | null = null;
   private running = false;
   /** Bumped by `cleanup()` (close, a new editor session): a compile still running for the old one then shows nothing. */
   private generation = 0;
@@ -103,6 +105,7 @@ export class EditorPreview {
     this.lastMessage = '';
     this.showAngabe = false;
     this.showLoesung = false;
+    this.autoOpened = false;
     if (!exerciseId) return;
     const angabe = getLatestForSlot({ kind: 'exercise', id: exerciseId, variant: 'angabe' });
     if (angabe) this.pdfUrl = pdfBytesToUrl(angabe.pdfBytes);
@@ -192,11 +195,12 @@ export class EditorPreview {
     this.sync.setResult('angabe', result, { url: this.pdfUrl, compiled: () => body });
   }
 
-  /** Compiles task sheet and solution, or, while one runs, after it with the newest input only; resolves to the message for the editor's error line ("" when all went well). */
-  compile(input: PreviewInput): Promise<string> {
+  /** Compiles task sheet and solution, or, while one runs, after it with the newest input only; resolves to the message for the editor's error line ("" when all went well). `reveal` opens the task-sheet pane even if the user closed it. */
+  compile(input: PreviewInput, reveal = false): Promise<string> {
     return new Promise((resolve) => {
-      if (this.queued) this.queued = { input, done: [...this.queued.done, resolve] };
-      else this.queued = { input, done: [resolve] };
+      // A reveal travels with its queue entry, so a failed or superseded compile leaves nothing behind.
+      if (this.queued) this.queued = { input, reveal: this.queued.reveal || reveal, done: [...this.queued.done, resolve] };
+      else this.queued = { input, reveal, done: [resolve] };
       if (!this.running) void this.drain();
     });
   }
@@ -205,9 +209,9 @@ export class EditorPreview {
     this.running = true;
     try {
       while (this.queued) {
-        const { input, done } = this.queued;
+        const { input, reveal, done } = this.queued;
         this.queued = null;
-        const message = await this.compileNow(input); // NOSONAR: one compile at a time, then only the newest input
+        const message = await this.compileNow(input, reveal); // NOSONAR: one compile at a time, then only the newest input
         for (const d of done) d(message);
       }
     } finally {
@@ -229,7 +233,29 @@ export class EditorPreview {
     };
   }
 
-  private async compileNow(input: PreviewInput): Promise<string> {
+  private setSolution(loesung: NonNullable<Awaited<ReturnType<typeof compileExercisePreview>>['loesung']>, body: string, compile: number): void {
+    if (this.solutionUrl) URL.revokeObjectURL(this.solutionUrl);
+    this.solutionUrl = pdfBytesToUrl(loesung.pdfBytes);
+    this.drawn.loesung.setPdfGeneration(this.solutionUrl, compile);
+    this.sync.setResult('loesung', loesung, { url: this.solutionUrl, compiled: () => body });
+  }
+
+  /** Keeps a failed compile's message and log on screen; resolves to the message. */
+  private fail(err: unknown): string {
+    console.error('Exercise preview failed:', err);
+    const message = err instanceof Error && err.message ? err.message : translate('exercises.editor.previewFailedUnknown');
+    this.error = translate('exercises.editor.previewFailed', { message });
+    this.log = compileFailure(err);
+    return this.error;
+  }
+
+  private revealPane(reveal: boolean): void {
+    if (this.autoOpened && !reveal) return;
+    this.showAngabe = true;
+    this.autoOpened = true;
+  }
+
+  private async compileNow(input: PreviewInput, reveal = false): Promise<string> {
     this.compiled = true;
     this.loading = true;
     let angabeShown = false;
@@ -246,7 +272,7 @@ export class EditorPreview {
           if (stale()) return;
           this.setPdf(angabe, input.latexBody, compile);
           angabeShown = true;
-          this.showAngabe = true;
+          this.revealPane(reveal);
         },
       });
       if (stale()) return '';
@@ -255,23 +281,14 @@ export class EditorPreview {
       this.log = null;
       if (!angabeShown) this.setPdf(res.angabe, input.latexBody, compile);
       this.solutionStale = !res.loesung;
-      if (res.loesung) {
-        if (this.solutionUrl) URL.revokeObjectURL(this.solutionUrl);
-        this.solutionUrl = pdfBytesToUrl(res.loesung.pdfBytes);
-        this.drawn.loesung.setPdfGeneration(this.solutionUrl, compile);
-        this.sync.setResult('loesung', res.loesung, { url: this.solutionUrl, compiled: () => input.latexBody });
-      }
-      // Now that a PDF exists, open the task-sheet pane so the result is actually visible.
-      this.showAngabe = true;
+      if (res.loesung) this.setSolution(res.loesung, input.latexBody, compile);
+      // Now that a PDF exists, show it, unless the user closed the pane after an earlier result.
+      this.revealPane(reveal);
       // A missing figure does not fail the engine: say so instead of handing back a PDF with a silent hole in it.
       return res.missingGraphics.length > 0 ? translate('common.previewMissingGraphic', { name: res.missingGraphics[0] }) : '';
     } catch (err) {
       if (stale()) return '';
-      console.error('Exercise preview failed:', err);
-      const message = err instanceof Error && err.message ? err.message : translate('exercises.editor.previewFailedUnknown');
-      this.error = translate('exercises.editor.previewFailed', { message });
-      this.log = compileFailure(err);
-      return this.error;
+      return this.fail(err);
     } finally {
       this.loading = false;
     }

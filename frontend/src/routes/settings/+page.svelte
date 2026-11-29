@@ -192,7 +192,7 @@
   <PageShell width="wide">
     <PageHeader title={$t("settings.pageTitle")} helpTopic="settings" />
 
-    <div class="lg:flex lg:items-start lg:gap-8">
+    <div class="lg:flex lg:items-start lg:gap-4 xl:gap-8">
       <SectionNav items={navItems} ariaLabel={$t("settings.pageTitle")} />
 
       <div class="flex min-w-0 flex-1 flex-col gap-4">

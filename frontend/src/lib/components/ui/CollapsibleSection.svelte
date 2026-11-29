@@ -39,7 +39,7 @@
     </button>
   </h2>
   {#if open}
-    <div id={bodyId} class="flex flex-col gap-4">
+    <div id={bodyId} class="flex flex-col gap-2 xl:gap-3">
       {@render children()}
     </div>
   {/if}

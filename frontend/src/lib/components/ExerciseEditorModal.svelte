@@ -208,7 +208,7 @@
       staged: true,
       useLocal: $effectiveLatexStore === "local",
       key: get(sessionStore).sessionKey,
-    });
+    }, !live);
     errorMsg = preview.errorLine(errorMsg, message);
   }
 
@@ -381,12 +381,12 @@
 {/snippet}
 
 {#if isOpen}
-  <Modal open={isOpen} size="full" tall bare onClose={requestClose} labelledBy="exercise-editor-title">
+  <Modal open={isOpen} size="full" tall bare onClose={requestClose} closing={closing} status={autosaving ? saveStatus : undefined} footer={autosaving ? undefined : saveFooter} labelledBy="exercise-editor-title">
     {#snippet header()}
-      <!-- Metadata sits in the header: beside the title from @6xl, below it down to @3xl, folded on phones. -->
-      <div class="flex min-w-0 flex-col gap-2 @6xl:flex-row @6xl:items-center @6xl:gap-4">
-        <div class="flex min-w-0 items-center gap-2 @6xl:max-w-sm @6xl:shrink-0">
-          <h2 id="exercise-editor-title" class="m-0 truncate text-xl font-semibold text-content">{title}</h2>
+      <!-- Metadata sits in the header: beside the title from @4xl (one row on a landscape iPad, issue #358), below it down to @3xl, folded on phones. -->
+      <div class="flex min-w-0 flex-col gap-2 @4xl:flex-row @4xl:items-center @4xl:gap-3 @6xl:gap-4">
+        <div class="flex min-w-0 items-center gap-2 @4xl:max-w-xs @4xl:shrink-0 @6xl:max-w-sm">
+          <h2 id="exercise-editor-title" class="m-0 truncate text-lg font-semibold text-content xl:text-xl">{title}</h2>
           {#if isCreatingVersion}
             <Badge severity="primary">v{(versionBaseEx?.version || 1) + 1}</Badge>
           {/if}
@@ -404,7 +404,7 @@
           </span>
           <span class="shrink-0 text-xs text-accent">{$t("exercises.editor.metaToggle")}</span>
         </button>
-        <div class="{showMetaFields ? 'block' : 'hidden'} min-w-0 @3xl:block @6xl:flex-1">
+        <div class="{showMetaFields ? 'block' : 'hidden'} min-w-0 @3xl:block @4xl:flex-1">
           <ExerciseMetaFields
             bind:name={editorName}
             bind:topicTag={editorTopicTag}
@@ -421,20 +421,20 @@
 
     <div class="flex w-full flex-col border-t border-line @3xl:h-full @3xl:max-h-full @3xl:overflow-hidden">
       {#if errorMsg}
-        <Alert severity="danger" class="mx-4 mt-3 shrink-0">
+        <Alert severity="danger" class="mx-1 mt-1 shrink-0 @7xl:mx-3 @7xl:mt-3">
           <div class="max-h-52 overflow-y-auto whitespace-pre-wrap break-all font-mono">{errorMsg}</div>
           {#if preview.log && errorMsg === preview.error}<CompileErrorHelp failure={preview.log} class="mt-2" />{/if}
         </Alert>
       {/if}
 
-      <!-- Below @3xl the modal body is the one scroller (natural height, no nested pane); from @3xl two fixed columns. -->
-      <div class="flex min-h-0 flex-1 flex-col gap-4 p-4 @3xl:flex-row @3xl:gap-3 @3xl:overflow-hidden @3xl:p-3">
+      <!-- Below @3xl the modal body is the one scroller (natural height, no nested pane); from @3xl two fixed columns. 4px frame below @7xl (issue #358). -->
+      <div class="flex min-h-0 flex-1 flex-col gap-1 p-1 @3xl:flex-row @3xl:overflow-hidden @7xl:gap-3 @7xl:p-3">
         <div class={editorColumnClass}>
           {#if showLatexPanel}
             <div class="flex w-full shrink-0 items-center justify-between gap-2 border-b border-line bg-surface-raised px-3 py-2">
               <button
                 type="button"
-                class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left"
+                class="group flex min-w-20 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left"
                 onclick={() => (showLatexPanel = !showLatexPanel)}
                 title={$t("exercises.editor.collapseLatexTitle")}
               >
@@ -445,7 +445,7 @@
               </button>
               {#if isMc}
                 <Button size="sm" variant="outlined" severity="secondary" icon={faCode} onClick={() => (latexSourceOpen = true)} title={$t("exercises.editor.showLatexButton")}>
-                  <span class="hidden @3xl:inline">{$t("exercises.editor.showLatexButton")}</span>
+                  <span class="hidden @7xl:inline">{$t("exercises.editor.showLatexButton")}</span>
                 </Button>
               {/if}
               <Button
@@ -455,7 +455,7 @@
                 onClick={() => (structureOpen = true)}
                 title={$t("exercises.structure.openTitle")}
               >
-                <span class="hidden @3xl:inline">{$t("exercises.structure.title")}</span>
+                <span class="hidden @7xl:inline">{$t("exercises.structure.title")}</span>
                 <Badge severity="primary" size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(parseExerciseScore(editorLatexBody)) })}</Badge>
               </Button>
               <Button
@@ -466,7 +466,7 @@
                 onClick={() => (aiPromptOpen = true)}
                 title={$t("exercises.aiPrompt.buttonTitle")}
               >
-                <span class="hidden @3xl:inline">{$t("exercises.aiPrompt.button")}</span>
+                <span class="hidden @7xl:inline">{$t("exercises.aiPrompt.button")}</span>
               </Button>
               <Button
                 size="sm"
@@ -543,28 +543,26 @@
       </div>
     </div>
 
-    {#snippet footer()}
-      {#if autosaving}
-        <SaveStatus status={$autosave} class="mr-auto" />
-        <Button onClick={requestClose} loading={closing}>{$t("common.close")}</Button>
-      {:else}
-        <Button variant="outlined" severity="secondary" onClick={dirtyClose.request}>{$t("common.cancel")}</Button>
-        <Button onClick={handleSaveExercise} disabled={isSaving || !!editingExercise?.codeWithheld}>
-          {saveLabel}
-        </Button>
-      {/if}
-    {/snippet}
   </Modal>
 {/if}
+
+<!-- An autosaving editor has no footer: its status sits beside the X, which flushes the save (issue #358). -->
+{#snippet saveStatus()}
+  <SaveStatus status={$autosave} />
+{/snippet}
+
+{#snippet saveFooter()}
+  <Button variant="outlined" severity="secondary" onClick={dirtyClose.request}>{$t("common.cancel")}</Button>
+  <Button onClick={handleSaveExercise} disabled={isSaving || !!editingExercise?.codeWithheld}>
+    {saveLabel}
+  </Button>
+{/snippet}
 
 {#if latexSourceOpen}
   <Modal open size="large" tall title={$t("exercises.editor.latexSourceCodeLabel")} onClose={() => (latexSourceOpen = false)}>
     <div class="flex h-full flex-col">
       <LatexEditor bind:value={editorLatexBody} rows={16} showQuickInsert onChange={handleLatexBodyEdit} />
     </div>
-    {#snippet footer()}
-      <Button variant="text" severity="secondary" onClick={() => (latexSourceOpen = false)}>{$t("common.close")}</Button>
-    {/snippet}
   </Modal>
 {/if}
 

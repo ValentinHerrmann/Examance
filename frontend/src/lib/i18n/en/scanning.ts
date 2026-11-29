@@ -14,6 +14,8 @@ export const scanning: Translations['scanning'] = {
     },
     uploadPanel: {
         selectFiles: 'Select Scan Files (PDF only)',
+        dropHint: 'Drop PDF scans here to import them',
+        pdfOnly: 'Only PDF files can be imported.',
     },
     unmatchedResolver: {
         title: 'Unmatched Submissions (Fallback Code Entry Needed)',

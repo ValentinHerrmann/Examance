@@ -205,10 +205,6 @@
       </div>
     </div>
   </div>
-
-  {#snippet footer()}
-    <Button variant="outlined" severity="secondary" onClick={onRequestClose}>{$t("common.close")}</Button>
-  {/snippet}
 </Modal>
 
 <ConfirmDialog

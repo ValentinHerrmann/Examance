@@ -7,8 +7,10 @@
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
   import Checkbox from "./Checkbox.svelte";
+  import BadgeScope from "./BadgeScope.svelte";
+  import { planTitleRow, textLines, textWidth } from "#lib/utils/titleRowLayout";
 
-  /** Collapsible list card (Artemis group card). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `preview` shows only while collapsed; `footer` is the dashed action row under `body`. */
+  /** Collapsible list card (Artemis group card): row 1 holds the title, `preview` (only while collapsed) and `actions`, row 2 the `badges` (sized `auto` through `BadgeScope`). The title is the real toggle button; a click elsewhere on the header toggles too. Clicks/keys inside `actions` never toggle the card. `footer` is the dashed action row under `body`. */
   interface Props {
     expanded?: boolean;
     title: string;
@@ -38,11 +40,65 @@
 
   const bodyId = `expandable-card-${nextId++}`;
   let showPreview = $derived(!expanded && !!preview);
+
+  let rowEl = $state<HTMLElement>();
+  let titleEl = $state<HTMLElement>();
+  let pillsEl = $state<HTMLElement>();
+  let actionsEl = $state<HTMLElement>();
+  // Stacked until measured, so a title is never squeezed on first paint.
+  let stacked = $state(true);
+  let pillWidth = $state(0);
+
+  function measure(text: string) {
+    if (!rowEl || !titleEl || !pillsEl) return;
+    const gap = Number.parseFloat(getComputedStyle(rowEl).columnGap) || 0;
+    const pillGap = Number.parseFloat(getComputedStyle(pillsEl).columnGap) || 0;
+    const style = getComputedStyle(titleEl);
+    // Built from the longhands: some engines serialise the computed `font` shorthand as "".
+    const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const sideGap = Number.parseFloat(getComputedStyle(pillsEl.parentElement ?? pillsEl).columnGap) || 0;
+    const plan = planTitleRow({
+      rowWidth: rowEl.clientWidth,
+      sideWidth: actionsEl ? actionsEl.offsetWidth + sideGap : 0,
+      gap,
+      pillGap,
+      pillWidths: [...pillsEl.children].map((el) => (el as HTMLElement).offsetWidth),
+      titleWidth: textWidth(text, font),
+      titleLines: (width) => textLines(text, font, width),
+    });
+    stacked = plan.stacked;
+    pillWidth = plan.stacked ? 0 : plan.pillWidth;
+  }
+
+  $effect(() => {
+    const text = title;
+    if (!showPreview || !rowEl || !pillsEl) return;
+    let frame = 0;
+    const schedule = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        measure(text);
+      });
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(rowEl);
+    observer.observe(pillsEl);
+    if (actionsEl) observer.observe(actionsEl);
+    // The pill box has a fixed width side by side, so a changed pill of the same height resizes nothing.
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(pillsEl, { childList: true, subtree: true, characterData: true });
+    measure(text);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  });
 </script>
 
 <div class="rounded-xl border border-line bg-surface-raised">
   <div
-    class="flex cursor-pointer items-start gap-4 rounded-t-xl p-5 transition-colors hover:bg-highlight {expanded ? '' : 'rounded-b-xl'}"
+    class="flex cursor-pointer items-start gap-2 rounded-t-xl px-3 py-3 transition-colors hover:bg-highlight xl:gap-3 xl:px-4 xl:py-4 {expanded ? '' : 'rounded-b-xl'}"
     role="presentation"
     onclick={onToggle}
   >
@@ -51,11 +107,12 @@
         <Checkbox checked={selected} onChange={onSelect} aria-label={title} />
       </span>
     {/if}
-    <!-- Preview stacks below the title on narrow screens (issue #165). Beside it, the title column keeps its natural width (at most half) and the pills take the rest, else they squeeze the title to one letter. -->
-    <div class="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-start md:gap-4">
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-3 {showPreview ? 'md:max-w-1/2 md:flex-none' : ''}">
-        <h3 class="m-0 min-w-0 max-w-full text-lg font-semibold wrap-anywhere text-content">
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <!-- Row 1: the title, then the preview pills and actions; both get their own rows when sharing one would squeeze the title (utils/titleRowLayout). -->
+      <div bind:this={rowEl} class="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1">
+        <h3 class="m-0 min-w-0 text-base font-semibold wrap-anywhere text-content xl:text-lg {showPreview && stacked ? 'basis-full' : 'flex-1'}">
           <button
+            bind:this={titleEl}
             type="button"
             class="cursor-pointer rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             aria-expanded={expanded}
@@ -66,28 +123,37 @@
             }}
           >{title}</button>
         </h3>
-        <div class="flex flex-wrap items-center gap-2">
-          {@render badges?.()}
-          {#if actions}
-            <span onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="presentation">
-              {@render actions?.()}
-            </span>
-          {/if}
-        </div>
+        {#if showPreview || actions}
+          <!-- The offset centres a 22px pill on the title's first line (24px, 28px from xl); baseline alignment would pick its last line. -->
+          <div class="mt-px flex min-w-0 items-start gap-x-2 xl:mt-[3px] {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
+            {#if showPreview}
+              <div
+                bind:this={pillsEl}
+                class="flex min-w-0 flex-wrap justify-end gap-1.5 *:max-w-full *:truncate *:whitespace-nowrap {stacked ? 'flex-1' : ''}"
+                style:width={stacked ? undefined : `${pillWidth}px`}
+              >
+                {@render preview?.()}
+              </div>
+            {/if}
+            {#if actions}
+              <span bind:this={actionsEl} class="flex shrink-0 items-center gap-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="presentation">
+                {@render actions?.()}
+              </span>
+            {/if}
+          </div>
+        {/if}
       </div>
-      {#if showPreview}
-        <div class="flex min-w-0 flex-wrap gap-2 md:mt-2 md:flex-1">
-          {@render preview?.()}
-        </div>
+      {#if badges}
+        <div class="flex flex-wrap items-center gap-1.5 empty:hidden"><BadgeScope size="auto">{@render badges()}</BadgeScope></div>
       {/if}
     </div>
-    <span class="mt-1 shrink-0 px-2 py-1 {expanded ? 'text-accent' : 'text-muted'}" aria-hidden="true">
+    <span class="shrink-0 px-1 py-0.5 {expanded ? 'text-accent' : 'text-muted'}" aria-hidden="true">
       <Icon icon={expanded ? faChevronUp : faChevronDown} />
     </span>
   </div>
 
   {#if expanded}
-    <div id={bodyId} class="rounded-b-xl border-t border-line bg-surface-sunken/30 px-5 pb-5 pt-4">
+    <div id={bodyId} class="rounded-b-xl border-t border-line bg-surface-sunken/30 px-3 pb-3 pt-2 xl:px-5 xl:pb-5 xl:pt-4">
       {@render body?.()}
       {#if footer}
         <div class="mt-3 flex flex-wrap justify-end gap-2 border-t border-dashed border-line pt-3">

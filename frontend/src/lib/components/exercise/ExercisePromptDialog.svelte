@@ -93,6 +93,5 @@
   </div>
   {#snippet footer()}
     <Button onClick={() => clipboard.copy(prompt)} disabled={!task.trim()}>{clipboard.copied ? $t("exercises.aiPrompt.copied") : $t("exercises.aiPrompt.copy")}</Button>
-    <Button severity="secondary" onClick={onClose}>{$t("misc.compiler.logClose")}</Button>
   {/snippet}
 </Modal>

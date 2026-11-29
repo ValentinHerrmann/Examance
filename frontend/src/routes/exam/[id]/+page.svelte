@@ -197,19 +197,19 @@
     {/snippet}
   </ExamPageHeader>
 
-  {#if loadError}<Alert severity="danger" class="mb-6">{loadError}</Alert>{/if}
-  {#if submissionsLoadError}<Alert severity="danger" class="mb-6">{submissionsLoadError}</Alert>{/if}
-  {#if notice}<Alert severity="success" class="mb-6">{notice}</Alert>{/if}
+  {#if loadError}<Alert severity="danger" class="mb-3 xl:mb-6">{loadError}</Alert>{/if}
+  {#if submissionsLoadError}<Alert severity="danger" class="mb-3 xl:mb-6">{submissionsLoadError}</Alert>{/if}
+  {#if notice}<Alert severity="success" class="mb-3 xl:mb-6">{notice}</Alert>{/if}
   {#if exercises.some((ex) => ex.codeWithheld)}
     <!-- Imported from another teacher's results-only archive: grading and statistics work, compiling doesn't. -->
-    <Alert severity="info" title={$t("exam.resultsOnly.badge")} class="mb-6">{$t("exam.resultsOnly.noCompile")}</Alert>
+    <Alert severity="info" title={$t("exam.resultsOnly.badge")} class="mb-3 xl:mb-6">{$t("exam.resultsOnly.noCompile")}</Alert>
   {/if}
 
   {#if !exam && !loadError}
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else if exam}
     <!-- The details are edited in place: the page has the room, a dialog would only hide them (issue #212). -->
-    <div class="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card title={$t("exam.overview.details")}>
         {#snippet actions()}<SaveStatus status={detailsStatus} />{/snippet}
         <ExamDetailsForm
@@ -222,7 +222,7 @@
 
       <Card title={$t("exam.overview.keyFigures")}>
         <!-- Only what the workflow badges below don't already show. -->
-        <dl class="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1">
+        <dl class="m-0 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
           {#each figures as [labelKey, value] (labelKey)}
             <div class="min-w-0 rounded-md bg-surface-inset px-3 py-2">
               <dt class="truncate text-xs text-muted">{$t(labelKey)}</dt>
@@ -232,7 +232,7 @@
         </dl>
       </Card>
 
-      <Card class="xl:col-span-2" title={$t("exam.overview.workflow")}>
+      <Card class="lg:col-span-2" title={$t("exam.overview.workflow")}>
         <ExamStepLinks {examId} {progress} layout="stepper" digitalGrading={exam?.digitalGrading} />
       </Card>
     </div>

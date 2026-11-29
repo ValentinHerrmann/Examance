@@ -17,7 +17,7 @@
 </script>
 
 {#if unmatchedList.length > 0}
-  <div class="mt-10 min-w-0 rounded-xl border border-warning bg-surface-raised p-4 sm:p-6">
+  <div class="mt-4 xl:mt-10 min-w-0 rounded-xl border border-warning bg-surface-raised p-3 xl:p-6">
     <h3 class="m-0 mb-1 text-lg font-semibold text-content">{$t("scanning.unmatchedResolver.title")}</h3>
     <p class="mb-4 text-sm text-muted">
       {$t("scanning.unmatchedResolver.description")}

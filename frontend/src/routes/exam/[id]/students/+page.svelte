@@ -61,7 +61,7 @@
 </script>
 
 <PageShell width="fluid">
-  <div class="flex min-w-0 flex-col gap-6">
+  <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
     <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")}>
       {#snippet actions()}
         <Button variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
@@ -76,9 +76,9 @@
     {:else}
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
       <!-- From xl the import sits beside the list instead of pushing it down. -->
-      <div class="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
-        <div class="min-w-0 xl:order-2"><StudentImport {examId} {students} onImported={load} /></div>
-        <div class="min-w-0 xl:order-1"><RosterManager {examId} {students} {submissions} listMode onRosterChanged={load} /></div>
+      <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
+        <div class="min-w-0 lg:order-2"><StudentImport {examId} {students} onImported={load} /></div>
+        <div class="min-w-0 lg:order-1"><RosterManager {examId} {students} {submissions} listMode onRosterChanged={load} /></div>
       </div>
     {/if}
   </div>

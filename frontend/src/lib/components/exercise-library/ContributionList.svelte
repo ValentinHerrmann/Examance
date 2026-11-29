@@ -100,7 +100,7 @@
 {/snippet}
 
 {#if isLoading}
-  <div class="p-12 text-center text-muted">{$t("exercises.contributions.loading")}</div>
+  <div class="py-4 xl:p-12 text-center text-muted">{$t("exercises.contributions.loading")}</div>
 {:else if !error}
   <div class="flex flex-col gap-6">
     {#if focusGroupId}

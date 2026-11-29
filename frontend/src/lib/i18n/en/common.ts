@@ -41,6 +41,11 @@ export const common: Translations['common'] = {
         deleteAnyway: 'Delete anyway',
     },
     filters: {
+        expand: 'Show filters',
+        collapse: 'Hide filters',
+        search: 'Search',
+        testart: 'Exam type',
+        active: 'active',
         grade: 'Grade',
         allGrades: 'All grades',
         gradeOption: 'Grade {grade}',

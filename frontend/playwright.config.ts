@@ -14,6 +14,9 @@ const wantsScreens = process.argv.some((arg) => arg.includes('@screens'));
 /** Specs that run on every device project (the functional suite stays on the first three). */
 const DEVICE_SPECS = /(layout|a11y|screens)\.spec\.ts$/;
 
+/** Runs only on the iPad 10th gen projects; the main projects ignore it. */
+const DENSITY_SPEC = /layout-density\.spec\.ts$/;
+
 const touch = (width: number, height: number, mobile: boolean, dsf: number) => ({
   ...devices['Desktop Chrome'],
   viewport: { width, height },
@@ -66,6 +69,7 @@ export default defineConfig({
       // Primary target: a 1920x1080 display with browser chrome (about 950px
       // of viewport height), unscaled.
       name: 'desktop',
+      testIgnore: DENSITY_SPEC,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1920, height: 950 },
@@ -73,6 +77,7 @@ export default defineConfig({
     },
     {
       name: 'ipad-portrait',
+      testIgnore: DENSITY_SPEC,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1024, height: 1366 },
@@ -82,6 +87,7 @@ export default defineConfig({
     },
     {
       name: 'phone',
+      testIgnore: DENSITY_SPEC,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
@@ -94,6 +100,9 @@ export default defineConfig({
     { name: 'phone-small', testMatch: DEVICE_SPECS, use: touch(360, 780, true, 3) },
     { name: 'phone-large', testMatch: DEVICE_SPECS, use: touch(430, 932, true, 3) },
     { name: 'ipad-landscape', testMatch: DEVICE_SPECS, use: touch(1366, 1024, false, 2) },
+    // iPad 10th gen (issue #358): layout-density.spec (only) checks that chrome stays within 20% of the viewport.
+    { name: 'ipad-10-portrait', testMatch: DENSITY_SPEC, use: touch(820, 1180, false, 2) },
+    { name: 'ipad-10-landscape', testMatch: DENSITY_SPEC, use: touch(1180, 820, false, 2) },
     // Laptops with OS scaling: 1920x1080 at 150% / 125% minus browser chrome.
     { name: 'laptop-150', testMatch: DEVICE_SPECS, use: pointer(1280, 600) },
     // 2560×1600 at 200% Windows scaling (issue #188).

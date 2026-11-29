@@ -48,7 +48,9 @@
   import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
-  import UploadPanel from "#lib/components/scanning/UploadPanel.svelte";
+  import UploadButton from "#lib/components/scanning/UploadButton.svelte";
+  import UploadStatus from "#lib/components/scanning/UploadStatus.svelte";
+  import ScanDropZone from "#lib/components/scanning/ScanDropZone.svelte";
   import { Alert, Button, PageShell } from "#lib/components/ui";
   import UnmatchedResolver from "#lib/components/scanning/UnmatchedResolver.svelte";
   import ScannedSubmissionsTable from "#lib/components/scanning/ScannedSubmissionsTable.svelte";
@@ -519,14 +521,16 @@
     return translate("scanning.omrBanner.alignmentFailed", { count: omr.alignmentFailures, fiducialDetail });
   }
 
-  async function handleFileUpload(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (!input.files || input.files.length === 0) return;
+  let uploadDisabledReason = $derived($examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : "");
+  let uploadDisabled = $derived(isProcessing || !!uploadDisabledReason);
+
+  async function handleFiles(files: File[]) {
+    if (files.length === 0) return;
     isProcessing = true;
     pageNotes = [];
     paperNotes = [];
     try {
-      const result = await ingestScans(Array.from(input.files), {
+      const result = await ingestScans(files, {
         examId,
         getSessionKey: () => get(sessionStore).sessionKey,
         qrPool,
@@ -610,34 +614,39 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} helpTopic="scanning" />
+  <ScanDropZone disabled={uploadDisabled} onFiles={handleFiles} onRejected={() => (readError = $t("scanning.uploadPanel.pdfOnly"))} />
+  <ExamPageHeader {examId} step="scan" title={$t("scanning.pageTitle")} helpTopic="scanning">
+    {#snippet actions()}
+      <UploadButton {isProcessing} disabledReason={uploadDisabledReason} onFiles={handleFiles} />
+    {/snippet}
+  </ExamPageHeader>
 
   {#if omrBanner}
-    <Alert severity="warning" class="my-4">{omrBanner}</Alert>
+    <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
   {#if pageNotes.length}
-    <Alert severity="warning" class="my-4" title={$t("scanning.pageNotes.title")}>
+    <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
       <ul class="m-0 ps-5">{#each pageNotes as note (note)}<li>{note}</li>{/each}</ul>
     </Alert>
   {/if}
   {#if paperNotes.length}
-    <Alert severity="info" class="my-4" title={$t("scanning.pageNotes.paperTitle")}>
+    <Alert severity="info" class="my-2 xl:my-4" title={$t("scanning.pageNotes.paperTitle")}>
       <ul class="m-0 ps-5">{#each paperNotes as note (note)}<li>{note}</li>{/each}</ul>
     </Alert>
   {/if}
 
-  <UploadPanel {isProcessing} {progress} {statusText} disabledReason={$examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : ""} onFileUpload={handleFileUpload}>
+  <UploadStatus {isProcessing} {progress} {statusText}>
     <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />
-  </UploadPanel>
+  </UploadStatus>
 
   {#if readError}
-    <Alert severity="danger" class="my-4" onDismiss={() => (readError = "")}>{readError}</Alert>
+    <Alert severity="danger" class="my-2 xl:my-4" onDismiss={() => (readError = "")}>{readError}</Alert>
   {/if}
 
   <UnmatchedResolver {unmatchedList} onUpdateFallbackCode={updateFallbackCode} />
 
   {#if submissionsLoadError}
-    <Alert severity="danger" class="my-4">
+    <Alert severity="danger" class="my-2 xl:my-4">
       {submissionsLoadError}
       {#snippet actions()}
         <Button variant="outlined" severity="danger" size="sm" onClick={loadScannedSubmissions}>{$t("common.retry")}</Button>

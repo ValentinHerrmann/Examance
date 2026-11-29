@@ -16,7 +16,6 @@ export const misc: Translations['misc'] = {
         logCopy: 'Copy',
         logCopied: 'Copied',
         logDownload: 'Download as .log',
-        logClose: 'Close',
         causesTitle: 'Likely cause',
         cause: {
             undefinedControl: String.raw`A command is unknown{detail}: a typo in the command name, or the package defining it is not loaded (a line of its own \usepackage{…} in the exercise, or the LaTeX package settings).`,

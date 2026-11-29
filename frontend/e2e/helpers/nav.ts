@@ -248,8 +248,7 @@ async function clickWorkspaceItem(page: Page, action: WorkspaceAction): Promise<
 /** Close the report the app shows after every archive export and import. */
 export async function closeArchiveReport(page: Page): Promise<void> {
   const locale = await currentLocale(page);
-  // The header's icon button shares the name; the footer button comes last.
-  await page.getByRole('button', { name: label('workspace.archiveReport.close', undefined, locale) }).last().click();
+  await page.getByRole('button', { name: label('common.close', undefined, locale) }).last().click();
 }
 
 /** Export the whole workspace as an `.examance` backup through the export dialog, then close its report. */

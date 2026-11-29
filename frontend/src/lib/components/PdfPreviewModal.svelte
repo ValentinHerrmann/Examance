@@ -4,7 +4,7 @@
   import DualPdfPreview from "#lib/components/DualPdfPreview.svelte";
   import CompileErrorHelp from "#lib/components/latex/CompileErrorHelp.svelte";
   import type { CompileFailure } from "#lib/latex/compileError";
-  import { Alert, Button, Modal, Spinner } from "#lib/components/ui";
+  import { Alert, Modal, Spinner } from "#lib/components/ui";
 
   interface Props {
     open?: boolean;
@@ -71,7 +71,4 @@
       {report}
     />
   {/if}
-  {#snippet footer()}
-    <Button variant="text" severity="secondary" onClick={onClose}>{$t("common.close")}</Button>
-  {/snippet}
 </Modal>

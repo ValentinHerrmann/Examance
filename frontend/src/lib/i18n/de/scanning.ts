@@ -12,6 +12,8 @@ export const scanning = {
     },
     uploadPanel: {
         selectFiles: 'Scan-Dateien auswählen (nur PDF)',
+        dropHint: 'PDF-Scans hier ablegen, um sie einzulesen',
+        pdfOnly: 'Nur PDF-Dateien können eingelesen werden.',
     },
     unmatchedResolver: {
         title: 'Nicht zugeordnete Abgaben (Fallback-Code erforderlich)',

@@ -53,10 +53,12 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-4">
-  <TextInput type="text" placeholder={searchPlaceholder} bind:value={searchQuery} />
+  <div data-filter-section="search">
+    <TextInput type="text" placeholder={searchPlaceholder} aria-label={$t("common.filters.search")} bind:value={searchQuery} />
+  </div>
 
   {#if sortOptions.length > 0}
-    <div class="flex min-w-0 flex-col gap-1 text-sm text-content">
+    <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="sort">
       <label class="text-muted" for="{id}-sort">{$t("common.sort.label")}</label>
       <Select id="{id}-sort" bind:value={sortKey}>
         {#each sortOptions as option (option.value)}
@@ -68,7 +70,7 @@
 
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
     {#if grades.length > 0}
-      <div class="flex min-w-0 flex-col gap-1 text-sm text-content">
+      <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="grade">
         <label class="text-muted" for="{id}-grade">{$t("common.filters.grade")}</label>
         <Select id="{id}-grade" bind:value={selectedGrade}>
           <option value="ALL">{$t("common.filters.allGrades")}</option>
@@ -80,7 +82,7 @@
     {/if}
 
     {#if subjects.length > 0}
-      <div class="flex min-w-0 flex-col gap-1 text-sm text-content">
+      <div class="flex min-w-0 flex-col gap-1 text-sm text-content" data-filter-section="subject">
         <label class="text-muted" for="{id}-subject">{$t("common.filters.subject")}</label>
         <Select id="{id}-subject" bind:value={selectedSubject}>
           <option value="ALL">{$t("common.filters.allSubjects")}</option>
@@ -92,7 +94,7 @@
     {/if}
 
     {#if topics.length > 0}
-      <div class="flex min-w-0 flex-col gap-1 text-sm text-content sm:col-span-2 lg:col-span-1 xl:col-span-2">
+      <div class="flex min-w-0 flex-col gap-1 text-sm text-content sm:col-span-2 lg:col-span-1 xl:col-span-2" data-filter-section="topic">
         <label class="text-muted" for="{id}-topic">{$t("common.filters.topic")}</label>
         <Select id="{id}-topic" bind:value={selectedTopic}>
           <option value="ALL">{$t("common.filters.allTopics")}</option>
@@ -105,6 +107,8 @@
   </div>
 
   {#if pillOptions.length > 0}
-    <FilterPills selected={pillSelected} allLabel={pillAllLabel} options={pillOptions} onSelect={onPillSelect} />
+    <div data-filter-section="pills" data-filter-commit>
+      <FilterPills selected={pillSelected} allLabel={pillAllLabel} options={pillOptions} onSelect={onPillSelect} />
+    </div>
   {/if}
 </div>

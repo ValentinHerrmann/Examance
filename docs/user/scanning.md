@@ -20,7 +20,7 @@ After the exam, the whole stack of written sheets becomes one PDF. Examance spli
 
 ## Import the scans {#import}
 
-On the exam's **Scans** step, **Select Scan Files (PDF only)** reads the files. Examance
+On the exam's **Scans** step, **Select Scan Files (PDF only)** in the page header reads the files; you can also drop PDFs anywhere on the page. Examance
 
 1. reads the QR code sticker on the cover page and assigns the pages to that student,
 2. groups the pages into one submission ("booklet") per student,

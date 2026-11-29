@@ -69,8 +69,5 @@
     <Button variant="outlined" severity="secondary" onClick={() => onQuickEdit(previewModalEx)}>
       {$t("exercises.previewDrawer.quickEditButton")}
     </Button>
-    <Button variant="text" severity="secondary" onClick={onClose}>
-      {$t("common.close")}
-    </Button>
   {/snippet}
 </Modal>

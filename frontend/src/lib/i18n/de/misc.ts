@@ -14,7 +14,6 @@ export const misc = {
         logCopy: 'Kopieren',
         logCopied: 'Kopiert',
         logDownload: 'Als .log herunterladen',
-        logClose: 'Schließen',
         causesTitle: 'Wahrscheinliche Ursache',
         cause: {
             undefinedControl: String.raw`Ein Befehl ist unbekannt{detail}: Tippfehler im Befehlsnamen, oder das Paket, das ihn definiert, ist nicht geladen (eine eigene Zeile \usepackage{…} in der Aufgabe oder die LaTeX-Paket-Einstellungen).`,

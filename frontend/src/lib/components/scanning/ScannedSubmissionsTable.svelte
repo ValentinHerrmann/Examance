@@ -73,7 +73,7 @@
   const directionOf = (column: SortColumn) => (sort?.column === column ? sort.dir : null);
 </script>
 
-<div class="mt-10 min-w-0 rounded-xl border border-line bg-surface-raised p-4 sm:p-6">
+<div class="mt-4 xl:mt-10 min-w-0 rounded-xl border border-line bg-surface-raised p-3 xl:p-6">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <h2 class="m-0 min-w-0 text-lg font-semibold text-content">{$t("scanning.submissionsTable.title", { count: scannedSubmissions.length })}</h2>
     {#if scannedSubmissions.length > 0}
@@ -83,7 +83,7 @@
     {/if}
   </div>
   {#if loading}
-    <div class="flex flex-col items-center gap-3 py-8 text-center" role="status">
+    <div class="flex flex-col items-center gap-3 py-4 xl:py-8 text-center" role="status">
       <Spinner class="text-2xl text-accent" />
       <p class="m-0 text-sm text-muted">{$t("scanning.submissionsTable.loading")}</p>
     </div>
