@@ -1,7 +1,10 @@
 ## What's Changed
-* Make the four layout templates your own: save your current layout (paper, extra pages, info text and more) into a template, rename or reset it, with new everyday defaults (Examance booklet, Examance anonymous, anonymous on paper, classic paper test) (#279) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/336
-* Downloaded files are named by exam date, subject, class, exam type and number (e.g. 2026-11-05_Informatik_10a_Kurzarbeit_1_Loesung.pdf), so they sort by date (#337) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/338
-* Objections stay open until you have answered every exercise the student objected to, shown as "Partly answered" until then (#280) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/342
+* Server LaTeX compiles exams in under 2 seconds and shows the compile time (#341) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/343
+* Faster browser preview, now the default: updates as you type, first download about 30 MB instead of 250 MB (#346) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/345
+* Edit exercises directly in the PDF preview: click any character and type (#347) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/351
+* Exercise preview updates in a fraction of a second while you type (#352) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/357
+* More room on iPads and small screens (#358) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/360
+* Groups A–D and retake versions inside one exam, with one scan upload and results per version (#339, #348) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/363
 
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.8.0...0.8.1
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.8.1...0.8.2
