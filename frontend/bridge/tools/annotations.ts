@@ -9,7 +9,7 @@ import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord 
 import { markLines, TEXT_MARK_LINES, TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
 import { findRemark, REMARK_MAX, remarkAnchor, setRemark } from '#lib/grading/closingRemark';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
-import { freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, type FracRect } from '../layout';
+import { MAX_ANSWER_GAP_MM, freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, placementWarnings, type FracRect } from '../layout';
 import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark, type PagePixels } from '../marks';
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
@@ -145,7 +145,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'annotations_set',
     {
       title: 'Mark one exercise on a scan',
-      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes a short correction, usually 1–2 words (e.g. the correct value next to a wrong answer; students also get the sample solution): it wraps at word boundaries at ${TEXT_MARK_MAX} characters per line (\\n breaks a line) onto at most ${TEXT_MARK_LINES} lines, the first starting at x on baseline y, the next ones below; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that cover printed text, with the nearest free spot. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
+      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes a short correction, usually 1–2 words (e.g. the correct value next to a wrong answer; students also get the sample solution): it wraps at word boundaries at ${TEXT_MARK_MAX} characters per line (\\n breaks a line) onto at most ${TEXT_MARK_LINES} lines, the first starting at x on baseline y, the next ones below; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that cover printed text (with the nearest free spot), marks more than ${MAX_ANSWER_GAP_MM} mm from every answer field of their exercise, and wrong stamps without an underline. Every error gets three marks: a line just below the wrong part, the wrong stamp at its end, the correction right after. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),
@@ -179,17 +179,26 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });
         await writeAgentRows(ctx, exam.id, sub.id, [row]);
         const found = await layoutOf(ctx, exam, sub, pages, rows);
-        const covering = found && hasDetailedLayout(found.payload) ? overlapWarnings(placed, pages, found.layout, found.zones) : [];
+        const detailed = found && hasDetailedLayout(found.payload) ? found : undefined;
+        const covering = detailed ? overlapWarnings(placed, pages, detailed.layout, detailed.zones) : [];
+        const loose = detailed ? placementWarnings(placed, pages, detailed.layout) : [];
         const earlier = existing?.score;
         const differs = earlier != null && row.score != null && earlier !== row.score && placed.some(isPointStamp);
         return {
           marks: args.marks.length,
           points: row.score,
           part_points: row.partScores,
-          ...(covering.length || differs
+          ...(covering.length || loose.length || differs
             ? {
                 warnings: [
                   ...covering.map((w) => ({ ...w, message: `mark ${w.mark_index} covers printed ${w.overlaps === 'code' ? 'code' : 'exercise text'}; it was stored anyway: move it${w.suggestion ? ' to the suggestion' : ''} with a new annotations_set` })),
+                  ...loose.map((w) => ({
+                    ...w,
+                    message:
+                      w.problem === 'far_from_answer'
+                        ? `mark ${w.mark_index} is ${w.distance_mm} mm from the nearest answer field of this exercise (keep it within ${MAX_ANSWER_GAP_MM} mm, right beside the answer it grades); move it closer with a new annotations_set`
+                        : `wrong stamp ${w.mark_index} has no underline: add a line just below the wrong part, ending at the stamp, and the correction right after it`,
+                  })),
                   ...(differs ? [{ points_differ: { suggested: earlier, stamps: row.score }, message: 'your earlier point suggestion differs from the stamps; the stamps now give the points' }] : []),
                 ],
               }
@@ -203,7 +212,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'remark_set',
     {
       title: 'Write the closing remark of a submission',
-      description: `Sets the submission's closing remark (Schlussbemerkung): one line of at most ${REMARK_MAX} characters, always placed one line below the printed score table on the cover page, ending flush with its right edge (no position to choose). In German unless the teacher asked otherwise, e.g. "Super!", "Schade, war richtig." or "Das kannst du besser – achte beim nächsten Mal besonders auf die Einheiten." It counts no points. It stays orange and keeps graded PDFs blocked until the teacher confirms or changes it. Replaces only your own unconfirmed remark; a remark by the teacher or one they confirmed is never changed. Empty text removes your remark. ${LOCAL_ONLY}`,
+      description: `Sets the submission's closing remark (Schlussbemerkung): one line of at most ${REMARK_MAX} characters, always placed one line below the printed score table on the cover page, ending flush with its right edge (no position to choose). In German unless the teacher asked otherwise: short, encouraging and empathetic, at most a general hint, never a detail of one exercise (the marks and the sample solution cover those), e.g. "Super!", "Weiter so!", "Gut gemacht, nur wenige Flüchtigkeitsfehler." or "Kopf hoch, üben lohnt sich!" It counts no points. It stays orange and keeps graded PDFs blocked until the teacher confirms or changes it. Replaces only your own unconfirmed remark; a remark by the teacher or one they confirmed is never changed. Empty text removes your remark. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),

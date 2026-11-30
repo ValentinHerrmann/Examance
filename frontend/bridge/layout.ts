@@ -231,3 +231,44 @@ export function overlapWarnings(strokes: readonly VectorStroke[], pages: readonl
   });
   return warnings;
 }
+
+export interface PlacementWarning {
+  mark_index: number;
+  problem: 'far_from_answer' | 'wrong_without_underline';
+  /** Gap to the nearest answer field of the exercise, in millimetres. */
+  distance_mm?: number;
+}
+
+/** Stroke pixels per millimetre: scans render at scale 2 on A4 geometry. */
+const PX_PER_MM = (2 * 72) / 25.4;
+/** A mark farther than this from every answer field of its exercise reads as unrelated. */
+export const MAX_ANSWER_GAP_MM = 12;
+/** An underline counts for a wrong stamp when it ends this close to it. */
+const UNDERLINE_REACH_MM = 10;
+
+type PxBox = { left: number; right: number; top: number; bottom: number };
+const gapPx = (a: PxBox, b: PxBox) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+
+/** Warnings for new marks the reader cannot tie to an answer: far from every answer field of their exercise (or part), or a wrong stamp with no underline beside it; `strokes[i]` is mark i. */
+export function placementWarnings(strokes: readonly VectorStroke[], pages: readonly PagePixels[], layout: PageLayout): PlacementWarning[] {
+  const boxes = strokes.map((s) => markBox(s));
+  const warnings: PlacementWarning[] = [];
+  strokes.forEach((stroke, index) => {
+    const page = stroke.pageNumber ?? 1;
+    const size = pages[page - 1];
+    const box = boxes[index];
+    if (!size || !box) return;
+    const own = layout.fields.filter((f) => f.page === page && f.exercise_id === stroke.exerciseId);
+    const inPart = own.filter((f) => stroke.partLabel && f.part === stroke.partLabel);
+    const fields = inPart.length ? inPart : own;
+    if (fields.length) {
+      const toPx = (f: FracRect) => ({ left: f.left * size.width, right: f.right * size.width, top: f.top * size.height, bottom: f.bottom * size.height });
+      const mm = Math.min(...fields.map((f) => gapPx(box, toPx(f)))) / PX_PER_MM;
+      if (mm > MAX_ANSWER_GAP_MM) warnings.push({ mark_index: index, problem: 'far_from_answer', distance_mm: Math.round(mm) });
+    }
+    if (stroke.tool !== 'wrong') return;
+    const underlined = strokes.some((s, i) => (s.tool === 'line' || s.tool === 'pen') && (s.pageNumber ?? 1) === page && boxes[i] && gapPx(box, boxes[i]) / PX_PER_MM <= UNDERLINE_REACH_MM);
+    if (!underlined) warnings.push({ mark_index: index, problem: 'wrong_without_underline' });
+  });
+  return warnings;
+}

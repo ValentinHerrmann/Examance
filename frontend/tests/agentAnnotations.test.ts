@@ -6,7 +6,7 @@ import { confirmAgentStrokes, isUnconfirmedAgentStroke, mergeAgentStrokes } from
 import { carriedMcState } from '../src/lib/grading/gradingSheet';
 import { connectorSnippets } from '../src/lib/agents/connectorSnippets';
 import { marksToStrokes, pagePixels, replaceAgentMarks, strokesToMarks } from '../bridge/marks';
-import { freeZones, layoutAreas, overlapWarnings, pageAlignment, pageLayout } from '../bridge/layout';
+import { freeZones, layoutAreas, overlapWarnings, pageAlignment, pageLayout, placementWarnings } from '../bridge/layout';
 import { lockState } from '../bridge/tools/results';
 import { markBox } from '../src/lib/grading/strokeGeometry';
 import { parseOmrUri } from '../src/lib/grading/omrUri';
@@ -173,6 +173,31 @@ describe('round 7: text marks, layout and preview', () => {
     expect(overlapWarnings(moved, [a4], layout, new Map([[1, zones]]))).toEqual([]);
     const inZone = marksToStrokes([{ tool: 'check_full', page: 1, x: 0.5, y: 0.5 }], [a4], { exerciseId: 'e1' }, nextId);
     expect(overlapWarnings(inZone, [a4], layout, new Map([[1, zones]]))).toEqual([]);
+  });
+
+  it('warns about marks far from their answer and a wrong stamp without an underline', () => {
+    const tpl = {
+      pageIndex: 0,
+      pageWidthPt: 595.28,
+      pageHeightPt: 841.89,
+      fiducials: [],
+      bubbles: [],
+      answerFields: [{ type: 'gap' as const, rect: [100, 600, 300, 612] as [number, number, number, number], exerciseId: 'e1' }],
+      printed: [],
+    };
+    const layout = pageLayout({ pages: [tpl] }, [], pageAlignment([tpl], [a4], []));
+    const near = marksToStrokes(
+      [
+        { tool: 'line', page: 1, points: [{ x: 0.2, y: 0.28 }, { x: 0.4, y: 0.28 }] },
+        { tool: 'wrong', page: 1, x: 0.42, y: 0.28 },
+      ],
+      [a4],
+      { exerciseId: 'e1' },
+      nextId,
+    );
+    expect(placementWarnings(near, [a4], layout)).toEqual([]);
+    const loose = marksToStrokes([{ tool: 'wrong', page: 1, x: 0.9, y: 0.6 }], [a4], { exerciseId: 'e1' }, nextId);
+    expect(placementWarnings(loose, [a4], layout).map((w) => w.problem)).toEqual(['far_from_answer', 'wrong_without_underline']);
   });
 
   it('reports a page whose shape does not fit the layout', () => {
