@@ -25,9 +25,9 @@ type Suggestion = z.infer<typeof suggestion>;
 /** Why this row may not be (over)written, or null: only an empty row or an unconfirmed agent row is free. */
 export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
   if (!row) return null;
-  if (row.decryptFailed) return 'the stored row could not be opened';
-  if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'the teacher already confirmed a suggestion here' : null;
-  if (row.omrMeta || hasValues(row)) return 'the exercise already has points from the teacher or the scan';
+  if (row.decryptFailed) return 'unreadable: the stored row could not be opened';
+  if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'already_confirmed: the teacher confirmed the AI suggestion here' : null;
+  if (row.omrMeta || hasValues(row)) return 'already_confirmed: the exercise has points from the teacher or the scan';
   return null;
 }
 

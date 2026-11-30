@@ -65,7 +65,7 @@ function checkTarget(own: ExerciseRecord[], rows: ExerciseScoreRecord[], exercis
   const labels = exerciseParts(ex).map((p) => p.label);
   if (part && !labels.includes(part)) throw new Error(labels.length ? `no part "${part}"; parts: ${labels.join(', ')}` : 'this exercise has no parts');
   const reason = blockedBy(rows.find((r) => r.exerciseId === exerciseId));
-  if (reason) throw new Error(reason);
+  if (reason) throw new Error(`${reason} (exercise ${exerciseId}); results_get shows locked_for_ai before any write`);
   return ex;
 }
 

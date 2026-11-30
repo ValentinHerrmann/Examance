@@ -11,6 +11,7 @@ import { base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import { loadExam, loadScores, loadStudents, loadSubmissions, studentName, studentsBySubmission, submissionLabel } from '../results';
 import { answer, idPart, READ_TOOL } from './common';
+import { blockedBy } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -24,19 +25,36 @@ function provenance(row: ExerciseScoreRecord | undefined): string | undefined {
   return 'teacher';
 }
 
+/** Whether the exercise's points are settled (the teacher's, or a confirmed AI suggestion) and whether AI tools may still write it (never MC questions). */
+export function lockState(ex: ExerciseRecord, row: ExerciseScoreRecord | undefined) {
+  const blocked = blockedBy(row);
+  const confirmed = !!row && !row.decryptFailed && (isAgentSuggestion(row.omrMeta) ? !!row.omrMeta?.reviewedAt : blocked !== null);
+  return { confirmed, locked_for_ai: isMcQuestion(ex) || blocked !== null };
+}
+
 export function exerciseView(ex: ExerciseRecord, row: ExerciseScoreRecord | undefined) {
   const parts = exerciseParts(ex);
   const rest = parts.length ? restMax(ex) : 0;
+  // A lock is per exercise: its parts share it.
+  const lock = lockState(ex, row);
   return {
     exercise_id: ex.id,
     name: ex.title || ex.name,
     max_points: ex.maxPoints,
     mc: isMcQuestion(ex) || undefined,
-    parts: parts.length ? [...parts.map((p) => ({ label: p.label, max: p.max, points: row?.partScores?.[p.label] ?? undefined })), ...(rest > 0 ? [{ label: '_', max: rest, points: row?.partScores?._ ?? undefined }] : [])] : undefined,
+    parts: parts.length ? [...parts.map((p) => ({ label: p.label, max: p.max, points: row?.partScores?.[p.label] ?? undefined, ...lock })), ...(rest > 0 ? [{ label: '_', max: rest, points: row?.partScores?._ ?? undefined, ...lock }] : [])] : undefined,
     points: row?.decryptFailed ? undefined : row?.score,
     source: provenance(row),
     ai_note: row?.omrMeta?.agentNote,
+    ...lock,
   };
+}
+
+/** Ids of the free-text exercises AI tools may no longer write (MC questions are always locked and left out); undefined when none. */
+function lockedExercises(own: ExerciseRecord[], rows: ExerciseScoreRecord[]): string[] | undefined {
+  const byExercise = new Map(rows.map((r) => [r.exerciseId, r]));
+  const ids = own.filter((ex) => !isMcQuestion(ex) && blockedBy(byExercise.get(ex.id)) !== null).map((ex) => ex.id);
+  return ids.length ? ids : undefined;
 }
 
 export function registerResultTools(ctx: StudentContext): void {
@@ -46,7 +64,7 @@ export function registerResultTools(ctx: StudentContext): void {
     'results_list',
     {
       title: 'List results of an exam',
-      description: `Per submission: points, maximum, percentage, grade, grading state and open AI suggestions. Students appear by name only with the students:read permission, otherwise as "Submission <id>". ${LOCAL_ONLY}`,
+      description: `Per submission: points, maximum, percentage, grade, grading state, open AI suggestions and locked_for_ai (free-text exercises the teacher already graded or confirmed: AI tools can no longer write them). Students appear by name only with the students:read permission, otherwise as "Submission <id>". ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string() },
       ...READ_TOOL,
     },
@@ -74,6 +92,7 @@ export function registerResultTools(ctx: StudentContext): void {
               state: gradingState(result),
               open_ai_suggestions: countUnconfirmedAgentScores(own) || undefined,
               unreadable_rows: own.filter((s) => s.decryptFailed).length || undefined,
+              locked_for_ai: lockedExercises(exercisesOfRecord(exam, exercises, sub), own),
             };
           }),
         };
@@ -84,7 +103,7 @@ export function registerResultTools(ctx: StudentContext): void {
     'results_get',
     {
       title: 'Get one submission\'s points',
-      description: `Per exercise of the submission's version: maximum, parts with their maxima, points, where the points came from (teacher, scan, ai-suggestion, ai-confirmed) and the AI note. ${LOCAL_ONLY}`,
+      description: `Per exercise of the submission's version: maximum, parts with their maxima, points, where the points came from (teacher, scan, ai-suggestion, ai-confirmed), the AI note, confirmed (the points are settled) and locked_for_ai (annotations_set and scores_suggest refuse it; MC questions are always locked). Check both before grading. ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string(), submission_id: z.string() },
       ...READ_TOOL,
     },
