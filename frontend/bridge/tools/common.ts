@@ -12,8 +12,15 @@ export interface ToolContext {
   scopes: ReadonlySet<string>;
   /** The account's results mode from `/agent/whoami` (`all-server`, `hybrid` or null before the first choice). */
   storageMode: string | null;
-  /** A line put in front of every answer, e.g. that the connector is outdated; empty when none. */
-  notice: string;
+  /** The line put in front of every answer (outdated, or a newer connector to restart into); empty when none. */
+  notice: () => string;
+}
+
+/** Why a student tool cannot run although the token asked for its scope (hybrid mode, switch off), or null when it may. */
+export function studentScopeBlocked(ctx: ToolContext, scope: string): string | null {
+  if (ctx.scopes.has(scope)) return null;
+  if (ctx.storageMode === 'hybrid') return 'Results are stored only in your browser (hybrid mode), so this connector cannot reach them. Switch the account to "all-server" in Settings to use student tools.';
+  return 'This permission is not in effect right now: an admin has not allowed agent access to student data, or the account does not keep results on the server.';
 }
 
 type Answer = { content: { type: 'text'; text: string }[]; isError?: boolean };
@@ -26,7 +33,8 @@ function compact(value: unknown): string {
 
 /** JSON for the agent, errors as `isError` answers (never a crash of the bridge); logs the call's duration and request count to stderr. */
 export async function answer(ctx: ToolContext, tool: string, run: () => Promise<unknown>): Promise<Answer> {
-  const prefix = ctx.notice ? `${ctx.notice}\n` : '';
+  const notice = ctx.notice();
+  const prefix = notice ? `${notice}\n` : '';
   const started = performance.now();
   const before = ctx.api.requests;
   const timing = (outcome: string) => log(`${tool} ${Math.round(performance.now() - started)} ms, ${ctx.api.requests - before} request(s)${outcome}`);

@@ -13,7 +13,8 @@
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
-  import { isScoreReviewed, type McQueueCategory } from "#lib/grading/mcVerification";
+  import { type McQueueCategory } from "#lib/grading/mcVerification";
+  import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
   import { safeLocalStorage } from "#lib/utils/storage";

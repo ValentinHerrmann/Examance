@@ -25,7 +25,7 @@
     return exerciseParts(ex).length > 0 && (restMax(ex) > 0 || $gradingStore.partInputs[ex.id]?.[REST_KEY] != null);
   }
 
-  /** The AI suggestion of *ex* for the score row (issue #361); confirming keeps the agent as source and marks it checked. */
+  /** The AI suggestion of *ex* for the score row (issue #361); confirming keeps the agent as source, marks it checked and turns its marks red. */
   function agentOf(ex: ExerciseRecord) {
     const state = $gradingStore.mcState[ex.id];
     const meta = state?.omrMeta;
@@ -33,7 +33,7 @@
     return {
       note: meta.agentNote,
       confirmed: !!meta.reviewedAt,
-      onConfirm: () => gradingStore.setMcStateForExercise(ex.id, { ...state, omrMeta: { ...meta, reviewedAt: new Date().toISOString() } }),
+      onConfirm: () => gradingStore.confirmAgentSuggestion(ex.id),
     };
   }
 

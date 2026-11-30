@@ -31,7 +31,7 @@ Storage modes (`lib/stores/storagePolicy.ts`, `docs/dev/storage_modes.md`, issue
 | `make test-backend` / `make test-frontend` / `make test` | pytest / vitest / both |
 | `npm run test:e2e` | Playwright suite (not wired into `make`; CI runs only the layout and a11y specs on three devices) |
 | `make sonar-check` | SonarCloud stand-in on the lines changed against `origin/main`; run before every push (`docs/dev/ci_and_audit.md`) |
-| `npm run bridge:build` | bundles the AI-agent connector (`frontend/bridge/`, issue #361) into the gitignored `frontend/static/agent/examance-mcp.mjs`; `npm run build` runs it, `vite dev` needs it once for the Settings download |
+| `npm run bridge:build` | bundles the AI-agent connector (`frontend/bridge/`, issue #361) and its self-updating launcher into the gitignored `frontend/static/agent/` (launcher `examance-mcp.mjs`, `connector.mjs`, signed `manifest.json`); needs a signing key (`npm run bridge:keygen` once); `npm run build` runs it, `vite dev` needs it once for the Settings download |
 | `npm run sri:verify` | subresource-integrity manifest check; **not enforced yet** (nothing vendored, `static/sri-manifest.json`), so it reports the missing control |
 
 Prefer `make` over hand-rolled `cd backend && ...`. Deps: `uv` backend, `npm` frontend; no pip, poetry, yarn. mypy needs the dev extras (see `backend/CLAUDE.md`).

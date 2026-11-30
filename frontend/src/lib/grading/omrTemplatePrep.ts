@@ -2,6 +2,7 @@ import { get } from "svelte/store";
 import { effectiveRedoRect } from "./omrShape";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { TextItem } from "pdfjs-dist/types/src/display/api";
 import type { 
   ExamRecord, 
   ExerciseRecord, 
@@ -9,6 +10,7 @@ import type {
   OmrBubbleRect, 
   OmrFiducialRect, 
   OmrScoreBoxRect,
+  OmrAnswerField,
   OmrTemplatePayload 
 } from "#lib/db/schema";
 import { 
@@ -25,6 +27,7 @@ import { compileWithCache } from "#lib/latex/compileCache";
 import { collectExamResources } from "#lib/exam/examPreview";
 import { buildExamLatex, buildExerciseBlocks, buildExerciseInputs } from "#lib/exam/examDocument";
 import { parseOmrUri, scoreBoxKey } from "./omrUri";
+import { printedLines } from "./printedText";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";
 import { resolveCompileLogo } from "#lib/latex/logo";
@@ -180,6 +183,7 @@ interface PageLinks {
   fiducials: OmrFiducialRect[];
   redoRects: Map<string, PdfRect>;
   boxes: Map<string, OmrScoreBoxRect>;
+  fields: OmrAnswerField[];
 }
 
 /** Sorts one link annotation into the page's fiducials, bubbles, redo zones or score boxes; other annotations are ignored. */
@@ -194,6 +198,8 @@ function collectOmrLink(links: PageLinks, ann: any): void {
     links.redoRects.set(`${parsed.exerciseId}|${parsed.optionIndex}`, rect);
   } else if (parsed.kind === "bubble") {
     links.bubbles.push({ exerciseId: parsed.exerciseId, optionIndex: parsed.optionIndex, rect });
+  } else if (parsed.kind === "field") {
+    links.fields.push({ type: parsed.type, ...(parsed.exerciseId ? { exerciseId: parsed.exerciseId } : {}), rect });
   } else {
     const key = scoreBoxKey(parsed);
     const prev = links.boxes.get(key);
@@ -207,9 +213,11 @@ async function extractTemplatePage(pdfDoc: PDFDocumentProxy, pageNum: number): P
   const viewport = pdfPage.getViewport({ scale: 1 });
   const annotations = await pdfPage.getAnnotations();
 
-  const links: PageLinks = { bubbles: [], fiducials: [], redoRects: new Map(), boxes: new Map() };
+  const links: PageLinks = { bubbles: [], fiducials: [], redoRects: new Map(), boxes: new Map(), fields: [] };
   for (const ann of annotations) collectOmrLink(links, ann);
-  const { bubbles, fiducials, redoRects, boxes } = links;
+  const { bubbles, fiducials, redoRects, boxes, fields } = links;
+  const text = await pdfPage.getTextContent();
+  const printed = printedLines(text.items.filter((it): it is TextItem => "str" in it), text.styles);
 
   for (const b of bubbles) {
     const redoRect = redoRects.get(`${b.exerciseId}|${b.optionIndex}`);
@@ -226,6 +234,8 @@ async function extractTemplatePage(pdfDoc: PDFDocumentProxy, pageNum: number): P
     fiducials,
     bubbles,
     scoreBoxes: [...boxes.values()],
+    answerFields: fields,
+    printed,
   };
 }
 

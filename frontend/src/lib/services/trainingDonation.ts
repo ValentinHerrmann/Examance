@@ -3,8 +3,7 @@ import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { apiUrl } from '#lib/api/origin';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
-import { isScoreReviewed } from '#lib/grading/mcVerification';
-import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { isAgentSuggestion, isScoreReviewed } from '#lib/grading/agentSuggestions';
 import {
   buildTrainingSamples,
   donationLabel,

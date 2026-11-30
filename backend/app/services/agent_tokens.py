@@ -169,6 +169,7 @@ async def authenticate(request: Request, db: AsyncSession, raw: str) -> AgentCon
     await _record_use(token, bridge_version)
     context = AgentContext(token=token, teacher=teacher, scopes=effective_scopes(teacher, token))
     request.state.agent_token = token
+    request.state.agent_scopes = context.scopes
     return context
 
 

@@ -13,7 +13,8 @@ export type AgentScope =
   | 'results:read'
   | 'students:read'
   | 'scans:read'
-  | 'scores:write';
+  | 'scores:write'
+  | 'annotations:write';
 
 /** Why a scope is unavailable right now, as `agent_scope_allowed` names it (`backend/app/services/capabilities.py`). */
 export type AgentScopeReason = 'agent_access' | 'exercise_sharing' | 'server_latex' | 'agent_student_data' | 'storage_mode' | 'unknown_scope';
@@ -21,7 +22,8 @@ export type AgentScopeReason = 'agent_access' | 'exercise_sharing' | 'server_lat
 export interface AgentScopeInfo {
   scope: AgentScope;
   student_data: boolean;
-  requires: AgentScope | null;
+  /** Scopes this one needs (ticked along in the dialog). */
+  requires: AgentScope[];
   unavailable_reason: AgentScopeReason | null;
 }
 

@@ -1,6 +1,8 @@
 /** OMR auto-grading overlay drawing — shared by the live grading canvas (ScanCanvasViewer.svelte) and the graded-PDF export (routes/exam/[id]/scan/+page.svelte) so both render the exact same annotations from the same data. */
 
 import type { ExerciseRecord, OmrScoreMeta } from '#lib/db/schema';
+import { isScoreReviewed } from '#lib/grading/agentSuggestions';
+import type { StrokeContext } from '#lib/grading/strokeRenderer';
 
 export interface McOverlayState {
   omrMeta?: OmrScoreMeta;
@@ -8,7 +10,7 @@ export interface McOverlayState {
 
 /** Shared by the manual `check_full`/`check` stroke tool and the OMR pass below. */
 export function drawCheckmark(
-  ctx: CanvasRenderingContext2D,
+  ctx: StrokeContext,
   x: number,
   y: number,
   size = 30,
@@ -29,7 +31,7 @@ export function drawCheckmark(
 
 /** Shared by the manual `missing` stroke tool and the OMR pass below. */
 export function drawMissingSymbol(
-  ctx: CanvasRenderingContext2D,
+  ctx: StrokeContext,
   x: number,
   y: number,
   size = 30,
@@ -245,8 +247,8 @@ export function drawOmrOverlayForPage(
       w,
       h,
       correctAnswers: new Set(exercise?.correctAnswers ?? []),
-      // "Unsure" is the detector's verdict and lasts until a teacher verifies the question. It must not follow `bubble.state`: the review builders rewrite that to marked/blank on the first click. (Same rule as isScoreReviewed in mcVerification.ts — not imported: that module pulls in the DB.)
-      reviewed: state.omrMeta?.source === 'manual' || !!state.omrMeta?.reviewedAt,
+      // "Unsure" is the detector's verdict and lasts until a teacher verifies the question. It must not follow `bubble.state`: the review builders rewrite that to marked/blank on the first click.
+      reviewed: isScoreReviewed(state.omrMeta),
       flagged: new Set(state.omrMeta?.flaggedOptions ?? []),
       penalty: exercise?.penalty ?? 0,
     };

@@ -7,16 +7,26 @@ import { pruneOtherVersions } from './cache';
 import { ConfigError, readConfig } from './config';
 import { LocalEngine } from './engine';
 import { log } from './log';
-import { exerciseGuide } from './guide';
+import { exerciseGuide, gradingGuide } from './guide';
 import { registerCompileTools } from './tools/compile';
 import { registerExamTools } from './tools/exams';
 import { registerExerciseTools } from './tools/exercises';
 import { registerLibraryTools } from './tools/library';
 import { registerResourceTools } from './tools/resources';
+import { registerResultTools } from './tools/results';
+import { registerScanTools } from './tools/scans';
+import { registerScoreTools } from './tools/scores';
+import { registerAnnotationTools } from './tools/annotations';
+import { registerStudentTools } from './tools/students';
+import { KeyRing } from './keys';
+import { UpdateWatch } from './updates';
+import { registerStatusTool } from './tools/status';
 import type { ToolContext } from './tools/common';
 
 interface Whoami {
+  email: string;
   token_name: string;
+  scopes: string[];
   effective_scopes: string[];
   storage_mode: string | null;
   expires_at: string;
@@ -38,6 +48,18 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
+const STUDENT_SCOPES = ['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write'];
+
+/** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
+function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
+  const wanted = requested.some((s) => STUDENT_SCOPES.includes(s));
+  if (!wanted) return '';
+  if (!allowed) return 'Student data tools are off because the connector was started without --allow-student-data. Fix: add --allow-student-data after the path of examance-mcp.mjs in the MCP configuration (Settings → AI agents (MCP) → "With student data" shows the command), then restart the AI client. Only with a local or self-hosted model.';
+  if (!hasKey) return 'Student data tools are off because the token has only two parts (exa_….…). Fix: put in the whole token with all three parts (exa_….….…) exactly as the dialog showed it when it was created; if it is lost, create a new token in Settings → AI agents (MCP). Then restart the AI client.';
+  const grading = requested.includes('scores:write') || requested.includes('annotations:write') ? ' Read the resource examance://guide/grading before grading or marking scans.' : '';
+  return `Student data tools are on. Use them only with a local or self-hosted model. Point suggestions and marks are never final: the teacher confirms each exercise in the app.${grading}`;
+}
+
 async function main(): Promise<void> {
   const config = readConfig(process.env, process.argv.slice(2), __BRIDGE_VERSION__);
   const api = new Api(config);
@@ -46,9 +68,12 @@ async function main(): Promise<void> {
   if (config.version !== '0.0.0' && serverMajor !== null && serverMajor > 0 && major(config.version) !== serverMajor) {
     throw new ConfigError(`This connector (${config.version}) does not fit Examance ${me.server_version}. Download the current one in Settings → AI agents (MCP).`);
   }
-  const outdated = config.version !== '0.0.0' && newer(me.server_version, config.version);
-  const notice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
-  if (notice) log(notice);
+  // Under the launcher this connector is the instance's own build; only a stand-alone copy can fall behind.
+  const outdated = !globalThis.__EXAMANCE_LAUNCHER__ && config.version !== '0.0.0' && newer(me.server_version, config.version);
+  const startNotice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
+  if (startNotice) log(startNotice);
+  const updates = new UpdateWatch(config);
+  const notice = () => [startNotice, updates.notice()].filter(Boolean).join('\n');
   void pruneOtherVersions(config.cacheDir);
 
   const packages: LatexPackageEntry[] = storedEntries(me.latex_packages?.entries ?? []);
@@ -58,19 +83,37 @@ async function main(): Promise<void> {
     { name: 'examance', version: config.version },
     {
       instructions: [
-        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly.`,
-        notice,
-        config.allowStudentData ? 'Student data tools are not available in this connector version yet.' : '',
+        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly. Asked whether the connector is current, call connector_status.`,
+        startNotice,
+        studentNote(config.allowStudentData, config.keySecret !== null, me.scopes),
       ]
         .filter(Boolean)
         .join('\n'),
     },
   );
   const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, notice };
+  registerStatusTool(ctx, { updates, serverVersion: me.server_version });
   registerExerciseTools(ctx);
   registerExamTools(ctx);
   registerLibraryTools(ctx);
   registerResourceTools(ctx);
+  // Student tools only with the local flag and a key part; each answers why while its scope is not in effect (hybrid, switch off).
+  if (config.allowStudentData && config.keySecret) {
+    const student = { ...ctx, keys: new KeyRing(api, config, me.email), requested: new Set(me.scopes) };
+    registerResultTools(student);
+    registerStudentTools(student);
+    registerScanTools(student);
+    registerScoreTools(student);
+    registerAnnotationTools(student);
+    if (student.requested.has('scores:write') || student.requested.has('annotations:write')) {
+      server.registerResource(
+        'grading-guide',
+        'examance://guide/grading',
+        { title: 'How to grade and mark scans in Examance', description: 'Where marks may go, how stamps give points, corrections and the check with scan_preview.', mimeType: 'text/markdown' },
+        (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: gradingGuide() }] }),
+      );
+    }
+  }
   registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
   server.registerResource(
     'exercise-writing-guide',

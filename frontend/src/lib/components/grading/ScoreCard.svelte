@@ -14,6 +14,7 @@
   import McAnswerReview from "./McAnswerReview.svelte";
   import ReviewReplyBar from "./ReviewReplyBar.svelte";
   import ExerciseStepper from "./ExerciseStepper.svelte";
+  import ClosingRemarkField from "./ClosingRemarkField.svelte";
 
   /** The grading view's score card (issue #330): floating beside the toolbox from `md`, a bottom sheet on phones; collapses to its summary and the current target's score. */
   interface Props {
@@ -30,12 +31,15 @@
     onStep: (dir: 1 | -1) => void;
     atFirstStudent: boolean;
     onFlush: () => Promise<void>;
+    /** The closing remark's edits (`ScanCanvasViewer.setRemark`/`confirmRemark`). */
+    onRemark: (text: string) => void;
+    onConfirmRemark: () => void;
     /** Whether only the summary and the current target show; bindable so the scan can use the room. */
     collapsed?: boolean;
     class?: string;
   }
 
-  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, atFirstStudent, onFlush, collapsed = $bindable(false), class: className = "" }: Props = $props();
+  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, atFirstStudent, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
 
   const KEY = "grading_score_card_collapsed";
   const wide = minWidth("md");
@@ -84,6 +88,9 @@
     {#if activeExercise && isMcQuestion(activeExercise)}
       <McAnswerReview exercise={activeExercise} />
     {/if}
+    <div class="shrink-0 border-t border-line">
+      <ClosingRemarkField onSet={onRemark} onConfirm={onConfirmRemark} />
+    </div>
   {/if}
 
   <div class="flex shrink-0 flex-col gap-1.5 px-1 py-1 {collapsed ? '' : 'border-t border-line'}">

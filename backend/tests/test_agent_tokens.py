@@ -1,6 +1,7 @@
 """Agent tokens (issue #361): format, default-deny route table, per-request checks, revocation, retention."""
 from __future__ import annotations
 
+import base64
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -424,3 +425,123 @@ async def test_write_tokens_may_update_groups_and_duplicate_exams(
     res = await bare.post(f"{V1}/exams/{exam_id}/duplicate", json=duplicate, headers=_bearer(writer))
     assert res.status_code == 201, res.text
     assert res.json()["id"] != exam_id
+
+
+async def test_results_token_gets_no_scans_or_annotations_from_the_list(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """Regression: `include_scans` and the annotation layer leaked to `results:read` tokens."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    exam = await cookie.post(f"{V1}/exams", json={"title": "E", "retention_until": "2027-12-31"})
+    exam_id = exam.json()["id"]
+    iv = base64.b64encode(b"123456789012").decode()
+    created = await cookie.post(
+        f"{V1}/exams/{exam_id}/submissions",
+        json={
+            "pseudonym_hmac": "e" * 64,
+            "scan_ciphertext_b64": base64.b64encode(b"scan").decode(),
+            "scan_iv_b64": iv,
+            "annotation_ciphertext_b64": base64.b64encode(b"strokes").decode(),
+            "annotation_iv_b64": iv,
+        },
+    )
+    assert created.status_code == 201, created.text
+    url = f"{V1}/exams/{exam_id}/submissions"
+
+    results, _ = await _insert_token(db, teacher, ["results:read"], envelope=True)
+    listed = await bare.get(url, headers=_bearer(results))
+    assert listed.status_code == 200, listed.text
+    row = listed.json()[0]
+    assert row["annotation_ciphertext_b64"] is None
+    assert row["has_annotations"] is True
+    refused = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(results))
+    assert refused.status_code == 403
+    assert _code(refused) == "ERR_AGENT_SCOPE"
+
+    scans, _ = await _insert_token(db, teacher, ["scans:read"], envelope=True)
+    listed = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(scans))
+    assert listed.status_code == 200, listed.text
+    assert listed.json()[0]["scan_ciphertext_b64"] is not None
+    assert listed.json()[0]["annotation_ciphertext_b64"] is not None
+
+
+async def test_annotations_write_needs_scans_read_and_scores_write(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    (cookie,) = await client_factory(1)
+    await _teacher(cookie, db, student_data=True)
+    res = await cookie.post(
+        TOKENS,
+        json={
+            "name": "t",
+            "scopes": ["annotations:write", "scans:read", "results:read"],
+            "confirmation": CONFIRM,
+        },
+    )
+    assert res.status_code == 400, res.text
+    assert _code(res) == "ERR_AGENT_SCOPE_REQUIRES"
+    listed = await cookie.get(TOKENS)
+    info = {s["scope"]: s for s in listed.json()["scopes"]}
+    assert info["annotations:write"]["requires"] == ["scans:read", "scores:write"]
+    assert info["scores:write"]["requires"] == ["results:read"]
+    assert info["exams:read"]["requires"] == []
+
+
+def _b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode()
+
+
+async def test_annotation_layer_is_compare_and_set(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """The agent's layer write and the grade page's save never overwrite a layer they have not read."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    exam = await cookie.post(f"{V1}/exams", json={"title": "E", "retention_until": "2027-12-31"})
+    exam_id = exam.json()["id"]
+    first_iv = _b64(b"A" * 12)
+    created = await cookie.post(
+        f"{V1}/exams/{exam_id}/submissions",
+        json={
+            "pseudonym_hmac": "f" * 64,
+            "annotation_ciphertext_b64": _b64(b"teacher"),
+            "annotation_iv_b64": first_iv,
+        },
+    )
+    assert created.status_code == 201, created.text
+    sub_id = created.json()["id"]
+    url = f"{V1}/exams/{exam_id}/submissions/{sub_id}/annotations"
+    agent_iv = _b64(b"B" * 12)
+    body = {"annotation_ciphertext_b64": _b64(b"agent"), "annotation_iv_b64": agent_iv}
+
+    reader, _ = await _insert_token(db, teacher, ["scans:read"], envelope=True)
+    refused = await bare.put(url, json={**body, "if_annotation_iv_b64": first_iv}, headers=_bearer(reader))
+    assert refused.status_code == 403
+
+    scopes = ["results:read", "scans:read", "scores:write", "annotations:write"]
+    writer, _ = await _insert_token(db, teacher, scopes, envelope=True)
+    stale = await bare.put(url, json={**body, "if_annotation_iv_b64": None}, headers=_bearer(writer))
+    assert stale.status_code == 412, stale.text
+    assert _code(stale) == "ERR_ANNOTATIONS_CHANGED"
+    ok = await bare.put(url, json={**body, "if_annotation_iv_b64": first_iv}, headers=_bearer(writer))
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["annotation_iv_b64"] == agent_iv
+
+    # The grade page still holds the first layer: its save must not wipe the agent's marks.
+    save = {
+        "id": sub_id,
+        "pseudonym_hmac": "f" * 64,
+        "annotation_ciphertext_b64": _b64(b"teacher2"),
+        "annotation_iv_b64": _b64(b"C" * 12),
+    }
+    lost = await cookie.post(
+        f"{V1}/exams/{exam_id}/submissions", json={**save, "if_annotation_iv_b64": first_iv}
+    )
+    assert lost.status_code == 412, lost.text
+    merged = await cookie.post(
+        f"{V1}/exams/{exam_id}/submissions", json={**save, "if_annotation_iv_b64": agent_iv}
+    )
+    assert merged.status_code == 201, merged.text
+    stored = await cookie.get(f"{V1}/exams/{exam_id}/submissions/{sub_id}")
+    assert stored.json()["annotation_iv_b64"] == save["annotation_iv_b64"]

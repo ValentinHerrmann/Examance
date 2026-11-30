@@ -76,7 +76,14 @@ class AgentContext:
     scopes: tuple[str, ...]
 
 
-def _agent_scope_refused(detail: str, reason: str | None = None) -> HTTPException:
+def agent_lacks(request: Request, scope: str) -> bool:
+    """True when the request carries an agent token whose effective scopes miss *scope*; a cookie session never lacks one."""
+    if getattr(request.state, "agent_token", None) is None:
+        return False
+    return scope not in getattr(request.state, "agent_scopes", ())
+
+
+def agent_scope_refused(detail: str, reason: str | None = None) -> HTTPException:
     headers = {"code": "ERR_AGENT_SCOPE"}
     if reason:
         headers["X-Agent-Scope-Reason"] = reason
@@ -109,14 +116,14 @@ async def _agent_teacher(
     context = await _authenticate_agent(request, db, raw, access_token)
     required = required_scopes(request.method, request.scope.get("route"))
     if required is None:
-        raise _agent_scope_refused("Agent tokens cannot use this endpoint.")
+        raise agent_scope_refused("Agent tokens cannot use this endpoint.")
     # Agents never erase for good; GDPR erasure stays a decision made in the app.
     if request.query_params.get("permanent", "").lower() not in ("", "false", "0"):
-        raise _agent_scope_refused("Agent tokens cannot delete permanently.")
+        raise agent_scope_refused("Agent tokens cannot delete permanently.")
     if not required & set(context.scopes):
         held = sorted(required & set(context.token.scopes))
         reason = agent_scope_allowed(context.teacher, held[0]) if held else "missing_scope"
-        raise _agent_scope_refused(
+        raise agent_scope_refused(
             "This agent token lacks the permission for this endpoint.", reason
         )
     return context.teacher

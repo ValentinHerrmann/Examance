@@ -213,7 +213,7 @@ export const exam = {
             students: 'Schüler in der Liste: {count}',
             print: 'Gedruckt: {count} von {total} Druckaufträgen',
             scan: 'Gescannte Abgaben: {count}',
-            verify: 'Noch zu prüfende MC-Erkennungen: {count}',
+            verify: 'Noch zu prüfen (MC-Erkennungen und KI-Vorschläge): {count}',
             grade: 'Korrigiert: {count} von {total}',
             review: 'An Schüler gesendet: {count}',
             verifySure: 'Sichere MC-Erkennungen angesehen: {count} von {total}',

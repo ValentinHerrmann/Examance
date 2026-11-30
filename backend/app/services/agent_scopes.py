@@ -16,6 +16,7 @@ RESULTS_READ = "results:read"
 STUDENTS_READ = "students:read"
 SCANS_READ = "scans:read"
 SCORES_WRITE = "scores:write"
+ANNOTATIONS_WRITE = "annotations:write"
 
 # Display order of the token dialog; student scopes need `allow_agent_student_data` and "all-server".
 CONTENT_SCOPES = (
@@ -26,10 +27,13 @@ CONTENT_SCOPES = (
     LIBRARY_SHARED,
     COMPILE_SERVER,
 )
-STUDENT_SCOPES = (RESULTS_READ, STUDENTS_READ, SCANS_READ, SCORES_WRITE)
+STUDENT_SCOPES = (RESULTS_READ, STUDENTS_READ, SCANS_READ, SCORES_WRITE, ANNOTATIONS_WRITE)
 ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
-# A scope that only makes sense with another: suggestions sit in encrypted rows, so the bridge must read a row before it may write one.
-SCOPE_REQUIRES: dict[str, str] = {SCORES_WRITE: RESULTS_READ}
+# Scopes that only make sense with others: suggestions sit in sealed rows the bridge must read first, and marks on a scan come with the score row they add up to.
+SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
+    SCORES_WRITE: (RESULTS_READ,),
+    ANNOTATIONS_WRITE: (SCANS_READ, SCORES_WRITE),
+}
 
 _V1 = "/api/v1"
 _LATEX_READ = frozenset({EXERCISES_READ, EXAMS_READ})
@@ -62,9 +66,10 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exercises/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/copy"): frozenset({LIBRARY_SHARED}),
     # Exams; exercise assignment and order travel in the exam PATCH. No exam DELETE: it takes results with it.
-    ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ}),
+    # `results:read` reads exams too: results mean nothing without their exercises, maxima and grading key.
+    ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ, RESULTS_READ}),
     ("POST", f"{_V1}/exams"): frozenset({EXAMS_WRITE}),
-    ("GET", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_READ}),
+    ("GET", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_READ, RESULTS_READ}),
     ("PATCH", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_WRITE}),
     ("POST", f"{_V1}/exams/{{exam_id}}/duplicate"): frozenset({EXAMS_WRITE}),
     ("GET", f"{_V1}/exams/{{exam_id}}/exercises"): frozenset({EXAMS_READ}),
@@ -89,6 +94,12 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("PUT", f"{_V1}/exams/{{exam_id}}/submissions/{{submission_id}}/scores"): frozenset(
         {SCORES_WRITE}
     ),
+    # Marks on the scan: compare-and-set on the sealed layer, never over a change the bridge has not seen.
+    ("PUT", f"{_V1}/exams/{{exam_id}}/submissions/{{sub_id}}/annotations"): frozenset(
+        {ANNOTATIONS_WRITE}
+    ),
+    # The pinned print layout tells the agent where exercises and parts sit on the page.
+    ("GET", f"{_V1}/exams/{{exam_id}}/omr-template-pins"): frozenset({SCANS_READ}),
     ("GET", f"{_V1}/statistics"): frozenset({RESULTS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/statistics"): frozenset({RESULTS_READ}),
 }

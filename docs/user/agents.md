@@ -13,9 +13,35 @@ Whether your account may use agents is decided by the administrators of your ins
 1. Install [Node.js](https://nodejs.org/) 22 or newer on your computer.
 2. In Examance open **Settings → AI agents (MCP)** and click **Download the connector**. Save the file `examance-mcp.mjs` in a folder of your choice.
 3. Create an access token (see below) and copy it.
-4. Add the connector to your AI client. Settings shows a ready-made command for **Claude Code** and a configuration block for **other MCP clients** (Claude Desktop, LM Studio, Cline, …). Replace `/path/to/examance-mcp.mjs` with where you saved the file and `exa_…` with your token.
+4. Add the connector to your AI client. Right after you create a token, the dialog shows a ready-made command for **Claude Code** and a configuration block for **other MCP clients** (Claude Desktop, LM Studio, Cline, …) **with your token already filled in** and, for a token with student data, with `--allow-student-data`. Only replace `/path/to/examance-mcp.mjs` with where you saved the file. Settings shows the same templates (there with `exa_…` as a placeholder; the **With student data** switch adds `--allow-student-data`).
+5. Restart your AI client so it loads the connector.
 
-On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast. If Settings reports the connector as **outdated**, download it again.
+For Claude Code the command looks like this (one line):
+
+```sh
+claude mcp add examance -e EXAMANCE_URL=https://your-examance-address -e EXAMANCE_API_URL=https://api.your-examance-address -e EXAMANCE_TOKEN='exa_….….…' -- node /path/to/examance-mcp.mjs --allow-student-data
+```
+
+Without student data leave out `--allow-student-data`. The switch goes **after** the file path: before the path Node reads it, not the connector.
+
+### Student tools missing? {#student-tools-missing}
+
+If the agent says it cannot read student data, check:
+
+1. **Does `--allow-student-data` come after the path** of `examance-mcp.mjs`? Without it the connector offers no student tools.
+2. **Is the token complete?** A token with student data has three parts (`exa_….….…`). The third part opens your student data and was never sent to the server; if it is lost, create a new token.
+3. **Are your results on the server**, and have your administrators allowed student data for agents? Settings strikes through permissions that are not in effect.
+4. **Restarted?** The AI client reads its configuration only at start.
+
+The connector itself tells the agent which point is missing.
+
+On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast.
+
+You download the connector **only once**: every time your AI client starts it, it fetches the current version from your Examance and runs it only if it carries your installation's signature. If Examance is updated while your agent is working, the agent tells you to restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). Without a network connection it uses the last version it fetched. Download it again only if it asks you to.
+
+### Check that the connector is up to date {#check}
+
+- **Ask your agent** "Which Examance connector are you running?". It answers with the connector's version and **build** (a short code that changes with every update), whether it was just downloaded or came from the cache, and whether your Examance already offers a newer one. If it says a restart is needed, restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). If it says it runs as a **stand-alone file**, your AI client points at an old copy that never updates: download the connector again in Settings and point your client at that file.
 
 ## Faster answers {#speed}
 
@@ -49,15 +75,44 @@ Print layout, students, scanning and grading stay in the app.
 
 ## Student data {#student-data}
 
-The four student-data permissions (results, names, scans, suggesting points) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
+The five student-data permissions (results, names, reading scans, suggesting points, marking scans) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
 
 These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
 
-The student-data tools of the connector are still being built; the permissions can already be set.
+What each permission lets the agent see, decrypted only on your computer:
+
+| Permission | What the agent may do |
+|---|---|
+| Read results | Read your exams, including their exercise texts and answer keys (the agent needs them to grade), and, per submission, points, maximum, percentage, grade and where each score came from (you, the scan reader or an AI suggestion), and the anonymised statistics. Without **Read names** students appear only as "Submission" plus a short number. |
+| Read names | Names, class-list numbers and exam versions of your students, so you can talk to the agent about a student by name. E-mail addresses, student numbers and Mebis or Artemis ids are never handed to the agent. |
+| Read scans | Save a student's scan as a PDF file on your computer, together with a count of the marks per exercise and page (yours, open and confirmed AI marks). The file goes to a private temporary folder that is deleted when the connector stops, unless you ask the agent to save it somewhere in your working folder; such a copy stays until you delete it. |
+| Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
+| Mark scans | Mark free-text exercises on the scan as you do: every stamp (ticks, half and quarter ticks, deductions, f, missing, WF, FF), pen and line (see below); needs **Read scans** and **Suggest points** |
+
+The connector never suggests points for multiple-choice questions: those are read from the scan.
 
 ## Point suggestions {#suggestions}
 
-With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. While any suggestion is open, results cannot be shared, sent or exported. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. The **Check MC** step lists every open suggestion under **AI point suggestions** and counts them in its badge; each row opens the student's grading at that exercise, where you confirm it, one by one. The agent can replace its own unconfirmed suggestions, never points you set or a suggestion you confirmed. Exercises with parts get points per part. While any suggestion is open, results cannot be shared, sent or exported, not even as a single graded PDF. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+
+## AI marks on the scan {#marks}
+
+With **Mark scans** the agent stamps, writes short corrections (for example the correct value next to an error) and draws on the scan, so you can check its suggestion on the sheet quickly. This is how AI marks look:
+
+- **Orange** (pen and line dashed) until you confirm the exercise. They show only while grading, never in a graded PDF, a result link or an export.
+- **Red** like your own once you accept the exercise's suggestion with **Confirm**: that confirms every AI mark of this exercise at once.
+
+The agent's stamps count points exactly like yours (tick +1, half +0.5, quarter +0.25, deductions likewise). Every marked exercise therefore carries an open point suggestion and appears under **Check MC → AI point suggestions**. You can change, erase or add to AI marks like your own. The agent never changes your marks or confirmed AI marks and never marks multiple-choice questions.
+
+If you grade the same submission while the agent marks it, Examance merges both: your marks stay, the agent's new ones are added.
+
+**Where the agent places marks.** Marks must never cover what a student wrote, and should not cover the exercise text either. The connector gives the agent the exam's print layout: the answer fields (gap lines, lined fields, squared or blank space), the printed exercise text and code, and the free space around them. The agent places its marks in the free space right beside the answer, gets a warning with a better spot when a mark covers printed text, a warning when a mark sits more than about 1 cm from the answer it grades, and checks its marks on a preview of the page before marking the rest of the class. The connector also checks every new mark against the student's handwriting on the scan itself and tells the agent which marks touch it, with a nearby spot on clear paper; this runs on your computer, and the connector downloads the PDF engine it needs (about 2 MB) once. This detail is known for exams printed after this update; for older exams the agent only knows where each exercise starts and places marks from what it sees on the scan. Check the placement when you confirm.
+
+**How the agent grades.** The connector hands the agent grading rules for a Bavarian Gymnasium: points in steps of 0.25, strictly against the solution in the exercise's LaTeX (every step and explanation it shows counts; a correct result without the required way gets only the points for the result, and the agent lists in its note which elements are there and which are missing), no double penalty (WF, FF), substance over form, alternative solutions accepted, nothing struck through, and comments in German unless you ask for another language in the chat. Since students also get the sample solution, its comments are usually one or two words; longer ones only for complex cases. Each error gets a line under the wrong part, an f at its end and the correction right after it. It reads your own marks on graded submissions first to match your style. Give its token the permissions to read exercises and exams, so it knows the expected answers.
+
+**Closing remark.** The agent writes a [closing remark](./grading#closing-remark), one line below the score table, only for some students: one word of praise for an outstanding result (grade 1), or, for a clear general weakness, what goes well and a general hint where to improve (for example "Gute Ideen – rechne noch sorgfältiger."). Most students get none, and it does not repeat the same wording, so the remark does not read as a stock phrase. It never names details of one exercise. It is orange until you confirm or change it, and while it is open no graded PDF of that student can be created.
+
+**Before it starts**, the agent sees which exercises you already graded or confirmed: it leaves them alone.
 
 ## Revoke a token {#revoke}
 

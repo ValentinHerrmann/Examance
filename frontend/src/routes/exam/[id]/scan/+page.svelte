@@ -59,6 +59,7 @@
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
   import { renderGradedPdf } from "#lib/export/gradedPdf";
+  import { assertNoUnconfirmedAgentScores } from "#lib/grading/agentSuggestions";
   import { downloadBlob } from "#lib/utils/download";
 
   interface Props {
@@ -418,6 +419,8 @@
       const sub = await submissionRepository.getById(examId, item.id, key);
       if (!sub) throw new Error("Scan data not found");
       const scores = await scoreRepository.getBySubmissionId(examId, sub.id, key);
+      // The same release block as every other graded-PDF path (issue #361).
+      assertNoUnconfirmedAgentScores(scores);
 
       const bytes = await renderGradedPdf(sub, scores, key, { fallbackKey: fallbackSessionKey, studentName: item.studentName, review });
       downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), examFileName(fileExam, [item.fallbackCode || item.id, FILE_KIND.graded], "pdf"));

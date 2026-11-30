@@ -1,7 +1,6 @@
 /** Per-exam results as the stats page, the CSV and the raw export show them (one derivation, so numbers match). */
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
-import { buildSubmissionMap } from '#lib/utils/studentLookup';
 import { exercisesOfVersion, findVersion, hasSeveralVersions, uniqueExercises, versionIdOf, versionsOf } from '#lib/exam/versions';
 import type { CsvExportRow } from './csvExport';
 import { calculateGradeFromPercentage } from './gradingKey';
@@ -75,14 +74,13 @@ function rowStatus(scanned: boolean, result: ExamResult | undefined): string {
   return '';
 }
 
-/** One row per student, ungraded ones included. */
-export async function buildGradeRows(
+/** One row per student, ungraded ones included; `submissionByStudent` is `buildSubmissionMap`'s, passed in so this module stays pure. */
+export function buildGradeRows(
   exam: ExamRecord | null,
   students: StudentRecord[],
-  submissions: SubmissionRecord[],
+  submissionByStudent: Map<string, SubmissionRecord>,
   { stats, totalMaxPoints, maxPointsByVersion: maxByVersion }: ComputedResults
-): Promise<GradeRow[]> {
-  const submissionByStudent = await buildSubmissionMap(submissions, students);
+): GradeRow[] {
   const resultBySubmission = new Map(stats.results.map((r) => [r.submissionId, r]));
   const ungraded = translate('stats.exportModal.ungraded');
   const several = exam ? hasSeveralVersions(exam) : false;

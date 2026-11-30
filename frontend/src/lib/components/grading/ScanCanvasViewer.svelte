@@ -26,8 +26,11 @@
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { ownTouches } from "./palmGuard";
   import CanvasNotice from "./CanvasNotice.svelte";
+  import TextMarkInput from "./TextMarkInput.svelte";
+  import { loadMarkFont } from "#lib/grading/markFont";
   import { AnnotationUndo } from "./annotationUndo";
   import { translate } from "#lib/i18n";
+  import { confirmRemark as confirmRemarkIn, remarkAnchor, setRemark as setRemarkIn } from "#lib/grading/closingRemark";
 
   interface Props {
     examId: string;
@@ -137,7 +140,9 @@
     checkpoint: (before) => undoer.checkpoint(before),
     onScratchOut: (removed, scribble) => undoer.scratchedOut(removed, scribble),
     askTarget: (page, point) => focus.askTarget(page, point),
+    askText: (at) => textInput?.ask(at) ?? Promise.resolve(null),
   });
+  let textInput: ReturnType<typeof TextMarkInput> | undefined = $state();
   // A reset in Settings (also from another tab) lets fingers draw again.
   onDestroy(penSeenStore.subscribe((seen) => input.setPenSeen(seen)));
   onDestroy(capabilitiesStore.subscribe((caps) => input.setScratchOut(caps?.gradingScratchOut !== false)));
@@ -172,6 +177,15 @@
     gradingStore.setScoreInputs(next.scoreInputs);
   }
 
+  /** Takes over a merged layer (AI marks an agent added while this page was open, issue #361); the history restarts, so an undo cannot drop them unseen. */
+  export function replaceStrokes(next: VectorStroke[]) {
+    input.discard();
+    undoer.reset();
+    persistStrokes(next);
+    recalcScores();
+    redrawAllOverlays();
+  }
+
   /** Clears every annotation without asking: one Undo brings it back. */
   export function clearAnnotations() {
     input.discard();
@@ -184,6 +198,24 @@
     undoer.checkpoint(before);
     undoer.offerUndo(translate("grading.canvas.cleared"));
   }
+
+  /** Applies a whole-layer change of the score card (closing remark) as one undo step; ignored while a scan loads. */
+  function applyLayer(next: VectorStroke[]) {
+    if (next === strokes || $gradingStore.strokesSubmissionId === null) return;
+    input.discard();
+    undoer.checkpoint(strokes);
+    persistStrokes(next);
+    redrawAllOverlays();
+    gradingStore.markDirty();
+  }
+
+  /** Writes the closing remark below the printed score table (`grading/closingRemark.ts`); empty text removes it. */
+  export function setRemark(text: string) {
+    const sizes = pageSizes.map((s) => ({ width: s.w, height: s.h }));
+    applyLayer(setRemarkIn(strokes, text, remarkAnchor(scoreBoxes?.pages, sizes, text, (page) => scoreLayer.homography(page))));
+  }
+
+  export const confirmRemark = () => applyLayer(confirmRemarkIn(strokes, new Date().toISOString()));
 
   /** Replaces the page stack with `sizes` (fresh canvases) and waits until they are in the DOM. */
   async function setPages(sizes: PageSize[]) {
@@ -219,7 +251,7 @@
     if (annBytes) {
       persistStrokes(JSON.parse(new TextDecoder().decode(annBytes)));
       redrawAllOverlays();
-      if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser")) {
+      if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser" && s.tool !== "text")) {
         recalcScores();
       }
     } else {
@@ -394,6 +426,8 @@
   export const resetZoom = fitToPage;
 
   onMount(() => {
+    // Text marks drawn before their handwriting font arrived are drawn again with it.
+    void loadMarkFont().then(() => redrawAllOverlays());
     const stopResize = zoom.observeResize();
     const onHidden = () => {
       if (document.visibilityState === "hidden") input.reset();
@@ -533,6 +567,7 @@
   style="padding-{side}: {VIEWPORT_PADDING + inset}px"
 >
   <CanvasNotice bind:this={notice} />
+  <TextMarkInput bind:this={textInput} />
   <!-- No `max-w-full` here: it silently clamped every zoom above 100% instead of letting the viewport scroll, so zooming in did nothing. -->
   <!-- touch-none and select-none on the whole stack: fingers pan and pinch through our handlers (also between pages), and a long press never selects or opens a menu that cancels the pen. Safari ignores both for the Apple Pencil, so `ownTouches` cancels the touch events too (issue #321). -->
   <div

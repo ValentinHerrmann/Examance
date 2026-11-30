@@ -32,6 +32,7 @@ The toolbox never scrolls: when the screen is too short for every button, the st
 | Tool | Does |
 |---|---|
 | **Pen**, **Line**, **Eraser** | Freehand marks in red, straight lines, erase |
+| **Text** | Writes a short correction (e.g. the correct value; up to 3 lines of 40 characters, wrapped at word boundaries, Shift+Enter starts a new line) where you tap, in a handwriting font, so the sheet shows it was graded by hand; choose small, normal or large and press Enter. Counts no points |
 | **Focus** | Dims the scan outside the selected exercise, see [the right exercise for every mark](#exercise-check) |
 | **+1.0**, **+0.5**, **+0.25** | Correct, half or quarter correct: adds the points to the stamp target |
 | **−1.0**, **−0.5**, **−0.25** | Deductions |
@@ -74,11 +75,19 @@ Without an up-to-date answer-sheet template (the same one the [score boxes](#sco
 
 The exam prints a score box next to each exercise and each part, and a table at the end with every exercise, the total (Σ) and the grade. While you grade, Examance writes the points into these boxes on the scan, and into the graded PDF you export or hand back. An exercise's box is filled once it is graded; the total and the grade follow when the submission is complete. You never fill in the table by hand. If the exam was changed after its answer-sheet template was created, the boxes stay empty, because the printed sheet no longer matches.
 
+## Closing remark {#closing-remark}
+
+Below the exercises, the score card has a **Closing remark** field, e.g. "Great work!". Examance writes it in one line below the score table on the cover page, ending flush with the table's right edge, in the same handwriting font, and it goes into the graded PDF. Change the text to change it; clear the field to remove it. Undo works for it like for any mark. Without a printed score table it goes to the bottom right of page 1.
+
 ## Multiple choice while grading {#multiple-choice}
 
 For single and multiple choice questions the detected ticks are applied automatically, including the exercise's penalty for wrong ticks. You can review and correct them before saving.
 
 The thorough way to check detections is the **Check MC** step, which lists unsure detections first, see [MC verification](./scanning#mc-verification). If a page could not be aligned, the grading view says so: grade that exercise by hand.
+
+## Suggestions and marks of an AI agent {#ai-suggestions}
+
+When an [AI agent](./agents#suggestions) suggested points, the exercise's row carries an **AI** badge with its reason. Its marks on the scan are **orange** (pen and line dashed). Check the suggestion and the marks on the sheet, change what does not fit and click **Confirm**: the suggestion then counts like your own grading, and every AI mark of the exercise turns red. Until then they stay out of every graded PDF, and results cannot be shared, sent or exported. A closing remark the agent wrote is orange too, with **AI · Confirm** above the field: confirm it or change its text (it then counts as yours). Until then no graded PDF of that student can be created. If the agent marks while you grade the same submission, Examance merges both, see [AI marks on the scan](./agents#marks).
 
 ## Classes graded on paper {#paper}
 

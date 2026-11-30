@@ -1,5 +1,5 @@
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
+import { loadExamExerciseSets } from "#lib/grading/mcExamLoad";
 import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { studentRepository } from "#lib/repositories/studentRepository";
@@ -9,11 +9,8 @@ import type { ExerciseRecord, OmrScoreMeta, SubmissionRecord } from "#lib/db/sch
 import type { OmrRunInfo } from "#lib/grading/omrSettings";
 import { formatStudentName } from "#lib/utils/studentQr";
 import { translate } from "#lib/i18n";
+import { collectAgentSuggestions, isAgentSuggestion, isScoreReviewed, lastScorePerExercise, type AgentSuggestionItem } from "#lib/grading/agentSuggestions";
 
-/** The one definition of "a teacher has verified this score row" (an OMR reading or an agent suggestion, issue #361). A re-run must never touch a row for which this is true (issue #32), and the dashboard/queues count by it. */
-export function isScoreReviewed(omrMeta: Pick<OmrScoreMeta, "source" | "reviewedAt"> | undefined): boolean {
-  return !!omrMeta && (omrMeta.source === "manual" || !!omrMeta.reviewedAt);
-}
 
 /** How each detection algorithm would have read the verified boxes: the deciding one (its stored `detectedState`/`provisional`) and the shadow one (`alt`). Lets a teacher see on their own sheets whether switching `params.algorithm` would help before switching. */
 export interface McAlgorithmScore {
@@ -90,15 +87,19 @@ export function mcQueue(items: McDetectionItem[], category: McQueueCategory): Mc
 
 /** What the MC step shows: open failed/unsure items and the sure ones looked at. */
 export interface McCheckSummary {
+  /** Open failed/unsure MC items plus unconfirmed AI suggestions (issue #361). */
   open: number;
+  agentOpen: number;
   sureTotal: number;
   sureReviewed: number;
 }
 
-export function summarizeMcCheck(items: McDetectionItem[]): McCheckSummary {
+export function summarizeMcCheck(items: McDetectionItem[], agentItems: readonly AgentSuggestionItem[] = []): McCheckSummary {
   const sure = mcQueue(items, "confident");
+  const agentOpen = agentItems.filter((i) => !i.reviewedAt).length;
   return {
-    open: [...mcQueue(items, "failed"), ...mcQueue(items, "unsure")].filter((i) => !i.isReviewed).length,
+    open: [...mcQueue(items, "failed"), ...mcQueue(items, "unsure")].filter((i) => !i.isReviewed).length + agentOpen,
+    agentOpen,
     sureTotal: sure.length,
     sureReviewed: sure.filter((i) => i.isReviewed).length,
   };
@@ -174,6 +175,8 @@ export interface McVerificationStats {
   undetectedScoreCount: number;
   /** Per-algorithm accuracy on verified boxes that carry both verdicts; empty before any. */
   algorithmComparison: McAlgorithmScore[];
+  /** AI suggestions on any exercise (issue #361), open first; never part of `items`. */
+  agentItems: AgentSuggestionItem[];
 }
 
 type ScoreRow = Awaited<ReturnType<typeof scoreRepository.getByExamId>>[number];
@@ -206,18 +209,6 @@ function groupBySubmission(allScores: ScoreRow[]): Map<string, ScoreRow[]> {
     else scoresBySubmission.set(sc.submissionId, [sc]);
   }
   return scoresBySubmission;
-}
-
-/** Defensive: storage doesn't enforce one score row per (submission, exercise) and a re-ingest can leave stale duplicates that would inflate totals. Keeps the last per exercise, preferring a manual correction over a raw OMR read. */
-function lastScorePerExercise(rawScores: ScoreRow[]): Map<string, ScoreRow> {
-  const scoreByExercise = new Map<string, ScoreRow>();
-  for (const sc of rawScores) {
-    const existing = scoreByExercise.get(sc.exerciseId);
-    if (!existing || existing.omrMeta?.source !== "manual") {
-      scoreByExercise.set(sc.exerciseId, sc);
-    }
-  }
-  return scoreByExercise;
 }
 
 type BoxTally = (algorithm: number, verdict: BoxVerdict, label: boolean) => void;
@@ -289,7 +280,8 @@ function collectDetectionItems(
   submissions.forEach((sub, i) => {
     for (const sc of lastScorePerExercise(scoresBySubmission.get(sub.id) ?? []).values()) {
       const ex = exerciseById.get(sc.exerciseId);
-      if (!ex) continue;
+      // AI suggestions have their own queue: they never enter the MC queues or the OMR quality figures.
+      if (!ex || isAgentSuggestion(sc.omrMeta)) continue;
       if (!sc.omrMeta) {
         if (sc.score !== undefined) undetectedScoreCount++;
         continue;
@@ -377,8 +369,8 @@ export async function computeMcVerificationStats(
   examId: string,
   key: CryptoKey | null
 ): Promise<McVerificationStats> {
-  const [exercises, submissions, students, mcGroups] = await Promise.all([
-    loadExamMcExercises(examId, key),
+  const [{ all: allExercises, mc: exercises }, submissions, students, mcGroups] = await Promise.all([
+    loadExamExerciseSets(examId, key),
     submissionRepository.getByExamId(examId, key),
     studentRepository.getByExamId(examId, key),
     loadLocalMcGroups(examId).catch(() => []),
@@ -427,6 +419,8 @@ export async function computeMcVerificationStats(
     templatesUsed: summarizeTemplates(items),
     undetectedScoreCount,
     algorithmComparison: [...algoScores.values()].sort((a, b) => a.algorithm - b.algorithm),
+    // Resolved MC rows win, so a library-resolved MC question keeps its label and its warning.
+    agentItems: collectAgentSuggestions(submissions, labels, scoresBySubmission, new Map([...allExercises, ...exercises].map((e) => [e.id, e]))),
   };
 }
 

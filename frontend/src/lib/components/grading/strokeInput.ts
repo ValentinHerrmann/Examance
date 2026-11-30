@@ -30,6 +30,8 @@ export interface StrokeInputView {
   onScratchOut(removed: VectorStroke[], scribble: VectorStroke): void;
   /** Asks whether a new mark at `point` goes to the active exercise (issue #234): null = no question; else resolves true once the store holds the chosen target, false to drop the mark. */
   askTarget(page: number, point: Point): Promise<boolean> | null;
+  /** Asks for a text mark's words at a screen point; null when cancelled. */
+  askText(at: ClientPoint): Promise<{ text: string; fontPx: number } | null>;
 }
 
 const ACCIDENTAL_MS = 300;
@@ -193,12 +195,21 @@ export class StrokeInput {
       if (asking) {
         // The question takes the gesture: a pen stroke is drawn again afterwards, a stamp lands on the chosen target.
         this.pointers.up(e.pointerId);
-        const stamp = state.drawTool !== 'pen' && state.drawTool !== 'line';
+        const tool = state.drawTool;
+        const stamp = tool !== 'pen' && tool !== 'line';
+        const at = { clientX: e.clientX, clientY: e.clientY };
         void asking.then((go) => {
-          if (go && stamp) this.placeAnsweredStamp(point, page);
+          if (!go || !stamp) return;
+          if (tool === 'text') this.placeText(point, page, at);
+          else this.placeAnsweredStamp(point, page);
         });
         return;
       }
+    }
+    if (state.drawTool === 'text') {
+      this.pointers.up(e.pointerId);
+      this.placeText(point, page, { clientX: e.clientX, clientY: e.clientY });
+      return;
     }
     capture(e);
     this.page = page;
@@ -226,6 +237,17 @@ export class StrokeInput {
     this.stampIndex = null;
     this.placeStamp(newStroke(get(gradingStore), this.view.exercises(), point, page), page);
     this.endGesture();
+  }
+
+  /** A text mark: the words are asked at the click, then it lands like a stamp; one undo entry of its own. */
+  private placeText(point: Point, page: number, at: ClientPoint) {
+    void this.view.askText(at).then((entry) => {
+      if (!entry) return;
+      this.before = this.view.strokes();
+      this.stampIndex = null;
+      this.placeStamp({ ...newStroke(get(gradingStore), this.view.exercises(), point, page), ...entry }, page);
+      this.endGesture();
+    });
   }
 
   /** A stamp is complete on touch. */
