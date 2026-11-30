@@ -19,7 +19,10 @@ interface SubmissionRow {
 
 type MarkAuthor = 'teacher' | 'ai_unconfirmed' | 'ai_confirmed';
 
-const authorOf = (s: VectorStroke): MarkAuthor => (s.source !== 'agent' ? 'teacher' : s.confirmedAt ? 'ai_confirmed' : 'ai_unconfirmed');
+function authorOf(s: VectorStroke): MarkAuthor {
+  if (s.source !== 'agent') return 'teacher';
+  return s.confirmedAt ? 'ai_confirmed' : 'ai_unconfirmed';
+}
 
 /** Marks per exercise, part, page and author (the teacher, AI marks still to confirm, confirmed AI marks), counted by tool (stamps such as check_full, pen strokes); coordinates stay out. */
 export function summarizeStrokes(strokes: VectorStroke[]) {

@@ -72,21 +72,23 @@ export interface LayoutArea {
 
 const frac = (value: number) => Math.round(value * 1000) / 1000;
 
+/** One region's stretch on each page it covers, as page fractions. */
+function regionPieces(region: { exerciseIds: string[]; partLabel: string | null; start: number; end: number }, pageHeights: number[]): LayoutArea[] {
+  const from = pageAndTop(region.start);
+  const to = pageAndTop(region.end);
+  const pieces: LayoutArea[] = [];
+  for (let page = from.page; page <= to.page; page++) {
+    const height = pageHeights[page - 1] ?? 0;
+    const top = page === from.page ? from.top : 0;
+    const bottom = page === to.page ? to.top : height;
+    if (height <= 0 || bottom <= top) continue;
+    pieces.push({ exercise_ids: region.exerciseIds, ...(region.partLabel ? { part: region.partLabel } : {}), page, top: frac(top / height), bottom: frac(bottom / height) });
+  }
+  return pieces;
+}
+
 /** Every exercise and part area of a pinned layout, split per page, as page fractions; empty without score boxes. */
 export function layoutAreas(payload: Pick<OmrTemplatePayload, 'pages' | 'positions'>): LayoutArea[] {
   const map = buildExerciseRegions(payload.pages, payload.positions ?? {});
-  const areas: LayoutArea[] = [];
-  for (const region of map.regions) {
-    const from = pageAndTop(region.start);
-    const to = pageAndTop(region.end);
-    for (let page = from.page; page <= to.page; page++) {
-      const height = map.pageHeights[page - 1] ?? 0;
-      if (height <= 0) continue;
-      const top = page === from.page ? from.top : 0;
-      const bottom = page === to.page ? to.top : height;
-      if (bottom <= top) continue;
-      areas.push({ exercise_ids: region.exerciseIds, ...(region.partLabel ? { part: region.partLabel } : {}), page, top: frac(top / height), bottom: frac(bottom / height) });
-    }
-  }
-  return areas;
+  return map.regions.flatMap((region) => regionPieces(region, map.pageHeights));
 }
