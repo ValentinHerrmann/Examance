@@ -21,7 +21,7 @@ export class ConfigError extends Error {}
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const TOKEN_RE = /^(exa_[0-9a-f]{32}\.[A-Za-z0-9_-]{43})(?:\.([A-Za-z0-9_-]{43}))?$/;
 
-function origin(name: string, value: string | undefined): string {
+export function origin(name: string, value: string | undefined): string {
   if (!value) throw new ConfigError(`${name} is not set. Copy the command from Examance → Settings → AI agents (MCP).`);
   try {
     const url = new URL(value);
@@ -40,7 +40,7 @@ function defaultApi(frontend: string): string {
 }
 
 /** The per-user cache root: `EXAMANCE_CACHE_DIR`, else XDG / %LOCALAPPDATA% / ~/.cache. */
-function cacheRoot(env: NodeJS.ProcessEnv): string {
+export function cacheRoot(env: NodeJS.ProcessEnv): string {
   if (env.EXAMANCE_CACHE_DIR) return path.resolve(env.EXAMANCE_CACHE_DIR);
   if (process.platform === 'win32' && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, 'examance-mcp');
   return path.join(env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'examance-mcp');

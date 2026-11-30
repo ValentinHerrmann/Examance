@@ -15,7 +15,9 @@ Ob Ihr Konto Agenten verwenden darf, entscheidet die Administration Ihrer Instal
 3. Erstellen Sie einen Zugang (siehe unten) und kopieren Sie ihn.
 4. Tragen Sie den Connector in Ihrem KI-Client ein. Die Einstellungen zeigen einen fertigen Befehl für **Claude Code** und einen Konfigurationsblock für **andere MCP-Clients** (Claude Desktop, LM Studio, Cline, …). Ersetzen Sie `/path/to/examance-mcp.mjs` durch den Speicherort der Datei und `exa_…` durch Ihren Zugang.
 
-Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell. Melden die Einstellungen den Connector als **veraltet**, laden Sie ihn neu herunter.
+Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell.
+
+Den Connector laden Sie **nur einmal** herunter: Bei jedem Start durch Ihren KI-Client holt er sich die aktuelle Version von Ihrem Examance und führt sie nur aus, wenn sie die Signatur Ihrer Installation trägt. Wird Examance aktualisiert, während Ihr Agent arbeitet, bittet der Agent Sie, den Connector neu zu starten (in Claude Code: `/mcp`, dann „examance“ neu verbinden). Ohne Netzverbindung nutzt er die zuletzt geholte Version. Neu herunterladen müssen Sie ihn nur, wenn er Sie darum bittet.
 
 ## Schnellere Antworten {#speed}
 

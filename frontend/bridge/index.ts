@@ -18,6 +18,7 @@ import { registerScanTools } from './tools/scans';
 import { registerScoreTools } from './tools/scores';
 import { registerStudentTools } from './tools/students';
 import { KeyRing } from './keys';
+import { UpdateWatch } from './updates';
 import type { ToolContext } from './tools/common';
 
 interface Whoami {
@@ -64,9 +65,12 @@ async function main(): Promise<void> {
   if (config.version !== '0.0.0' && serverMajor !== null && serverMajor > 0 && major(config.version) !== serverMajor) {
     throw new ConfigError(`This connector (${config.version}) does not fit Examance ${me.server_version}. Download the current one in Settings → AI agents (MCP).`);
   }
-  const outdated = config.version !== '0.0.0' && newer(me.server_version, config.version);
-  const notice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
-  if (notice) log(notice);
+  // Under the launcher this connector is the instance's own build; only a stand-alone copy can fall behind.
+  const outdated = !globalThis.__EXAMANCE_LAUNCHER__ && config.version !== '0.0.0' && newer(me.server_version, config.version);
+  const startNotice = outdated ? `Note: this Examance connector (${config.version}) is older than the server (${me.server_version}); download the current one in Settings.` : '';
+  if (startNotice) log(startNotice);
+  const updates = new UpdateWatch(config);
+  const notice = () => [startNotice, updates.notice()].filter(Boolean).join('\n');
   void pruneOtherVersions(config.cacheDir);
 
   const packages: LatexPackageEntry[] = storedEntries(me.latex_packages?.entries ?? []);
@@ -77,7 +81,7 @@ async function main(): Promise<void> {
     {
       instructions: [
         `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly.`,
-        notice,
+        startNotice,
         studentNote(config.allowStudentData, config.keySecret !== null, me.scopes),
       ]
         .filter(Boolean)

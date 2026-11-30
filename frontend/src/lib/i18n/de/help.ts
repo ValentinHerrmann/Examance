@@ -75,7 +75,7 @@ export const help = {
         agents: {
             title: 'KI-Agenten (MCP)',
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
-            s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem angezeigten Befehl in Ihrem KI-Client ein. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
+            s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem angezeigten Befehl in Ihrem KI-Client ein. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
             s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung; der Schritt „MC prüfen“ listet die offenen.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },

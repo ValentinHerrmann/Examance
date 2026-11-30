@@ -15,7 +15,9 @@ Whether your account may use agents is decided by the administrators of your ins
 3. Create an access token (see below) and copy it.
 4. Add the connector to your AI client. Settings shows a ready-made command for **Claude Code** and a configuration block for **other MCP clients** (Claude Desktop, LM Studio, Cline, …). Replace `/path/to/examance-mcp.mjs` with where you saved the file and `exa_…` with your token.
 
-On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast. If Settings reports the connector as **outdated**, download it again.
+On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast.
+
+You download the connector **only once**: every time your AI client starts it, it fetches the current version from your Examance and runs it only if it carries your installation's signature. If Examance is updated while your agent is working, the agent tells you to restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). Without a network connection it uses the last version it fetched. Download it again only if it asks you to.
 
 ## Faster answers {#speed}
 

@@ -185,7 +185,17 @@ VITE_LEGAL_NAME="…" VITE_LEGAL_STREET="…" VITE_LEGAL_POSTCODE_CITY="…" VIT
 npm run build
 ```
 
-The build downloads about 500 MB of browser LaTeX engine files and writes the site to `frontend/build/`. Its version comes from the `VERSION` file of the release. It also bundles the AI-agent connector (`npm run bridge:build`, issue #361) to `build/agent/examance-mcp.mjs`, which teachers download in Settings; serve it with the `/agent/*` headers from `_headers`.
+The build downloads about 500 MB of browser LaTeX engine files and writes the site to `frontend/build/`. Its version comes from the `VERSION` file of the release. It also bundles the AI-agent connector (`npm run bridge:build`, issue #361) into `build/agent/`: the launcher `examance-mcp.mjs`, which teachers download once in Settings, and the signed connector it fetches on every start (`connector.mjs`, `manifest.json`). Serve them with the `/agent/*` headers from `_headers`.
+
+#### Connector signing key
+
+The build signs the connector, and the launcher runs only connectors signed with this installation's key, so **a build without a key fails**. Create the key once, keep it and back it up like any other secret:
+
+```bash
+npm run bridge:keygen
+```
+
+It writes `frontend/.bridge-signing-key` (git-ignored), which later builds read, and prints a one-line `BRIDGE_SIGNING_KEY=…` for build environments that start from a clean checkout (CI, Cloudflare Pages). Use the **same key for every build** of an installation. A new key means teachers must download the connector again, unless you build with the old *public* key (printed by the build) in `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS`, which keeps launchers from before the change working.
 
 Set them in the build environment or in `frontend/.env` (template: `frontend/.env.example`, git-ignored once copied); the environment wins over the file.
 
@@ -193,6 +203,7 @@ Set them in the build environment or in `frontend/.env` (template: `frontend/.en
 |---|---|
 | `PUBLIC_API_URL` | Optional: the API's address. Empty means `https://api.` plus the frontend's host, worked out in the browser. Set it to avoid a second subdomain level (`preview.example.org` → `https://preview-api.example.org` instead of `api.preview.example.org`, which many wildcard certificates do not cover). It must share the frontend's registrable domain, or the `SameSite=Strict` session cookies are not sent. Setting it also puts the exact origin into the Content Security Policy's `connect-src` (otherwise it allows any `https:` address). |
 | `VITE_LEGAL_NAME`, `VITE_LEGAL_STREET`, `VITE_LEGAL_POSTCODE_CITY`, `VITE_LEGAL_EMAIL`, optional `VITE_LEGAL_PHONE` | Operator details on the legal notice and privacy policy (`/legal/impressum`, `/legal/datenschutz`). They are built into the public pages, not stored in the repository. Without them both pages show marked placeholders and a "not configured" banner. Retention periods on the privacy page come from the backend at runtime. |
+| `BRIDGE_SIGNING_KEY` | **Required** unless `frontend/.bridge-signing-key` exists: the connector's Ed25519 signing key ([above](#connector-signing-key)). Optional `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS` lists old public keys during a key change. |
 | `PUBLIC_DOCS_URL` | Optional: base URL of this documentation site, for the footer's "Documentation" link and the in-app help's links to user-guide sections (default: `https://docs.examance.de/`). |
 | `PUBLIC_DOMAIN_MOVE_FROM`, `PUBLIC_DOMAIN_MOVE_FROM_API_URL`, `PUBLIC_DOMAIN_MOVE_TO`, `PUBLIC_DOMAIN_MOVE_REDIRECT_DATE` | Only while moving to a new domain: the old frontend host, the API it keeps using until the redirect, the new origin and the day the old host starts forwarding ([Move to another domain](domain_move.md)). |
 
@@ -237,7 +248,7 @@ The app explains this in the console itself. **Never fix it by widening `script-
    ```
 
    Also take `docker-compose.deploy.yml` and `restore-backup.sh` from the new release, and compare `.env` with the new `deploy/env.prod.example`.
-4. Frontend: build and deploy the same release (section 5).
+4. Frontend: build and deploy the same release (section 5), with the installation's connector signing key.
 5. Check that the footer shows one version without colour.
 
 Migrations run forward only: going back to an older image does not undo them.

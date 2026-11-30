@@ -58,7 +58,7 @@
 
   onMount(() => {
     void load();
-    // Until the connector is built into this frontend (the bridge step of issue #361), the download is shown as unavailable.
+    // A frontend built without the connector (SPA fallback answers HTML) shows the download as unavailable.
     fetch(BRIDGE_PATH, { method: "HEAD" })
       .then((res) => (bridgeAvailable = res.ok && !(res.headers.get("content-type") ?? "").includes("text/html")))
       .catch(() => (bridgeAvailable = false));

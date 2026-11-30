@@ -7,7 +7,7 @@ export const agents = {
         heading: 'Connector',
         download: 'Connector herunterladen',
         unavailable: 'Der Connector ist auf diesem Server noch nicht verfügbar.',
-        hint: 'Benötigt Node.js 22 oder neuer. Starten Sie ihn mit „node examance-mcp.mjs“; Adresse und Zugang übergeben Sie als Umgebungsvariablen.',
+        hint: 'Benötigt Node.js 22 oder neuer. Starten Sie ihn mit „node examance-mcp.mjs“; Adresse und Zugang übergeben Sie als Umgebungsvariablen. Sie laden ihn nur einmal herunter: Bei jedem Start holt er sich die aktuelle, von diesem Server signierte Version.',
         claudeCode: 'Claude Code',
         json: 'Andere MCP-Clients (Claude Desktop, LM Studio, Cline, …)',
         speedHint: 'Schnellere Antworten in Claude Code: Starten Sie es mit ENABLE_TOOL_SEARCH=false, dann lädt es alle Examance-Werkzeuge sofort (die lesenden tun das immer). claude --debug=mcp zeigt, wie lange jeder Werkzeugaufruf gedauert hat.',
