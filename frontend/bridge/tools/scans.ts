@@ -2,9 +2,10 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { PDFDocument } from 'pdf-lib';
+import { cropToRegion, drawStrokesOnPdf } from '../pdfStrokes';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { privateTempDir, writeLocalFile } from '../files';
-import { openScan } from '../scanAccess';
+import { openScan, scanDocument } from '../scanAccess';
 import { answer } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -50,6 +51,39 @@ export function registerScanTools(ctx: StudentContext): void {
           : await writeLocalFile(ctx.config, path.join(temp, `${id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false });
         const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
         return { pdf_path: file, pages, marks: strokes.length > 0 ? summarizeStrokes(strokes) : undefined };
+      }),
+  );
+
+  const fraction = z.number().min(0).max(1);
+  ctx.server.registerTool(
+    'scan_preview',
+    {
+      title: 'Preview one scan page with its marks',
+      description: `Writes one page of a submission's scan, with the marks drawn as the app draws them (your unconfirmed marks orange, the rest red), to a PDF file in a private temporary folder; open the file to look at it. Give region (page fractions, 0..1 from the top left) to crop to the part you want to check, e.g. one exercise: a small crop costs far fewer tokens than the whole page. Use it after annotations_set to check that no mark covers the student's writing or the exercise text and that each mark sits right beside the answer it grades. Text in characters outside Western European ones shows as "?" here only. ${LOCAL_ONLY}`,
+      inputSchema: {
+        exam_id: z.string(),
+        submission_id: z.string(),
+        page: z.number().int().min(1),
+        include_marks: z.boolean().default(true),
+        region: z.object({ left: fraction, top: fraction, right: fraction, bottom: fraction }).refine((r) => r.right > r.left && r.bottom > r.top, 'region needs right > left and bottom > top').optional(),
+      },
+      // Writes a file into its private temporary folder only.
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    (args) =>
+      answer(ctx, 'scan_preview', async () => {
+        requireStudentScope(ctx, 'scans:read');
+        const { id, pdf, strokes } = await openScan(ctx, args.exam_id, args.submission_id);
+        const src = await scanDocument(pdf);
+        if (args.page > src.getPageCount()) throw new Error(`page ${args.page}: the scan has ${src.getPageCount()} page(s)`);
+        const out = await PDFDocument.create();
+        const [page] = await out.copyPages(src, [args.page - 1]);
+        out.addPage(page);
+        if (args.include_marks) await drawStrokesOnPdf(out, page, strokes, args.page);
+        if (args.region) cropToRegion(page, args.region);
+        const temp = await privateTempDir();
+        const file = await writeLocalFile(ctx.config, path.join(temp, `${id}-page${args.page}-preview.pdf`), ['.pdf'], 'pdf_path', await out.save(), { extraRoot: temp, cache: false });
+        return { pdf_path: file, page: args.page, region: args.region, marks: args.include_marks ? strokes.filter((st) => (st.pageNumber ?? 1) === args.page).length : undefined };
       }),
   );
 }
