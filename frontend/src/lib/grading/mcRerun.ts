@@ -1,7 +1,6 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
-import { isScoreReviewed } from "#lib/grading/agentSuggestions";
-import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
+import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 import { createOmrRun, type OmrRunInfo } from "#lib/grading/omrSettings";
 import { resolveMcExercises } from "#lib/grading/mcExerciseHash";

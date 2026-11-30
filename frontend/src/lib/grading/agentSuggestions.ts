@@ -37,6 +37,15 @@ export function assertNoUnconfirmedAgentScores(rows: readonly Pick<ExerciseScore
   if (count > 0) throw new UnconfirmedAgentScoresError(count);
 }
 
+/** Defensive: storage doesn't enforce one score row per (submission, exercise) and a re-ingest can leave stale duplicates that would inflate totals. Keeps the last per exercise, preferring a manual correction over a raw OMR read. */
+export function lastScorePerExercise<T extends Pick<ExerciseScoreRecord, 'exerciseId' | 'omrMeta'>>(rows: readonly T[]): Map<string, T> {
+  const byExercise = new Map<string, T>();
+  for (const row of rows) {
+    if (byExercise.get(row.exerciseId)?.omrMeta?.source !== 'manual') byExercise.set(row.exerciseId, row);
+  }
+  return byExercise;
+}
+
 /** One agent suggestion as the Verify step's AI queue lists it; `onMc` flags one on an MC question (the connector refuses those, so it got there by accident). */
 export interface AgentSuggestionItem {
   submissionId: string;
@@ -53,7 +62,7 @@ export interface AgentSuggestionItem {
 type ScoreRowLike = Pick<ExerciseScoreRecord, 'exerciseId' | 'score' | 'partScores' | 'omrMeta'>;
 type ExerciseLike = { id: string; title?: string; name?: string; questionType?: string };
 
-/** Every agent row of the exam, open ones first, in submission order; `labels[i]` names `submissions[i]`. */
+/** Every live agent row of the exam, open ones first, in submission order; `labels[i]` names `submissions[i]`. */
 export function collectAgentSuggestions(
   submissions: readonly { id: string }[],
   labels: readonly string[],
@@ -62,7 +71,8 @@ export function collectAgentSuggestions(
 ): AgentSuggestionItem[] {
   const items: AgentSuggestionItem[] = [];
   submissions.forEach((sub, i) => {
-    for (const sc of scoresBySubmission.get(sub.id) ?? []) {
+    // One row per exercise, as the MC queues count: a stale duplicate must neither repeat a key nor stand in for the live row.
+    for (const sc of lastScorePerExercise(scoresBySubmission.get(sub.id) ?? []).values()) {
       if (!isAgentSuggestion(sc.omrMeta)) continue;
       const ex = exerciseById.get(sc.exerciseId);
       items.push({

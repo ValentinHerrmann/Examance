@@ -1,15 +1,15 @@
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
+import { loadExamExerciseSets } from "#lib/grading/mcExamLoad";
 import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { studentRepository } from "#lib/repositories/studentRepository";
 import { joinKey, joinKeys } from "#lib/crypto/pseudonymKey";
-import { loadExamExercisesEncrypted, loadLocalMcGroups } from "#lib/db/dbEncryption";
+import { loadLocalMcGroups } from "#lib/db/dbEncryption";
 import type { ExerciseRecord, OmrScoreMeta, SubmissionRecord } from "#lib/db/schema";
 import type { OmrRunInfo } from "#lib/grading/omrSettings";
 import { formatStudentName } from "#lib/utils/studentQr";
 import { translate } from "#lib/i18n";
-import { collectAgentSuggestions, isAgentSuggestion, isScoreReviewed, type AgentSuggestionItem } from "#lib/grading/agentSuggestions";
+import { collectAgentSuggestions, isAgentSuggestion, isScoreReviewed, lastScorePerExercise, type AgentSuggestionItem } from "#lib/grading/agentSuggestions";
 
 
 /** How each detection algorithm would have read the verified boxes: the deciding one (its stored `detectedState`/`provisional`) and the shadow one (`alt`). Lets a teacher see on their own sheets whether switching `params.algorithm` would help before switching. */
@@ -211,18 +211,6 @@ function groupBySubmission(allScores: ScoreRow[]): Map<string, ScoreRow[]> {
   return scoresBySubmission;
 }
 
-/** Defensive: storage doesn't enforce one score row per (submission, exercise) and a re-ingest can leave stale duplicates that would inflate totals. Keeps the last per exercise, preferring a manual correction over a raw OMR read. */
-function lastScorePerExercise(rawScores: ScoreRow[]): Map<string, ScoreRow> {
-  const scoreByExercise = new Map<string, ScoreRow>();
-  for (const sc of rawScores) {
-    const existing = scoreByExercise.get(sc.exerciseId);
-    if (!existing || existing.omrMeta?.source !== "manual") {
-      scoreByExercise.set(sc.exerciseId, sc);
-    }
-  }
-  return scoreByExercise;
-}
-
 type BoxTally = (algorithm: number, verdict: BoxVerdict, label: boolean) => void;
 
 /** Feeds the per-algorithm comparison from a reviewed score's boxes that carry both verdicts. */
@@ -381,10 +369,8 @@ export async function computeMcVerificationStats(
   examId: string,
   key: CryptoKey | null
 ): Promise<McVerificationStats> {
-  const [exercises, allExercises, submissions, students, mcGroups] = await Promise.all([
-    loadExamMcExercises(examId, key),
-    // Only labels for the AI queue: a failed read leaves them blank rather than hiding the suggestions.
-    loadExamExercisesEncrypted(examId, key).catch(() => []),
+  const [{ all: allExercises, mc: exercises }, submissions, students, mcGroups] = await Promise.all([
+    loadExamExerciseSets(examId, key),
     submissionRepository.getByExamId(examId, key),
     studentRepository.getByExamId(examId, key),
     loadLocalMcGroups(examId).catch(() => []),
@@ -433,7 +419,8 @@ export async function computeMcVerificationStats(
     templatesUsed: summarizeTemplates(items),
     undetectedScoreCount,
     algorithmComparison: [...algoScores.values()].sort((a, b) => a.algorithm - b.algorithm),
-    agentItems: collectAgentSuggestions(submissions, labels, scoresBySubmission, new Map(allExercises.map((e) => [e.id, e]))),
+    // Resolved MC rows win, so a library-resolved MC question keeps its label and its warning.
+    agentItems: collectAgentSuggestions(submissions, labels, scoresBySubmission, new Map([...allExercises, ...exercises].map((e) => [e.id, e]))),
   };
 }
 

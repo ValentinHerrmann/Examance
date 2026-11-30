@@ -67,6 +67,9 @@ describe('scores_suggest guards', () => {
     expect(blockedBy({ id: 'r', submissionId: 's', exerciseId: 'e', score: 1 })).toMatch(/teacher/);
     expect(blockedBy({ id: 'r', submissionId: 's', exerciseId: 'e', score: 1, omrMeta: { source: 'omr', confidence: 'high' } })).toMatch(/scan/);
     expect(blockedBy({ id: 'r', submissionId: 's', exerciseId: 'e', decryptFailed: 'error' })).toMatch(/opened/);
+    // A cleared teacher value is null in the sealed JSON; ticked options without meta still count as graded.
+    expect(blockedBy({ id: 'r', submissionId: 's', exerciseId: 'e', score: null as unknown as undefined, partScores: { a: null } })).toBeNull();
+    expect(blockedBy({ id: 'r', submissionId: 's', exerciseId: 'e', selectedOptions: [1] })).toMatch(/teacher/);
   });
 
   it('checks points against the exercise and refuses MC questions', () => {

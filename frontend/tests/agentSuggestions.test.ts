@@ -57,6 +57,21 @@ describe('the Verify step\'s AI queue (issue #361)', () => {
     expect(items[2].note).toBe('ok');
   });
 
+  it('lists a submission and exercise once, and never a stale agent row behind a teacher correction', () => {
+    const dupes = new Map([
+      ['s1', [
+        { exerciseId: 'ex-text', score: 1, omrMeta: meta('agent') },
+        { exerciseId: 'ex-text', score: 2, omrMeta: meta('agent') },
+      ]],
+      ['s2', [
+        { exerciseId: 'ex-text', score: 4, omrMeta: meta('manual') },
+        { exerciseId: 'ex-text', score: 1, omrMeta: meta('agent') },
+      ]],
+    ]) as Map<string, Pick<ExerciseScoreRecord, 'exerciseId' | 'score' | 'partScores' | 'omrMeta'>[]>;
+    const items = collectAgentSuggestions([{ id: 's1' }, { id: 's2' }], ['Anna', 'Ben'], dupes, exercises);
+    expect(items.map((i) => [i.submissionId, i.score])).toEqual([['s1', 2]]);
+  });
+
   it('treats a confirmed agent row as reviewed and an open one as not', () => {
     expect(isScoreReviewed(meta('agent'))).toBe(false);
     expect(isScoreReviewed(meta('agent', 't'))).toBe(true);

@@ -57,9 +57,9 @@ What each permission lets the agent see, decrypted only on your computer:
 
 | Permission | What the agent may do |
 |---|---|
-| Read results | Read your exams and, per submission, points, maximum, percentage, grade and where each score came from (you, the scan reader or an AI suggestion), and the anonymised statistics. Without **Read names** students appear only as "Submission" plus a short number. |
+| Read results | Read your exams, including their exercise texts and answer keys (the agent needs them to grade), and, per submission, points, maximum, percentage, grade and where each score came from (you, the scan reader or an AI suggestion), and the anonymised statistics. Without **Read names** students appear only as "Submission" plus a short number. |
 | Read names | Names, class-list numbers and exam versions of your students, so you can talk to the agent about a student by name. E-mail addresses, student numbers and Mebis or Artemis ids are never handed to the agent. |
-| Read scans | Save a student's scan as a PDF file on your computer, together with a count of your marks per exercise and page |
+| Read scans | Save a student's scan as a PDF file on your computer, together with a count of your marks per exercise and page. The file goes to a private temporary folder that is deleted when the connector stops, unless you ask the agent to save it somewhere in your working folder; such a copy stays until you delete it. |
 | Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
 
 The connector never suggests points for multiple-choice questions: those are read from the scan.

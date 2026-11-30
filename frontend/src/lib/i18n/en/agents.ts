@@ -41,7 +41,7 @@ export const agents: Translations['agents'] = {
         'exams:write': { title: 'Write exams', text: 'Create and change exams and assign exercises. Deleting is not possible.' },
         'library:shared': { title: 'Shared exercises', text: 'Search shared exercises and copy them into your own library.' },
         'compile:server': { title: 'Compile on the server', text: 'Only as a fallback when compiling on your computer is not possible.' },
-        'results:read': { title: 'Read results', text: 'Your exams with points, totals, grades and statistics.' },
+        'results:read': { title: 'Read results', text: 'Points, totals, grades and statistics, plus your exams with their exercise texts and answer keys.' },
         'students:read': { title: 'Read names', text: 'Names, class-list numbers and exam versions, never e-mail addresses or ids. Without this permission the agent only sees submission numbers.' },
         'scans:read': { title: 'Read scans', text: 'Scanned exams and your grading marks.' },
         'scores:write': { title: 'Suggest points', text: 'The agent suggests points. They count only once you have confirmed them.' },

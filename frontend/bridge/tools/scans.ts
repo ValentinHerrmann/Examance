@@ -1,11 +1,11 @@
-/** `scans:read`: one submission's scan, opened locally and written as a PDF file (never inline), plus a summary of the teacher's marks. */
+/** `scans:read`: one submission's scan, opened locally and written as a PDF file (never inline, never into the persistent cache), plus a summary of the teacher's marks. */
 import path from 'node:path';
 import { z } from 'zod';
 import { PDFDocument } from 'pdf-lib';
 import { base64ToUint8Array } from '#lib/crypto/aesGcm';
 import { BYTES_AAD, openBytes, openJson } from '#lib/crypto/recordCodec';
 import type { VectorStroke } from '#lib/grading/gradingStore';
-import { writeLocalFile } from '../files';
+import { privateTempDir, writeLocalFile } from '../files';
 import { answer, idPart } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -35,9 +35,10 @@ export function registerScanTools(ctx: StudentContext): void {
     'scan_get',
     {
       title: 'Save a submission\'s scan as PDF',
-      description: `Decrypts the scanned answer sheets locally and writes them to a PDF file; answers with the path, the page count and the teacher's marks per exercise and page. pdf_path must be a .pdf under the working directory or the connector cache. ${LOCAL_ONLY}`,
+      description: `Decrypts the scanned answer sheets locally and writes them to a PDF file; answers with the path, the page count and the teacher's marks per exercise and page. Without pdf_path the file goes to a private temporary folder that is deleted when the connector stops. A pdf_path (a new .pdf under the working directory) keeps the file until the teacher deletes it, so give one only when the teacher asks; an existing file is never replaced. ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string(), submission_id: z.string(), pdf_path: z.string().optional() },
-      annotations: { readOnlyHint: true },
+      // Writes a file, though never over an existing one.
+      annotations: { readOnlyHint: false, destructiveHint: false },
     },
     (args) =>
       answer(ctx, 'scan_get', async () => {
@@ -45,8 +46,11 @@ export function registerScanTools(ctx: StudentContext): void {
         const [row, k] = await Promise.all([ctx.api.get<SubmissionRow>(`/exams/${idPart(args.exam_id)}/submissions/${idPart(args.submission_id)}`), ctx.keys.get()]);
         if (!row.scan_ciphertext_b64 || !row.scan_iv_b64) throw new Error('This submission has no scan.');
         const pdf = await openBytes(k.key, base64ToUint8Array(row.scan_ciphertext_b64), base64ToUint8Array(row.scan_iv_b64), BYTES_AAD.scan(row.id), k.fallbackKeys);
-        const target = args.pdf_path ?? path.join(ctx.config.cacheDir, 'scans', `${row.id}.pdf`);
-        const file = await writeLocalFile(ctx.config, target, ['.pdf'], 'pdf_path', pdf);
+        // Decrypted scans never go to the persistent cache: only the temporary folder or a path the teacher chose.
+        const temp = await privateTempDir();
+        const file = args.pdf_path
+          ? await writeLocalFile(ctx.config, args.pdf_path, ['.pdf'], 'pdf_path', pdf, { overwrite: false, cache: false })
+          : await writeLocalFile(ctx.config, path.join(temp, `${row.id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false });
         const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
         let marks: ReturnType<typeof summarizeStrokes> | undefined;
         if (row.annotation_ciphertext_b64 && row.annotation_iv_b64) {

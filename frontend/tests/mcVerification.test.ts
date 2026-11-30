@@ -23,9 +23,10 @@ vi.mock("../src/lib/repositories/scoreRepository", () => ({
   },
 }));
 
-vi.mock("../src/lib/grading/mcExamLoad", () => ({
-  loadExamMcExercises: vi.fn(),
-}));
+vi.mock("../src/lib/grading/mcExamLoad", () => {
+  const loadExamMcExercises = vi.fn();
+  return { loadExamMcExercises, loadExamExerciseSets: vi.fn(async (...args: unknown[]) => { const mc = await loadExamMcExercises(...args); return { all: mc, mc }; }) };
+});
 
 describe("computeMcVerificationStats", () => {
   beforeEach(() => {

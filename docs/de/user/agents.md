@@ -57,9 +57,9 @@ Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rec
 
 | Berechtigung | Was der Agent darf |
 |---|---|
-| Ergebnisse lesen | Ihre Prüfungen lesen und je Abgabe Punkte, Höchstpunktzahl, Prozent, Note und die Herkunft jeder Bewertung (Sie, die Scan-Erkennung oder ein KI-Vorschlag) sowie die anonymisierte Statistik. Ohne **Namen lesen** erscheinen Schülerinnen und Schüler nur als „Submission“ mit einer kurzen Nummer. |
+| Ergebnisse lesen | Ihre Prüfungen lesen, samt Aufgabentexten und Lösungsschlüsseln (die braucht der Agent zum Bewerten), und je Abgabe Punkte, Höchstpunktzahl, Prozent, Note und die Herkunft jeder Bewertung (Sie, die Scan-Erkennung oder ein KI-Vorschlag) sowie die anonymisierte Statistik. Ohne **Namen lesen** erscheinen Schülerinnen und Schüler nur als „Submission“ mit einer kurzen Nummer. |
 | Namen lesen | Namen, Nummern in der Klassenliste und Prüfungsversionen, damit Sie mit dem Agenten über eine Schülerin oder einen Schüler beim Namen sprechen können. E-Mail-Adressen, Schülernummern sowie Mebis- und Artemis-Kennungen erhält der Agent nie. |
-| Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung Ihrer Markierungen je Aufgabe und Seite |
+| Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung Ihrer Markierungen je Aufgabe und Seite. Die Datei landet in einem privaten temporären Ordner, der beim Beenden des Connectors gelöscht wird, außer Sie lassen den Agenten sie in Ihrem Arbeitsordner speichern; eine solche Kopie bleibt, bis Sie sie löschen. |
 | Punkte vorschlagen | Punkte für Freitextaufgaben vorschlagen (siehe unten); setzt **Ergebnisse lesen** voraus |
 
 Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.

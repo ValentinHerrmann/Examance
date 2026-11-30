@@ -27,8 +27,13 @@ export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
   if (!row) return null;
   if (row.decryptFailed) return 'the stored row could not be opened';
   if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'the teacher already confirmed a suggestion here' : null;
-  if (row.omrMeta || row.score !== undefined || Object.keys(row.partScores ?? {}).length > 0) return 'the exercise already has points from the teacher or the scan';
+  if (row.omrMeta || hasValues(row)) return 'the exercise already has points from the teacher or the scan';
   return null;
+}
+
+/** A cleared value is stored as null (sealed JSON), so only a number, a ticked option or a part value counts. */
+function hasValues(row: ExerciseScoreRecord): boolean {
+  return row.score != null || (row.selectedOptions?.length ?? 0) > 0 || Object.values(row.partScores ?? {}).some((v) => v != null);
 }
 
 function wholeScore(ex: ExerciseRecord, s: Suggestion): Pick<ExerciseScoreRecord, 'score'> {
