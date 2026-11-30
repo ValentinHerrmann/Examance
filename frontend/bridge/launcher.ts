@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ConfigError, cacheRoot, origin } from './config';
-import { LAUNCHER_PROTOCOL, LauncherError, buildId, checkManifest, newestFirst, parseManifest, sha256Hex, type ConnectorManifest } from './launcherCore';
+import { LAUNCHER_PROTOCOL, LauncherError, checkManifest, newestFirst, parseManifest, sha256Hex, type ConnectorManifest } from './launcherCore';
 import { log } from './log';
 
 const TIMEOUT_MS = 10_000;
@@ -69,18 +69,12 @@ async function cachedFile(root: string, m: ConnectorManifest): Promise<string | 
 
 /** The newest cached connector whose stored manifest still verifies (signature, launcher age, hash). */
 async function newestVerifiedCache(root: string, keys: readonly string[]): Promise<{ file: string; manifest: ConnectorManifest } | null> {
-  return (await verifiedCaches(root, keys))[0] ?? null;
-}
-
-/** Every cached connector whose stored manifest still verifies (signature, launcher age, hash), newest first. */
-async function verifiedCaches(root: string, keys: readonly string[]): Promise<{ file: string; manifest: ConnectorManifest }[]> {
   let names: string[];
   try {
     names = (await fs.readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
   } catch {
-    return [];
+    return null;
   }
-  const found: { file: string; manifest: ConnectorManifest }[] = [];
   for (const name of newestFirst(names)) {
     try {
       const stored = await readFileOrNull(path.join(root, name, 'manifest.json'));
@@ -89,12 +83,12 @@ async function verifiedCaches(root: string, keys: readonly string[]): Promise<{ 
       if (manifest.version !== name) continue;
       checkManifest(manifest, keys);
       const file = await cachedFile(root, manifest);
-      if (file) found.push({ file, manifest });
+      if (file) return { file, manifest };
     } catch {
       // A broken or foreign entry is skipped, never run.
     }
   }
-  return found;
+  return null;
 }
 
 async function prune(root: string, keep: string): Promise<void> {
@@ -140,32 +134,11 @@ async function resolveConnector(frontend: string, root: string, keys: readonly s
   }
 }
 
-const SOURCE_TEXT: Record<ConnectorSource, string> = { downloaded: 'downloaded now', cached: 'already cached', fallback: 'cached copy (instance did not deliver)' };
-
-/** `--check`: resolves (and installs) the connector like a start, reports to stdout and never runs it; needs no token. */
-async function check(frontend: string, root: string, keys: readonly string[]): Promise<void> {
-  const out = (line: string) => process.stdout.write(`${line}\n`);
-  out(`Examance connector check`);
-  out(`  launcher protocol: ${LAUNCHER_PROTOCOL}, trusted keys: ${keys.map((k) => k.slice(0, 12)).join(', ')}`);
-  out(`  instance:          ${frontend}`);
-  const resolved = await resolveConnector(frontend, root, keys);
-  const { manifest } = resolved;
-  if (resolved.source === 'fallback') out(`  offered:           unknown (${resolved.reason})`);
-  else out(`  offered:           connector ${manifest.version} (build ${buildId(manifest.sha256)}), signature OK`);
-  out(`  result:            ${SOURCE_TEXT[resolved.source]}`);
-  for (const c of await verifiedCaches(root, keys)) out(`  cached:            ${c.manifest.version} (build ${buildId(c.manifest.sha256)}) ${path.dirname(c.file)}`);
-  out(`OK: the next start runs connector ${manifest.version} (build ${buildId(manifest.sha256)}).`);
-}
-
 try {
   const frontend = origin('EXAMANCE_URL', process.env.EXAMANCE_URL);
   const root = path.join(cacheRoot(process.env), 'connector');
-  if (process.argv.includes('--check')) {
-    await check(frontend, root, __BRIDGE_PUBLIC_KEYS__);
-    process.exit(0);
-  }
   const { file, manifest, source } = await resolveConnector(frontend, root, __BRIDGE_PUBLIC_KEYS__);
-  globalThis.__EXAMANCE_LAUNCHER__ = { protocol: LAUNCHER_PROTOCOL, version: manifest.version, build: buildId(manifest.sha256), source };
+  globalThis.__EXAMANCE_LAUNCHER__ = { protocol: LAUNCHER_PROTOCOL, version: manifest.version, source };
   await import(pathToFileURL(file).href);
 } catch (err: unknown) {
   let message = `failed to start: ${err instanceof Error ? err.message : String(err)}`;

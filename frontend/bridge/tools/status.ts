@@ -1,12 +1,19 @@
 /** `connector_status`: which connector build runs, how the launcher got it, and whether the instance offers a newer one (docs/dev/agent_bridge.md, "Distribution and updates"); always registered. */
-import { fetchOffered, runningBuild, type UpdateWatch } from '../updates';
+import { connectorFile, fetchOffered, runningBuild, type UpdateWatch } from '../updates';
 import { answer, READ_TOOL, type ToolContext } from './common';
 
-const SOURCE_TEXT = {
+const SOURCE_TEXT: Record<string, string> = {
   downloaded: 'launcher (downloaded now)',
   cached: 'launcher (from its cache, already current at start)',
   fallback: 'launcher (cached copy: the instance could not deliver at start)',
-} as const;
+};
+
+/** How this copy was started; an older launcher reports no source, a stand-alone file none at all. */
+function startedBy(): string {
+  const launcher = globalThis.__EXAMANCE_LAUNCHER__;
+  if (!launcher) return 'stand-alone file (never updates itself; download the connector again in Settings and point the AI client at that file)';
+  return SOURCE_TEXT[launcher.source ?? ''] ?? 'launcher (an older launcher; it does not report how it got this copy)';
+}
 
 export function registerStatusTool(ctx: ToolContext, extra: { updates: UpdateWatch; serverVersion: string }): void {
   ctx.server.registerTool(
@@ -20,17 +27,21 @@ export function registerStatusTool(ctx: ToolContext, extra: { updates: UpdateWat
     () =>
       answer(ctx, 'connector_status', async () => {
         const launcher = globalThis.__EXAMANCE_LAUNCHER__;
-        const build = runningBuild();
         const offered = await fetchOffered(ctx.config);
         extra.updates.note(offered);
+        const differs = offered ? extra.updates.differs(offered) : null;
+        let howToUpdate = differs ? 'restart the connector (Claude Code: /mcp, then reconnect "examance")' : 'nothing to do';
+        if (differs && !launcher) howToUpdate = 'download the connector again in Settings; a stand-alone file never updates';
+        if (differs === null) howToUpdate = 'unknown: the instance did not answer';
         return {
-          connector: { version: ctx.config.version, build },
-          started_by: launcher ? SOURCE_TEXT[launcher.source] : 'stand-alone file (does not update itself; download the launcher in Settings)',
+          connector: { version: ctx.config.version, build: runningBuild() ?? 'unknown' },
+          started_by: startedBy(),
           offered_by_instance: offered ?? 'unknown (the instance did not answer)',
-          up_to_date: offered ? !extra.updates.differs(offered) : null,
-          restart_needed_to_update: offered ? extra.updates.differs(offered) : null,
+          up_to_date: differs === null ? 'unknown' : !differs,
+          how_to_update: howToUpdate,
           server_version: extra.serverVersion,
-          launcher_protocol: launcher?.protocol,
+          launcher_protocol: launcher?.protocol ?? 'none',
+          connector_file: connectorFile(),
           cache_dir: ctx.config.cacheDir,
         };
       }),

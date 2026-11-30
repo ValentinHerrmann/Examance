@@ -2,7 +2,7 @@
 import { generateKeyPairSync, createPublicKey, sign } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LAUNCHER_PROTOCOL, LauncherError, buildId, checkManifest, newestFirst, parseManifest, sha256Hex, signedBytes, type ConnectorManifest } from '../bridge/launcherCore';
-import { UpdateWatch, fetchOffered } from '../bridge/updates';
+import { UpdateWatch, fetchOffered, runningBuild } from '../bridge/updates';
 import type { BridgeConfig } from '../bridge/config';
 
 function keyPair() {
@@ -116,5 +116,21 @@ describe('UpdateWatch', () => {
   it('ignores a manifest without a valid checksum', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ version: '9.9.9' }))));
     expect(await fetchOffered(config)).toBeNull();
+  });
+});
+
+describe('runningBuild under an older launcher', () => {
+  afterEach(() => {
+    globalThis.__EXAMANCE_LAUNCHER__ = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it('hashes its own file instead of trusting a handoff without a build (endless "update available")', async () => {
+    globalThis.__EXAMANCE_LAUNCHER__ = { protocol: 1, version: '1.2.3' };
+    const build = runningBuild();
+    expect(build).toMatch(/^[0-9a-f]{12}$/);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ version: '1.2.3', sha256: `${build}${'0'.repeat(52)}` }))));
+    const offered = await fetchOffered({ version: '1.2.3', frontendUrl: 'https://examance.test' } as BridgeConfig);
+    expect(offered && new UpdateWatch({ version: '1.2.3' } as BridgeConfig, () => 0).differs(offered)).toBe(false);
   });
 });

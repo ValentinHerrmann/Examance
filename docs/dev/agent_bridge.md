@@ -234,12 +234,13 @@ Owner decisions (2026-11-30): a stable launcher instead of re-downloads, Ed25519
 - **Launcher protocol:** raise `LAUNCHER_PROTOCOL` (launcher) and `MIN_LAUNCHER` (build script) only when the launcher↔manifest contract changes. Old launchers then ask for a re-download.
 - **Mid-session:** `bridge/updates.ts` `UpdateWatch` fetches the manifest at most every 10 minutes, started by a tool call and never awaited. Once the version differs, every answer starts with a restart note (Claude Code: `/mcp` → reconnect). The old startup "outdated" notice now fires only for a stand-alone connector. `X-Examance-Bridge`, the backend and the Settings "outdated" badge are unchanged.
 - **Build id:** the first 12 hex characters of the connector's signed SHA-256 (`buildId`). On preview, root `VERSION` stays the same across PR pushes (the bridge reads `VERSION`, not `PREVIEW_VERSION`), so the launcher's cache, the update notice and both checks below compare builds, not only versions.
-- **Checking an update:** `node examance-mcp.mjs --check` (only `EXAMANCE_URL`, no token) resolves the connector like a start (and installs it), prints the offered build, the result (`downloaded now` / `already cached` / cached fallback) and the cached builds, and never runs it. The `connector_status` tool (`tools/status.ts`, always registered, read tool) reports the running build, how the launcher got it (`__EXAMANCE_LAUNCHER__.source`), the build the instance offers now and `up_to_date`.
+- **Checking an update:** the `connector_status` tool (`tools/status.ts`, always registered, read tool) reports the running build (the hash of the running file itself), how the launcher got it (`__EXAMANCE_LAUNCHER__.source`), the file it runs, the build the instance offers now, `up_to_date` and what to do. A launcher `--check` flag existed briefly and was dropped (owner: not worth it).
+- **Launcher handoff:** launchers are downloaded once and never updated, so the connector must work with every older one. `__EXAMANCE_LAUNCHER__` fields after `protocol` and `version` are optional; never derive anything essential from them. An early launcher passed no build and the connector then reported "update available" forever; the build now always comes from the running file.
 - **Preview test recipe:**
-  1. Run `--check` and note the build.
+  1. Ask `connector_status` and note the build.
   2. Push any commit to a PR and wait for the Pages deploy.
   3. A running agent's answers start with the restart note within 10 minutes, or `connector_status` shows `up_to_date: false` at once.
-  4. Reconnect (`/mcp`): `connector_status` shows the new build and `launcher (downloaded now)`, and `--check` shows `already cached`.
+  4. Reconnect (`/mcp`): `connector_status` shows the new build, `launcher (downloaded now)` and `up_to_date: true`.
 - **Trust:** the launcher trusts only the key from the time of download, so a compromised frontend host cannot inject a connector, which matters because the connector holds the token and the student key secret. The private key never enters the repository.
 
 ## Handoff
@@ -255,7 +256,7 @@ State at the sixth hand-off (2026-11-30).
 | Bridge, content and compile | done; a real compile is still untried |
 | Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
 | AI marks on scans (round 6) | done; geometry, merge and snippets checked in Node, never run against a real account or in a browser |
-| Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice, `--check` and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
+| Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
 | User guide (de+en) | done: `user/agents.md` (student permissions, setup commands, "student tools missing?", AI marks, self-update and its check), `user/grading.md` (AI suggestions and marks), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 
 ### Next steps, in order

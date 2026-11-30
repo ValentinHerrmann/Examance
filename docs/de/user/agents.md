@@ -41,8 +41,7 @@ Den Connector laden Sie **nur einmal** herunter: Bei jedem Start durch Ihren KI-
 
 ### Prüfen, ob der Connector aktuell ist {#check}
 
-- **Fragen Sie Ihren Agenten** „Welchen Examance-Connector verwendest du?“. Er nennt Version und **Build** (ein kurzer Code, der sich mit jeder Aktualisierung ändert), ob der Connector gerade heruntergeladen wurde oder aus dem Cache kam und ob Ihr Examance bereits einen neueren anbietet. Sagt er, dass ein Neustart nötig ist, starten Sie den Connector neu (in Claude Code: `/mcp`, dann „examance“ neu verbinden).
-- **In der Kommandozeile**, ohne Zugang: `EXAMANCE_URL=https://ihre-examance-adresse node examance-mcp.mjs --check` (unter Windows die Variable vorher mit `set` setzen). Er holt den aktuellen Connector wie bei einem normalen Start, prüft die Signatur und zeigt, welchen Build der nächste Start ausführt, zum Beispiel `OK: the next start runs connector 1.5.0 (build 3f2a9c81d0e4)`. „downloaded now“ heißt, er hat sich gerade aktualisiert; „already cached“ heißt, er war schon aktuell.
+- **Fragen Sie Ihren Agenten** „Welchen Examance-Connector verwendest du?“. Er nennt Version und **Build** (ein kurzer Code, der sich mit jeder Aktualisierung ändert), ob der Connector gerade heruntergeladen wurde oder aus dem Cache kam und ob Ihr Examance bereits einen neueren anbietet. Sagt er, dass ein Neustart nötig ist, starten Sie den Connector neu (in Claude Code: `/mcp`, dann „examance“ neu verbinden). Sagt er, dass er als **eigenständige Datei** läuft, verweist Ihr KI-Client auf eine alte Kopie, die sich nie aktualisiert: Laden Sie den Connector in den Einstellungen neu herunter und tragen Sie diese Datei in Ihrem KI-Client ein.
 
 ## Schnellere Antworten {#speed}
 

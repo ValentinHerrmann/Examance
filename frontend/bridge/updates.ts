@@ -13,11 +13,13 @@ export interface Offered {
   build: string;
 }
 
-/** The running build: the launcher names it; a stand-alone file hashes itself (null when it cannot be read). */
+/** The running connector file (under the launcher, its cached `connector.mjs`). */
+export const connectorFile = (): string => fileURLToPath(import.meta.url);
+
+/** The running build, always from the file itself: older launchers hand over no build (owner hit an endless "update available" with one). */
 export function runningBuild(): string | null {
-  if (globalThis.__EXAMANCE_LAUNCHER__) return globalThis.__EXAMANCE_LAUNCHER__.build;
   try {
-    return buildId(sha256Hex(fs.readFileSync(fileURLToPath(import.meta.url))));
+    return buildId(sha256Hex(fs.readFileSync(connectorFile())));
   } catch {
     return null;
   }

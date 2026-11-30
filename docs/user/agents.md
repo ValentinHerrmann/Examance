@@ -41,8 +41,7 @@ You download the connector **only once**: every time your AI client starts it, i
 
 ### Check that the connector is up to date {#check}
 
-- **Ask your agent** "Which Examance connector are you running?". It answers with the connector's version and **build** (a short code that changes with every update), whether it was just downloaded or came from the cache, and whether your Examance already offers a newer one. If it says a restart is needed, restart the connector (in Claude Code: `/mcp`, then reconnect "examance").
-- **On the command line**, without a token: `EXAMANCE_URL=https://your-examance-address node examance-mcp.mjs --check` (on Windows set the variable with `set` first). It fetches the current connector like a normal start, checks its signature and prints which build the next start runs, for example `OK: the next start runs connector 1.5.0 (build 3f2a9c81d0e4)`. "downloaded now" means it has just updated itself; "already cached" means it was current already.
+- **Ask your agent** "Which Examance connector are you running?". It answers with the connector's version and **build** (a short code that changes with every update), whether it was just downloaded or came from the cache, and whether your Examance already offers a newer one. If it says a restart is needed, restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). If it says it runs as a **stand-alone file**, your AI client points at an old copy that never updates: download the connector again in Settings and point your client at that file.
 
 ## Faster answers {#speed}
 
