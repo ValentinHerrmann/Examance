@@ -71,6 +71,7 @@ export interface MarkView {
   size?: number;
   exercise_id?: string;
   part?: string;
+  remark?: true;
   by: 'teacher' | 'ai';
   confirmed: boolean;
 }
@@ -92,6 +93,7 @@ export function strokesToMarks(strokes: readonly VectorStroke[], pages: readonly
       ...(s.tool === 'text' ? { text: s.text ?? '', size: round3((s.fontPx ?? 0) / size.height) } : {}),
       ...(s.exerciseId ? { exercise_id: s.exerciseId } : {}),
       ...(s.partLabel ? { part: s.partLabel } : {}),
+      ...(s.remark ? { remark: true as const } : {}),
       by: ai ? 'ai' : 'teacher',
       confirmed: !ai || !!s.confirmedAt,
     });

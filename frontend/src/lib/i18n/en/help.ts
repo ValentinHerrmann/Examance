@@ -78,7 +78,7 @@ export const help: Translations['help'] = {
             summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
             s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command the dialog shows with your token; for student data --allow-student-data goes after the file path. The connector updates itself every time it starts. The agent runs on your computer; Examance never talks to the AI provider.' },
             s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
-            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them; the Check MC step lists the open ones. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; it places them beside the answers, never on what the student wrote.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them; the Check MC step lists the open ones. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; it places them beside the answers, never on what the student wrote. A closing remark by the agent blocks the student\'s PDFs until you confirm or change it.' },
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {
@@ -232,7 +232,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Annotating',
-                p1: 'Marks and stamps sit on a layer above the scan; the original stays untouched. Text writes a short correction where you tap. Click an exercise in the scoring panel to make it the stamp target. Scroll through the pages; Ctrl + mouse wheel or pinching zooms.',
+                p1: 'Marks and stamps sit on a layer above the scan; the original stays untouched. Text writes a short correction (up to 3 lines) where you tap; the closing remark below the scoring panel goes in one line below the score table. Click an exercise in the scoring panel to make it the stamp target. Scroll through the pages; Ctrl + mouse wheel or pinching zooms.',
                 p2: 'Points are awarded per exercise. Total score and grade follow continuously from the grading key.',
             },
             s6: {

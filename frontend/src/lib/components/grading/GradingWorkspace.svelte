@@ -177,6 +177,8 @@
           onStep={step}
           atFirstStudent={currentIndex === 0}
           {onFlush}
+          onRemark={(text) => viewerRef?.setRemark(text)}
+          onConfirmRemark={() => viewerRef?.confirmRemark()}
           bind:collapsed={scoreCardCollapsed}
           class="order-last md:order-none"
         />

@@ -1,7 +1,7 @@
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { drawCheckmark, drawMissingSymbol } from '#lib/grading/omrOverlay';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
-import { LABEL_STAMPS, TEXT_MARK_FONT, TEXT_MARK_SIZES } from '#lib/grading/strokeGeometry';
+import { LABEL_STAMPS, strokeLines, TEXT_LINE_HEIGHT, TEXT_MARK_FONT, TEXT_MARK_SIZES } from '#lib/grading/strokeGeometry';
 
 /** The part of a 2D canvas context the stroke shapes use, so a PDF writer can stand in for a canvas (the connector's preview, issue #361). */
 export type StrokeContext = Pick<
@@ -88,9 +88,11 @@ function drawStroke(ctx: StrokeContext, stroke: VectorStroke): void {
     case 'missing':
       drawMissingSymbol(ctx, p.x, p.y);
       break;
-    case 'text':
-      label(ctx, `${TEXT_MARK_FONT.style} ${stroke.fontPx ?? TEXT_MARK_SIZES.normal}px ${TEXT_MARK_FONT.family}`, stroke.text ?? '', p.x, p.y);
+    case 'text': {
+      const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+      strokeLines(stroke).forEach((text, i) => label(ctx, `${TEXT_MARK_FONT.style} ${px}px ${TEXT_MARK_FONT.family}`, text, p.x, p.y + i * TEXT_LINE_HEIGHT * px));
       break;
+    }
     default: {
       const stamp = LABEL_STAMPS[stroke.tool];
       if (stamp) label(ctx, `${stamp.style} ${stamp.px}px ${stamp.family}`, stamp.text, p.x, p.y);

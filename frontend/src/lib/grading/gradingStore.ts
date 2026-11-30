@@ -37,8 +37,10 @@ export interface VectorStroke {
   source?: 'agent';
   /** When the teacher confirmed the AI mark's exercise; unconfirmed AI marks show orange and never leave the grade page. */
   confirmedAt?: string;
-  /** A text mark's words (`tool: 'text'`), one line; counts no points. */
+  /** A text mark's words (`tool: 'text'`), up to three lines; counts no points. */
   text?: string;
+  /** The submission's one closing remark (a one-line text mark below the score table, `grading/closingRemark.ts`). */
+  remark?: true;
   /** A text mark's font size in stroke pixels. */
   fontPx?: number;
 }

@@ -23,11 +23,16 @@ export const LABEL_STAMPS: Partial<Record<ToolType, { style: string; px: number;
 export const TEXT_MARK_FONT = { style: 'normal', face: 'Examance Hand', family: '"Examance Hand", cursive' } as const;
 /** The teacher's three text sizes in stroke pixels (an A4 page is 1684 px high: about 0.014, 0.018 and 0.024 of it). */
 export const TEXT_MARK_SIZES = { small: 24, normal: 30, large: 40 } as const;
+/** Characters per line of a text mark and its most lines (the closing remark is always one line of `REMARK_MAX`). */
 export const TEXT_MARK_MAX = 40;
+export const TEXT_MARK_LINES = 3;
+export const REMARK_MAX = 80;
+/** Baseline distance of a text mark's lines per pixel of font size. */
+export const TEXT_LINE_HEIGHT = 1.2;
 
 /** Average advance of a glyph per pixel of font size, for the stamps' bold fonts and the narrower handwriting; estimates, since no font metrics exist outside a canvas. */
 const ADVANCE = 0.62;
-const HAND_ADVANCE = 0.5;
+export const HAND_ADVANCE = 0.5;
 /** Half the ink line width, added around every shape. */
 const PAD = 2;
 
@@ -40,6 +45,40 @@ const SHAPES: Partial<Record<ToolType, Box>> = {
   missing: { left: -15, top: -18, right: 15, bottom: 4 },
 };
 
+/** A text mark's lines: its own line breaks, then words wrapped at `max` characters (longer words cut); blank lines dropped. The caller checks the count against `TEXT_MARK_LINES`. */
+export function markLines(text: string, max = TEXT_MARK_MAX): string[] {
+  return text.split('\n').flatMap((paragraph) => wrapParagraph(paragraph, max));
+}
+
+/** A word cut into pieces of at most `max` characters. */
+function chunks(word: string, max: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < word.length; i += max) out.push(word.slice(i, i + max));
+  return out;
+}
+
+/** One paragraph's words, wrapped at `max` characters, longer words cut. */
+function wrapParagraph(paragraph: string, max: number): string[] {
+  const lines: string[] = [];
+  let current = '';
+  const pieces = paragraph.split(' ').filter(Boolean).flatMap((word) => chunks(word, max));
+  for (const piece of pieces) {
+    if (current && current.length + 1 + piece.length <= max) current += ` ${piece}`;
+    else {
+      if (current) lines.push(current);
+      current = piece;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/** The lines a text stroke draws: the closing remark as its one line, any other text mark wrapped. */
+export function strokeLines(stroke: Pick<VectorStroke, 'text' | 'remark'>): string[] {
+  const text = stroke.text ?? '';
+  return stroke.remark ? [text] : markLines(text);
+}
+
 /** Box of text starting at x on baseline y. */
 function textBox(x: number, y: number, px: number, text: string, advance = ADVANCE): Box {
   return { left: x, top: y - 0.78 * px, right: x + advance * px * [...text].length, bottom: y + 0.22 * px };
@@ -48,10 +87,16 @@ function textBox(x: number, y: number, px: number, text: string, advance = ADVAN
 const pad = (b: Box): Box => ({ left: b.left - PAD, top: b.top - PAD, right: b.right + PAD, bottom: b.bottom + PAD });
 
 /** The area a stroke covers in stroke pixels; null for a stroke without points. */
-export function markBox(stroke: Pick<VectorStroke, 'tool' | 'points' | 'text' | 'fontPx'>): Box | null {
+export function markBox(stroke: Pick<VectorStroke, 'tool' | 'points' | 'text' | 'fontPx' | 'remark'>): Box | null {
   const p = stroke.points[0];
   if (!p) return null;
-  if (stroke.tool === 'text') return pad(textBox(p.x, p.y, stroke.fontPx ?? TEXT_MARK_SIZES.normal, stroke.text ?? '', HAND_ADVANCE));
+  if (stroke.tool === 'text') {
+    const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+    const lines = strokeLines(stroke);
+    const widest = lines.reduce((a, b) => (b.length > a.length ? b : a), '');
+    const box = textBox(p.x, p.y, px, widest, HAND_ADVANCE);
+    return pad({ ...box, bottom: box.bottom + Math.max(0, lines.length - 1) * TEXT_LINE_HEIGHT * px });
+  }
   const label = LABEL_STAMPS[stroke.tool];
   if (label) return pad(textBox(p.x, p.y, label.px, label.text));
   const shape = SHAPES[stroke.tool];

@@ -32,7 +32,7 @@ Die Werkzeugleiste scrollt nie: Ist der Bildschirm für alle Schaltflächen zu n
 | Werkzeug | Funktion |
 |---|---|
 | **Stift**, **Linie**, **Radierer** | Freihandmarkierungen in Rot, gerade Linien, Radieren |
-| **Text** | Schreibt eine kurze Korrektur (bis 40 Zeichen, z. B. den richtigen Wert) dorthin, wo Sie tippen, in einer Handschrift, damit das Blatt zeigt, dass von Hand korrigiert wurde; klein, normal oder groß wählen und Enter drücken. Zählt keine Punkte |
+| **Text** | Schreibt eine kurze Korrektur (z. B. den richtigen Wert; bis 3 Zeilen mit je 40 Zeichen, an Wortgrenzen umbrochen, Umschalt+Enter beginnt eine neue Zeile) dorthin, wo Sie tippen, in einer Handschrift, damit das Blatt zeigt, dass von Hand korrigiert wurde; klein, normal oder groß wählen und Enter drücken. Zählt keine Punkte |
 | **Fokus** | Dunkelt den Scan außerhalb der gewählten Aufgabe ab, siehe [die richtige Aufgabe für jede Markierung](#exercise-check) |
 | **+1.0**, **+0.5**, **+0.25** | Richtig, halb oder viertel richtig: addiert die Punkte zum Stempelziel |
 | **-1.0**, **-0.5**, **-0.25** | Abzüge |
@@ -75,6 +75,10 @@ Ohne aktuelle Antwortbogen-Vorlage (dieselbe, die die [Punktekästchen](#score-b
 
 Die Prüfung druckt neben jeder Aufgabe und jeder Teilaufgabe ein Punktekästchen und am Ende eine Tabelle mit allen Aufgaben, der Summe (Σ) und der Note. Während Sie korrigieren, trägt Examance die Punkte in diese Kästchen auf dem Scan ein, ebenso im korrigierten PDF, das Sie exportieren oder zurückgeben. Das Kästchen einer Aufgabe wird gefüllt, sobald sie bewertet ist; Summe und Note folgen, wenn die Abgabe vollständig ist. Die Tabelle füllen Sie nie von Hand aus. Wurde die Prüfung nach dem Erzeugen ihrer Antwortbogen-Vorlage geändert, bleiben die Kästchen leer, weil der gedruckte Bogen nicht mehr passt.
 
+## Schlussbemerkung {#closing-remark}
+
+Unter den Aufgaben hat die Punkteliste ein Feld **Schlussbemerkung**, z. B. „Super!“. Examance schreibt sie in einer Zeile unter die Punktetabelle des Deckblatts, in derselben Handschrift, und sie kommt ins korrigierte PDF. Ändern Sie den Text, um sie zu ändern; leeren Sie das Feld, um sie zu entfernen. Rückgängig wirkt wie bei jeder Markierung. Ohne gedruckte Punktetabelle steht sie unten auf Seite 1.
+
 ## Multiple Choice beim Korrigieren {#multiple-choice}
 
 Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch übernommen, einschließlich des Punktabzugs der Aufgabe für falsche Kreuze. Sie können sie vor dem Speichern prüfen und korrigieren.
@@ -83,7 +87,7 @@ Der gründliche Weg, Erkennungen zu prüfen, ist der Schritt **MC prüfen**, der
 
 ## Vorschläge und Markierungen eines KI-Agenten {#ai-suggestions}
 
-Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
+Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Eine Schlussbemerkung des Agenten ist ebenfalls orange, mit **KI · Bestätigen** über dem Feld: Bestätigen Sie sie oder ändern Sie ihren Text (dann gilt sie als Ihre). Bis dahin lässt sich kein korrigiertes PDF dieses Schülers erstellen. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
 
 ## Auf Papier korrigierte Klassen {#paper}
 

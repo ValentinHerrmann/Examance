@@ -30,6 +30,7 @@
   import { loadMarkFont } from "#lib/grading/markFont";
   import { AnnotationUndo } from "./annotationUndo";
   import { translate } from "#lib/i18n";
+  import { confirmRemark as confirmRemarkIn, remarkAnchor, setRemark as setRemarkIn } from "#lib/grading/closingRemark";
 
   interface Props {
     examId: string;
@@ -197,6 +198,24 @@
     undoer.checkpoint(before);
     undoer.offerUndo(translate("grading.canvas.cleared"));
   }
+
+  /** Applies a whole-layer change of the score card (closing remark) as one undo step; ignored while a scan loads. */
+  function applyLayer(next: VectorStroke[]) {
+    if (next === strokes || $gradingStore.strokesSubmissionId === null) return;
+    input.discard();
+    undoer.checkpoint(strokes);
+    persistStrokes(next);
+    redrawAllOverlays();
+    gradingStore.markDirty();
+  }
+
+  /** Writes the closing remark below the printed score table (`grading/closingRemark.ts`); empty text removes it. */
+  export function setRemark(text: string) {
+    const sizes = pageSizes.map((s) => ({ width: s.w, height: s.h }));
+    applyLayer(setRemarkIn(strokes, text, remarkAnchor(scoreBoxes?.pages, sizes, text)));
+  }
+
+  export const confirmRemark = () => applyLayer(confirmRemarkIn(strokes, new Date().toISOString()));
 
   /** Replaces the page stack with `sizes` (fresh canvases) and waits until they are in the DOM. */
   async function setPages(sizes: PageSize[]) {

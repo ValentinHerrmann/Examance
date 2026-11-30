@@ -60,6 +60,7 @@ export const grading = {
         textNormal: 'Normal',
         textLarge: 'Groß',
         textPlace: 'Setzen',
+        textLines: '{count} von {max} Zeilen · Umschalt+Enter: neue Zeile',
         clear: 'Löschen',
         clearTitle: 'Alle Anmerkungen löschen',
         undoTitle: 'Rückgängig (Strg+Z)',
@@ -133,6 +134,13 @@ export const grading = {
     actions: {
         prev: 'Vorheriger Schüler',
         next: 'Nächster Schüler',
+    },
+    remark: {
+        label: 'Schlussbemerkung',
+        placeholder: 'z. B. Super!',
+        hint: 'Eine Zeile unter der Punktetabelle des Deckblatts.',
+        aiHint: 'Vorschlag eines KI-Agenten: auf dem Scan orange, bis Sie bestätigen. Ändern Sie den Text, gilt er als Ihrer.',
+        releaseBlocked: 'Die Schlussbemerkung eines KI-Agenten ist noch nicht bestätigt{name}. Bestätigen oder ändern Sie sie in der Korrektur, bevor Sie PDFs erstellen.',
     },
     agent: {
         badge: 'KI',

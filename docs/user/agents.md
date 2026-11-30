@@ -108,6 +108,10 @@ If you grade the same submission while the agent marks it, Examance merges both:
 
 **Where the agent places marks.** Marks must never cover what a student wrote, and should not cover the exercise text either. The connector gives the agent the exam's print layout: the answer fields (gap lines, lined fields, squared or blank space), the printed exercise text and code, and the free space around them. The agent places its marks in the free space right beside the answer, gets a warning with a better spot when a mark covers printed text, and checks its marks on a preview of the page before marking the rest of the class. This detail is known for exams printed after this update; for older exams the agent only knows where each exercise starts and places marks from what it sees on the scan. Check the placement when you confirm.
 
+**How the agent grades.** The connector hands the agent grading rules for a Bavarian Gymnasium: points in steps of 0.25, the solution in the exercise's LaTeX as the expected answer, no double penalty (WF, FF), substance over form, alternative solutions accepted, nothing struck through, and comments in German unless you ask for another language in the chat. Since students also get the sample solution, its comments are usually one or two words; longer ones only for complex cases. It reads your own marks on graded submissions first to match your style. Give its token the permissions to read exercises and exams, so it knows the expected answers.
+
+**Closing remark.** The agent can write each student's [closing remark](./grading#closing-remark), one line below the score table. It is orange until you confirm or change it, and while it is open no graded PDF of that student can be created.
+
 **Before it starts**, the agent sees which exercises you already graded or confirmed: it leaves them alone.
 
 ## Revoke a token {#revoke}

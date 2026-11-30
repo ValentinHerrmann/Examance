@@ -22,6 +22,7 @@ import { scanViewport } from '#lib/scan/scanViewport';
 import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { fitText, type PdfLib } from '#lib/pdf/labelKit';
 import { formatStudentName } from '#lib/utils/studentQr';
+import { assertNoOpenAgentRemark } from '#lib/grading/closingRemark';
 import { makeSafeText } from './summaryPdf';
 import { anyReviewPrint, NO_REVIEW_PRINT, drawBottomStrip, drawShortNotes, drawStrip, finishReview, placeReviewItems, printableItems, reviewLabels, stripGeometry, type PlacedItem, type ReviewLabels, type StripGeometry, type ReviewPrint, type ReviewPrintOptions } from './reviewPrint';
 
@@ -177,7 +178,10 @@ export async function renderGradedPdf(
   if (submission.annotationCt && submission.annotationIv) {
     const annBytes = await openAnnotation(submission.id, submission.annotationCt, submission.annotationIv, key, fallbackKey);
     // Unconfirmed AI marks never leave the grade page (issue #361): every graded PDF, share and download comes through here.
-    strokes = (JSON.parse(new TextDecoder().decode(annBytes)) as VectorStroke[]).filter((s) => !isUnconfirmedAgentStroke(s));
+    const layer = JSON.parse(new TextDecoder().decode(annBytes)) as VectorStroke[];
+    // An unconfirmed AI closing remark blocks the PDF instead of vanishing from it.
+    assertNoOpenAgentRemark(layer, formatStudentName(options.studentName));
+    strokes = layer.filter((s) => !isUnconfirmedAgentStroke(s));
   }
   // Text marks are burned in with their handwriting font, never a fallback.
   if (strokes.some((s) => s.tool === 'text')) await loadMarkFont();

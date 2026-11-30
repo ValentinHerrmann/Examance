@@ -108,6 +108,10 @@ Korrigieren Sie dieselbe Abgabe, während der Agent markiert, führt Examance be
 
 **Wohin der Agent markiert.** Markierungen dürfen nie verdecken, was eine Schülerin oder ein Schüler geschrieben hat, und möglichst auch nicht den Aufgabentext. Der Connector gibt dem Agenten das Drucklayout der Prüfung: die Antwortfelder (Lückenlinien, linierte Felder, Kästchen oder freier Platz), den gedruckten Aufgabentext und Code und den freien Platz dazwischen. Der Agent setzt seine Markierungen in den freien Platz direkt neben die Antwort, bekommt eine Warnung mit einer besseren Stelle, wenn eine Markierung gedruckten Text verdeckt, und prüft seine Markierungen an einer Vorschau der Seite, bevor er den Rest der Klasse markiert. Diese Details kennt Examance für Prüfungen, die nach diesem Update gedruckt wurden; bei älteren Prüfungen weiß der Agent nur, wo jede Aufgabe beginnt, und setzt Markierungen nach dem, was er auf dem Scan sieht. Prüfen Sie die Platzierung beim Bestätigen.
 
+**Wie der Agent korrigiert.** Der Connector gibt dem Agenten Korrekturregeln für ein bayerisches Gymnasium mit: Punkte in Schritten von 0,25, die Lösung im LaTeX der Aufgabe als Erwartungshorizont, keine Doppelbestrafung (WF, FF), Inhalt vor Form, Alternativlösungen werden anerkannt, nichts wird durchgestrichen, und Kommentare auf Deutsch, außer Sie wünschen im Chat eine andere Sprache. Da die Schüler auch die Musterlösung bekommen, sind seine Kommentare meist ein oder zwei Wörter; längere nur bei komplexen Fällen. Er liest zuerst Ihre eigenen Markierungen an korrigierten Abgaben, um Ihren Stil zu treffen. Geben Sie seinem Zugang die Berechtigungen zum Lesen von Aufgaben und Prüfungen, damit er die Erwartungshorizonte kennt.
+
+**Schlussbemerkung.** Der Agent kann die [Schlussbemerkung](./grading#closing-remark) jedes Schülers schreiben, eine Zeile unter der Punktetabelle. Sie ist orange, bis Sie sie bestätigen oder ändern, und solange sie offen ist, lässt sich kein korrigiertes PDF dieses Schülers erstellen.
+
 **Bevor er beginnt**, sieht der Agent, welche Aufgaben Sie schon korrigiert oder bestätigt haben: Er lässt sie unverändert.
 
 ## Zugang widerrufen {#revoke}

@@ -62,6 +62,7 @@ export const grading: Translations['grading'] = {
         textNormal: 'Normal',
         textLarge: 'Large',
         textPlace: 'Place',
+        textLines: '{count} of {max} lines · Shift+Enter: new line',
         clear: 'Clear',
         clearTitle: 'Clear all annotations',
         undoTitle: 'Undo (Ctrl+Z)',
@@ -135,6 +136,13 @@ export const grading: Translations['grading'] = {
     actions: {
         prev: 'Previous student',
         next: 'Next student',
+    },
+    remark: {
+        label: 'Closing remark',
+        placeholder: 'e.g. Great work!',
+        hint: 'One line below the score table on the cover page.',
+        aiHint: 'Suggested by an AI agent: orange on the scan until you confirm it. If you change the text, it counts as yours.',
+        releaseBlocked: 'An AI agent\'s closing remark is not confirmed yet{name}. Confirm or change it in grading before creating PDFs.',
     },
     agent: {
         badge: 'AI',

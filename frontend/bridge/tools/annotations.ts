@@ -6,7 +6,9 @@ import type { VectorStroke } from '#lib/grading/gradingStore';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { exerciseParts, hasPartValues } from '#lib/grading/partScores';
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
-import { TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
+import { markLines, TEXT_MARK_LINES, TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
+import { findRemark, REMARK_MAX, remarkAnchor, setRemark } from '#lib/grading/closingRemark';
+import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
 import { freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, type FracRect } from '../layout';
 import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark, type PagePixels } from '../marks';
 import { loadScores } from '../results';
@@ -16,18 +18,19 @@ import { blockedBy, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
-const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (follow-up error), ff (consequential error) count nothing.';
+const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (Wiederholungsfehler: the same error again), ff (Folgefehler: a follow-up error from an earlier mistake) count nothing.';
 
 const fraction = z.number().min(0).max(1);
 const point = z.object({ x: fraction, y: fraction });
 const page = z.number().int().min(1);
-// One line of plain text: no line breaks, tabs or other control characters.
-const markText = z
+// Plain text of up to three lines: line breaks allowed, no tabs or other control characters.
+export const markText = z
   .string()
   .min(1, 'text must not be empty')
-  .max(TEXT_MARK_MAX, `text has at most ${TEXT_MARK_MAX} characters`)
-  .refine((v) => !/\p{Cc}/u.test(v), 'text is one line of plain text, without control characters')
-  .refine((v) => v.trim().length > 0, 'text must not be blank');
+  .max(TEXT_MARK_MAX * TEXT_MARK_LINES, `text has at most ${TEXT_MARK_MAX * TEXT_MARK_LINES} characters`)
+  .refine((v) => !/[^\P{Cc}\n]/u.test(v), 'text is plain text: line breaks are allowed, other control characters are not')
+  .refine((v) => v.trim().length > 0, 'text must not be blank')
+  .refine((v) => markLines(v).length <= TEXT_MARK_LINES, `text wraps at ${TEXT_MARK_MAX} characters per line onto at most ${TEXT_MARK_LINES} lines; shorten it`);
 const mark = z.union([
   z.object({ tool: z.enum(STAMP_TOOLS), page, x: fraction, y: fraction }),
   z.object({
@@ -125,7 +128,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'annotations_get',
     {
       title: 'Read the marks on a scan',
-      description: `Every mark stored on one submission's scan, optionally of one exercise: tool, page, position as page fractions (x/y of a stamp or text, points of pen and line), text and size of text marks, exercise and part, who placed it (teacher or ai) and whether it is confirmed. Use it to check your own marks after annotations_set. ${LOCAL_ONLY}`,
+      description: `Every mark stored on one submission's scan, optionally of one exercise: tool, page, position as page fractions (x/y of a stamp or text, points of pen and line), text and size of text marks, exercise and part, who placed it (teacher or ai) and whether it is confirmed; the closing remark has remark: true. Use it to check your own marks after annotations_set, and read the teacher's marks on graded submissions to match their style. ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string(), submission_id: z.string(), exercise_id: z.string().optional() },
       ...READ_TOOL,
     },
@@ -142,7 +145,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'annotations_set',
     {
       title: 'Mark one exercise on a scan',
-      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes one line (1 to ${TEXT_MARK_MAX} characters, e.g. the correct value next to a wrong answer) starting at x on baseline y; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that cover printed text, with the nearest free spot. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
+      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes a short correction, usually 1–2 words (e.g. the correct value next to a wrong answer; students also get the sample solution): it wraps at word boundaries at ${TEXT_MARK_MAX} characters per line (\\n breaks a line) onto at most ${TEXT_MARK_LINES} lines, the first starting at x on baseline y, the next ones below; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that cover printed text, with the nearest free spot. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),
@@ -192,6 +195,42 @@ export function registerAnnotationTools(ctx: StudentContext): void {
               }
             : {}),
           next: 'Check your marks with scan_preview. The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
+        };
+      }),
+  );
+
+  ctx.server.registerTool(
+    'remark_set',
+    {
+      title: 'Write the closing remark of a submission',
+      description: `Sets the submission's closing remark (Schlussbemerkung): one line of at most ${REMARK_MAX} characters, always placed one line below the printed score table on the cover page (no position to choose). In German unless the teacher asked otherwise, e.g. "Super!", "Schade, war richtig." or "Das kannst du besser – achte beim nächsten Mal besonders auf die Einheiten." It counts no points. It stays orange and keeps graded PDFs blocked until the teacher confirms or changes it. Replaces only your own unconfirmed remark; a remark by the teacher or one they confirmed is never changed. Empty text removes your remark. ${LOCAL_ONLY}`,
+      inputSchema: {
+        exam_id: z.string(),
+        submission_id: z.string(),
+        text: z
+          .string()
+          .max(REMARK_MAX, `text has at most ${REMARK_MAX} characters`)
+          .refine((v) => !/\p{Cc}/u.test(v), 'the remark is one line of plain text, without control characters'),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    (args) =>
+      answer(ctx, 'remark_set', async () => {
+        for (const scope of ['scans:read', 'annotations:write']) requireStudentScope(ctx, scope);
+        const { exam, sub } = await loadTarget(ctx, args.exam_id, args.submission_id);
+        const payload = await pinnedLayout(ctx, exam, sub);
+        for (let attempt = 0; ; attempt++) {
+          const scan = await readScan(ctx, exam.id, sub.id); // NOSONAR: at most two rounds
+          const old = findRemark(scan.strokes);
+          if (old && !isUnconfirmedAgentStroke(old)) throw new Error('already_confirmed: the teacher wrote or confirmed this closing remark; it is not changed.');
+          const next = setRemark(scan.strokes, args.text, remarkAnchor(payload?.pages, scan.pages, args.text), { source: 'agent', id: randomUUID() });
+          if (next === scan.strokes || (await writeLayer(ctx, exam.id, sub.id, next, scan.iv))) break; // NOSONAR
+          if (attempt > 0) throw new Error('The scan\'s marks keep changing (the teacher is grading this submission); try again later.');
+        }
+        return {
+          remark: args.text.trim() || null,
+          placed: payload ? 'below the score table' : 'bottom of page 1 (no printed score table known)',
+          next: 'Check it with scan_preview. The teacher confirms or changes it in Examance; until then graded PDFs of this student are blocked.',
         };
       }),
   );
