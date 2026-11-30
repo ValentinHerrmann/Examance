@@ -134,6 +134,14 @@ describe('saveSubmissionScores', () => {
     expect(sub.totalScore).toBeUndefined();
   });
 
+  it('clears an AI suggestion whose value is null: Clear on the grade page must not bring it back (issue #361)', async () => {
+    await scoreRepository.saveMany(EXAM, 'sub-1', [scoreRow('ex-1', 2, { omrMeta: { confidence: 'high', source: 'agent' } })], key);
+
+    await saveSubmissionScores(EXAM, sub, ['ex-1'], new Map([['ex-1', null]]));
+
+    expect(await stored('ex-1')).toBeUndefined();
+  });
+
   it('stores live part scores, keeps them while the total matches and drops them when it was overridden (issue #187)', async () => {
     await saveSubmissionScores(EXAM, sub, ['ex-1'], new Map([['ex-1', 3]]), { parts: { 'ex-1': { a: 1, b: 2 } } });
     expect((await stored('ex-1'))?.partScores).toEqual({ a: 1, b: 2 });
