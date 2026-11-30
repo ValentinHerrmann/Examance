@@ -62,9 +62,10 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exercises/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/copy"): frozenset({LIBRARY_SHARED}),
     # Exams; exercise assignment and order travel in the exam PATCH. No exam DELETE: it takes results with it.
-    ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ}),
+    # `results:read` reads exams too: results mean nothing without their exercises, maxima and grading key.
+    ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ, RESULTS_READ}),
     ("POST", f"{_V1}/exams"): frozenset({EXAMS_WRITE}),
-    ("GET", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_READ}),
+    ("GET", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_READ, RESULTS_READ}),
     ("PATCH", f"{_V1}/exams/{{exam_id}}"): frozenset({EXAMS_WRITE}),
     ("POST", f"{_V1}/exams/{{exam_id}}/duplicate"): frozenset({EXAMS_WRITE}),
     ("GET", f"{_V1}/exams/{{exam_id}}/exercises"): frozenset({EXAMS_READ}),

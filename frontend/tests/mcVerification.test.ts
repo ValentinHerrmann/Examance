@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { computeMcVerificationStats } from "../src/lib/grading/mcVerification";
+import { computeMcVerificationStats, summarizeMcCheck } from "../src/lib/grading/mcVerification";
 import { submissionRepository } from "../src/lib/repositories/submissionRepository";
 import { studentRepository } from "../src/lib/repositories/studentRepository";
 import { scoreRepository } from "../src/lib/repositories/scoreRepository";
@@ -82,6 +82,21 @@ describe("computeMcVerificationStats", () => {
     const ex1Breakdown = stats.perExercise.find((b) => b.exerciseId === "ex-1");
     expect(ex1Breakdown?.total).toBe(2); // 2 questions (sub-1, sub-2), not 3 marked boxes
     expect(ex1Breakdown?.markedBoxes).toBe(3); // 2 (sub-1) + 1 (sub-2)
+  });
+
+  it("keeps AI suggestions out of the MC queues and counts them as open (issue #361)", async () => {
+    vi.mocked(mcExamLoad.loadExamMcExercises).mockResolvedValue([{ id: "ex-1", questionType: "sc", title: "Q1", maxPoints: 1, penalty: 0 }] as any[]);
+    vi.mocked(submissionRepository.getByExamId).mockResolvedValue([{ id: "sub-1", examId: "exam-100" }] as any[]);
+    vi.mocked(studentRepository.getByExamId).mockResolvedValue([]);
+    vi.mocked(scoreRepository.getByExamId).mockResolvedValue([
+      { id: "s1", submissionId: "sub-1", exerciseId: "ex-1", score: 1, omrMeta: { confidence: "high", source: "agent" } },
+    ] as any[]);
+
+    const stats = await computeMcVerificationStats("exam-100", null);
+
+    expect(stats.items).toHaveLength(0);
+    expect(stats.agentItems).toHaveLength(1);
+    expect(summarizeMcCheck(stats.items, stats.agentItems)).toMatchObject({ open: 1, agentOpen: 1 });
   });
 
   it("dedupes stale duplicate score rows for the same (submission, exercise) pair", async () => {

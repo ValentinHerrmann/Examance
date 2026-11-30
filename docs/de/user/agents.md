@@ -53,11 +53,20 @@ Die vier Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans, Punkte vor
 
 Diese Berechtigungen sind **nur für eine lokale oder selbst betriebene KI** gedacht: Schülerdaten dürfen keinen Cloud-KI-Dienst erreichen. Der Dialog lässt Sie das bestätigen und markiert die betroffenen Berechtigungen. Der Connector gibt Schülerdaten außerdem nur weiter, wenn er mit `--allow-student-data` gestartet wird.
 
-Die Werkzeuge des Connectors für Schülerdaten sind noch in Arbeit; die Berechtigungen lassen sich schon setzen.
+Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rechner:
+
+| Berechtigung | Was der Agent darf |
+|---|---|
+| Ergebnisse lesen | Ihre Prüfungen lesen und je Abgabe Punkte, Höchstpunktzahl, Prozent, Note und die Herkunft jeder Bewertung (Sie, die Scan-Erkennung oder ein KI-Vorschlag) sowie die anonymisierte Statistik. Ohne **Namen lesen** erscheinen Schülerinnen und Schüler nur als „Submission“ mit einer kurzen Nummer. |
+| Namen lesen | Namen, Nummern in der Klassenliste und Prüfungsversionen, damit Sie mit dem Agenten über eine Schülerin oder einen Schüler beim Namen sprechen können. E-Mail-Adressen, Schülernummern sowie Mebis- und Artemis-Kennungen erhält der Agent nie. |
+| Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung Ihrer Markierungen je Aufgabe und Seite |
+| Punkte vorschlagen | Punkte für Freitextaufgaben vorschlagen (siehe unten); setzt **Ergebnisse lesen** voraus |
+
+Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.
 
 ## Punktvorschläge {#suggestions}
 
-Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie selbst. Ein Vorschlag erscheint beim Korrigieren mit einem **KI**-Abzeichen und der Begründung des Agenten und zählt erst, wenn Sie ihn **bestätigen**. Solange ein Vorschlag offen ist, lassen sich Ergebnisse nicht teilen, verschicken oder exportieren. Nach der EU-KI-Verordnung ist KI, die Lernergebnisse bewertet, Hochrisiko-KI, und nach Art. 22 DSGVO darf keine Note allein automatisiert entschieden werden: Prüfen Sie jeden Vorschlag selbst.
+Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie selbst. Ein Vorschlag erscheint beim Korrigieren mit einem **KI**-Abzeichen und der Begründung des Agenten und zählt erst, wenn Sie ihn **bestätigen**. Der Schritt **MC prüfen** listet jeden offenen Vorschlag unter **KI-Punktvorschläge** und zählt ihn in seinem Abzeichen; jede Zeile öffnet die Korrektur der Schülerin oder des Schülers bei dieser Aufgabe, wo Sie ihn einzeln bestätigen. Der Agent kann eigene unbestätigte Vorschläge ersetzen, nie Punkte, die Sie gesetzt haben, oder einen bestätigten Vorschlag. Bei Aufgaben mit Teilaufgaben schlägt er Punkte je Teilaufgabe vor. Solange ein Vorschlag offen ist, lassen sich Ergebnisse nicht teilen, verschicken oder exportieren. Nach der EU-KI-Verordnung ist KI, die Lernergebnisse bewertet, Hochrisiko-KI, und nach Art. 22 DSGVO darf keine Note allein automatisiert entschieden werden: Prüfen Sie jeden Vorschlag selbst.
 
 ## Zugang widerrufen {#revoke}
 

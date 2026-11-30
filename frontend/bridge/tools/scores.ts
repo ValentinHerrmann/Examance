@@ -1,0 +1,117 @@
+/** `scores:write`: point suggestions only (docs/dev/agent_bridge.md): an unconfirmed `source: 'agent'` row the teacher confirms one by one in the app; never over a row the teacher, the scan reader or a confirmation produced, never on an MC question. */
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { exercisesOfRecord } from '#lib/analytics/examResults';
+import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { isMcQuestion } from '#lib/grading/mcScore';
+import { exerciseParts, partTotal, REST_KEY, restMax, type PartInfo } from '#lib/grading/partScores';
+import { sealRecord, SCORE_CODEC } from '#lib/crypto/recordCodec';
+import { scoreToApi } from '#lib/repositories/resultMapping';
+import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import { loadExam, loadScores, loadSubmissions } from '../results';
+import { answer, idPart } from './common';
+import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
+
+const suggestion = z.object({
+  exercise_id: z.string(),
+  points: z.number().min(0).optional().describe('Points for an exercise without parts.'),
+  part_scores: z.record(z.string(), z.number().min(0)).optional().describe('Points per part letter, e.g. {"a": 2, "b": 1.5}; required for an exercise with parts, every part included. "_" holds points outside the parts, when the exercise has any.'),
+  confidence: z.enum(['sure', 'unsure']).describe('"unsure" when the teacher should look closely.'),
+  note: z.string().min(1).max(500).describe('Short reason the teacher reads beside the suggestion.'),
+});
+
+type Suggestion = z.infer<typeof suggestion>;
+
+/** Why this row may not be (over)written, or null: only an empty row or an unconfirmed agent row is free. */
+export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
+  if (!row) return null;
+  if (row.decryptFailed) return 'the stored row could not be opened';
+  if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'the teacher already confirmed a suggestion here' : null;
+  if (row.omrMeta || row.score !== undefined || Object.keys(row.partScores ?? {}).length > 0) return 'the exercise already has points from the teacher or the scan';
+  return null;
+}
+
+function wholeScore(ex: ExerciseRecord, s: Suggestion): Pick<ExerciseScoreRecord, 'score'> {
+  if (s.part_scores) throw new Error('this exercise has no parts; give points');
+  if (s.points === undefined) throw new Error('points missing');
+  if (s.points > ex.maxPoints) throw new Error(`at most ${ex.maxPoints} points`);
+  return { score: s.points };
+}
+
+function scoreFromParts(ex: ExerciseRecord, parts: PartInfo[], s: Suggestion): Pick<ExerciseScoreRecord, 'score' | 'partScores'> {
+  if (s.points !== undefined || !s.part_scores) throw new Error(`this exercise has parts (${parts.map((p) => p.label).join(', ')}); give part_scores for each`);
+  const rest = restMax(ex);
+  const allowed = new Map([...parts.map((p) => [p.label, p.max] as const), ...(rest > 0 ? [[REST_KEY, rest] as const] : [])]);
+  for (const [label, value] of Object.entries(s.part_scores)) {
+    const max = allowed.get(label);
+    if (max === undefined) throw new Error(`no part "${label}"`);
+    if (value > max) throw new Error(`part ${label}: at most ${max} points`);
+  }
+  const missing = parts.filter((p) => s.part_scores?.[p.label] === undefined).map((p) => p.label);
+  if (missing.length) throw new Error(`part_scores missing for ${missing.join(', ')}`);
+  return { score: partTotal(ex, s.part_scores) ?? undefined, partScores: { ...s.part_scores } };
+}
+
+/** The score payload of one suggestion, checked against the exercise's maxima; throws the reason when it does not fit. */
+export function suggestedScore(ex: ExerciseRecord, s: Suggestion): Pick<ExerciseScoreRecord, 'score' | 'partScores'> {
+  if (isMcQuestion(ex)) throw new Error('MC questions are graded from the scan, not by AI suggestions');
+  const parts = exerciseParts(ex);
+  return parts.length === 0 ? wholeScore(ex, s) : scoreFromParts(ex, parts, s);
+}
+
+/** The rows to write and the suggestions skipped with their reason. */
+function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>, rows: ExerciseScoreRecord[], suggestions: Suggestion[]) {
+  const byExercise = new Map(rows.map((r) => [r.exerciseId, r]));
+  const skipped: { exercise_id: string; reason: string }[] = [];
+  const records: ExerciseScoreRecord[] = [];
+  for (const s of suggestions) {
+    const ex = own.get(s.exercise_id);
+    const existing = byExercise.get(s.exercise_id);
+    try {
+      if (!ex) throw new Error('not an exercise of this submission\'s version');
+      const reason = blockedBy(existing);
+      if (reason) throw new Error(reason);
+      records.push({
+        id: existing?.id ?? randomUUID(),
+        submissionId,
+        exerciseId: ex.id,
+        ...suggestedScore(ex, s),
+        omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note },
+      });
+    } catch (err: unknown) {
+      skipped.push({ exercise_id: s.exercise_id, reason: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return { records, skipped };
+}
+
+export function registerScoreTools(ctx: StudentContext): void {
+  if (!ctx.requested.has('scores:write')) return;
+  ctx.server.registerTool(
+    'scores_suggest',
+    {
+      title: 'Suggest points for a submission',
+      description: `Stores point SUGGESTIONS for free-text exercises of one submission. The teacher must confirm each one in the app before results can be shared or exported (EU AI Act high-risk use, GDPR Art. 22). Never for MC questions; never over points the teacher or the scan reader set or a confirmed suggestion; an unconfirmed suggestion may be replaced. Read results_get and the scan first. ${LOCAL_ONLY}`,
+      inputSchema: { exam_id: z.string(), submission_id: z.string(), suggestions: z.array(suggestion).min(1).max(50) },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    (args) =>
+      answer(ctx, 'scores_suggest', async () => {
+        requireStudentScope(ctx, 'scores:write');
+        requireStudentScope(ctx, 'results:read');
+        const [{ exam, exercises }, submissions, rows, keys] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmissions(ctx, args.exam_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id), ctx.keys.get()]);
+        const sub = submissions.find((s) => s.id === args.submission_id);
+        if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
+        const { records, skipped } = planSuggestions(sub.id, new Map(exercisesOfRecord(exam, exercises, sub).map((ex) => [ex.id, ex])), rows, args.suggestions);
+        if (records.length) {
+          const sealed = await Promise.all(records.map((r) => sealRecord(r, keys.key, SCORE_CODEC)));
+          await ctx.api.put(`/exams/${idPart(exam.id)}/submissions/${idPart(sub.id)}/scores`, { scores: sealed.map(scoreToApi) });
+        }
+        return {
+          suggested: records.map((r) => ({ exercise_id: r.exerciseId, points: r.score })),
+          skipped: skipped.length ? skipped : undefined,
+          next: records.length ? 'The teacher confirms each suggestion in Examance (step "Check MC", AI point suggestions).' : undefined,
+        };
+      }),
+  );
+}

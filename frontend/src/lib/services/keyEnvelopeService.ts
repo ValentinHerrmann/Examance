@@ -3,10 +3,9 @@
 import {
   deriveKeyWithFallback,
   getUserSalt,
-  getUserSessionNonce,
 } from '#lib/crypto/keyDerivation';
-import { deriveSessionKey } from '#lib/crypto/sessionKey';
-import { base64ToUint8Array, stripBase64Padding, toArrayBuffer, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { deriveSessionMaterial, type SessionKeyMaterial } from '#lib/crypto/sessionMaterial';
+import { base64ToUint8Array, stripBase64Padding, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import {
   ENVELOPE_VERSION,
   KEK_KDF_PARAMS,
@@ -397,53 +396,10 @@ export async function rewrapForChangedPassword(
 
 export { ENVELOPE_VERSION } from '#lib/crypto/keyEnvelope';
 
-/** The shape `sessionStore.unlock` expects, derived from an opened vault. */
-export interface SessionKeyMaterial {
-  masterKey: CryptoKey;
-  masterKeyRaw: Uint8Array;
-  sessionKey: CryptoKey;
-  fallbackSessionKey: CryptoKey | null;
-  fallbackMasterKeyRaw: Uint8Array | null;
-  legacySessionKey: CryptoKey | null;
-  legacyMasterKeyRaw: Uint8Array | null;
-  sessionNonce: Uint8Array;
-}
-
-async function importHkdf(raw: Uint8Array): Promise<CryptoKey> {
-  // HKDF keys must be non-extractable per the WebCrypto spec.
-  return crypto.subtle.importKey('raw', toArrayBuffer(raw), 'HKDF', false, [
-    'deriveKey',
-    'deriveBits',
-  ]);
-}
-
-/** Turn an opened vault into the keys the session store holds. The session nonce stays `getUserSessionNonce(email)` (HKDF salt, not a secret) because every existing record was sealed under it; migration adopted the old derived key as DEK, so the session key is byte-identical to the old scheme's and nothing is re-encrypted. */
-export async function materializeSession(
-  vault: OpenedVault,
-  email: string,
-): Promise<SessionKeyMaterial> {
+/** Turn an opened vault into the keys the session store holds (`deriveSessionMaterial`), remembering its key id. */
+export async function materializeSession(vault: OpenedVault, email: string): Promise<SessionKeyMaterial> {
   rememberKeyId(vault.keyId);
-  const sessionNonce = await getUserSessionNonce(email);
-  const masterKey = await importHkdf(vault.dek);
-  const sessionKey = await deriveSessionKey(masterKey, sessionNonce);
-
-  const fallbackSessionKey = vault.fallback
-    ? await deriveSessionKey(await importHkdf(vault.fallback), sessionNonce)
-    : null;
-  const legacySessionKey = vault.legacy
-    ? await deriveSessionKey(await importHkdf(vault.legacy), sessionNonce)
-    : null;
-
-  return {
-    masterKey,
-    masterKeyRaw: vault.dek,
-    sessionKey,
-    fallbackSessionKey,
-    fallbackMasterKeyRaw: vault.fallback,
-    legacySessionKey,
-    legacyMasterKeyRaw: vault.legacy,
-    sessionNonce,
-  };
+  return deriveSessionMaterial(vault, email);
 }
 
 /** Build the envelope set for a password reset, without saving it: the reset endpoint writes the new password and this set in one transaction, since two round trips could leave a changed password with a stale key copy (opens nothing at next sign-in). Returns the fresh recovery code to show once. Passkey wraps are carried through, else they would sign in but open nothing. */

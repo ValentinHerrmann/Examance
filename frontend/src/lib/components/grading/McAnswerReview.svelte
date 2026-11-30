@@ -3,7 +3,7 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { applyMcCorrection, type McQuestionType } from "#lib/grading/mcScore";
-  import { isScoreReviewed } from "#lib/grading/mcVerification";
+  import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { t } from "#lib/i18n";
   import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Icon } from "#lib/components/ui";

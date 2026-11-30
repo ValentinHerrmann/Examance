@@ -7,27 +7,13 @@ import { encryptStudent, decryptStudent } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { currentKeyId } from '#lib/services/keyEnvelopeService';
 import { examRepository } from './examRepository';
+import { mapApiToStudentRecord } from './resultMapping';
 import type { StudentRecord } from '#lib/db/schema';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
-import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
-import { joinKey, joinKeys, pseudonymBase, serverVersion } from '#lib/crypto/pseudonymKey';
-
-/** A student row as `GET /exams/{id}/students` returns it, still sealed. */
-export function mapApiToStudentRecord(st: any, fallbackExamId: string): StudentRecord {
-  const payloadCt = st.pii_ciphertext_b64 ? base64ToUint8Array(st.pii_ciphertext_b64) : undefined;
-  const payloadIv = st.iv_b64 ? base64ToUint8Array(st.iv_b64) : undefined;
-  return {
-    pseudonymHmac: st.pseudonym_hmac,
-    pseudonymVersion: serverVersion(st),
-    examId: st.exam_id || fallbackExamId,
-    piiCt: payloadCt || new Uint8Array(0),
-    piiIv: payloadIv || new Uint8Array(12),
-    payloadCt,
-    payloadIv,
-  };
-}
+import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { joinKey, joinKeys, pseudonymBase } from '#lib/crypto/pseudonymKey';
 
 /** The `POST /exams/{id}/students` body for a decrypted student; seals the identity under `key`. */
 export async function studentServerPayload(student: StudentRecord, key: CryptoKey | null) {

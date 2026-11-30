@@ -6,7 +6,7 @@ import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { decryptStudent } from '#lib/db/dbEncryption';
 import type { LocalTrashRecord, StudentRecord } from '#lib/db/schema';
 import { examRepository } from '#lib/repositories/examRepository';
-import { mapApiToStudentRecord } from '#lib/repositories/studentRepository';
+import { mapApiToStudentRecord } from '#lib/repositories/resultMapping';
 import { listServerTrash, purgeServerGroup, restoreServerGroup, type RestoreResult, type ServerTrashEntry, type ServerTrashList } from './api';
 import { listLocalTrash, purgeLocalGroup, restoreLocalGroup, sweepLocalTrash, LOCAL_TRASH_DAYS } from './localTrash';
 

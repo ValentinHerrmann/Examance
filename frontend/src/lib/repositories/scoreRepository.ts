@@ -5,33 +5,14 @@ import { db } from '#lib/db/db';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptScore, decryptScore } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
-import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
+import { scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 
 const submissionPath = (examId: string, submissionId: string) =>
   `/exams/${examId}/submissions/${submissionId}/scores`;
-
-export function fromApi(s: any): ExerciseScoreRecord {
-  return {
-    id: s.id,
-    submissionId: s.submission_id,
-    exerciseId: s.exercise_id,
-    payloadCt: s.payload_ciphertext_b64 ? base64ToUint8Array(s.payload_ciphertext_b64) : undefined,
-    payloadIv: s.payload_iv_b64 ? base64ToUint8Array(s.payload_iv_b64) : undefined,
-  };
-}
-
-export function toApi(s: ExerciseScoreRecord) {
-  return {
-    id: s.id,
-    exercise_id: s.exerciseId,
-    payload_ciphertext_b64: s.payloadCt ? uint8ArrayToBase64(s.payloadCt) : undefined,
-    payload_iv_b64: s.payloadIv ? uint8ArrayToBase64(s.payloadIv) : undefined,
-  };
-}
 
 async function openAll(rows: ExerciseScoreRecord[], key: CryptoKey | null) {
   return Promise.all(rows.map((row) => decryptScore(row, key)));
@@ -39,7 +20,7 @@ async function openAll(rows: ExerciseScoreRecord[], key: CryptoKey | null) {
 
 /** A failed GET throws, never reads as "no scores": grading views delete rows they think are ungraded. */
 async function fetchScores(path: string, key: CryptoKey | null) {
-  return openAll((await api.get<any[]>(path, { silentError: true })).map(fromApi), key);
+  return openAll((await api.get<any[]>(path, { silentError: true })).map(scoreFromApi), key);
 }
 
 /** Server write with offline-queue fallback (none with *noQueue*). Safe to replay: the endpoints are idempotent. */
@@ -92,7 +73,7 @@ export const scoreRepository = {
     const sealed = await Promise.all(unique.map((s) => encryptScore({ ...s, submissionId }, key)));
 
     if (!resultsAreLocal()) {
-      return send('PUT', submissionPath(examId, submissionId), { scores: sealed.map(toApi) }, undefined, opts.noQueue);
+      return send('PUT', submissionPath(examId, submissionId), { scores: sealed.map(scoreToApi) }, undefined, opts.noQueue);
     }
     const existing = await db.exerciseScores.where('submissionId').equals(submissionId).toArray();
     const idOf = new Map(existing.map((row) => [row.exerciseId, row.id]));

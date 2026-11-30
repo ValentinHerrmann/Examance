@@ -2,6 +2,7 @@
 import { get } from 'svelte/store';
 import { assertNoUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
 import { buildGradesCsv } from '#lib/analytics/csvExport';
+import { buildSubmissionMap } from '#lib/utils/studentLookup';
 import { buildGradeRows, computeExamResults, gradingState, type GradeRow, type GradingState } from '#lib/analytics/examResults';
 import { logExportAction } from '#lib/gdpr/exportAudit';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
@@ -294,7 +295,7 @@ export async function loadResults({ exam, allExercises: exercises = [], key }: P
     scoreRepository.getByExamId(exam.id, key),
   ]);
   const computed = computeExamResults(exam, exercises, submissions, scoreRecords);
-  const rows = await buildGradeRows(exam, students, submissions, computed);
+  const rows = buildGradeRows(exam, students, await buildSubmissionMap(submissions, students), computed);
   return { exam, exercises, submissions, students, scoreRecords, computed, rows };
 }
 

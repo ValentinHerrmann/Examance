@@ -53,11 +53,20 @@ The four student-data permissions (results, names, scans, suggesting points) app
 
 These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
 
-The student-data tools of the connector are still being built; the permissions can already be set.
+What each permission lets the agent see, decrypted only on your computer:
+
+| Permission | What the agent may do |
+|---|---|
+| Read results | Read your exams and, per submission, points, maximum, percentage, grade and where each score came from (you, the scan reader or an AI suggestion), and the anonymised statistics. Without **Read names** students appear only as "Submission" plus a short number. |
+| Read names | Names, class-list numbers and exam versions of your students, so you can talk to the agent about a student by name. E-mail addresses, student numbers and Mebis or Artemis ids are never handed to the agent. |
+| Read scans | Save a student's scan as a PDF file on your computer, together with a count of your marks per exercise and page |
+| Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
+
+The connector never suggests points for multiple-choice questions: those are read from the scan.
 
 ## Point suggestions {#suggestions}
 
-With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. While any suggestion is open, results cannot be shared, sent or exported. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. The **Check MC** step lists every open suggestion under **AI point suggestions** and counts them in its badge; each row opens the student's grading at that exercise, where you confirm it, one by one. The agent can replace its own unconfirmed suggestions, never points you set or a suggestion you confirmed. Exercises with parts get points per part. While any suggestion is open, results cannot be shared, sent or exported. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
 
 ## Revoke a token {#revoke}
 

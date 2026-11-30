@@ -4,31 +4,14 @@ import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptSubmission, decryptSubmission } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import type { SubmissionRecord } from '#lib/db/schema';
-import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
-import { joinKey, pseudonymBase, serverVersion } from '#lib/crypto/pseudonymKey';
+import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { joinKey, pseudonymBase } from '#lib/crypto/pseudonymKey';
 import { examRepository } from '#lib/repositories/examRepository';
+import { mapApiToSubmissionRecord } from '#lib/repositories/resultMapping';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 
-export function mapApiToSubmissionRecord(s: any, fallbackExamId: string): SubmissionRecord {
-  return {
-    id: s.id,
-    examId: s.exam_id || fallbackExamId,
-    pseudonymHmac: s.pseudonym_hmac,
-    pseudonymVersion: serverVersion(s),
-    totalScore: s.total_score ?? s.totalScore,
-    ...((s.version_id ?? s.versionId) ? { versionId: s.version_id ?? s.versionId } : {}),
-    createdAt: s.created_at || s.createdAt || new Date().toISOString(),
-    scanCt: s.scan_ciphertext_b64 ? base64ToUint8Array(s.scan_ciphertext_b64) : undefined,
-    scanIv: s.scan_iv_b64 ? base64ToUint8Array(s.scan_iv_b64) : undefined,
-    annotationCt: s.annotation_ciphertext_b64 ? base64ToUint8Array(s.annotation_ciphertext_b64) : undefined,
-    annotationIv: s.annotation_iv_b64 ? base64ToUint8Array(s.annotation_iv_b64) : undefined,
-    // Cheap presence flags the list endpoint always sends, even when the actual scan/annotation bytes are omitted (see `includeScans` below) — lets a "has a scan?" indicator stay correct without paying for the PDF.
-    hasScan: s.has_scan ?? Boolean(s.scan_ciphertext_b64),
-    hasAnnotations: s.has_annotations ?? Boolean(s.annotation_ciphertext_b64),
-  };
-}
 
 /** Query-string suffix for the list endpoint's scan-bytes opt-in. */
 const includeScansQS = (includeScans: boolean | undefined) =>

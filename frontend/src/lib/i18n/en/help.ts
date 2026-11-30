@@ -78,7 +78,7 @@ export const help: Translations['help'] = {
             summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
             s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command shown there. The agent runs on your computer; Examance never talks to the AI provider.' },
             s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
-            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them; the Check MC step lists the open ones.' },
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {

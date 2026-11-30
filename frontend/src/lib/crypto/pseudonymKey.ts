@@ -9,7 +9,7 @@ import { keyFromRawWith } from './pseudonymCore';
 export { pseudonymBase, serverVersion } from './pseudonymCore';
 
 /** The session's data key; pseudonyms need it. */
-function master(): CryptoKey {
+export function pseudonymMasterKey(): CryptoKey {
   const key = get(sessionStore).masterKey;
   if (!key) throw new MissingSessionKeyError('pseudonym');
   return key;
@@ -17,7 +17,7 @@ function master(): CryptoKey {
 
 /** The version-2 key of a fresh raw value (a QR code, a typed id) or of a version-1 value. */
 export async function keyFromRaw(examId: string, raw: string): Promise<string> {
-  return keyFromRawWith(master(), examId, raw);
+  return keyFromRawWith(pseudonymMasterKey(), examId, raw);
 }
 
 /** The version-2 key a row stands for, whatever version it was stored at; the one value to compare and join on. */
@@ -26,7 +26,7 @@ export async function joinKey(row: {
   pseudonymHmac: string;
   pseudonymVersion?: PseudonymVersion;
 }): Promise<string> {
-  return row.pseudonymVersion === 2 ? row.pseudonymHmac : keyFromRawWith(master(), row.examId, row.pseudonymHmac);
+  return row.pseudonymVersion === 2 ? row.pseudonymHmac : keyFromRawWith(pseudonymMasterKey(), row.examId, row.pseudonymHmac);
 }
 
 /** `joinKey` of every row, in order, computed in parallel. */

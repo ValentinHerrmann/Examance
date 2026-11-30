@@ -3,7 +3,7 @@ import type { ExerciseScoreRecord } from '#lib/db/schema';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { loadExamMcExercises } from './mcExamLoad';
 import { confirmDetection, restoreOriginalDetection, type McQuestionType } from './mcScore';
-import { isScoreReviewed } from './mcVerification';
+import { isScoreReviewed } from './agentSuggestions';
 import { isAgentSuggestion } from './agentSuggestions';
 
 /** One read for the whole exam, one write per touched submission. */

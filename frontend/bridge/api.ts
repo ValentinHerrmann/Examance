@@ -82,6 +82,10 @@ export class Api {
     return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
+  async put<T>(path: string, body: unknown): Promise<T> {
+    return (await (await this.send('PUT', path, { body })).json()) as T;
+  }
+
   async patch<T>(path: string, body: unknown): Promise<T> {
     return (await (await this.send('PATCH', path, { body })).json()) as T;
   }

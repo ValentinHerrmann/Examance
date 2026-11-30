@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mapApiToSubmissionRecord, submissionRepository } from '../src/lib/repositories/submissionRepository';
+import { submissionRepository } from '../src/lib/repositories/submissionRepository';
+import { mapApiToSubmissionRecord } from '../src/lib/repositories/resultMapping';
 import { api } from '../src/lib/api/client';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 

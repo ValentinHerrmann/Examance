@@ -13,10 +13,17 @@ import { registerExamTools } from './tools/exams';
 import { registerExerciseTools } from './tools/exercises';
 import { registerLibraryTools } from './tools/library';
 import { registerResourceTools } from './tools/resources';
+import { registerResultTools } from './tools/results';
+import { registerScanTools } from './tools/scans';
+import { registerScoreTools } from './tools/scores';
+import { registerStudentTools } from './tools/students';
+import { KeyRing } from './keys';
 import type { ToolContext } from './tools/common';
 
 interface Whoami {
+  email: string;
   token_name: string;
+  scopes: string[];
   effective_scopes: string[];
   storage_mode: string | null;
   expires_at: string;
@@ -36,6 +43,17 @@ function newer(a: string, b: string): boolean {
   const pb = b.split(/[.+-]/).slice(0, 3).map(Number);
   for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
   return false;
+}
+
+const STUDENT_SCOPES = ['results:read', 'students:read', 'scans:read', 'scores:write'];
+
+/** The instructions line about student tools: why they are missing, or the rules for using them. */
+function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
+  const wanted = requested.some((s) => STUDENT_SCOPES.includes(s));
+  if (!wanted) return '';
+  if (!allowed) return 'Student data tools are off: start the connector with --allow-student-data to use them (only with a local or self-hosted model).';
+  if (!hasKey) return 'Student data tools are off: the token has no key part; copy the whole token from Settings.';
+  return 'Student data tools are on. Use them only with a local or self-hosted model. Point suggestions are never final: the teacher confirms each one in the app.';
 }
 
 async function main(): Promise<void> {
@@ -60,7 +78,7 @@ async function main(): Promise<void> {
       instructions: [
         `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly.`,
         notice,
-        config.allowStudentData ? 'Student data tools are not available in this connector version yet.' : '',
+        studentNote(config.allowStudentData, config.keySecret !== null, me.scopes),
       ]
         .filter(Boolean)
         .join('\n'),
@@ -71,6 +89,14 @@ async function main(): Promise<void> {
   registerExamTools(ctx);
   registerLibraryTools(ctx);
   registerResourceTools(ctx);
+  // Student tools only with the local flag and a key part; each answers why while its scope is not in effect (hybrid, switch off).
+  if (config.allowStudentData && config.keySecret) {
+    const student = { ...ctx, keys: new KeyRing(api, config, me.email), requested: new Set(me.scopes) };
+    registerResultTools(student);
+    registerStudentTools(student);
+    registerScanTools(student);
+    registerScoreTools(student);
+  }
   registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
   server.registerResource(
     'exercise-writing-guide',

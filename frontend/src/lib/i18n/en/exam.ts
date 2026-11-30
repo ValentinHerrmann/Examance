@@ -215,7 +215,7 @@ export const exam: Translations['exam'] = {
             students: 'Students in the list: {count}',
             print: 'Printed: {count} of {total} print jobs',
             scan: 'Scanned submissions: {count}',
-            verify: 'MC detections still to check: {count}',
+            verify: 'Still to check (MC detections and AI suggestions): {count}',
             grade: 'Graded: {count} of {total}',
             review: 'Sent to students: {count}',
             verifySure: 'Sure MC detections looked at: {count} of {total}',

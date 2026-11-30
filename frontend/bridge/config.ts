@@ -10,7 +10,7 @@ export interface BridgeConfig {
   apiUrl: string;
   /** `exa_<id>.<secret>`: the only part the server sees. */
   token: string;
-  /** The key part of a student-data token; in memory only, unused until the student tools exist. */
+  /** The key part of a student-data token (base64url); in memory only, opens the token's `agent` key copy (`keys.ts`). */
   keySecret: string | null;
   cacheDir: string;
   allowStudentData: boolean;

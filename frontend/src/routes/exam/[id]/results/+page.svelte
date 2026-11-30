@@ -13,6 +13,7 @@
   import { sessionStore, awaitSessionReady } from '#lib/stores/session';
   import { t, translate } from '#lib/i18n';
   import { summarizeExam, type ExamStats } from '#lib/analytics/stats';
+  import { buildSubmissionMap } from '#lib/utils/studentLookup';
   import { buildGradeRows, computeExamResults, type ComputedResults } from '#lib/analytics/examResults';
   import { versionFairness, type VersionFairness } from '#lib/analytics/versionFairness';
   import VersionFairnessCard from '#lib/components/stats/VersionFairnessCard.svelte';
@@ -183,7 +184,7 @@
     if (!computedAll) return;
     assertNoUnconfirmedAgentScores(scores);
     // Every student, whatever the filter shows: the file has a version column instead.
-    const rows = await buildGradeRows(exam, students, submissions, computedAll);
+    const rows = buildGradeRows(exam, students, await buildSubmissionMap(submissions, students), computedAll);
     await exportGradesToCsv(examId, exam ?? {}, rows, key);
   }
 

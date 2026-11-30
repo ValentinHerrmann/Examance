@@ -81,12 +81,12 @@
       const deliveries = await attempt(() => listResultDeliveries(id));
       if (deliveries) next.notReached = [...latestDeliveries(deliveries).values()].filter(undelivered).length;
     }
-    // Only a read of the scans' MC items tells what is open; a page visit never does. No scans or no MC question: no badge.
+    // Only a read of the scans' MC items and AI suggestions tells what is open; a page visit never does. No scans, or neither: no badge.
     const mc = subs && subs.length > 0 ? await attempt(() => computeMcVerificationStats(id, key)) : undefined;
     if (id === examId) {
       counts = next;
       examChecksState.set({ examId: id, checks, stamps });
-      examMcState.set(mc && mc.totalQuestions > 0 ? { examId: id, ...summarizeMcCheck(mc.items) } : null);
+      examMcState.set(mc && (mc.totalQuestions > 0 || mc.agentItems.length > 0) ? { examId: id, ...summarizeMcCheck(mc.items, mc.agentItems) } : null);
     }
   }
 

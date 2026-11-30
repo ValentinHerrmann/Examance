@@ -16,9 +16,9 @@ import {
 import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { applyMode, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
-import { mapApiToStudentRecord, studentServerPayload } from '#lib/repositories/studentRepository';
-import { mapApiToSubmissionRecord, submissionServerPayload } from '#lib/repositories/submissionRepository';
-import { fromApi as scoreFromApi, toApi as scoreToApi } from '#lib/repositories/scoreRepository';
+import { studentServerPayload } from '#lib/repositories/studentRepository';
+import { submissionServerPayload } from '#lib/repositories/submissionRepository';
+import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
 import { sessionStore } from '#lib/stores/session';

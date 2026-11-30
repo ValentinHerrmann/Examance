@@ -4,13 +4,15 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import (
     DB,
+    agent_lacks,
+    agent_scope_refused,
     get_exam_for_teacher,
     get_submission_for_teacher,
     get_teaching_teacher,
@@ -23,6 +25,7 @@ from app.models.student_identity import StudentIdentity
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64, encode_b64_or_none
 from app.schemas.submission import SubmissionCreate, SubmissionResponse, SubmissionScoreUpdate
 from app.services import scan_storage, trash
+from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.scan_storage import has_scan, load_scan, store_scan
@@ -97,6 +100,7 @@ def _echo(body: SubmissionCreate) -> dict[str, str | None]:
 @router.get("")
 async def list_submissions(
     db: DB,
+    request: Request,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
     include_scans: Annotated[bool, Query(description=(
             "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by "
@@ -108,6 +112,10 @@ async def list_submissions(
         ))] = False,
 ) -> list[SubmissionResponse]:
     """List all non-deleted submissions for an exam."""
+    # A `results:read` agent token reaches this list too; scans and annotations stay `scans:read` (issue #361).
+    no_scans = agent_lacks(request, SCANS_READ)
+    if include_scans and no_scans:
+        raise agent_scope_refused("This agent token lacks the permission to read scans.")
     result = await db.execute(
         select(ScanSubmission).where(
             ScanSubmission.exam_id == exam.id,
@@ -122,6 +130,7 @@ async def list_submissions(
             pseudonym_version=exam.pseudonym_version,
             scan_ciphertext_b64=encode_b64_or_none(scans.get(s.id)),
             scan_iv_b64=encode_b64_or_none(s.scan_iv) if include_scans else None,
+            **({"annotation_ciphertext_b64": None, "annotation_iv_b64": None} if no_scans else {}),
         )
         for s in subs
     ]

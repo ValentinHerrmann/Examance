@@ -1,6 +1,6 @@
 # Agent access through a local MCP bridge (issue #361)
 
-Status: **in progress; backend, Settings UI, agent suggestions and the connector's content and compile tools done; student tools open** (draft PR ValentinHerrmann/Examance#362, branch `claude/pensive-cori-oixlag`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
+Status: **in progress; backend, Settings UI, agent suggestions with their Verify queue, and the connector's content, compile and student tools done; a real compile and a real student-data run are still to be tried** (rounds 1–4a: PR ValentinHerrmann/Examance#362, merged; round 5: branch `ccr-80f34b34-u79uet`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
 
 ## Goal
 Teachers want AI agents (Claude Code, local LLM clients) to work with their account:
@@ -64,8 +64,8 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `exams:write` | | create/update exams, assign and reorder exercises |
 | `library:shared` | `exercise_sharing` | search the shared library and copy exercises |
 | `compile:server` | `server_latex` | server compile jobs (fallback only) |
-| `results:read` | `agent_student_data` + `all-server` | scores, totals, grades, statistics |
-| `students:read` | same | decrypt student identities (without it, only pseudonyms) |
+| `results:read` | `agent_student_data` + `all-server` | scores, totals, grades, statistics; also list/get exams (results need their exercises, maxima and grading key) |
+| `students:read` | same | decrypt student identities; the connector passes on only name, fallback code, class position and version (without it, only `Submission <id>`) |
 | `scans:read` | same | scans and annotations |
 | `scores:write` | same + legal warning | write score **suggestions** |
 
@@ -100,6 +100,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - `GET /agent/whoami` (effective scopes, storage mode, server version, minimum bridge version).
   - `GET /agent/envelope` (only with a student scope).
 - **Admin:** turning `agent_access` off revokes all of the account's tokens and deletes their envelopes (`routers/admin/features.py`).
+- **Scans stay `scans:read` (round 5 fix):** the submission list is open to `results:read` too, so `list_submissions` refuses `include_scans` and blanks the annotation fields for a token without `scans:read` (`agent_lacks` in `dependencies.py`, `request.state.agent_scopes`; test `test_results_token_gets_no_scans_or_annotations_from_the_list`).
 - **Release block:** the server cannot see `source: 'agent'` inside encrypted scores, so release is blocked client-side. Server-side enforcement is impossible by design.
 
 ### Browser
@@ -121,7 +122,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - Done: `lib/grading/agentSuggestions.ts` (`isAgentSuggestion`, `isUnconfirmedAgentScore`, `hasUnconfirmedAgentScores`, `assertNoUnconfirmedAgentScores`). Guards in `shareResults`/`republishShare` (sharing and every delivery channel), the ZIP export's results part, the combined graded PDF and the grade CSV; the Share page and the Statistics export button are greyed out with the reason.
   - Done: the grade page loads agent rows into `mcState` (`gradingSheet.ts`), `ScoreRow` shows the "AI" badge with the note, and its Confirm sets `reviewedAt` through the page's autosave.
   - Done: `mergeCheckedRows` (scan ingest), the MC re-run (`mcRerun.ts`), bulk review (`mcBulkReview.ts`) and training donation never touch or use agent rows. Tests: `tests/agentSuggestions.test.ts`, `tests/saveBookletMerge.test.ts` (written, not run).
-  - **Open:** the verify step (`components/verify/McItemVerificationCard`/`View`, `McSureCheck`) still lists only MC items, and `summarizeMcCheck` (`routes/exam/[id]/+layout.svelte`) does not count agent suggestions on free-text exercises; an agent row on an MC exercise appears there like an unchecked reading (labelled "Suggestion of an AI agent"). Decide whether the Overview/verify badge should count them.
+  - Done (round 5, owner decisions): the Verify step ("Check MC") shows every agent row in its own queue, `components/verify/AgentSuggestionQueue.svelte` over `collectAgentSuggestions` (`agentSuggestions.ts`), open first; each row links to the grade page at that submission and exercise, where it is confirmed one by one (the queue never confirms). Agent rows never enter the MC queues or OMR quality figures (`collectDetectionItems` skips them); one on an MC question shows only in the AI queue with a warning, since the connector refuses MC suggestions. `summarizeMcCheck(items, agentItems)` adds them to `open` (the step badge) and the badge also shows for an exam with scans and AI suggestions but no MC question. `isScoreReviewed` now lives in `agentSuggestions.ts` (pure).
   - Today unreviewed OMR rows already count everywhere (`lib/analytics`, `lib/sharing` and `lib/export` don't filter on review state).
 - **Settings "Agents (MCP)" (done, second session):** `components/settings/AgentAccessCard.svelte` and `AgentTokenDialog.svelte`, `lib/api/agentTokens.ts`, `buildAgentEnvelope` in `keyEnvelopeService.ts`, `deriveAgentKek` and the `agent` kind in `keyEnvelope.ts`, the `agents` i18n namespace, `DEFAULT_FEATURES` (was `ALL_FEATURES_ON`; agent switches off) in `lib/api/admin.ts`. The original plan:
   - Add it to `lib/settings/sections.ts` and to `navItems` in `routes/settings/+page.svelte` (around line 150), using `ReviewMailCard.svelte` as the template.
@@ -143,7 +144,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - i18n: a new `agents` namespace in `lib/i18n/de` (source of truth) and `en`, registered in both `index.ts` files. `tests/locale.test.ts` checks that both have the same keys.
 - **API client:** `lib/api/client.ts` uses cookies, `X-Expected-Account` and a refresh lock. The bridge does **not** reuse it; it uses `fetch` with the bearer token.
 
-### Bridge (`frontend/bridge/`; content and compile done in round 3, student tools open)
+### Bridge (`frontend/bridge/`; content and compile done in round 3, student tools in round 5)
 **As built (round 3).** Owner decisions: official `@modelcontextprotocol/sdk` + `zod` (devDependencies, pinned); built, not committed; WASM engine first, then the server; PDFs only as files (`save_pdf`/`pdf_path`; a `pdf_path` must be a `.pdf` under the working directory or the cache, so a misled agent cannot overwrite other files); edits through `new-version`; a user cache dir.
 - `scripts/build-bridge.mjs` (`npm run bridge:build`, run by `npm run build`) bundles `bridge/index.ts` with the Rolldown that ships with Vite into the gitignored `static/agent/examance-mcp.mjs` + `SHA256SUMS` (~1.9 MB, mostly the i18n catalogs and the SDK). `__BRIDGE_VERSION__` comes from root `/VERSION`, `__ENGINE_SUMS__` embeds `static/core/latex-engine/SHA256SUMS`. `argon2-browser` is external (never reached). `_headers` serves `/agent/*` as an attachment. `bridge/` is in `tsconfig.json`, so svelte-check covers it.
 - Files: `config.ts` (env, token split, cache dir), `api.ts` (bearer + `X-Examance-Bridge`, `ApiError` with advice), `cache.ts` (atomic writes, path containment, version pruning), `engine.ts` (`createEngineHost` with disk caches for engine files, TeX Live and formats), `compile.ts` (sources from `exerciseSources` / `examContextFromApi` + `examLatexSources`, resources and logo from the API, server fallback only when the engine throws), `guide.ts` (`buildExercisePrompt` plus tool rules), `tools/*.ts`.
@@ -155,6 +156,12 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 - Speed: read tools carry `_meta["anthropic/alwaysLoad"]` (`READ_TOOL` in `tools/common.ts`), so Claude Code loads them without a tool-search turn; answers are compact JSON without empty fields; independent requests run in parallel; every call logs `<tool> <ms> ms, <n> request(s)` to stderr (`claude --debug=mcp`). Most latency is the client's model turns, not the API (about 1 s per request from far away).
 - `/user/latex-packages` stays closed to tokens; `/agent/whoami` returns the account packages (`latex_packages`) when a LaTeX-read scope holds.
 - Tried end to end against a SQLite backend with the SDK's own client: every content tool works; the WASM compile could not be tried in that container (no TeX Live tree there), so the first real compile is still untested.
+
+**Student tools (round 5).** Registered only with `--allow-student-data` and a key part, per scope the token was **created** with (`whoami.scopes`); while one is not in effect (hybrid, switch off) the tool answers why (`studentScopeBlocked`, `tools/student.ts`).
+- Keys: `keys.ts` `KeyRing` fetches `GET /agent/envelope` on the first student call, `deriveAgentKek(keySecret, salt)` + `unwrapBundle(…, teacherId, keyId)`, then `deriveSessionMaterial(bundle, whoami.email)` (`lib/crypto/sessionMaterial.ts`, extracted from `materializeSession`). Memory only; the session key plus fallback/legacy open records, the data key keys pseudonyms.
+- Loaders (`results.ts`) use the pure mappers in `lib/repositories/resultMapping.ts` (moved out of the three repositories) and `openRecord(SCORE_CODEC / STUDENT_CODEC)`; students meet submissions through `lib/utils/submissionJoin.ts` `buildSubmissionMapWith` (pure core of `buildSubmissionMap`). `buildGradeRows` now takes the map, so `analytics/examResults.ts` is pure.
+- Tools: `results_list`, `results_get` (per exercise: max, parts with maxima, points, provenance `teacher`/`scan-*`/`ai-suggestion`/`ai-confirmed`, AI note), `statistics_get` (the sealed snapshot), `students_list` (name, fallback code, class position, version, submission id; never e-mail, student number, LMS ids, time extension or pseudonyms), `scan_get` (PDF written under cwd or the cache like `save_pdf`, page count via pdf-lib, the teacher's marks counted per exercise/part/page), `scores_suggest`.
+- `scores_suggest` reads the submission's rows first and writes only over an empty row or an unconfirmed agent row (`blockedBy`); MC questions are refused; an exercise with parts needs every part (`suggestedScore`, maxima from `exerciseParts`/`restMax`, total from `partTotal`). It writes `omrMeta = { source: 'agent', confidence, agentNote }` without `reviewedAt`, sealed with `SCORE_CODEC`, through the idempotent `PUT …/scores`; it never touches `submission.total_score` (the app recomputes it when the teacher saves). Tests: `tests/bridgeStudentTools.test.ts` (key round trip against a browser-sealed row, guards).
 
 **The original plan:**
 - **Build:** `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules into `frontend/static/agent/examance-mcp.mjs`, plus `SHA256SUMS`.
@@ -194,25 +201,23 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - **(c) Server:** `POST /compile/latex/jobs`, then poll GET. The request is a `LaTeXRequest` (`backend/app/schemas/latex.py:60`) with the full `.tex` string, inline `resources` or `resource_exercise_ids`, and `logo_exam_id`/`account_logo`.
 
 ## Handoff
-State at the fourth hand-off (2026-11-30).
+State at the fifth hand-off (2026-11-30).
 
 | Part | State |
 |---|---|
 | Design (this file) | done |
-| Frontend pure-module refactor | done (`ef27c91`, round 3: `exerciseMapping.ts`, `examMapping.ts`, `examContext.ts`, `mcExamLoad.ts`, `exam/retention.ts`) |
-| Backend | done; round 4a opened the group PATCH and exam duplicate to the write scopes (23 tests pass) |
+| Frontend pure-module refactor | done (round 5 added `sessionMaterial.ts`, `resultMapping.ts`, `submissionJoin.ts`) |
+| Backend | done; round 5 closed the scan/annotation leak to `results:read` and let it read exams |
 | Settings UI and token dialog | done; tried in a browser by the owner |
-| Agent suggestions | done except the verify step (see Browser above) |
-| Bridge, content and compile | done; round 4a added variants, versions, item edits, exam copy, files and the speed work (tried against a mock API; on preview by the owner next) |
-| Bridge, student tools | not started |
-| User guide (de+en) | done: `user/agents.md`, settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
+| Agent suggestions, incl. the Verify queue | done |
+| Bridge, content and compile | done; a real compile is still untried |
+| Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
+| User guide (de+en) | done: `user/agents.md` (student permissions, Verify queue), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 
 ### Next steps, in order
-1. **Try a compile** with the connector against a stack that has TeX Live (preview or `make dev-up`): `compile_exercise` with `save_pdf`, then `compile_exam`. Check the cache dir fills and a second compile is fast.
-2. **Student tools** (round 4): `results_*`, `students_*`, `scans_*` and `scores_suggest` (see Tools and Crypto above). The token string is `exa_<id>.<secret>.<keySecret base64url>`; `config.ts` already keeps `keySecret` in memory. Unwrap with `deriveAgentKek` + `unwrapBundle(kek, envelope, teacherId, keyId)` (kind `agent`), the session key with `deriveSessionKey` and the e-mail from `whoami`. Register them only with `--allow-student-data`.
-3. **Verify step for agent suggestions** (open point above).
-4. **Docs left:** the grading pages (AI badge, release block) in both languages.
-5. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
-6. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
+1. **Owner, on preview:** with a token of all four student scopes and `--allow-student-data`, call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
+2. **Docs left:** the grading pages (AI badge, release block) in both languages.
+3. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
+4. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
 
-The PR title (user-facing): "Let AI agents such as Claude Code work with your exercises and exams through a downloadable connector (MCP), with per-token permissions; access to student data only when an admin allows it and only with a local AI (#361)".
+The PR title (user-facing): "AI agents can now read results, names and scans and suggest points through the connector (local AI only); every suggestion waits in Check MC for your confirmation (#361)".

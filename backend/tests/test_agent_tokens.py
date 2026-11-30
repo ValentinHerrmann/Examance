@@ -1,6 +1,7 @@
 """Agent tokens (issue #361): format, default-deny route table, per-request checks, revocation, retention."""
 from __future__ import annotations
 
+import base64
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -424,3 +425,42 @@ async def test_write_tokens_may_update_groups_and_duplicate_exams(
     res = await bare.post(f"{V1}/exams/{exam_id}/duplicate", json=duplicate, headers=_bearer(writer))
     assert res.status_code == 201, res.text
     assert res.json()["id"] != exam_id
+
+
+async def test_results_token_gets_no_scans_or_annotations_from_the_list(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """Regression: `include_scans` and the annotation layer leaked to `results:read` tokens."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    exam = await cookie.post(f"{V1}/exams", json={"title": "E", "retention_until": "2027-12-31"})
+    exam_id = exam.json()["id"]
+    iv = base64.b64encode(b"123456789012").decode()
+    created = await cookie.post(
+        f"{V1}/exams/{exam_id}/submissions",
+        json={
+            "pseudonym_hmac": "e" * 64,
+            "scan_ciphertext_b64": base64.b64encode(b"scan").decode(),
+            "scan_iv_b64": iv,
+            "annotation_ciphertext_b64": base64.b64encode(b"strokes").decode(),
+            "annotation_iv_b64": iv,
+        },
+    )
+    assert created.status_code == 201, created.text
+    url = f"{V1}/exams/{exam_id}/submissions"
+
+    results, _ = await _insert_token(db, teacher, ["results:read"], envelope=True)
+    listed = await bare.get(url, headers=_bearer(results))
+    assert listed.status_code == 200, listed.text
+    row = listed.json()[0]
+    assert row["annotation_ciphertext_b64"] is None
+    assert row["has_annotations"] is True
+    refused = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(results))
+    assert refused.status_code == 403
+    assert _code(refused) == "ERR_AGENT_SCOPE"
+
+    scans, _ = await _insert_token(db, teacher, ["scans:read"], envelope=True)
+    listed = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(scans))
+    assert listed.status_code == 200, listed.text
+    assert listed.json()[0]["scan_ciphertext_b64"] is not None
+    assert listed.json()[0]["annotation_ciphertext_b64"] is not None

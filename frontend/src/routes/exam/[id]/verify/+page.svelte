@@ -34,6 +34,7 @@
   import { examMcState, examNavContext } from "#lib/stores/shell";
   import McSureCheck from "#lib/components/verify/McSureCheck.svelte";
   import McReviewProgress from "#lib/components/verify/McReviewProgress.svelte";
+  import AgentSuggestionQueue from "#lib/components/verify/AgentSuggestionQueue.svelte";
 
   let examId = $derived(page.params.id || "");
   // Set = one item (M5, formerly `/verify-item`); the stats below serve both views.
@@ -249,7 +250,7 @@
     }
   });
 
-  let summary = $derived(stats ? summarizeMcCheck(stats.items) : null);
+  let summary = $derived(stats ? summarizeMcCheck(stats.items, stats.agentItems) : null);
   // Step badge: the same counts the layout reads from the scans, kept current while reviewing (issue #212).
   $effect.pre(() => {
     const id = examId;
@@ -324,7 +325,12 @@
     {:else if errorMsg}
       <Alert severity="danger" class="mb-6">{errorMsg}</Alert>
     {:else if stats}
-      {#if stats.totalQuestions === 0}
+      {#if stats.agentItems.length > 0}
+        <AgentSuggestionQueue class="mb-6" {examId} items={stats.agentItems} />
+      {/if}
+      {#if stats.totalQuestions === 0 && stats.agentItems.length > 0}
+        <!-- Only AI suggestions: the MC part has nothing to show. -->
+      {:else if stats.totalQuestions === 0}
         <EmptyState title={$t("scanning.verify.emptyTitle")} description={$t("scanning.verify.emptyDescription")}>
           {#snippet actions()}
             <Button variant="outlined" severity="secondary" icon={faLayerGroup} href={contentHref(examId)}>{$t("scanning.verify.examSetup")}</Button>
