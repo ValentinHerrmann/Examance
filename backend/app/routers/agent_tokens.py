@@ -79,8 +79,11 @@ def _checked_scopes(teacher: Teacher, requested: list[str]) -> list[str]:
                 headers={"code": "ERR_AGENT_SCOPE", "X-Agent-Scope-Reason": reason},
             )
     for scope, needed in SCOPE_REQUIRES.items():
-        if scope in requested and needed not in requested:
-            raise _bad_request(f"The scope {scope} needs {needed}.", "ERR_AGENT_SCOPE_REQUIRES")
+        missing = [n for n in needed if n not in requested]
+        if scope in requested and missing:
+            raise _bad_request(
+                f"The scope {scope} needs {', '.join(missing)}.", "ERR_AGENT_SCOPE_REQUIRES"
+            )
     return [s for s in ALL_SCOPES if s in requested]
 
 
@@ -132,7 +135,7 @@ async def list_agent_tokens(db: DB, teacher: CurrentTeacher) -> AgentTokenList:
             AgentScopeInfo(
                 scope=scope,
                 student_data=scope in STUDENT_SCOPES,
-                requires=SCOPE_REQUIRES.get(scope),
+                requires=list(SCOPE_REQUIRES.get(scope, ())),
                 unavailable_reason=agent_scope_allowed(teacher, scope),
             )
             for scope in ALL_SCOPES

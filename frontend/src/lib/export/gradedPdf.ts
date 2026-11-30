@@ -6,6 +6,7 @@ import type { VectorStroke } from '#lib/grading/gradingStore';
 import { buildSubLabelMap } from '#lib/grading/mcGroupLabels';
 import { drawOmrOverlayForPage, type McOverlayState } from '#lib/grading/omrOverlay';
 import { drawStrokes } from '#lib/grading/strokeRenderer';
+import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
 import type { PartScores } from '#lib/grading/partScores';
 import {
   buildScoreBoxValues,
@@ -174,7 +175,8 @@ export async function renderGradedPdf(
   let strokes: VectorStroke[] = [];
   if (submission.annotationCt && submission.annotationIv) {
     const annBytes = await openAnnotation(submission.id, submission.annotationCt, submission.annotationIv, key, fallbackKey);
-    strokes = JSON.parse(new TextDecoder().decode(annBytes));
+    // Unconfirmed AI marks never leave the grade page (issue #361): every graded PDF, share and download comes through here.
+    strokes = (JSON.parse(new TextDecoder().decode(annBytes)) as VectorStroke[]).filter((s) => !isUnconfirmedAgentStroke(s));
   }
 
   const { mcState, scoreInputs, partInputs } = scoreInputsOf(scores);

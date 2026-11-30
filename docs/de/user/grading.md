@@ -80,6 +80,10 @@ Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch �
 
 Der gründliche Weg, Erkennungen zu prüfen, ist der Schritt **MC prüfen**, der unsichere Erkennungen zuerst auflistet, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Konnte eine Seite nicht ausgerichtet werden, weist die Korrekturansicht darauf hin: Bewerten Sie diese Aufgabe von Hand.
 
+## Vorschläge und Markierungen eines KI-Agenten {#ai-suggestions}
+
+Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
+
 ## Auf Papier korrigierte Klassen {#paper}
 
 Nicht jede Prüfung braucht Scans. Im Schritt **Papierkorrektur** tragen Sie Punkte direkt ein:

@@ -128,7 +128,7 @@ export const grading = {
     },
     agent: {
         badge: 'KI',
-        badgeHint: 'Punktvorschlag eines KI-Agenten',
+        badgeHint: 'Punktvorschlag eines KI-Agenten. Seine Markierungen auf dem Scan sind orange, bis Sie bestätigen; dann werden sie rot.',
         unconfirmed: 'Noch nicht bestätigt',
         note: 'Begründung des Agenten: {note}',
         confirm: 'Bestätigen',

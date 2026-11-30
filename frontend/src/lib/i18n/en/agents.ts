@@ -17,6 +17,8 @@ export const agents: Translations['agents'] = {
         copy: 'Copy',
         copied: 'Copied',
         copyFailed: 'Copying is not possible. Please select the text and copy it by hand.',
+        studentSwitch: 'With student data',
+        studentSwitchHint: 'Adds --allow-student-data. Use the whole three-part token (exa_….….…) as the dialog showed it when you created it: without the third part the connector cannot open student data.',
     },
     list: {
         heading: 'Access tokens',
@@ -45,6 +47,7 @@ export const agents: Translations['agents'] = {
         'students:read': { title: 'Read names', text: 'Names, class-list numbers and exam versions, never e-mail addresses or ids. Without this permission the agent only sees submission numbers.' },
         'scans:read': { title: 'Read scans', text: 'Scanned exams and your grading marks.' },
         'scores:write': { title: 'Suggest points', text: 'The agent suggests points. They count only once you have confirmed them.' },
+        'annotations:write': { title: 'Mark scans', text: 'The agent sets ticks, f, missing and the other stamps, writes and draws on the scans. Its marks are orange until you confirm the exercise; it never changes your own.' },
     },
     groups: {
         content: 'Exercises and exams',
@@ -66,7 +69,8 @@ export const agents: Translations['agents'] = {
         days: '{n} days',
         day: '1 day',
         scopesHeading: 'Permissions',
-        requires: 'Needs "{scope}".',
+        requires: 'Needs {scopes}.',
+        requiredScope: '"{scope}"',
         localAck: 'I use this token only with a local or self-hosted AI. Student data must not reach a cloud service.',
         localAckHint: 'Applies to the highlighted permissions.',
         scoresWarningTitle: 'Legal note on point suggestions',
@@ -85,6 +89,8 @@ export const agents: Translations['agents'] = {
         createdTitle: 'Token created',
         createdHint: 'Copy the token now. It is shown only this once.',
         createdStudentHint: 'The token contains a key to your student data. Keep it like a password and give it only to a local AI client.',
+        startHeading: 'Start the connector',
+        startHint: 'The command already contains your token. Only replace /path/to/examance-mcp.mjs with where you saved the connector, then restart your AI client.',
         done: 'Done',
     },
 };

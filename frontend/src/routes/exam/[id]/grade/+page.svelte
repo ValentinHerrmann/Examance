@@ -21,10 +21,12 @@
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
   import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
-  import { isMcQuestion } from "#lib/grading/mcScore";
+  import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget } from "#lib/grading/gradingTargets";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
-  import { buildGradingSheet } from "#lib/grading/gradingSheet";
+  import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
+  import { mergeServerLayer } from "#lib/grading/annotationMerge";
+  import { AnnotationsChangedError } from "#lib/repositories/submissionRepository";
   import GradingWorkspace from "#lib/components/grading/GradingWorkspace.svelte";
   import { loadScoreBoxContext, type ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { t, translate } from "#lib/i18n";
@@ -251,6 +253,7 @@
     }
     if (seq !== loadSeq) return;
 
+    baseStrokes = subStrokes;
     const sheet = buildGradingSheet(sub.id, existingScores, subExercises, subStrokes);
     loadedScores = sheet.loadedScores;
     loadedFor = sub.id;
@@ -265,6 +268,9 @@
 
   /** Score rows as loaded for the current submission — lets a save keep an MC row it would otherwise have deleted (see saveCurrent). */
   let loadedScores = new Map<string, ExerciseScoreRecord>();
+  let workspace: ReturnType<typeof GradingWorkspace> | undefined = $state();
+  /** The marks of the stored layer the current submission's annotation IV names: what an AI agent's later changes are told apart from (issue #361). */
+  let baseStrokes: VectorStroke[] = [];
   /** Submission the loaded sheet belongs to; a save under any other id is refused (issue #85). */
   let loadedFor: string | null = null;
   let loadSeq = 0;
@@ -287,19 +293,52 @@
     submissions = next;
   }
 
-  /** Saves the current student's annotations and scores; throws for the autosave's status line. */
+  /** Saves the current student's annotations and scores; throws for the autosave's status line. An AI agent's marks written meanwhile are merged in and the save runs once more (issue #361). */
   async function saveCurrent() {
     if (disposed || !currentSub) return;
+    const sub = currentSub;
+    try {
+      await saveOnce(sub);
+    } catch (err) {
+      if (!(err instanceof AnnotationsChangedError)) throw err;
+      await adoptServerLayer(sub);
+      await saveOnce(sub);
+    }
+  }
+
+  /** Shows the server's layer merged with this page's marks, and takes over the AI score rows that came with it, so the retry keeps them unconfirmed. */
+  async function adoptServerLayer(sub: SubmissionRecord) {
+    const { sessionKey, fallbackSessionKey } = get(sessionStore);
+    if (!sessionKey) throw new Error(translate("grading.page.scoresNotLoaded"));
+    const layer = await mergeServerLayer(examId, sub.id, get(gradingStore).currentStrokes, baseStrokes, { sessionKey, fallbackSessionKey });
+    if (disposed || currentSub?.id !== sub.id || get(gradingStore).strokesSubmissionId !== sub.id) throw new Error(translate("grading.page.scoresNotLoaded"));
+    sub.annotationCt = layer.fresh.annotationCt;
+    sub.annotationIv = layer.fresh.annotationIv;
+    sub.hasAnnotations = Boolean(layer.fresh.annotationCt);
+    baseStrokes = layer.serverStrokes;
+    const mcState = { ...get(gradingStore).mcState };
+    for (const row of layer.agentRows) {
+      // The page's own copy wins: it may hold the teacher's confirmation.
+      if (isAgentSuggestion(mcState[row.exerciseId]?.omrMeta)) continue;
+      mcState[row.exerciseId] = { selectedOptions: row.selectedOptions ?? [], omrMeta: row.omrMeta };
+      loadedScores.set(row.exerciseId, row);
+    }
+    gradingStore.setMcState(mcState);
+    workspace?.replaceStrokes(layer.merged);
+    gradingStore.markDirty();
+  }
+
+  async function saveOnce(sub: SubmissionRecord) {
     const rev = editRev;
     // Snapshot everything this save writes: Next/Prev during the awaits below must not send the rest of the save (deletes, annotations, total) to the next student.
-    const sub = currentSub;
     const { currentStrokes: strokes, strokesSubmissionId } = get(gradingStore);
     // Strokes still from the previous student (scan not loaded yet) must neither be written here nor clear this student's own annotations: leave the annotation layer untouched.
     const ownsStrokes = strokesSubmissionId === sub.id;
     const subExercises = exercisesFor(sub);
     const values = new Map(subExercises.map((ex) => [ex.id, scoreInputs[ex.id] ?? null]));
     const mcState = get(gradingStore).mcState;
-    const mc = Object.fromEntries(subExercises.filter(isMcQuestion).map((ex) => [ex.id, mcState[ex.id]]));
+    // AI suggestions travel with the MC state: their confirmation lives only there until saved.
+    const mc = carriedMcState(subExercises, mcState);
     const parts = get(gradingStore).partInputs;
 
     if (scoresLoadError) {
@@ -308,6 +347,8 @@
     if (loadedFor !== sub.id) {
       throw new Error(translate("grading.page.scoresNotLoaded"));
     }
+    // The layer this page started from: the server refuses the write when an AI agent changed it since (412).
+    const ifAnnotationIv = ownsStrokes ? (sub.annotationIv ?? null) : undefined;
     // Encrypt annotations. "No strokes" and "no key" differ: saving without a session key must refuse, not silently clear the teacher's corrections.
     let clearAnnotations = false;
     if (!$sessionStore.sessionKey) {
@@ -335,8 +376,9 @@
       sub,
       subExercises.map((ex) => ex.id),
       values,
-      { mc, existing: loadedScores, clearAnnotations, parts },
+      { mc, existing: loadedScores, clearAnnotations, parts, ifAnnotationIv },
     );
+    if (ownsStrokes) baseStrokes = strokes;
     submissions = submissions.map((s) => (s.id === sub.id ? { ...sub } : s));
     // An edit made while this save ran is saved by the autosave's next run.
     if (currentSub?.id === sub.id && rev === editRev) gradingStore.markClean();
@@ -416,6 +458,7 @@
       </Alert>
     {/if}
     <GradingWorkspace
+      bind:this={workspace}
       {examId}
       {exam}
       {submissions}

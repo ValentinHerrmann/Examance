@@ -21,6 +21,8 @@ type SaveOpts = {
   clearAnnotations?: boolean;
   /** Live part scores of the grade page. Other views keep the stored parts while the total is unchanged and drop them when it was overridden. */
   parts?: Readonly<Record<string, PartScores | undefined>>;
+  /** IV of the annotation layer the grade page loaded (null = none): the save then never writes over AI marks added meanwhile (`AnnotationsChangedError`, issue #361). */
+  ifAnnotationIv?: Uint8Array | null;
 };
 
 /** What a save does with one exercise: write `row`, delete the stored row, or keep it; `effective` is the score it ends up with. */
@@ -102,6 +104,7 @@ export async function saveSubmissionScores(
   // Grading never changes the scan: re-sending it would upload the whole PDF on every autosave, or write a stale copy over pages scanned since.
   await submissionRepository.save(submission, key, {
     clearAnnotations: opts.clearAnnotations,
+    ifAnnotationIv: opts.ifAnnotationIv,
     clearTotal: submission.totalScore === undefined,
     group,
     omitScan: true,

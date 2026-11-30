@@ -2,6 +2,7 @@ import type { ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
 import { inferManualOverrides } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { isMcQuestion } from '#lib/grading/mcScore';
+import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { hasPartValues, partTotal, prunePartScores, type PartExercise, type PartScores } from '#lib/grading/partScores';
 
 export interface GradingSheet {
@@ -50,4 +51,11 @@ export function buildGradingSheet(
   }
   const manualOverride = inferManualOverrides(exercises, strokes, scoreInputs, partInputs);
   return { loadedScores, scoreInputs, mcState, partInputs, manualOverride };
+}
+
+type McLike = { selectedOptions: number[]; omrMeta?: OmrScoreMeta };
+
+/** The live MC state a grade-page save carries: MC questions and AI suggestions, whose confirmation lives only there until it is saved (issue #361). */
+export function carriedMcState<T extends McLike>(exercises: readonly PartExercise[], mcState: Readonly<Record<string, T | undefined>>): Record<string, T | undefined> {
+  return Object.fromEntries(exercises.filter((ex) => isMcQuestion(ex) || isAgentSuggestion(mcState[ex.id]?.omrMeta)).map((ex) => [ex.id, mcState[ex.id]]));
 }

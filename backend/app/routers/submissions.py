@@ -5,7 +5,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,12 +23,18 @@ from app.models.exercise_score import ExerciseScore
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64, encode_b64_or_none
-from app.schemas.submission import SubmissionCreate, SubmissionResponse, SubmissionScoreUpdate
+from app.schemas.submission import (
+    SubmissionAnnotationsUpdate,
+    SubmissionCreate,
+    SubmissionResponse,
+    SubmissionScoreUpdate,
+)
 from app.services import scan_storage, trash
 from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.scan_storage import has_scan, load_scan, store_scan
+from app.services.tokens import rowcount
 
 
 def _upload_conflict() -> HTTPException:
@@ -37,6 +43,42 @@ def _upload_conflict() -> HTTPException:
         detail="A submission with this id already exists, or a parallel upload won the race.",
         headers={"code": "ERR_SUBMISSION_CONFLICT"},
     )
+
+
+def _annotations_changed() -> HTTPException:
+    # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
+    return HTTPException(
+        status_code=status.HTTP_412_PRECONDITION_FAILED,
+        detail="The annotation layer changed since it was read.",
+        headers={"code": "ERR_ANNOTATIONS_CHANGED"},
+    )
+
+
+def _expected_iv(if_iv_b64: str | None) -> bytes | None:
+    if if_iv_b64 is None:
+        return None
+    return decode_b64(if_iv_b64, "if_annotation_iv_b64", expected_len=GCM_IV_BYTES)
+
+
+async def _swap_annotations(
+    db: AsyncSession,
+    sub: ScanSubmission,
+    expected: bytes | None,
+    ciphertext: bytes | None,
+    iv: bytes | None,
+) -> None:
+    """Compare-and-set of the annotation layer in one UPDATE, so two writers can never both pass the check; 412 when the stored IV is not *expected*."""
+    stored = ScanSubmission.annotation_iv
+    match = stored.is_(None) if expected is None else stored == expected
+    result = await db.execute(
+        update(ScanSubmission)
+        .where(ScanSubmission.id == sub.id, match)
+        .values(annotation_ciphertext=ciphertext, annotation_iv=iv)
+        .execution_options(synchronize_session=False)
+    )
+    if rowcount(result) != 1:
+        raise _annotations_changed()
+    await db.refresh(sub, ["annotation_ciphertext", "annotation_iv"])
 
 
 router = APIRouter(
@@ -212,6 +254,44 @@ async def _require_exam_version(body: SubmissionCreate, exam: Exam, db: AsyncSes
         )
 
 
+async def _capture_annotations(
+    db: AsyncSession, trash_scope: trash.Trash, exam: Exam, sub: ScanSubmission
+) -> None:
+    """The trash keeps the layer a clear removes (issue #125)."""
+    await trash_scope.capture(
+        db,
+        "annotations",
+        await trash.snapshot_grading(db, sub.id, scores=False),
+        label={
+            **await trash.result_label(db, exam, sub.pseudonym_hmac),
+            "submission_id": str(sub.id),
+        },
+        exam_id=exam.id,
+    )
+
+
+async def _apply_annotations(
+    body: SubmissionCreate,
+    exam: Exam,
+    trash_scope: trash.Trash,
+    db: AsyncSession,
+    sub: ScanSubmission,
+    layer: tuple[bytes | None, bytes | None],
+) -> None:
+    """Writes or clears the layer of an upsert; an absent annotation field leaves it, deleting is explicit. With `if_annotation_iv_b64` it is a compare-and-set."""
+    ann_bytes, ann_iv = layer
+    if ann_bytes is None and not body.clear_annotations:
+        return
+    if ann_bytes is None:
+        await _capture_annotations(db, trash_scope, exam, sub)
+    if "if_annotation_iv_b64" in body.model_fields_set:
+        await db.flush()
+        await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ann_bytes, ann_iv)
+        return
+    sub.annotation_ciphertext = ann_bytes
+    sub.annotation_iv = ann_iv if ann_bytes is not None else None
+
+
 async def _upsert_existing(
     body: SubmissionCreate,
     exam: Exam,
@@ -244,23 +324,7 @@ async def _upsert_existing(
     if scan_bytes is not None:
         await store_scan(db, existing_sub, exam.id, existing_sub.id, scan_bytes)
         existing_sub.scan_iv = scan_iv
-    if ann_bytes is not None:
-        existing_sub.annotation_ciphertext = ann_bytes
-        existing_sub.annotation_iv = ann_iv
-    elif body.clear_annotations:
-        await trash_scope.capture(
-            db,
-            "annotations",
-            await trash.snapshot_grading(db, existing_sub.id, scores=False),
-            label={
-                **await trash.result_label(db, exam, existing_sub.pseudonym_hmac),
-                "submission_id": str(existing_sub.id),
-            },
-            exam_id=exam.id,
-        )
-        existing_sub.annotation_ciphertext = None
-        existing_sub.annotation_iv = None
-    # An absent annotation field means "leave them"; deleting is explicit.
+    await _apply_annotations(body, exam, trash_scope, db, existing_sub, (ann_bytes, ann_iv))
     await db.flush()
     return _to_response(
         existing_sub,
@@ -293,6 +357,9 @@ async def upload_submission(
         existing = await _upsert_existing(body, exam, trash_scope, db, uploaded)
         if existing is not None:
             return existing
+    # A writer that read a layer finds no row to compare with.
+    if body.if_annotation_iv_b64 is not None:
+        raise _annotations_changed()
 
     sub = ScanSubmission(
         id=body.id or uuid.uuid4(),
@@ -343,6 +410,20 @@ async def update_score(body: SubmissionScoreUpdate, sub: LiveSubmission, db: DB)
     """Update plaintext total score for server-side statistics."""
     sub.total_score = body.total_score
     await db.flush()
+    return _to_response(sub, pseudonym_version=await _exam_pseudonym_version(db, sub))
+
+
+@router.put(
+    "/{sub_id}/annotations",
+    dependencies=[Depends(require_server_results_writable)],
+)
+async def replace_annotations(
+    body: SubmissionAnnotationsUpdate, sub: LiveSubmission, db: DB
+) -> SubmissionResponse:
+    """Replace the sealed annotation layer if it is still the one the writer read (issue #361); 412 `ERR_ANNOTATIONS_CHANGED` otherwise. Scan and pseudonym stay untouched."""
+    ciphertext = decode_b64(body.annotation_ciphertext_b64, "annotation_ciphertext_b64")
+    iv = decode_b64(body.annotation_iv_b64, "annotation_iv_b64", expected_len=GCM_IV_BYTES)
+    await _swap_annotations(db, sub, _expected_iv(body.if_annotation_iv_b64), ciphertext, iv)
     return _to_response(sub, pseudonym_version=await _exam_pseudonym_version(db, sub))
 
 

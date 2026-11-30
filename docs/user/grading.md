@@ -80,6 +80,10 @@ For single and multiple choice questions the detected ticks are applied automati
 
 The thorough way to check detections is the **Check MC** step, which lists unsure detections first, see [MC verification](./scanning#mc-verification). If a page could not be aligned, the grading view says so: grade that exercise by hand.
 
+## Suggestions and marks of an AI agent {#ai-suggestions}
+
+When an [AI agent](./agents#suggestions) suggested points, the exercise's row carries an **AI** badge with its reason. Its marks on the scan are **orange** (pen and line dashed). Check the suggestion and the marks on the sheet, change what does not fit and click **Confirm**: the suggestion then counts like your own grading, and every AI mark of the exercise turns red. Until then they stay out of every graded PDF, and results cannot be shared, sent or exported. If the agent marks while you grade the same submission, Examance merges both, see [AI marks on the scan](./agents#marks).
+
 ## Classes graded on paper {#paper}
 
 Not every exam needs scans. On the **Paper grading** step you enter points directly:

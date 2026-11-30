@@ -17,8 +17,23 @@ import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 const includeScansQS = (includeScans: boolean | undefined) =>
   includeScans ? '?include_scans=true' : '';
 
+/** The stored annotation layer changed since this tab read it (412 `ERR_ANNOTATIONS_CHANGED`, issue #361): an AI agent marked the scan meanwhile. Nothing was written; merge and save again. */
+export class AnnotationsChangedError extends Error {
+  constructor() {
+    super('The annotation layer changed since it was loaded.');
+    this.name = 'AnnotationsChangedError';
+  }
+}
+
+type PayloadOpts = {
+  clearAnnotations?: boolean;
+  omitScan?: boolean;
+  /** IV of the layer the writer started from (null = none); absent skips the server's compare-and-set. */
+  ifAnnotationIv?: Uint8Array | null;
+};
+
 /** The `POST /exams/{id}/submissions` body for a decrypted submission (scan bytes stay sealed). */
-export async function submissionServerPayload(submission: SubmissionRecord, opts: { clearAnnotations?: boolean; omitScan?: boolean } = {}) {
+export async function submissionServerPayload(submission: SubmissionRecord, opts: PayloadOpts = {}) {
   // An absent scan leaves the stored one untouched, so a grading save does not upload the whole sealed scan again (issue #233).
   const sendScan = !opts.omitScan;
   const version = submission.pseudonymVersion ?? 1;
@@ -35,6 +50,7 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
     annotation_iv_b64: submission.annotationIv ? uint8ArrayToBase64(submission.annotationIv) : undefined,
     clear_annotations: opts.clearAnnotations ?? false,
+    ...(opts.ifAnnotationIv === undefined ? {} : { if_annotation_iv_b64: opts.ifAnnotationIv ? uint8ArrayToBase64(opts.ifAnnotationIv) : null }),
   };
 }
 
@@ -66,7 +82,7 @@ function mergeStoredRow(
   return merged;
 }
 
-type SaveOpts = { clearAnnotations?: boolean; clearTotal?: boolean; group?: string; omitScan?: boolean; noQueue?: boolean };
+type SaveOpts = PayloadOpts & { clearTotal?: boolean; group?: string; noQueue?: boolean };
 
 /** Hybrid write: keyed, sealed and merged onto the stored row. */
 async function saveLocal(submission: SubmissionRecord, key: CryptoKey | null, opts: SaveOpts): Promise<void> {
@@ -89,6 +105,7 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
   try {
     await api.post(url, payload, { silentError: true, headers });
   } catch (err) {
+    if ((err as { status?: unknown })?.status === 412) throw new AnnotationsChangedError();
     if (opts.noQueue) throw err;
     enqueueOrThrow(err, url, 'POST', payload, headers);
   }
@@ -171,7 +188,7 @@ export const submissionRepository = {
   async save(
     submission: SubmissionRecord,
     key: CryptoKey | null,
-    /** `omitScan`: keep the stored scan, never send or write the one on the record; `noQueue`: a failed server write throws instead of waiting in the offline queue. */
+    /** `omitScan`: keep the stored scan, never send or write the one on the record; `noQueue`: a failed server write throws instead of waiting in the offline queue; `ifAnnotationIv`: compare-and-set of the layer (server mode), `AnnotationsChangedError` when it changed. */
     opts: SaveOpts = {}
   ): Promise<void> {
     markStatisticsDirty(submission.examId);

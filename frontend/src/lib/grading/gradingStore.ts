@@ -3,6 +3,7 @@
 import { writable, get } from 'svelte/store';
 import type { OmrScoreMeta } from '#lib/db/schema';
 import { partTotal, prunePartScores, type PartExercise, type PartScores } from './partScores';
+import { confirmAgentStrokes } from './agentSuggestions';
 
 export type ToolType =
   | 'pen'
@@ -29,6 +30,12 @@ export interface VectorStroke {
   /** Part letter the stamp counts towards (issue #187); absent for the whole exercise. */
   partLabel?: string;
   pageNumber?: number;
+  /** Stable id of an AI mark (issue #361), so a merge and the connector can tell its marks apart; teacher marks have none. */
+  id?: string;
+  /** 'agent' = placed by an AI agent through the connector; absent = the teacher's. */
+  source?: 'agent';
+  /** When the teacher confirmed the AI mark's exercise; unconfirmed AI marks show orange and never leave the grade page. */
+  confirmedAt?: string;
 }
 
 /** Detected/edited MC/SC/TF answer state for one exercise, keyed by exerciseId. */
@@ -162,6 +169,21 @@ function createGradingStore() {
 
     setMcStateForExercise(exerciseId: string, state: McAnswerState) {
       update((s) => ({ ...s, mcState: { ...s.mcState, [exerciseId]: state }, isDirty: true }));
+    },
+
+    /** Confirms the AI suggestion of an exercise: its score row and every AI mark on it (issue #361); refused while a scan loads, since its marks are not in the store yet. */
+    confirmAgentSuggestion(exerciseId: string) {
+      const at = new Date().toISOString();
+      update((s) => {
+        const state = s.mcState[exerciseId];
+        if (!state?.omrMeta || s.strokesSubmissionId === null) return s;
+        return {
+          ...s,
+          mcState: { ...s.mcState, [exerciseId]: { ...state, omrMeta: { ...state.omrMeta, reviewedAt: at } } },
+          currentStrokes: confirmAgentStrokes(s.currentStrokes, exerciseId, at),
+          isDirty: true,
+        };
+      });
     },
 
     setShowLastSubModal(show: boolean) {

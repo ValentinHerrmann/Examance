@@ -90,6 +90,14 @@ function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>,
   return { records, skipped };
 }
 
+/** Seals and stores agent score rows through the idempotent `PUT …/scores`. */
+export async function writeAgentRows(ctx: StudentContext, examId: string, submissionId: string, records: ExerciseScoreRecord[]): Promise<void> {
+  if (records.length === 0) return;
+  const keys = await ctx.keys.get();
+  const sealed = await Promise.all(records.map((r) => sealRecord(r, keys.key, SCORE_CODEC)));
+  await ctx.api.put(`/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores`, { scores: sealed.map(scoreToApi) });
+}
+
 export function registerScoreTools(ctx: StudentContext): void {
   if (!ctx.requested.has('scores:write')) return;
   ctx.server.registerTool(
@@ -104,14 +112,11 @@ export function registerScoreTools(ctx: StudentContext): void {
       answer(ctx, 'scores_suggest', async () => {
         requireStudentScope(ctx, 'scores:write');
         requireStudentScope(ctx, 'results:read');
-        const [{ exam, exercises }, submissions, rows, keys] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmissions(ctx, args.exam_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id), ctx.keys.get()]);
+        const [{ exam, exercises }, submissions, rows] = await Promise.all([loadExam(ctx, args.exam_id), loadSubmissions(ctx, args.exam_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
         const sub = submissions.find((s) => s.id === args.submission_id);
         if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
         const { records, skipped } = planSuggestions(sub.id, new Map(exercisesOfRecord(exam, exercises, sub).map((ex) => [ex.id, ex])), rows, args.suggestions);
-        if (records.length) {
-          const sealed = await Promise.all(records.map((r) => sealRecord(r, keys.key, SCORE_CODEC)));
-          await ctx.api.put(`/exams/${idPart(exam.id)}/submissions/${idPart(sub.id)}/scores`, { scores: sealed.map(scoreToApi) });
-        }
+        await writeAgentRows(ctx, exam.id, sub.id, records);
         return {
           suggested: records.map((r) => ({ exercise_id: r.exerciseId, points: r.score })),
           skipped: skipped.length ? skipped : undefined,

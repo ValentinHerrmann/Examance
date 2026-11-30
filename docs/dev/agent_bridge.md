@@ -1,6 +1,6 @@
 # Agent access through a local MCP bridge (issue #361)
 
-Status: **in progress; backend, Settings UI, agent suggestions with their Verify queue, and the connector's content, compile and student tools done; a real compile and a real student-data run are still to be tried** (rounds 1–4a: PR ValentinHerrmann/Examance#362, merged; round 5: branch `ccr-80f34b34-u79uet`). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
+Status: **in progress; backend, Settings UI, agent suggestions with their Verify queue, AI marks on scans, and the connector's content, compile, student and marking tools done; a real compile and a real student-data run are still to be tried** (rounds 1–4a: PR ValentinHerrmann/Examance#362, merged; rounds 5–6: branch `ccr-80f34b34-u79uet`, PR #365). The owner signed off the plan below on 2026-11-29. Read the [handoff](#handoff) section first if you continue this work.
 
 ## Goal
 Teachers want AI agents (Claude Code, local LLM clients) to work with their account:
@@ -51,7 +51,8 @@ Security, privacy and authentication come first. Every feature is off until it i
 | Creating a token | Requires re-entering a factor (step-up). Revoking needs no confirmation and takes effect at once. |
 | UI | A new Settings section, "Agents (MCP)", in the Account group. |
 | Envelope pin (2026-11-29, second session) | Agent wraps stay **out** of `GET /keys/envelopes` and the browser's fingerprint pin: the browser never unlocks with them, and a server cannot forge one (it never sees `keySecret`, so AES-GCM fails). |
-| `scores:write` | Requires `results:read` (`SCOPE_REQUIRES`): suggestions sit in sealed rows, so the bridge must read a row before writing one. |
+| `scores:write` | Requires `results:read` (`SCOPE_REQUIRES`, multi-valued since round 6): suggestions sit in sealed rows, so the bridge must read a row before writing one. |
+| `annotations:write` (round 6, 2026-11-30) | Requires `scans:read` and `scores:write`. The agent uses every stamp, pen and line on free-text exercises; its marks are orange (pen/line dashed) until the teacher confirms the exercise, then red. Confirming is per exercise and confirms all AI marks on it. Unconfirmed marks show only on the grade page. Stamps count like the teacher's. Concurrent saves check and merge. Marks are placed as page fractions. The agent never changes teacher marks or confirmed AI marks. |
 | Hybrid switch | Switching to hybrid **keeps** the agent key copies; student scopes simply stop being effective and come back with "all-server". |
 | Agent suggestions in the UI | Like unreviewed OMR items plus an "AI" badge that stays after confirming; each suggestion is confirmed on its own, never in bulk (GDPR Art. 22). |
 
@@ -68,6 +69,9 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `students:read` | same | decrypt student identities; the connector passes on only name, fallback code, class position and version (without it, only `Submission <id>`) |
 | `scans:read` | same | scans and annotations |
 | `scores:write` | same + legal warning | write score **suggestions** |
+| `annotations:write` | same (needs `scans:read`, `scores:write`) | mark scans: the annotation layer by compare-and-set (`PUT …/submissions/{id}/annotations`) |
+
+`scans:read` also reads `GET /exams/{id}/omr-template-pins` (sealed print layouts, opened locally) so the connector can say where exercises sit.
 
 The bridge also has a local flag, `--allow-student-data`, that defaults to off. Without it, student tools are not registered even when the token has the scopes.
 
@@ -163,6 +167,14 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 - Tools: `results_list`, `results_get` (per exercise: max, parts with maxima, points, provenance `teacher`/`scan-*`/`ai-suggestion`/`ai-confirmed`, AI note), `statistics_get` (the sealed snapshot), `students_list` (name, fallback code, class position, version, submission id; never e-mail, student number, LMS ids, time extension or pseudonyms), `scan_get` (decrypted PDF never in the persistent cache: by default in an owner-only `examance-scans-*` temp folder deleted on exit and on SIGINT/SIGTERM/SIGHUP, leftovers of a killed run swept after 12 h (`files.ts` `privateTempDir`); an explicit `pdf_path` must be a new file under cwd and stays the teacher's to delete; page count via pdf-lib, the teacher's marks counted per exercise/part/page), `scores_suggest`.
 - `scores_suggest` reads the submission's rows first and writes only over an empty row (null values count as empty, ticked options do not) or an unconfirmed agent row (`blockedBy`); MC questions are refused; an exercise with parts needs every part (`suggestedScore`, maxima from `exerciseParts`/`restMax`, total from `partTotal`). It writes `omrMeta = { source: 'agent', confidence, agentNote }` without `reviewedAt`, sealed with `SCORE_CODEC`, through the idempotent `PUT …/scores`; it never touches `submission.total_score` (the app recomputes it when the teacher saves). Tests: `tests/bridgeStudentTools.test.ts` (key round trip against a browser-sealed row, guards).
 
+**Marks on scans (round 6).**
+- Layer: `VectorStroke` gains `id`, `source: 'agent'`, `confirmedAt` (`gradingStore.ts`). `strokeRenderer.drawStrokes` draws unconfirmed AI strokes orange (`#f97316`, pen/line dashed); `renderGradedPdf` drops them, which covers every PDF path (share, ZIP, combined, the Scan page's single download, which also got `assertNoUnconfirmedAgentScores`). Helpers in `agentSuggestions.ts`: `isUnconfirmedAgentStroke`, `confirmAgentStrokes`, `mergeAgentStrokes`.
+- Confirm: `ScoreRow` → `gradingStore.confirmAgentSuggestion(exerciseId)` sets `reviewedAt` and `confirmedAt` on the exercise's AI strokes in one update (refused while a scan loads). Fixed on the way: the grade page's save carried `mcState` only for MC questions, so a confirmation of a free-text suggestion was never stored; `carriedMcState` (`gradingSheet.ts`) now carries AI rows too.
+- Backend: `PUT /exams/{id}/submissions/{sub_id}/annotations` (`annotations:write` or a cookie session) and the upsert's optional `if_annotation_iv_b64` are one conditional `UPDATE … WHERE annotation_iv = :expected` (`_swap_annotations`), answering **412** `ERR_ANNOTATIONS_CHANGED`, never 409 (the offline queue counts 409 as applied). Tests: `test_annotation_layer_is_compare_and_set`, `test_annotations_write_needs_scans_read_and_scores_write`.
+- Grade page: every annotation save sends the IV it started from (`ifAnnotationIv` through `saveSubmissionScores` → `submissionRepository.save`; `AnnotationsChangedError` on 412). On 412 `annotationMerge.ts` `mergeServerLayer` re-reads the layer and score rows; the page shows local marks plus the agent's changes since `baseStrokes` (the layer it loaded or last saved), takes over unconfirmed AI score rows it lacks (so the retry keeps them unconfirmed, never as the teacher's points), restarts the undo history (`ScanCanvasViewer.replaceStrokes`) and saves once more. A queued replay that meets a 412 is reported like any refused write.
+- Connector (`tools/annotations.ts`, pure geometry in `bridge/marks.ts`): `scan_layout` (page count, exercise and part areas from the newest usable pin of the submission's version as page fractions via `buildExerciseRegions`; unaligned, so the description says to look at the scan) and `annotations_set` (marks as page fractions → stroke pixels at scale 2 with `enlargedPageFactor`, page sizes from pdf-lib's crop box and rotation; replaces only its own unconfirmed marks on that exercise and part; refuses MC, foreign exercises, unknown parts and rows `blockedBy` refuses; compare-and-set with one retry; then the unconfirmed agent row from `recalculateAutoScores`, or the row's points kept when there are no stamps). `scan_get` counts marks per author (teacher, AI unconfirmed, AI confirmed).
+- Start commands: `lib/agents/connectorSnippets.ts` (token single-quoted, `--allow-student-data` after the file path) rendered by `components/settings/ConnectorSnippets.svelte` in the Settings card (switch "With student data") and in the token dialog's shown-once step with the real token. `studentNote` (`bridge/index.ts`) names the exact fix. Tests: `tests/agentAnnotations.test.ts`.
+
 **The original plan:**
 - **Build:** `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules into `frontend/static/agent/examance-mcp.mjs`, plus `SHA256SUMS`.
   - It stamps the version from root `/VERSION` (as `frontend/vite.config.ts:54` does) and runs inside `npm run build`.
@@ -224,7 +236,7 @@ Owner decisions (2026-11-30): a stable launcher instead of re-downloads, Ed25519
 - **Trust:** the launcher trusts only the key from the time of download, so a compromised frontend host cannot inject a connector, which matters because the connector holds the token and the student key secret. The private key never enters the repository.
 
 ## Handoff
-State at the fifth hand-off (2026-11-30).
+State at the sixth hand-off (2026-11-30).
 
 | Part | State |
 |---|---|
@@ -235,14 +247,15 @@ State at the fifth hand-off (2026-11-30).
 | Agent suggestions, incl. the Verify queue | done |
 | Bridge, content and compile | done; a real compile is still untried |
 | Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
-| Self-updating launcher | done (round 6, PR into #365): launcher, signed manifest, update notice; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
-| User guide (de+en) | done: `user/agents.md` (student permissions, Verify queue), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
+| AI marks on scans (round 6) | done; geometry, merge and snippets checked in Node, never run against a real account or in a browser |
+| Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice, `--check` and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
+| User guide (de+en) | done: `user/agents.md` (student permissions, setup commands, "student tools missing?", AI marks, self-update and its check), `user/grading.md` (AI suggestions and marks), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 
 ### Next steps, in order
-1. **Owner, before merging round 6:** create production and preview signing keys (`npm run bridge:keygen` twice) and add them as the encrypted Cloudflare Pages variable `BRIDGE_SIGNING_KEY` per environment, or the frontend build fails. Then download the launcher once more on preview.
-2. **Owner, on preview:** with a token of all four student scopes and `--allow-student-data`, call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
-3. **Docs left:** the grading pages (AI badge, release block) in both languages.
+1. **Owner, before merging round 7:** create production and preview signing keys (`npm run bridge:keygen` twice) and add them as the encrypted Cloudflare Pages variable `BRIDGE_SIGNING_KEY` per environment, or the frontend build fails. Then download the launcher once more on preview and follow the [update test](#distribution-and-updates).
+2. **Owner, on preview:** create a token with all five student scopes and paste the dialog's command (only the path replaced). Let the agent call `scan_layout` and `annotations_set` on a free-text exercise; check the marks are orange on the grade page, listed in Check MC, missing from the graded PDF and blocked from sharing; confirm and check they turn red and release works; grade the same student while the agent marks and check nothing is lost. Then, as before, with `--allow-student-data` call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
+3. **Known gap:** a grade page open on a student while `scores_suggest` (without marks) writes can still overwrite or delete that fresh suggestion on its next save, since score rows have no precondition; marks are protected by the layer's compare-and-set.
 4. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
 5. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
 
-The PR title (user-facing): "AI agents can now read results, names and scans and suggest points through the connector (local AI only); every suggestion waits in Check MC for your confirmation (#361)".
+The PR title (user-facing): "AI agents can now read results, names and scans, suggest points and mark scans with ticks, stamps and pen through the connector (local AI only); AI marks stay orange and every suggestion waits in Check MC for your confirmation; Settings shows ready-to-paste start commands (#361)".
