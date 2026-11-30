@@ -5,9 +5,10 @@ import { recalculateAutoScores } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { exerciseParts, hasPartValues } from '#lib/grading/partScores';
-import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import { TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
-import { layoutAreas, LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark } from '../marks';
+import { freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, type FracRect } from '../layout';
+import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark, type PagePixels } from '../marks';
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
@@ -69,26 +70,53 @@ function checkTarget(own: ExerciseRecord[], rows: ExerciseScoreRecord[], exercis
   return ex;
 }
 
+const isPointStamp = (s: VectorStroke) => STAMP_POINT_TOOLS.has(s.tool);
+const STAMP_POINT_TOOLS = new Set<string>(['check_full', 'check_half', 'check_quarter', 'minus_full', 'minus_half', 'minus_quarter']);
+
+/** The pinned layout of the submission's pages as fractions, with alignment, answer fields, printed lines and free zones; null without a pin. */
+async function layoutOf(ctx: StudentContext, exam: ExamRecord, sub: SubmissionRecord, pages: PagePixels[], rows: ExerciseScoreRecord[]) {
+  const payload = await pinnedLayout(ctx, exam, sub);
+  if (!payload) return null;
+  const areas = layoutAreas(payload);
+  const alignment = pageAlignment(payload.pages, pages, rows);
+  const layout = pageLayout(payload, areas, alignment);
+  const zones = new Map<number, FracRect[]>();
+  alignment.forEach((a, i) => {
+    if (a.aligned !== 'mismatch' && a.aligned !== 'uncertain') zones.set(i + 1, freeZones(layout.obstacles.filter((o) => o.page === i + 1)));
+  });
+  return { payload, areas, alignment, layout, zones };
+}
+
 export function registerAnnotationTools(ctx: StudentContext): void {
   if (!ctx.requested.has('annotations:write')) return;
   ctx.server.registerTool(
     'scan_layout',
     {
-      title: 'Where exercises sit on a scan',
-      description: `Pages of one submission's scan and, from the pinned print layout, the area of every exercise and part as page fractions (page 1-based; top and bottom from the page top, 0 to 1). Positions are from the printed layout, not aligned to the scan, so they can be a few millimetres off on a skewed scan: look at the scan (scan_get) before placing marks. Without a pinned layout only the page count comes back. ${LOCAL_ONLY}`,
-      inputSchema: { exam_id: z.string(), submission_id: z.string() },
+      title: 'Where exercises, answer fields and free space sit on a scan',
+      description: `From the pinned print layout, as page fractions (page 1-based; left/right from the left edge, top/bottom from the top, 0 to 1): per page its size and how well the layout fits the scan (aligned: measured = shifted by the offset the scan reader found and already applied, unmeasured = as printed, a few millimetres off on a skewed scan, uncertain or mismatch = do not trust the positions of that page); the area of every exercise and part; the answer fields the student writes in (gap = a gap line, line = a lined field, box = squared, dotted or blank space); printed exercise text and code; and free_zones without anything printed, where marks cover nothing. Students may write outside the fields too: look at the scan (scan_get, scan_preview) before placing marks. Give page to get one page only. ${LOCAL_ONLY}`,
+      inputSchema: { exam_id: z.string(), submission_id: z.string(), page: z.number().int().min(1).optional() },
       ...READ_TOOL,
     },
     (args) =>
       answer(ctx, 'scan_layout', async () => {
         requireStudentScope(ctx, 'scans:read');
-        const [{ exam, sub, own }, scan] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), readScan(ctx, args.exam_id, args.submission_id)]);
-        const layout = await pinnedLayout(ctx, exam, sub);
+        const [{ exam, sub, own }, scan, rows] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), readScan(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
+        const found = await layoutOf(ctx, exam, sub, scan.pages, rows);
         const titles = new Map(own.map((ex) => [ex.id, ex.title || ex.name || '']));
+        const onPage = <T extends { page: number }>(list: T[]) => (args.page ? list.filter((x) => x.page === args.page) : list);
+        const pages = scan.pages.map((size, i) => ({ page: i + 1, width_px: Math.round(size.width), height_px: Math.round(size.height), ratio: Math.round((size.width / size.height) * 1000) / 1000, ...(found?.alignment[i] ?? { aligned: 'unmeasured' as const }) }));
+        if (!found) return { pages: onPage(pages), note: 'No pinned print layout: place marks from what the scan shows.' };
+        const detailed = hasDetailedLayout(found.payload);
         return {
-          pages: scan.pages.length,
-          areas: layout ? layoutAreas(layout).map((a) => ({ ...a, exercises: a.exercise_ids.map((id) => titles.get(id) ?? id) })) : undefined,
-          note: layout ? undefined : 'No pinned print layout: place marks from what the scan shows.',
+          pages: onPage(pages),
+          areas: onPage(found.areas).map((a) => ({ ...a, exercises: a.exercise_ids.map((id) => titles.get(id) ?? id) })),
+          ...(detailed
+            ? {
+                fields: onPage(found.layout.fields),
+                printed: onPage(found.layout.printed),
+                free_zones: onPage([...found.zones].flatMap(([page, zones]) => zones.map((z) => ({ page, ...z })))),
+              }
+            : { note: 'This exam was printed before answer fields and printed text were recorded: only the exercise areas are known. Place marks from what the scan shows, in the margin beside the answer.' }),
         };
       }),
   );
@@ -133,20 +161,37 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         const ex = checkTarget(own, rows, args.exercise_id, args.part);
         const target = { exerciseId: ex.id, partLabel: args.part };
         let layer: VectorStroke[] = [];
+        let placed: VectorStroke[] = [];
+        let pages: PagePixels[] = [];
         // The teacher may save between our read and write: then read again and retry once.
         for (let attempt = 0; ; attempt++) {
           const scan = await readScan(ctx, exam.id, sub.id); // NOSONAR: at most two rounds
-          layer = replaceAgentMarks(scan.strokes, target, marksToStrokes(args.marks as Mark[], scan.pages, target, randomUUID));
+          pages = scan.pages;
+          placed = marksToStrokes(args.marks as Mark[], scan.pages, target, randomUUID);
+          layer = replaceAgentMarks(scan.strokes, target, placed);
           if (await writeLayer(ctx, exam.id, sub.id, layer, scan.iv)) break; // NOSONAR
           if (attempt > 0) throw new Error('The scan\'s marks keep changing (the teacher is grading this submission); try again later.');
         }
-        const row = rowFromMarks(ex, layer, rows.find((r) => r.exerciseId === ex.id), sub.id, { note: args.note, sure: args.confidence === 'sure' });
+        const existing = rows.find((r) => r.exerciseId === ex.id);
+        const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });
         await writeAgentRows(ctx, exam.id, sub.id, [row]);
+        const found = await layoutOf(ctx, exam, sub, pages, rows);
+        const covering = found && hasDetailedLayout(found.payload) ? overlapWarnings(placed, pages, found.layout, found.zones) : [];
+        const earlier = existing?.score;
+        const differs = earlier != null && row.score != null && earlier !== row.score && placed.some(isPointStamp);
         return {
           marks: args.marks.length,
           points: row.score,
           part_points: row.partScores,
-          next: 'The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
+          ...(covering.length || differs
+            ? {
+                warnings: [
+                  ...covering.map((w) => ({ ...w, message: `mark ${w.mark_index} covers printed ${w.overlaps === 'code' ? 'code' : 'exercise text'}; it was stored anyway: move it${w.suggestion ? ' to the suggestion' : ''} with a new annotations_set` })),
+                  ...(differs ? [{ points_differ: { suggested: earlier, stamps: row.score }, message: 'your earlier point suggestion differs from the stamps; the stamps now give the points' }] : []),
+                ],
+              }
+            : {}),
+          next: 'Check your marks with scan_preview. The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
         };
       }),
   );

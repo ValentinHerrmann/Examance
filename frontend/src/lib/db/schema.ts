@@ -425,6 +425,20 @@ export interface OmrScoreBoxRect {
   rect: [number, number, number, number];
 }
 
+/** Where a student writes (issue #361): a gap line, a lined field or a box (squared, dot grid, blank space), in PDF points. */
+export interface OmrAnswerField {
+  type: 'gap' | 'line' | 'box';
+  /** Absent for a field outside any exercise. */
+  exerciseId?: string;
+  rect: [number, number, number, number];
+}
+
+/** One printed line of the blank sheet (issue #361): exercise text, or a code listing in a monospaced font, in PDF points. */
+export interface OmrPrintedLine {
+  kind: 'text' | 'code';
+  rect: [number, number, number, number];
+}
+
 export interface OmrPageTemplate {
   pageIndex: number;
   pageWidthPt: number;
@@ -433,6 +447,10 @@ export interface OmrPageTemplate {
   bubbles: OmrBubbleRect[];
   /** Absent on templates captured before version 2. */
   scoreBoxes?: OmrScoreBoxRect[];
+  /** Absent on templates captured before answer fields were recorded (issue #361). */
+  answerFields?: OmrAnswerField[];
+  /** Absent on templates captured before printed text was recorded (issue #361). */
+  printed?: OmrPrintedLine[];
 }
 
 export interface OmrTemplatePayload {

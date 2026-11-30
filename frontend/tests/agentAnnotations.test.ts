@@ -5,7 +5,8 @@ import type { VectorStroke } from '../src/lib/grading/gradingStore';
 import { confirmAgentStrokes, isUnconfirmedAgentStroke, mergeAgentStrokes } from '../src/lib/grading/agentSuggestions';
 import { carriedMcState } from '../src/lib/grading/gradingSheet';
 import { connectorSnippets } from '../src/lib/agents/connectorSnippets';
-import { layoutAreas, marksToStrokes, pagePixels, replaceAgentMarks } from '../bridge/marks';
+import { marksToStrokes, pagePixels, replaceAgentMarks } from '../bridge/marks';
+import { layoutAreas } from '../bridge/layout';
 import { rowFromMarks } from '../bridge/tools/annotations';
 
 const teacher: VectorStroke = { tool: 'check_full', points: [{ x: 10, y: 10 }], color: '#ef4444', exerciseId: 'e1', pageNumber: 1 };

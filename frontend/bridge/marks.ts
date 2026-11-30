@@ -1,8 +1,6 @@
-/** Pure geometry and layer rules of the agent's marks (issue #361, docs/dev/agent_bridge.md): page fractions to the viewer's stroke pixels, the exercise areas of a pinned print layout as page fractions, and which marks an agent write may replace. */
+/** Pure geometry and layer rules of the agent's marks (issue #361, docs/dev/agent_bridge.md): page fractions to the viewer's stroke pixels, page fractions back from strokes, and which marks an agent write may replace. */
 import { enlargedPageFactor } from '#lib/scan/scanViewport';
-import { buildExerciseRegions, pageAndTop } from '#lib/grading/exerciseRegions';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
-import type { OmrTemplatePayload } from '#lib/db/schema';
 import type { ToolType, VectorStroke } from '#lib/grading/gradingStore';
 
 /** Stroke pixels per A4 point: the grading viewer and the graded PDF render scans at pdf.js scale 2. */
@@ -105,36 +103,4 @@ export function strokesToMarks(strokes: readonly VectorStroke[], pages: readonly
 export function replaceAgentMarks(layer: readonly VectorStroke[], target: MarkTarget, next: readonly VectorStroke[]): VectorStroke[] {
   const mine = (s: VectorStroke) => isUnconfirmedAgentStroke(s) && s.exerciseId === target.exerciseId && (s.partLabel ?? '') === (target.partLabel ?? '');
   return [...layer.filter((s) => !mine(s)), ...next];
-}
-
-export interface LayoutArea {
-  exercise_ids: string[];
-  part?: string;
-  page: number;
-  /** From the page top, as a fraction of the page height. */
-  top: number;
-  bottom: number;
-}
-
-const frac = (value: number) => Math.round(value * 1000) / 1000;
-
-/** One region's stretch on each page it covers, as page fractions. */
-function regionPieces(region: { exerciseIds: string[]; partLabel: string | null; start: number; end: number }, pageHeights: number[]): LayoutArea[] {
-  const from = pageAndTop(region.start);
-  const to = pageAndTop(region.end);
-  const pieces: LayoutArea[] = [];
-  for (let page = from.page; page <= to.page; page++) {
-    const height = pageHeights[page - 1] ?? 0;
-    const top = page === from.page ? from.top : 0;
-    const bottom = page === to.page ? to.top : height;
-    if (height <= 0 || bottom <= top) continue;
-    pieces.push({ exercise_ids: region.exerciseIds, ...(region.partLabel ? { part: region.partLabel } : {}), page, top: frac(top / height), bottom: frac(bottom / height) });
-  }
-  return pieces;
-}
-
-/** Every exercise and part area of a pinned layout, split per page, as page fractions; empty without score boxes. */
-export function layoutAreas(payload: Pick<OmrTemplatePayload, 'pages' | 'positions'>): LayoutArea[] {
-  const map = buildExerciseRegions(payload.pages, payload.positions ?? {});
-  return map.regions.flatMap((region) => regionPieces(region, map.pageHeights));
 }
