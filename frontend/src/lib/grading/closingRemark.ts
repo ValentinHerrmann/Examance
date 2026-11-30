@@ -21,9 +21,13 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 const TABLE_BOXES = new Set(['cell', 'sum', 'grade']);
 /** Raster scale of stroke pixels (pdf.js scale 2), the scale the score boxes are aligned at. */
 const SCAN_SCALE = 2;
-/** Baseline below the table's lower edge and the descent below the baseline, in font sizes. */
-const BASELINE = 1;
-const DESCENT = 0.22;
+/** Baseline below the table's lower edge and the descent below the baseline, in font sizes (the hand font's descenders reach about 0.3). */
+const BASELINE = 0.9;
+const DESCENT = 0.3;
+/** Strip above the page's lower edge the remark keeps clear of, so a scan or print crop never cuts it (page fraction). */
+const FOOT = 0.012;
+/** The smallest font when the room below the table is tight, in stroke pixels (about 3 mm high in print). */
+const TIGHT_PX = 18;
 /** A score box is its cell's content, `\tabcolsep` (6 pt) inside the printed border on either side. */
 const CELL_PAD_PT = 6;
 
@@ -53,7 +57,7 @@ function scoreTable(
   return null;
 }
 
-/** Where the remark goes, in stroke pixels: `x` is where its text ends (it is drawn right-aligned), flush with the score table's right edge, its baseline one line below the table; the font shrinks (not below the small size) to the table's width and the room left below it. Without a known table, the bottom right of page 1. `align` maps a page to the scan's alignment (the grading view knows it; the connector does not). */
+/** Where the remark goes, in stroke pixels: `x` is where its text ends (it is drawn right-aligned), flush with the score table's right edge, its baseline one line below the table; the font shrinks to the table's width (not below the small size) and to the room left above the page's foot strip (down to `TIGHT_PX`), so the text is never cut off. Without a known table, the bottom right of page 1. `align` maps a page to the scan's alignment (the grading view knows it; the connector does not). */
 export function remarkAnchor(
   template: readonly OmrPageTemplate[] | null | undefined,
   pages: readonly { width: number; height: number }[],
@@ -62,15 +66,16 @@ export function remarkAnchor(
 ): RemarkAnchor {
   const chars = Math.max(1, [...text].length);
   const table = template ? scoreTable(template, pages, align) : null;
-  const fit = (room: number, width: number) => Math.round(Math.max(TEXT_MARK_SIZES.small, Math.min(TEXT_MARK_SIZES.normal, width / (HAND_ADVANCE * chars), room)));
+  const fit = (room: number, width: number) => Math.round(Math.max(TIGHT_PX, Math.min(room, Math.max(TEXT_MARK_SIZES.small, Math.min(TEXT_MARK_SIZES.normal, width / (HAND_ADVANCE * chars))))));
   if (!table) {
     const first = pages[0] ?? { width: 1190, height: 1684 };
     const fontPx = fit(Infinity, (1 - 2 * EDGE) * first.width);
     return { page: 1, x: round1((1 - EDGE) * first.width), y: round1((1 - EDGE) * first.height), fontPx };
   }
   const { size, box } = table;
-  const fontPx = fit((size.height - box.bottom) / (BASELINE + DESCENT), box.right - box.left);
-  const y = Math.min(size.height - DESCENT * fontPx, box.bottom + BASELINE * fontPx);
+  const floor = (1 - FOOT) * size.height;
+  const fontPx = fit((floor - box.bottom) / (BASELINE + DESCENT), box.right - box.left);
+  const y = Math.min(floor - DESCENT * fontPx, box.bottom + BASELINE * fontPx);
   return { page: table.page, x: round1(box.right), y: round1(y), fontPx };
 }
 

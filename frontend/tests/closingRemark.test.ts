@@ -59,8 +59,10 @@ describe('closing remark', () => {
 
   it('stays below a table at the foot of the page, shrinking the font to the room left', () => {
     const low = [{ ...template[0], scoreBoxes: [{ box: 'cell', position: 1, rect: [70, 20, 120, 50] }] }] as unknown as OmrPageTemplate[];
-    const a = remarkAnchor(low, pages, 'Du kannst das besser!');
+    const a = remarkAnchor(low, pages, 'Gute Ideen, rechne sorgfältiger!');
     expect(a.y - 0.78 * a.fontPx).toBeGreaterThan(((842 - 20) / 842) * 1684);
+    // Regression: the descenders touched the page edge and were cut off.
+    expect(a.y + 0.3 * a.fontPx).toBeLessThanOrEqual(0.988 * 1684 + 0.1);
   });
 
   it('shrinks a long remark to the table width, not below the small size', () => {
