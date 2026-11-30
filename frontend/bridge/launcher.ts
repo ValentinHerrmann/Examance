@@ -131,6 +131,8 @@ try {
   globalThis.__EXAMANCE_LAUNCHER__ = { protocol: LAUNCHER_PROTOCOL, version: manifest.version };
   await import(pathToFileURL(file).href);
 } catch (err: unknown) {
-  log(err instanceof ConfigError || err instanceof LauncherError ? err.message : `failed to start: ${err instanceof Error ? err.message : String(err)}`);
+  let message = `failed to start: ${err instanceof Error ? err.message : String(err)}`;
+  if (err instanceof ConfigError || err instanceof LauncherError) message = err.message;
+  log(message);
   process.exit(1);
 }

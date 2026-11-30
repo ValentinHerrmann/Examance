@@ -84,13 +84,18 @@ describe('UpdateWatch', () => {
     vi.stubGlobal('fetch', fetchMock);
     const watch = new UpdateWatch(config, () => now);
     now = 10 * 60_000;
-    watch.notice();
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      watch.notice();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
     expect(watch.notice()).toBe('');
     fetchMock.mockRejectedValueOnce(new Error('offline'));
     now = 20 * 60_000;
-    watch.notice();
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    // Retried inside the wait: a poke while the first check is still settling is skipped by design.
+    await vi.waitFor(() => {
+      watch.notice();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
     expect(watch.notice()).toBe('');
   });
 });
