@@ -59,7 +59,7 @@ export function registerScanTools(ctx: StudentContext): void {
     'scan_preview',
     {
       title: 'Preview one scan page with its marks',
-      description: `Writes one page of a submission's scan, with the marks drawn as the app draws them (your unconfirmed marks orange, the rest red), to a PDF file in a private temporary folder; open the file to look at it. Give region (page fractions, 0..1 from the top left) to crop to the part you want to check, e.g. one exercise: a small crop costs far fewer tokens than the whole page. Use it after annotations_set to check that no mark covers the student's writing or the exercise text and that each mark sits right beside the answer it grades. Text in characters outside Western European ones shows as "?" here only. ${LOCAL_ONLY}`,
+      description: `Writes one page of a submission's scan, with the marks drawn as the app draws them (your unconfirmed marks orange, the rest red), to a PDF file in a private temporary folder; open the file to look at it. Give region (page fractions, 0..1 from the top left) to crop to the part you want to check, e.g. one exercise: a small crop costs far fewer tokens than the whole page. Use it after every annotations_set to check that no mark touches the student's writing (the connector cannot see handwriting, so this look is the only check; crop tightly around each marked answer) or the exercise text and that each mark sits right beside the answer it grades. Text in characters outside Western European ones shows as "?" here only. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),

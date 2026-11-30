@@ -203,7 +203,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
                 ],
               }
             : {}),
-          next: 'Check your marks with scan_preview. The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
+          next: 'Ink check now: the connector cannot see handwriting, so call scan_preview with a tight region around each answer you marked and make sure no mark touches or crosses a student stroke; move any that does with a new annotations_set (examance://guide/grading, "Ink check"). The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
         };
       }),
   );
