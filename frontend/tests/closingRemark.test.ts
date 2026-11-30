@@ -61,12 +61,13 @@ describe('closing remark', () => {
     const low = [{ ...template[0], scoreBoxes: [{ box: 'cell', position: 1, rect: [70, 20, 120, 50] }] }] as unknown as OmrPageTemplate[];
     const a = remarkAnchor(low, pages, 'Gute Ideen, rechne sorgfältiger!');
     expect(a.y - 0.78 * a.fontPx).toBeGreaterThan(((842 - 20) / 842) * 1684);
-    // Regression: the descenders touched the page edge and were cut off.
-    expect(a.y + 0.3 * a.fontPx).toBeLessThanOrEqual(0.988 * 1684 + 0.1);
+    // Regressions: the descenders were cut at the page edge, and the remark shrank to an unreadable size.
+    expect(a.y + 0.3 * a.fontPx).toBeLessThanOrEqual(1684);
+    expect(a.fontPx).toBeGreaterThanOrEqual(0.75 * 30);
   });
 
-  it('shrinks a long remark to the table width, not below the small size', () => {
-    expect(remarkAnchor(template, pages, 'x'.repeat(80)).fontPx).toBe(24);
+  it('shrinks a long remark to the table width, by at most a quarter', () => {
+    expect(remarkAnchor(template, pages, 'x'.repeat(80)).fontPx).toBe(23);
   });
 
   it('falls back to the bottom of page 1 without a score table', () => {

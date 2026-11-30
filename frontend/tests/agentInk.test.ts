@@ -1,6 +1,6 @@
 /** The connector's ink check (issue #361): handwriting on the rendered scan versus the agent's new marks. */
 import { describe, expect, it } from 'vitest';
-import { INK_SCALE, inkMap, inkWarnings, isInk } from '../bridge/ink';
+import { INK_SCALE, inkMap, inkWarnings, isInk, writingNear } from '../bridge/ink';
 import { marksToStrokes, pagePixels } from '../bridge/marks';
 import type { PageLayout } from '../bridge/layout';
 
@@ -57,5 +57,24 @@ describe('ink check of agent marks', () => {
     const [warning] = inkWarnings(marksToStrokes([{ tool: 'line', page: 1, points: [{ x: 0.3, y: 0.31 }, { x: 0.4, y: 0.31 }] }], [a4], { exerciseId: 'e1' }, nextId), [a4], maps, layout);
     const { points } = warning.suggestion as { points: { x: number; y: number }[] };
     expect(points[0].y).toBeGreaterThan(0.32);
+  });
+
+  it('keeps an underline just below the writing', () => {
+    const below = (writing.y + writing.h) / height + 1 / 297;
+    expect(inkWarnings(marksToStrokes([{ tool: 'line', page: 1, points: [{ x: 0.3, y: below }, { x: 0.4, y: below }] }], [a4], { exerciseId: 'e1' }, nextId), [a4], maps, layout)).toEqual([]);
+  });
+
+  it('aligns the printed text to the scan before clearing it', () => {
+    // The layout places a printed line where the scan shows it 10 px (about 2.4 mm) further right and down.
+    const text = { x: 110, y: 110, w: 40, h: 8, rgb: [0, 0, 0] as [number, number, number] };
+    const map = inkMap(page([text]), [{ left: 100, right: 140, top: 100, bottom: 108 }]);
+    expect(map.sum.at(-1)).toBe(0);
+  });
+
+  it('finds writing near a mark outside the answer fields', () => {
+    const [obe] = marksToStrokes([{ tool: 'text', page: 1, x: 0.42, y: 0.315, text: 'OBE' }], [a4], { exerciseId: 'e1' }, nextId);
+    const [far] = marksToStrokes([{ tool: 'text', page: 1, x: 0.8, y: 0.7, text: 'OBE' }], [a4], { exerciseId: 'e1' }, nextId);
+    expect(writingNear(maps.get(1)!, obe, 6)).toBe(true);
+    expect(writingNear(maps.get(1)!, far, 6)).toBe(false);
   });
 });

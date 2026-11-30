@@ -7,8 +7,9 @@ import type { Raster } from './raster';
 
 /** Ink-map pixels per stroke pixel: about 4.25 px per mm, enough for pen strokes. */
 export const INK_SCALE = 0.75;
-/** Clear paper a mark keeps around itself. */
+/** Clear paper a mark keeps around itself; an underline sits closer, just below its words. */
 const MARGIN_MM = 1;
+const LINE_MARGIN_MM = 0.5;
 /** Ink pixels under a mark (with its margin) from which it counts as touching the writing; below is scanner noise. */
 const MIN_INK = 6;
 /** Straight dark runs at least this long are printed rules and box edges, not handwriting. */
@@ -17,10 +18,14 @@ const RULE_MM = 12;
 const RULE_THICK = 4;
 /** How far the search for a clear spot goes. */
 const SEARCH_MM = 15;
-/** Room around printed text when it is cleared, so the layout's small offsets leave no edges behind: on a measured page, and on one placed as printed (a skewed scan is a few mm off). */
-export const PRINT_PAD_MM = { measured: 0.8, unmeasured: 2 } as const;
+/** Room around printed text when it is cleared, after the layout was aligned to the scan. */
+const PRINT_PAD_MM = 1;
+/** How far the layout is searched around its position for the best fit with the printed text on the scan (a skewed or shifted scan is a few mm off). */
+const ALIGN_MM = 4;
 /** Half the drawn width of a line or pen mark, in stroke pixels. */
 const LINE_HALF_WIDTH = 2;
+
+type Box = { left: number; right: number; top: number; bottom: number };
 
 export interface InkMap {
   width: number;
@@ -63,16 +68,7 @@ function dropRules(mask: Uint8Array, width: number, height: number, run: number)
   for (const i of rules) mask[i] = 0;
 }
 
-/** The ink of a rendered page: printed rules dropped, the `clear` rects (printed text, score boxes, corner marks; ink-map pixels) emptied. */
-export function inkMap(raster: Raster, clear: readonly { left: number; right: number; top: number; bottom: number }[]): InkMap {
-  const { width, height, rgba } = raster;
-  const mask = new Uint8Array(width * height);
-  for (let i = 0; i < mask.length; i++) mask[i] = isInk(rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]) ? 1 : 0;
-  dropRules(mask, width, height, Math.round(RULE_MM * PX_PER_MM * INK_SCALE));
-  for (const r of clear) {
-    const [x0, x1] = [Math.max(0, Math.floor(r.left)), Math.min(width, Math.ceil(r.right))];
-    for (let y = Math.max(0, Math.floor(r.top)); y < Math.min(height, Math.ceil(r.bottom)); y++) mask.fill(0, y * width + x0, y * width + Math.max(x0, x1));
-  }
+function summed(mask: Uint8Array, width: number, height: number): Uint32Array {
   const sum = new Uint32Array((width + 1) * (height + 1));
   for (let y = 0; y < height; y++) {
     let row = 0;
@@ -81,30 +77,65 @@ export function inkMap(raster: Raster, clear: readonly { left: number; right: nu
       sum[(y + 1) * (width + 1) + x + 1] = sum[y * (width + 1) + x + 1] + row;
     }
   }
-  return { width, height, mask, sum };
+  return sum;
+}
+
+function sumIn(sum: Uint32Array, width: number, height: number, r: Box): number {
+  const x0 = Math.max(0, Math.min(width, Math.floor(r.left)));
+  const x1 = Math.max(0, Math.min(width, Math.ceil(r.right)));
+  const y0 = Math.max(0, Math.min(height, Math.floor(r.top)));
+  const y1 = Math.max(0, Math.min(height, Math.ceil(r.bottom)));
+  if (x1 <= x0 || y1 <= y0) return 0;
+  const w = width + 1;
+  return sum[y1 * w + x1] - sum[y0 * w + x1] - sum[y1 * w + x0] + sum[y0 * w + x0];
+}
+
+/** The shift (ink-map pixels) that puts the most ink into the printed rects: the layout aligned to the scan, which the scan reader measures only on pages with MC boxes. */
+function printShift(sum: Uint32Array, width: number, height: number, rects: readonly Box[]): { dx: number; dy: number } {
+  const reach = Math.round(ALIGN_MM * PX_PER_MM * INK_SCALE);
+  let best = { dx: 0, dy: 0, ink: rects.reduce((n, r) => n + sumIn(sum, width, height, r), 0) };
+  for (let dy = -reach; dy <= reach; dy++)
+    for (let dx = -reach; dx <= reach; dx++) {
+      const ink = rects.reduce((n, r) => n + sumIn(sum, width, height, { left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy }), 0);
+      if (ink > best.ink) best = { dx, dy, ink };
+    }
+  return best;
+}
+
+/** The ink of a rendered page: the `clear` rects (printed text, score boxes, corner marks; ink-map pixels) aligned to the printed matter on the scan and emptied, printed rules dropped. */
+export function inkMap(raster: Raster, clear: readonly Box[]): InkMap {
+  const { width, height, rgba } = raster;
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < mask.length; i++) mask[i] = isInk(rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]) ? 1 : 0;
+  const { dx, dy } = clear.length ? printShift(summed(mask, width, height), width, height, clear) : { dx: 0, dy: 0 };
+  dropRules(mask, width, height, Math.round(RULE_MM * PX_PER_MM * INK_SCALE));
+  const pad = PRINT_PAD_MM * PX_PER_MM * INK_SCALE;
+  for (const r of clear) {
+    const [x0, x1] = [Math.max(0, Math.floor(r.left + dx - pad)), Math.min(width, Math.ceil(r.right + dx + pad))];
+    for (let y = Math.max(0, Math.floor(r.top + dy - pad)); y < Math.min(height, Math.ceil(r.bottom + dy + pad)); y++) mask.fill(0, y * width + x0, y * width + Math.max(x0, x1));
+  }
+  return { width, height, mask, sum: summed(mask, width, height) };
 }
 
 /** The rects of a page's layout to empty before the check, in ink-map pixels: printed text and code, and every obstacle that is not an answer box. */
-export function clearRects(layout: PageLayout, page: number, size: PagePixels, padMm: number): { left: number; right: number; top: number; bottom: number }[] {
+export function clearRects(layout: PageLayout, page: number, size: PagePixels): Box[] {
   const boxes = layout.fields.filter((f) => f.page === page && f.type === 'box');
   const same = (a: FracRect, b: FracRect) => a.left === b.left && a.right === b.right && a.top === b.top && a.bottom === b.bottom;
-  const pad = padMm * PX_PER_MM * INK_SCALE;
   const w = size.width * INK_SCALE;
   const h = size.height * INK_SCALE;
   const rects = [...layout.printed.filter((p) => p.page === page), ...layout.obstacles.filter((o) => o.page === page && !boxes.some((b) => same(b, o)))];
-  return rects.map((r) => ({ left: r.left * w - pad, right: r.right * w + pad, top: r.top * h - pad, bottom: r.bottom * h + pad }));
+  return rects.map((r) => ({ left: r.left * w, right: r.right * w, top: r.top * h, bottom: r.bottom * h }));
 }
 
-type Box = { left: number; right: number; top: number; bottom: number };
-
+/** Ink pixels in a box given in stroke pixels. */
 function inkInBox(map: InkMap, box: Box): number {
-  const x0 = Math.max(0, Math.floor(box.left * INK_SCALE));
-  const x1 = Math.min(map.width, Math.ceil(box.right * INK_SCALE));
-  const y0 = Math.max(0, Math.floor(box.top * INK_SCALE));
-  const y1 = Math.min(map.height, Math.ceil(box.bottom * INK_SCALE));
-  if (x1 <= x0 || y1 <= y0) return 0;
-  const w = map.width + 1;
-  return map.sum[y1 * w + x1] - map.sum[y0 * w + x1] - map.sum[y1 * w + x0] + map.sum[y0 * w + x0];
+  return sumIn(map.sum, map.width, map.height, { left: box.left * INK_SCALE, right: box.right * INK_SCALE, top: box.top * INK_SCALE, bottom: box.bottom * INK_SCALE });
+}
+
+/** Whether the student wrote within `mm` of a mark: a mark beside writing outside the answer fields (OBE beside extra work) is where it belongs. */
+export function writingNear(map: InkMap, stroke: VectorStroke, mm: number): boolean {
+  const box = markBox(stroke);
+  return !!box && inkInBox(map, grow(box, mm * PX_PER_MM)) >= MIN_INK;
 }
 
 /** Ink pixels within `reach` stroke pixels of a polyline. */
@@ -164,7 +195,7 @@ export function inkWarnings(strokes: readonly VectorStroke[], pages: readonly Pa
     const box = markBox(stroke);
     if (!map || !size || !box || stroke.remark) return;
     const ink = (dx: number, dy: number) =>
-      isPath(stroke) ? inkNearPath(map, stroke.points.map((p) => ({ x: p.x + dx, y: p.y + dy })), LINE_HALF_WIDTH + margin) : inkInBox(map, shift(grow(box, margin), dx, dy));
+      isPath(stroke) ? inkNearPath(map, stroke.points.map((p) => ({ x: p.x + dx, y: p.y + dy })), LINE_HALF_WIDTH + LINE_MARGIN_MM * PX_PER_MM) : inkInBox(map, shift(grow(box, margin), dx, dy));
     if (ink(0, 0) < MIN_INK) return;
     const px = (r: FracRect): Box => ({ left: r.left * size.width, right: r.right * size.width, top: r.top * size.height, bottom: r.bottom * size.height });
     const answerBoxes = layout.fields.filter((f) => f.page === page && f.type === 'box');

@@ -10,7 +10,7 @@ import { markLines, TEXT_MARK_LINES, TEXT_MARK_MAX } from '#lib/grading/strokeGe
 import { findRemark, REMARK_MAX, remarkAnchor, setRemark } from '#lib/grading/closingRemark';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
 import { renderPages } from '../raster';
-import { INK_SCALE, PRINT_PAD_MM, clearRects, inkMap, inkWarnings, type InkMap } from '../ink';
+import { INK_SCALE, clearRects, inkMap, inkWarnings, writingNear, type InkMap } from '../ink';
 import { MAX_ANSWER_GAP_MM, freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, placementWarnings, type FracRect } from '../layout';
 import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark, type PagePixels } from '../marks';
 import { loadScores } from '../results';
@@ -103,17 +103,14 @@ async function inkCheck(ctx: StudentContext, pdf: Uint8Array, pages: PagePixels[
     const aligned = found.alignment[page - 1]?.aligned;
     if (size && (aligned === 'measured' || aligned === 'unmeasured')) wanted.set(page, { width: size.width * INK_SCALE, height: size.height * INK_SCALE });
   }
-  if (wanted.size === 0) return { warnings: [], ink_check: 'skipped: the layout does not fit these pages; check the writing on scan_preview' };
+  const maps = new Map<number, InkMap>();
+  if (wanted.size === 0) return { warnings: [], maps, ink_check: 'skipped: the layout does not fit these pages; check the writing on scan_preview' };
   try {
     const rasters = await renderPages(ctx.config, pdf, wanted);
-    const maps = new Map<number, InkMap>();
-    for (const [page, raster] of rasters) {
-      const pad = found.alignment[page - 1]?.aligned === 'measured' ? PRINT_PAD_MM.measured : PRINT_PAD_MM.unmeasured;
-      maps.set(page, inkMap(raster, clearRects(found.layout, page, pages[page - 1], pad)));
-    }
-    return { warnings: inkWarnings(placed, pages, maps, found.layout), ink_check: 'done' };
+    for (const [page, raster] of rasters) maps.set(page, inkMap(raster, clearRects(found.layout, page, pages[page - 1])));
+    return { warnings: inkWarnings(placed, pages, maps, found.layout), maps, ink_check: 'done' };
   } catch (err) {
-    return { warnings: [], ink_check: `failed (${err instanceof Error ? err.message : String(err)}); check the writing on scan_preview` };
+    return { warnings: [], maps, ink_check: `failed (${err instanceof Error ? err.message : String(err)}); check the writing on scan_preview` };
   }
 }
 
@@ -210,8 +207,14 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         const found = await layoutOf(ctx, exam, sub, pages, rows);
         const detailed = found && hasDetailedLayout(found.payload) ? found : undefined;
         const covering = detailed ? overlapWarnings(placed, pages, detailed.layout, detailed.zones) : [];
-        const loose = detailed ? placementWarnings(placed, pages, detailed.layout) : [];
-        const ink = detailed ? await inkCheck(ctx, pdf, pages, placed, detailed) : { warnings: [], ink_check: 'unavailable: this exam was printed without the detailed layout; check the writing on scan_preview' };
+        const ink = detailed ? await inkCheck(ctx, pdf, pages, placed, detailed) : { warnings: [], maps: new Map<number, InkMap>(), ink_check: 'unavailable: this exam was printed without the detailed layout; check the writing on scan_preview' };
+        // A mark beside writing outside the fields (OBE beside extra work) is where it belongs.
+        const loose = detailed
+          ? placementWarnings(placed, pages, detailed.layout).filter((w) => {
+              const map = ink.maps.get(placed[w.mark_index].pageNumber ?? 1);
+              return w.problem !== 'far_from_answer' || !map || !writingNear(map, placed[w.mark_index], MAX_ANSWER_GAP_MM / 2);
+            })
+          : [];
         const earlier = existing?.score;
         const differs = earlier != null && row.score != null && earlier !== row.score && placed.some(isPointStamp);
         return {
