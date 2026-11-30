@@ -20,6 +20,7 @@ import { registerAnnotationTools } from './tools/annotations';
 import { registerStudentTools } from './tools/students';
 import { KeyRing } from './keys';
 import { UpdateWatch } from './updates';
+import { registerStatusTool } from './tools/status';
 import type { ToolContext } from './tools/common';
 
 interface Whoami {
@@ -81,7 +82,7 @@ async function main(): Promise<void> {
     { name: 'examance', version: config.version },
     {
       instructions: [
-        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly.`,
+        `Examance account connector (token "${me.token_name}", expires ${me.expires_at.slice(0, 10)}). Read the resource examance://guide/exercise-writing before writing or changing exercises; to look things up, call the list and get tools directly. Asked whether the connector is current, call connector_status.`,
         startNotice,
         studentNote(config.allowStudentData, config.keySecret !== null, me.scopes),
       ]
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
     },
   );
   const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, notice };
+  registerStatusTool(ctx, { updates, serverVersion: me.server_version });
   registerExerciseTools(ctx);
   registerExamTools(ctx);
   registerLibraryTools(ctx);

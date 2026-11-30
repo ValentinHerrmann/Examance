@@ -39,6 +39,11 @@ On the first compile the connector downloads the LaTeX engine and the LaTeX file
 
 You download the connector **only once**: every time your AI client starts it, it fetches the current version from your Examance and runs it only if it carries your installation's signature. If Examance is updated while your agent is working, the agent tells you to restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). Without a network connection it uses the last version it fetched. Download it again only if it asks you to.
 
+### Check that the connector is up to date {#check}
+
+- **Ask your agent** "Which Examance connector are you running?". It answers with the connector's version and **build** (a short code that changes with every update), whether it was just downloaded or came from the cache, and whether your Examance already offers a newer one. If it says a restart is needed, restart the connector (in Claude Code: `/mcp`, then reconnect "examance").
+- **On the command line**, without a token: `EXAMANCE_URL=https://your-examance-address node examance-mcp.mjs --check` (on Windows set the variable with `set` first). It fetches the current connector like a normal start, checks its signature and prints which build the next start runs, for example `OK: the next start runs connector 1.5.0 (build 3f2a9c81d0e4)`. "downloaded now" means it has just updated itself; "already cached" means it was current already.
+
 ## Faster answers {#speed}
 
 Most of the waiting time is the AI client thinking, not Examance. In Claude Code the reading tools of the connector load at once; the others load when the agent first needs them, which costs an extra step. Start Claude Code with `ENABLE_TOOL_SEARCH=false` to load all tools at once. `claude --debug=mcp` shows how long each tool call took on the Examance side.

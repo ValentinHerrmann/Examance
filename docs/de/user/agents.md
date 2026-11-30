@@ -39,6 +39,11 @@ Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Datei
 
 Den Connector laden Sie **nur einmal** herunter: Bei jedem Start durch Ihren KI-Client holt er sich die aktuelle Version von Ihrem Examance und führt sie nur aus, wenn sie die Signatur Ihrer Installation trägt. Wird Examance aktualisiert, während Ihr Agent arbeitet, bittet der Agent Sie, den Connector neu zu starten (in Claude Code: `/mcp`, dann „examance“ neu verbinden). Ohne Netzverbindung nutzt er die zuletzt geholte Version. Neu herunterladen müssen Sie ihn nur, wenn er Sie darum bittet.
 
+### Prüfen, ob der Connector aktuell ist {#check}
+
+- **Fragen Sie Ihren Agenten** „Welchen Examance-Connector verwendest du?“. Er nennt Version und **Build** (ein kurzer Code, der sich mit jeder Aktualisierung ändert), ob der Connector gerade heruntergeladen wurde oder aus dem Cache kam und ob Ihr Examance bereits einen neueren anbietet. Sagt er, dass ein Neustart nötig ist, starten Sie den Connector neu (in Claude Code: `/mcp`, dann „examance“ neu verbinden).
+- **In der Kommandozeile**, ohne Zugang: `EXAMANCE_URL=https://ihre-examance-adresse node examance-mcp.mjs --check` (unter Windows die Variable vorher mit `set` setzen). Er holt den aktuellen Connector wie bei einem normalen Start, prüft die Signatur und zeigt, welchen Build der nächste Start ausführt, zum Beispiel `OK: the next start runs connector 1.5.0 (build 3f2a9c81d0e4)`. „downloaded now“ heißt, er hat sich gerade aktualisiert; „already cached“ heißt, er war schon aktuell.
+
 ## Schnellere Antworten {#speed}
 
 Die meiste Wartezeit entsteht beim Nachdenken des KI-Clients, nicht in Examance. In Claude Code laden die lesenden Werkzeuge des Connectors sofort; die übrigen laden erst, wenn der Agent sie braucht, was einen zusätzlichen Schritt kostet. Starten Sie Claude Code mit `ENABLE_TOOL_SEARCH=false`, damit alle Werkzeuge sofort laden. `claude --debug=mcp` zeigt, wie lange jeder Werkzeugaufruf auf Examance-Seite gedauert hat.

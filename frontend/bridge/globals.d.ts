@@ -6,4 +6,4 @@ declare const __ENGINE_SUMS__: string;
 declare const __BRIDGE_PUBLIC_KEYS__: readonly string[];
 /** Set by the launcher before it imports the connector; undefined when the connector runs stand-alone. */
 // eslint-disable-next-line no-var -- only a `var` declaration adds a property to globalThis
-declare var __EXAMANCE_LAUNCHER__: { protocol: number; version: string } | undefined;
+declare var __EXAMANCE_LAUNCHER__: { protocol: number; version: string; build: string; source: 'downloaded' | 'cached' | 'fallback' } | undefined;

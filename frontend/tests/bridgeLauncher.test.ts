@@ -1,8 +1,8 @@
 // The connector launcher's checks (bridge/launcherCore.ts) and the mid-session update notice (bridge/updates.ts), issue #361.
 import { generateKeyPairSync, createPublicKey, sign } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LAUNCHER_PROTOCOL, LauncherError, checkManifest, newestFirst, parseManifest, sha256Hex, signedBytes, type ConnectorManifest } from '../bridge/launcherCore';
-import { UpdateWatch } from '../bridge/updates';
+import { LAUNCHER_PROTOCOL, LauncherError, buildId, checkManifest, newestFirst, parseManifest, sha256Hex, signedBytes, type ConnectorManifest } from '../bridge/launcherCore';
+import { UpdateWatch, fetchOffered } from '../bridge/updates';
 import type { BridgeConfig } from '../bridge/config';
 
 function keyPair() {
@@ -55,6 +55,12 @@ describe('connector manifest', () => {
   });
 });
 
+describe('buildId', () => {
+  it('is the first 12 hex characters of the signed checksum', () => {
+    expect(buildId('0123456789abcdef'.repeat(4))).toBe('0123456789ab');
+  });
+});
+
 describe('newestFirst', () => {
   it('orders version folders numerically', () => {
     expect(newestFirst(['1.9.0', '1.10.0', '0.8.2', '1.10.0-pr365'])).toEqual(['1.10.0-pr365', '1.10.0', '1.9.0', '0.8.2']);
@@ -67,9 +73,9 @@ describe('UpdateWatch', () => {
 
   it('checks at most every ten minutes and then asks for a restart', async () => {
     let now = 0;
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: '1.3.0' })));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: '1.3.0', sha256: 'b'.repeat(64) })));
     vi.stubGlobal('fetch', fetchMock);
-    const watch = new UpdateWatch(config, () => now);
+    const watch = new UpdateWatch(config, () => now, 'a'.repeat(12));
     expect(watch.notice()).toBe('');
     expect(fetchMock).not.toHaveBeenCalled();
     now = 10 * 60_000;
@@ -80,9 +86,9 @@ describe('UpdateWatch', () => {
 
   it('stays quiet while the instance serves the running version or is offline', async () => {
     let now = 0;
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: '1.2.3' })));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ version: '1.2.3', sha256: 'a'.repeat(64) })));
     vi.stubGlobal('fetch', fetchMock);
-    const watch = new UpdateWatch(config, () => now);
+    const watch = new UpdateWatch(config, () => now, 'a'.repeat(12));
     now = 10 * 60_000;
     await vi.waitFor(() => {
       watch.notice();
@@ -97,5 +103,18 @@ describe('UpdateWatch', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
     expect(watch.notice()).toBe('');
+  });
+
+  it('asks for a restart when a preview rebuild keeps the version but changes the build', async () => {
+    let now = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ version: '1.2.3', sha256: 'c'.repeat(64) }))));
+    const watch = new UpdateWatch(config, () => now, 'a'.repeat(12));
+    now = 10 * 60_000;
+    await vi.waitFor(() => expect(watch.notice()).toMatch(/build cccccccccccc.*restart/));
+  });
+
+  it('ignores a manifest without a valid checksum', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ version: '9.9.9' }))));
+    expect(await fetchOffered(config)).toBeNull();
   });
 });

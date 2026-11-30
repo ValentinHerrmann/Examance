@@ -67,6 +67,11 @@ export function checkManifest(m: ConnectorManifest, keys: readonly string[], pro
   if (m.min_launcher > protocol) throw new LauncherError('This launcher is too old for the current connector. Download it again in Settings → AI agents (MCP) and replace the old file.');
 }
 
+/** The short build id shown to people: the first 12 hex characters of the connector's signed SHA-256 (preview rebuilds keep their version). */
+export function buildId(sha256: string): string {
+  return sha256.slice(0, 12);
+}
+
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }

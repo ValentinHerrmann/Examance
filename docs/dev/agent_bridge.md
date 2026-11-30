@@ -233,6 +233,13 @@ Owner decisions (2026-11-30): a stable launcher instead of re-downloads, Ed25519
   - Rotation: build with the new key and put the old public key into `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS`, so launchers downloaded later trust both. Launchers downloaded earlier only know the old key, so teachers must download again: a rotation is a planned re-download, announced in the release notes.
 - **Launcher protocol:** raise `LAUNCHER_PROTOCOL` (launcher) and `MIN_LAUNCHER` (build script) only when the launcher↔manifest contract changes. Old launchers then ask for a re-download.
 - **Mid-session:** `bridge/updates.ts` `UpdateWatch` fetches the manifest at most every 10 minutes, started by a tool call and never awaited. Once the version differs, every answer starts with a restart note (Claude Code: `/mcp` → reconnect). The old startup "outdated" notice now fires only for a stand-alone connector. `X-Examance-Bridge`, the backend and the Settings "outdated" badge are unchanged.
+- **Build id:** the first 12 hex characters of the connector's signed SHA-256 (`buildId`). On preview, root `VERSION` stays the same across PR pushes (the bridge reads `VERSION`, not `PREVIEW_VERSION`), so the launcher's cache, the update notice and both checks below compare builds, not only versions.
+- **Checking an update:** `node examance-mcp.mjs --check` (only `EXAMANCE_URL`, no token) resolves the connector like a start (and installs it), prints the offered build, the result (`downloaded now` / `already cached` / cached fallback) and the cached builds, and never runs it. The `connector_status` tool (`tools/status.ts`, always registered, read tool) reports the running build, how the launcher got it (`__EXAMANCE_LAUNCHER__.source`), the build the instance offers now and `up_to_date`.
+- **Preview test recipe:**
+  1. Run `--check` and note the build.
+  2. Push any commit to a PR and wait for the Pages deploy.
+  3. A running agent's answers start with the restart note within 10 minutes, or `connector_status` shows `up_to_date: false` at once.
+  4. Reconnect (`/mcp`): `connector_status` shows the new build and `launcher (downloaded now)`, and `--check` shows `already cached`.
 - **Trust:** the launcher trusts only the key from the time of download, so a compromised frontend host cannot inject a connector, which matters because the connector holds the token and the student key secret. The private key never enters the repository.
 
 ## Handoff
