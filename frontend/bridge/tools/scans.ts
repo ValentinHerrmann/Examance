@@ -2,20 +2,11 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { PDFDocument } from 'pdf-lib';
-import { base64ToUint8Array } from '#lib/crypto/aesGcm';
-import { BYTES_AAD, openBytes, openJson } from '#lib/crypto/recordCodec';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { privateTempDir, writeLocalFile } from '../files';
-import { answer, idPart } from './common';
+import { openScan } from '../scanAccess';
+import { answer } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
-
-interface SubmissionRow {
-  id: string;
-  scan_ciphertext_b64?: string | null;
-  scan_iv_b64?: string | null;
-  annotation_ciphertext_b64?: string | null;
-  annotation_iv_b64?: string | null;
-}
 
 type MarkAuthor = 'teacher' | 'ai_unconfirmed' | 'ai_confirmed';
 
@@ -51,21 +42,14 @@ export function registerScanTools(ctx: StudentContext): void {
     (args) =>
       answer(ctx, 'scan_get', async () => {
         requireStudentScope(ctx, 'scans:read');
-        const [row, k] = await Promise.all([ctx.api.get<SubmissionRow>(`/exams/${idPart(args.exam_id)}/submissions/${idPart(args.submission_id)}`), ctx.keys.get()]);
-        if (!row.scan_ciphertext_b64 || !row.scan_iv_b64) throw new Error('This submission has no scan.');
-        const pdf = await openBytes(k.key, base64ToUint8Array(row.scan_ciphertext_b64), base64ToUint8Array(row.scan_iv_b64), BYTES_AAD.scan(row.id), k.fallbackKeys);
+        const { id, pdf, strokes } = await openScan(ctx, args.exam_id, args.submission_id);
         // Decrypted scans never go to the persistent cache: only the temporary folder or a path the teacher chose.
         const temp = await privateTempDir();
         const file = args.pdf_path
           ? await writeLocalFile(ctx.config, args.pdf_path, ['.pdf'], 'pdf_path', pdf, { overwrite: false, cache: false })
-          : await writeLocalFile(ctx.config, path.join(temp, `${row.id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false });
+          : await writeLocalFile(ctx.config, path.join(temp, `${id}.pdf`), ['.pdf'], 'pdf_path', pdf, { extraRoot: temp, cache: false });
         const pages = (await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false })).getPageCount();
-        let marks: ReturnType<typeof summarizeStrokes> | undefined;
-        if (row.annotation_ciphertext_b64 && row.annotation_iv_b64) {
-          const strokes = await openJson<VectorStroke[]>(k.key, base64ToUint8Array(row.annotation_ciphertext_b64), base64ToUint8Array(row.annotation_iv_b64), BYTES_AAD.annotation(row.id), k.fallbackKeys);
-          marks = summarizeStrokes(Array.isArray(strokes) ? strokes : []);
-        }
-        return { pdf_path: file, pages, marks };
+        return { pdf_path: file, pages, marks: strokes.length > 0 ? summarizeStrokes(strokes) : undefined };
       }),
   );
 }

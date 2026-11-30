@@ -11,6 +11,9 @@ const RENDER_SCALE = 2;
 export const STAMP_TOOLS = ['check_full', 'check_half', 'check_quarter', 'minus_full', 'minus_half', 'minus_quarter', 'wrong', 'missing', 'wf', 'ff'] as const;
 export const LINE_TOOLS = ['pen', 'line'] as const;
 
+/** A text mark's height as a page fraction: bounds and default. */
+export const TEXT_SIZE = { min: 0.01, max: 0.04, default: 0.018 } as const;
+
 export interface PagePixels {
   width: number;
   height: number;
@@ -27,7 +30,11 @@ export function pagePixels(widthPt: number, heightPt: number, rotation = 0): Pag
 
 export type Mark =
   | { tool: (typeof STAMP_TOOLS)[number]; page: number; x: number; y: number }
+  | { tool: 'text'; page: number; x: number; y: number; text: string; size?: number }
   | { tool: (typeof LINE_TOOLS)[number]; page: number; points: { x: number; y: number }[] };
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export interface MarkTarget {
   exerciseId: string;
@@ -39,13 +46,14 @@ export function marksToStrokes(marks: readonly Mark[], pages: readonly PagePixel
   return marks.map((mark) => {
     const size = pages[mark.page - 1];
     if (!size) throw new Error(`page ${mark.page}: the scan has ${pages.length} page(s)`);
-    const px = (p: { x: number; y: number }) => ({ x: Math.round(p.x * size.width * 10) / 10, y: Math.round(p.y * size.height * 10) / 10 });
+    const px = (p: { x: number; y: number }) => ({ x: round1(p.x * size.width), y: round1(p.y * size.height) });
     const points = 'points' in mark ? mark.points.map(px) : [px(mark)];
     if (mark.tool === 'line' && points.length !== 2) throw new Error('a line has exactly two points');
     return {
       tool: mark.tool as ToolType,
       points,
       color: '#ef4444',
+      ...(mark.tool === 'text' ? { text: mark.text, fontPx: round1((mark.size ?? TEXT_SIZE.default) * size.height) } : {}),
       exerciseId: target.exerciseId,
       ...(target.partLabel ? { partLabel: target.partLabel } : {}),
       pageNumber: mark.page,
@@ -53,6 +61,44 @@ export function marksToStrokes(marks: readonly Mark[], pages: readonly PagePixel
       source: 'agent' as const,
     };
   });
+}
+
+export interface MarkView {
+  tool: string;
+  page: number;
+  x?: number;
+  y?: number;
+  points?: { x: number; y: number }[];
+  text?: string;
+  size?: number;
+  exercise_id?: string;
+  part?: string;
+  by: 'teacher' | 'ai';
+  confirmed: boolean;
+}
+
+/** Stored strokes back as page fractions (the inverse of `marksToStrokes`); strokes on a page the scan lacks are left out. */
+export function strokesToMarks(strokes: readonly VectorStroke[], pages: readonly PagePixels[]): MarkView[] {
+  const out: MarkView[] = [];
+  for (const s of strokes) {
+    const page = s.pageNumber ?? 1;
+    const size = pages[page - 1];
+    if (!size || s.tool === 'eraser' || s.points.length === 0) continue;
+    const toFrac = (p: { x: number; y: number }) => ({ x: round3(p.x / size.width), y: round3(p.y / size.height) });
+    const line = s.tool === 'pen' || s.tool === 'line';
+    const ai = s.source === 'agent';
+    out.push({
+      tool: s.tool,
+      page,
+      ...(line ? { points: s.points.map(toFrac) } : toFrac(s.points[0])),
+      ...(s.tool === 'text' ? { text: s.text ?? '', size: round3((s.fontPx ?? 0) / size.height) } : {}),
+      ...(s.exerciseId ? { exercise_id: s.exerciseId } : {}),
+      ...(s.partLabel ? { part: s.partLabel } : {}),
+      by: ai ? 'ai' : 'teacher',
+      confirmed: !ai || !!s.confirmedAt,
+    });
+  }
+  return out;
 }
 
 /** The layer after an agent write: its unconfirmed marks on this exercise and part give way to `next`; teacher marks and confirmed AI marks always stay. */

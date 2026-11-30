@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord, OmrScoreMeta } from '#lib/db/schema';
 import { isScoreReviewed } from '#lib/grading/agentSuggestions';
+import type { StrokeContext } from '#lib/grading/strokeRenderer';
 
 export interface McOverlayState {
   omrMeta?: OmrScoreMeta;
@@ -9,7 +10,7 @@ export interface McOverlayState {
 
 /** Shared by the manual `check_full`/`check` stroke tool and the OMR pass below. */
 export function drawCheckmark(
-  ctx: CanvasRenderingContext2D,
+  ctx: StrokeContext,
   x: number,
   y: number,
   size = 30,
@@ -30,7 +31,7 @@ export function drawCheckmark(
 
 /** Shared by the manual `missing` stroke tool and the OMR pass below. */
 export function drawMissingSymbol(
-  ctx: CanvasRenderingContext2D,
+  ctx: StrokeContext,
   x: number,
   y: number,
   size = 30,

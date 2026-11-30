@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gradingStore, type ToolType } from "#lib/grading/gradingStore";
   import { t } from "#lib/i18n";
-  import { faCrosshairs, faEraser, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+  import { faCrosshairs, faEraser, faFont, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
   import { Button, Icon } from "#lib/components/ui";
   import { minWidth } from "#lib/stores/viewport";
   import type { ControlsSide } from "#lib/stores/capabilities";
@@ -62,6 +62,10 @@
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "line"} onClick={() => selectTool("line")} title={$t("grading.toolbar.lineTitle")}>
       <Icon icon={faRulerHorizontal} />
       <span class="text-xs font-semibold">{$t("grading.toolbar.line")}</span>
+    </Button>
+    <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "text"} onClick={() => selectTool("text")} title={$t("grading.toolbar.textTitle")}>
+      <Icon icon={faFont} />
+      <span class="text-xs font-semibold">{$t("grading.toolbar.text")}</span>
     </Button>
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "eraser"} onClick={() => selectTool("eraser")} title={$t("grading.toolbar.eraserTitle")}>
       <Icon icon={faEraser} />

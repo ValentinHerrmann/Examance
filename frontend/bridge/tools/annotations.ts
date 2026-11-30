@@ -1,93 +1,44 @@
 /** `annotations:write`: the agent marks a scan like the teacher (stamps, pen, line). Its marks stay orange and unconfirmed until the teacher confirms the exercise; it never changes teacher marks or confirmed AI marks, and every write comes with the unconfirmed score row its stamps add up to. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PDFDocument } from 'pdf-lib';
-import { exercisesOfRecord } from '#lib/analytics/examResults';
-import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
-import { BYTES_AAD, openBytes, openJson, sealBytes } from '#lib/crypto/recordCodec';
 import { recalculateAutoScores } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { exerciseParts, hasPartValues } from '#lib/grading/partScores';
-import { findVersion, pageCodeLabel } from '#lib/exam/versions';
-import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, OmrTemplatePayload, SubmissionRecord } from '#lib/db/schema';
-import { ApiError } from '../api';
-import { layoutAreas, LINE_TOOLS, marksToStrokes, pagePixels, replaceAgentMarks, STAMP_TOOLS, type Mark, type PagePixels } from '../marks';
-import { loadExam, loadScores, loadSubmissions } from '../results';
-import { answer, idPart, READ_TOOL } from './common';
+import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import { TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
+import { layoutAreas, LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark } from '../marks';
+import { loadScores } from '../results';
+import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
+import { answer, READ_TOOL } from './common';
 import { blockedBy, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
-
-interface SubmissionRow {
-  id: string;
-  scan_ciphertext_b64?: string | null;
-  scan_iv_b64?: string | null;
-  annotation_ciphertext_b64?: string | null;
-  annotation_iv_b64?: string | null;
-}
-
-interface PinRow {
-  layout_hash: string;
-  payload_ciphertext_b64: string;
-  payload_iv_b64: string;
-}
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
 const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (follow-up error), ff (consequential error) count nothing.';
 
-const point = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+const fraction = z.number().min(0).max(1);
+const point = z.object({ x: fraction, y: fraction });
+const page = z.number().int().min(1);
+// One line of plain text: no line breaks, tabs or other control characters.
+const markText = z
+  .string()
+  .min(1, 'text must not be empty')
+  .max(TEXT_MARK_MAX, `text has at most ${TEXT_MARK_MAX} characters`)
+  .refine((v) => !/\p{Cc}/u.test(v), 'text is one line of plain text, without control characters')
+  .refine((v) => v.trim().length > 0, 'text must not be blank');
 const mark = z.union([
-  z.object({ tool: z.enum(STAMP_TOOLS), page: z.number().int().min(1), x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
-  z.object({ tool: z.enum(LINE_TOOLS), page: z.number().int().min(1), points: z.array(point).min(2).max(400) }),
+  z.object({ tool: z.enum(STAMP_TOOLS), page, x: fraction, y: fraction }),
+  z.object({
+    tool: z.literal('text'),
+    page,
+    x: fraction,
+    y: fraction,
+    text: markText,
+    size: z.number().min(TEXT_SIZE.min, `size is at least ${TEXT_SIZE.min}`).max(TEXT_SIZE.max, `size is at most ${TEXT_SIZE.max}`).optional(),
+  }),
+  z.object({ tool: z.enum(LINE_TOOLS), page, points: z.array(point).min(2).max(400) }),
 ]);
-
-const submissionPath = (examId: string, subId: string) => `/exams/${idPart(examId)}/submissions/${idPart(subId)}`;
-
-/** The submission's pages in stroke pixels and its stored marks with the layer's IV (the compare-and-set precondition). */
-async function readScan(ctx: StudentContext, examId: string, subId: string) {
-  const [row, k] = await Promise.all([ctx.api.get<SubmissionRow>(submissionPath(examId, subId)), ctx.keys.get()]);
-  if (!row.scan_ciphertext_b64 || !row.scan_iv_b64) throw new Error('This submission has no scan.');
-  const pdf = await openBytes(k.key, base64ToUint8Array(row.scan_ciphertext_b64), base64ToUint8Array(row.scan_iv_b64), BYTES_AAD.scan(row.id), k.fallbackKeys);
-  let pages: PagePixels[];
-  try {
-    const doc = await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false });
-    pages = doc.getPages().map((p) => {
-      const box = p.getCropBox();
-      return pagePixels(box.width, box.height, p.getRotation().angle);
-    });
-  } catch {
-    throw new Error('This scan is an old image scan; marks can be placed only on PDF scans.');
-  }
-  let strokes: VectorStroke[] = [];
-  if (row.annotation_ciphertext_b64 && row.annotation_iv_b64) {
-    const layer = await openJson<VectorStroke[]>(k.key, base64ToUint8Array(row.annotation_ciphertext_b64), base64ToUint8Array(row.annotation_iv_b64), BYTES_AAD.annotation(row.id), k.fallbackKeys);
-    strokes = Array.isArray(layer) ? layer : [];
-  }
-  return { pages, strokes, iv: row.annotation_iv_b64 ?? null };
-}
-
-/** The newest pinned print layout of the submission's version with score boxes, or null. */
-async function pinnedLayout(ctx: StudentContext, exam: ExamRecord, sub: SubmissionRecord): Promise<OmrTemplatePayload | null> {
-  const [rows, k] = await Promise.all([ctx.api.get<PinRow[]>(`/exams/${idPart(exam.id)}/omr-template-pins`), ctx.keys.get()]);
-  const label = pageCodeLabel(findVersion(exam, sub.versionId));
-  for (const row of rows) {
-    try {
-      const payload = await openJson<OmrTemplatePayload>(k.key, base64ToUint8Array(row.payload_ciphertext_b64), base64ToUint8Array(row.payload_iv_b64), BYTES_AAD.omrPin(exam.id, row.layout_hash), k.fallbackKeys); // NOSONAR: a handful of small pins
-      const usable = (payload.version ?? 1) >= 2 && payload.positions && payload.pages.some((p) => (p.scoreBoxes?.length ?? 0) > 0);
-      if (usable && (payload.versionLabel ?? null) === label) return payload;
-    } catch {
-      // A pin that does not open is skipped, never read as another layout.
-    }
-  }
-  return null;
-}
-
-async function loadTarget(ctx: StudentContext, examId: string, subId: string) {
-  const [{ exam, exercises }, submissions] = await Promise.all([loadExam(ctx, examId), loadSubmissions(ctx, examId)]);
-  const sub = submissions.find((s) => s.id === subId);
-  if (!sub) throw new Error(`No submission ${subId} in this exam.`);
-  return { exam, sub, own: exercisesOfRecord(exam, exercises, sub) };
-}
 
 /** The score row the exercise's marks add up to: stamps give the points like the teacher's; without stamps the row keeps its points. */
 export function rowFromMarks(ex: ExerciseRecord, layer: readonly VectorStroke[], existing: ExerciseScoreRecord | undefined, submissionId: string, meta: { note: string; sure: boolean }): ExerciseScoreRecord {
@@ -118,19 +69,6 @@ function checkTarget(own: ExerciseRecord[], rows: ExerciseScoreRecord[], exercis
   return ex;
 }
 
-/** Seals and writes the layer by compare-and-set; false when it changed since it was read (412). */
-async function writeLayer(ctx: StudentContext, examId: string, subId: string, strokes: VectorStroke[], ifIv: string | null): Promise<boolean> {
-  const k = await ctx.keys.get();
-  const sealed = await sealBytes(k.key, new TextEncoder().encode(JSON.stringify(strokes)), BYTES_AAD.annotation(subId));
-  try {
-    await ctx.api.put(`${submissionPath(examId, subId)}/annotations`, { annotation_ciphertext_b64: uint8ArrayToBase64(sealed.ct), annotation_iv_b64: uint8ArrayToBase64(sealed.iv), if_annotation_iv_b64: ifIv });
-    return true;
-  } catch (err: unknown) {
-    if (err instanceof ApiError && err.status === 412) return false;
-    throw err;
-  }
-}
-
 export function registerAnnotationTools(ctx: StudentContext): void {
   if (!ctx.requested.has('annotations:write')) return;
   ctx.server.registerTool(
@@ -156,10 +94,27 @@ export function registerAnnotationTools(ctx: StudentContext): void {
   );
 
   ctx.server.registerTool(
+    'annotations_get',
+    {
+      title: 'Read the marks on a scan',
+      description: `Every mark stored on one submission's scan, optionally of one exercise: tool, page, position as page fractions (x/y of a stamp or text, points of pen and line), text and size of text marks, exercise and part, who placed it (teacher or ai) and whether it is confirmed. Use it to check your own marks after annotations_set. ${LOCAL_ONLY}`,
+      inputSchema: { exam_id: z.string(), submission_id: z.string(), exercise_id: z.string().optional() },
+      ...READ_TOOL,
+    },
+    (args) =>
+      answer(ctx, 'annotations_get', async () => {
+        requireStudentScope(ctx, 'scans:read');
+        const scan = await readScan(ctx, args.exam_id, args.submission_id);
+        const strokes = args.exercise_id ? scan.strokes.filter((st) => st.exerciseId === args.exercise_id) : scan.strokes;
+        return { pages: scan.pages.length, marks: strokesToMarks(strokes, scan.pages) };
+      }),
+  );
+
+  ctx.server.registerTool(
     'annotations_set',
     {
       title: 'Mark one exercise on a scan',
-      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. pen draws a freehand path through its points, line a straight line between two points. The stamps add up to an unconfirmed point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would; without stamps its points stay as they are (scores_suggest sets them). marks: [] removes your marks. Free-text exercises only, never MC questions. Read scan_get and scan_layout first. ${LOCAL_ONLY}`,
+      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes one line (1 to ${TEXT_MARK_MAX} characters, e.g. the correct value next to a wrong answer) starting at x on baseline y; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps add up to an unconfirmed point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would; without stamps its points stay as they are (scores_suggest sets them). marks: [] removes your marks. Free-text exercises only, never MC questions. Read scan_get and scan_layout first. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),

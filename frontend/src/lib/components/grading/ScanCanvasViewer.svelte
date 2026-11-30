@@ -26,6 +26,7 @@
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { ownTouches } from "./palmGuard";
   import CanvasNotice from "./CanvasNotice.svelte";
+  import TextMarkInput from "./TextMarkInput.svelte";
   import { AnnotationUndo } from "./annotationUndo";
   import { translate } from "#lib/i18n";
 
@@ -137,7 +138,9 @@
     checkpoint: (before) => undoer.checkpoint(before),
     onScratchOut: (removed, scribble) => undoer.scratchedOut(removed, scribble),
     askTarget: (page, point) => focus.askTarget(page, point),
+    askText: (at) => textInput?.ask(at) ?? Promise.resolve(null),
   });
+  let textInput: ReturnType<typeof TextMarkInput> | undefined = $state();
   // A reset in Settings (also from another tab) lets fingers draw again.
   onDestroy(penSeenStore.subscribe((seen) => input.setPenSeen(seen)));
   onDestroy(capabilitiesStore.subscribe((caps) => input.setScratchOut(caps?.gradingScratchOut !== false)));
@@ -228,7 +231,7 @@
     if (annBytes) {
       persistStrokes(JSON.parse(new TextDecoder().decode(annBytes)));
       redrawAllOverlays();
-      if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser")) {
+      if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser" && s.tool !== "text")) {
         recalcScores();
       }
     } else {
@@ -542,6 +545,7 @@
   style="padding-{side}: {VIEWPORT_PADDING + inset}px"
 >
   <CanvasNotice bind:this={notice} />
+  <TextMarkInput bind:this={textInput} />
   <!-- No `max-w-full` here: it silently clamped every zoom above 100% instead of letting the viewport scroll, so zooming in did nothing. -->
   <!-- touch-none and select-none on the whole stack: fingers pan and pinch through our handlers (also between pages), and a long press never selects or opens a menu that cancels the pen. Safari ignores both for the Apple Pencil, so `ownTouches` cancels the touch events too (issue #321). -->
   <div
