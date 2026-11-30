@@ -1,8 +1,7 @@
 /** Resource-file tools (`exercises:read`, `exercises:write`): the images and PDFs an exercise includes, moved between the library and local files under the working directory or the cache (`../files.ts`). Like the app's editor, a file change edits the exercise's current version in place. */
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { localFile } from '../files';
+import { readLocalFile, writeLocalFile } from '../files';
 import { answer, has, idPart, type ToolContext } from './common';
 
 const TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.pdf': 'application/pdf' };
@@ -24,12 +23,9 @@ export function registerResourceTools(ctx: ToolContext): void {
       { title: 'Download an exercise file', description: `Saves one of an exercise's files to a local ${EXTS.join('/')} path under the working directory.`, inputSchema: { exercise_id: z.string(), filename: z.string(), path: z.string() } },
       (args) =>
         answer(ctx, 'exercise_resource_download', async () => {
-          const target = localFile(config, args.path, EXTS, 'path');
           const id = await resourceId(ctx, args.exercise_id, args.filename);
           const { bytes } = await api.bytes(`/exercises/${idPart(args.exercise_id)}/resources/${idPart(id)}`);
-          await fs.mkdir(path.dirname(target), { recursive: true });
-          await fs.writeFile(target, bytes);
-          return { path: target, bytes: bytes.length };
+          return { path: await writeLocalFile(config, args.path, EXTS, 'path', bytes), bytes: bytes.length };
         }),
     );
   }
@@ -43,9 +39,7 @@ export function registerResourceTools(ctx: ToolContext): void {
     },
     (args) =>
       answer(ctx, 'exercise_resource_add', async () => {
-        const source = localFile(config, args.file_path, EXTS, 'file_path');
-        if ((await fs.stat(source)).size > MAX_BYTES) throw new Error('The file is larger than 5 MB.');
-        const content = await fs.readFile(source);
+        const { path: source, content } = await readLocalFile(config, args.file_path, EXTS, 'file_path', MAX_BYTES);
         const filename = args.filename ?? path.basename(source);
         const row = await api.post<{ filename: string; byte_size: number }>(`/exercises/${idPart(args.exercise_id)}/resources`, {
           filename,
@@ -57,7 +51,7 @@ export function registerResourceTools(ctx: ToolContext): void {
   );
   server.registerTool(
     'exercise_resource_rename',
-    { title: 'Rename an exercise file', description: 'Renames a file of an exercise. Update the \\includegraphics names in its LaTeX too (exercise_update).', inputSchema: { exercise_id: z.string(), filename: z.string(), new_filename: z.string() } },
+    { title: 'Rename an exercise file', description: String.raw`Renames a file of an exercise. Update the \includegraphics names in its LaTeX too (exercise_update).`, inputSchema: { exercise_id: z.string(), filename: z.string(), new_filename: z.string() } },
     (args) =>
       answer(ctx, 'exercise_resource_rename', async () => {
         const id = await resourceId(ctx, args.exercise_id, args.filename);

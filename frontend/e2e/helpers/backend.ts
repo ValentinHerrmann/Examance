@@ -44,4 +44,6 @@ async function answer(route: Route, api: FakeApi): Promise<void> {
 /** Serve `api` for every API request of the browser context. */
 export async function installFakeBackend(context: BrowserContext, api: FakeApi): Promise<void> {
   await context.route(isApiPath, (route) => answer(route, api));
+  // `vite dev` serves no built connector (issue #361); Settings only checks that the download exists.
+  await context.route('**/agent/examance-mcp.mjs', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '// test connector\n' }));
 }

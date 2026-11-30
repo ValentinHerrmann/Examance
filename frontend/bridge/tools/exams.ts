@@ -84,6 +84,11 @@ type ItemIn = z.infer<typeof itemSchema>;
 /** An item of the list being edited: a new one from the agent, or an MC block the version already has. */
 type Item = ItemIn | { keep: McGroup };
 
+function exerciseIdsOf(item: Item): string[] {
+  if ('exercise_id' in item) return [item.exercise_id];
+  return 'keep' in item ? item.keep.memberIds : item.mc_group.exercise_ids;
+}
+
 async function fetchExam(ctx: ToolContext, examId: string): Promise<Loaded> {
   return load(await ctx.api.get<any>(`/exams/${idPart(examId)}`));
 }
@@ -101,7 +106,7 @@ async function editItems(ctx: ToolContext, examId: string, version: string | und
   const current: Item[] = (contents.get(target)?.items ?? []).map((ref) => (ref.type === 'exercise' ? { exercise_id: ref.id } : { keep: groups.find((g) => g.id === ref.id)! })).filter((i) => !('keep' in i) || i.keep);
   const items = edit(current);
   const byId = new Map(all.map((e) => [e.id, e]));
-  const wanted = items.flatMap((i) => ('exercise_id' in i ? [i.exercise_id] : 'keep' in i ? i.keep.memberIds : i.mc_group.exercise_ids));
+  const wanted = items.flatMap(exerciseIdsOf);
   const missing = [...new Set(wanted)].filter((id) => !byId.has(id));
   for (const raw of await Promise.all(missing.map((id) => ctx.api.get<any>(`/exercises/${idPart(id)}`)))) byId.set(raw.id, mapApiToExerciseRecord(raw));
   const mcGroups: McGroup[] = [];

@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends { id: string; features: AccountFeatures }">
-  // Admin list with one set of feature switches per row (issue #53): cards below `md`, a table from `md`. Callers fill the name, extra columns and actions; the switch columns, headers and row-busy rule live here.
+  // Admin list with one set of feature switches per row (issue #53): cards below `xl`, a table from `xl` (six switch columns do not fit a 1024 px iPad). Callers fill the name, extra columns and actions; the switch columns, headers and row-busy rule live here.
   import type { Snippet } from "svelte";
   import { ACCOUNT_FEATURES, FEATURE_COLUMNS, type AccountFeature, type AccountFeatures } from "#lib/api/admin";
   import { t } from "#lib/i18n";
@@ -31,8 +31,8 @@
   }: Props = $props();
 </script>
 
-<!-- Phones and small tablets: one row per entry. -->
-<ul class="m-0 flex list-none flex-col gap-3 p-0 md:hidden">
+<!-- Phones and tablets: one row per entry. -->
+<ul class="m-0 flex list-none flex-col gap-3 p-0 xl:hidden">
   {#each rows as row (row.id)}
     <li class="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface-base p-4">
       <div class={actionsBesideName ? "flex min-w-0 items-center justify-between gap-2" : "flex min-w-0 flex-col gap-1.5"}>
@@ -51,8 +51,8 @@
   {/each}
 </ul>
 
-<!-- From md: the table. -->
-<div class="hidden min-w-0 md:block">
+<!-- From xl: the table. -->
+<div class="hidden min-w-0 xl:block">
   <TableScroller label={tableLabel}>
     <table class="data-table data-table-compact w-full {hover ? 'data-table-hover' : ''}">
       <thead>

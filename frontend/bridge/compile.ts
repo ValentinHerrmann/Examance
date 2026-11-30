@@ -1,5 +1,4 @@
 /** Compiling for the agent: the app's own document builders, then the local WASM engine, the server only when the engine itself fails and the token may (`compile:server`). Answers errors and a log excerpt; the PDF only as a file when asked. */
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exerciseSources } from '#lib/latex/documentBuilder';
 import { examHasWithheldCode, examLatexSources } from '#lib/exam/examDocument';
@@ -11,7 +10,7 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import type { Api } from './api';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
-import { localFile } from './files';
+import { writeLocalFile } from './files';
 
 const LOG_TAIL = 4000;
 const LOGO_NAMES: Record<string, string> = { 'image/png': 'examance-logo.png', 'image/jpeg': 'examance-logo.jpg' };
@@ -74,10 +73,8 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
 }
 
 async function savePdf(config: BridgeConfig, pdf: Uint8Array, name: string, target?: string): Promise<string> {
-  const file = target ? localFile(config, target, ['.pdf'], 'pdf_path') : path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, pdf);
-  return file;
+  const file = target ?? path.join(config.cacheDir, 'out', `${name.replaceAll(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`);
+  return writeLocalFile(config, file, ['.pdf'], 'pdf_path', pdf);
 }
 
 async function run(deps: CompileDeps, latex: string, resources: EngineFile[], opts: { session: string; name: string; examId: string | null; savePdf?: boolean; pdfPath?: string }): Promise<CompileOutcome> {
