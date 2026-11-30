@@ -79,7 +79,7 @@ class PdfStrokeContext implements StrokeContext {
     }
   }
   fillText(text: string, x: number, y: number) {
-    const px = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 10);
+    const px = Number.parseFloat(this.font.split(' ').find((part) => part.endsWith('px')) ?? '10');
     const font = /\bserif/.test(this.font.replace('sans-serif', '')) ? this.fonts.serif : this.fonts.sans;
     // Standard fonts know WinAnsi only; anything else shows as "?" here (the app itself draws every character).
     const known = new Set(font.getCharacterSet());

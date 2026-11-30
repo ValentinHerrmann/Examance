@@ -7,7 +7,7 @@ import { pruneOtherVersions } from './cache';
 import { ConfigError, readConfig } from './config';
 import { LocalEngine } from './engine';
 import { log } from './log';
-import { exerciseGuide } from './guide';
+import { exerciseGuide, gradingGuide } from './guide';
 import { registerCompileTools } from './tools/compile';
 import { registerExamTools } from './tools/exams';
 import { registerExerciseTools } from './tools/exercises';
@@ -54,7 +54,8 @@ function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): st
   if (!wanted) return '';
   if (!allowed) return 'Student data tools are off because the connector was started without --allow-student-data. Fix: add --allow-student-data after the path of examance-mcp.mjs in the MCP configuration (Settings → AI agents (MCP) → "With student data" shows the command), then restart the AI client. Only with a local or self-hosted model.';
   if (!hasKey) return 'Student data tools are off because the token has only two parts (exa_….…). Fix: put in the whole token with all three parts (exa_….….…) exactly as the dialog showed it when it was created; if it is lost, create a new token in Settings → AI agents (MCP). Then restart the AI client.';
-  return 'Student data tools are on. Use them only with a local or self-hosted model. Point suggestions and marks are never final: the teacher confirms each exercise in the app.';
+  const grading = requested.includes('scores:write') || requested.includes('annotations:write') ? ' Read the resource examance://guide/grading before grading or marking scans.' : '';
+  return `Student data tools are on. Use them only with a local or self-hosted model. Point suggestions and marks are never final: the teacher confirms each exercise in the app.${grading}`;
 }
 
 async function main(): Promise<void> {
@@ -98,6 +99,14 @@ async function main(): Promise<void> {
     registerScanTools(student);
     registerScoreTools(student);
     registerAnnotationTools(student);
+    if (student.requested.has('scores:write') || student.requested.has('annotations:write')) {
+      server.registerResource(
+        'grading-guide',
+        'examance://guide/grading',
+        { title: 'How to grade and mark scans in Examance', description: 'Where marks may go, how stamps give points, corrections and the check with scan_preview.', mimeType: 'text/markdown' },
+        (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: gradingGuide() }] }),
+      );
+    }
   }
   registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
   server.registerResource(

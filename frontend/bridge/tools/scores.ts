@@ -4,12 +4,15 @@ import { z } from 'zod';
 import { exercisesOfRecord } from '#lib/analytics/examResults';
 import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { isMcQuestion } from '#lib/grading/mcScore';
+import { recalculateAutoScores } from '#lib/grading/autoScore';
+import type { VectorStroke } from '#lib/grading/gradingStore';
 import { exerciseParts, partTotal, REST_KEY, restMax, type PartInfo } from '#lib/grading/partScores';
 import { sealRecord, SCORE_CODEC } from '#lib/crypto/recordCodec';
 import { scoreToApi } from '#lib/repositories/resultMapping';
 import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import { loadExam, loadScores, loadSubmissions } from '../results';
-import { answer, idPart } from './common';
+import { openScan } from '../scanAccess';
+import { answer, idPart, studentScopeBlocked } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 const suggestion = z.object({
@@ -98,13 +101,31 @@ export async function writeAgentRows(ctx: StudentContext, examId: string, submis
   await ctx.api.put(`/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores`, { scores: sealed.map(scoreToApi) });
 }
 
+/** Exercises whose stamps on the scan add up to other points than the suggestion; empty without the scans:read permission or a scan. */
+async function stampDisagreements(ctx: StudentContext, examId: string, subId: string, own: ExerciseRecord[], records: ExerciseScoreRecord[]) {
+  if (!ctx.requested.has('scans:read') || studentScopeBlocked(ctx, 'scans:read')) return [];
+  let strokes: VectorStroke[];
+  try {
+    strokes = (await openScan(ctx, examId, subId)).strokes;
+  } catch {
+    return [];
+  }
+  const out: { exercise_id: string; suggested: number; stamps: number }[] = [];
+  for (const r of records) {
+    const ex = own.find((e) => e.id === r.exerciseId);
+    const stamps = ex ? recalculateAutoScores([ex], strokes.filter((s) => s.exerciseId === ex.id), {}, {}, {}).scoreInputs[ex.id] : null;
+    if (stamps != null && r.score != null && stamps !== r.score) out.push({ exercise_id: r.exerciseId, suggested: r.score, stamps });
+  }
+  return out;
+}
+
 export function registerScoreTools(ctx: StudentContext): void {
   if (!ctx.requested.has('scores:write')) return;
   ctx.server.registerTool(
     'scores_suggest',
     {
       title: 'Suggest points for a submission',
-      description: `Stores point SUGGESTIONS for free-text exercises of one submission. The teacher must confirm each one in the app before results can be shared or exported (EU AI Act high-risk use, GDPR Art. 22). Never for MC questions; never over points the teacher or the scan reader set or a confirmed suggestion; an unconfirmed suggestion may be replaced. Read results_get and the scan first. ${LOCAL_ONLY}`,
+      description: `Stores point SUGGESTIONS for free-text exercises of one submission. The teacher must confirm each one in the app before results can be shared or exported (EU AI Act high-risk use, GDPR Art. 22). Never for MC questions; never over points the teacher or the scan reader set or a confirmed suggestion; an unconfirmed suggestion may be replaced. Read results_get and the scan first. For exercises you mark on the scan with stamps (annotations_set), the stamps already give the points: do not suggest points for them here. ${LOCAL_ONLY}`,
       inputSchema: { exam_id: z.string(), submission_id: z.string(), suggestions: z.array(suggestion).min(1).max(50) },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
@@ -117,9 +138,11 @@ export function registerScoreTools(ctx: StudentContext): void {
         if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
         const { records, skipped } = planSuggestions(sub.id, new Map(exercisesOfRecord(exam, exercises, sub).map((ex) => [ex.id, ex])), rows, args.suggestions);
         await writeAgentRows(ctx, exam.id, sub.id, records);
+        const differ = await stampDisagreements(ctx, exam.id, sub.id, exercisesOfRecord(exam, exercises, sub), records);
         return {
           suggested: records.map((r) => ({ exercise_id: r.exerciseId, points: r.score })),
           skipped: skipped.length ? skipped : undefined,
+          warnings: differ.length ? differ.map((d) => ({ ...d, message: 'the stamps on the scan give other points; the grade page counts the stamps, so mark with stamps only, or remove them with annotations_set marks: []' })) : undefined,
           next: records.length ? 'The teacher confirms each suggestion in Examance (step "Check MC", AI point suggestions).' : undefined,
         };
       }),
