@@ -38,7 +38,7 @@ Security, privacy and authentication come first. Every feature is off until it i
 | Topic | Decision |
 |---|---|
 | Where MCP runs | **Local bridge only**: a stdio MCP server on the teacher's machine. It calls the existing REST API with an agent token and decrypts locally. There is no MCP endpoint on the server. A remote endpoint plus OAuth 2.1 is a follow-up issue. |
-| Distribution | The instance serves a single bundled `examance-mcp.mjs` for download (`node examance-mcp.mjs`). Outdated bridges are reported in Settings and by the bridge itself. |
+| Distribution | The instance serves a small **launcher** `examance-mcp.mjs` for download (`node examance-mcp.mjs`); on every start it fetches the instance's current connector, checked against an Ed25519-signed manifest (owner, 2026-11-30; see [Distribution and updates](#distribution-and-updates)). Teachers download once. |
 | Auth | Personal agent tokens now; OAuth later (follow-up issue). |
 | Admin switches | `allow_agent_access` and `allow_agent_student_data`, both **default off**, on `teachers` and `allowed_email_domains`. |
 | Scopes | Fine-grained per token, all off by default (table below). |
@@ -150,7 +150,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 
 ### Bridge (`frontend/bridge/`; content and compile done in round 3, student tools in round 5)
 **As built (round 3).** Owner decisions: official `@modelcontextprotocol/sdk` + `zod` (devDependencies, pinned); built, not committed; WASM engine first, then the server; PDFs only as files (`save_pdf`/`pdf_path`; a `pdf_path` must be a `.pdf` under the working directory or the cache, so a misled agent cannot overwrite other files); edits through `new-version`; a user cache dir.
-- `scripts/build-bridge.mjs` (`npm run bridge:build`, run by `npm run build`) bundles `bridge/index.ts` with the Rolldown that ships with Vite into the gitignored `static/agent/examance-mcp.mjs` + `SHA256SUMS` (~1.9 MB, mostly the i18n catalogs and the SDK). `__BRIDGE_VERSION__` comes from root `/VERSION`, `__ENGINE_SUMS__` embeds `static/core/latex-engine/SHA256SUMS`. `argon2-browser` is external (never reached). `_headers` serves `/agent/*` as an attachment. `bridge/` is in `tsconfig.json`, so svelte-check covers it.
+- `scripts/build-bridge.mjs` (`npm run bridge:build`, run by `npm run build`) bundles `bridge/index.ts` with the Rolldown that ships with Vite into the gitignored `static/agent/connector.mjs` (~3 MB, mostly the i18n catalogs and the SDK), plus the launcher `examance-mcp.mjs`, `manifest.json` and `SHA256SUMS` ([Distribution and updates](#distribution-and-updates)). `__BRIDGE_VERSION__` comes from root `/VERSION`, `__ENGINE_SUMS__` embeds `static/core/latex-engine/SHA256SUMS`. `argon2-browser` is external (never reached). `_headers` serves `/agent/*` as an attachment. `bridge/` is in `tsconfig.json`, so svelte-check covers it.
 - Files: `config.ts` (env, token split, cache dir), `api.ts` (bearer + `X-Examance-Bridge`, `ApiError` with advice), `cache.ts` (atomic writes, path containment, version pruning), `engine.ts` (`createEngineHost` with disk caches for engine files, TeX Live and formats), `compile.ts` (sources from `exerciseSources` / `examContextFromApi` + `examLatexSources`, resources and logo from the API, server fallback only when the engine throws), `guide.ts` (`buildExercisePrompt` plus tool rules), `tools/*.ts`.
 - Tools (round 4a added variants, groups, versions, item edits, exam copy and resource files):
   - Exercises: `exercises_list`, `exercise_get`, `exercises_get` (up to 20), `exercise_group_get` (variants, optional history), `exercise_usage`, `exercise_create`, `exercise_create_variant` (`new-variant`, then a PATCH of the answer key when the new LaTeX's key differs from the base variant's), `exercise_update` (new version), `exercise_group_update` (`PATCH /exercises/groups/{id}`), `exercise_duplicate`, `exercise_delete` (trash).
@@ -212,6 +212,37 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
   - **(b) Local `xelatex`:** a temp dir holding the document and assets, with `TEXINPUTS` set. The result is flagged "may differ from the server".
   - **(c) Server:** `POST /compile/latex/jobs`, then poll GET. The request is a `LaTeXRequest` (`backend/app/schemas/latex.py:60`) with the full `.tex` string, inline `resources` or `resource_exercise_ids`, and `logo_exam_id`/`account_logo`.
 
+## Distribution and updates
+Owner decisions (2026-11-30): a stable launcher instead of re-downloads, Ed25519-signed bundles, a key always required, a restart notice mid-session.
+
+- **Files** (`static/agent/`, from `bridge:build`):
+  - `examance-mcp.mjs`: the launcher (`bridge/launcher.ts`, ~10 KB, `node:` built-ins only). This is the file teachers download and configure.
+  - `connector.mjs`: the connector (`bridge/index.ts`), still runnable on its own for development.
+  - `manifest.json`: `{ version, file, sha256, min_launcher, key, signature }`. The signature is Ed25519 over `examance-connector\n<version>\n<file>\n<sha256>\n<min_launcher>` (`signedBytes` in `bridge/launcherCore.ts`; the build script repeats the string, so keep the two in step).
+- **Launcher, on every start:**
+  1. Fetch `/agent/manifest.json` from `EXAMANCE_URL`.
+  2. Verify the signature against `__BRIDGE_PUBLIC_KEYS__`, which are baked in at build. Stop if `min_launcher` is above `LAUNCHER_PROTOCOL`.
+  3. Run `<cache root>/connector/<version>/connector.mjs` if its SHA-256 matches. Otherwise download it, check the hash, write it atomically next to its manifest, and keep the two newest versions.
+  4. `import()` the file, after setting `globalThis.__EXAMANCE_LAUNCHER__`.
+- **Fallback:** when the instance cannot be reached, answers no JSON, or delivers a file with a wrong hash, the launcher runs the newest cached copy whose stored manifest still verifies. A bad signature or a launcher that is too old is a hard stop, never a fallback.
+- **No anti-rollback:** a server rollback must keep working. The connector's major-version check against `whoami` still stops a mismatched pair.
+- **Signing key:**
+  - Read from `BRIDGE_SIGNING_KEY` (PEM or base64 PKCS#8 DER), else from the gitignored `frontend/.bridge-signing-key` (`BRIDGE_SIGNING_KEY_FILE`). A build without one fails; there is no unsigned mode.
+  - `npm run bridge:keygen` writes a new key and never overwrites one.
+  - Production and preview use different keys.
+  - Rotation: build with the new key and put the old public key into `BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS`, so launchers downloaded later trust both. Launchers downloaded earlier only know the old key, so teachers must download again: a rotation is a planned re-download, announced in the release notes.
+- **Launcher protocol:** raise `LAUNCHER_PROTOCOL` (launcher) and `MIN_LAUNCHER` (build script) only when the launcher↔manifest contract changes. Old launchers then ask for a re-download.
+- **Mid-session:** `bridge/updates.ts` `UpdateWatch` fetches the manifest at most every 10 minutes, started by a tool call and never awaited. Once the version differs, every answer starts with a restart note (Claude Code: `/mcp` → reconnect). The old startup "outdated" notice now fires only for a stand-alone connector. `X-Examance-Bridge`, the backend and the Settings "outdated" badge are unchanged.
+- **Build id:** the first 12 hex characters of the connector's signed SHA-256 (`buildId`). On preview, root `VERSION` stays the same across PR pushes (the bridge reads `VERSION`, not `PREVIEW_VERSION`), so the launcher's cache, the update notice and both checks below compare builds, not only versions.
+- **Checking an update:** the `connector_status` tool (`tools/status.ts`, always registered, read tool) reports the running build (the hash of the running file itself), how the launcher got it (`__EXAMANCE_LAUNCHER__.source`), the file it runs, the build the instance offers now, `up_to_date` and what to do. A launcher `--check` flag existed briefly and was dropped (owner: not worth it).
+- **Launcher handoff:** launchers are downloaded once and never updated, so the connector must work with every older one. `__EXAMANCE_LAUNCHER__` fields after `protocol` and `version` are optional; never derive anything essential from them. An early launcher passed no build and the connector then reported "update available" forever; the build now always comes from the running file.
+- **Preview test recipe:**
+  1. Ask `connector_status` and note the build.
+  2. Push any commit to a PR and wait for the Pages deploy.
+  3. A running agent's answers start with the restart note within 10 minutes, or `connector_status` shows `up_to_date: false` at once.
+  4. Reconnect (`/mcp`): `connector_status` shows the new build, `launcher (downloaded now)` and `up_to_date: true`.
+- **Trust:** the launcher trusts only the key from the time of download, so a compromised frontend host cannot inject a connector, which matters because the connector holds the token and the student key secret. The private key never enters the repository.
+
 ## Handoff
 State at the sixth hand-off (2026-11-30).
 
@@ -225,12 +256,14 @@ State at the sixth hand-off (2026-11-30).
 | Bridge, content and compile | done; a real compile is still untried |
 | Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
 | AI marks on scans (round 6) | done; geometry, merge and snippets checked in Node, never run against a real account or in a browser |
-| User guide (de+en) | done: `user/agents.md` (student permissions, setup commands, "student tools missing?", AI marks), `user/grading.md` (AI suggestions and marks), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
+| Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
+| User guide (de+en) | done: `user/agents.md` (student permissions, setup commands, "student tools missing?", AI marks, self-update and its check), `user/grading.md` (AI suggestions and marks), settings and admin pages, in-app help topic `agents`; breach checklist step 1c |
 
 ### Next steps, in order
-1. **Owner, on preview:** create a token with all five student scopes and paste the dialog's command (only the path replaced). Let the agent call `scan_layout` and `annotations_set` on a free-text exercise; check the marks are orange on the grade page, listed in Check MC, missing from the graded PDF and blocked from sharing; confirm and check they turn red and release works; grade the same student while the agent marks and check nothing is lost. Then, as before, with `--allow-student-data` call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
-2. **Known gap:** a grade page open on a student while `scores_suggest` (without marks) writes can still overwrite or delete that fresh suggestion on its next save, since score rows have no precondition; marks are protected by the layer's compare-and-set.
-3. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
-4. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
+1. **Owner, before merging round 7:** create production and preview signing keys (`npm run bridge:keygen` twice) and add them as the encrypted Cloudflare Pages variable `BRIDGE_SIGNING_KEY` per environment, or the frontend build fails. Then download the launcher once more on preview and follow the [update test](#distribution-and-updates).
+2. **Owner, on preview:** create a token with all five student scopes and paste the dialog's command (only the path replaced). Let the agent call `scan_layout` and `annotations_set` on a free-text exercise; check the marks are orange on the grade page, listed in Check MC, missing from the graded PDF and blocked from sharing; confirm and check they turn red and release works; grade the same student while the agent marks and check nothing is lost. Then, as before, with `--allow-student-data` call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
+3. **Known gap:** a grade page open on a student while `scores_suggest` (without marks) writes can still overwrite or delete that fresh suggestion on its next save, since score rows have no precondition; marks are protected by the layer's compare-and-set.
+4. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
+5. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
 
 The PR title (user-facing): "AI agents can now read results, names and scans, suggest points and mark scans with ticks, stamps and pen through the connector (local AI only); AI marks stay orange and every suggestion waits in Check MC for your confirmation; Settings shows ready-to-paste start commands (#361)".

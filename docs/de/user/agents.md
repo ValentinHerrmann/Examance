@@ -35,7 +35,13 @@ Sagt der Agent, er könne keine Schülerdaten lesen, prüfen Sie:
 
 Der Connector nennt dem Agenten selbst, welcher Punkt fehlt.
 
-Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell. Melden die Einstellungen den Connector als **veraltet**, laden Sie ihn neu herunter.
+Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell.
+
+Den Connector laden Sie **nur einmal** herunter: Bei jedem Start durch Ihren KI-Client holt er sich die aktuelle Version von Ihrem Examance und führt sie nur aus, wenn sie die Signatur Ihrer Installation trägt. Wird Examance aktualisiert, während Ihr Agent arbeitet, bittet der Agent Sie, den Connector neu zu starten (in Claude Code: `/mcp`, dann „examance“ neu verbinden). Ohne Netzverbindung nutzt er die zuletzt geholte Version. Neu herunterladen müssen Sie ihn nur, wenn er Sie darum bittet.
+
+### Prüfen, ob der Connector aktuell ist {#check}
+
+- **Fragen Sie Ihren Agenten** „Welchen Examance-Connector verwendest du?“. Er nennt Version und **Build** (ein kurzer Code, der sich mit jeder Aktualisierung ändert), ob der Connector gerade heruntergeladen wurde oder aus dem Cache kam und ob Ihr Examance bereits einen neueren anbietet. Sagt er, dass ein Neustart nötig ist, starten Sie den Connector neu (in Claude Code: `/mcp`, dann „examance“ neu verbinden). Sagt er, dass er als **eigenständige Datei** läuft, verweist Ihr KI-Client auf eine alte Kopie, die sich nie aktualisiert: Laden Sie den Connector in den Einstellungen neu herunter und tragen Sie diese Datei in Ihrem KI-Client ein.
 
 ## Schnellere Antworten {#speed}
 
