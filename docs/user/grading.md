@@ -32,6 +32,7 @@ The toolbox never scrolls: when the screen is too short for every button, the st
 | Tool | Does |
 |---|---|
 | **Pen**, **Line**, **Eraser** | Freehand marks in red, straight lines, erase |
+| **Text** | Writes a short correction (up to 40 characters, e.g. the correct value) where you tap, in a handwriting font, so the sheet shows it was graded by hand; choose small, normal or large and press Enter. Counts no points |
 | **Focus** | Dims the scan outside the selected exercise, see [the right exercise for every mark](#exercise-check) |
 | **+1.0**, **+0.5**, **+0.25** | Correct, half or quarter correct: adds the points to the stamp target |
 | **−1.0**, **−0.5**, **−0.25** | Deductions |

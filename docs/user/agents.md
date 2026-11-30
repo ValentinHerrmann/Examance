@@ -91,7 +91,7 @@ With **Suggest points** an agent may propose scores; it never grades on its own.
 
 ## AI marks on the scan {#marks}
 
-With **Mark scans** the agent stamps, writes and draws on the scan, so you can check its suggestion on the sheet quickly. This is how AI marks look:
+With **Mark scans** the agent stamps, writes short corrections (for example the correct value next to an error) and draws on the scan, so you can check its suggestion on the sheet quickly. This is how AI marks look:
 
 - **Orange** (pen and line dashed) until you confirm the exercise. They show only while grading, never in a graded PDF, a result link or an export.
 - **Red** like your own once you accept the exercise's suggestion with **Confirm**: that confirms every AI mark of this exercise at once.
@@ -99,6 +99,10 @@ With **Mark scans** the agent stamps, writes and draws on the scan, so you can c
 The agent's stamps count points exactly like yours (tick +1, half +0.5, quarter +0.25, deductions likewise). Every marked exercise therefore carries an open point suggestion and appears under **Check MC → AI point suggestions**. You can change, erase or add to AI marks like your own. The agent never changes your marks or confirmed AI marks and never marks multiple-choice questions.
 
 If you grade the same submission while the agent marks it, Examance merges both: your marks stay, the agent's new ones are added.
+
+**Where the agent places marks.** Marks must never cover what a student wrote, and should not cover the exercise text either. The connector gives the agent the exam's print layout: the answer fields (gap lines, lined fields, squared or blank space), the printed exercise text and code, and the free space around them. The agent places its marks in the free space right beside the answer, gets a warning with a better spot when a mark covers printed text, and checks its marks on a preview of the page before marking the rest of the class. This detail is known for exams printed after this update; for older exams the agent only knows where each exercise starts and places marks from what it sees on the scan. Check the placement when you confirm.
+
+**Before it starts**, the agent sees which exercises you already graded or confirmed: it leaves them alone.
 
 ## Revoke a token {#revoke}
 

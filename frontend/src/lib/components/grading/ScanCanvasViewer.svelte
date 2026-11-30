@@ -27,6 +27,7 @@
   import { ownTouches } from "./palmGuard";
   import CanvasNotice from "./CanvasNotice.svelte";
   import TextMarkInput from "./TextMarkInput.svelte";
+  import { loadMarkFont } from "#lib/grading/markFont";
   import { AnnotationUndo } from "./annotationUndo";
   import { translate } from "#lib/i18n";
 
@@ -406,6 +407,8 @@
   export const resetZoom = fitToPage;
 
   onMount(() => {
+    // Text marks drawn before their handwriting font arrived are drawn again with it.
+    void loadMarkFont().then(() => redrawAllOverlays());
     const stopResize = zoom.observeResize();
     const onHidden = () => {
       if (document.visibilityState === "hidden") input.reset();

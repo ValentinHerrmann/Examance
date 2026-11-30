@@ -91,7 +91,7 @@ Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie se
 
 ## KI-Markierungen auf dem Scan {#marks}
 
-Mit **Scans markieren** setzt der Agent Stempel, schreibt und zeichnet auf den Scan, damit Sie seinen Vorschlag am Blatt schnell prüfen können. So sehen Sie KI-Markierungen:
+Mit **Scans markieren** setzt der Agent Stempel, schreibt kurze Korrekturen (zum Beispiel den richtigen Wert neben einen Fehler) und zeichnet auf den Scan, damit Sie seinen Vorschlag am Blatt schnell prüfen können. So sehen Sie KI-Markierungen:
 
 - **Orange** (Stift und Linie gestrichelt), solange Sie die Aufgabe nicht bestätigt haben. Sie erscheinen nur in der Korrektur, nie in einem korrigierten PDF, einem Ergebnislink oder einem Export.
 - **Rot** wie Ihre eigenen, sobald Sie den Vorschlag der Aufgabe mit **Bestätigen** übernehmen: Das bestätigt alle KI-Markierungen dieser Aufgabe auf einmal.
@@ -99,6 +99,10 @@ Mit **Scans markieren** setzt der Agent Stempel, schreibt und zeichnet auf den S
 Die Stempel des Agenten zählen Punkte genau wie Ihre (Haken +1, halber +0,5, viertel +0,25, Abzüge entsprechend). Jede markierte Aufgabe trägt deshalb einen offenen Punktvorschlag und erscheint unter **MC prüfen → KI-Punktvorschläge**. Sie können KI-Markierungen wie Ihre eigenen ändern, radieren oder ergänzen. Der Agent ändert nie Ihre Markierungen oder bestätigte KI-Markierungen und markiert keine Multiple-Choice-Fragen.
 
 Korrigieren Sie dieselbe Abgabe, während der Agent markiert, führt Examance beides zusammen: Ihre Markierungen bleiben, die neuen des Agenten kommen dazu.
+
+**Wohin der Agent markiert.** Markierungen dürfen nie verdecken, was eine Schülerin oder ein Schüler geschrieben hat, und möglichst auch nicht den Aufgabentext. Der Connector gibt dem Agenten das Drucklayout der Prüfung: die Antwortfelder (Lückenlinien, linierte Felder, Kästchen oder freier Platz), den gedruckten Aufgabentext und Code und den freien Platz dazwischen. Der Agent setzt seine Markierungen in den freien Platz direkt neben die Antwort, bekommt eine Warnung mit einer besseren Stelle, wenn eine Markierung gedruckten Text verdeckt, und prüft seine Markierungen an einer Vorschau der Seite, bevor er den Rest der Klasse markiert. Diese Details kennt Examance für Prüfungen, die nach diesem Update gedruckt wurden; bei älteren Prüfungen weiß der Agent nur, wo jede Aufgabe beginnt, und setzt Markierungen nach dem, was er auf dem Scan sieht. Prüfen Sie die Platzierung beim Bestätigen.
+
+**Bevor er beginnt**, sieht der Agent, welche Aufgaben Sie schon korrigiert oder bestätigt haben: Er lässt sie unverändert.
 
 ## Zugang widerrufen {#revoke}
 

@@ -1,12 +1,16 @@
-/** AI marks on scans (issue #361, round 6): orange until confirmed, merged after a 412, never over teacher marks, placed as page fractions in the viewer's pixels, and the connector's start commands. */
+/** AI marks on scans (issue #361, rounds 6 and 7): orange until confirmed, merged after a 412, never over teacher marks, placed as page fractions in the viewer's pixels, text marks, layout geometry, overlap warnings, locks, and the connector's start commands. */
 import { describe, expect, it } from 'vitest';
-import type { ExerciseRecord, OmrScoreMeta } from '../src/lib/db/schema';
+import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from '../src/lib/db/schema';
 import type { VectorStroke } from '../src/lib/grading/gradingStore';
 import { confirmAgentStrokes, isUnconfirmedAgentStroke, mergeAgentStrokes } from '../src/lib/grading/agentSuggestions';
 import { carriedMcState } from '../src/lib/grading/gradingSheet';
 import { connectorSnippets } from '../src/lib/agents/connectorSnippets';
-import { marksToStrokes, pagePixels, replaceAgentMarks } from '../bridge/marks';
-import { layoutAreas } from '../bridge/layout';
+import { marksToStrokes, pagePixels, replaceAgentMarks, strokesToMarks } from '../bridge/marks';
+import { freeZones, layoutAreas, overlapWarnings, pageAlignment, pageLayout } from '../bridge/layout';
+import { lockState } from '../bridge/tools/results';
+import { markBox } from '../src/lib/grading/strokeGeometry';
+import { parseOmrUri } from '../src/lib/grading/omrUri';
+import { printedLines } from '../src/lib/grading/printedText';
 import { rowFromMarks } from '../bridge/tools/annotations';
 
 const teacher: VectorStroke = { tool: 'check_full', points: [{ x: 10, y: 10 }], color: '#ef4444', exerciseId: 'e1', pageNumber: 1 };
@@ -101,5 +105,87 @@ describe('connector start commands', () => {
     expect(cli).toBe("claude mcp add examance -e EXAMANCE_URL=https://examance.de -e EXAMANCE_API_URL=https://examance.de -e EXAMANCE_TOKEN='exa_a.b.c' -- node /path/to/examance-mcp.mjs --allow-student-data");
     expect(JSON.parse(json).mcpServers.examance.args).toEqual(['/path/to/examance-mcp.mjs', '--allow-student-data']);
     expect(connectorSnippets({ frontendUrl: 'https://x', apiUrl: 'https://api.x', token: 'exa_…', studentData: false }).cli).not.toContain('--allow-student-data');
+  });
+});
+
+describe('round 7: text marks, layout and preview', () => {
+  const a4 = pagePixels(595.28, 841.89);
+
+  it('turns a text mark into a stroke and back, and counts no points', () => {
+    const [text] = marksToStrokes([{ tool: 'text', page: 1, x: 0.5, y: 0.5, text: '0.47', size: 0.02 }], [a4], { exerciseId: 'e1' }, nextId);
+    expect(text).toMatchObject({ tool: 'text', text: '0.47', source: 'agent' });
+    expect(text.fontPx).toBeCloseTo(0.02 * a4.height, 0);
+    expect(strokesToMarks([text], [a4])[0]).toMatchObject({ tool: 'text', x: 0.5, y: 0.5, text: '0.47', size: 0.02, by: 'ai', confirmed: false });
+    const ex = { id: 'e1', maxPoints: 4, latexContent: '' } as unknown as ExerciseRecord;
+    expect(rowFromMarks(ex, [text], { id: 'r', submissionId: 's', exerciseId: 'e1', score: 2 }, 's', { note: 'n', sure: true }).score).toBe(2);
+  });
+
+  it('removes its own text marks with marks: [] and keeps the teacher text', () => {
+    const own = ai('t', { tool: 'text', text: 'x' });
+    const teacherText = { ...teacher, tool: 'text' as const, text: 'y' };
+    expect(replaceAgentMarks([teacherText, own], { exerciseId: 'e1' }, [])).toEqual([teacherText]);
+  });
+
+  it('measures marks for the overlap check', () => {
+    const tick = markBox({ tool: 'check_full', points: [{ x: 100, y: 100 }] })!;
+    expect(tick.left).toBeLessThan(100 - 14);
+    const text = markBox({ tool: 'text', points: [{ x: 100, y: 100 }], text: 'abcd', fontPx: 30 })!;
+    expect(text.right - text.left).toBeGreaterThan(60);
+    expect(text.bottom).toBeGreaterThan(100);
+  });
+
+  it('reads answer field links and keeps older parsers blind to them', () => {
+    expect(parseOmrUri('omr://__field__/gap/e1')).toEqual({ kind: 'field', type: 'gap', exerciseId: 'e1' });
+    expect(parseOmrUri('omr://__field__/box/unassigned')).toEqual({ kind: 'field', type: 'box' });
+    expect(parseOmrUri('omr://__field__/0')).toBeNull();
+  });
+
+  it('joins printed text per line and tells code apart', () => {
+    const items = [
+      { str: 'Compute', transform: [11, 0, 0, 11, 70, 700], width: 40, height: 11, fontName: 'a' },
+      { str: 'the sum', transform: [11, 0, 0, 11, 115, 700], width: 40, height: 11, fontName: 'a' },
+      { str: 'x = 1', transform: [10, 0, 0, 10, 70, 600], width: 30, height: 10, fontName: 'm' },
+    ];
+    const lines = printedLines(items, { a: { fontFamily: 'sans-serif' }, m: { fontFamily: 'monospace' } });
+    expect(lines.map((l) => l.kind)).toEqual(['text', 'code']);
+    expect(lines[0].rect[2]).toBeCloseTo(155, 0);
+  });
+
+  it('finds free zones around obstacles and warns with a free spot', () => {
+    const tpl = {
+      pageIndex: 0,
+      pageWidthPt: 595.28,
+      pageHeightPt: 841.89,
+      fiducials: [],
+      bubbles: [],
+      answerFields: [],
+      printed: [{ kind: 'text' as const, rect: [70, 690, 300, 711] as [number, number, number, number] }],
+    };
+    const alignment = pageAlignment([tpl], [a4], []);
+    expect(alignment[0].aligned).toBe('unmeasured');
+    const layout = pageLayout({ pages: [tpl] }, [], alignment);
+    const zones = freeZones(layout.obstacles);
+    expect(zones.every((z) => !(z.left < layout.printed[0].right && layout.printed[0].left < z.right && z.top < layout.printed[0].bottom && layout.printed[0].top < z.bottom))).toBe(true);
+    const onText = marksToStrokes([{ tool: 'check_full', page: 1, x: 0.2, y: 0.17 }], [a4], { exerciseId: 'e1' }, nextId);
+    const [warning] = overlapWarnings(onText, [a4], layout, new Map([[1, zones]]));
+    expect(warning).toMatchObject({ mark_index: 0, overlaps: 'instruction' });
+    const moved = marksToStrokes([{ tool: 'check_full', page: 1, ...warning.suggestion! }], [a4], { exerciseId: 'e1' }, nextId);
+    expect(overlapWarnings(moved, [a4], layout, new Map([[1, zones]]))).toEqual([]);
+    const inZone = marksToStrokes([{ tool: 'check_full', page: 1, x: 0.5, y: 0.5 }], [a4], { exerciseId: 'e1' }, nextId);
+    expect(overlapWarnings(inZone, [a4], layout, new Map([[1, zones]]))).toEqual([]);
+  });
+
+  it('reports a page whose shape does not fit the layout', () => {
+    const tpl = { pageIndex: 0, pageWidthPt: 595.28, pageHeightPt: 841.89, fiducials: [], bubbles: [] };
+    expect(pageAlignment([tpl], [pagePixels(841.89, 595.28)], [])[0].aligned).toBe('mismatch');
+  });
+
+  it('marks locked and confirmed exercises for the agent', () => {
+    const ex = { id: 'e1', maxPoints: 2, latexContent: '' } as unknown as ExerciseRecord;
+    expect(lockState(ex, undefined)).toEqual({ confirmed: false, locked_for_ai: false });
+    expect(lockState(ex, { id: 'r', submissionId: 's', exerciseId: 'e1', score: 1 })).toEqual({ confirmed: true, locked_for_ai: true });
+    const open = { id: 'r', submissionId: 's', exerciseId: 'e1', score: 1, omrMeta: { source: 'agent', confidence: 'high' } } as ExerciseScoreRecord;
+    expect(lockState(ex, open)).toEqual({ confirmed: false, locked_for_ai: false });
+    expect(lockState(ex, { ...open, omrMeta: { ...open.omrMeta!, reviewedAt: 'now' } })).toEqual({ confirmed: true, locked_for_ai: true });
   });
 });

@@ -7,6 +7,7 @@ import { buildSubLabelMap } from '#lib/grading/mcGroupLabels';
 import { drawOmrOverlayForPage, type McOverlayState } from '#lib/grading/omrOverlay';
 import { drawStrokes } from '#lib/grading/strokeRenderer';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
+import { loadMarkFont } from '#lib/grading/markFont';
 import type { PartScores } from '#lib/grading/partScores';
 import {
   buildScoreBoxValues,
@@ -178,6 +179,8 @@ export async function renderGradedPdf(
     // Unconfirmed AI marks never leave the grade page (issue #361): every graded PDF, share and download comes through here.
     strokes = (JSON.parse(new TextDecoder().decode(annBytes)) as VectorStroke[]).filter((s) => !isUnconfirmedAgentStroke(s));
   }
+  // Text marks are burned in with their handwriting font, never a fallback.
+  if (strokes.some((s) => s.tool === 'text')) await loadMarkFont();
 
   const { mcState, scoreInputs, partInputs } = scoreInputsOf(scores);
   const own = options.exercises ? { exercises: options.exercises, versionId: undefined } : await versionExercises(submission, key);

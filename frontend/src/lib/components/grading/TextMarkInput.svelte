@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "#lib/i18n";
   import { Button, Popover, TextInput } from "#lib/components/ui";
-  import { TEXT_MARK_MAX, TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
+  import { TEXT_MARK_FONT, TEXT_MARK_MAX, TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
 
   /** The text tool's input at the click (issue #361): one line, three sizes; Enter places it, Escape or a click elsewhere drops it. */
   type Size = keyof typeof TEXT_MARK_SIZES;
@@ -52,7 +52,7 @@
       place();
     }}
   >
-    <TextInput bind:value={text} size="sm" maxlength={TEXT_MARK_MAX} placeholder={$t("grading.toolbar.textPlaceholder")} aria-label={$t("grading.toolbar.textTitle")} />
+    <TextInput bind:value={text} size="sm" maxlength={TEXT_MARK_MAX} placeholder={$t("grading.toolbar.textPlaceholder")} aria-label={$t("grading.toolbar.textTitle")} style="font-family: {TEXT_MARK_FONT.family}" />
     <div class="flex items-center gap-1" role="group" aria-label={$t("grading.toolbar.textSize")}>
       {#each SIZES as option (option)}
         <Button size="sm" variant="text" severity="secondary" pressed={size === option} onClick={() => (size = option)}>{$t(sizeKey[option])}</Button>

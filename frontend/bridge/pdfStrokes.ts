@@ -1,6 +1,7 @@
 /** The app's stroke renderer drawing into a PDF page (issue #361): a `StrokeContext` that turns canvas paths and text into pdf-lib vector drawing, so the connector's preview shows marks exactly as `drawStrokes` shapes them. */
 import { degrees, LineCapStyle, rgb, StandardFonts, type PDFDocument, type PDFFont, type PDFPage } from 'pdf-lib';
 import { drawStrokes, type StrokeContext } from '#lib/grading/strokeRenderer';
+import { TEXT_MARK_FONT } from '#lib/grading/strokeGeometry';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { enlargedPageFactor } from '#lib/scan/scanViewport';
 import type { FracRect } from './layout';
@@ -51,7 +52,7 @@ class PdfStrokeContext implements StrokeContext {
   constructor(
     private readonly page: PDFPage,
     private readonly map: ReturnType<typeof viewMapping>,
-    private readonly fonts: { sans: PDFFont; serif: PDFFont },
+    private readonly fonts: { sans: PDFFont; serif: PDFFont; hand: PDFFont },
   ) {}
 
   beginPath() {
@@ -80,7 +81,9 @@ class PdfStrokeContext implements StrokeContext {
   }
   fillText(text: string, x: number, y: number) {
     const px = Number.parseFloat(this.font.split(' ').find((part) => part.endsWith('px')) ?? '10');
-    const font = /\bserif/.test(this.font.replace('sans-serif', '')) ? this.fonts.serif : this.fonts.sans;
+    let font = this.fonts.sans;
+    if (this.font.includes(TEXT_MARK_FONT.face)) font = this.fonts.hand;
+    else if (/\bserif/.test(this.font.replace('sans-serif', ''))) font = this.fonts.serif;
     // Standard fonts know WinAnsi only; anything else shows as "?" here (the app itself draws every character).
     const known = new Set(font.getCharacterSet());
     const safe = [...text].map((c) => (known.has(c.codePointAt(0) ?? 0) ? c : '?')).join('');
@@ -90,7 +93,8 @@ class PdfStrokeContext implements StrokeContext {
 
 /** Draws the strokes of the scan's page `pageNumber` onto `page` (a copy of it) with the app's renderer. */
 export async function drawStrokesOnPdf(doc: PDFDocument, page: PDFPage, strokes: VectorStroke[], pageNumber: number): Promise<void> {
-  const fonts = { sans: await doc.embedFont(StandardFonts.HelveticaBold), serif: await doc.embedFont(StandardFonts.TimesRomanBoldItalic) };
+  // The handwriting of text marks stands in as Helvetica Oblique: the preview checks where marks sit, not their look.
+  const fonts = { sans: await doc.embedFont(StandardFonts.HelveticaBold), serif: await doc.embedFont(StandardFonts.TimesRomanBoldItalic), hand: await doc.embedFont(StandardFonts.HelveticaOblique) };
   drawStrokes(new PdfStrokeContext(page, viewMapping(page), fonts), strokes, pageNumber);
 }
 

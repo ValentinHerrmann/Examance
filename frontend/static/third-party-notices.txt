@@ -21,3 +21,11 @@ The visual design (colour tokens, component proportions, layout patterns)
 follows the Artemis design language and the TUM AET UI guidelines,
 https://github.com/ls1intum/Artemis (MIT License). The design was
 re-implemented for this app; no Artemis source code is included.
+
+
+Patrick Hand (font of written corrections on scans)
+---------------------------------------------------
+Patrick Hand by Patrick Wagesreiter, published through Google Fonts.
+Licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). The Latin subset is bundled unmodified, as
+distributed by Fontsource (@fontsource/patrick-hand 5.2.5).

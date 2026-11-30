@@ -32,6 +32,7 @@ Die Werkzeugleiste scrollt nie: Ist der Bildschirm für alle Schaltflächen zu n
 | Werkzeug | Funktion |
 |---|---|
 | **Stift**, **Linie**, **Radierer** | Freihandmarkierungen in Rot, gerade Linien, Radieren |
+| **Text** | Schreibt eine kurze Korrektur (bis 40 Zeichen, z. B. den richtigen Wert) dorthin, wo Sie tippen, in einer Handschrift, damit das Blatt zeigt, dass von Hand korrigiert wurde; klein, normal oder groß wählen und Enter drücken. Zählt keine Punkte |
 | **Fokus** | Dunkelt den Scan außerhalb der gewählten Aufgabe ab, siehe [die richtige Aufgabe für jede Markierung](#exercise-check) |
 | **+1.0**, **+0.5**, **+0.25** | Richtig, halb oder viertel richtig: addiert die Punkte zum Stempelziel |
 | **-1.0**, **-0.5**, **-0.25** | Abzüge |
