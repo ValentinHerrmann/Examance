@@ -6,7 +6,7 @@ import type { CompileResult } from '#lib/latex/compiler';
 import { formatExerciseLatex } from '#lib/latex/scoreParser';
 import { buildMcOptionsLatex } from '#lib/latex/mcOptions';
 import { effectiveLatexCompilation } from '#lib/stores/capabilities';
-import { buildExamLatex } from '#lib/exam/examPreview';
+import { buildExamLatex } from '#lib/exam/examDocument';
 import { examBaseMinutes, printedExtension, type TimeExtension } from '#lib/students/timeExtension';
 
 /** Link URIs only the sample sets: where the last page's writing space starts, where the MC question's text starts (its correction hint sits right above), and the room of the info text, which the preview fills with the exam's own. */

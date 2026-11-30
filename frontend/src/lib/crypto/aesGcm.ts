@@ -1,6 +1,3 @@
-import { get } from 'svelte/store';
-import { sessionStore } from '#lib/stores/session';
-
 /** AES-256-GCM helpers. SECURITY INVARIANTS: every encrypt() draws a fresh random 12-byte IV via crypto.getRandomValues; IVs are never reused or taken from external input; decrypt needs the IV stored with the ciphertext; a tampered ciphertext makes decrypt() throw (GCM auth failure). */
 
 export interface EncryptResult {
@@ -45,20 +42,16 @@ export async function encrypt(
   };
 }
 
-/** Decrypt AES-256-GCM. @throws DOMException if the GCM tag fails (tampered data or wrong key/IV). */
+/** Decrypt AES-256-GCM, then retry under each `fallbackKeys` entry (the session's PBKDF2 and legacy keys, injected by the caller; never used to encrypt). @throws DOMException if the GCM tag fails (tampered data or wrong key/IV). */
 export async function decrypt(
   key: CryptoKey | null | undefined,
   ciphertext: Uint8Array,
   iv: Uint8Array,
-  fallbackKey?: CryptoKey | null,
+  fallbackKeys: readonly (CryptoKey | null | undefined)[] = [],
   additionalData?: Uint8Array
 ): Promise<Uint8Array> {
   const params = gcmParams(toArrayBuffer(iv), additionalData);
   const ciphertextBuffer = toArrayBuffer(ciphertext);
-  const storedSession = typeof window !== 'undefined' ? get(sessionStore) : null;
-  const activeFallbackKey = fallbackKey ?? storedSession?.fallbackSessionKey ?? null;
-  // Records written before the PBKDF2 iteration increase are sealed under the old parameters. Decrypt-only: nothing is ever re-encrypted with this key.
-  const legacyKey = storedSession?.legacySessionKey ?? null;
 
   let primaryErr: any = null;
   if (key) {
@@ -74,7 +67,7 @@ export async function decrypt(
     }
   }
 
-  for (const candidate of [activeFallbackKey, legacyKey]) {
+  for (const candidate of fallbackKeys) {
     if (!candidate) continue;
     try {
       const plaintextBuffer = await crypto.subtle.decrypt(

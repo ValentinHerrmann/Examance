@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { parseExerciseScore, formatExerciseLatex, formatMcGroupLatex, MC_CORRECTION_HINT } from '../src/lib/latex/scoreParser';
-import { buildExerciseInputs } from '../src/lib/exam/examPreview';
+import { buildExerciseInputs } from '../src/lib/exam/examDocument';
 import type { ExerciseRecord } from '../src/lib/db/schema';
-import type { ExamItemRef } from '../src/lib/grading/omrTemplatePrep';
+import type { ExamItemRef } from '../src/lib/exam/examContext';
 
 describe('LaTeX Score Parser (parseExerciseScore)', () => {
   it('parses \\Lmulti tags as 1.0 point each', () => {

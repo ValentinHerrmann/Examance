@@ -12,7 +12,8 @@ from app.services.latex_packages import stored_entries
 router = APIRouter(tags=["latex-packages"], dependencies=[Depends(get_teaching_teacher)])
 
 
-def _account(teacher: Teacher) -> AccountLatexPackages:
+def account_latex_packages(teacher: Teacher) -> AccountLatexPackages:
+    """The packages the account adds to every document; also handed to the agent bridge by `/agent/whoami` (issue #361)."""
     return AccountLatexPackages(
         entries=[
             LatexPackageEntry(kind=e.kind, name=e.name, options=e.options)
@@ -27,7 +28,7 @@ async def get_account_latex_packages(
     teacher: CurrentTeacher,
 ) -> AccountLatexPackages:
     """The packages and libraries the account adds to every document."""
-    return _account(teacher)
+    return account_latex_packages(teacher)
 
 
 @router.put("/user/latex-packages")
@@ -43,7 +44,7 @@ async def set_account_latex_packages(
     if body.all_subject_packages is not None:
         teacher.latex_all_subject_packages = body.all_subject_packages
     await db.flush()
-    return _account(teacher)
+    return account_latex_packages(teacher)
 
 
 @router.get("/latex/template-packages")

@@ -1,11 +1,12 @@
 /** Creates an imported .bgproj archive's contents on the server by POSTing everything, never `examRepository.save()`: it PATCHes when a record has an id and the backend answers 401 (not 404) for another account's exam, so its create-fallback never fires. A taken archived id (409) is retried once under a fresh UUID kept in `idMap`; foreign exercises are copied (#65). */
 
 import { rememberServerVersion } from '#lib/services/pseudonymRekey';
+import { defaultRetentionUntil } from '#lib/exam/retention';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { sessionStore } from '#lib/stores/session';
-import { mapExamRecordToApi, versionsToApi } from '#lib/repositories/examRepository';
-import { mapExerciseRecordToApi } from '#lib/repositories/exerciseRepository';
+import { mapExamRecordToApi, versionsToApi } from '#lib/exam/examMapping';
+import { mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
 import { remapVersions } from '#lib/exam/versions';
@@ -33,9 +34,6 @@ export interface ServerImportOptions {
   /** Conflict decisions by payload id; a copy is counted as `copied`, not `created`. */
   decided?: Map<string, 'copied' | 'replaced'>;
 }
-
-/** Retention of an imported exam that carries none (ZIP import), like the new-exam page's default. */
-const DEFAULT_RETENTION_DAYS = 365;
 
 function describeError(err: any): string {
   const status = err?.status ? `HTTP ${err.status}` : 'error';
@@ -221,7 +219,7 @@ function examBody(
   const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
   // ZIP exports carry no retention date; a fresh exam gets a new exam's default.
   if (!body.retention_until) {
-    body.retention_until = new Date(Date.now() + DEFAULT_RETENTION_DAYS * 86_400_000).toISOString().slice(0, 10);
+    body.retention_until = defaultRetentionUntil();
     exam.retentionUntil = body.retention_until; // the local mirror (`applyArchive`) writes the same date
   }
   return body;

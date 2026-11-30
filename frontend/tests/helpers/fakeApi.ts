@@ -570,6 +570,9 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (method === 'POST' && action === 'me' && parts[2] === 'deletion-request') {
       return ok({ status: 'sent', expires_in_minutes: 60 });
     }
+    if (method === 'GET' && action === 'agent-tokens' && parts.length === 2) {
+      return ok({ tokens: [], server_version: '0.0.0', min_bridge_version: '0.0.0', scopes: [] });
+    }
     if (action === 'latex-packages') return latexPackagesRoute(method, body);
     if (action === 'layout-templates') return layoutTemplatesRoute(method, body);
     if (action === 'logo') return logoRoute(method, parts, body);

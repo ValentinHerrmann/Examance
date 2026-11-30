@@ -13,7 +13,7 @@
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
-  import { isMcReviewed, type McQueueCategory } from "#lib/grading/mcVerification";
+  import { isScoreReviewed, type McQueueCategory } from "#lib/grading/mcVerification";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
   import { safeLocalStorage } from "#lib/utils/storage";
@@ -137,13 +137,15 @@
   let keyScoreDiffers = $derived(keyScore !== null && Math.abs(keyScore - score) > 1e-9);
 
   // Redraws when bubble positions/states, submission or exercise change; the ids avoid template-key collisions across submissions.
-  let cropKey = $derived(
-    scanPdfBytes && omrMeta?.detections && submissionId && exercise?.id
-      ? `${submissionId}:${exercise.id}:${omrMeta.detections.pageIndex}:${neighbourRects.map((r) => r.join(",")).join(";")}:${omrMeta.detections.bubbles
-          .map((b) => `${b.optionIndex}:${b.state}:${b.rect.join(",")}`)
-          .join("|")}:${isMcReviewed(omrMeta) ? "r" : "u"}`
-      : ""
-  );
+  /** Changes whenever the crop must be redrawn: the boxes, their neighbours and the review state. */
+  function cropKeyOf(): string {
+    if (!scanPdfBytes || !omrMeta?.detections || !submissionId || !exercise?.id) return "";
+    const neighbours = neighbourRects.map((r) => r.join(",")).join(";");
+    const boxes = omrMeta.detections.bubbles.map((b) => [b.optionIndex, b.state, b.rect.join(",")].join(":")).join("|");
+    const reviewed = isScoreReviewed(omrMeta) ? "r" : "u";
+    return [submissionId, exercise.id, omrMeta.detections.pageIndex, neighbours, boxes, reviewed].join(":");
+  }
+  let cropKey = $derived(cropKeyOf());
 
   let lastLoadedCropKey = "";
 
@@ -289,7 +291,7 @@
   // Mirrors computeMcVerificationStats' own isReviewed/isCorrected semantics exactly, so this badge can never drift from the calibration stats.
   type ReviewStatus = "unreviewed" | "confirmedUnchanged" | "manuallyCorrected";
   let reviewStatus = $derived.by((): ReviewStatus => {
-    const reviewed = isMcReviewed(omrMeta);
+    const reviewed = isScoreReviewed(omrMeta);
     if (!reviewed) return "unreviewed";
     return hasOriginal && !isMatchesOriginal ? "manuallyCorrected" : "confirmedUnchanged";
   });

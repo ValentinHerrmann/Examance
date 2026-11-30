@@ -106,6 +106,10 @@ Never sent: names, pseudonyms, exam, submission or question identifiers, timesta
 
 The goal is a shared, better detector, so new installations get good detection from the start. Switching the option off stops everything immediately, including crops already prepared.
 
+## AI agents (MCP) {#agents}
+
+Connect an AI agent such as Claude Code to your account: download the connector, create access tokens with their own permissions and revoke them. Details: [AI agents (MCP)](./agents).
+
 ## Session lock {#session}
 
 The session **locks itself** after a period of inactivity; afterwards the content is reachable only with your password (or passkey) again. Lock it yourself when you leave the computer: no decrypted data stays in memory afterwards.

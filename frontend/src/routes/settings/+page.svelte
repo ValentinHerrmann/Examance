@@ -23,6 +23,7 @@
   import OmrDonationCard from "#lib/components/settings/OmrDonationCard.svelte";
   import ShareDefaultCard from "#lib/components/settings/ShareDefaultCard.svelte";
   import ReviewMailCard from "#lib/components/settings/ReviewMailCard.svelte";
+  import AgentAccessCard from "#lib/components/settings/AgentAccessCard.svelte";
   import AccountLogoCard from "#lib/components/logo/AccountLogoCard.svelte";
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
   import { trainingDonationStore } from "#lib/stores/trainingDonation";
@@ -173,6 +174,7 @@
   function accountSectionLabel(id: AccountSectionId): string {
     switch (id) {
       case "security": return $t("security.page.title");
+      case "agents": return $t("agents.heading");
       case "gdpr": return $t("admin.gdprErasureTable.title");
       case "hygiene": return $t("settings.hygiene.heading");
       case "account-data": return $t("settings.accountData.heading");
@@ -279,6 +281,10 @@
 
         {#if $isAuthenticated}
           <SecuritySection />
+        {/if}
+
+        {#if $isAuthenticated && !isAdmin}
+          <AgentAccessCard />
         {/if}
 
         {#if !isAdmin}

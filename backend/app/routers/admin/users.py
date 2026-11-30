@@ -23,7 +23,12 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.refresh_token import RefreshToken
 from app.models.registration_request import RegistrationRequest
 from app.models.teacher import Teacher
-from app.routers.admin.features import apply_features, features_of, patch_features
+from app.routers.admin.features import (
+    apply_features,
+    features_of,
+    patch_features,
+    withdraw_agent_rights,
+)
 from app.schemas.admin import (
     AccountFeaturesUpdate,
     AdminApproveRequest,
@@ -170,6 +175,8 @@ async def approve_user(
             allow_server_latex=body.features.server_latex,
             allow_exercise_sharing=body.features.exercise_sharing,
             allow_result_delivery=body.features.result_delivery,
+            allow_agent_access=body.features.agent_access,
+            allow_agent_student_data=body.features.agent_student_data,
         )
     )
     user = await _load_user(db, user_id)
@@ -224,6 +231,7 @@ async def update_user_features(
     """Change an account's feature switches (Admin only). Revoking `server_results` from an account in "all-server" mode does not touch its data: the next time it opens, the app asks it to move its results into the browser."""
     user = await _load_user(db, user_id)
     patch_features(user, body)
+    await withdraw_agent_rights(db, user)
     await audit_svc.log(db, request, admin, "USER_FEATURES_CHANGED", user.id)
     await db.flush()
     return _user_out(user)

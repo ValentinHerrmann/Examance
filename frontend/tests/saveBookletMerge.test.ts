@@ -203,4 +203,13 @@ describe('saveBooklet never overwrites checked MC answers (issue #283)', () => {
       ['new', [4]],
     ]);
   });
+
+  it('mergeCheckedRows never replaces an agent suggestion, confirmed or not (issue #361)', () => {
+    const row = (exerciseId: string, score: number, omrMeta?: ExerciseScoreRecord['omrMeta']) => ({ id: exerciseId, submissionId: 's', exerciseId, score, selectedOptions: [], omrMeta }) as ExerciseScoreRecord;
+    const detected = { confidence: 'high', source: 'omr', detections: { pageIndex: 0, bubbles: [] } } as unknown as ExerciseScoreRecord['omrMeta'];
+    const agent = { confidence: 'high', source: 'agent', agentNote: 'n' } as ExerciseScoreRecord['omrMeta'];
+    const stored = [row('open', 2, agent), row('confirmed', 3, { ...agent!, reviewedAt: 't' })];
+    const merged = mergeCheckedRows([row('open', 0, detected), row('confirmed', 0, detected)], stored);
+    expect(merged).toEqual(stored);
+  });
 });

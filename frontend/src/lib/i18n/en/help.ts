@@ -73,6 +73,14 @@ export const help: Translations['help'] = {
                 p1: 'Tick exams in the list (or all shown ones in the toolbar above it) to change details such as topic, subject or date for all of them, add LaTeX packages, export or delete them together. Before applying, the dialog shows every change per exam.',
             },
         },
+        agents: {
+            title: 'AI agents (MCP)',
+            summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
+            s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command shown there. The agent runs on your computer; Examance never talks to the AI provider.' },
+            s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them.' },
+            s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
+        },
         storageModes: {
             title: 'Storage & encryption',
             summary: 'Where your data lives — entirely on the server, or with results only in the browser.',

@@ -67,6 +67,13 @@ class Teacher(Base):
     allow_result_delivery: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # Agent tokens for the local MCP bridge, and student data through them (issue #361); off unless an admin allows them.
+    allow_agent_access: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    allow_agent_student_data: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # The teacher's own pause (issue #65): hides everything they share, keeps the per-group choice.
     sharing_paused: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()

@@ -17,7 +17,7 @@
     saveStudentEncrypted,
     openScan,
   } from "#lib/db/dbEncryption";
-  import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
+  import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
   import { omrAnswerKeysOf } from "#lib/grading/mcRerun";
   import { versionsOf } from "#lib/exam/versions";

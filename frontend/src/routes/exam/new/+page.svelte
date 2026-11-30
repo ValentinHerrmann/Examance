@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { defaultRetentionUntil } from "#lib/exam/retention";
   // "New exam" (M1): the exam's details dialog in create mode. The exam is created empty and opens on the Exam page with the library, so exercises, MC groups, order, layout and preview live in one place.
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -12,7 +13,6 @@
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
   import { NEW_EXAM_PRINT } from "#lib/exam/printLayout";
 
-  const RETENTION_DAYS = 365;
   // Exam content printed in the German PDF, not UI copy: deliberately not translated.
   const INFO_TEXT = `\\begin{itemize}
     \\item Die Arbeit wird anonymisiert korrigiert. Trage deine Initialen ins QR-Code-Feld ein.
@@ -34,7 +34,7 @@
   const infoText = INFO_TEXT;
   const nameLine = false;
   const mcCorrectionHint = false;
-  let retentionUntil = $state(new Date(Date.now() + RETENTION_DAYS * 86400000).toISOString().slice(0, 10));
+  let retentionUntil = $state(defaultRetentionUntil());
   // Layout and grading key start with these defaults; they are edited on the Exam and Statistics pages (issue #212).
   const gradingKey: GradingKeyConfig = { preset: "linear_50", cutoffs: getPresetCutoffs("linear_50") };
   let ready = $state(false);

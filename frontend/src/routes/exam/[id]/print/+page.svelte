@@ -5,9 +5,11 @@
   import { untrack } from "svelte";
   import { browser } from "$app/env";
   import { get } from "svelte/store";
-  import { bindContext, buildExamItems, loadExamCompileContext, type ExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import { bindContext, buildExamItems, type ExamCompileContext } from "#lib/exam/examContext";
   import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
-  import { compileExamPreview, examHasWithheldCode, examSheetStatus, getCurrentExamVariant } from "#lib/exam/examPreview";
+  import { compileExamPreview, examSheetStatus, getCurrentExamVariant } from "#lib/exam/examPreview";
+  import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { saveExamLayout, withSavedExam, type ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import { contentStamp, DEFAULT_PRINT_PLAN } from "#lib/exam/examChecks";
   import { examChecksState } from "#lib/stores/shell";

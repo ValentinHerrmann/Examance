@@ -1,7 +1,7 @@
 <script lang="ts">
   // Invite someone (issue #53): the account is created approved with the chosen features, the address counts as verified, and a set-password link is mailed. The route performs the call.
   import { untrack } from "svelte";
-  import { ALL_FEATURES_ON, type AccountFeatures } from "#lib/api/admin";
+  import { DEFAULT_FEATURES, type AccountFeatures } from "#lib/api/admin";
   import { t } from "#lib/i18n";
   import { Button, Field, Select, TextInput } from "#lib/components/ui";
   import FeatureSwitches from "./FeatureSwitches.svelte";
@@ -20,13 +20,13 @@
 
   let email = $state("");
   let role: UserRole = $state("teacher");
-  let features = $state<AccountFeatures>({ ...ALL_FEATURES_ON });
+  let features = $state<AccountFeatures>({ ...DEFAULT_FEATURES });
 
   async function submit() {
     if (await onInvite(email.trim(), role, $state.snapshot(features))) {
       email = "";
       role = "teacher";
-      features = { ...ALL_FEATURES_ON };
+      features = { ...DEFAULT_FEATURES };
     }
   }
 

@@ -1,9 +1,11 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
-import { isMcReviewed } from "#lib/grading/mcVerification";
+import { isScoreReviewed } from "#lib/grading/mcVerification";
+import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 import { createOmrRun, type OmrRunInfo } from "#lib/grading/omrSettings";
-import { loadExamMcExercises, resolveMcExercises } from "#lib/grading/mcExerciseHash";
+import { resolveMcExercises } from "#lib/grading/mcExerciseHash";
+import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
 import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
 import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
@@ -104,8 +106,10 @@ function rescorePage(
   for (const r of response.results) {
     const existing = existingByExercise.get(r.exerciseId);
     if (existing && !existing.omrMeta && existing.score !== undefined) continue;
+    // An agent's suggestion (issue #361) waits for the teacher; a re-read never replaces it.
+    if (existing && isAgentSuggestion(existing.omrMeta)) continue;
     const fresh = buildOmrScoreRecord(r, { id: existing?.id ?? crypto.randomUUID(), submissionId, run, pageStats: response.pageStats });
-    if (!existing || !isMcReviewed(existing.omrMeta)) {
+    if (!existing || !isScoreReviewed(existing.omrMeta)) {
       out.push(fresh);
       counts.updated++;
       continue;
@@ -198,5 +202,5 @@ export async function changeSubmissionVersion(examId: string, submissionId: stri
 
 /** A detection the new version has no question for, which nobody checked: re-reading the scan makes it again, so trashing it loses nothing. */
 export function staleDetection(row: Pick<ExerciseScoreRecord, "exerciseId" | "omrMeta">, own: ReadonlySet<string>): boolean {
-  return !!row.omrMeta && !own.has(row.exerciseId) && !isMcReviewed(row.omrMeta);
+  return !!row.omrMeta && !isAgentSuggestion(row.omrMeta) && !own.has(row.exerciseId) && !isScoreReviewed(row.omrMeta);
 }

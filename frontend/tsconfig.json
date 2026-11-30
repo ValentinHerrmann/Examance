@@ -3,6 +3,7 @@
   "include": [
     "src",
     "tests",
+    "bridge",
     "vite.config.ts"
   ],
   "exclude": [

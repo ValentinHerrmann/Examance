@@ -279,6 +279,7 @@ export const scanning = {
         sourceLabel: {
             omr: 'Automatische Erkennung',
             manual: 'Manuell geprüft',
+            agent: 'Vorschlag eines KI-Agenten',
         },
         confidenceLabel: {
             high: 'sicher',

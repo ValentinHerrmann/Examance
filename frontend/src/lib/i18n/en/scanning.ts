@@ -281,6 +281,7 @@ export const scanning: Translations['scanning'] = {
         sourceLabel: {
             omr: 'Automatic detection',
             manual: 'Manually reviewed',
+            agent: 'Suggestion of an AI agent',
         },
         confidenceLabel: {
             high: 'confident',

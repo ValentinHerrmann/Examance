@@ -64,6 +64,13 @@
   Cache-Control: public, max-age=0, must-revalidate
   Content-Type: application/octet-stream
 
+# The agent bridge (issue #361): built by `npm run bridge:build`, a download run with
+# Node on the teacher's machine, never a script of this site; revalidated, as it is not hashed.
+/agent/*
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: text/javascript; charset=utf-8
+  Content-Disposition: attachment
+
 # pdf.js ships its worker as .mjs; make the JS MIME type explicit so the
 # module worker is accepted regardless of the host's extension mapping.
 /_app/immutable/assets/*.mjs

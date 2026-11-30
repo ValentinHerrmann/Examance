@@ -126,6 +126,16 @@ export const grading = {
         prev: 'Vorheriger Schüler',
         next: 'Nächster Schüler',
     },
+    agent: {
+        badge: 'KI',
+        badgeHint: 'Punktvorschlag eines KI-Agenten',
+        unconfirmed: 'Noch nicht bestätigt',
+        note: 'Begründung des Agenten: {note}',
+        confirm: 'Bestätigen',
+        confirmed: 'Von Ihnen bestätigt',
+        open: '{count} KI-Vorschläge offen',
+        releaseBlocked: 'Noch {count} Punktvorschläge eines KI-Agenten sind nicht bestätigt. Ergebnisse lassen sich erst teilen, verschicken oder exportieren, wenn alle bestätigt sind.',
+    },
     mcReview: {
         title: 'MC-Antwortprüfung',
         alignmentFailed: 'Seitenausrichtung für diesen Scan fehlgeschlagen — bitte diese Aufgabe manuell korrigieren.',

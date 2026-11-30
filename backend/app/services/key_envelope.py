@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, decode_credential_id
@@ -32,7 +33,11 @@ async def _assert_secret_wraps_kept(
 ) -> None:
     """One proven factor (an enrolling account) may add or renew passkey wraps, but never swap the data key or touch the password and recovery wraps of an existing set (S8)."""
     existing = (
-        await db.execute(select(KeyEnvelope).where(KeyEnvelope.teacher_id == teacher.id))
+        await db.execute(
+            select(KeyEnvelope).where(
+                KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND
+            )
+        )
     ).scalars().all()
     new = {(r.kind, r.wrapped_bundle, r.wrap_iv) for r in rows}
     if existing and (
@@ -48,6 +53,50 @@ async def _assert_secret_wraps_kept(
             detail="A full session is required to replace these key copies.",
             headers={"code": "ERR_MFA_REQUIRED"},
         )
+
+
+# Agent wraps (issue #361) belong to agent tokens, not to the browser's set: a set replacement keeps them unless the data key changed.
+AGENT_KIND = "agent"
+
+
+async def _drop_stale_agent_wraps(db: AsyncSession, teacher_id: uuid.UUID, key_id: bytes) -> None:
+    """Agent wraps of another data key open nothing any more: drop them and clear their tokens' flag."""
+    stale = (
+        await db.execute(
+            select(KeyEnvelope.credential_id).where(
+                KeyEnvelope.teacher_id == teacher_id,
+                KeyEnvelope.kind == AGENT_KIND,
+                KeyEnvelope.key_id != key_id,
+            )
+        )
+    ).scalars().all()
+    if not stale:
+        return
+    token_ids = [uuid.UUID(bytes=c) for c in stale if c is not None and len(c) == 16]
+    await db.execute(
+        delete(KeyEnvelope).where(
+            KeyEnvelope.teacher_id == teacher_id,
+            KeyEnvelope.kind == AGENT_KIND,
+            KeyEnvelope.key_id != key_id,
+        )
+    )
+    if token_ids:
+        await db.execute(
+            update(AgentToken)
+            .where(AgentToken.id.in_(token_ids))
+            .values(has_key_envelope=False)
+        )
+
+
+async def current_key_id(db: AsyncSession, teacher_id: uuid.UUID) -> bytes | None:
+    """The DEK generation of the teacher's browser envelope set, or None before the first wrap."""
+    return (
+        await db.execute(
+            select(KeyEnvelope.key_id)
+            .where(KeyEnvelope.teacher_id == teacher_id, KeyEnvelope.kind != AGENT_KIND)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
 
 
 # Wrapped bundles are three 32-byte keys plus JSON framing and GCM overhead. Generous, but bounded: this column is written by the client.
@@ -132,7 +181,12 @@ async def replace_envelope_set(
 
     if keep_secret_wraps:
         await _assert_secret_wraps_kept(db, teacher, key_id, rows)
-    await db.execute(delete(KeyEnvelope).where(KeyEnvelope.teacher_id == teacher.id))
+    await db.execute(
+        delete(KeyEnvelope).where(
+            KeyEnvelope.teacher_id == teacher.id, KeyEnvelope.kind != AGENT_KIND
+        )
+    )
+    await _drop_stale_agent_wraps(db, teacher.id, key_id)
     db.add_all(rows)
     await db.flush()
     return rows

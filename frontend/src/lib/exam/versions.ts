@@ -2,7 +2,7 @@
 
 import type { ExamRecord, ExamVersion, ExamVersionKind, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
-import type { ExamItemRef } from '#lib/grading/omrTemplatePrep';
+import type { ExamItemRef } from '#lib/exam/examContext';
 import { variantPoints } from '#lib/exercise-library/groupExercises';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
 

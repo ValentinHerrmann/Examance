@@ -1,0 +1,168 @@
+/** The one API <-> ExamRecord mappers, pure so the agent bridge (issue #361) can use them. */
+import { printSettingsOf } from '#lib/exam/printLayout';
+import { serverVersion } from '#lib/crypto/pseudonymCore';
+import type { ExamRecord, ExamVersion, ExtraNotes } from '#lib/db/schema';
+import { stepChecksField } from '#lib/exam/examChecks';
+import { splitLegacyDatum } from '#lib/utils/examLabel';
+
+function pageBreaksField(value: unknown): string[] | null {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
+}
+
+/** The versions from the API (snake_case) or a stored record (camelCase); undefined when the source has none (an old copy). */
+function versionsField(value: unknown): ExamVersion[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  return value.map((v: any, idx: number) => ({
+    id: String(v.id),
+    kind: v.kind === 'retake' ? 'retake' : 'group',
+    label: String(v.label),
+    orderIndex: v.order_index ?? v.orderIndex ?? idx,
+    datum: v.datum ?? null,
+    pageBreaks: pageBreaksField(v.page_breaks !== undefined ? v.page_breaks : v.pageBreaks),
+  }));
+}
+
+/** The versions as the API takes them (`PATCH /exams/{id}` replaces the list). */
+export function versionsToApi(versions: ExamVersion[]): unknown[] {
+  return versions.map((v) => ({
+    id: v.id,
+    kind: v.kind,
+    label: v.label,
+    order_index: v.orderIndex,
+    datum: v.datum || null,
+    page_breaks: v.pageBreaks && v.pageBreaks.length > 0 ? v.pageBreaks : null,
+  }));
+}
+
+/** Accepts the API (snake_case) and the local (camelCase) shape; undefined stays undefined. */
+function extraNotesField(value: any): ExtraNotes | null | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object') return null;
+  return {
+    title: String(value.title ?? ''),
+    description: String(value.description ?? ''),
+    minHeightCm: Number(value.min_height_cm ?? value.minHeightCm),
+    maxHeightCm: Number(value.max_height_cm ?? value.maxHeightCm),
+    // Only off is stored: absent means on, so blocks saved before issue #228 read the same.
+    ...(value.fill === false ? { fill: false } : {}),
+  };
+}
+
+export function extraNotesToApi(
+  value: ExtraNotes | null,
+): { title: string; description: string; min_height_cm: number; max_height_cm: number; fill: boolean } | null {
+  return value
+    ? { title: value.title, description: value.description ?? '', min_height_cm: value.minHeightCm, max_height_cm: value.maxHeightCm, fill: value.fill !== false }
+    : null;
+}
+
+/** The multi-sheet print fields (issue #220), from the API's snake_case or a stored camelCase record; normalised by `printSettingsOf`. */
+function printFieldsOf(raw: any): Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields'> {
+  const s = printSettingsOf({
+    pageCodes: raw.page_codes ?? raw.pageCodes,
+    printLayout: raw.print_layout ?? raw.printLayout,
+    stickerSpots: raw.sticker_spots ?? raw.stickerSpots,
+    printMode: raw.print_mode ?? raw.printMode,
+    paperStyle: raw.paper_style ?? raw.paperStyle,
+    extraPages: raw.extra_pages ?? raw.extraPages,
+    bookletOffsetMm: raw.booklet_offset_mm ?? raw.bookletOffsetMm,
+    digitalGrading: raw.digital_grading ?? raw.digitalGrading,
+    resultsQrBox: raw.results_qr_box ?? raw.resultsQrBox,
+    cutCorner: raw.cut_corner ?? raw.cutCorner,
+    foldStrip: raw.fold_strip ?? raw.foldStrip,
+    dottedFields: raw.dotted_fields ?? raw.dottedFields,
+  });
+  return {
+    pageCodes: s.pageCodes, printLayout: s.layout, stickerSpots: s.stickerSpots, printMode: s.mode,
+    paperStyle: s.paperStyle, extraPages: s.extraPages, bookletOffsetMm: s.bookletOffsetMm,
+    digitalGrading: s.digitalGrading, resultsQrBox: s.resultsQrBox, cutCorner: s.cutCorner, foldStrip: s.foldStrip, dottedFields: s.dottedFields,
+  };
+}
+
+function datumFields(raw: any): Pick<ExamRecord, 'datum' | 'durationMinutes'> {
+  const durationMinutes = raw.duration_minutes ?? raw.durationMinutes ?? null;
+  if (durationMinutes !== null || !raw.datum) return { datum: raw.datum, durationMinutes };
+  return splitLegacyDatum(raw.datum);
+}
+
+export function mapApiToExamRecord(raw: any): ExamRecord {
+  return {
+    id: raw.id,
+    teacherId: raw.teacher_id || raw.teacherId || '',
+    title: raw.title,
+    testart: raw.testart,
+    grade: raw.grade,
+    klasse: raw.klasse,
+    course: raw.course ?? undefined,
+    // An old record or archive still carries the minutes in the date's bracket (issue #265).
+    ...datumFields(raw),
+    readingMinutes: raw.reading_minutes ?? raw.readingMinutes ?? null,
+    nr: raw.nr,
+    fach: raw.fach,
+    topic: raw.topic ?? undefined,
+    lehrernachname: raw.lehrernachname,
+    infoText: raw.info_text || raw.infoText,
+    gradingKey: raw.grading_key || raw.gradingKey,
+    versions: versionsField(raw.versions),
+    // Only a copy sealed before versions carries breaks of its own; `versionsOf` reads them as version A's.
+    ...(raw.versions ? {} : { pageBreaks: pageBreaksField(raw.page_breaks ?? raw.pageBreaks) }),
+    nameLine: (raw.name_line ?? raw.nameLine) === true,
+    mcCorrectionHint: (raw.mc_correction_hint ?? raw.mcCorrectionHint) === true,
+    ...printFieldsOf(raw),
+    pseudonymVersion: raw.pseudonymVersion === 2 ? 2 : serverVersion(raw),
+    extraNotes: extraNotesField(raw.extra_notes !== undefined ? raw.extra_notes : raw.extraNotes),
+    stepChecks: stepChecksField(raw.step_checks !== undefined ? raw.step_checks : raw.stepChecks),
+    latexPreamble: raw.latex_preamble || raw.latexPreamble,
+    latexTemplate: raw.latex_template || raw.latexTemplate,
+    retentionUntil: raw.retention_until || raw.retentionUntil || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+    compilationStatus: raw.compilation_status || raw.compilationStatus || 'pending',
+    createdAt: raw.created_at || raw.createdAt || new Date().toISOString(),
+    ...(raw.results_purged_at ? { resultsPurgedAt: raw.results_purged_at } : {}),
+    isFavorite: (raw.is_favorite ?? raw.isFavorite) === true,
+    ...((raw.archived_at ?? raw.archivedAt) ? { archivedAt: raw.archived_at ?? raw.archivedAt } : {}),
+  };
+}
+
+/** A new exam keys its pseudonyms from the start (issue #177); older clients omit this and get version 1. */
+export const NEW_EXAM = { pseudonym_version: 2 } as const;
+
+export function mapExamRecordToApi(exam: ExamRecord): any {
+  return {
+    id: exam.id,
+    title: exam.title || 'Unbenannte Prüfung',
+    testart: exam.testart,
+    grade: exam.grade,
+    klasse: exam.klasse,
+    course: exam.course ?? "",
+    datum: datumFields(exam).datum,
+    duration_minutes: datumFields(exam).durationMinutes,
+    reading_minutes: exam.readingMinutes ?? null,
+    nr: exam.nr,
+    fach: exam.fach,
+    // "" clears the stored topic, undefined leaves it alone (the server tells them apart).
+    topic: exam.topic,
+    lehrernachname: exam.lehrernachname,
+    info_text: exam.infoText,
+    grading_key: exam.gradingKey,
+    // Undefined leaves the stored choice alone.
+    name_line: exam.nameLine,
+    mc_correction_hint: exam.mcCorrectionHint,
+    page_codes: exam.pageCodes,
+    print_layout: exam.printLayout,
+    sticker_spots: exam.stickerSpots,
+    print_mode: exam.printMode,
+    paper_style: exam.paperStyle,
+    extra_pages: exam.extraPages,
+    booklet_offset_mm: exam.bookletOffsetMm,
+    digital_grading: exam.digitalGrading,
+    results_qr_box: exam.resultsQrBox,
+    cut_corner: exam.cutCorner,
+    fold_strip: exam.foldStrip,
+    dotted_fields: exam.dottedFields,
+    // null switches the block off, undefined leaves it alone.
+    extra_notes: exam.extraNotes === undefined ? undefined : extraNotesToApi(exam.extraNotes),
+    latex_preamble: exam.latexPreamble,
+    latex_template: exam.latexTemplate,
+    retention_until: exam.retentionUntil,
+  };
+}

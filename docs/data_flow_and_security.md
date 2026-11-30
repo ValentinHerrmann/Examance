@@ -73,6 +73,18 @@ data key, so it cannot unwrap what it holds.
   (`EnvelopeChangedDialog`, `openAcceptingChange`). Only an explicit confirmation
   drops the pin (`acceptChangedEnvelopes`); the next successful open pins the new
   set. Cancelling keeps the block (issue #180).
+* **Agent wraps sit outside the pinned set** (issue #361, `docs/dev/agent_bridge.md`).
+  A token with a student-data permission gets its own `agent` wrap, built in the
+  browser under HKDF of a random 32-byte key secret that only the token string shown
+  once carries (the server receives `exa_<id>.<secret>`, never the key part).
+  `GET /keys/envelopes` never lists agent wraps and the browser never unlocks with
+  one, so creating or revoking a token leaves the pin alone. This is safe because the
+  pin guards against a *substituted* set the browser would unlock with; a server
+  cannot forge an agent wrap without the key secret (AES-GCM fails), and the bridge
+  opens only the wrap of its own token. The trust boundary moves with the token:
+  whoever holds the full token can decrypt what its scopes reach, which the server
+  enforces per route; revoking deletes the wrap at once, and a new data key drops all
+  agent wraps.
 * **Migration adopts, it does not re-key.** On an account created before the
   envelope, the first sign-in takes the key the old scheme derived and makes *that*
   the data key. Every existing ciphertext stays valid, the resulting session key is

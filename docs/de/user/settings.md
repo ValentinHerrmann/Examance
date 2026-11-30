@@ -106,6 +106,10 @@ Nie gesendet werden: Namen, Pseudonyme, Prüfungs-, Abgabe- oder Fragen-Kennunge
 
 Ziel ist ein gemeinsamer, besserer Klassifikator, damit auch neue Installationen von Anfang an eine gute Erkennung haben. Schalten Sie die Option aus, endet alles sofort, auch bereits vorbereitete Ausschnitte.
 
+## KI-Agenten (MCP) {#agents}
+
+Verbinden Sie einen KI-Agenten wie Claude Code mit Ihrem Konto: Connector herunterladen, Zugänge mit eigenen Berechtigungen erstellen und widerrufen. Einzelheiten: [KI-Agenten (MCP)](./agents).
+
 ## Sitzungssperre {#session}
 
 Die Sitzung **sperrt sich nach einer Zeit der Inaktivität selbst**; danach sind die Inhalte nur noch mit Ihrem Passwort (oder Passkey) erreichbar. Sperren Sie sie selbst, wenn Sie den Rechner verlassen: Danach bleiben keine entschlüsselten Daten im Speicher.

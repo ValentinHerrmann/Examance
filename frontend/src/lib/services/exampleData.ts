@@ -4,6 +4,7 @@
  * It goes through the archive importer, so results follow the storage mode and are sealed under the live key.
  */
 import { get } from 'svelte/store';
+import { defaultRetentionUntil } from '#lib/exam/retention';
 import { sessionStore } from '#lib/stores/session';
 import { collectHttpErrors } from '#lib/stores/httpErrorStore';
 import { applyResolutions, type DecisionMap } from '#lib/archive/conflicts';
@@ -13,7 +14,6 @@ import { newReport } from '#lib/archive/report';
 import { translate } from '#lib/i18n';
 
 const BASE = '/example-data';
-const RETENTION_DAYS = 365;
 
 async function fetchOk(url: string): Promise<Response> {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -57,7 +57,7 @@ async function loadPayload(): Promise<Record<string, any>> {
     score.id = crypto.randomUUID();
   }
 
-  const retentionUntil = new Date(Date.now() + RETENTION_DAYS * 86400000).toISOString().slice(0, 10);
+  const retentionUntil = defaultRetentionUntil();
   const createdAt = new Date().toISOString();
   for (const exam of payload.exams ?? []) Object.assign(exam, { retentionUntil, createdAt });
   return payload;

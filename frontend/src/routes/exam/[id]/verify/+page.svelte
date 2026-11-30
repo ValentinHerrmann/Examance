@@ -26,7 +26,7 @@
   import { createOmrRun } from "#lib/grading/omrSettings";
   import { omrSettingsStore } from "#lib/stores/omrSettings";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
-  import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
+  import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
   import { omrPinState, versionCandidatesLoader, type OmrPinState } from "#lib/grading/omrTemplatePins";
   import { emptyRereadCounts, omrAnswerKeysOf, rereadSubmission, spawnOmrRunner } from "#lib/grading/mcRerun";

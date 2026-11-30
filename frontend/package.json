@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "node scripts/build.mjs && node scripts/preview-branding.mjs && node scripts/related-origins.mjs && npm run csp:headers && npm run csp:verify",
+    "build": "npm run bridge:build && node scripts/build.mjs && node scripts/preview-branding.mjs && node scripts/related-origins.mjs && npm run csp:headers && npm run csp:verify",
+    "bridge:build": "node scripts/build-bridge.mjs",
     "csp:headers": "node scripts/generate-csp-headers.mjs build",
     "csp:verify": "node scripts/verify-csp-headers.mjs build",
     "preview": "vite preview",
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "^9.39.5",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/canvas": "1.0.10",
     "@playwright/test": "^1.44.0",
     "@sveltejs/adapter-static": "^4.0.1",
@@ -65,7 +67,8 @@
     "vite": "^8.3.5",
     "vite-node": "6.0.0",
     "vite-plugin-wasm": "^3.6.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "zod": "4.6.7"
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {

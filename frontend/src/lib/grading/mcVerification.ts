@@ -1,5 +1,5 @@
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
+import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
 import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { studentRepository } from "#lib/repositories/studentRepository";
@@ -10,8 +10,8 @@ import type { OmrRunInfo } from "#lib/grading/omrSettings";
 import { formatStudentName } from "#lib/utils/studentQr";
 import { translate } from "#lib/i18n";
 
-/** The one definition of "a teacher has verified this detection". A re-run must never touch a row for which this is true (issue #32), and the dashboard/queues count by it. */
-export function isMcReviewed(omrMeta: Pick<OmrScoreMeta, "source" | "reviewedAt"> | undefined): boolean {
+/** The one definition of "a teacher has verified this score row" (an OMR reading or an agent suggestion, issue #361). A re-run must never touch a row for which this is true (issue #32), and the dashboard/queues count by it. */
+export function isScoreReviewed(omrMeta: Pick<OmrScoreMeta, "source" | "reviewedAt"> | undefined): boolean {
   return !!omrMeta && (omrMeta.source === "manual" || !!omrMeta.reviewedAt);
 }
 
@@ -54,7 +54,7 @@ export interface McDetectionItem {
   studentLabel: string;
   exerciseLabel: string;
   confidence: McConfidence;
-  source: "omr" | "manual";
+  source: "omr" | "manual" | "agent";
   flaggedOptions: number[];
   selectedOptions: number[];
     /** Marked bubbles this item represents (a detection is one mark, not a question); a failed alignment counts as 1 since the region still needs a human. */
@@ -225,7 +225,7 @@ type BoxTally = (algorithm: number, verdict: BoxVerdict, label: boolean) => void
 /** Feeds the per-algorithm comparison from a reviewed score's boxes that carry both verdicts. */
 function tallyReviewedBoxes(omrMeta: OmrScoreMeta, selectedOptions: number[], tally: BoxTally): void {
   const decidedBy = omrMeta.run?.algorithmVersion;
-  if (!isMcReviewed(omrMeta) || decidedBy === undefined) return;
+  if (!isScoreReviewed(omrMeta) || decidedBy === undefined) return;
   for (const b of omrMeta.detections?.bubbles ?? []) {
     if (!b.alt || !b.detectedState) continue;
     const label = selectedOptions.includes(b.optionIndex);
@@ -252,7 +252,7 @@ function detectionItem(
     flaggedOptions: flaggedOptions.length > 0 ? [...flaggedOptions] : undefined,
   } : undefined);
 
-  const isReviewed = isMcReviewed(omrMeta);
+  const isReviewed = isScoreReviewed(omrMeta);
   const isCorrected = !!orig && isReviewed && !optionsEqual(orig.selectedOptions, selectedOptions);
   const title = ex.title || ex.name || "MC Question";
 

@@ -18,7 +18,7 @@
   import { exportBgprojArchive } from "#lib/services/archiveService";
   import { showArchiveReport } from "#lib/stores/archiveReport";
   import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
-  import { examHasWithheldCode } from "#lib/exam/examPreview";
+  import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { renderCombinedGradedPdf, renderExamSummaryPdf, runExamExport } from "#lib/export/examExport";
   import { examExportOptions } from "#lib/export/examExportOptions";
   import { loadReviewPrint } from "#lib/export/reviewPrintPrefs";

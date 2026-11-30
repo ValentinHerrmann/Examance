@@ -10,6 +10,7 @@ import {
   faKey,
   faLock,
   faPenToSquare,
+  faRobot,
   faRocket,
   faTrashCan,
   faUsers,
@@ -29,6 +30,7 @@ export type HelpTopicId =
   | "analytics"
   | "trash"
   | "settings"
+  | "agents"
   | "security"
   | "accounts"
   | "privacy";
@@ -208,6 +210,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.settings.shareDefault.h", bodyKeys: ["help.topics.settings.shareDefault.p1"], docs: "settings#share-default" },
       { headingKey: "help.topics.settings.s7.h", bodyKeys: ["help.topics.settings.s7.p1"], docs: "settings#deletion" },
       { headingKey: "help.topics.settings.s8.h", bodyKeys: ["help.topics.settings.s8.p1"], docs: "settings#maintenance" },
+    ],
+  },
+  {
+    id: "agents",
+    icon: faRobot,
+    titleKey: "help.topics.agents.title",
+    summaryKey: "help.topics.agents.summary",
+    docs: "agents",
+    sections: [
+      { headingKey: "help.topics.agents.s1.h", bodyKeys: ["help.topics.agents.s1.p1"], docs: "agents#setup" },
+      { headingKey: "help.topics.agents.s2.h", bodyKeys: ["help.topics.agents.s2.p1"], docs: "agents#permissions" },
+      { headingKey: "help.topics.agents.s3.h", bodyKeys: ["help.topics.agents.s3.p1"], docs: "agents#student-data" },
+      { headingKey: "help.topics.agents.s4.h", bodyKeys: ["help.topics.agents.s4.p1"], docs: "agents#revoke" },
     ],
   },
   {

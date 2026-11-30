@@ -1,9 +1,12 @@
 """Per-account feature switches shared by the user and allowed-domain endpoints."""
 from __future__ import annotations
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.allowed_email_domain import AllowedEmailDomain
 from app.models.teacher import Teacher
 from app.schemas.admin import AccountFeatures, AccountFeaturesUpdate
+from app.services import agent_tokens
 
 
 def features_of(row: Teacher | AllowedEmailDomain) -> AccountFeatures:
@@ -12,6 +15,8 @@ def features_of(row: Teacher | AllowedEmailDomain) -> AccountFeatures:
         server_latex=row.allow_server_latex,
         exercise_sharing=row.allow_exercise_sharing,
         result_delivery=row.allow_result_delivery,
+        agent_access=row.allow_agent_access,
+        agent_student_data=row.allow_agent_student_data,
     )
 
 
@@ -20,6 +25,8 @@ def apply_features(row: Teacher | AllowedEmailDomain, features: AccountFeatures)
     row.allow_server_latex = features.server_latex
     row.allow_exercise_sharing = features.exercise_sharing
     row.allow_result_delivery = features.result_delivery
+    row.allow_agent_access = features.agent_access
+    row.allow_agent_student_data = features.agent_student_data
 
 
 def patch_features(row: Teacher | AllowedEmailDomain, change: AccountFeaturesUpdate) -> None:
@@ -32,3 +39,15 @@ def patch_features(row: Teacher | AllowedEmailDomain, change: AccountFeaturesUpd
         row.allow_exercise_sharing = change.exercise_sharing
     if change.result_delivery is not None:
         row.allow_result_delivery = change.result_delivery
+    if change.agent_access is not None:
+        row.allow_agent_access = change.agent_access
+    if change.agent_student_data is not None:
+        row.allow_agent_student_data = change.agent_student_data
+
+
+async def withdraw_agent_rights(db: AsyncSession, teacher: Teacher) -> None:
+    """Agent access off revokes every token at once, student data off drops the key copies (issue #361); same transaction as the switch."""
+    if not teacher.allow_agent_access:
+        await agent_tokens.revoke(db, teacher.id)
+    elif not teacher.allow_agent_student_data:
+        await agent_tokens.drop_envelopes(db, teacher.id)

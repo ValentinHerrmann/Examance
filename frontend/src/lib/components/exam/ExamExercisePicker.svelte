@@ -4,9 +4,9 @@
   import { loadExercisesEncrypted, type McGroup } from "#lib/db/dbEncryption";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { groupExercises } from "#lib/exercise-library/groupExercises";
-  import type { ExamItemRef } from "#lib/grading/omrTemplatePrep";
+  import type { ExamItemRef } from "#lib/exam/examContext";
   import { t } from "#lib/i18n";
-  import { mapApiToExerciseRecord } from "#lib/repositories/exerciseRepository";
+  import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
   import { isAuthenticated, sessionStore } from "#lib/stores/session";
   import {
     buildMcGroupMembership,

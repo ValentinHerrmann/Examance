@@ -245,7 +245,7 @@ export function drawOmrOverlayForPage(
       w,
       h,
       correctAnswers: new Set(exercise?.correctAnswers ?? []),
-      // "Unsure" is the detector's verdict and lasts until a teacher verifies the question. It must not follow `bubble.state`: the review builders rewrite that to marked/blank on the first click. (Same rule as isMcReviewed in mcVerification.ts — not imported: that module pulls in the DB.)
+      // "Unsure" is the detector's verdict and lasts until a teacher verifies the question. It must not follow `bubble.state`: the review builders rewrite that to marked/blank on the first click. (Same rule as isScoreReviewed in mcVerification.ts — not imported: that module pulls in the DB.)
       reviewed: state.omrMeta?.source === 'manual' || !!state.omrMeta?.reviewedAt,
       flagged: new Set(state.omrMeta?.flaggedOptions ?? []),
       penalty: exercise?.penalty ?? 0,

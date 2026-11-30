@@ -2,7 +2,7 @@ import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { encryptExercise, loadExercisesEncrypted } from '#lib/db/dbEncryption';
 import type { ExerciseRecord } from '#lib/db/schema';
-import { mapApiToExerciseRecord } from '#lib/repositories/exerciseRepository';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { isServerBacked } from '#lib/utils/serverBacked';
 
 

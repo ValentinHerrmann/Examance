@@ -4,11 +4,12 @@ import type { TranslationKey } from '#lib/i18n';
 import { api } from './client';
 
 /** The switches an admin sets per account. Exams and exercises always live on the server and need none. Keys mirror `AccountFeatures` in backend/app/schemas/admin.py; the UI renders them in this order. */
-export const ACCOUNT_FEATURES = ['server_results', 'server_latex', 'exercise_sharing', 'result_delivery'] as const;
+export const ACCOUNT_FEATURES = ['server_results', 'server_latex', 'exercise_sharing', 'result_delivery', 'agent_access', 'agent_student_data'] as const;
 export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
 export type AccountFeatures = Record<AccountFeature, boolean>;
 
-export const ALL_FEATURES_ON: AccountFeatures = { server_results: true, server_latex: true, exercise_sharing: true, result_delivery: true };
+/** What a new account or domain gets unless the admin changes it; agent access stays off until an admin allows it (issue #361). */
+export const DEFAULT_FEATURES: AccountFeatures = { server_results: true, server_latex: true, exercise_sharing: true, result_delivery: true, agent_access: false, agent_student_data: false };
 
 /** Short column headers for the switches in the admin tables. */
 export const FEATURE_COLUMNS = {
@@ -16,6 +17,8 @@ export const FEATURE_COLUMNS = {
   server_latex: 'admin.accounts.columnLatex',
   exercise_sharing: 'admin.accounts.columnSharing',
   result_delivery: 'admin.accounts.columnDelivery',
+  agent_access: 'admin.accounts.columnAgents',
+  agent_student_data: 'admin.accounts.columnAgentStudents',
 } as const satisfies Record<AccountFeature, TranslationKey>;
 
 export interface AdminUser {

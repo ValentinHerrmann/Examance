@@ -2,7 +2,7 @@
   // One score row of the grading panel, for an exercise or one of its parts (issue #187): click to make it the stamp target (shown by the row's style alone), type a score (clamped to [0, max]), reset it; a flat list row slim enough for the 11rem panel (issue #328).
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
-  import { faCommentDots, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
+  import { faCommentDots, faRobot, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { Icon, controlClass, controlSmClass } from "#lib/components/ui";
   import { reviewStore } from "#lib/grading/reviewStore";
 
@@ -27,12 +27,14 @@
     ariaLabel?: string;
     /** Enter in the score field: the stepper moves on to the next target (issue #330). */
     onEnter?: () => void;
+    /** An AI agent suggested this score (issue #361): badge with its note; `onConfirm` while it is not confirmed yet. */
+    agent?: { note?: string; confirmed: boolean; onConfirm: () => void };
     onSelect: () => void;
     onValue: (value: number | null) => void;
     onReset: () => void;
   }
 
-  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, warning, inputId, reviewKey, ariaLabel, onEnter, onSelect, onValue, onReset }: Props = $props();
+  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
 
   function handleInput(e: Event) {
     const raw = (e.currentTarget as HTMLInputElement).value.trim();
@@ -72,6 +74,21 @@
     {/if}
     {#if warning}
       <Icon icon={faTriangleExclamation} class="text-xs text-warning-fg" label={warning} />
+    {/if}
+    {#if agent}
+      {@const hint = [agent.confirmed ? $t("grading.agent.confirmed") : $t("grading.agent.unconfirmed"), agent.note ? $t("grading.agent.note", { note: agent.note }) : ""].filter(Boolean).join(" · ")}
+      {#if agent.confirmed}
+        <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-inset px-1.5 py-0.5 text-xs font-semibold text-muted" title={hint}><Icon icon={faRobot} />{$t("grading.agent.badge")}</span>
+      {:else}
+        <button
+          type="button"
+          class="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-xs font-semibold text-warning-fg pointer-coarse:min-h-7"
+          title={`${$t("grading.agent.badgeHint")} · ${hint}`}
+          onclick={(e) => { e.stopPropagation(); agent.onConfirm(); }}
+        >
+          <Icon icon={faRobot} />{$t("grading.agent.badge")}<span class="font-normal">· {$t("grading.agent.confirm")}</span>
+        </button>
+      {/if}
     {/if}
     {#if objected}
       <button

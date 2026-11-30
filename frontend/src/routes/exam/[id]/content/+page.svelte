@@ -8,7 +8,8 @@
   import { db } from "#lib/db/db";
   import type { ExamRecord, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
-  import { loadExamCompileContext, type ExamItemRef } from "#lib/grading/omrTemplatePrep";
+  import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import type { ExamItemRef } from "#lib/exam/examContext";
   import { togglePageBreak } from "#lib/exam/pageBreaks";
   import { computeExamItems } from "#lib/exam/examItems";
   import { bindVersion, defaultVersion, findVersion, newVersion, nextGroupLabel, nextRetakeLabel, versionIdOf, versionsOf, type VersionContent } from "#lib/exam/versions";

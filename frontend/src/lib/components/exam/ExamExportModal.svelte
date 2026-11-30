@@ -5,7 +5,7 @@
   import { Alert } from "#lib/components/ui";
   import ExportOptionsModal, { type ExportOption } from "#lib/components/export/ExportOptionsModal.svelte";
   import { loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
-  import { examHasWithheldCode } from "#lib/exam/examPreview";
+  import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { runExamsExport } from "#lib/export/examExport";
   import { examFileBase, type ExamFileFields } from "#lib/export/fileName";
   import { examHasReviews } from "#lib/sharing/reviewService";

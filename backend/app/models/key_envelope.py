@@ -32,9 +32,9 @@ class KeyEnvelope(Base):
         ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
     )
     kind: Mapped[str] = mapped_column(
-        Enum("password", "recovery", "passkey", name="key_envelope_kind"), nullable=False
+        Enum("password", "recovery", "passkey", "agent", name="key_envelope_kind"), nullable=False
     )
-    # The WebAuthn credential this wrap belongs to. Deliberately not a foreign key: envelopes are introduced before the credential table exists, and a dangling reference here is harmless — the wrap is simply unusable.
+    # The WebAuthn credential this wrap belongs to, or for an `agent` wrap the agent token's id bytes (issue #361). Deliberately not a foreign key: envelopes are introduced before the credential table exists, and a dangling reference here is harmless — the wrap is simply unusable.
     credential_id: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
 
     kdf: Mapped[str] = mapped_column(String(16), nullable=False)  # "argon2id" | "hkdf"

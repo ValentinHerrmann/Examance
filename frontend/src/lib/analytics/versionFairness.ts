@@ -1,7 +1,7 @@
 /** Fairness between exam versions (issues #339, #348): average % per version and per position (the item index in each version's print order), flagging large gaps. */
 import type { ExamRecord, ExamVersion, ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
-import { buildExamItems } from '#lib/grading/omrTemplatePrep';
+import { buildExamItems } from '#lib/exam/examContext';
 import { exercisesOfVersion, mcGroupsOfVersion, versionsOf } from '#lib/exam/versions';
 import type { ExamResult } from './stats';
 

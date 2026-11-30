@@ -1,4 +1,3 @@
-import { translate } from '#lib/i18n';
 import { annotateLog, mapLine, type SourceLocation, type SourceMap, type SourceRange } from './sourceMap';
 import { extractTexErrors } from './texLog';
 
@@ -20,15 +19,8 @@ export class LatexCompileError extends Error {
   files: CompileFiles = { names: [], exerciseIds: [] };
 }
 
-/** "Exercise “X”, line n" or "generated document, line n". */
-export function describeLocation(loc: SourceLocation): string {
-  return loc.label
-    ? translate('misc.compiler.locationExercise', { label: loc.label, line: String(loc.line) })
-    : translate('misc.compiler.locationGenerated', { line: String(loc.line) });
-}
-
-/** The error with its TeX errors summarized and their line numbers mapped back to the exercises (`map` from `extractSourceMap`). Keeps the original message when the log holds no "!" error. */
-export function withSourceLocations(err: LatexCompileError, map: SourceMap): LatexCompileError {
+/** The error with its TeX errors summarized and their line numbers mapped back to the exercises (`map` from `extractSourceMap`), each location worded by `describeLocation` (injected: the browser translates it). Keeps the original message when the log holds no "!" error. */
+export function withSourceLocations(err: LatexCompileError, map: SourceMap, describeLocation: (loc: SourceLocation) => string): LatexCompileError {
   const blocks = extractTexErrors(err.log);
   if (blocks.length === 0) return new LatexCompileError(err.message, err.log, err.engine, map.tex, map.ranges);
   const summary = blocks

@@ -18,7 +18,7 @@ let releaseSave: () => void = () => {};
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("../../src/lib/components/verify/McItemVerificationCard.svelte", async () => import("./stubs/PropsProbe.svelte"));
-vi.mock("../../src/lib/grading/mcExerciseHash", () => ({ loadExamMcExercises: vi.fn(async () => [{ id: "ex", title: "MC" }]) }));
+vi.mock("../../src/lib/grading/mcExamLoad", () => ({ loadExamMcExercises: vi.fn(async () => [{ id: "ex", title: "MC" }]) }));
 vi.mock("../../src/lib/repositories/submissionRepository", () => ({
   submissionRepository: { getById: vi.fn(async (_examId: string, id: string) => ({ id })) },
 }));

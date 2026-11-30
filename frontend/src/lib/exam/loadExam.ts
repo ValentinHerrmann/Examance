@@ -11,10 +11,11 @@ import {
   loadLocalMcGroups,
   type McGroup,
 } from "#lib/db/dbEncryption";
-import { mapRemoteMcGroups } from "#lib/grading/omrTemplatePrep";
+import { mapRemoteMcGroups } from "#lib/exam/examContext";
 import { translate } from "#lib/i18n";
-import { examRepository, mapApiToExamRecord } from "#lib/repositories/examRepository";
-import { mapApiToExerciseRecord } from "#lib/repositories/exerciseRepository";
+import { examRepository } from "#lib/repositories/examRepository";
+import { mapApiToExamRecord } from "#lib/exam/examMapping";
+import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 
 /** What `loadExamData` fills as it goes, so a load that fails midway keeps what it had already set. */

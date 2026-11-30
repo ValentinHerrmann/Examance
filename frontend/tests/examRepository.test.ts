@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { examRepository, mapApiToExamRecord, mapExamRecordToApi } from '../src/lib/repositories/examRepository';
+import { examRepository } from '../src/lib/repositories/examRepository';
+import { mapApiToExamRecord, mapExamRecordToApi } from '../src/lib/exam/examMapping';
 import { api } from '../src/lib/api/client';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import type { ExamRecord } from '../src/lib/db/schema';

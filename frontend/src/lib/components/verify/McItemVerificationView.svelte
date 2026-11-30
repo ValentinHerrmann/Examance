@@ -7,7 +7,7 @@
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { categorizeMcItem, mcQueue, type McQueueCategory, type McVerificationStats } from "#lib/grading/mcVerification";
-  import { loadExamMcExercises } from "#lib/grading/mcExerciseHash";
+  import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
   import { openScan } from "#lib/db/dbEncryption";

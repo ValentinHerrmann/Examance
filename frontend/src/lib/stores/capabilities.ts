@@ -6,7 +6,7 @@ import { sessionStore } from '#lib/stores/session';
 import { isStorageMode, storagePolicyStore, type StorageMode } from '#lib/stores/storagePolicy';
 import { safeSessionStorage } from '#lib/utils/storage';
 
-export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'result_mail' | 'result_bounces' | 'training_donation';
+export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
 
 /** Side of the grading view that holds the score panel, stamps and zoom controls (issue #328). */
 export type ControlsSide = 'left' | 'right';

@@ -2,7 +2,7 @@
 import { get, writable } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { markShareAsked, setExerciseSharing, setShareDefault } from '#lib/api/exerciseSharing';
-import { mapApiToExerciseRecord } from '#lib/repositories/exerciseRepository';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { capabilitiesStore, featureEnabled, markShareDefault } from '#lib/stores/capabilities';
 import { isServerBacked } from '#lib/utils/serverBacked';
 

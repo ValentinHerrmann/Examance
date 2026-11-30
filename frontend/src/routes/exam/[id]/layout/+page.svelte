@@ -4,7 +4,8 @@
   import { untrack } from "svelte";
   import { browser } from "$app/env";
   import { get } from "svelte/store";
-  import { loadExamCompileContext, type ExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
+  import type { ExamCompileContext } from "#lib/exam/examContext";
   import { contentStamp } from "#lib/exam/examChecks";
   import { examChecksState, examNavContext } from "#lib/stores/shell";
   import { copiesUnavailable } from "#lib/sharing/stickerEntries";

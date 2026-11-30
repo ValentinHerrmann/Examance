@@ -21,6 +21,7 @@ from app.middleware.origin_guard import OriginGuardMiddleware
 from app.middleware.rate_limit import limiter
 from app.routers import (
     admin,
+    agent_tokens,
     auth,
     compile,
     exam_statistics,
@@ -49,7 +50,7 @@ from app.routers import (
     user,
     webauthn,
 )
-from app.services import blob_store
+from app.services import agent_scopes, blob_store
 
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
@@ -191,6 +192,13 @@ def create_app() -> FastAPI:
             ),
         },
         {
+            "name": "agents",
+            "description": (
+                "Personal agent tokens for the local MCP bridge (issue #361). Token management "
+                "needs a browser session; agent tokens reach only the routes of their scopes."
+            ),
+        },
+        {
             "name": "meta",
             "description": "System health and operational monitoring.",
         },
@@ -283,6 +291,8 @@ def create_app() -> FastAPI:
     app.include_router(exam_statistics.router, prefix=API_PREFIX)
     app.include_router(admin.router, prefix=API_PREFIX)
     app.include_router(user.router, prefix=API_PREFIX)
+    app.include_router(agent_tokens.router, prefix=API_PREFIX)
+    app.include_router(agent_tokens.agent_router, prefix=API_PREFIX)
     app.include_router(trash.router, prefix=API_PREFIX)
     app.include_router(keys.router, prefix=API_PREFIX)
     app.include_router(mfa.router, prefix=API_PREFIX)
@@ -311,6 +321,8 @@ def create_app() -> FastAPI:
                 body["blob_store"] = "unavailable"
         return body
 
+    # Last, once every router is in: agent tokens reach exactly the routes resolved here (issue #361).
+    agent_scopes.bind_routes(app.routes)
     return app
 
 

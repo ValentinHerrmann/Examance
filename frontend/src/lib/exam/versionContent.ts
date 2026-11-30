@@ -2,10 +2,10 @@
 
 import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExamVersion, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
-import { buildExamItems, type ExamItemRef } from '#lib/grading/omrTemplatePrep';
+import { buildExamItems, type ExamItemRef } from '#lib/exam/examContext';
 import { computeExamItems } from '#lib/exam/examItems';
 import { prunePageBreaks } from '#lib/exam/pageBreaks';
-import { versionsToApi } from '#lib/repositories/examRepository';
+import { versionsToApi } from '#lib/exam/examMapping';
 import { exercisesOfVersion, mcGroupsOfVersion, pickAlternateVariants, versionsOf, type VersionContent } from '#lib/exam/versions';
 
 /** Each version's exercises, MC groups and item order, keyed by version id. */

@@ -234,7 +234,10 @@ export interface ExamMcGroupRecord {
 /** Provenance/confidence of an OMR-derived MC score, set by omrWorker.ts / cleared on manual edit. */
 export interface OmrScoreMeta {
   confidence: 'high' | 'ambiguous' | 'failed';
-  source: 'omr' | 'manual';
+  /** `agent`: a point suggestion of an AI agent through the MCP bridge (issue #361); it counts like an unchecked reading until confirmed, and keeps `agent` afterwards so the provenance stays visible. */
+  source: 'omr' | 'manual' | 'agent';
+  /** The agent's reason for its suggestion, shown beside it. */
+  agentNote?: string;
   /** True when fiducial registration was uncertain (e.g. affine fallback or high residual / non-orthogonal). */
   alignmentUncertain?: boolean;
   /** True when the page was read with a template whose boxes mostly missed the printed ones (`fitUncertain`): the layout may not be the printed one. */

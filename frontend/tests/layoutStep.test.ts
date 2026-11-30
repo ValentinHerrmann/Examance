@@ -7,7 +7,7 @@ import { focusPageOf, infoTextLines, nameInfoOf, pageElementsOf, sheetSketchOf }
 import { layoutSampleTex, SAMPLE_INFO_END_URI, SAMPLE_INFO_START_URI, SAMPLE_LABEL, SAMPLE_MC_URI, SAMPLE_REST_URI } from '../src/lib/exam/layoutSample';
 import { printedLabel } from '../src/lib/qr/stickerSheet';
 import { printedExtension } from '../src/lib/students/timeExtension';
-import { withExamOptions } from '../src/lib/exam/examPreview';
+import { withExamOptions } from '../src/lib/exam/examDocument';
 
 const preset = (id: string) => LAYOUT_PRESETS.find((p) => p.id === id)!.fields;
 
