@@ -1,26 +1,24 @@
 /** The connector's ink check (issue #361, docs/dev/agent_bridge.md): which new marks touch the student's writing on the rendered scan, and the nearest spot on clear paper. Pure; the pixels come from `raster.ts`. */
 import { markBox } from '#lib/grading/strokeGeometry';
 import type { VectorStroke } from '#lib/grading/gradingStore';
-import type { FracRect, PageLayout } from './layout';
+import { EDGE, PX_PER_MM, type FracRect, type PageLayout } from './layout';
 import type { PagePixels } from './marks';
 import type { Raster } from './raster';
 
 /** Ink-map pixels per stroke pixel: about 4.25 px per mm, enough for pen strokes. */
 export const INK_SCALE = 0.75;
-/** Stroke pixels per millimetre: scans render at scale 2 on A4 geometry. */
-const PX_PER_MM = (2 * 72) / 25.4;
 /** Clear paper a mark keeps around itself. */
 const MARGIN_MM = 1;
 /** Ink pixels under a mark (with its margin) from which it counts as touching the writing; below is scanner noise. */
 const MIN_INK = 6;
 /** Straight dark runs at least this long are printed rules and box edges, not handwriting. */
 const RULE_MM = 12;
+/** Ink-map pixels beside a run checked for ink: printed rules are thinner than this, filled writing is not. */
+const RULE_THICK = 4;
 /** How far the search for a clear spot goes. */
 const SEARCH_MM = 15;
 /** Room around printed text when it is cleared, so the layout's small offsets leave no edges behind: on a measured page, and on one placed as printed (a skewed scan is a few mm off). */
 export const PRINT_PAD_MM = { measured: 0.8, unmeasured: 2 } as const;
-/** Strip along the page edges a suggestion keeps clear of (page fraction). */
-const EDGE = 0.02;
 /** Half the drawn width of a line or pen mark, in stroke pixels. */
 const LINE_HALF_WIDTH = 2;
 
@@ -38,17 +36,23 @@ export function isInk(r: number, g: number, b: number): boolean {
   return lum < 165 || (Math.max(r, g, b) - Math.min(r, g, b) >= 50 && lum < 235);
 }
 
-/** Clears every horizontal and vertical run of ink at least `run` pixels long. */
+/** Clears every thin horizontal and vertical run of ink at least `run` pixels long; a run with ink `RULE_THICK` pixels to both sides is part of a wider area (writing, a scribble) and stays. */
 function dropRules(mask: Uint8Array, width: number, height: number, run: number): void {
   const rules: number[] = [];
   const scan = (count: number, length: number, at: (i: number, j: number) => number) => {
+    const inkAt = (i: number, j: number) => i >= 0 && i < count && mask[at(i, j)] === 1;
+    const thin = (i: number, from: number, to: number) => {
+      let wide = 0;
+      for (let k = from; k < to; k++) if (inkAt(i - RULE_THICK, k) || inkAt(i + RULE_THICK, k)) wide++;
+      return wide < (to - from) / 2;
+    };
     for (let i = 0; i < count; i++) {
       let start = -1;
       for (let j = 0; j <= length; j++) {
         const on = j < length && mask[at(i, j)] === 1;
         if (on && start < 0) start = j;
         if (!on && start >= 0) {
-          if (j - start >= run) for (let k = start; k < j; k++) rules.push(at(i, k));
+          if (j - start >= run && thin(i, start, j)) for (let k = start; k < j; k++) rules.push(at(i, k));
           start = -1;
         }
       }
@@ -162,9 +166,16 @@ export function inkWarnings(strokes: readonly VectorStroke[], pages: readonly Pa
     const ink = (dx: number, dy: number) =>
       isPath(stroke) ? inkNearPath(map, stroke.points.map((p) => ({ x: p.x + dx, y: p.y + dy })), LINE_HALF_WIDTH + margin) : inkInBox(map, shift(grow(box, margin), dx, dy));
     if (ink(0, 0) < MIN_INK) return;
-    const printed = layout.printed.filter((p) => p.page === page).map((p) => ({ left: p.left * size.width, right: p.right * size.width, top: p.top * size.height, bottom: p.bottom * size.height }));
+    const px = (r: FracRect): Box => ({ left: r.left * size.width, right: r.right * size.width, top: r.top * size.height, bottom: r.bottom * size.height });
+    const answerBoxes = layout.fields.filter((f) => f.page === page && f.type === 'box');
+    const isAnswerBox = (o: FracRect) => answerBoxes.some((f) => f.left === o.left && f.right === o.right && f.top === o.top && f.bottom === o.bottom);
+    // Printed text, score and MC boxes, corner marks and the other new marks; an answer box is where marks belong.
+    const blocked = [
+      ...layout.obstacles.filter((o) => o.page === page && !isAnswerBox(o)).map(px),
+      ...strokes.flatMap((s, i) => (i !== index && (s.pageNumber ?? 1) === page ? [markBox(s)] : [])).filter((b): b is Box => !!b),
+    ];
     const fits = (b: Box) =>
-      b.left >= EDGE * size.width && b.right <= (1 - EDGE) * size.width && b.top >= EDGE * size.height && b.bottom <= (1 - EDGE) * size.height && !printed.some((p) => b.left < p.right && p.left < b.right && b.top < p.bottom && p.top < b.bottom);
+      b.left >= EDGE * size.width && b.right <= (1 - EDGE) * size.width && b.top >= EDGE * size.height && b.bottom <= (1 - EDGE) * size.height && !blocked.some((p) => b.left < p.right && p.left < b.right && b.top < p.bottom && p.top < b.bottom);
     const spot = offsets(isPath(stroke)).find(({ dx, dy }) => fits(shift(box, dx, dy)) && ink(dx, dy) < MIN_INK);
     const frac = (p: { x: number; y: number }) => ({ x: round3(p.x / size.width), y: round3(p.y / size.height) });
     const moved = spot && stroke.points.map((p) => frac({ x: p.x + spot.dx, y: p.y + spot.dy }));

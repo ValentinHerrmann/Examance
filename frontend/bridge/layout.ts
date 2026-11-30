@@ -148,7 +148,7 @@ export function pageLayout(payload: Pick<OmrTemplatePayload, 'pages'>, areas: re
 /** Free zones narrower or lower than this (page fractions) are dropped. */
 const MIN_ZONE = { width: 0.05, height: 0.012 };
 /** Strip along the page edges kept free of marks (scanner borders, corner marks). */
-const EDGE = 0.02;
+export const EDGE = 0.02;
 
 /** The x-stretches of [EDGE, 1 - EDGE] that no blocker covers. */
 function freeIntervals(blocked: readonly FracRect[]): [number, number][] {
@@ -240,7 +240,7 @@ export interface PlacementWarning {
 }
 
 /** Stroke pixels per millimetre: scans render at scale 2 on A4 geometry. */
-const PX_PER_MM = (2 * 72) / 25.4;
+export const PX_PER_MM = (2 * 72) / 25.4;
 /** A mark farther than this from every answer field of its exercise reads as unrelated. */
 export const MAX_ANSWER_GAP_MM = 12;
 /** An underline counts for a wrong stamp when it ends this close to it. */
