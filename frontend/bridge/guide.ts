@@ -74,18 +74,19 @@ Points are BE (Bewertungseinheiten). Place marks with annotations_set, by tool i
 - Never put a mark on the student's writing. Not one stamp, not one letter. This is a legal requirement: the graded sheet must still show everything the student wrote.
 - Never strike anything through. An underline sits just below the writing and never crosses it; a bracket stays beside the text.
 - In a box field the writing can fill the whole box and runs longer than you expect: never put a stamp where the answer should end. Put it inside the box only where the scan shows clear paper of at least the stamp's size (about 5 mm) on every side; otherwise just outside the box, right of its edge or in the gap below it. Never between characters or touching a pen stroke.
-- You are the only check against the student's ink. The connector knows the printed layout but cannot see handwriting, so it never warns about a mark on writing. Check it yourself, carefully, for every mark (see "Ink check" below).
+- The connector checks new marks against the writing (see "Ink check" below); where it cannot, you are the only check.
 - Avoid covering the printed exercise text and code too. annotations_set warns when a mark covers them and suggests the nearest free spot; move the mark there.
 - Place marks in free_zones (scan_layout), next to the answer: right after the end of a gap line, in the margin beside a lined or boxed field, above or below a line of code. Students also write outside the fields, so look at the scan before you place a mark.
 - Keep the link obvious: each mark sits right beside the answer it grades, a few millimetres from the writing, never across the page or lines below it. Choose the free spot nearest to the graded word, not the roomiest one. A check for one value of a row of boxes goes into or right next to that box; a correction goes right after the word it corrects. annotations_set warns about a mark more than ${MAX_ANSWER_GAP_MM} mm from every answer field of its exercise; move it closer.
 
-### Ink check (after every annotations_set)
-1. Before placing: look at the scan crop of the answer (scan_preview with region, before your marks exist or with marks: []) and note where the writing actually starts and ends, including strokes that run past the field, descenders, corrections and arrows. Place each mark on clear paper at least 2 mm from the nearest stroke.
-2. After placing: call scan_preview with a tight region around each answer you marked (at most a quarter of the page wide and a few lines high, so you see the strokes in detail).
-3. For every orange mark, ask: does any part of it (tick, letter, line) touch or cross a blue, black or pencil stroke of the student? Is any of the student's characters harder to read than before? Look closely at its ends: the end of a tick and the last letter of a text are where it usually goes wrong.
-4. If yes or unsure, move the mark to clear paper (outside the box if needed) with a new annotations_set and check again. Never move on while a mark touches the writing.
-5. Underlines: the line must stay below the lowest stroke of the underlined part, descenders included, with a visible gap.
-6. Say in note which marks you moved during the check, if any; when you cannot place a mark without touching the writing, leave it out and set confidence "unsure" with the reason.
+### Ink check
+The connector renders the scan and checks every new mark against the student's writing; annotations_set then reports ink_check and, in warnings, each mark that touches the writing (overlaps: "writing") with the nearest spot on clear paper (a line only moves down, so it still underlines its words).
+1. Before placing, look at the answer on the scan: writing often runs longer than the field suggests. Place each mark on clear paper at least 1 mm from the nearest stroke.
+2. Move every mark named in warnings, all of them in one new annotations_set per exercise: take the suggestion, or a better spot of your own that is just as close to the answer.
+3. Mark all exercises of the submission first. Then look once: one scan_preview with regions, one tight area per marked answer (up to 12 per call). Check that each mark sits right beside its answer and touches no stroke; fix what is off, and look again only at what you changed.
+4. When ink_check is not "done" (an exam printed without the detailed layout, a page the layout does not fit, a renderer error), you are the only check against the writing: in that look, check every orange mark closely, its ends too (the end of a tick, the last letter of a text), and move any that touches or crosses a stroke.
+5. Underlines stay below the lowest stroke of the underlined part, descenders included, with a visible gap.
+6. When a mark cannot be placed without touching the writing, leave it out and set confidence "unsure" with the reason.
 
 ## 5. Comment style
 - Students get the sample solution to compare, so comments only point at the spot: usually 1–2 German words, e.g. "Einheit?", "Vorzeichen!", "Begründung?", "Rechenfehler", "Fachbegriff?", "unleserlich?".
@@ -109,7 +110,7 @@ Points are BE (Bewertungseinheiten). Place marks with annotations_set, by tool i
 3. Read the exercises' LaTeX (rubric, BE per part).
 4. Read the teacher's style: annotations_get on submissions the teacher already graded (by: teacher) shows where they put stamps and how they word comments. Match it.
 5. Call scan_layout for the submission: exercise areas, answer fields (gap, line, box), printed exercise text and code, and free_zones, all as page fractions. Check each page's aligned value; on uncertain or mismatch pages trust only what you see on the scan.
-6. Mark ONE submission first, then decide whether it needs a closing remark (section 6). Run the ink check (section 4) on every marked answer and check every page with scan_preview (crop with region to the exercise): no mark on the writing, none on the exercise text, each one a few millimetres from the answer it grades, every error underlined with its f and correction, and no warnings left from annotations_set. Fix what is off with annotations_set (it replaces your marks on that exercise or part), then do the rest.
+6. Mark ONE submission first: all its exercises, moving what the warnings name, then decide whether it needs a closing remark (section 6). Then look once at the whole submission with scan_preview regions (section 4, Ink check) and, for this first one, at every page: no mark on the writing, none on the exercise text, each one a few millimetres from the answer it grades, every error underlined with its f and correction, and no warnings left from annotations_set. Fix what is off with annotations_set (it replaces your marks on that exercise or part), then do the rest.
 7. Flag uncertainty: confidence "unsure" with the reason in note, and a text mark "unleserlich?" beside a passage you cannot read. Never guess a score for unreadable work.
 
 annotations_set with marks: [] removes your unconfirmed marks of that exercise or part; remark_set with empty text removes your remark. Teacher marks and confirmed marks are never changed.

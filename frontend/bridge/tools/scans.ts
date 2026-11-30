@@ -17,6 +17,9 @@ function authorOf(s: VectorStroke): MarkAuthor {
 }
 
 /** Marks per exercise, part, page and author (the teacher, AI marks still to confirm, confirmed AI marks), counted by tool (stamps such as check_full, pen strokes); coordinates stay out. */
+/** Areas one scan_preview call may show. */
+const MAX_REGIONS = 12;
+
 export function summarizeStrokes(strokes: VectorStroke[]) {
   const groups = new Map<string, { exercise_id?: string; part?: string; page?: number; by: MarkAuthor; tools: Record<string, number> }>();
   for (const s of strokes) {
@@ -55,17 +58,19 @@ export function registerScanTools(ctx: StudentContext): void {
   );
 
   const fraction = z.number().min(0).max(1);
+  const area = z.object({ left: fraction, top: fraction, right: fraction, bottom: fraction }).refine((r) => r.right > r.left && r.bottom > r.top, 'region needs right > left and bottom > top');
   ctx.server.registerTool(
     'scan_preview',
     {
-      title: 'Preview one scan page with its marks',
-      description: `Writes one page of a submission's scan, with the marks drawn as the app draws them (your unconfirmed marks orange, the rest red), to a PDF file in a private temporary folder; open the file to look at it. Give region (page fractions, 0..1 from the top left) to crop to the part you want to check, e.g. one exercise: a small crop costs far fewer tokens than the whole page. Use it after every annotations_set to check that no mark touches the student's writing (the connector cannot see handwriting, so this look is the only check; crop tightly around each marked answer) or the exercise text and that each mark sits right beside the answer it grades. Text in characters outside Western European ones shows as "?" here only. ${LOCAL_ONLY}`,
+      title: 'Preview scan pages or areas with their marks',
+      description: `Writes one page of a submission's scan, with the marks drawn as the app draws them (your unconfirmed marks orange, the rest red), to a PDF file in a private temporary folder; open the file to look at it. Give region (page fractions, 0..1 from the top left) to crop to the part you want to check, e.g. one exercise: a small crop costs far fewer tokens than the whole page. Or give regions (up to ${MAX_REGIONS}, each with its page) instead of page and region to get every area in one file, one PDF page per area: check a whole submission in one look. Use it to check that each mark sits right beside the answer it grades and touches neither the writing nor the exercise text (annotations_set already checks the writing when its ink_check is done). Text in characters outside Western European ones shows as "?" here only. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),
-        page: z.number().int().min(1),
+        page: z.number().int().min(1).optional(),
         include_marks: z.boolean().default(true),
-        region: z.object({ left: fraction, top: fraction, right: fraction, bottom: fraction }).refine((r) => r.right > r.left && r.bottom > r.top, 'region needs right > left and bottom > top').optional(),
+        region: area.optional(),
+        regions: z.array(area.and(z.object({ page: z.number().int().min(1) }))).min(1).max(MAX_REGIONS).optional(),
       },
       // Writes a file into its private temporary folder only.
       annotations: { readOnlyHint: false, destructiveHint: false },
@@ -74,16 +79,24 @@ export function registerScanTools(ctx: StudentContext): void {
       answer(ctx, 'scan_preview', async () => {
         requireStudentScope(ctx, 'scans:read');
         const { id, pdf, strokes } = await openScan(ctx, args.exam_id, args.submission_id);
+        const views = args.regions ?? (args.page ? [{ page: args.page, ...args.region }] : null);
+        if (!views) throw new Error('give page (with an optional region) or regions');
         const src = await scanDocument(pdf);
-        if (args.page > src.getPageCount()) throw new Error(`page ${args.page}: the scan has ${src.getPageCount()} page(s)`);
         const out = await PDFDocument.create();
-        const [page] = await out.copyPages(src, [args.page - 1]);
-        out.addPage(page);
-        if (args.include_marks) await drawStrokesOnPdf(out, page, strokes, args.page);
-        if (args.region) cropToRegion(page, args.region);
+        for (const view of views) {
+          if (view.page > src.getPageCount()) throw new Error(`page ${view.page}: the scan has ${src.getPageCount()} page(s)`);
+          const [page] = await out.copyPages(src, [view.page - 1]);
+          out.addPage(page);
+          if (args.include_marks) await drawStrokesOnPdf(out, page, strokes, view.page); // NOSONAR: at most MAX_REGIONS pages
+          if (view.left !== undefined) cropToRegion(page, view as { left: number; top: number; right: number; bottom: number });
+        }
         const temp = await privateTempDir();
-        const file = await writeLocalFile(ctx.config, path.join(temp, `${id}-page${args.page}-preview.pdf`), ['.pdf'], 'pdf_path', await out.save(), { extraRoot: temp, cache: false });
-        return { pdf_path: file, page: args.page, region: args.region, marks: args.include_marks ? strokes.filter((st) => (st.pageNumber ?? 1) === args.page).length : undefined };
+        const name = args.regions ? `${id}-${views.length}-areas-preview.pdf` : `${id}-page${args.page}-preview.pdf`;
+        const file = await writeLocalFile(ctx.config, path.join(temp, name), ['.pdf'], 'pdf_path', await out.save(), { extraRoot: temp, cache: false });
+        const marksOn = (page: number) => strokes.filter((st) => (st.pageNumber ?? 1) === page).length;
+        return args.regions
+          ? { pdf_path: file, areas: views.length }
+          : { pdf_path: file, page: args.page, region: args.region, marks: args.include_marks ? marksOn(args.page!) : undefined };
       }),
   );
 }

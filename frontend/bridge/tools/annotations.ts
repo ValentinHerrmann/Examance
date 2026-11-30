@@ -9,6 +9,8 @@ import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord 
 import { markLines, TEXT_MARK_LINES, TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
 import { findRemark, REMARK_MAX, remarkAnchor, setRemark } from '#lib/grading/closingRemark';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
+import { renderPages } from '../raster';
+import { INK_SCALE, PRINT_PAD_MM, clearRects, inkMap, inkWarnings, type InkMap } from '../ink';
 import { MAX_ANSWER_GAP_MM, freeZones, hasDetailedLayout, layoutAreas, overlapWarnings, pageAlignment, pageLayout, placementWarnings, type FracRect } from '../layout';
 import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMarks, TEXT_SIZE, type Mark, type PagePixels } from '../marks';
 import { loadScores } from '../results';
@@ -90,6 +92,31 @@ async function layoutOf(ctx: StudentContext, exam: ExamRecord, sub: SubmissionRe
   return { payload, areas, alignment, layout, zones };
 }
 
+type FoundLayout = NonNullable<Awaited<ReturnType<typeof layoutOf>>>;
+
+/** The ink check of new marks on the rendered scan; never fails the write: a renderer error comes back as the reason it did not run. */
+async function inkCheck(ctx: StudentContext, pdf: Uint8Array, pages: PagePixels[], placed: VectorStroke[], found: FoundLayout) {
+  const wanted = new Map<number, PagePixels>();
+  for (const s of placed) {
+    const page = s.pageNumber ?? 1;
+    const size = pages[page - 1];
+    const aligned = found.alignment[page - 1]?.aligned;
+    if (size && (aligned === 'measured' || aligned === 'unmeasured')) wanted.set(page, { width: size.width * INK_SCALE, height: size.height * INK_SCALE });
+  }
+  if (wanted.size === 0) return { warnings: [], ink_check: 'skipped: the layout does not fit these pages; check the writing on scan_preview' };
+  try {
+    const rasters = await renderPages(ctx.config, pdf, wanted);
+    const maps = new Map<number, InkMap>();
+    for (const [page, raster] of rasters) {
+      const pad = found.alignment[page - 1]?.aligned === 'measured' ? PRINT_PAD_MM.measured : PRINT_PAD_MM.unmeasured;
+      maps.set(page, inkMap(raster, clearRects(found.layout, page, pages[page - 1], pad)));
+    }
+    return { warnings: inkWarnings(placed, pages, maps, found.layout), ink_check: 'done' };
+  } catch (err) {
+    return { warnings: [], ink_check: `failed (${err instanceof Error ? err.message : String(err)}); check the writing on scan_preview` };
+  }
+}
+
 export function registerAnnotationTools(ctx: StudentContext): void {
   if (!ctx.requested.has('annotations:write')) return;
   ctx.server.registerTool(
@@ -145,7 +172,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'annotations_set',
     {
       title: 'Mark one exercise on a scan',
-      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes a short correction, usually 1–2 words (e.g. the correct value next to a wrong answer; students also get the sample solution): it wraps at word boundaries at ${TEXT_MARK_MAX} characters per line (\\n breaks a line) onto at most ${TEXT_MARK_LINES} lines, the first starting at x on baseline y, the next ones below; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that cover printed text (with the nearest free spot), marks more than ${MAX_ANSWER_GAP_MM} mm from every answer field of their exercise, and wrong stamps without an underline. Every error gets three marks: a line just below the wrong part, the wrong stamp at its end, the correction right after. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
+      description: `Replaces YOUR unconfirmed marks on one exercise (or one part) of a submission's scan; the teacher's marks and marks they confirmed are never touched. Marks are orange in the app until the teacher confirms the exercise. Place each mark by page and x/y as fractions of the page (0..1 from the top left). ${STAMP_HELP} A stamp's x/y is its anchor: the tick's bend, the text's start on its baseline. text writes a short correction, usually 1–2 words (e.g. the correct value next to a wrong answer; students also get the sample solution): it wraps at word boundaries at ${TEXT_MARK_MAX} characters per line (\\n breaks a line) onto at most ${TEXT_MARK_LINES} lines, the first starting at x on baseline y, the next ones below; size is its height as a page fraction (${TEXT_SIZE.min} to ${TEXT_SIZE.max}, default ${TEXT_SIZE.default}); it counts no points. pen draws a freehand path through its points, line a straight line between two points. The stamps' sum IS the point suggestion for the exercise (per part, when given), exactly as the teacher's stamps would count, and comes back as points/part_points: for stamped exercises scores_suggest is not needed. Without stamps its points stay as they are. Never place a mark on the student's writing; avoid the exercise text: use free_zones from scan_layout, right beside the answer. warnings name marks that touch the student's writing (the connector renders the scan and checks; ink_check says whether it ran) or cover printed text, each with the nearest clear spot, marks more than ${MAX_ANSWER_GAP_MM} mm from every answer field of their exercise, and wrong stamps without an underline. Every error gets three marks: a line just below the wrong part, the wrong stamp at its end, the correction right after. marks: [] removes your marks. Free-text exercises only, never MC questions or exercises with locked_for_ai. Read examance://guide/grading, scan_layout and the scan first; check the result with scan_preview. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),
@@ -166,10 +193,12 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         let layer: VectorStroke[] = [];
         let placed: VectorStroke[] = [];
         let pages: PagePixels[] = [];
+        let pdf: Uint8Array = new Uint8Array();
         // The teacher may save between our read and write: then read again and retry once.
         for (let attempt = 0; ; attempt++) {
           const scan = await readScan(ctx, exam.id, sub.id); // NOSONAR: at most two rounds
           pages = scan.pages;
+          pdf = scan.pdf;
           placed = marksToStrokes(args.marks as Mark[], scan.pages, target, randomUUID);
           layer = replaceAgentMarks(scan.strokes, target, placed);
           if (await writeLayer(ctx, exam.id, sub.id, layer, scan.iv)) break; // NOSONAR
@@ -182,16 +211,19 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         const detailed = found && hasDetailedLayout(found.payload) ? found : undefined;
         const covering = detailed ? overlapWarnings(placed, pages, detailed.layout, detailed.zones) : [];
         const loose = detailed ? placementWarnings(placed, pages, detailed.layout) : [];
+        const ink = detailed ? await inkCheck(ctx, pdf, pages, placed, detailed) : { warnings: [], ink_check: 'unavailable: this exam was printed without the detailed layout; check the writing on scan_preview' };
         const earlier = existing?.score;
         const differs = earlier != null && row.score != null && earlier !== row.score && placed.some(isPointStamp);
         return {
           marks: args.marks.length,
           points: row.score,
           part_points: row.partScores,
-          ...(covering.length || loose.length || differs
+          ink_check: ink.ink_check,
+          ...(covering.length || loose.length || ink.warnings.length || differs
             ? {
                 warnings: [
                   ...covering.map((w) => ({ ...w, message: `mark ${w.mark_index} covers printed ${w.overlaps === 'code' ? 'code' : 'exercise text'}; it was stored anyway: move it${w.suggestion ? ' to the suggestion' : ''} with a new annotations_set` })),
+                  ...ink.warnings.map((w) => ({ ...w, message: `mark ${w.mark_index} touches the student's writing; it was stored anyway: move it${w.suggestion ? ' to the suggestion' : ' onto clear paper'} with a new annotations_set` })),
                   ...loose.map((w) => ({
                     ...w,
                     message:
@@ -203,7 +235,10 @@ export function registerAnnotationTools(ctx: StudentContext): void {
                 ],
               }
             : {}),
-          next: 'Ink check now: the connector cannot see handwriting, so call scan_preview with a tight region around each answer you marked and make sure no mark touches or crosses a student stroke; move any that does with a new annotations_set (examance://guide/grading, "Ink check"). The teacher checks the orange marks and confirms the exercise in Examance (step "Check MC", AI point suggestions).',
+          next:
+            ink.ink_check === 'done'
+              ? 'Move every mark named in warnings with a new annotations_set (the connector checked your marks against the writing on the scan). When all exercises of this submission are marked, look once with scan_preview and regions around every marked answer; the teacher then confirms in Examance.'
+              : 'The connector could not check your marks against the writing (see ink_check): look at each marked answer with scan_preview (regions, tight crops) and move any mark that touches a stroke. The teacher then confirms in Examance.',
         };
       }),
   );

@@ -2,6 +2,7 @@
 // `npm run bridge:keygen` (`--keygen`) writes a new signing key to .bridge-signing-key and prints its public key.
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,6 +61,8 @@ function version() {
 const key = signingKey();
 const publicKeys = [publicX(key), ...(process.env.BRIDGE_SIGNING_PREVIOUS_PUBLIC_KEYS ?? '').split(/[\s,]+/).filter(Boolean)];
 const engineSums = fs.readFileSync(path.join(root, 'static', 'core', 'latex-engine', 'SHA256SUMS'), 'utf8');
+// PDFium renders scans for the connector's ink check; served gzipped beside the connector and pinned by its checksum in the bundle.
+const pdfium = fs.readFileSync(path.join(root, 'node_modules', '@embedpdf', 'pdfium', 'dist', 'pdfium.wasm'));
 
 async function bundle(input, file, external) {
   const { build } = await import('rolldown');
@@ -73,6 +76,7 @@ async function bundle(input, file, external) {
       define: {
         __BRIDGE_VERSION__: JSON.stringify(version()),
         __ENGINE_SUMS__: JSON.stringify(engineSums),
+        __PDFIUM_SHA256__: JSON.stringify(createHash('sha256').update(pdfium).digest('hex')),
         __BRIDGE_PUBLIC_KEYS__: JSON.stringify(publicKeys),
       },
     },
@@ -93,6 +97,7 @@ const manifest = { version: version(), file: connectorFile, sha256: sha256(conne
 // Must match signedBytes() in bridge/launcherCore.ts.
 const signed = Buffer.from(`examance-connector\n${manifest.version}\n${manifest.file}\n${manifest.sha256}\n${manifest.min_launcher}`, 'utf8');
 const full = { ...manifest, key: publicKeys[0], signature: sign(null, signed, key).toString('base64url') };
+fs.writeFileSync(path.join(outDir, 'pdfium.wasm.gz'), gzipSync(pdfium, { level: 9 }));
 fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(full, null, 2)}\n`);
 fs.writeFileSync(path.join(outDir, 'SHA256SUMS'), `${sha256(launcher)}  ${launcherFile}\n${manifest.sha256}  ${connectorFile}\n`);
 console.log(`bridge: launcher ${(launcher.length / 1024).toFixed(0)} KiB, connector ${(connector.length / 1024).toFixed(0)} KiB, version ${manifest.version}, key ${publicKeys[0]}`);
