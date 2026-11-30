@@ -180,7 +180,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         part: z.string().max(8).optional().describe('Part letter the marks belong to, e.g. "a"; leave out for the exercise as a whole.'),
         marks: z.array(mark).max(200),
         confidence: z.enum(['sure', 'unsure']).describe('"unsure" when the teacher should look closely.'),
-        note: z.string().min(1).max(500).describe('Short reason the teacher reads beside the suggestion.'),
+        note: z.string().min(1).max(500).describe('Short reason the teacher reads beside the suggestion: the sample solution\'s elements with ✓ or ✗, e.g. "EH: Ergebnis 84 ✓, Rechenweg 42*1+42 ✗".'),
       },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
