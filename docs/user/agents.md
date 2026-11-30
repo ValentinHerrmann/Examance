@@ -35,7 +35,13 @@ If the agent says it cannot read student data, check:
 
 The connector itself tells the agent which point is missing.
 
-On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast. If Settings reports the connector as **outdated**, download it again.
+On the first compile the connector downloads the LaTeX engine and the LaTeX files (about 100 MB) and keeps them in a cache folder on your computer, so later compiles are fast.
+
+You download the connector **only once**: every time your AI client starts it, it fetches the current version from your Examance and runs it only if it carries your installation's signature. If Examance is updated while your agent is working, the agent tells you to restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). Without a network connection it uses the last version it fetched. Download it again only if it asks you to.
+
+### Check that the connector is up to date {#check}
+
+- **Ask your agent** "Which Examance connector are you running?". It answers with the connector's version and **build** (a short code that changes with every update), whether it was just downloaded or came from the cache, and whether your Examance already offers a newer one. If it says a restart is needed, restart the connector (in Claude Code: `/mcp`, then reconnect "examance"). If it says it runs as a **stand-alone file**, your AI client points at an old copy that never updates: download the connector again in Settings and point your client at that file.
 
 ## Faster answers {#speed}
 

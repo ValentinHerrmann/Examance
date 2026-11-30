@@ -64,8 +64,10 @@
   Cache-Control: public, max-age=0, must-revalidate
   Content-Type: application/octet-stream
 
-# The agent bridge (issue #361): built by `npm run bridge:build`, a download run with
-# Node on the teacher's machine, never a script of this site; revalidated, as it is not hashed.
+# The agent connector (issue #361): built by `npm run bridge:build`, the launcher download and
+# the signed connector it fetches, run with Node on the teacher's machine, never a script of
+# this site; revalidated, as they are not hashed, so a launcher sees a new release at once
+# (the launcher reads manifest.json whatever its Content-Type).
 /agent/*
   Cache-Control: public, max-age=0, must-revalidate
   Content-Type: text/javascript; charset=utf-8

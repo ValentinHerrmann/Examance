@@ -9,7 +9,7 @@ export const agents: Translations['agents'] = {
         heading: 'Connector',
         download: 'Download the connector',
         unavailable: 'The connector is not available on this server yet.',
-        hint: 'Needs Node.js 22 or newer. Start it with "node examance-mcp.mjs"; pass the address and the token as environment variables.',
+        hint: 'Needs Node.js 22 or newer. Start it with "node examance-mcp.mjs"; pass the address and the token as environment variables. You download it only once: every time it starts, it fetches the current version, signed by this server.',
         claudeCode: 'Claude Code',
         json: 'Other MCP clients (Claude Desktop, LM Studio, Cline, …)',
         speedHint: 'Faster answers in Claude Code: start it with ENABLE_TOOL_SEARCH=false so all Examance tools load at once (the reading tools always do). claude --debug=mcp shows how long each tool call took.',
