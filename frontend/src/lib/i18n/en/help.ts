@@ -232,7 +232,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Annotating',
-                p1: 'Marks and stamps sit on a layer above the scan; the original stays untouched. Text writes a short correction (up to 3 lines) where you tap; the closing remark below the scoring panel goes in one line below the score table. Click an exercise in the scoring panel to make it the stamp target. Scroll through the pages; Ctrl + mouse wheel or pinching zooms.',
+                p1: 'Marks and stamps sit on a layer above the scan; the original stays untouched. Text writes a short correction (up to 3 lines) where you tap; the closing remark below the scoring panel goes in one line below the score table, ending flush with its right edge. Click an exercise in the scoring panel to make it the stamp target. Scroll through the pages; Ctrl + mouse wheel or pinching zooms.',
                 p2: 'Points are awarded per exercise. Total score and grade follow continuously from the grading key.',
             },
             s6: {

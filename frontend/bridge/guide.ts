@@ -83,7 +83,7 @@ Points are BE (Bewertungseinheiten). Place marks with annotations_set, by tool i
 - Full sentences are only for the closing remark.
 
 ## 6. Closing remark
-- Every graded submission gets one closing remark with remark_set: one line of up to ${REMARK_MAX} characters, placed by the app below the printed score table.
+- Every graded submission gets one closing remark with remark_set: one line of up to ${REMARK_MAX} characters, placed by the app below the printed score table, ending flush with its right edge.
 - Encouraging and fitting the result, e.g. "Super!", "Toll!" or "Schön!" for a very good one, "Das kannst du besser – achte beim nächsten Mal besonders auf die Einheiten." for a weak one, "Nächstes Mal läuft's dann bestimmt umso besser!" for a poor one.
 - Graded PDFs of the student stay blocked until the teacher confirms or changes it.
 

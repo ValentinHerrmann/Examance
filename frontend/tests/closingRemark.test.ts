@@ -46,11 +46,21 @@ describe('multi-line text marks', () => {
 });
 
 describe('closing remark', () => {
-  it('sits one line below the score table, left-aligned with it', () => {
+  it('sits below the score table, ending flush with its right edge', () => {
     const a = remarkAnchor(template, pages, 'Super!');
     expect(a.page).toBe(1);
-    expect(a.x).toBe(140);
-    expect(a.y).toBe(Math.round(((842 - 600) / 842) * 1684 + TEXT_LINE_HEIGHT * a.fontPx));
+    expect(a.x).toBe(612);
+    const tableBottom = ((842 - 600) / 842) * 1684;
+    expect(a.y - 0.78 * a.fontPx).toBeGreaterThan(tableBottom);
+    const box = markBox({ tool: 'text', remark: true, points: [{ x: a.x, y: a.y }], text: 'Super!', fontPx: a.fontPx })!;
+    expect(box.right).toBeLessThanOrEqual(a.x + 6);
+    expect(box.left).toBeLessThan(a.x - 50);
+  });
+
+  it('stays below a table at the foot of the page, shrinking the font to the room left', () => {
+    const low = [{ ...template[0], scoreBoxes: [{ box: 'cell', position: 1, rect: [70, 20, 120, 50] }] }] as unknown as OmrPageTemplate[];
+    const a = remarkAnchor(low, pages, 'Du kannst das besser!');
+    expect(a.y - 0.78 * a.fontPx).toBeGreaterThan(((842 - 20) / 842) * 1684);
   });
 
   it('shrinks a long remark to the table width, not below the small size', () => {

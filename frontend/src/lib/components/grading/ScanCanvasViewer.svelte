@@ -212,7 +212,7 @@
   /** Writes the closing remark below the printed score table (`grading/closingRemark.ts`); empty text removes it. */
   export function setRemark(text: string) {
     const sizes = pageSizes.map((s) => ({ width: s.w, height: s.h }));
-    applyLayer(setRemarkIn(strokes, text, remarkAnchor(scoreBoxes?.pages, sizes, text)));
+    applyLayer(setRemarkIn(strokes, text, remarkAnchor(scoreBoxes?.pages, sizes, text, (page) => scoreLayer.homography(page))));
   }
 
   export const confirmRemark = () => applyLayer(confirmRemarkIn(strokes, new Date().toISOString()));

@@ -77,7 +77,7 @@ Die Prüfung druckt neben jeder Aufgabe und jeder Teilaufgabe ein Punktekästche
 
 ## Schlussbemerkung {#closing-remark}
 
-Unter den Aufgaben hat die Punkteliste ein Feld **Schlussbemerkung**, z. B. „Super!“. Examance schreibt sie in einer Zeile unter die Punktetabelle des Deckblatts, in derselben Handschrift, und sie kommt ins korrigierte PDF. Ändern Sie den Text, um sie zu ändern; leeren Sie das Feld, um sie zu entfernen. Rückgängig wirkt wie bei jeder Markierung. Ohne gedruckte Punktetabelle steht sie unten auf Seite 1.
+Unter den Aufgaben hat die Punkteliste ein Feld **Schlussbemerkung**, z. B. „Super!“. Examance schreibt sie in einer Zeile unter die Punktetabelle des Deckblatts, rechtsbündig mit ihrem rechten Rand, in derselben Handschrift, und sie kommt ins korrigierte PDF. Ändern Sie den Text, um sie zu ändern; leeren Sie das Feld, um sie zu entfernen. Rückgängig wirkt wie bei jeder Markierung. Ohne gedruckte Punktetabelle steht sie unten rechts auf Seite 1.
 
 ## Multiple Choice beim Korrigieren {#multiple-choice}
 

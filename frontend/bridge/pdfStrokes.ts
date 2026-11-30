@@ -46,6 +46,7 @@ class PdfStrokeContext implements StrokeContext {
   lineCap: CanvasLineCap = 'round';
   lineJoin: CanvasLineJoin = 'round';
   font = '10px sans-serif';
+  textAlign: CanvasTextAlign = 'left';
   private dash: number[] = [];
   private paths: Point[][] = [];
 
@@ -87,7 +88,8 @@ class PdfStrokeContext implements StrokeContext {
     // Standard fonts know WinAnsi only; anything else shows as "?" here (the app itself draws every character).
     const known = new Set(font.getCharacterSet());
     const safe = [...text].map((c) => (known.has(c.codePointAt(0) ?? 0) ? c : '?')).join('');
-    this.page.drawText(safe, { ...this.map.toUser({ x, y }), size: px / this.map.scale, font, color: colorOf(this.fillStyle), rotate: degrees(this.map.rotation) });
+    const start = this.textAlign === 'right' || this.textAlign === 'end' ? x - font.widthOfTextAtSize(safe, px) : x;
+    this.page.drawText(safe, { ...this.map.toUser({ x: start, y }), size: px / this.map.scale, font, color: colorOf(this.fillStyle), rotate: degrees(this.map.rotation) });
   }
 }
 

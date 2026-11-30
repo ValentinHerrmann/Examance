@@ -138,7 +138,7 @@ export const grading = {
     remark: {
         label: 'Schlussbemerkung',
         placeholder: 'z. B. Super!',
-        hint: 'Eine Zeile unter der Punktetabelle des Deckblatts.',
+        hint: 'Eine Zeile unter der Punktetabelle des Deckblatts, rechtsbündig.',
         aiHint: 'Vorschlag eines KI-Agenten: auf dem Scan orange, bis Sie bestätigen. Ändern Sie den Text, gilt er als Ihrer.',
         releaseBlocked: 'Die Schlussbemerkung eines KI-Agenten ist noch nicht bestätigt{name}. Bestätigen oder ändern Sie sie in der Korrektur, bevor Sie PDFs erstellen.',
     },

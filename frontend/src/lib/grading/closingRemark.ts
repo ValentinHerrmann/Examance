@@ -1,9 +1,10 @@
-/** The closing remark of a submission (issue #361): one line of text one line below the printed score table, written by the teacher or suggested by an AI agent. Pure; shared by the grading view, the graded PDF and the connector. */
+/** The closing remark of a submission (issue #361): one line of text one line below the printed score table, ending flush with its right edge, written by the teacher or suggested by an AI agent. Pure; shared by the grading view, the graded PDF and the connector. */
 import type { OmrPageTemplate } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
 import { isAgentStroke, isUnconfirmedAgentStroke } from './agentSuggestions';
 import type { VectorStroke } from './gradingStore';
-import { HAND_ADVANCE, REMARK_MAX, TEXT_LINE_HEIGHT, TEXT_MARK_SIZES } from './strokeGeometry';
+import { bubbleBBoxInImage, type Homography } from './omrRegistration';
+import { HAND_ADVANCE, REMARK_MAX, TEXT_MARK_SIZES } from './strokeGeometry';
 
 export { REMARK_MAX };
 
@@ -18,36 +19,59 @@ export interface RemarkAnchor {
 const EDGE = 0.04;
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const TABLE_BOXES = new Set(['cell', 'sum', 'grade']);
+/** Raster scale of stroke pixels (pdf.js scale 2), the scale the score boxes are aligned at. */
+const SCAN_SCALE = 2;
+/** Baseline below the table's lower edge and the descent below the baseline, in font sizes. */
+const BASELINE = 1;
+const DESCENT = 0.22;
+/** A score box is its cell's content, `\tabcolsep` (6 pt) inside the printed border on either side. */
+const CELL_PAD_PT = 6;
 
-/** The printed score table (cell, Σ and grade boxes) as page fractions of its page; null when the layout has none. */
-function scoreTable(template: readonly OmrPageTemplate[]): { index: number; left: number; right: number; bottom: number } | null {
+type Box = { left: number; right: number; bottom: number };
+
+/** The printed score table (cell, Σ and grade boxes) in stroke pixels of its page, through the scan's alignment when known; null when the layout has none. */
+function scoreTable(
+  template: readonly OmrPageTemplate[],
+  pages: readonly { width: number; height: number }[],
+  align?: (page: number) => Homography | null | undefined
+): { page: number; size: { width: number; height: number }; box: Box } | null {
   for (const [index, page] of template.entries()) {
     const boxes = (page.scoreBoxes ?? []).filter((b) => TABLE_BOXES.has(b.box));
-    if (boxes.length === 0) continue;
-    const xs = boxes.flatMap((b) => [b.rect[0], b.rect[2]]);
-    const ys = boxes.flatMap((b) => [b.rect[1], b.rect[3]]);
-    return { index, left: Math.min(...xs) / page.pageWidthPt, right: Math.max(...xs) / page.pageWidthPt, bottom: 1 - Math.min(...ys) / page.pageHeightPt };
+    const size = pages[index];
+    if (boxes.length === 0 || !size) continue;
+    const H = align?.(index + 1);
+    const rects = boxes.map(({ rect }) => {
+      const cell: [number, number, number, number] = [rect[0] - CELL_PAD_PT, rect[1], rect[2] + CELL_PAD_PT, rect[3]];
+      if (H) return bubbleBBoxInImage(H, cell, SCAN_SCALE, page.pageHeightPt);
+      const fx = size.width / page.pageWidthPt;
+      const fy = size.height / page.pageHeightPt;
+      return { minX: cell[0] * fx, maxX: cell[2] * fx, maxY: (page.pageHeightPt - cell[1]) * fy };
+    });
+    const box = { left: Math.min(...rects.map((r) => r.minX)), right: Math.max(...rects.map((r) => r.maxX)), bottom: Math.max(...rects.map((r) => r.maxY)) };
+    return { page: index + 1, size, box };
   }
   return null;
 }
 
-/** Where the remark goes, in stroke pixels of the scan's pages: one line below the score table, left-aligned with it, the font shrunk (not below the small size) to the table's width; without a known table, the bottom margin of page 1. */
-export function remarkAnchor(template: readonly OmrPageTemplate[] | null | undefined, pages: readonly { width: number; height: number }[], text: string): RemarkAnchor {
+/** Where the remark goes, in stroke pixels: `x` is where its text ends (it is drawn right-aligned), flush with the score table's right edge, its baseline one line below the table; the font shrinks (not below the small size) to the table's width and the room left below it. Without a known table, the bottom right of page 1. `align` maps a page to the scan's alignment (the grading view knows it; the connector does not). */
+export function remarkAnchor(
+  template: readonly OmrPageTemplate[] | null | undefined,
+  pages: readonly { width: number; height: number }[],
+  text: string,
+  align?: (page: number) => Homography | null | undefined
+): RemarkAnchor {
   const chars = Math.max(1, [...text].length);
-  const table = template ? scoreTable(template) : null;
-  const size = table ? pages[table.index] : undefined;
-  if (!table || !size) {
+  const table = template ? scoreTable(template, pages, align) : null;
+  const fit = (room: number, width: number) => Math.round(Math.max(TEXT_MARK_SIZES.small, Math.min(TEXT_MARK_SIZES.normal, width / (HAND_ADVANCE * chars), room)));
+  if (!table) {
     const first = pages[0] ?? { width: 1190, height: 1684 };
-    const room = (1 - 2 * EDGE - 0.04) * first.width;
-    const fontPx = Math.max(TEXT_MARK_SIZES.small, Math.min(TEXT_MARK_SIZES.normal, room / (HAND_ADVANCE * chars)));
-    return { page: 1, x: round1((EDGE + 0.02) * first.width), y: round1((1 - EDGE) * first.height), fontPx: Math.round(fontPx) };
+    const fontPx = fit(Infinity, (1 - 2 * EDGE) * first.width);
+    return { page: 1, x: round1((1 - EDGE) * first.width), y: round1((1 - EDGE) * first.height), fontPx };
   }
-  const tableWidth = (table.right - table.left) * size.width;
-  const fontPx = Math.round(Math.max(TEXT_MARK_SIZES.small, Math.min(TEXT_MARK_SIZES.normal, tableWidth / (HAND_ADVANCE * chars))));
-  const width = HAND_ADVANCE * fontPx * chars;
-  const x = Math.max(EDGE * size.width, Math.min(table.left * size.width, (1 - EDGE) * size.width - width));
-  const y = Math.min((1 - EDGE) * size.height, table.bottom * size.height + TEXT_LINE_HEIGHT * fontPx);
-  return { page: table.index + 1, x: round1(x), y: round1(y), fontPx };
+  const { size, box } = table;
+  const fontPx = fit((size.height - box.bottom) / (BASELINE + DESCENT), box.right - box.left);
+  const y = Math.min(size.height - DESCENT * fontPx, box.bottom + BASELINE * fontPx);
+  return { page: table.page, x: round1(box.right), y: round1(y), fontPx };
 }
 
 export const isRemark = (s: Pick<VectorStroke, 'tool' | 'remark'>): boolean => s.tool === 'text' && !!s.remark;

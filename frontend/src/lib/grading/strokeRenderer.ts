@@ -6,7 +6,7 @@ import { LABEL_STAMPS, strokeLines, TEXT_LINE_HEIGHT, TEXT_MARK_FONT, TEXT_MARK_
 /** The part of a 2D canvas context the stroke shapes use, so a PDF writer can stand in for a canvas (the connector's preview, issue #361). */
 export type StrokeContext = Pick<
   CanvasRenderingContext2D,
-  'beginPath' | 'moveTo' | 'lineTo' | 'stroke' | 'fillText' | 'font' | 'strokeStyle' | 'fillStyle' | 'lineWidth' | 'lineCap' | 'lineJoin' | 'setLineDash'
+  'beginPath' | 'moveTo' | 'lineTo' | 'stroke' | 'fillText' | 'font' | 'textAlign' | 'strokeStyle' | 'fillStyle' | 'lineWidth' | 'lineCap' | 'lineJoin' | 'setLineDash'
 >;
 
 const INK = '#ef4444';
@@ -90,7 +90,10 @@ function drawStroke(ctx: StrokeContext, stroke: VectorStroke): void {
       break;
     case 'text': {
       const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+      // A closing remark's point is where its text ends: it sits flush with the score table's right edge.
+      ctx.textAlign = stroke.remark ? 'right' : 'left';
       strokeLines(stroke).forEach((text, i) => label(ctx, `${TEXT_MARK_FONT.style} ${px}px ${TEXT_MARK_FONT.family}`, text, p.x, p.y + i * TEXT_LINE_HEIGHT * px));
+      ctx.textAlign = 'left';
       break;
     }
     default: {

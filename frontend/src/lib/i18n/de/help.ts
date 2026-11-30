@@ -231,7 +231,7 @@ export const help = {
             },
             s2: {
                 h: 'Annotieren',
-                p1: 'Korrekturzeichen und Stempel liegen auf einer eigenen Ebene über dem Scan; das Original bleibt unverändert. Text schreibt eine kurze Korrektur (bis 3 Zeilen) dorthin, wo Sie tippen; die Schlussbemerkung unter der Punkteliste steht in einer Zeile unter der Punktetabelle. Ein Klick auf eine Aufgabe in der Punkteliste macht sie zum Stempelziel. Scrollen blättert durch die Seiten, Strg + Mausrad oder Zwei-Finger-Geste zoomt.',
+                p1: 'Korrekturzeichen und Stempel liegen auf einer eigenen Ebene über dem Scan; das Original bleibt unverändert. Text schreibt eine kurze Korrektur (bis 3 Zeilen) dorthin, wo Sie tippen; die Schlussbemerkung unter der Punkteliste steht in einer Zeile unter der Punktetabelle, rechtsbündig mit ihrem rechten Rand. Ein Klick auf eine Aufgabe in der Punkteliste macht sie zum Stempelziel. Scrollen blättert durch die Seiten, Strg + Mausrad oder Zwei-Finger-Geste zoomt.',
                 p2: 'Punkte werden pro Aufgabe vergeben. Gesamtpunktzahl und Note ergeben sich laufend aus dem Notenschlüssel.',
             },
             s6: {

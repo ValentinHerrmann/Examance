@@ -95,6 +95,8 @@ export function markBox(stroke: Pick<VectorStroke, 'tool' | 'points' | 'text' | 
     const lines = strokeLines(stroke);
     const widest = lines.reduce((a, b) => (b.length > a.length ? b : a), '');
     const box = textBox(p.x, p.y, px, widest, HAND_ADVANCE);
+    // A closing remark ends at its point (drawn right-aligned).
+    if (stroke.remark) Object.assign(box, { left: 2 * p.x - box.right, right: p.x });
     return pad({ ...box, bottom: box.bottom + Math.max(0, lines.length - 1) * TEXT_LINE_HEIGHT * px });
   }
   const label = LABEL_STAMPS[stroke.tool];

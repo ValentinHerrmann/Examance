@@ -203,7 +203,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     'remark_set',
     {
       title: 'Write the closing remark of a submission',
-      description: `Sets the submission's closing remark (Schlussbemerkung): one line of at most ${REMARK_MAX} characters, always placed one line below the printed score table on the cover page (no position to choose). In German unless the teacher asked otherwise, e.g. "Super!", "Schade, war richtig." or "Das kannst du besser – achte beim nächsten Mal besonders auf die Einheiten." It counts no points. It stays orange and keeps graded PDFs blocked until the teacher confirms or changes it. Replaces only your own unconfirmed remark; a remark by the teacher or one they confirmed is never changed. Empty text removes your remark. ${LOCAL_ONLY}`,
+      description: `Sets the submission's closing remark (Schlussbemerkung): one line of at most ${REMARK_MAX} characters, always placed one line below the printed score table on the cover page, ending flush with its right edge (no position to choose). In German unless the teacher asked otherwise, e.g. "Super!", "Schade, war richtig." or "Das kannst du besser – achte beim nächsten Mal besonders auf die Einheiten." It counts no points. It stays orange and keeps graded PDFs blocked until the teacher confirms or changes it. Replaces only your own unconfirmed remark; a remark by the teacher or one they confirmed is never changed. Empty text removes your remark. ${LOCAL_ONLY}`,
       inputSchema: {
         exam_id: z.string(),
         submission_id: z.string(),
@@ -229,7 +229,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         }
         return {
           remark: args.text.trim() || null,
-          placed: payload ? 'below the score table' : 'bottom of page 1 (no printed score table known)',
+          placed: payload ? 'below the score table' : 'bottom right of page 1 (no printed score table known)',
           next: 'Check it with scan_preview. The teacher confirms or changes it in Examance; until then graded PDFs of this student are blocked.',
         };
       }),

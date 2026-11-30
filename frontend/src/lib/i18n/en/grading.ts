@@ -140,7 +140,7 @@ export const grading: Translations['grading'] = {
     remark: {
         label: 'Closing remark',
         placeholder: 'e.g. Great work!',
-        hint: 'One line below the score table on the cover page.',
+        hint: 'One line below the score table on the cover page, right-aligned.',
         aiHint: 'Suggested by an AI agent: orange on the scan until you confirm it. If you change the text, it counts as yours.',
         releaseBlocked: 'An AI agent\'s closing remark is not confirmed yet{name}. Confirm or change it in grading before creating PDFs.',
     },

@@ -77,7 +77,7 @@ The exam prints a score box next to each exercise and each part, and a table at 
 
 ## Closing remark {#closing-remark}
 
-Below the exercises, the score card has a **Closing remark** field, e.g. "Great work!". Examance writes it in one line below the score table on the cover page, in the same handwriting font, and it goes into the graded PDF. Change the text to change it; clear the field to remove it. Undo works for it like for any mark. Without a printed score table it goes to the bottom of page 1.
+Below the exercises, the score card has a **Closing remark** field, e.g. "Great work!". Examance writes it in one line below the score table on the cover page, ending flush with the table's right edge, in the same handwriting font, and it goes into the graded PDF. Change the text to change it; clear the field to remove it. Undo works for it like for any mark. Without a printed score table it goes to the bottom right of page 1.
 
 ## Multiple choice while grading {#multiple-choice}
 
