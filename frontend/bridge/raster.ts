@@ -6,7 +6,6 @@ import { readCached, within, writeCached } from './cache';
 import { sha256Hex } from '#lib/crypto/hex';
 import type { BridgeConfig } from './config';
 
-const SUMS = new Map([['pdfium.wasm', __PDFIUM_SHA256__]]);
 /** FPDFBitmap_BGRA, and FPDF_REVERSE_BYTE_ORDER so the buffer comes out as RGBA. */
 const BGRA = 4;
 const REVERSE_BYTE_ORDER = 0x10;
@@ -26,7 +25,8 @@ async function wasmBytes(config: BridgeConfig): Promise<Uint8Array<ArrayBuffer>>
   if (cached && (await sha256Hex(cached)) === __PDFIUM_SHA256__) return new Uint8Array(cached);
   const res = await fetch(`${config.frontendUrl}/agent/pdfium.wasm.gz`);
   if (!res.ok) throw new Error(`PDF renderer: HTTP ${res.status}`);
-  const bytes = await inflateAndVerify('pdfium.wasm', new Uint8Array(await res.arrayBuffer()), SUMS);
+  // Read only here: tests import this module without the build's defines.
+  const bytes = await inflateAndVerify('pdfium.wasm', new Uint8Array(await res.arrayBuffer()), new Map([['pdfium.wasm', __PDFIUM_SHA256__]]));
   await writeCached(file, bytes);
   return bytes;
 }
