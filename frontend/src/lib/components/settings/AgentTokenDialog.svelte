@@ -12,6 +12,7 @@
   import { createCopyState } from "#lib/utils/copyState.svelte";
   import { Alert, Button, Checkbox, Field, Modal, Radio, Select, TextInput, controlClass } from "#lib/components/ui";
   import AgentScopeTile from "./AgentScopeTile.svelte";
+  import ConnectorSnippets from "./ConnectorSnippets.svelte";
 
   interface Props {
     /** After a token was created, so the list reloads. */
@@ -70,16 +71,20 @@
     code = "";
   }
 
-  /** A scope pulls in the scope it needs; unticking a needed scope drops the scopes that need it. */
+  const requiresOf = (scope: AgentScope) => infos.find((i) => i.scope === scope)?.requires ?? [];
+
+  /** A scope pulls in the scopes it needs; unticking a needed scope drops the scopes that need it, in both cases through every step. */
   function toggle(scope: AgentScope, on: boolean) {
     const next = new Set(selected);
-    if (on) {
-      next.add(scope);
-      const needed = infos.find((i) => i.scope === scope)?.requires;
-      if (needed) next.add(needed);
-    } else {
-      next.delete(scope);
-      for (const info of infos) if (info.requires === scope) next.delete(info.scope);
+    const todo = [scope];
+    for (let s = todo.pop(); s; s = todo.pop()) {
+      if (on) {
+        next.add(s);
+        todo.push(...requiresOf(s).filter((r) => !next.has(r)));
+      } else {
+        next.delete(s);
+        todo.push(...infos.filter((i) => next.has(i.scope) && i.requires.includes(s)).map((i) => i.scope));
+      }
     }
     selected = next;
     if (!next.has("scores:write")) scoresAck = false;
@@ -89,8 +94,9 @@
   function scopeText(info: AgentScopeInfo): string {
     if (info.unavailable_reason) return $t(`agents.reasons.${info.unavailable_reason}`);
     const text = $t(`agents.scopes.${info.scope}.text`);
-    if (!info.requires) return text;
-    return [text, $t("agents.dialog.requires", { scope: $t(`agents.scopes.${info.requires}.title`) })].join(" ");
+    if (info.requires.length === 0) return text;
+    const scopes = info.requires.map((r) => $t("agents.dialog.requiredScope", { scope: $t(`agents.scopes.${r}.title`) })).join(", ");
+    return [text, $t("agents.dialog.requires", { scopes })].join(" ");
   }
 
   async function confirmation(): Promise<FactorConfirmation> {
@@ -140,6 +146,9 @@
         <Button icon={faKey} onClick={() => created && copy.copy(created.token)}>{copy.copied ? $t("agents.bridge.copied") : $t("agents.bridge.copy")}</Button>
         {#if copy.failed}<span class="text-sm text-danger-fg">{$t("agents.bridge.copyFailed")}</span>{/if}
       </div>
+      <h3 class="m-0 mt-2 text-base font-medium text-content">{$t("agents.dialog.startHeading")}</h3>
+      <p class="m-0 text-sm text-muted">{$t("agents.dialog.startHint")}</p>
+      <ConnectorSnippets token={created.token} studentData={created.student} />
     </div>
   {:else}
     <div class="flex flex-col gap-4">

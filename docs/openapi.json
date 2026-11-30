@@ -5207,6 +5207,86 @@
         }
       }
     },
+    "/api/v1/exams/{exam_id}/submissions/{sub_id}/annotations": {
+      "put": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Replace Annotations",
+        "description": "Replace the sealed annotation layer if it is still the one the writer read (issue #361); 412 `ERR_ANNOTATIONS_CHANGED` otherwise. Scan and pseudonym stay untouched.",
+        "operationId": "replace_annotations_api_v1_exams__exam_id__submissions__sub_id__annotations_put",
+        "parameters": [
+          {
+            "name": "sub_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sub Id"
+            }
+          },
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmissionAnnotationsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exams/{exam_id}/submissions/{sub_id}/grading": {
       "delete": {
         "tags": [
@@ -11344,15 +11424,12 @@
             "title": "Student Data"
           },
           "requires": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requires"
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requires",
+            "default": []
           },
           "unavailable_reason": {
             "anyOf": [
@@ -11370,11 +11447,10 @@
         "required": [
           "scope",
           "student_data",
-          "requires",
           "unavailable_reason"
         ],
         "title": "AgentScopeInfo",
-        "description": "One scope as the token dialog renders it: display order, whether it touches student data, the scope it needs, and why it is unavailable now (None = available)."
+        "description": "One scope as the token dialog renders it: display order, whether it touches student data, the scopes it needs, and why it is unavailable now (None = available)."
       },
       "AgentTokenCreate": {
         "properties": {
@@ -18958,6 +19034,38 @@
         ],
         "title": "StudentIdentityResponse"
       },
+      "SubmissionAnnotationsUpdate": {
+        "properties": {
+          "annotation_ciphertext_b64": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Annotation Ciphertext B64"
+          },
+          "annotation_iv_b64": {
+            "type": "string",
+            "title": "Annotation Iv B64"
+          },
+          "if_annotation_iv_b64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Annotation Iv B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "annotation_ciphertext_b64",
+          "annotation_iv_b64",
+          "if_annotation_iv_b64"
+        ],
+        "title": "SubmissionAnnotationsUpdate",
+        "description": "Replaces the sealed annotation layer only if it is still the one the writer read (issue #361)."
+      },
       "SubmissionCreate": {
         "properties": {
           "id": {
@@ -19056,6 +19164,17 @@
               }
             ],
             "title": "Version Id"
+          },
+          "if_annotation_iv_b64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Annotation Iv B64"
           }
         },
         "type": "object",

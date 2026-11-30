@@ -49,11 +49,11 @@ class AgentTokenOut(BaseModel):
 
 
 class AgentScopeInfo(BaseModel):
-    """One scope as the token dialog renders it: display order, whether it touches student data, the scope it needs, and why it is unavailable now (None = available)."""
+    """One scope as the token dialog renders it: display order, whether it touches student data, the scopes it needs, and why it is unavailable now (None = available)."""
 
     scope: str
     student_data: bool
-    requires: str | None
+    requires: list[str] = []
     unavailable_reason: str | None
 
 

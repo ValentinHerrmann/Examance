@@ -172,6 +172,15 @@
     gradingStore.setScoreInputs(next.scoreInputs);
   }
 
+  /** Takes over a merged layer (AI marks an agent added while this page was open, issue #361); the history restarts, so an undo cannot drop them unseen. */
+  export function replaceStrokes(next: VectorStroke[]) {
+    input.discard();
+    undoer.reset();
+    persistStrokes(next);
+    recalcScores();
+    redrawAllOverlays();
+  }
+
   /** Clears every annotation without asking: one Undo brings it back. */
   export function clearAnnotations() {
     input.discard();

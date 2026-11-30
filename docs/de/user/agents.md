@@ -13,7 +13,27 @@ Ob Ihr Konto Agenten verwenden darf, entscheidet die Administration Ihrer Instal
 1. Installieren Sie [Node.js](https://nodejs.org/) 22 oder neuer auf Ihrem Rechner.
 2. Öffnen Sie in Examance **Einstellungen → KI-Agenten (MCP)** und klicken Sie auf **Connector herunterladen**. Speichern Sie die Datei `examance-mcp.mjs` in einem Ordner Ihrer Wahl.
 3. Erstellen Sie einen Zugang (siehe unten) und kopieren Sie ihn.
-4. Tragen Sie den Connector in Ihrem KI-Client ein. Die Einstellungen zeigen einen fertigen Befehl für **Claude Code** und einen Konfigurationsblock für **andere MCP-Clients** (Claude Desktop, LM Studio, Cline, …). Ersetzen Sie `/path/to/examance-mcp.mjs` durch den Speicherort der Datei und `exa_…` durch Ihren Zugang.
+4. Tragen Sie den Connector in Ihrem KI-Client ein. Gleich nach dem Erstellen zeigt der Dialog einen fertigen Befehl für **Claude Code** und einen Konfigurationsblock für **andere MCP-Clients** (Claude Desktop, LM Studio, Cline, …), **mit Ihrem Zugang schon eingesetzt** und, bei einem Zugang mit Schülerdaten, mit `--allow-student-data`. Ersetzen Sie nur `/path/to/examance-mcp.mjs` durch den Speicherort der Datei. Dieselben Vorlagen stehen in den Einstellungen (dort mit `exa_…` als Platzhalter; der Schalter **Mit Schülerdaten** fügt `--allow-student-data` an).
+5. Starten Sie Ihren KI-Client neu, damit er den Connector lädt.
+
+Für Claude Code sieht der Befehl so aus (einzeilig):
+
+```sh
+claude mcp add examance -e EXAMANCE_URL=https://ihre-examance-adresse -e EXAMANCE_API_URL=https://api.ihre-examance-adresse -e EXAMANCE_TOKEN='exa_….….…' -- node /path/to/examance-mcp.mjs --allow-student-data
+```
+
+Ohne Schülerdaten lassen Sie `--allow-student-data` weg. Der Schalter steht **nach** dem Dateipfad: Vor dem Pfad liest ihn Node, nicht der Connector.
+
+### Schülerdaten-Werkzeuge fehlen? {#student-tools-missing}
+
+Sagt der Agent, er könne keine Schülerdaten lesen, prüfen Sie:
+
+1. **Steht `--allow-student-data` nach dem Pfad** von `examance-mcp.mjs`? Ohne ihn bietet der Connector keine Schülerdaten-Werkzeuge an.
+2. **Ist der Zugang vollständig?** Ein Zugang mit Schülerdaten hat drei Teile (`exa_….….…`). Der dritte Teil öffnet Ihre Schülerdaten und wurde nie an den Server geschickt; geht er verloren, erstellen Sie einen neuen Zugang.
+3. **Liegen Ihre Ergebnisse auf dem Server** und hat Ihre Administration Schülerdaten für Agenten freigegeben? In den Einstellungen sind nicht wirksame Berechtigungen durchgestrichen.
+4. **Neu gestartet?** Der KI-Client liest die Konfiguration nur beim Start.
+
+Der Connector nennt dem Agenten selbst, welcher Punkt fehlt.
 
 Beim ersten Kompilieren lädt der Connector die LaTeX-Engine und die LaTeX-Dateien (etwa 100 MB) herunter und legt sie in einem Cache-Ordner auf Ihrem Rechner ab; spätere Kompiliervorgänge sind dann schnell. Melden die Einstellungen den Connector als **veraltet**, laden Sie ihn neu herunter.
 
@@ -49,7 +69,7 @@ Drucklayout, Schülerinnen und Schüler, Scannen und Korrigieren bleiben in der 
 
 ## Schülerdaten {#student-data}
 
-Die vier Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans, Punkte vorschlagen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
+Die fünf Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
 
 Diese Berechtigungen sind **nur für eine lokale oder selbst betriebene KI** gedacht: Schülerdaten dürfen keinen Cloud-KI-Dienst erreichen. Der Dialog lässt Sie das bestätigen und markiert die betroffenen Berechtigungen. Der Connector gibt Schülerdaten außerdem nur weiter, wenn er mit `--allow-student-data` gestartet wird.
 
@@ -59,14 +79,26 @@ Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rec
 |---|---|
 | Ergebnisse lesen | Ihre Prüfungen lesen, samt Aufgabentexten und Lösungsschlüsseln (die braucht der Agent zum Bewerten), und je Abgabe Punkte, Höchstpunktzahl, Prozent, Note und die Herkunft jeder Bewertung (Sie, die Scan-Erkennung oder ein KI-Vorschlag) sowie die anonymisierte Statistik. Ohne **Namen lesen** erscheinen Schülerinnen und Schüler nur als „Submission“ mit einer kurzen Nummer. |
 | Namen lesen | Namen, Nummern in der Klassenliste und Prüfungsversionen, damit Sie mit dem Agenten über eine Schülerin oder einen Schüler beim Namen sprechen können. E-Mail-Adressen, Schülernummern sowie Mebis- und Artemis-Kennungen erhält der Agent nie. |
-| Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung Ihrer Markierungen je Aufgabe und Seite. Die Datei landet in einem privaten temporären Ordner, der beim Beenden des Connectors gelöscht wird, außer Sie lassen den Agenten sie in Ihrem Arbeitsordner speichern; eine solche Kopie bleibt, bis Sie sie löschen. |
+| Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung der Markierungen je Aufgabe und Seite (Ihre, offene und bestätigte KI-Markierungen). Die Datei landet in einem privaten temporären Ordner, der beim Beenden des Connectors gelöscht wird, außer Sie lassen den Agenten sie in Ihrem Arbeitsordner speichern; eine solche Kopie bleibt, bis Sie sie löschen. |
 | Punkte vorschlagen | Punkte für Freitextaufgaben vorschlagen (siehe unten); setzt **Ergebnisse lesen** voraus |
+| Scans markieren | Freitextaufgaben auf dem Scan markieren wie Sie: alle Stempel (Haken, halbe und viertel Haken, Abzüge, f, Fehlt, WF, FF), Stift und Linie (siehe unten); setzt **Scans lesen** und **Punkte vorschlagen** voraus |
 
 Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.
 
 ## Punktvorschläge {#suggestions}
 
-Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie selbst. Ein Vorschlag erscheint beim Korrigieren mit einem **KI**-Abzeichen und der Begründung des Agenten und zählt erst, wenn Sie ihn **bestätigen**. Der Schritt **MC prüfen** listet jeden offenen Vorschlag unter **KI-Punktvorschläge** und zählt ihn in seinem Abzeichen; jede Zeile öffnet die Korrektur der Schülerin oder des Schülers bei dieser Aufgabe, wo Sie ihn einzeln bestätigen. Der Agent kann eigene unbestätigte Vorschläge ersetzen, nie Punkte, die Sie gesetzt haben, oder einen bestätigten Vorschlag. Bei Aufgaben mit Teilaufgaben schlägt er Punkte je Teilaufgabe vor. Solange ein Vorschlag offen ist, lassen sich Ergebnisse nicht teilen, verschicken oder exportieren. Nach der EU-KI-Verordnung ist KI, die Lernergebnisse bewertet, Hochrisiko-KI, und nach Art. 22 DSGVO darf keine Note allein automatisiert entschieden werden: Prüfen Sie jeden Vorschlag selbst.
+Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie selbst. Ein Vorschlag erscheint beim Korrigieren mit einem **KI**-Abzeichen und der Begründung des Agenten und zählt erst, wenn Sie ihn **bestätigen**. Der Schritt **MC prüfen** listet jeden offenen Vorschlag unter **KI-Punktvorschläge** und zählt ihn in seinem Abzeichen; jede Zeile öffnet die Korrektur der Schülerin oder des Schülers bei dieser Aufgabe, wo Sie ihn einzeln bestätigen. Der Agent kann eigene unbestätigte Vorschläge ersetzen, nie Punkte, die Sie gesetzt haben, oder einen bestätigten Vorschlag. Bei Aufgaben mit Teilaufgaben schlägt er Punkte je Teilaufgabe vor. Solange ein Vorschlag offen ist, lassen sich Ergebnisse nicht teilen, verschicken oder exportieren, auch nicht als einzelnes korrigiertes PDF. Nach der EU-KI-Verordnung ist KI, die Lernergebnisse bewertet, Hochrisiko-KI, und nach Art. 22 DSGVO darf keine Note allein automatisiert entschieden werden: Prüfen Sie jeden Vorschlag selbst.
+
+## KI-Markierungen auf dem Scan {#marks}
+
+Mit **Scans markieren** setzt der Agent Stempel, schreibt und zeichnet auf den Scan, damit Sie seinen Vorschlag am Blatt schnell prüfen können. So sehen Sie KI-Markierungen:
+
+- **Orange** (Stift und Linie gestrichelt), solange Sie die Aufgabe nicht bestätigt haben. Sie erscheinen nur in der Korrektur, nie in einem korrigierten PDF, einem Ergebnislink oder einem Export.
+- **Rot** wie Ihre eigenen, sobald Sie den Vorschlag der Aufgabe mit **Bestätigen** übernehmen: Das bestätigt alle KI-Markierungen dieser Aufgabe auf einmal.
+
+Die Stempel des Agenten zählen Punkte genau wie Ihre (Haken +1, halber +0,5, viertel +0,25, Abzüge entsprechend). Jede markierte Aufgabe trägt deshalb einen offenen Punktvorschlag und erscheint unter **MC prüfen → KI-Punktvorschläge**. Sie können KI-Markierungen wie Ihre eigenen ändern, radieren oder ergänzen. Der Agent ändert nie Ihre Markierungen oder bestätigte KI-Markierungen und markiert keine Multiple-Choice-Fragen.
+
+Korrigieren Sie dieselbe Abgabe, während der Agent markiert, führt Examance beides zusammen: Ihre Markierungen bleiben, die neuen des Agenten kommen dazu.
 
 ## Zugang widerrufen {#revoke}
 

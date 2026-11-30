@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ExamRecord, ExerciseRecord, SubmissionRecord } from "#lib/db/schema";
   import type { GradeDetail } from "#lib/analytics/gradingKey";
-  import { gradingStore } from "#lib/grading/gradingStore";
+  import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
   import GradingHeader from "./GradingHeader.svelte";
   import ZoomPageControls from "./ZoomPageControls.svelte";
   import AnnotationToolbar from "./AnnotationToolbar.svelte";
@@ -121,6 +121,9 @@
     // Always the first exercise, also when going back; a refused switch keeps the target.
     if (currentIndex !== before) selectTarget(gradingTargets(exercises)[0]);
   }
+
+  /** Replaces the loaded student's marks with a merged layer (`ScanCanvasViewer.replaceStrokes`). */
+  export const replaceStrokes = (next: VectorStroke[]) => viewerRef?.replaceStrokes(next);
 
   /** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; a focused field keeps its own text undo. */
   function onKeydown(e: KeyboardEvent) {

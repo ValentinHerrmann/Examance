@@ -1,16 +1,15 @@
 <script lang="ts">
-  /** Settings "AI agents (MCP)" (issue #361, docs/dev/agent_bridge.md): the connector download, client snippets and the account's agent tokens with revoke (no confirmation, effective at once). */
+  /** Settings "AI agents (MCP)" (issue #361, docs/dev/agent_bridge.md): the connector download, client snippets (`ConnectorSnippets`) and the account's agent tokens with revoke (no confirmation, effective at once). */
   import { onMount } from "svelte";
   import { faDownload, faPlus, faRobot } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { apiErrorMessage } from "#lib/api/client";
-  import { apiOrigin } from "#lib/api/origin";
   import { listAgentTokens, revokeAgentToken, type AgentScope, type AgentToken, type AgentTokenList } from "#lib/api/agentTokens";
   import { featuresStore } from "#lib/stores/capabilities";
-  import { createCopyState } from "#lib/utils/copyState.svelte";
-  import { Alert, Badge, Button, Card, Spinner, actionIcons } from "#lib/components/ui";
+  import { Alert, Badge, Button, Card, Checkbox, Spinner, actionIcons } from "#lib/components/ui";
   import AgentTokenDialog from "./AgentTokenDialog.svelte";
+  import ConnectorSnippets from "./ConnectorSnippets.svelte";
   import HelpButton from "#lib/components/help/HelpButton.svelte";
 
   const BRIDGE_PATH = "/agent/examance-mcp.mjs";
@@ -21,14 +20,10 @@
   let revoking = $state<string | null>(null);
   let bridgeAvailable = $state<boolean | null>(null);
   let dialog = $state<AgentTokenDialog>();
-  const copyCli = createCopyState();
-  const copyJson = createCopyState();
+  /** Shows the start commands with `--allow-student-data`. */
+  let studentData = $state(false);
 
   let enabled = $derived($featuresStore.agent_access === true);
-  let frontendUrl = $derived(typeof location === "undefined" ? "" : location.origin);
-  let env = $derived({ EXAMANCE_URL: frontendUrl, EXAMANCE_API_URL: apiOrigin() || frontendUrl, EXAMANCE_TOKEN: "exa_…" });
-  let cliSnippet = $derived(["claude mcp add examance", ...Object.entries(env).map(([k, v]) => "-e " + k + "=" + v), "-- node /path/to/examance-mcp.mjs"].join(" "));
-  let jsonSnippet = $derived(JSON.stringify({ mcpServers: { examance: { command: "node", args: ["/path/to/examance-mcp.mjs"], env } } }, null, 2));
   let reasonOf = $derived(new Map((list?.scopes ?? []).map((s) => [s.scope, s.unavailable_reason])));
 
   async function load() {
@@ -84,16 +79,11 @@
           {#if bridgeAvailable === false}<span class="text-sm text-muted">{$t("agents.bridge.unavailable")}</span>{/if}
         </div>
         <p class="m-0 text-sm text-muted">{$t("agents.bridge.hint")}</p>
-        {#each [["agents.bridge.claudeCode", cliSnippet, copyCli], ["agents.bridge.json", jsonSnippet, copyJson]] as const as [label, snippet, state] (label)}
-          <div class="flex min-w-0 flex-col gap-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-medium text-content">{$t(label)}</span>
-              <Button size="sm" variant="text" icon={actionIcons.duplicate} onClick={() => state.copy(snippet)}>{state.copied ? $t("agents.bridge.copied") : $t("agents.bridge.copy")}</Button>
-            </div>
-            <pre class="m-0 overflow-x-auto rounded-md bg-surface-sunken p-3 text-xs text-content">{snippet}</pre>
-            {#if state.failed}<span class="text-sm text-danger-fg">{$t("agents.bridge.copyFailed")}</span>{/if}
-          </div>
-        {/each}
+        <div>
+          <Checkbox checked={studentData} label={$t("agents.bridge.studentSwitch")} onChange={(v) => (studentData = v)} />
+          {#if studentData}<p class="m-0 mt-1 text-xs text-muted">{$t("agents.bridge.studentSwitchHint")}</p>{/if}
+        </div>
+        <ConnectorSnippets token="exa_…" {studentData} />
         <p class="m-0 text-sm text-muted">{$t("agents.bridge.speedHint")}</p>
         <Alert severity="warning">{$t("agents.bridge.localNote")}</Alert>
       </section>

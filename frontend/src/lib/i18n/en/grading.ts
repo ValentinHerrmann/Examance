@@ -130,7 +130,7 @@ export const grading: Translations['grading'] = {
     },
     agent: {
         badge: 'AI',
-        badgeHint: 'Point suggestion of an AI agent',
+        badgeHint: 'Point suggestion of an AI agent. Its marks on the scan are orange until you confirm; then they turn red.',
         unconfirmed: 'Not confirmed yet',
         note: 'The agent\'s reason: {note}',
         confirm: 'Confirm',

@@ -30,6 +30,7 @@ _RULES: tuple[tuple[Callable[[str, str], bool], str], ...] = (
     (lambda p, _m: p.endswith("/content") and "/shares/" in p, "BODY_LIMIT_RESULT_SHARE"),
     (lambda p, m: p.endswith("/shares") and m == "POST", "BODY_LIMIT_RESULT_SHARE"),
     (lambda p, m: "/submissions" in p and m == "POST", "BODY_LIMIT_SUBMISSION"),
+    (lambda p, m: "/submissions/" in p and p.endswith("/annotations") and m == "PUT", "BODY_LIMIT_SUBMISSION"),
     (lambda p, m: "/students" in p and m == "POST", "BODY_LIMIT_STUDENTS"),
 )
 

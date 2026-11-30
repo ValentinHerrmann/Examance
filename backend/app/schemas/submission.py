@@ -21,6 +21,17 @@ class SubmissionCreate(BaseModel):
     pseudonym_version: int = Field(default=1, ge=1, le=2)
     #: The exam version the page codes named (issues #339, #348); absent keeps the stored one.
     version_id: uuid.UUID | None = None
+    #: Annotation IV the writer started from (null = no layer); when sent, a differing stored layer answers 412 `ERR_ANNOTATIONS_CHANGED`.
+    if_annotation_iv_b64: str | None = None
+
+
+class SubmissionAnnotationsUpdate(BaseModel):
+    """Replaces the sealed annotation layer only if it is still the one the writer read (issue #361)."""
+
+    annotation_ciphertext_b64: str = Field(min_length=1)
+    annotation_iv_b64: str
+    #: The IV of the layer the writer read; null when there was none. Required, so a writer cannot skip the check.
+    if_annotation_iv_b64: str | None
 
 
 class SubmissionScoreUpdate(BaseModel):

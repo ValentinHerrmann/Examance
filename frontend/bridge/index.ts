@@ -16,6 +16,7 @@ import { registerResourceTools } from './tools/resources';
 import { registerResultTools } from './tools/results';
 import { registerScanTools } from './tools/scans';
 import { registerScoreTools } from './tools/scores';
+import { registerAnnotationTools } from './tools/annotations';
 import { registerStudentTools } from './tools/students';
 import { KeyRing } from './keys';
 import type { ToolContext } from './tools/common';
@@ -45,15 +46,15 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
-const STUDENT_SCOPES = ['results:read', 'students:read', 'scans:read', 'scores:write'];
+const STUDENT_SCOPES = ['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write'];
 
-/** The instructions line about student tools: why they are missing, or the rules for using them. */
+/** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
 function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
   const wanted = requested.some((s) => STUDENT_SCOPES.includes(s));
   if (!wanted) return '';
-  if (!allowed) return 'Student data tools are off: start the connector with --allow-student-data to use them (only with a local or self-hosted model).';
-  if (!hasKey) return 'Student data tools are off: the token has no key part; copy the whole token from Settings.';
-  return 'Student data tools are on. Use them only with a local or self-hosted model. Point suggestions are never final: the teacher confirms each one in the app.';
+  if (!allowed) return 'Student data tools are off because the connector was started without --allow-student-data. Fix: add --allow-student-data after the path of examance-mcp.mjs in the MCP configuration (Settings → AI agents (MCP) → "With student data" shows the command), then restart the AI client. Only with a local or self-hosted model.';
+  if (!hasKey) return 'Student data tools are off because the token has only two parts (exa_….…). Fix: put in the whole token with all three parts (exa_….….…) exactly as the dialog showed it when it was created; if it is lost, create a new token in Settings → AI agents (MCP). Then restart the AI client.';
+  return 'Student data tools are on. Use them only with a local or self-hosted model. Point suggestions and marks are never final: the teacher confirms each exercise in the app.';
 }
 
 async function main(): Promise<void> {
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
     registerStudentTools(student);
     registerScanTools(student);
     registerScoreTools(student);
+    registerAnnotationTools(student);
   }
   registerCompileTools(ctx, { api, config, engine: new LocalEngine(api, config), packages: () => packages, serverAllowed: scopes.has('compile:server') });
   server.registerResource(

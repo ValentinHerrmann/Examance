@@ -1,0 +1,92 @@
+/** Pure geometry and layer rules of the agent's marks (issue #361, docs/dev/agent_bridge.md): page fractions to the viewer's stroke pixels, the exercise areas of a pinned print layout as page fractions, and which marks an agent write may replace. */
+import { enlargedPageFactor } from '#lib/scan/scanViewport';
+import { buildExerciseRegions, pageAndTop } from '#lib/grading/exerciseRegions';
+import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
+import type { OmrTemplatePayload } from '#lib/db/schema';
+import type { ToolType, VectorStroke } from '#lib/grading/gradingStore';
+
+/** Stroke pixels per A4 point: the grading viewer and the graded PDF render scans at pdf.js scale 2. */
+const RENDER_SCALE = 2;
+
+export const STAMP_TOOLS = ['check_full', 'check_half', 'check_quarter', 'minus_full', 'minus_half', 'minus_quarter', 'wrong', 'missing', 'wf', 'ff'] as const;
+export const LINE_TOOLS = ['pen', 'line'] as const;
+
+export interface PagePixels {
+  width: number;
+  height: number;
+}
+
+/** A scan page's size in stroke pixels, as `scanViewport` renders it: rotation applied, an upright A3 page at A4 geometry. */
+export function pagePixels(widthPt: number, heightPt: number, rotation = 0): PagePixels {
+  const turned = Math.abs(rotation) % 180 === 90;
+  const w = turned ? heightPt : widthPt;
+  const h = turned ? widthPt : heightPt;
+  const scale = RENDER_SCALE * enlargedPageFactor(w, h);
+  return { width: w * scale, height: h * scale };
+}
+
+export type Mark =
+  | { tool: (typeof STAMP_TOOLS)[number]; page: number; x: number; y: number }
+  | { tool: (typeof LINE_TOOLS)[number]; page: number; points: { x: number; y: number }[] };
+
+export interface MarkTarget {
+  exerciseId: string;
+  partLabel?: string;
+}
+
+/** The agent's marks as strokes on its target, unconfirmed; throws for a page the scan does not have. */
+export function marksToStrokes(marks: readonly Mark[], pages: readonly PagePixels[], target: MarkTarget, newId: () => string): VectorStroke[] {
+  return marks.map((mark) => {
+    const size = pages[mark.page - 1];
+    if (!size) throw new Error(`page ${mark.page}: the scan has ${pages.length} page(s)`);
+    const px = (p: { x: number; y: number }) => ({ x: Math.round(p.x * size.width * 10) / 10, y: Math.round(p.y * size.height * 10) / 10 });
+    const points = 'points' in mark ? mark.points.map(px) : [px(mark)];
+    if (mark.tool === 'line' && points.length !== 2) throw new Error('a line has exactly two points');
+    return {
+      tool: mark.tool as ToolType,
+      points,
+      color: '#ef4444',
+      exerciseId: target.exerciseId,
+      ...(target.partLabel ? { partLabel: target.partLabel } : {}),
+      pageNumber: mark.page,
+      id: newId(),
+      source: 'agent' as const,
+    };
+  });
+}
+
+/** The layer after an agent write: its unconfirmed marks on this exercise and part give way to `next`; teacher marks and confirmed AI marks always stay. */
+export function replaceAgentMarks(layer: readonly VectorStroke[], target: MarkTarget, next: readonly VectorStroke[]): VectorStroke[] {
+  const mine = (s: VectorStroke) => isUnconfirmedAgentStroke(s) && s.exerciseId === target.exerciseId && (s.partLabel ?? '') === (target.partLabel ?? '');
+  return [...layer.filter((s) => !mine(s)), ...next];
+}
+
+export interface LayoutArea {
+  exercise_ids: string[];
+  part?: string;
+  page: number;
+  /** From the page top, as a fraction of the page height. */
+  top: number;
+  bottom: number;
+}
+
+const frac = (value: number) => Math.round(value * 1000) / 1000;
+
+/** Every exercise and part area of a pinned layout, split per page, as page fractions; empty without score boxes. */
+export function layoutAreas(payload: Pick<OmrTemplatePayload, 'pages' | 'positions'>): LayoutArea[] {
+  const map = buildExerciseRegions(payload.pages, payload.positions ?? {});
+  const areas: LayoutArea[] = [];
+  for (const region of map.regions) {
+    const from = pageAndTop(region.start);
+    const to = pageAndTop(region.end);
+    for (let page = from.page; page <= to.page; page++) {
+      const height = map.pageHeights[page - 1] ?? 0;
+      if (height <= 0) continue;
+      const top = page === from.page ? from.top : 0;
+      const bottom = page === to.page ? to.top : height;
+      if (bottom <= top) continue;
+      areas.push({ exercise_ids: region.exerciseIds, ...(region.partLabel ? { part: region.partLabel } : {}), page, top: frac(top / height), bottom: frac(bottom / height) });
+    }
+  }
+  return areas;
+}

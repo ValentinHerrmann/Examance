@@ -15,6 +15,8 @@ export const agents = {
         copy: 'Kopieren',
         copied: 'Kopiert',
         copyFailed: 'Kopieren nicht möglich. Bitte markieren und von Hand kopieren.',
+        studentSwitch: 'Mit Schülerdaten',
+        studentSwitchHint: 'Fügt --allow-student-data an. Setzen Sie den ganzen Zugang aus drei Teilen ein (exa_….….…), wie ihn der Dialog beim Erstellen zeigt: Ohne den dritten Teil kann der Connector keine Schülerdaten öffnen.',
     },
     list: {
         heading: 'Zugänge',
@@ -43,6 +45,7 @@ export const agents = {
         'students:read': { title: 'Namen lesen', text: 'Namen, Nummern in der Klassenliste und Prüfungsversionen, nie E-Mail-Adressen oder Kennungen. Ohne diese Berechtigung sieht der Agent nur Abgabenummern.' },
         'scans:read': { title: 'Scans lesen', text: 'Gescannte Arbeiten und Ihre Korrekturanmerkungen.' },
         'scores:write': { title: 'Punkte vorschlagen', text: 'Der Agent schlägt Punkte vor. Sie zählen erst, wenn Sie sie bestätigt haben.' },
+        'annotations:write': { title: 'Scans markieren', text: 'Der Agent setzt Haken, f, Fehlt und weitere Stempel, schreibt und zeichnet auf die Scans. Seine Markierungen sind orange, bis Sie die Aufgabe bestätigen; Ihre eigenen ändert er nie.' },
     },
     groups: {
         content: 'Aufgaben und Prüfungen',
@@ -64,7 +67,8 @@ export const agents = {
         days: '{n} Tage',
         day: '1 Tag',
         scopesHeading: 'Berechtigungen',
-        requires: 'Benötigt „{scope}“.',
+        requires: 'Benötigt {scopes}.',
+        requiredScope: '„{scope}“',
         localAck: 'Ich verwende diesen Zugang nur mit einer lokalen oder selbst betriebenen KI. Schülerdaten dürfen keinen Cloud-Dienst erreichen.',
         localAckHint: 'Gilt für die markierten Berechtigungen.',
         scoresWarningTitle: 'Rechtlicher Hinweis zu Punktvorschlägen',
@@ -83,6 +87,8 @@ export const agents = {
         createdTitle: 'Zugang erstellt',
         createdHint: 'Kopieren Sie den Zugang jetzt. Er wird nur dieses eine Mal angezeigt.',
         createdStudentHint: 'Der Zugang enthält einen Schlüssel zu Ihren Schülerdaten. Bewahren Sie ihn wie ein Passwort auf und geben Sie ihn nur einem lokalen KI-Client.',
+        startHeading: 'Connector starten',
+        startHint: 'Der Befehl enthält schon Ihren Zugang. Ersetzen Sie nur /path/to/examance-mcp.mjs durch den Ort, an dem Sie den Connector gespeichert haben, und starten Sie Ihren KI-Client danach neu.',
         done: 'Fertig',
     },
 } as const;
