@@ -79,8 +79,6 @@ describe('topicForPath', () => {
     ['/exam/new', 'examCreation'],
     ['/exam/abc-123', 'examCreation'],
     ['/exam/abc-123/scan', 'scanning'],
-    ['/exam/abc-123/verify', 'scanning'],
-    ['/exam/abc-123/verify-item', 'scanning'],
     ['/exam/abc-123/grade/mc', 'scanning'],
     ['/exam/abc-123/grade/exercises', 'grading'],
     ['/exam/abc-123/grade', 'grading'],

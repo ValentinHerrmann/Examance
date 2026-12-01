@@ -27,6 +27,16 @@ export interface ExamProgressInput {
     objections?: number;
 }
 
+/** The grade step (issue #236): open MC items and AI suggestions plus ungraded submissions; a running sample check counts its remaining items, and a student with an open AI item and no total yet counts in both terms (no per-student data here). */
+function gradeStatus(input: ExamProgressInput): StepStatus | undefined {
+    if (input.gradedCount === undefined || input.submissionCount === undefined) return undefined;
+    const ungraded = Math.max(0, input.submissionCount - input.gradedCount);
+    const mc = input.mc;
+    let mcOpen = 0;
+    if (mc && !mc.done) mcOpen = mc.total === undefined ? (mc.count ?? 0) : Math.max(0, mc.total - (mc.count ?? 0));
+    return { count: ungraded + mcOpen, done: input.submissionCount > 0 && ungraded === 0 && (mc?.done ?? true) };
+}
+
 /** Cheap per-step statuses from counts the caller already has (issue #212). */
 export function examProgress(input: ExamProgressInput): ExamProgress {
     const p: ExamProgress = {};
@@ -34,18 +44,8 @@ export function examProgress(input: ExamProgressInput): ExamProgress {
     if (input.studentCount !== undefined) p.students = { count: input.studentCount, done: input.studentCount > 0 };
     if (input.print !== undefined) p.print = input.print;
     if (input.submissionCount !== undefined) p.scan = { count: input.submissionCount, done: input.submissionCount > 0 };
-    if (input.gradedCount !== undefined && input.submissionCount !== undefined) {
-        // One count of what the step still holds (issue #236): open MC items and AI suggestions plus ungraded submissions.
-        const ungraded = Math.max(0, input.submissionCount - input.gradedCount);
-        // A running sample check counts its remaining items; a student with an open AI item and no total yet counts in both terms (no per-student data here).
-        const mc = input.mc;
-        let mcOpen = 0;
-        if (mc && !mc.done) mcOpen = mc.total === undefined ? (mc.count ?? 0) : Math.max(0, mc.total - (mc.count ?? 0));
-        p.grade = {
-            count: ungraded + mcOpen,
-            done: input.submissionCount > 0 && ungraded === 0 && (input.mc?.done ?? true),
-        };
-    }
+    const grade = gradeStatus(input);
+    if (grade) p.grade = grade;
     if (input.sharedCount !== undefined || input.notReached !== undefined || input.objections !== undefined) {
         p.review = {
             ...(input.sharedCount !== undefined ? { count: input.sharedCount, done: input.sharedCount > 0 } : {}),

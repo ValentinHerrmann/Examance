@@ -48,7 +48,7 @@ export function shuffleRank(examId: string, unit: PassUnit, submissionId: string
   const text = `${examId}:${unit.exerciseId}:${unit.partKey ?? ""}:${submissionId}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
+    hash ^= text.codePointAt(i) ?? 0;
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash;
