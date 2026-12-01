@@ -1,6 +1,6 @@
 <script lang="ts">
   // The current exercise's sample solution beside the scan (issue #237): in the rail on the controls' side, so the writing side stays free.
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { exerciseTag } from "#lib/grading/scoreEdits";
@@ -23,10 +23,12 @@
     side: ControlsSide;
     onResize: (width: number) => void;
     onResizeEnd: () => void;
+    /** Above the title: the full review's score strip (`ScoreCard strip`); capped at half the column. */
+    top?: Snippet;
     class?: string;
   }
 
-  let { exercises, exerciseId = null, width, side, onResize, onResizeEnd, class: className = "" }: Props = $props();
+  let { exercises, exerciseId = null, width, side, onResize, onResizeEnd, top, class: className = "" }: Props = $props();
 
   const preview = new SolutionPreview();
   let enlarged: string | null = $state(null);
@@ -60,6 +62,9 @@
     title={$t("grading.solution.resize")}
     use:resizeDrag={{ width: () => width, direction: side === "left" ? 1 : -1, onResize, onEnd: onResizeEnd }}
   ></button>
+  {#if top}
+    <div class="flex max-h-[50%] min-h-0 shrink-0 flex-col overflow-y-auto border-b border-line">{@render top()}</div>
+  {/if}
   <div class="flex shrink-0 items-center gap-1 border-b border-line py-1 pr-1 pl-2">
     <h2 class="min-w-0 flex-1 truncate text-sm font-semibold text-content" title={title}>{title}</h2>
     <Button size="sm" variant="text" severity="secondary" iconOnly icon={faXmark} onClick={close} title={$t("grading.solution.close")} ariaLabel={$t("grading.solution.close")} />

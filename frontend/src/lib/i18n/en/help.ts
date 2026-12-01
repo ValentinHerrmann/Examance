@@ -249,7 +249,7 @@ export const help: Translations['help'] = {
             },
             s9: {
                 h: 'Sample solution',
-                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a column beside the scan (40/60 at first, drag the edge between them to change it), cut down to its content; the score card meanwhile shrinks to one line over the scan; click the solution to enlarge it. This browser remembers whether it is open and how wide.',
+                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a column beside the scan (40/60 at first, drag the edge between them to change it), cut down to its content; in a whole exam the score card meanwhile becomes a slim row atop the solution; click the solution to enlarge it. This browser remembers whether it is open and how wide.',
             },
             s3: {
                 h: 'Tick-box exercises',

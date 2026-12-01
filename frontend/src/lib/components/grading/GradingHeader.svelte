@@ -27,6 +27,8 @@
     lead?: Snippet;
     /** A pass's main button (Confirm & next / Next) in place of the next arrow. */
     next?: Snippet;
+    /** An exercise pass's points field from `md` (issue #237): it replaces the score card there. */
+    score?: Snippet;
     /** A pass's slim full-width line under the row (the AI reason); it renders nothing when empty. */
     note?: Snippet;
     /** Student switches; persistence and navigation stay route-owned (issue #330: the arrows sit at the student, not in the score card). */
@@ -45,6 +47,7 @@
     backHref,
     lead,
     next,
+    score,
     note,
     onPrev,
     onNext
@@ -119,6 +122,9 @@
         <Badge severity="info" size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
       {/if}
     </div>
+    {#if score}
+      <div class="ml-2 w-56 shrink-0">{@render score()}</div>
+    {/if}
     {#if next}
       {@render next()}
     {:else}

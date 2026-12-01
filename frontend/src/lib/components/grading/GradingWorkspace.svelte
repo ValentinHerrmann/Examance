@@ -7,6 +7,9 @@
   import AnnotationToolbar from "./AnnotationToolbar.svelte";
   import ScoreCard from "./ScoreCard.svelte";
   import SolutionPanel from "./SolutionPanel.svelte";
+  import ExerciseStepper from "./ExerciseStepper.svelte";
+  import ReviewReplyBar from "./ReviewReplyBar.svelte";
+  import { minWidth } from "#lib/stores/viewport";
   import ScanCanvasViewer from "./ScanCanvasViewer.svelte";
   import ExerciseSwitchDialog from "./ExerciseSwitchDialog.svelte";
   import { t } from "#lib/i18n";
@@ -98,6 +101,25 @@
 
   // A pass shows only its exercise: other scores and the grade would bias the points (issue #236).
   let cardExercises = $derived(unit ? exercises.filter((ex) => ex.id === unit.exerciseId) : exercises);
+  let cardProps = $derived({
+    examId,
+    exercises: cardExercises,
+    focus: unit !== null,
+    currentSub,
+    isFullyGraded,
+    sumGradedScores,
+    gradedCount,
+    totalMaxPoints,
+    gradedMaxPoints,
+    gradeDetail,
+    onStep: step,
+    stepFilter,
+    atFirstStudent: currentIndex === 0,
+    onFlush,
+    onRemark: (text: string) => viewerRef?.setRemark(text),
+    onConfirmRemark: () => viewerRef?.confirmRemark(),
+    class: "order-last md:order-none"
+  });
 
   /* Controls on the teacher's chosen side (issue #328). */
   let side = $derived($capabilitiesStore?.gradingControlsSide ?? "left");
@@ -111,9 +133,14 @@
   let scoreCardCollapsed = $state(false);
   const RAIL_GAP = 8;
   let solutionWidth = $state(0);
-  // With the solution open the card floats collapsed over the scan column and takes no room (issue #237).
-  let cardOverlaid = $derived($gradingStore.solutionShown);
-  let openCard = $derived(scoreCardCollapsed || cardOverlaid ? 0 : RAIL_GAP + cardWidth);
+  // Where the scores live from `md` (issue #237): a pass needs only its points field (header), the full review its card (rail, or a strip atop the open solution). Phones keep the sheet.
+  const wide = minWidth("md");
+  let cardMode = $derived.by((): "header" | "strip" | "rail" => {
+    if (!$wide) return "rail";
+    if (unit) return "header";
+    return $gradingStore.solutionShown ? "strip" : "rail";
+  });
+  let openCard = $derived(cardMode !== "rail" || scoreCardCollapsed ? 0 : RAIL_GAP + cardWidth);
   let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
   let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
 
@@ -231,6 +258,24 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+<!-- One set of card props for both places it can sit (rail or the solution's strip, issue #237). -->
+{#snippet stripCard()}
+  <ScoreCard {...cardProps} bind:collapsed={scoreCardCollapsed} strip />
+{/snippet}
+
+<!-- A pass from `md`: the points field of the active part sits in the header, its objection on the line below (issue #237). -->
+{#snippet passScore()}
+  <ExerciseStepper exercises={cardExercises} onStep={step} {stepFilter} atFirstStudent={currentIndex === 0} withInput chevrons />
+{/snippet}
+
+{#snippet passNote()}
+  {@render note?.()}
+  <!-- No padding of its own: without an objection the bar renders nothing and the line takes no room. -->
+  <div class="bg-surface-sunken px-3">
+    <ReviewReplyBar {examId} sub={currentSub} exercises={cardExercises} {onFlush} held />
+  </div>
+{/snippet}
+
 <GradingHeader
   {exam}
   {currentIndex}
@@ -241,7 +286,8 @@
   {backHref}
   {lead}
   {next}
-  {note}
+  score={cardMode === "header" ? passScore : undefined}
+  note={cardMode === "header" ? passNote : note}
   {saveStatus}
   {onPrev}
   {onNext}
@@ -258,35 +304,16 @@
         <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
       </div>
       {#if $gradingStore.solutionShown}
-        <!-- Solution and scan are two columns (issue #237); the score card then floats collapsed at the top of the scan column. Above the scan on phones. -->
+        <!-- Solution and scan are two columns (issue #237); in the full review the score card becomes a strip atop the solution. Above the scan on phones. -->
         <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={solutionWidth}>
-          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} />
+          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} top={cardMode === "strip" ? stripCard : undefined} />
         </div>
       {/if}
-      <!-- The wrapper lets pointers through to the scan below the card; the card itself takes them. -->
-      <div class="contents md:block md:h-full" bind:clientWidth={cardWidth}>
-        <ScoreCard
-          {examId}
-          exercises={cardExercises}
-          focus={unit !== null}
-          {currentSub}
-          {isFullyGraded}
-          {sumGradedScores}
-          {gradedCount}
-          {totalMaxPoints}
-          {gradedMaxPoints}
-          {gradeDetail}
-          onStep={step}
-          {stepFilter}
-          atFirstStudent={currentIndex === 0}
-          {onFlush}
-          onRemark={(text) => viewerRef?.setRemark(text)}
-          onConfirmRemark={() => viewerRef?.confirmRemark()}
-          bind:collapsed={scoreCardCollapsed}
-          overlay={cardOverlaid}
-          class="order-last md:pointer-events-auto md:order-none"
-        />
-      </div>
+      {#if cardMode === "rail"}
+        <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={cardWidth}>
+          <ScoreCard {...cardProps} bind:collapsed={scoreCardCollapsed} />
+        </div>
+      {/if}
     </div>
 
     <ScanCanvasViewer
