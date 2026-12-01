@@ -49,7 +49,7 @@ Das Feld **Bewertung** listet die Aufgaben mit ihren Punkten auf. Klicken Sie au
 
 ## Musterlösung {#solution}
 
-**Lösung** in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe neben dem Scan: das Stempelziel bei ganzen Arbeiten, die Aufgabe des Durchgangs beim Korrigieren nach Aufgaben. Sie öffnet sich als schmale Spalte neben der Karte **Bewertung**, auf derselben Seite wie die übrigen Bedienelemente, sodass Ihre Schreibhand frei bleibt und die Seite zur Seite rückt, statt verdeckt zu werden. Die Lösung ist auf ihren Inhalt zugeschnitten; ein Klick zeigt sie größer, schließen Sie sie mit **×** oder erneut mit der Schaltfläche. Dieser Browser merkt sich, ob sie offen ist.
+**Lösung** in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe neben dem Scan: das Stempelziel bei ganzen Arbeiten, die Aufgabe des Durchgangs beim Korrigieren nach Aufgaben. Sie öffnet sich als Spalte neben der Karte **Bewertung**, auf derselben Seite wie die übrigen Bedienelemente und so hoch wie die Korrekturansicht, sodass Ihre Schreibhand frei bleibt und die Seite zur Seite rückt, statt verdeckt zu werden. Ziehen Sie den Rand der Spalte zum Scan hin, um sie breiter oder schmaler zu machen. Die Lösung ist auf ihren Inhalt zugeschnitten, lange leere Antwortbereiche sind gekürzt; ein Klick zeigt sie größer, schließen Sie sie mit **×** oder erneut mit der Schaltfläche. Dieser Browser merkt sich, ob sie offen ist und wie breit.
 
 Die Lösung wird beim ersten Öffnen aus dem LaTeX der Aufgabe kompiliert, was einen Moment dauern kann; danach erscheint sie sofort. Aufgaben, deren Code nicht verfügbar ist (etwa ohne Code geteilt), haben keine Lösung zum Anzeigen.
 

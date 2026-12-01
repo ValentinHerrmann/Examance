@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inkBounds } from '../src/lib/pdf/renderPages';
+import { inkBounds, keptBands } from '../src/lib/pdf/renderPages';
 
 /** A white RGBA image with the given pixels painted black. */
 function image(width: number, height: number, ink: [number, number][] = []): Uint8ClampedArray {
@@ -22,5 +22,22 @@ describe('inkBounds (issue #237)', () => {
     const data = image(4, 4, [[1, 1]]);
     data.set([245, 245, 245, 255], (3 * 4 + 3) * 4);
     expect(inkBounds(data, 4, 4)).toEqual({ x: 1, y: 1, w: 1, h: 1 });
+  });
+});
+
+describe('keptBands (issue #237)', () => {
+  const rows = (pattern: string) => [...pattern].map((c) => c === '.');
+
+  it('keeps everything without a long gap', () => {
+    expect(keptBands(rows('#..#'), 0, 3, 2, 1)).toEqual([[0, 4]]);
+  });
+
+  it('shortens a long gap to twice the kept rows', () => {
+    // Gap rows 1..6 (6 rows) shrink to row 1 and row 6.
+    expect(keptBands(rows('#......#'), 0, 7, 3, 1)).toEqual([[0, 2], [6, 8]]);
+  });
+
+  it('only looks between top and bottom', () => {
+    expect(keptBands(rows('....#.....#....'), 4, 10, 3, 1)).toEqual([[4, 6], [9, 11]]);
   });
 });

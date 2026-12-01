@@ -9,7 +9,7 @@ import { sessionStore } from '#lib/stores/session';
 export type SolutionStatus = 'idle' | 'loading' | 'ready' | 'none' | 'failed';
 
 /** Rendered width in device pixels: sharp in the panel and when opened larger. */
-const RENDER_WIDTH_PX = 1200;
+const RENDER_WIDTH_PX = 1600;
 
 export class SolutionPreview {
   status = $state<SolutionStatus>('idle');

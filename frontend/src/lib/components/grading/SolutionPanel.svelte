@@ -9,16 +9,24 @@
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
   import { Button, Modal, Spinner } from "#lib/components/ui";
   import ZoomableImage from "#lib/components/ZoomableImage.svelte";
+  import type { ControlsSide } from "#lib/stores/capabilities";
+  import { resizeDrag } from "#lib/utils/resizeDrag";
 
   interface Props {
     /** The student's exercises (their version). */
     exercises: ExerciseRecord[];
     /** In an exercise pass, its exercise; otherwise the active one of the grading store. */
     exerciseId?: string | null;
+    /** Width from `md` in pixels; the workspace clamps and stores it. */
+    width: number;
+    /** The rail's side: the handle sits on the edge facing the scan. */
+    side: ControlsSide;
+    onResize: (width: number) => void;
+    onResizeEnd: () => void;
     class?: string;
   }
 
-  let { exercises, exerciseId = null, class: className = "" }: Props = $props();
+  let { exercises, exerciseId = null, width, side, onResize, onResizeEnd, class: className = "" }: Props = $props();
 
   const preview = new SolutionPreview();
   let enlarged: string | null = $state(null);
@@ -39,10 +47,19 @@
 </script>
 
 <section
-  class="z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden rounded-md border border-line bg-surface-raised max-h-[40dvh] md:max-h-full md:w-64 md:self-start md:shadow-md {className}"
+  class="relative z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden rounded-md border border-line bg-surface-raised max-h-[40dvh] md:h-full md:max-h-full md:w-(--solution-w) md:shadow-md {className}"
+  style="--solution-w: {Math.round(width)}px"
   aria-label={$t("grading.solution.title")}
   data-solution-panel
 >
+  <!-- Drag the edge facing the scan to resize (issue #237); arrow keys when focused. -->
+  <button
+    type="button"
+    class="absolute inset-y-0 z-10 hidden w-2 cursor-col-resize touch-none hover:bg-accent/30 focus-visible:bg-accent/30 focus-visible:outline-none md:block pointer-coarse:w-4 {side === 'left' ? 'right-0' : 'left-0'}"
+    aria-label={$t("grading.solution.resize")}
+    title={$t("grading.solution.resize")}
+    use:resizeDrag={{ width: () => width, direction: side === "left" ? 1 : -1, onResize, onEnd: onResizeEnd }}
+  ></button>
   <div class="flex shrink-0 items-center gap-1 border-b border-line py-1 pr-1 pl-2">
     <h2 class="min-w-0 flex-1 truncate text-sm font-semibold text-content" title={title}>{title}</h2>
     <Button size="sm" variant="text" severity="secondary" iconOnly icon={faXmark} onClick={close} title={$t("grading.solution.close")} ariaLabel={$t("grading.solution.close")} />

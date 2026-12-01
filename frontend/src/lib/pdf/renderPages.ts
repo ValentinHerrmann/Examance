@@ -116,29 +116,64 @@ export function inkBounds(data: Uint8ClampedArray, width: number, height: number
   return top < 0 ? null : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
 }
 
-/** Every page *widthPx* device pixels wide, cut down to its content plus *padMm* (the grading view's sample solution, issue #237); blank pages are left out. */
-export function renderPdfContent(bytes: Uint8Array, widthPx: number, padMm = 4): Promise<string[]> {
+/** Row bands [from, to) of rows *top*..*bottom* to keep: blank runs longer than *maxGap* rows shrink to *keep* rows (answer space the solution leaves empty). */
+export function keptBands(blank: readonly boolean[], top: number, bottom: number, maxGap: number, keep: number): [number, number][] {
+  const bands: [number, number][] = [];
+  let start = top;
+  let y = top;
+  while (y <= bottom) {
+    if (!blank[y]) {
+      y++;
+      continue;
+    }
+    let end = y;
+    while (end <= bottom && blank[end]) end++;
+    if (end - y > maxGap) {
+      bands.push([start, y + keep]);
+      start = end - keep;
+    }
+    y = end;
+  }
+  bands.push([start, bottom + 1]);
+  return bands;
+}
+
+/** Every page *widthPx* device pixels wide, cut down to its content plus *padMm*, with long empty stretches shortened (the grading view's sample solution, issue #237); blank pages are left out. */
+export function renderPdfContent(bytes: Uint8Array, widthPx: number, padMm = 2): Promise<string[]> {
   return withDocument(bytes, async (doc) => {
     const urls: string[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
-      const base = page.getViewport({ scale: 1 });
-      const scale = Math.min(widthPx, MAX_WIDTH_PX) / base.width;
-      const canvas = await pageToCanvas(page, scale);
-      const box = inkBounds(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-      if (!box) continue;
-      const pad = Math.round((padMm / MM_PER_PT) * scale);
-      const x = Math.max(0, box.x - pad), y = Math.max(0, box.y - pad);
-      const w = Math.min(canvas.width, box.x + box.w + pad) - x, h = Math.min(canvas.height, box.y + box.h + pad) - y;
-      const out = document.createElement('canvas');
-      out.width = w;
-      out.height = h;
-      const ctx = out.getContext('2d')!;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
-      urls.push(out.toDataURL('image/png'));
+      const scale = Math.min(widthPx, MAX_WIDTH_PX) / page.getViewport({ scale: 1 }).width;
+      const url = contentOf(await pageToCanvas(page, scale), scale / MM_PER_PT, padMm);
+      if (url) urls.push(url);
     }
     return urls;
   });
+}
+
+/** The canvas cut to its ink, gaps over 12 mm shortened to 6 mm; null for a blank page. */
+function contentOf(canvas: HTMLCanvasElement, pxPerMm: number, padMm: number): string | null {
+  const { width, height } = canvas;
+  const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+  const box = inkBounds(data, width, height);
+  if (!box) return null;
+  const pad = Math.round(padMm * pxPerMm);
+  const x = Math.max(0, box.x - pad);
+  const w = Math.min(width, box.x + box.w + pad) - x;
+  const blank = Array.from({ length: height }, (_, y) => inkSpan(data, width, y) === null);
+  const bands = keptBands(blank, box.y, box.y + box.h - 1, Math.round(12 * pxPerMm), Math.round(3 * pxPerMm));
+  const h = bands.reduce((sum, [from, to]) => sum + to - from, 0) + 2 * pad;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  let at = pad;
+  for (const [from, to] of bands) {
+    ctx.drawImage(canvas, x, from, w, to - from, 0, at, w, to - from);
+    at += to - from;
+  }
+  return out.toDataURL('image/png');
 }

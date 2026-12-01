@@ -29,6 +29,7 @@ export const grading = {
         loading: 'Musterlösung wird kompiliert…',
         none: 'Für diese Aufgabe gibt es keine Musterlösung zum Anzeigen.',
         failed: 'Die Musterlösung ließ sich nicht kompilieren. Öffnen Sie die Aufgabe im Editor, um den Fehler zu sehen.',
+        resize: 'Ziehen, um die Breite der Musterlösung zu ändern',
         enlarge: 'Größer öffnen',
     },
     toolbar: {

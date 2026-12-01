@@ -31,6 +31,7 @@ export const grading: Translations['grading'] = {
         loading: 'Compiling the sample solution…',
         none: 'This exercise has no sample solution to show.',
         failed: 'The sample solution could not be compiled. Open the exercise in the editor to see the error.',
+        resize: 'Drag to resize the sample solution',
         enlarge: 'Open larger',
     },
     toolbar: {

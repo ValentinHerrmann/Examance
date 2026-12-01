@@ -248,7 +248,7 @@ export const help = {
             },
             s9: {
                 h: 'Musterlösung',
-                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer schmalen Spalte neben den Bedienelementen, auf ihren Inhalt zugeschnitten; ein Klick vergrößert sie. Dieser Browser merkt sich, ob sie offen ist.',
+                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben den Bedienelementen, auf ihren Inhalt zugeschnitten; ihren Rand ziehen ändert die Breite, ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
             },
             s3: {
                 h: 'Ankreuzaufgaben',

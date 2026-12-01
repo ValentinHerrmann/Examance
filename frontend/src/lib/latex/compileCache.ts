@@ -13,7 +13,8 @@ import { extractSourceMap } from './sourceMap';
 /** `extra-sheet` is the exam-independent extra sheet (issue #228), keyed by its paper style. */
 export type CompileKind = 'exam' | 'exercise' | 'extra-sheet' | 'layout-sample';
 /** `draft` is the Exam step's task sheet without the extra pages that fill whole sheets (issue #228). */
-export type CompileVariant = 'angabe' | 'loesung' | 'draft';
+/** `solution`: an exercise's Lösung without scan aids (the grading view's sample solution, issue #237). */
+export type CompileVariant = 'angabe' | 'loesung' | 'draft' | 'solution';
 
 export interface CompileCacheKey {
   kind: CompileKind;
@@ -257,7 +258,7 @@ export async function hasCompiledSlot(key: CompileCacheKey): Promise<boolean> {
 }
 
 /** The draft and the printed task sheet differ only in the filling pages, and the solution shares the sheet's tasks and scores, so a sibling's aux is a good seed. */
-const SIBLING_VARIANT: Partial<Record<CompileVariant, CompileVariant>> = { draft: 'angabe', angabe: 'draft', loesung: 'angabe' };
+const SIBLING_VARIANT: Partial<Record<CompileVariant, CompileVariant>> = { draft: 'angabe', angabe: 'draft', loesung: 'angabe', solution: 'loesung' };
 
 /** The aux files to start a compile from: the slot's last compile, else its sibling's; stale ones only cost a rerun. */
 async function seedFor(key: CompileCacheKey): Promise<AuxFile[]> {

@@ -49,7 +49,7 @@ The **Scoring** panel lists the exercises with their points. Click a row to make
 
 ## Sample solution {#solution}
 
-**Solution** in the toolbox shows the sample solution of the current exercise beside the scan: the stamp target in a whole exam, the exercise of the pass when grading by exercise. It opens as a narrow column next to the **Scoring** card, on the same side as the other controls, so your writing hand stays free and the page moves aside instead of being covered. The solution is cut down to its content; click it to see it larger, and close it with **×** or the button again. This browser remembers whether it is open.
+**Solution** in the toolbox shows the sample solution of the current exercise beside the scan: the stamp target in a whole exam, the exercise of the pass when grading by exercise. It opens as a column next to the **Scoring** card, on the same side as the other controls and as tall as the grading area, so your writing hand stays free and the page moves aside instead of being covered. Drag the panel's edge towards the scan to make it wider or narrower. The solution is cut down to its content, long empty answer spaces are shortened; click it to see it larger, and close it with **×** or the button again. This browser remembers whether it is open and how wide.
 
 The solution is compiled from the exercise's LaTeX the first time you open it, which can take a moment; after that it appears at once. Exercises whose code is not available (for example shared without code) have no solution to show.
 

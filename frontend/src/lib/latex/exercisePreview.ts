@@ -42,16 +42,16 @@ export interface SolutionOnlyResult {
 export async function prepareExerciseSources(
   rawName: string,
   latexBody: string
-): Promise<{ name: string; angabeTex: string; loesungTex: string }> {
+): Promise<{ name: string; angabeTex: string; loesungTex: string; bareLoesungTex: string }> {
   return exerciseSources(rawName, latexBody, await getAccountPackages());
 }
 
-/** Compiles the Angabe and (unless `solution` is false) the Lösung PDFs of a single exercise into the compile cache; `angabe: false` compiles only the Lösung (the grading view's sample solution, issue #237). */
+/** Compiles the Angabe and (unless `solution` is false) the Lösung PDFs of a single exercise into the compile cache; `angabe: false` compiles only the Lösung without scan aids into its own slot (the grading view's sample solution, issue #237). */
 export function compileExercisePreview(input: ExercisePreviewInput & { angabe: false }): Promise<SolutionOnlyResult>;
 export function compileExercisePreview(input: ExercisePreviewInput & { solution?: true }): Promise<ExercisePreviewResult & { loesung: CompileResult }>;
 export function compileExercisePreview(input: ExercisePreviewInput): Promise<ExercisePreviewResult>;
 export async function compileExercisePreview(input: ExercisePreviewInput & { angabe?: boolean }): Promise<ExercisePreviewResult | SolutionOnlyResult> {
-  const { name, angabeTex, loesungTex } = await prepareExerciseSources(input.name, input.latexBody);
+  const { name, angabeTex, loesungTex, bareLoesungTex } = await prepareExerciseSources(input.name, input.latexBody);
 
   // Staged files are inlined: they may not exist on the server yet.
   const collected = await exerciseResourceRepository.collectForCompile(
@@ -65,8 +65,8 @@ export async function compileExercisePreview(input: ExercisePreviewInput & { ang
   if (input.angabe === false) {
     await input.beforeCompile?.();
     const loesung = await compileWithCache(
-      { kind: "exercise", id: input.cacheId, variant: "loesung" },
-      loesungTex, input.useLocal, input.onStatus, { ...opts, drawn: input.drawn?.("loesung") }
+      { kind: "exercise", id: input.cacheId, variant: "solution" },
+      bareLoesungTex, input.useLocal, input.onStatus, opts
     );
     return { angabe: null, loesung, missingGraphics: loesung.missingGraphics ?? [] };
   }

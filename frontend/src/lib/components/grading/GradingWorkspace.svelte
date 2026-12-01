@@ -13,11 +13,12 @@
   import { faFlagCheckered } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, HeroDialog } from "#lib/components/ui";
   import { gradingTargets, keepTargets, selectTarget, skipMc, stepActive, stepTargets, targetInputId, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
+  import { safeLocalStorage } from "#lib/utils/storage";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
@@ -113,6 +114,34 @@
   let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
   let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
 
+  // The sample-solution panel's width (issue #237): a share of the grading area, remembered per browser, never squeezing the scan below SCAN_MIN.
+  const SOLUTION_WIDTH_KEY = "grading_solution_width";
+  const SOLUTION_MIN = 240;
+  const SCAN_MIN = 320;
+  let areaWidth = $state(0);
+  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_WIDTH_KEY)) || 0.4);
+  let solutionMax = $derived(Math.max(SOLUTION_MIN, areaWidth - 12 - toolboxWidth - openCard - RAIL_GAP - SCAN_MIN));
+  let panelWidth = $derived(clampSolution(solutionShare * areaWidth));
+
+  function clampSolution(width: number): number {
+    return Math.min(solutionMax, Math.max(SOLUTION_MIN, width));
+  }
+
+  function resizeSolution(width: number) {
+    if (areaWidth > 0) solutionShare = clampSolution(width) / areaWidth;
+  }
+
+  /** Saves the width and fits the page beside the panel once a resize is over. */
+  async function endSolutionResize() {
+    safeLocalStorage.setItem(SOLUTION_WIDTH_KEY, solutionShare.toFixed(3));
+    await refitBesidePanel();
+  }
+
+  async function refitBesidePanel() {
+    await tick();
+    requestAnimationFrame(() => viewerRef?.fitToPage());
+  }
+
   // The exercise stepper (issue #330): leaving the list at either end asks before switching the student.
   let wrap: 1 | -1 | null = $state(null);
 
@@ -191,6 +220,16 @@
     if (redo) viewerRef?.redo();
     else viewerRef?.undo();
   }
+
+  // Opening or closing the solution panel moves the page's room: fit it again (not on mount, where the viewer fits itself).
+  let solutionWasShown: boolean | null = null;
+  $effect.pre(() => {
+    const shown = $gradingStore.solutionShown;
+    untrack(() => {
+      if (solutionWasShown !== null && shown !== solutionWasShown) void refitBesidePanel();
+      solutionWasShown = shown;
+    });
+  });
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -213,7 +252,7 @@
 
 <!-- `flex-1 min-h-0` rather than a viewport-height magic number: the grade page root is a flex column that fills the space above the footer. From `md` the scan takes the whole card and the controls float on the teacher's side (issue #328): a rail with the toolbox and the score card, the bottom bar below it (issue #330). On phones the rail dissolves (`contents`): toolbox strip above the scan, bottom bar and score sheet below it. -->
 <div class="box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden p-2" data-controls-side={side}>
-  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0">
+  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0" bind:clientWidth={areaWidth}>
     <div
       class="contents md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
       data-grading-rail
@@ -246,7 +285,7 @@
       {#if $gradingStore.solutionShown}
         <!-- Third column of the rail (issue #237), on the controls' side; above the scan on phones. -->
         <div class="contents md:block md:h-full" bind:clientWidth={solutionWidth}>
-          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} />
+          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} />
         </div>
       {/if}
     </div>
