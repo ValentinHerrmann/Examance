@@ -7,8 +7,8 @@ import { REST_KEY } from "./partScores";
 /** Room around the exercise's area so writing just over its border is never missed. */
 export const CROP_PADDING_PT = (10 / 25.4) * 72;
 
-/** `hidden`: another exercise's page; `full`: a writing page (extra page, filler page, extra sheet) owned by no exercise; `band`: the shown stretch. */
-export type CropBand = { kind: "hidden" } | { kind: "full" } | { kind: "band"; top: number; bottom: number };
+/** `hidden`: another exercise's page; `writing`: a writing page (extra page, filler page, extra sheet) owned by no exercise, collapsed until opened; `band`: the shown stretch. */
+export type CropBand = { kind: "hidden" } | { kind: "writing" } | { kind: "band"; top: number; bottom: number };
 
 /** Reading-order span of the unit: a part's own area, or for the whole exercise every area it owns (intro and parts). */
 function unitSpan(map: RegionMap, unit: PassUnit): { start: number; end: number } | null {
@@ -29,7 +29,7 @@ function isWritingPage(map: RegionMap, page: number): boolean {
   return !areas.some((a) => a.start < end && a.end > start);
 }
 
-/** One entry per scan page; null when the unit has no area on the printed layout (then the viewer shows whole pages). Scan pages beyond the template (extra sheets, pages scanned twice) are shown in full. */
+/** One entry per scan page; null when the unit has no area on the printed layout (then the viewer shows whole pages). Scan pages beyond the template (extra sheets, pages scanned twice) count as writing pages. */
 export function cropBands(map: RegionMap, unit: PassUnit, scanPages: number, paddingPt = CROP_PADDING_PT): CropBand[] | null {
   const span = unitSpan(map, unit);
   if (!span) return null;
@@ -39,8 +39,8 @@ export function cropBands(map: RegionMap, unit: PassUnit, scanPages: number, pad
   const templatePages = map.pageHeights.length;
   return Array.from({ length: scanPages }, (_, i): CropBand => {
     const page = i + 1;
-    if (page > templatePages) return { kind: "full" };
-    if (page < first.page || page > last.page) return isWritingPage(map, page) ? { kind: "full" } : { kind: "hidden" };
+    if (page > templatePages) return { kind: "writing" };
+    if (page < first.page || page > last.page) return isWritingPage(map, page) ? { kind: "writing" } : { kind: "hidden" };
     const height = map.pageHeights[i];
     const top = page === first.page ? Math.max(0, first.top - paddingPt) : 0;
     const bottom = page === last.page ? Math.min(height, last.top + 1 + paddingPt) : height;

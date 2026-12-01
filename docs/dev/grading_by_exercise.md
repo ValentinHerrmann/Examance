@@ -1,25 +1,28 @@
 # Grading by exercise
 
-Issue #236. Besides the full review (one student after another, every exercise), the grade step runs **exercise passes**: one exercise (or one part) for every student that still needs it, with nothing of the other exercises in view. AI suggestions are reviewed in the same pass, and objections can be answered the same way.
+Issue #236. The step **Digital grading** (6A) holds everything that needs the scans and nothing the paper workflow also needs: the MC check (once its own step "Check automatic results", issue #368), the exercise passes and the full review. Publishing and objections stay in the Review step, shared with paper grading; objection passes start from its Objections tab. Besides the full review (one student after another, every exercise), the step runs **exercise passes**: one exercise (or one part) for every student that still needs it, with nothing of the other exercises in view. AI suggestions are reviewed in the same pass (there is no AI list any more), and objections can be answered the same way.
 
 ## Routes
 
-`routes/exam/[id]/grade/+page.svelte` picks one of three views:
+`routes/exam/[id]/grade/+layout.svelte` provides the shared check load (`provideCheckStats`, the step badge's MC counts) and the route tabs, in workflow order:
 
 | URL | View |
 |---|---|
-| `/grade` | `grading/GradingStart`: the recommended order (`grading/GradingWorkflow`) and every exercise's progress (`verify/ReviewProgress` with `rowExtra`) |
-| `/grade?submissionId=…`, `/grade?view=full` | the full review, `grading/GradingSession` without a scope (unchanged behaviour; every older `gradeHref` link lands here) |
-| `/grade?exercise=<id>[&parts=1][&part=<key>][&objections=1][&start=<submissionId>]` | an exercise pass, `grading/ExercisePass` (`exercisePassHref`) |
+| `/grade/mc` (`mcCheckHref`) | tab **Check MC**: the MC check, unchanged from issue #368 (an item with `?submissionId&exerciseId&queue`) |
+| `/grade/exercises` (`gradingStartHref`) | tab **By exercise**: `grading/GradingStart`, the four digital steps (`grading/GradingWorkflow`) and every exercise's progress (`verify/ReviewProgress` with `rowExtra`) |
+| `/grade?submissionId=…`, `/grade?view=full` | tab **Whole exams**: the full review, `grading/GradingSession` without a scope |
+| `/grade?exercise=<id>[&whole=1][&part=<key>][&objections=1][&start=<submissionId>]` | an exercise pass, `grading/ExercisePass` (`exercisePassHref`; part by part unless `whole`) |
+| `/grade` | the landing: MC tab while MC items are open, else By exercise |
 
-`isGradeActivePath` treats only the last two as the full-screen grading view; the bare `/grade` is an ordinary step page. The old AI review link `check/ai?submissionId&exerciseId` only redirects to the pass.
+The pass, the full review and the MC item have no tabs (their own back link). `isGradeActivePath` treats only `/grade` with a view as the full-screen grading view. Old addresses redirect: `check`, `check/mc`, `verify`, `verify-item` to the MC tab (keeping the query), `check/ai` to By exercise or, for an item, its pass. The grade step's badge counts what is still open: MC items and AI suggestions (`mcStatus`) plus ungraded submissions (`examProgress`).
 
 ## The pass
 
 - **Order** (`lib/grading/exercisePass.ts`, pure): `gradingPassOrder` takes the students whose version has the exercise, first those with an unconfirmed AI suggestion, then those whose unit is open (`unitOpen`, the same rule as `buildGradingSheet`: a stored 0 is graded, a part needs its own value, a typed total grades its parts). Inside each block the order is `shuffleRank` (FNV-1a over exam, exercise, part and submission id): mixed, different per exercise, the same after a reload. `objectionPassOrder` takes the students with an unanswered objection for the unit (a sent or held reply text or a points change answers), oldest first. The order is fixed when the pass starts; students graded during it stay reachable with Prev.
-- **Units** (`passUnits`): a whole exercise, or with "Part by part" one unit per part (plus the rest when it carries points). MC questions have none.
+- **Units** (`passUnits`): one unit per part (plus the rest when it carries points), the default, or with the switch "Part by part" off the whole exercise. MC questions have none.
 - **Data** (`exercisePassLoad.ts` `loadPassData`): exam, every version's exercises, submissions and every score row in one read (`scoreRepository.getByExamId`), plus the objections overview. A failed read is an error state, never "everything graded".
 - **Session**: `GradingSession` takes the pass as its `scope` (`order`, `unit`, `onDone`). The stepper keeps only the unit's targets (`unitKeeps`, `TargetFilter` sees the part key), every student starts on the unit's first target, and leaving the unit's last target goes to the next student without the "switch student?" question. Saves are unchanged: every exercise of the student is written with its loaded value, so the hidden ones are never cleared.
+- **Navigation**: one header row (`GradingHeader` with the pass's `lead`, `grading/ExercisePassBar`, and `next`, `grading/PassNextButton`): back link, exercise, parts switch (`ui/Switch`, another address), AI note, student arrows and the main button. The stepper's chevrons are gone in a pass (`ExerciseStepper chevrons`); "Confirm & next" confirms and goes to the next student. `GradingWorkspace` takes ← / → (previous / next student, pass and full review) and Enter (confirm an open AI suggestion, pass only) outside fields and open dialogs, like the MC check.
 - **End**: after the last student `ExercisePass` reloads the counts and offers the next unit with open students (`nextOpenUnit`, exam order, wrapping), the students skipped in this one, or the overview, through `ui/HeroDialog`.
 
 ## What a pass hides
@@ -28,7 +31,15 @@ The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts 
 
 ## The crop
 
-`lib/grading/exerciseCrop.ts` `cropBands` turns the unit's areas from `exerciseRegions.ts` into one entry per scan page: `band` (the area plus `CROP_PADDING_PT`, 10 mm, possibly across pages), `full` (writing pages owned by no area, header or points table, and scan pages beyond the template: extra sheets, pages scanned twice) or `hidden`. `ExerciseFocus.crop` maps the bands to canvas pixels through the page homography (`templateTopToCanvasY`) and `grading/ScanPage` shows the band by clipping and shifting the full-size canvases, so stroke coordinates, pointer mapping, undo and the annotation layer never change. The toolbar's focus switch turns the crop off (whole pages, dimmed as in issue #235). Without a usable region map (no score boxes, a scan short of pages) whole pages show with a notice (`noticeWholePages`). In a pass, the mark guard offers only the unit's targets; a mark on a writing page goes to the active target unasked.
+`lib/grading/exerciseCrop.ts` `cropBands` turns the unit's areas from `exerciseRegions.ts` into one entry per scan page: `band` (the area plus `CROP_PADDING_PT`, 10 mm, possibly across pages), `writing` (writing pages owned by no area, header or points table, and scan pages beyond the template: extra sheets, pages scanned twice) or `hidden`. Writing pages are folded behind one bar (`ScanPage`, "Extra writing space (n pages)") until opened; `ExerciseFocus.writingOpen` closes them again for every new scan, and `cropShown` keeps closed ones out of the page indicator, Fit and `follow`. The bar opens on pointer up, since the scan stack cancels touches (no click on iPad). `ExerciseFocus.crop` maps the bands to canvas pixels through the page homography (`templateTopToCanvasY`) and `grading/ScanPage` shows the band by clipping and shifting the full-size canvases, so stroke coordinates, pointer mapping, undo and the annotation layer never change. The toolbar's focus switch turns the crop off (whole pages, dimmed as in issue #235). Without a usable region map (no score boxes, a scan short of pages) whole pages show with a notice (`noticeWholePages`). In a pass, the mark guard offers only the unit's targets; a mark on a writing page goes to the active target unasked.
+
+## Objections by exercise
+
+`sharing/ObjectionPasses` on the Review step's Objections tab (scanned exams only: `digitalGrading !== false` and a scan) lists the exercises with unanswered objections from `loadPassData` + `passProgress` and opens their passes; an objection pass's back link and end dialog return there (`reviewsHref`). Paper exams see the tab unchanged.
+
+## Room for the sample solution
+
+A later PR shows an optional sample solution (issue #237). Keep a slot for its toggle in the pass row (`ExercisePassBar`) and put its panel on the side opposite the rail (`GradingWorkspace` `data-controls-side`), so the scan keeps its width logic.
 
 ## Held objection replies
 

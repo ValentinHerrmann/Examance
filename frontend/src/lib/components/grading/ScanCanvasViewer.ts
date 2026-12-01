@@ -295,9 +295,9 @@ export function clientToCanvas(overlay: HTMLCanvasElement | undefined): ((e: { c
 }
 
 /** What Fit measures in a cropped pass (issue #236): the current page if shown, else the first shown one, at its band's size; null without a crop. */
-export function cropFit(crops: readonly { kind: string; top?: number; bottom?: number }[] | null, sizes: readonly { w: number; h: number }[], currentPage: number): { page: number; size: { w: number; h: number } } | null {
+export function cropFit(crops: readonly { kind: string; top?: number; bottom?: number; open?: boolean }[] | null, sizes: readonly { w: number; h: number }[], currentPage: number): { page: number; size: { w: number; h: number } } | null {
   if (!crops) return null;
-  const shown = (i: number) => crops[i] !== undefined && crops[i].kind !== "hidden" && sizes[i] !== undefined;
+  const shown = (i: number) => crops[i] !== undefined && cropShown(crops[i]) && sizes[i] !== undefined;
   const index = shown(currentPage - 1) ? currentPage - 1 : crops.findIndex((_, i) => shown(i));
   if (index < 0) return null;
   const crop = crops[index];
@@ -306,11 +306,14 @@ export function cropFit(crops: readonly { kind: string; top?: number; bottom?: n
   return { page: index + 1, size: { w: size.w, h } };
 }
 
-/** The 1-based page covering the probe line (the page indicator); a page hidden by a pass's crop measures top 0 and would always win, so it never counts. */
-export function pageAtProbe(pageEls: readonly (HTMLElement | undefined)[], crops: readonly { kind: string }[] | null, probe: number): number {
+/** Whether a page of a pass's cropped scan takes room on screen (`PageCrop`): not hidden, and a writing page only while open. */
+export const cropShown = (crop: { kind: string; open?: boolean } | undefined): boolean => crop?.kind !== "hidden" && !(crop?.kind === "writing" && !crop.open);
+
+/** The 1-based page covering the probe line (the page indicator); a page hidden by a pass's crop (or a closed writing page) measures top 0 and would always win, so it never counts. */
+export function pageAtProbe(pageEls: readonly (HTMLElement | undefined)[], crops: readonly { kind: string; open?: boolean }[] | null, probe: number): number {
   let page = 1;
   pageEls.forEach((el, i) => {
-    if (el && crops?.[i]?.kind !== "hidden" && el.getBoundingClientRect().top <= probe) page = i + 1;
+    if (el && (!crops || cropShown(crops[i])) && el.getBoundingClientRect().top <= probe) page = i + 1;
   });
   return page;
 }

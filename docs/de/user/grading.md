@@ -14,29 +14,27 @@ Während des Korrekturgangs sehen Sie **„Anonymer Schüler #3 von 26“**, nie
 
 ## Die empfohlene Reihenfolge {#workflow}
 
-Der Schritt **Digitale Korrektur** öffnet mit einer Startseite. Eine Zeile mit sechs verlinkten Schritten zeigt die empfohlene Reihenfolge samt Stand:
+Der Schritt **Digitale Korrektur** enthält alles, was die Scans braucht, als drei Reiter in der empfohlenen Reihenfolge:
 
-1. **MC prüfen**: die Multiple-Choice-Erkennungen bestätigen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification).
-2. **KI-Vorschläge prüfen** und 3. **Nach Aufgaben korrigieren**: eine Aufgabe für alle Schüler, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise). Offene KI-Vorschläge einer Aufgabe kommen zuerst.
-4. **Ganze Arbeiten durchsehen**: jede Arbeit noch einmal als Ganzes, Schüler für Schüler, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat. Die Schaltfläche **Ganze Arbeiten durchsehen** in der Kopfzeile öffnet sie jederzeit.
-5. **Veröffentlichen**: die Ergebnisse an die Schüler schicken, siehe [Ergebnisse](./results).
-6. **Einsprüche**: wieder Aufgabe für Aufgabe beantworten, siehe [Einsprüche nach Aufgaben](#objections-by-exercise).
+1. **MC prüfen**: die Multiple-Choice-Erkennungen bestätigen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Solange MC-Erkennungen offen sind, öffnet der Schritt hier.
+2. **Nach Aufgaben**: eine Aufgabe für alle Schüler, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise). Offene KI-Vorschläge einer Aufgabe kommen zuerst.
+3. **Ganze Arbeiten**: jede Arbeit noch einmal als Ganzes, Schüler für Schüler, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat.
 
-Darunter listet **Nach Aufgaben** jede Aufgabe mit der Zahl der korrigierten Arbeiten und der offenen KI-Vorschläge sowie den Schaltflächen **Korrigieren** und **Einsprüche**.
+Der Reiter **Nach Aufgaben** beginnt mit einer Zeile aus vier verlinkten Schritten (MC prüfen, KI-Vorschläge prüfen, Nach Aufgaben korrigieren, Ganze Arbeiten durchsehen) samt Stand und listet jede Aufgabe mit der Zahl der korrigierten Arbeiten, der offenen KI-Vorschläge und einer Schaltfläche **Korrigieren**. Veröffentlichen und Einsprüche folgen im Schritt **Einsicht**, genau wie bei einer auf Papier korrigierten Klasse.
 
 ## Nach Aufgaben korrigieren {#by-exercise}
 
-**Korrigieren** öffnet einen Durchgang durch eine Aufgabe: nur die Arbeiten, die bei dieser Aufgabe noch Punkte brauchen, zuerst die mit offenem KI-Vorschlag, dann die ohne Punkte, jede Gruppe in einer gemischten Reihenfolge, die für diese Aufgabe gleich bleibt. Die Leiste über dem Scan nennt die Aufgabe und die Position; bei einem KI-Vorschlag zeigt sie die Begründung des Agenten und **Bestätigen & weiter** (jeder Vorschlag wird weiterhin einzeln bestätigt).
+**Korrigieren** öffnet einen Durchgang durch eine Aufgabe: nur die Arbeiten, die bei dieser Aufgabe noch Punkte brauchen, zuerst die mit offenem KI-Vorschlag, dann die ohne Punkte, jede Gruppe in einer gemischten Reihenfolge, die für diese Aufgabe gleich bleibt. Eine Zeile über dem Scan enthält alles: **Übersicht** (zurück), die Aufgabe, den Schalter **Teilaufgaben einzeln**, die Begründung des Agenten bei einem KI-Vorschlag, die Pfeile und die Position der Arbeit und die Hauptschaltfläche (**Bestätigen & weiter** bei offenem KI-Vorschlag, sonst **Nächste Arbeit**; jeder Vorschlag wird weiterhin einzeln bestätigt).
 
-- **Nur diese Aufgabe:** Der Scan zeigt den Ausschnitt der Aufgabe (mit etwas Rand) und jede Schreibseite und jedes Zusatzblatt ganz, damit keine Antwort an anderer Stelle übersehen wird. **Fokus** im Werkzeugkasten schaltet auf ganze Seiten. Ohne gedruckte Punktekästchen oder wenn dem Scan Seiten fehlen, erscheinen ganze Seiten, und ein Hinweis sagt das.
+- **Teilaufgaben einzeln** (voreingestellt): Bei einer Aufgabe mit Teilaufgaben erst eine Teilaufgabe für alle Arbeiten, dann die nächste. Ausgeschaltet korrigieren Sie die ganze Aufgabe je Arbeit; eine Teilaufgabe wählen Sie dann mit einem Klick auf ihre Zeile in der Punktekarte.
+- **Nur diese Aufgabe:** Der Scan zeigt den Ausschnitt der Aufgabe (mit etwas Rand). Schreibseiten und Zusatzblätter sind darunter in einer Leiste **Zusätzlicher Schreibplatz (n Seiten)** zusammengeklappt; **Zeigen** öffnet sie, bei der nächsten Arbeit sind sie wieder zu. **Fokus** im Werkzeugkasten schaltet auf ganze Seiten. Ohne gedruckte Punktekästchen oder wenn dem Scan Seiten fehlen, erscheinen ganze Seiten, und ein Hinweis sagt das.
 - **Keine anderen Punkte:** Die Punktekarte zeigt nur diese Aufgabe; Summe, Note, Schlussbemerkung, die anderen Punktekästchen und die Multiple-Choice-Markierungen auf dem Scan sind ausgeblendet, damit andere Aufgaben die Punkte nicht beeinflussen.
-- **Ganze Aufgabe oder Teilaufgaben einzeln:** Bei einer Aufgabe mit Teilaufgaben wechselt die Leiste zwischen der ganzen Aufgabe je Arbeit und einer Teilaufgabe für alle Arbeiten nacheinander.
-- **Weiter:** Die Pfeile in der Kopfzeile, **Nächste Aufgabe** nach der letzten Teilaufgabe und **Bestätigen & weiter** gehen zur nächsten Arbeit. Nach der letzten bietet Examance die nächste Aufgabe mit offenen Arbeiten, die bei dieser übersprungenen Arbeiten oder die Übersicht an.
+- **Weiter:** **←** und **→** (außerhalb eines Textfelds) gehen zur vorigen und nächsten Arbeit, die **Eingabetaste** bestätigt einen offenen KI-Vorschlag und geht weiter, wie bei der MC-Prüfung; auch die **Eingabetaste** in einem Punktefeld geht weiter. Nach der letzten Arbeit bietet Examance die nächste Aufgabe mit offenen Arbeiten, die bei dieser übersprungenen Arbeiten oder die Übersicht an.
 - Markierungen auf Schreibseiten zählen ohne Rückfrage für diese Aufgabe.
 
 ## Einsprüche nach Aufgaben {#objections-by-exercise}
 
-Haben Schüler Einspruch erhoben, öffnet **Einsprüche (n)** neben einer Aufgabe die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieses Schülers einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jeder Schüler ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten durchsehen**.
+Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsicht** jede Aufgabe mit unbeantworteten Einsprüchen; **n Einsprüche beantworten** öffnet die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst, mit demselben Ausschnitt des Scans. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieses Schülers einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jeder Schüler ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten**.
 
 ## Die Korrekturansicht {#workspace}
 
@@ -45,7 +43,7 @@ Haben Schüler Einspruch erhoben, öffnet **Einsprüche (n)** neben einer Aufgab
 - **Alle Seiten einer Abgabe stehen untereinander.** Blättern Sie mit dem Mausrad oder der Scrollleiste durch, auf Touchgeräten mit dem Finger.
 - **Stift oder Finger:** Ein Stift und die Maus zeichnen immer. Auf Geräten ohne Stift zeichnet ein Finger, zwei Finger blättern. Sobald Sie einmal einen Stift benutzen, merkt sich Examance das auf diesem Gerät: Danach blättern und zoomen Finger und eine aufgelegte Handfläche nur noch und zeichnen nie. Solange der Stift den Bildschirm berührt, und eine halbe Sekunde danach, markiert eine aufgelegte Handfläche auch keinen Text, drückt keine Schaltfläche und verschiebt den Scan nicht. Ein kurzer Hinweis meldet das, wenn der Stift zum ersten Mal erkannt wird; damit Finger wieder zeichnen, setzen Sie es unter [Einstellungen → Stifteingabe](settings.md#pen-input) zurück.
 - **Untere Leiste:** **Rückgängig** und **Wiederholen**, die angezeigte Seite (mehrseitige Scans; zum Blättern scrollen Sie), Verkleinern und Vergrößern sowie **Anpassen**, das die Seite an die Ansicht anpasst. **Strg + Mausrad** oder Zwei-Finger-Zoom vergrößert ebenfalls.
-- Die Pfeile **Vorheriger** und **Nächster Schüler** links und rechts neben dem anonymen Schüler in der Kopfzeile wechseln zwischen den Abgaben; daneben zeigt ein Symbol, ob gespeichert ist. Die Aufgabennummern im Feld **Bewertung** sind keine Links, ein Antippen öffnet also nicht versehentlich die Aufgabe.
+- Die Pfeile **Vorheriger** und **Nächster Schüler** links und rechts neben dem anonymen Schüler in der Kopfzeile (auch **←** und **→** außerhalb eines Textfelds) wechseln zwischen den Abgaben; daneben zeigt ein Symbol, ob gespeichert ist. Die Aufgabennummern im Feld **Bewertung** sind keine Links, ein Antippen öffnet also nicht versehentlich die Aufgabe.
 
 Das Feld **Bewertung** listet die Aufgaben mit ihren Punkten auf. Klicken Sie auf eine Zeile, um sie zum **Stempelziel** zu machen: Stempel, die Sie danach setzen, zählen für diese Aufgabe. Das Stempelziel ist die hervorgehobene Zeile mit dem dicken Balken links.
 

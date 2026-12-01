@@ -35,6 +35,6 @@ describe('navigationStore public path helpers', () => {
     expect(isGradeActivePath('/exam/123/grade', '?exercise=e')).toBe(true);
     expect(isGradeActivePath('/exam/123/grade')).toBe(false);
     expect(isGradeActivePath('/exam/123')).toBe(false);
-    expect(isGradeActivePath('/exam/123/check/ai', '?submissionId=s&exerciseId=e')).toBe(false);
+    expect(isGradeActivePath('/exam/123/grade/mc', '?submissionId=s&exerciseId=e')).toBe(false);
   });
 });

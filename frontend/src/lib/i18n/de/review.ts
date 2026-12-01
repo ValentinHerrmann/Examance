@@ -20,6 +20,12 @@ export const review = {
         updateFailed: 'Das Ergebnis konnte nicht aktualisiert werden.',
         navBadge: '{count} offene Einsprüche',
     },
+    byExercise: {
+        title: 'Einsprüche nach Aufgaben',
+        hint: 'Beantworten Sie die Einsprüche zu einer Aufgabe nacheinander, mit dem Ausschnitt der Aufgabe auf jedem Scan (älteste zuerst). Ihre Antworten werden erst verschickt, wenn alle Punkte eines Einspruchs beantwortet sind.',
+        open: '{count} Einsprüche beantworten',
+        unreadable: 'Die Einsprüche konnten nicht gelesen werden; die Liste nach Aufgaben fehlt.',
+    },
     overview: {
         title: 'Einsprüche',
         intro: 'Alle Einsprüche Ihrer Schüler zu dieser Prüfung, offen und beantwortet, mit dem ganzen Gespräch. Die Liste zeigt Pseudonyme; Namen blenden Sie bei Bedarf ein.',

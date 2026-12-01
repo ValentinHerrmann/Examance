@@ -20,8 +20,8 @@ export interface ExamProgressInput {
     gradedCount?: number;
     /** The hand-set print checklist (`printStatus`); compiling never sets it. */
     print?: StepStatus;
-    /** Open MC items and the sure ones looked at (`mcStatus`); a page visit alone changes nothing. */
-    verify?: StepStatus;
+    /** Open MC items and AI suggestions and the sure MC ones looked at (`mcStatus`); a page visit alone changes nothing. */
+    mc?: StepStatus;
     sharedCount?: number;
     notReached?: number;
     objections?: number;
@@ -34,12 +34,13 @@ export function examProgress(input: ExamProgressInput): ExamProgress {
     if (input.studentCount !== undefined) p.students = { count: input.studentCount, done: input.studentCount > 0 };
     if (input.print !== undefined) p.print = input.print;
     if (input.submissionCount !== undefined) p.scan = { count: input.submissionCount, done: input.submissionCount > 0 };
-    if (input.verify !== undefined) p.verify = input.verify;
     if (input.gradedCount !== undefined && input.submissionCount !== undefined) {
+        // One count of what the step still holds (issue #236): open MC items and AI suggestions plus ungraded submissions.
+        const ungraded = Math.max(0, input.submissionCount - input.gradedCount);
+        const mcOpen = input.mc && !input.mc.done && input.mc.total === undefined ? (input.mc.count ?? 0) : 0;
         p.grade = {
-            count: input.gradedCount,
-            total: input.submissionCount,
-            done: input.submissionCount > 0 && input.gradedCount >= input.submissionCount,
+            count: ungraded + mcOpen,
+            done: input.submissionCount > 0 && ungraded === 0 && (input.mc?.done ?? true),
         };
     }
     if (input.sharedCount !== undefined || input.notReached !== undefined || input.objections !== undefined) {

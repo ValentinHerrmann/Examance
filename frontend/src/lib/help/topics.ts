@@ -281,9 +281,8 @@ export function getHelpTopic(id: HelpTopicId): HelpTopic | undefined {
 
 /** The topic of a page inside an exam. */
 function examTopicForPath(pathname: string): HelpTopicId {
-  if (pathname.includes("/check/ai")) return "agents";
-  if (pathname.includes("/scan") || pathname.includes("/check") || pathname.includes("/verify")) return "scanning";
-  if (pathname.endsWith("/grade") || pathname.endsWith("/manual")) return "grading";
+  if (pathname.includes("/scan") || pathname.includes("/grade/mc")) return "scanning";
+  if (/\/grade(\/|$)/.test(pathname) || pathname.endsWith("/manual")) return "grading";
   if (/\/(stats|results|review|export)(\/|$)/.test(pathname)) return "stats";
   return "examCreation";
 }

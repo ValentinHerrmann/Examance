@@ -10,11 +10,12 @@
   import { loadPassData, type PassData } from "#lib/grading/exercisePassLoad";
   import { exerciseTag } from "#lib/grading/scoreEdits";
   import { REST_KEY } from "#lib/grading/partScores";
-  import { exercisePassHref, gradeHref } from "#lib/utils/links";
+  import { exercisePassHref, gradeHref, gradingStartHref, reviewsHref } from "#lib/utils/links";
   import { t, translate } from "#lib/i18n";
   import { Alert, HeroDialog, Spinner } from "#lib/components/ui";
   import GradingSession, { type GradingScope } from "./GradingSession.svelte";
   import ExercisePassBar from "./ExercisePassBar.svelte";
+  import PassNextButton from "./PassNextButton.svelte";
 
   interface Props {
     examId: string;
@@ -103,13 +104,15 @@
   }
 
   let current = $derived(scope?.unit ?? chosen);
-  let nextHref = $derived(ended?.next ? exercisePassHref(examId, ended.next.exerciseId, { byPart, part: ended.next.partKey ?? undefined, objections: kind === "objections" }) : null);
-  let againHref = $derived(current ? exercisePassHref(examId, current.exerciseId, { byPart, part: current.partKey ?? undefined, objections: kind === "objections" }) : null);
+  // An objection pass starts from Review → Objections and returns there.
+  let backHref = $derived(kind === "objections" ? reviewsHref(examId) : gradingStartHref(examId));
+  let nextHref = $derived(ended?.next ? exercisePassHref(examId, ended.next.exerciseId, { whole: !byPart, part: ended.next.partKey ?? undefined, objections: kind === "objections" }) : null);
+  let againHref = $derived(current ? exercisePassHref(examId, current.exerciseId, { whole: !byPart, part: current.partKey ?? undefined, objections: kind === "objections" }) : null);
 
   /** The end dialog: the next exercise first, else the students skipped here, else the overview and the full review. */
   let endDialog = $derived.by(() => {
     if (!ended) return null;
-    const overview = { label: $t("grading.pass.toOverview"), href: gradeHref(examId) };
+    const overview = { label: kind === "objections" ? $t("grading.pass.toObjections") : $t("grading.pass.toOverview"), href: backHref };
     if (nextHref && ended.next) {
       const exercise = unitLabel(ended.next);
       const body = ended.remaining > 0 ? $t("grading.pass.doneRemaining", { count: ended.remaining }) : $t("grading.pass.doneNext", { exercise });
@@ -124,9 +127,12 @@
 {#if errorMsg}
   <Alert severity="danger" class="m-3">{errorMsg}</Alert>
 {:else if scope && exercise}
-  <GradingSession bind:this={session} {examId} {scope}>
-    {#snippet banner({ position, total })}
-      <ExercisePassBar {examId} exercise={exercise!} unit={scope!.unit} {kind} {position} {total} onConfirmNext={() => void session?.confirmAndNext()} />
+  <GradingSession bind:this={session} {examId} {scope} {backHref}>
+    {#snippet lead()}
+      <ExercisePassBar {examId} exercise={exercise!} unit={scope!.unit} {kind} />
+    {/snippet}
+    {#snippet next()}
+      <PassNextButton exerciseId={exercise!.id} onConfirmNext={() => void session?.confirmAndNext()} />
     {/snippet}
   </GradingSession>
 {:else if !ended}

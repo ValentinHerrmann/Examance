@@ -16,23 +16,23 @@ const pages = [
 const map = buildExerciseRegions(pages, { 1: ['ex-1'], 2: ['ex-2'] });
 
 describe('cropBands (issue #236)', () => {
-  it('shows a whole exercise across a page break with padding, and writing pages in full', () => {
+  it('shows a whole exercise across a page break with padding, and writing pages as writing space', () => {
     const bands = cropBands(map, { exerciseId: 'ex-1', partKey: null }, 3, 10)!;
     expect(bands[0]).toMatchObject({ kind: 'band', bottom: H });
     expect(bands[0].kind === 'band' && bands[0].top).toBeCloseTo(H - 700 - (4 / 25.4) * 72 - 10, 5);
     expect(bands[1].kind).toBe('band');
     expect(bands[1].kind === 'band' && bands[1].top).toBe(0);
-    expect(bands[2]).toEqual({ kind: 'full' });
+    expect(bands[2]).toEqual({ kind: 'writing' });
   });
 
-  it('hides pages without the exercise and shows extra scanned pages', () => {
+  it('hides pages without the exercise and counts extra scanned pages as writing space', () => {
     const bands = cropBands(map, { exerciseId: 'ex-2', partKey: null }, 4, 0)!;
-    expect(bands.map((b) => b.kind)).toEqual(['hidden', 'band', 'full', 'full']);
+    expect(bands.map((b) => b.kind)).toEqual(['hidden', 'band', 'writing', 'writing']);
   });
 
   it('crops a part to its own area', () => {
     const bands = cropBands(map, { exerciseId: 'ex-1', partKey: 'a' }, 3, 0)!;
-    expect(bands.map((b) => b.kind)).toEqual(['band', 'hidden', 'full']);
+    expect(bands.map((b) => b.kind)).toEqual(['band', 'hidden', 'writing']);
   });
 
   it('is null without an area (then whole pages show)', () => {

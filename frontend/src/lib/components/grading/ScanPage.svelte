@@ -1,5 +1,8 @@
 <script lang="ts">
   // One page of the grading scan stack: scan, focus dimming and annotation canvases; an exercise pass shows only its band (issue #236). The canvases keep their full page size, so stroke coordinates and pointer mapping never change.
+  import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
+  import { t } from "#lib/i18n";
+  import { Icon } from "#lib/components/ui";
   import type { PageCrop } from "./exerciseFocus";
 
   interface Props {
@@ -11,16 +14,36 @@
     scan?: HTMLCanvasElement;
     focus?: HTMLCanvasElement;
     overlay?: HTMLCanvasElement;
+    /** Opens or closes the pass's writing space (the bar above its first page). */
+    onToggleWriting?: () => void;
   }
 
-  let { page, width, height, crop, el = $bindable(), scan = $bindable(), focus = $bindable(), overlay = $bindable() }: Props = $props();
+  let { page, width, height, crop, el = $bindable(), scan = $bindable(), focus = $bindable(), overlay = $bindable(), onToggleWriting }: Props = $props();
 
   let band = $derived(crop?.kind === "band" ? crop : null);
+  let writing = $derived(crop?.kind === "writing" ? crop : null);
 </script>
+
+{#if writing && writing.bar > 0}
+  <!-- One bar for the whole writing space: extra pages stay out of the way until the teacher opens them. The scan stack cancels touches (no click on iPad), so the pointer opens it; a click with detail 0 is the keyboard. -->
+  <button
+    type="button"
+    class="flex min-h-9 w-full items-center justify-between gap-2 rounded-md border border-dashed border-line bg-surface-raised px-3 py-1.5 text-sm text-content hover:border-primary pointer-coarse:min-h-11"
+    aria-expanded={writing.open}
+    onpointerdown={(e) => e.stopPropagation()}
+    onpointerup={(e) => (e.stopPropagation(), onToggleWriting?.())}
+    onclick={(e) => { if (e.detail === 0) onToggleWriting?.(); }}
+  >
+    <span>{$t("grading.pass.writingSpace", { count: writing.bar })}</span>
+    <span class="inline-flex items-center gap-1 text-xs text-muted">
+      {writing.open ? $t("grading.pass.writingHide") : $t("grading.pass.writingShow")}<Icon icon={writing.open ? faChevronUp : faChevronDown} />
+    </span>
+  </button>
+{/if}
 
 <div
   bind:this={el}
-  class="relative {crop?.kind === 'hidden' ? 'hidden' : ''} {band ? 'overflow-hidden rounded-sm shadow-md' : ''}"
+  class="relative {crop?.kind === 'hidden' || (writing && !writing.open) ? 'hidden' : ''} {band ? 'overflow-hidden rounded-sm shadow-md' : ''}"
   style={band ? `aspect-ratio: ${width} / ${band.bottom - band.top}` : undefined}
   data-page={page}
 >

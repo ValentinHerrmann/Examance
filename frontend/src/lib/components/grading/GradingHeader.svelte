@@ -7,13 +7,11 @@
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { joinKey } from "#lib/crypto/pseudonymKey";
-  import { untrack } from "svelte";
-  import { gradeHref } from "#lib/utils/links";
+  import { untrack, type Snippet } from "svelte";
   import { findVersion, hasSeveralVersions } from "#lib/exam/versions";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
-    examId: string;
     exam: ExamRecord | null;
     currentIndex: number;
     submissionsLength: number;
@@ -21,15 +19,20 @@
     calculatedGrade: { grade: string; label: string } | null;
     /** The autosave's state, next to the student it belongs to (issue #233). */
     saveStatus: AutosaveStatus;
-    /** An exercise pass (issue #236): the position counts the pass's students, and the back link goes to the grading start page. */
+    /** An exercise pass (issue #236): the position counts the pass's students. */
     unit?: PassUnit | null;
+    /** Where the back link goes: the grading start page, or for an objection pass the Objections tab. */
+    backHref: string;
+    /** A pass's own part of the row (exercise, parts switch, AI note) in place of the exam's name. */
+    lead?: Snippet;
+    /** A pass's main button (Confirm & next / Next) in place of the next arrow. */
+    next?: Snippet;
     /** Student switches; persistence and navigation stay route-owned (issue #330: the arrows sit at the student, not in the score card). */
     onPrev: () => void;
     onNext: () => void;
   }
 
   let {
-    examId,
     exam,
     currentIndex,
     submissionsLength,
@@ -37,6 +40,9 @@
     calculatedGrade,
     saveStatus,
     unit = null,
+    backHref,
+    lead,
+    next,
     onPrev,
     onNext
   }: Props = $props();
@@ -69,19 +75,23 @@
 >
   <div class="flex min-w-0 items-center gap-3">
     <Button
-      href={unit ? gradeHref(examId) : `/exam/${examId}`}
+      href={backHref}
       size="sm"
       variant="outlined"
       severity="secondary"
       icon={faArrowLeft}
-      title={unit ? $t("grading.pass.backTitle") : $t("grading.header.backToExamTitle")}
-    >{unit ? $t("grading.pass.back") : $t("grading.header.backToExam")}</Button>
-    <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
-      <h1 class="m-0 min-w-0 overflow-hidden text-ellipsis text-base font-semibold text-content">{exam?.title || $t("grading.header.examFallback")}</h1>
-      <span class="text-xs text-muted">
-        {exam?.testart || "Kurzarbeit"} • {$t("grading.header.classLabel")} {(exam ? examCourse(exam) : "") || "-"} • {$t("grading.header.subjectLabel")} {exam?.fach || "-"}
-      </span>
-    </div>
+      title={$t("grading.pass.backTitle")}
+    >{$t("grading.pass.back")}</Button>
+    {#if lead}
+      {@render lead()}
+    {:else}
+      <div class="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
+        <h1 class="m-0 min-w-0 overflow-hidden text-ellipsis text-base font-semibold text-content">{exam?.title || $t("grading.header.examFallback")}</h1>
+        <span class="text-xs text-muted">
+          {exam?.testart || "Kurzarbeit"} • {$t("grading.header.classLabel")} {(exam ? examCourse(exam) : "") || "-"} • {$t("grading.header.subjectLabel")} {exam?.fach || "-"}
+        </span>
+      </div>
+    {/if}
   </div>
 
   <div class="flex min-w-0 items-center justify-center gap-1">
@@ -93,7 +103,7 @@
       icon={faArrowLeft}
       disabled={currentIndex === 0}
       onClick={onPrev}
-      title={$t("grading.actions.prev")}
+      title={$t("grading.actions.prevKey")}
       ariaLabel={$t("grading.actions.prev")}
     />
     <div class="flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
@@ -106,16 +116,20 @@
         <Badge severity="info" size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
       {/if}
     </div>
-    <Button
-      size="sm"
-      variant="outlined"
-      severity="secondary"
-      iconOnly
-      icon={faArrowRight}
-      onClick={onNext}
-      title={$t("grading.actions.next")}
-      ariaLabel={$t("grading.actions.next")}
-    />
+    {#if next}
+      {@render next()}
+    {:else}
+      <Button
+        size="sm"
+        variant="outlined"
+        severity="secondary"
+        iconOnly
+        icon={faArrowRight}
+        onClick={onNext}
+        title={$t("grading.actions.nextKey")}
+        ariaLabel={$t("grading.actions.next")}
+      />
+    {/if}
     <SaveStatus status={saveStatus} />
   </div>
 

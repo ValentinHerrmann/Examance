@@ -592,7 +592,7 @@
   >
     {#key docKey}
       {#each pageSizes as size, i (i)}
-        <ScanPage page={i + 1} width={size.w} height={size.h} crop={crops?.[i]} bind:el={pageEls[i]} bind:scan={scanCanvases[i]} bind:focus={focusCanvases[i]} bind:overlay={overlayCanvases[i]} />
+        <ScanPage page={i + 1} width={size.w} height={size.h} crop={crops?.[i]} bind:el={pageEls[i]} bind:scan={scanCanvases[i]} bind:focus={focusCanvases[i]} bind:overlay={overlayCanvases[i]} onToggleWriting={() => (focus.toggleWriting(), updateCrop())} />
       {/each}
     {/key}
   </div>

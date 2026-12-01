@@ -48,17 +48,21 @@
   import { palmGuard } from "#lib/components/grading/palmGuard";
   import { penSeenStore } from "#lib/stores/penInput";
   import { createAutosave } from "#lib/utils/autosave";
+  import { gradingStartHref } from "#lib/utils/links";
   import { initReviews, resetReviews, showReview } from "#lib/sharing/reviewService";
   import { exercisesForSubmission, uniqueExercises, versionIdOf } from "#lib/exam/versions";
 
   interface Props {
     examId: string;
     scope?: GradingScope;
-    /** Shown above the workspace (the pass bar), with the shown student's exercises and position. */
-    banner?: Snippet<[{ exercises: ExerciseRecord[]; position: number; total: number }]>;
+    /** The header's back link; default the grading start page. */
+    backHref?: string;
+    /** A pass's part of the header row and its main button (`GradingHeader` `lead`/`next`). */
+    lead?: Snippet;
+    next?: Snippet;
   }
 
-  let { examId, scope, banner }: Props = $props();
+  let { examId, scope, backHref, lead, next }: Props = $props();
 
   // Raw: these records go straight back to repositories (currentSub is saved as-is).
   let exam = $state.raw<ExamRecord | null>(null);
@@ -452,7 +456,7 @@
     gradingStore.setShowLastSubModal(false);
   }
 
-  /** Confirms the open AI suggestion of the active exercise, if there is one, and steps on (the pass bar's "Confirm & next"). */
+  /** Confirms the open AI suggestion of the active exercise, if there is one, and moves to the next student (the pass's "Confirm & next", Enter). */
   export async function confirmAndNext(): Promise<void> {
     const state = get(gradingStore);
     // While the scan loads the store refuses the confirmation (its marks are not there yet): stepping on would leave the suggestion open unnoticed.
@@ -462,7 +466,7 @@
       gradingStore.confirmAgentSuggestion(id);
       if (!get(gradingStore).mcState[id]?.omrMeta?.reviewedAt) return;
     }
-    await workspace?.step(1);
+    await nextStudent();
   }
 
   async function retryScoresLoad() {
@@ -496,7 +500,6 @@
         {/snippet}
       </Alert>
     {/if}
-    {@render banner?.({ exercises, position: currentIndex + 1, total: submissions.length })}
     <GradingWorkspace
       bind:this={workspace}
       {examId}
@@ -521,6 +524,10 @@
       {scoreBoxes}
       {stepFilter}
       unit={scope?.unit ?? null}
+      backHref={backHref ?? gradingStartHref(examId)}
+      {lead}
+      {next}
+      onConfirm={scope ? () => void confirmAndNext() : undefined}
       {layoutReady}
     />
   {/if}

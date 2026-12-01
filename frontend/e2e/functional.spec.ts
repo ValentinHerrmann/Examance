@@ -358,8 +358,8 @@ test.describe('exam', () => {
     await gotoExamTab(page, 'scan');
     await expect(page.getByRole('heading', { name: await t(page, 'scanning.pageTitle') })).toBeVisible();
 
-    await gotoExamTab(page, 'verify');
-    await expect(page.getByRole('heading', { name: await t(page, 'scanning.verify.heading') })).toBeVisible();
+    await gotoExamTab(page, 'grade');
+    await expect(page.getByRole('heading', { name: await t(page, 'grading.start.title') })).toBeVisible();
 
     await gotoExamTab(page, 'manual');
     await expect(page.getByRole('heading', { name: await t(page, 'grading.manual.container.title') })).toBeVisible();

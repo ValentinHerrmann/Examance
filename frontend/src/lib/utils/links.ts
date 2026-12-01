@@ -13,7 +13,10 @@ export const penInputSettingsHref = "/settings#pen-input";
 export const examTimerSettingsHref = "/settings#examtimer";
 export const studentsHref = (examId: string) => `/exam/${q(examId)}/students`;
 
-/** Parameters are read by `routes/exam/[id]/grade/+page.svelte`. */
+/** The "By exercise" tab of Digital grading (issue #236): the grading start page. */
+export const gradingStartHref = (examId: string) => `/exam/${q(examId)}/grade/exercises`;
+
+/** Parameters are read by `routes/exam/[id]/grade/+page.svelte`; without any it is the step's landing (MC tab while MC items are open, else `gradingStartHref`). */
 export function gradeHref(examId: string, opts: { submissionId?: string; exerciseId?: string; view?: "full" } = {}): string {
   const params = new URLSearchParams();
   if (opts.submissionId) params.set("submissionId", opts.submissionId);
@@ -23,10 +26,10 @@ export function gradeHref(examId: string, opts: { submissionId?: string; exercis
   return `/exam/${q(examId)}/grade${s ? "?" + s : ""}`;
 }
 
-/** An exercise pass (issue #236): one exercise for every open student; `byPart` walks its parts one by one (`part` = which one, else the first with open students), `objections` the students who objected, `start` opens at one student first. */
-export function exercisePassHref(examId: string, exerciseId: string, opts: { byPart?: boolean; part?: string; objections?: boolean; start?: string } = {}): string {
+/** An exercise pass (issue #236): one exercise for every open student, part by part unless `whole` (`part` = which part, else the first with open students), `objections` the students who objected, `start` opens at one student first. */
+export function exercisePassHref(examId: string, exerciseId: string, opts: { whole?: boolean; part?: string; objections?: boolean; start?: string } = {}): string {
   const params = new URLSearchParams({ exercise: exerciseId });
-  if (opts.byPart || opts.part) params.set("parts", "1");
+  if (opts.whole && !opts.part) params.set("whole", "1");
   if (opts.part) params.set("part", opts.part);
   if (opts.objections) params.set("objections", "1");
   if (opts.start) params.set("start", opts.start);
@@ -38,14 +41,6 @@ export const SNIPPET_DEMO_URL = "https://valentin-herrmann.com/examance/#interac
 
 export const exerciseGroupHref =(groupId: string) => `/exercises?group=${q(groupId)}`;
 
-/** Query of an item view of "Check automatic results"; absent = the tab's overview. */
-type CheckItem = { submissionId: string; exerciseId: string; queue?: string };
-const checkHref = (examId: string, tab: "mc" | "ai", item?: CheckItem) =>
-  `/exam/${q(examId)}/check/${tab}${item ? "?" + new URLSearchParams(item as Record<string, string>).toString() : ""}`;
-
-/** The step "Check automatic results" (issue #368); its index page opens the tab with open items. */
-export const checkStepHref = (examId: string) => `/exam/${q(examId)}/check`;
-/** The MC tab, or with `item` one MC item of it (`routes/exam/[id]/check/mc/+page.svelte`). */
-export const mcCheckHref = (examId: string, item?: CheckItem & { queue: string }) => checkHref(examId, "mc", item);
-/** The AI suggestions tab (`routes/exam/[id]/check/ai/+page.svelte`); suggestions are reviewed in the exercise pass (`exercisePassHref`, issue #236). */
-export const aiCheckHref = (examId: string) => checkHref(examId, "ai");
+/** The MC tab of Digital grading (issues #368, #236), or with `item` one MC item of it (`routes/exam/[id]/grade/mc/+page.svelte`). */
+export const mcCheckHref = (examId: string, item?: { submissionId: string; exerciseId: string; queue: string }) =>
+  `/exam/${q(examId)}/grade/mc${item ? "?" + new URLSearchParams(item).toString() : ""}`;

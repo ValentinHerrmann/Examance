@@ -93,7 +93,10 @@
   {/if}
 
   <div class="flex shrink-0 flex-col gap-1.5 px-1 py-1 {collapsed ? '' : 'border-t border-line'}">
-    <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput={collapsed} />
+    <!-- A pass has no stepping between targets: open, the score list is enough; folded, the target's field stays. -->
+    {#if !focus || collapsed}
+      <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput={collapsed} chevrons={!focus} />
+    {/if}
     <ReviewReplyBar {examId} sub={currentSub} {exercises} {onFlush} held={focus} />
   </div>
 </section>

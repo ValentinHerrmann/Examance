@@ -22,6 +22,12 @@ export const review: Translations['review'] = {
         updateFailed: 'The result could not be updated.',
         navBadge: '{count} open objections',
     },
+    byExercise: {
+        title: 'Objections by exercise',
+        hint: 'Answer the objections to one exercise in turn, with the exercise\'s part of each scan (oldest first). Your replies are sent only once every point of an objection is answered.',
+        open: 'Answer {count} objections',
+        unreadable: 'The objections could not be read; the list by exercise is missing.',
+    },
     overview: {
         title: 'Objections',
         intro: 'Every objection your students made to this exam, open and answered, with the whole conversation. The list shows pseudonyms; reveal names when you need them.',
