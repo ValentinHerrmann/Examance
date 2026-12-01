@@ -249,7 +249,7 @@ export const help: Translations['help'] = {
             },
             s9: {
                 h: 'Sample solution',
-                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a panel beside the controls, cut down to its content; drag its edge to resize it, click the solution to enlarge it. This browser remembers whether it is open and how wide.',
+                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a panel beside the controls, cut down to its content; it starts narrow so the scan keeps most of the space, drag its edge to widen it (up to 40 %), click the solution to enlarge it. This browser remembers whether it is open and how wide.',
             },
             s3: {
                 h: 'Tick-box exercises',

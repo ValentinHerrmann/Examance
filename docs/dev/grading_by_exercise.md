@@ -42,7 +42,7 @@ The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts 
 Issue #237. The toolbox's Solution button (`AnnotationToolbar`) toggles `gradingStore.solutionShown`, remembered per browser under `grading_solution_shown`. It opens `grading/SolutionPanel` as the third column of the rail in `GradingWorkspace`, after the score card:
 
 - **Side:** the controls' side, the owner's choice, so the writing hand's side stays free.
-- **Size:** the rail's full height. The width is set by dragging the edge facing the scan (`utils/resizeDrag.ts`, also arrow keys). The workspace keeps it as a share of the grading area (`grading_solution_width`, default 40 %) and clamps it to at least 240 px, leaving the scan at least 320 px.
+- **Size:** the rail's full height. The width is set by dragging the edge facing the scan (`utils/resizeDrag.ts`, also arrow keys). The workspace keeps it as a share of the grading area (`grading_solution_share`, default 25 %). The scan comes first: `lib/grading/solutionLayout.ts` caps the panel at 40 % of the area and leaves the scan at least 60 % beside the rest of the rail; only when that leaves under 200 px (narrow tablets with the score card open) does the panel keep 200 px. The solution is scaled to the column's width.
 - **Fit:** the width joins `railInset`, and the page is fitted again when the panel opens, closes or a resize ends. A padding change alone does not refit the viewer.
 - **Phones:** a short strip above the scan.
 

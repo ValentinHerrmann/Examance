@@ -19,6 +19,7 @@
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { safeLocalStorage } from "#lib/utils/storage";
+  import { SOLUTION_DEFAULT_SHARE, shareOf, solutionPanelWidth } from "#lib/grading/solutionLayout";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
@@ -114,26 +115,20 @@
   let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
   let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
 
-  // The sample-solution panel's width (issue #237): a share of the grading area, remembered per browser, never squeezing the scan below SCAN_MIN.
-  const SOLUTION_WIDTH_KEY = "grading_solution_width";
-  const SOLUTION_MIN = 240;
-  const SCAN_MIN = 320;
+  // The sample-solution panel's width (issue #237): a share of the grading area, remembered per browser; the scan keeps its room first (`solutionLayout.ts`).
+  const SOLUTION_SHARE_KEY = "grading_solution_share";
   let areaWidth = $state(0);
-  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_WIDTH_KEY)) || 0.4);
-  let solutionMax = $derived(Math.max(SOLUTION_MIN, areaWidth - 12 - toolboxWidth - openCard - RAIL_GAP - SCAN_MIN));
-  let panelWidth = $derived(clampSolution(solutionShare * areaWidth));
-
-  function clampSolution(width: number): number {
-    return Math.min(solutionMax, Math.max(SOLUTION_MIN, width));
-  }
+  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_SHARE_KEY)) || SOLUTION_DEFAULT_SHARE);
+  let solutionReserved = $derived(12 + toolboxWidth + openCard + RAIL_GAP);
+  let panelWidth = $derived(solutionPanelWidth(areaWidth, solutionReserved, solutionShare));
 
   function resizeSolution(width: number) {
-    if (areaWidth > 0) solutionShare = clampSolution(width) / areaWidth;
+    if (areaWidth > 0) solutionShare = shareOf(solutionPanelWidth(areaWidth, solutionReserved, shareOf(width, areaWidth)), areaWidth);
   }
 
   /** Saves the width and fits the page beside the panel once a resize is over. */
   async function endSolutionResize() {
-    safeLocalStorage.setItem(SOLUTION_WIDTH_KEY, solutionShare.toFixed(3));
+    safeLocalStorage.setItem(SOLUTION_SHARE_KEY, solutionShare.toFixed(3));
     await refitBesidePanel();
   }
 
