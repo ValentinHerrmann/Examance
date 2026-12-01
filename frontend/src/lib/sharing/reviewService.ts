@@ -113,8 +113,9 @@ export async function initReviews(examId: string): Promise<void> {
   }
 }
 
-/** Forgets the exam's reviews (leaving the grade page). */
+/** Forgets the exam's reviews (leaving the grade page); held reply texts are stored first. */
 export function resetReviews(): void {
+  void flushDrafts();
   loaded = null;
   pendingMails.clear();
   showSeq++;
@@ -140,8 +141,7 @@ async function lockObjection(examId: string, exam: ExamReviews, thread: ReviewTh
 }
 
 /** The objection kept in the submission's record when its link was replaced: answerable, but there is no server thread. */
-async function recordThread(examId: string, subId: string, studentKey: string): Promise<ReviewThread | null> {
-  const record = await reviewRepository.getBySubmission(examId, subId, await sessionKey());
+function recordThread(record: GradingReviewRecord | null, studentKey: string): ReviewThread | null {
   const items = printableItems(record?.items ?? []);
   if (!record || items.length === 0) return null;
   const objections = Object.fromEntries(items.map((i) => [i.key, i.objection]));
@@ -149,19 +149,37 @@ async function recordThread(examId: string, subId: string, studentKey: string): 
   return { shareId: '', studentKey, objections, replies, unreadable: false, submittedAt: record.submittedAt, openedAt: record.submittedAt, repliedAt: record.repliedAt, replyComplete: allAnswered(items), fromRecord: true };
 }
 
-/** Puts the submission's thread into the store, locking an unopened objection first. */
+/** The reply texts held for a server thread; a record that cannot be read only loses them, it never blocks the reply. */
+async function heldDrafts(examId: string, submissionId: string): Promise<Record<string, string>> {
+  try {
+    return (await reviewRepository.getBySubmission(examId, submissionId, await sessionKey()))?.drafts ?? {};
+  } catch (err) {
+    console.warn('Held reply texts could not be read:', err);
+    return {};
+  }
+}
+
+/** Puts the submission's thread into the store, locking an unopened objection first; reply texts held in the record (issue #236) come back as drafts. */
 export async function showReview(examId: string, sub: SubmissionRecord): Promise<void> {
   const seq = ++showSeq;
   const exam = loaded;
   // A failed load keeps its message in the store.
   if (exam?.examId !== examId) return;
+  void flushDrafts();
   reviewStore.reset();
   const studentKey = await joinKey(sub);
   let thread = exam.threads.get(studentKey) ?? null;
+  let held: Record<string, string> = {};
   let error = '';
   try {
-    if (thread) ({ thread, error } = await lockObjection(examId, exam, thread));
-    else thread = await recordThread(examId, sub.id, studentKey);
+    if (thread) {
+      held = await heldDrafts(examId, sub.id);
+      ({ thread, error } = await lockObjection(examId, exam, thread));
+    } else {
+      const record = await reviewRepository.getBySubmission(examId, sub.id, await sessionKey());
+      held = record?.drafts ?? {};
+      thread = recordThread(record, studentKey);
+    }
   } catch (err) {
     error = errorText(err);
   }
@@ -170,11 +188,56 @@ export async function showReview(examId: string, sub: SubmissionRecord): Promise
     return;
   }
   const lockFailed = Boolean(error) && !thread.openedAt;
-  reviewStore.set({ submissionId: sub.id, thread, ...replyMailState(exam, thread), drafts: { ...thread.replies }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed: pendingMails.has(studentKey), lockFailed, dialog: null });
+  reviewStore.set({ submissionId: sub.id, thread, ...replyMailState(exam, thread), drafts: { ...thread.replies, ...held }, notify: true, sending: sendingFor.has(sub.id), error, sentAt: null, mailFailed: pendingMails.has(studentKey), lockFailed, dialog: null });
 }
 
 /** Reply texts per item key, trimmed. */
 const trimmed = (drafts: Record<string, string>) => Object.fromEntries(Object.entries(drafts).map(([k, v]) => [k, v.trim()]));
+
+/** Held reply texts are stored this long after the last keystroke. */
+const DRAFT_SAVE_MS = 1500;
+let pendingDrafts: { examId: string; submissionId: string; drafts: Record<string, string> } | null = null;
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+/** The draft save in flight: a reply waits for it, so the reply's record write lands last. */
+let draftWrite: Promise<void> = Promise.resolve();
+
+/** A reply text typed for an objected item: shown at once, and held in the submission's sealed record until the reply is sent (issue #236), so an exercise pass can answer one exercise now and the others later. */
+export function holdDraft(itemKey: string, text: string): void {
+  reviewStore.setDraft(itemKey, text);
+  const { submissionId, drafts } = get(reviewStore);
+  if (!loaded || !submissionId) return;
+  pendingDrafts = { examId: loaded.examId, submissionId, drafts };
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => void flushDrafts(), DRAFT_SAVE_MS);
+}
+
+/** Stores the held texts now (a student switch, the end of the page); a record that does not exist yet holds only drafts, never items, so the first-recorded points stay those of the reply. */
+export function flushDrafts(): Promise<void> {
+  clearTimeout(draftTimer);
+  const pending = pendingDrafts;
+  pendingDrafts = null;
+  if (!pending) return draftWrite;
+  draftWrite = draftWrite.then(() => writeDrafts(pending));
+  return draftWrite;
+}
+
+async function writeDrafts(pending: { examId: string; submissionId: string; drafts: Record<string, string> }): Promise<void> {
+  try {
+    const key = await sessionKey();
+    const existing = await reviewRepository.getBySubmission(pending.examId, pending.submissionId, key);
+    const record: GradingReviewRecord = existing ?? { id: crypto.randomUUID(), submissionId: pending.submissionId, items: [], submittedAt: null, repliedAt: null };
+    await reviewRepository.save(pending.examId, { ...record, drafts: trimmed(pending.drafts) }, key);
+  } catch (err) {
+    if (get(reviewStore).submissionId === pending.submissionId) reviewStore.patch({ error: errorText(err) });
+  }
+}
+
+/** A sent reply replaces the record without drafts: a held save still waiting must not bring them back. */
+function dropPendingDrafts(submissionId: string): void {
+  if (pendingDrafts?.submissionId !== submissionId) return;
+  clearTimeout(draftTimer);
+  pendingDrafts = null;
+}
 
 /** The record's items for the thread: objections and replies, with the points as published before and after (null when nothing was republished). */
 function recordItems(thread: ReviewThread, texts: Record<string, string>, change: { before: ReviewItem[]; after: ReviewItem[] } | null): GradingReviewItem[] {
@@ -275,6 +338,7 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
   const share = shareForReply(exam, thread);
   if (!share && !thread.fromRecord) return;
   sendingFor.add(sub.id);
+  dropPendingDrafts(sub.id);
   // A newer reply supersedes an older failed mail.
   pendingMails.delete(thread.studentKey);
   reviewStore.patch({ sending: true, error: '', sentAt: null, mailFailed: false });
@@ -282,6 +346,7 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
   const stillShown = () => get(reviewStore).submissionId === sub.id;
   try {
     await flush();
+    await draftWrite;
     const texts = trimmed(state.drafts);
     const repliedAt = new Date().toISOString();
     const { published, complete } = await publishReply(examId, sub, thread, share, texts, repliedAt);

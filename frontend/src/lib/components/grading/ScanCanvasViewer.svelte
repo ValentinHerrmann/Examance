@@ -16,10 +16,10 @@
   import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe } from "./ScanCanvasViewer";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
-  import { ExerciseFocus } from "./exerciseFocus";
+  import { ExerciseFocus, type PageCrop } from "./exerciseFocus";
   import { PDF_RENDER_SCALE, ScanPageRenderer } from "./scanPageRenderer";
   import type { GuardAnswer, GuardQuestion } from "#lib/grading/exerciseGuard";
   import { penSeenStore } from "#lib/stores/penInput";
@@ -27,6 +27,8 @@
   import { ownTouches } from "./palmGuard";
   import CanvasNotice from "./CanvasNotice.svelte";
   import TextMarkInput from "./TextMarkInput.svelte";
+  import ScanPage from "./ScanPage.svelte";
+  import type { PassUnit } from "#lib/grading/exercisePass";
   import { loadMarkFont } from "#lib/grading/markFont";
   import { AnnotationUndo } from "./annotationUndo";
   import { translate } from "#lib/i18n";
@@ -45,9 +47,13 @@
     /** Asks where a mark outside the active exercise goes (issue #234). */
     /** Null when nobody can answer: the mark then goes to the active target unasked. */
     onAskTarget?: (question: GuardQuestion) => Promise<GuardAnswer> | null;
+    /** An exercise pass (issue #236): the scan is cropped to the unit, only its boxes are filled and no MC stamps show. */
+    unit?: PassUnit | null;
+    /** The score-box layout has finished loading (`scoreBoxes` null then means the exam has none). */
+    layoutReady?: boolean;
   }
 
-  let { examId, submission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget }: Props = $props();
+  let { examId, submission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
 
   // ExerciseRecord.mcGroupId/subIndex are not populated for exam-linked exercises (the exam-specific placement lives only in ExamExerciseRecord) — load the real group/letter mapping once per exam for the "a) 1/2" sub-exercise sum stamp in drawOmrDetections().
   let mcGroups: { memberIds: string[] }[] = $state.raw([]);
@@ -94,13 +100,13 @@
   let loadedSubId: string | null = null;
   let loadSeq = 0;
 
-
   const zoom = new ScanZoom({
     viewport: () => canvasViewport,
     pageSize: (page) => pageSizes[page - 1],
     pageEl: (page) => pageEls[page - 1],
     pageTop,
     padding: VIEWPORT_PADDING,
+    fitTarget: () => cropFit(crops, pageSizes, get(gradingStore).currentPage),
   });
   // Local PDF state (not needed by any other component, unlike currentPage/totalPages/isScanPdf which live in the store for ZoomPageControls to read).
   const pages = new ScanPageRenderer({
@@ -111,9 +117,10 @@
       scoreLayer.markRendered(page);
       redrawOverlay(page);
       focus.paint(page);
+      updateCrop();
     },
   });
-  const scoreLayer = new ScoreBoxLayer((page) => scanCanvases[page - 1], (page) => (redrawOverlay(page), focus.paint(page)));
+  const scoreLayer = new ScoreBoxLayer((page) => scanCanvases[page - 1], (page) => (redrawOverlay(page), focus.paint(page), updateCrop()));
   const focus = new ExerciseFocus({
     exercises: () => exercises,
     focusCanvas: (page) => focusCanvases[page - 1],
@@ -124,7 +131,13 @@
     notice: () => notice,
     pageTop,
     ask: (question) => onAskTarget?.(question) ?? null,
+    unit: () => unit,
   });
+
+  // Raw: replaced wholesale whenever the target, the layout or a page's alignment changes.
+  let crops = $state.raw<PageCrop[] | null>(null);
+  // Turning the crop on or off changes what Fit measures: the band, or the whole page.
+  function updateCrop() { const had = crops !== null; crops = focus.crop(); if (had !== (crops !== null)) fitToPage(); }
   onDestroy(() => scoreLayer.destroy());
   const input = new StrokeInput({
     strokes: () => strokes,
@@ -222,6 +235,7 @@
     pages.reset();
     scoreLayer.newDocument(0);
     focus.newDocument(0);
+    updateCrop();
     pageEls = [];
     scanCanvases = [];
     overlayCanvases = [];
@@ -336,6 +350,8 @@
         await setPages(sizes);
         scoreLayer.newDocument(doc.numPages);
         focus.newDocument(doc.numPages);
+        updateCrop();
+        focus.noticeWholePages(layoutReady);
         fitToPage();
         pages.observe();
         // After the fitted zoom reaches the DOM, so the jump measures the final page sizes.
@@ -396,29 +412,13 @@
   function updateCurrentPageFromScroll() {
     if (!canvasViewport || pageSizes.length <= 1) return;
     const probe = canvasViewport.getBoundingClientRect().top + canvasViewport.clientHeight * 0.4;
-    let page = 1;
-    pageEls.forEach((el, i) => {
-      if (el && el.getBoundingClientRect().top <= probe) page = i + 1;
-    });
+    const page = pageAtProbe(pageEls, crops, probe);
     if (page !== get(gradingStore).currentPage) gradingStore.setCurrentPage(page);
   }
 
-  function pageFromEvent(e: PointerEvent): number | null {
-    const el = (e.target as Element | null)?.closest?.("[data-page]") as HTMLElement | null;
-    const page = Number(el?.dataset.page);
-    return page >= 1 && page <= pageSizes.length ? page : null;
-  }
-
-  /** Maps client coordinates to the page's canvas pixels; measures the overlay once per call site, not per coalesced event. */
-  function canvasMapper(page: number): ((e: { clientX: number; clientY: number }) => { x: number; y: number }) | null {
-    const overlay = overlayCanvases[page - 1];
-    if (!overlay) return null;
-    const rect = overlay.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const sx = overlay.width / rect.width;
-    const sy = overlay.height / rect.height;
-    return (e) => ({ x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy });
-  }
+  // Declarations, not arrows: the stroke input above is built with them.
+  function pageFromEvent(e: PointerEvent) { return pageOfEvent(e, pageSizes.length); }
+  function canvasMapper(page: number) { return clientToCanvas(overlayCanvases[page - 1]); }
 
   export const zoomIn = () => zoom.zoomIn();
   export const zoomOut = () => zoom.zoomOut();
@@ -456,8 +456,9 @@
 
     drawStrokes(ctx, strokes, page);
     undoer.drawGlow(ctx, page);
-    drawOmrDetections(ctx, overlayCanvas, page);
-    scoreLayer.draw(ctx, page, overlayCanvas.width, overlayCanvas.height, exercises, get(gradingStore));
+    // A pass shows nothing of the other exercises: no MC stamps, only its own boxes (issue #236).
+    if (!unit) drawOmrDetections(ctx, overlayCanvas, page);
+    scoreLayer.draw(ctx, page, overlayCanvas.width, overlayCanvas.height, exercises, get(gradingStore), unit?.exerciseId);
     const live = input.live;
     if (live && (live.pageNumber ?? 1) === page) {
       drawStrokes(ctx, [live], page);
@@ -535,14 +536,20 @@
       focus.setContext(ctx);
       redrawAllOverlays();
       focus.paintAll();
+      updateCrop();
       focus.follow();
     });
+  });
+
+  $effect.pre(() => {
+    const ready = layoutReady;
+    untrack(() => focus.noticeWholePages(ready));
   });
 
   // The dimming follows the stamp target and the toolbar's focus switch (issue #235); a new target scrolls into view.
   $effect.pre(() => {
     const key = focusKey;
-    if (key) untrack(() => (focus.paintAll(), focus.follow()));
+    if (key) untrack(() => (focus.paintAll(), updateCrop(), focus.follow()));
   });
 
   $effect.pre(() => {
@@ -585,21 +592,7 @@
   >
     {#key docKey}
       {#each pageSizes as size, i (i)}
-        <div bind:this={pageEls[i]} class="relative" data-page={i + 1}>
-          <canvas
-            bind:this={scanCanvases[i]}
-            width={size.w}
-            height={size.h}
-            class="block h-auto w-full rounded-sm bg-surface-raised shadow-md"
-          ></canvas>
-          <canvas bind:this={focusCanvases[i]} width={size.w} height={size.h} class="pointer-events-none absolute top-0 left-0 h-full w-full rounded-sm" aria-hidden="true"></canvas>
-          <canvas
-            bind:this={overlayCanvases[i]}
-            width={size.w}
-            height={size.h}
-            class="absolute top-0 left-0 h-full w-full cursor-crosshair touch-none"
-          ></canvas>
-        </div>
+        <ScanPage page={i + 1} width={size.w} height={size.h} crop={crops?.[i]} bind:el={pageEls[i]} bind:scan={scanCanvases[i]} bind:focus={focusCanvases[i]} bind:overlay={overlayCanvases[i]} onToggleWriting={() => (focus.toggleWriting(), updateCrop())} />
       {/each}
     {/key}
   </div>

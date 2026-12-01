@@ -20,11 +20,21 @@ export interface ExamProgressInput {
     gradedCount?: number;
     /** The hand-set print checklist (`printStatus`); compiling never sets it. */
     print?: StepStatus;
-    /** Open MC items and the sure ones looked at (`mcStatus`); a page visit alone changes nothing. */
-    verify?: StepStatus;
+    /** Open MC items and AI suggestions and the sure MC ones looked at (`mcStatus`); a page visit alone changes nothing. */
+    mc?: StepStatus;
     sharedCount?: number;
     notReached?: number;
     objections?: number;
+}
+
+/** The grade step (issue #236): open MC items and AI suggestions plus ungraded submissions; a running sample check counts its remaining items, and a student with an open AI item and no total yet counts in both terms (no per-student data here). */
+function gradeStatus(input: ExamProgressInput): StepStatus | undefined {
+    if (input.gradedCount === undefined || input.submissionCount === undefined) return undefined;
+    const ungraded = Math.max(0, input.submissionCount - input.gradedCount);
+    const mc = input.mc;
+    let mcOpen = 0;
+    if (mc && !mc.done) mcOpen = mc.total === undefined ? (mc.count ?? 0) : Math.max(0, mc.total - (mc.count ?? 0));
+    return { count: ungraded + mcOpen, done: input.submissionCount > 0 && ungraded === 0 && (mc?.done ?? true) };
 }
 
 /** Cheap per-step statuses from counts the caller already has (issue #212). */
@@ -34,14 +44,8 @@ export function examProgress(input: ExamProgressInput): ExamProgress {
     if (input.studentCount !== undefined) p.students = { count: input.studentCount, done: input.studentCount > 0 };
     if (input.print !== undefined) p.print = input.print;
     if (input.submissionCount !== undefined) p.scan = { count: input.submissionCount, done: input.submissionCount > 0 };
-    if (input.verify !== undefined) p.verify = input.verify;
-    if (input.gradedCount !== undefined && input.submissionCount !== undefined) {
-        p.grade = {
-            count: input.gradedCount,
-            total: input.submissionCount,
-            done: input.submissionCount > 0 && input.gradedCount >= input.submissionCount,
-        };
-    }
+    const grade = gradeStatus(input);
+    if (grade) p.grade = grade;
     if (input.sharedCount !== undefined || input.notReached !== undefined || input.objections !== undefined) {
         p.review = {
             ...(input.sharedCount !== undefined ? { count: input.sharedCount, done: input.sharedCount > 0 } : {}),

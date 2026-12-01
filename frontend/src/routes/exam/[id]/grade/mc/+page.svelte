@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { faArrowsRotate, faLayerGroup, faRobot, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
-  import { contentHref } from "#lib/utils/links";
+  import { faArrowsRotate, faLayerGroup, faPenToSquare, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -14,7 +13,7 @@
   import McVerificationOverview from "#lib/components/verify/McVerificationOverview.svelte";
   import McVerificationQueue from "#lib/components/verify/McVerificationQueue.svelte";
   import McItemVerificationView from "#lib/components/verify/McItemVerificationView.svelte";
-  import { aiCheckHref, mcCheckHref } from "#lib/utils/links";
+  import { contentHref, gradingStartHref, mcCheckHref } from "#lib/utils/links";
   import McDetectionSettingsPanel from "#lib/components/verify/McDetectionSettingsPanel.svelte";
   import McRerunDialog from "#lib/components/verify/McRerunDialog.svelte";
   import { createOmrRun } from "#lib/grading/omrSettings";
@@ -213,7 +212,7 @@
   {:else}
     <ExamPageHeader
       {examId}
-      step="verify"
+      step="grade"
       title={$t("scanning.verify.heading")}
       hint={$t("scanning.verify.description")}
       helpTopic="scanning"
@@ -271,7 +270,7 @@
         <EmptyState title={$t("scanning.verify.emptyTitle")} description={$t("scanning.verify.emptyDescription")}>
           {#snippet actions()}
             {#if stats.agentItems.length > 0}
-              <Button variant="outlined" severity="secondary" icon={faRobot} href={aiCheckHref(examId)}>{$t("scanning.check.toAi")}</Button>
+              <Button variant="outlined" severity="secondary" icon={faPenToSquare} href={gradingStartHref(examId)}>{$t("grading.tabs.exercises")}</Button>
             {/if}
             <Button variant="outlined" severity="secondary" icon={faLayerGroup} href={contentHref(examId)}>{$t("scanning.verify.examSetup")}</Button>
             <Button icon={actionIcons.next} href={`/exam/${examId}/scan`}>{$t("scanning.verify.goToScan")}</Button>

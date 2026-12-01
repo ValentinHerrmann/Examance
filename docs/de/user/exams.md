@@ -26,7 +26,7 @@ Um die Kopfdaten später zu ändern, bearbeiten Sie sie direkt in der Karte **An
 
 ## Die Schritte einer Prüfung {#steps}
 
-Jede Prüfung hat eine Seitenleiste (auf dem Handy: das Menü) mit nummerierten Schritten. Jeder Schritt trägt ein Abzeichen, das zeigt, wo Sie stehen: Zahl der Aufgaben, Schüler oder Scans, korrigiert x/y, offene MC-Prüfungen, geteilte Ergebnisse (rot: die Zahl der Ergebnis-E-Mails, die nicht angekommen sind). Die Schritte 5A–7A (Scans, Automatik prüfen, digitale Korrektur) und B (Papierkorrektur) sind Alternativen: B nutzen Sie für eine auf Papier korrigierte Klasse ohne Scans; beides brauchen Sie nie. Schalten Sie im Schritt Layout **In Examance korrigieren** aus, bleiben 5A–7A in der Liste, sind aber mit Begründung ausgegraut, und **Weiter** führt von **Drucken** zu B. Oben rechts auf jeder Schrittseite, neben Prüfungsname und Schritttitel, führt eine Schaltfläche **Weiter: …** zum nächsten Schritt; Erklärungen liegen hinter den ⓘ-Symbolen.
+Jede Prüfung hat eine Seitenleiste (auf dem Handy: das Menü) mit nummerierten Schritten. Jeder Schritt trägt ein Abzeichen, das zeigt, wo Sie stehen: Zahl der Aufgaben, Schüler oder Scans, was in der **Digitalen Korrektur** noch offen ist (MC-Prüfungen, KI-Vorschläge, unkorrigierte Arbeiten), geteilte Ergebnisse (rot: die Zahl der Ergebnis-E-Mails, die nicht angekommen sind). Die Schritte 5A–6A (Scans, digitale Korrektur) und B (Papierkorrektur) sind Alternativen: B nutzen Sie für eine auf Papier korrigierte Klasse ohne Scans; beides brauchen Sie nie. Schalten Sie im Schritt Layout **In Examance korrigieren** aus, bleiben 5A–6A in der Liste, sind aber mit Begründung ausgegraut, und **Weiter** führt von **Drucken** zu B. Oben rechts auf jeder Schrittseite, neben Prüfungsname und Schritttitel, führt eine Schaltfläche **Weiter: …** zum nächsten Schritt; Erklärungen liegen hinter den ⓘ-Symbolen.
 
 | Schritt | Was Sie dort tun |
 |---|---|
@@ -36,12 +36,11 @@ Jede Prüfung hat eine Seitenleiste (auf dem Handy: das Menü) mit nummerierten 
 | 3 **Schüler** | Die Klassenliste, siehe [Schülerdaten](./students#student-data) |
 | 4 **Drucken** | PDFs und QR-Codes erstellen, siehe [Drucken](#print) |
 | 5A **Scans** | Die gescannten Bögen einlesen, siehe [Scannen und Zuordnen](./scanning) |
-| 6A **Automatik prüfen** | Zwei Tabs: **MC-Erkennung** (Multiple-Choice-Lesungen prüfen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification)) und **KI-Vorschläge** (Punkte eines KI-Agenten prüfen, siehe [Punktvorschläge](./agents#suggestions)) |
-| 7A **Digitale Korrektur** | Die gescannten Abgaben korrigieren, siehe [Korrigieren](./grading) |
-| B **Papierkorrektur** | Statt 5A–7A: Punkte für auf Papier korrigierte Arbeiten eintragen, ohne Scans, siehe [Auf Papier korrigierte Klassen](./grading#paper) |
-| 8 **Ergebnisse** | Notenverteilung, Kennzahlen und Grenzfälle, siehe [Ergebnisse und Auswertung](./results) |
-| 9 **Einsicht** | Reiter **An Schüler senden** und **Einsprüche**, siehe [Ergebnisse teilen](./results#share) und [Einsprüche](./students#grading-review) |
-| 10 **Export** | Übersichtsblatt, korrigierte Prüfungen und mehr für Ihre Unterlagen, siehe [Prüfung archivieren](./results#archive) |
+| 6A **Digitale Korrektur** | Reiter **MC prüfen** (Multiple-Choice-Lesungen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification)), **Nach Aufgaben** (eine Aufgabe für alle Schüler korrigieren, KI-Vorschläge zuerst, siehe [Nach Aufgaben korrigieren](./grading#by-exercise)) und **Ganze Arbeiten** (siehe [Korrigieren](./grading)) |
+| B **Papierkorrektur** | Statt 5A–6A: Punkte für auf Papier korrigierte Arbeiten eintragen, ohne Scans, siehe [Auf Papier korrigierte Klassen](./grading#paper) |
+| 7 **Ergebnisse** | Notenverteilung, Kennzahlen und Grenzfälle, siehe [Ergebnisse und Auswertung](./results) |
+| 8 **Einsicht** | Reiter **An Schüler senden** und **Einsprüche** (bei gescannten Prüfungen auch Einsprüche nach Aufgaben), siehe [Ergebnisse teilen](./results#share), [Einsprüche](./students#grading-review) und [Einsprüche nach Aufgaben](./grading#objections-by-exercise) |
+| 9 **Export** | Übersichtsblatt, korrigierte Prüfungen und mehr für Ihre Unterlagen, siehe [Prüfung archivieren](./results#archive) |
 
 ## Übersicht {#overview}
 

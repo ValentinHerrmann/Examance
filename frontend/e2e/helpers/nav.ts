@@ -3,7 +3,7 @@ import type { Download, Locator, Page } from '@playwright/test';
 import { expect } from './guards';
 import { DEFAULT_LOCALE, label, labelExact, type Locale } from './i18n';
 
-export type ExamTab = 'overview' | 'content' | 'layout' | 'students' | 'print' | 'scan' | 'verify' | 'grade' | 'manual' | 'results';
+export type ExamTab = 'overview' | 'content' | 'layout' | 'students' | 'print' | 'scan' | 'grade' | 'manual' | 'results';
 export type LegalPage = 'impressum' | 'datenschutz';
 
 const EXAM_TAB_KEYS: Record<ExamTab, string> = {
@@ -13,7 +13,6 @@ const EXAM_TAB_KEYS: Record<ExamTab, string> = {
   students: 'exam.sidebar.students',
   print: 'exam.sidebar.print',
   scan: 'exam.sidebar.scan',
-  verify: 'exam.sidebar.verify',
   grade: 'exam.sidebar.grade',
   manual: 'exam.sidebar.manual',
   results: 'exam.sidebar.results',
@@ -26,7 +25,6 @@ const EXAM_TAB_PATH: Record<ExamTab, string> = {
   students: '/students',
   print: '/print',
   scan: '/scan',
-  verify: '/check/mc',
   grade: '/grade',
   manual: '/manual',
   results: '/results',

@@ -26,7 +26,7 @@ To change the header data later, edit them directly in the **Details** card on t
 
 ## The exam's steps {#steps}
 
-Each exam has a sidebar (on a phone: the menu) with numbered steps. Every step has a badge showing where you stand (hover it for what it counts): the number of exercises, students or scans, graded x/y, the printed **Print** jobs, open MC checks, shared results (in red, the number of result e-mails that did not arrive). The number before a step's name is only its place in the flow. Steps 5A–7A (scans, check automatic results, digital grading) and B (paper grading) are alternatives: use B for a class graded on paper, without scans; you never need both. If you switch off **Grade in Examance** in the Layout step, steps 5A–7A stay in the list but are greyed out with the reason, and **Next** from **Print** goes to B. On the exams list, every step of an exam is shown in its card and opens that step. At the top right of every step page, next to the exam name and the step title, a **Next: …** button leads to the following step; explanations sit behind the ⓘ icons.
+Each exam has a sidebar (on a phone: the menu) with numbered steps. Every step has a badge showing where you stand (hover it for what it counts): the number of exercises, students or scans, the printed **Print** jobs, what is still open in **Digital grading** (MC checks, AI suggestions, ungraded exams), shared results (in red, the number of result e-mails that did not arrive). The number before a step's name is only its place in the flow. Steps 5A–6A (scans, digital grading) and B (paper grading) are alternatives: use B for a class graded on paper, without scans; you never need both. If you switch off **Grade in Examance** in the Layout step, steps 5A–6A stay in the list but are greyed out with the reason, and **Next** from **Print** goes to B. On the exams list, every step of an exam is shown in its card and opens that step. At the top right of every step page, next to the exam name and the step title, a **Next: …** button leads to the following step; explanations sit behind the ⓘ icons.
 
 | Step | What you do there |
 |---|---|
@@ -36,12 +36,11 @@ Each exam has a sidebar (on a phone: the menu) with numbered steps. Every step h
 | 3 **Students** | The class list, see [Student data](./students#student-data) |
 | 4 **Print** | Create the PDFs and the QR codes, see [Print](#print) |
 | 5A **Scans** | Import the scanned sheets, see [Scanning and assignment](./scanning) |
-| 6A **Check automatic results** | Two tabs: **MC detection** (check multiple choice readings, see [Check MC detections](./scanning#mc-verification)) and **AI suggestions** (check an AI agent's points, see [Point suggestions](./agents#suggestions)) |
-| 7A **Digital grading** | Correct the scanned submissions, see [Grading](./grading) |
-| B **Paper grading** | Instead of 5A–7A: enter points for papers graded on paper, without scanning, see [Classes graded on paper](./grading#paper) |
-| 8 **Results** | Grade distribution, key figures and borderline cases, see [Results and analysis](./results) |
-| 9 **Review** | Tabs **Send to students** and **Objections**, see [Share results](./results#share) and [Objections](./students#grading-review) |
-| 10 **Export** | Overview sheet, graded exams and more for your records, see [Archive an exam](./results#archive) |
+| 6A **Digital grading** | Tabs **Check MC** (multiple choice readings, see [Check MC detections](./scanning#mc-verification)), **By exercise** (grade one exercise for all students, AI suggestions first, see [Grading by exercise](./grading#by-exercise)) and **Whole exams** (see [Grading](./grading)) |
+| B **Paper grading** | Instead of 5A–6A: enter points for papers graded on paper, without scanning, see [Classes graded on paper](./grading#paper) |
+| 7 **Results** | Grade distribution, key figures and borderline cases, see [Results and analysis](./results) |
+| 8 **Review** | Tabs **Send to students** and **Objections** (for scanned exams also objections by exercise), see [Share results](./results#share), [Objections](./students#grading-review) and [Objections by exercise](./grading#objections-by-exercise) |
+| 9 **Export** | Overview sheet, graded exams and more for your records, see [Archive an exam](./results#archive) |
 
 ## Overview {#overview}
 

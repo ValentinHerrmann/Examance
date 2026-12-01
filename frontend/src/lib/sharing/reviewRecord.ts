@@ -18,7 +18,9 @@ export function mergeReviewItems(existing: readonly GradingReviewItem[], incomin
 /** Saves the submission's record under the first-write-wins rule and returns what was stored; an unreadable stored record fails the save instead of being overwritten blind. */
 export async function saveReviewRecord(examId: string, record: GradingReviewRecord, key: CryptoKey | null): Promise<GradingReviewRecord> {
   const existing = await reviewRepository.getBySubmission(examId, record.submissionId, key);
-  const merged: GradingReviewRecord = { ...record, id: existing?.id ?? record.id, items: mergeReviewItems(existing?.items ?? [], record.items) };
+  // Held reply texts (issue #236) survive an objection-only save (a replaced link); a reply clears them.
+  const drafts = record.repliedAt ? record.drafts : (record.drafts ?? existing?.drafts);
+  const merged: GradingReviewRecord = { ...record, id: existing?.id ?? record.id, items: mergeReviewItems(existing?.items ?? [], record.items), ...(drafts ? { drafts } : {}) };
   await reviewRepository.save(examId, merged, key);
   return merged;
 }

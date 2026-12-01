@@ -44,7 +44,7 @@ Typical causes are a forgotten sticker, a crumpled or folded corner, a code cove
 
 ## Check MC detections {#mc-verification}
 
-Ticked boxes are detected automatically during the import, including withdrawn crosses (a completely filled box) and boxes chosen again (a cross just left of a filled box); the exam option [How to correct a cross](./exams#mc-hint) prints these rules on every multiple choice task. The step **Check automatic results**, tab **MC detection**, lists every detection in three queues (the tab **AI suggestions** next to it is for an [AI agent's points](./agents#suggestions)):
+Ticked boxes are detected automatically during the import, including withdrawn crosses (a completely filled box) and boxes chosen again (a cross just left of a filled box); the exam option [How to correct a cross](./exams#mc-hint) prints these rules on every multiple choice task. The step **Digital grading**, tab **Check MC**, lists every detection in three queues (an [AI agent's points](./agents#suggestions) are checked in the tab **By exercise** next to it):
 
 - **a) Failed detections**: the page could not be aligned; tick the marked options by hand in the item view.
 - **b) Unsure / ambiguous detections**: please look at each of them.

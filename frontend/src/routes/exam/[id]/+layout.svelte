@@ -111,9 +111,10 @@
     const mc = $examMcState;
     const cs = $examChecksState;
     if (browser && id) {
+      const checks = cs?.examId === id ? cs.checks : null;
       const progress = examProgress({
         ...input,
-        verify: mc && mc.examId === id ? mcStatus(mc, cs?.examId === id ? cs.checks : null) : undefined,
+        mc: mc && mc.examId === id ? mcStatus(mc, checks) : undefined,
         print: cs && cs.examId === id && cs.stamps ? printStatus(cs.checks, printStamps(cs.stamps.content, cs.stamps.students, current ? printSettingsOf(current) : undefined), current?.printMode, cs.stamps.large) : undefined,
       });
       untrack(() => examNavContext.set({ examId: id, exam: current && current.id === id ? current : null, submissionCount: count, progress }));

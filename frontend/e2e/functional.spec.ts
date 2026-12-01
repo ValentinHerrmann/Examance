@@ -358,8 +358,8 @@ test.describe('exam', () => {
     await gotoExamTab(page, 'scan');
     await expect(page.getByRole('heading', { name: await t(page, 'scanning.pageTitle') })).toBeVisible();
 
-    await gotoExamTab(page, 'verify');
-    await expect(page.getByRole('heading', { name: await t(page, 'scanning.verify.heading') })).toBeVisible();
+    await gotoExamTab(page, 'grade');
+    await expect(page.getByRole('heading', { name: await t(page, 'grading.start.title') })).toBeVisible();
 
     await gotoExamTab(page, 'manual');
     await expect(page.getByRole('heading', { name: await t(page, 'grading.manual.container.title') })).toBeVisible();
@@ -613,7 +613,7 @@ test.describe('legal', () => {
     await createExercise(page, { name: 'Legal exercise', topic: 'Legal', latex: exerciseBody('legal', 1) });
     await gotoDashboard(page);
     await createExam(page, { title: 'Legal exam', exercises: ['Legal exercise'] });
-    await gotoExamTab(page, 'grade');
+    await page.goto(`/exam/${currentExamId(page)}/grade?view=full`);
     await expect(page.getByText(await t(page, 'grading.page.empty'))).toBeVisible();
     await expectLegalPages();
   });

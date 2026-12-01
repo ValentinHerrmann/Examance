@@ -12,9 +12,15 @@ describe('examProgress', () => {
   });
 
   it('marks grading done only when every submission is graded', () => {
-    expect(examProgress({ submissionCount: 4, gradedCount: 3 }).grade).toEqual({ count: 3, total: 4, done: false });
+    expect(examProgress({ submissionCount: 4, gradedCount: 3 }).grade).toEqual({ count: 1, done: false });
     expect(examProgress({ submissionCount: 4, gradedCount: 4 }).grade?.done).toBe(true);
     expect(examProgress({ submissionCount: 0, gradedCount: 0 }).grade?.done).toBe(false);
+  });
+
+  it('counts open MC items and AI suggestions into the grading step (issue #236)', () => {
+    expect(examProgress({ submissionCount: 4, gradedCount: 3, mc: { count: 2, done: false } }).grade).toEqual({ count: 3, done: false });
+    expect(examProgress({ submissionCount: 4, gradedCount: 4, mc: { count: 1, total: 5, done: false } }).grade).toEqual({ count: 4, done: false });
+    expect(examProgress({ submissionCount: 4, gradedCount: 4, mc: { count: 0, done: true } }).grade?.done).toBe(true);
   });
 
   it('reports results that did not arrive as an alert', () => {
@@ -50,12 +56,11 @@ describe('step numbers', () => {
     expect(stepNumber('students')).toBe('3');
     expect(stepNumber('print')).toBe('4');
     expect(stepNumber('scan')).toBe('5A');
-    expect(stepNumber('verify')).toBe('6A');
-    expect(stepNumber('grade')).toBe('7A');
+    expect(stepNumber('grade')).toBe('6A');
     expect(stepNumber('manual')).toBe('B');
-    expect(stepNumber('results')).toBe('8');
-    expect(stepNumber('review')).toBe('9');
-    expect(stepNumber('export')).toBe('10');
+    expect(stepNumber('results')).toBe('7');
+    expect(stepNumber('review')).toBe('8');
+    expect(stepNumber('export')).toBe('9');
   });
 });
 

@@ -113,7 +113,7 @@ async function teacher() {
   }
   if (want('mc-review')) {
     await page.setViewportSize({ width: 1600, height: 1200 });
-    await go(page, `/exam/${ids['10b']}/check/mc`, 6000);
+    await go(page, `/exam/${ids['10b']}/grade/mc`, 6000);
     await page.getByRole('button', { name: /Stichprobe/ }).first().click();
     await page.waitForTimeout(5000);
     await shot(page, 'mc-review');
@@ -347,7 +347,7 @@ async function tour() {
     // answer panel at full width, so the crop is large in a genuine screenshot.
     const c = await open({ profile: 'berger', width: 760, height: 1150, scale: 3 });
     await login(c.page, 'berger');
-    await go(c.page, `/exam/${ids['10b']}/check/mc`, 7000);
+    await go(c.page, `/exam/${ids['10b']}/grade/mc`, 7000);
     // Its question a) (cancelled and faint marks) is the only unsure item, listed first.
     await c.page.getByText('Y5QYAD', { exact: true }).first().waitFor();
     await c.page.getByRole('link', { name: /Element überprüfen/ }).first().click();

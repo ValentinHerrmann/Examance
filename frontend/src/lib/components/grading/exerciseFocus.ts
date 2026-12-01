@@ -12,6 +12,12 @@ import { canvasToTemplateY, paintFocus, templateTopToCanvasY } from '#lib/gradin
 import type { ScoreBoxContext } from '#lib/grading/scoreBoxes';
 import type { ScoreBoxLayer } from '#lib/grading/scoreBoxLayer';
 import type { Point } from './pointerInput';
+import { cropBands } from '#lib/grading/exerciseCrop';
+import type { PassUnit } from '#lib/grading/exercisePass';
+import { cropShown } from './ScanCanvasViewer';
+
+/** A page of an exercise pass's cropped scan (issue #236); `band` in canvas pixels; `writing` pages are collapsed behind one bar (`bar` = the number of writing pages on the first one, else 0) until opened. */
+export type PageCrop = { kind: 'hidden' } | { kind: 'full' } | { kind: 'band'; top: number; bottom: number } | { kind: 'writing'; open: boolean; bar: number };
 
 export interface ExerciseFocusView {
   exercises(): ExerciseRecord[];
@@ -26,6 +32,8 @@ export interface ExerciseFocusView {
   pageTop(page: number): number | null;
   /** Shows the question; null when nobody can answer (then marks go to the active target unasked). */
   ask(question: GuardQuestion): Promise<GuardAnswer> | null;
+  /** The exercise pass's unit; null in the full review. */
+  unit(): PassUnit | null;
 }
 
 export class ExerciseFocus {
@@ -40,6 +48,10 @@ export class ExerciseFocus {
   private followed = '';
   /** Id of the shown cool-off banner, so ending the cool-off never hides another notice. */
   private coolOffNotice: number | undefined;
+  /** Id of the "whole pages" notice of a pass, so the next scan replaces it. */
+  private cropNotice: number | undefined;
+  /** The pass's writing space is open; closed again for every new scan. */
+  private writingOpen = false;
 
   constructor(private readonly view: ExerciseFocusView) {}
 
@@ -52,8 +64,9 @@ export class ExerciseFocus {
   /** A new student's scan: no cool-off or page choices carried over, dimming on again. */
   newDocument(scanPages: number) {
     this.scanPages = scanPages;
-    // Every new scan opens at the active target.
+    // Every new scan opens at the active target, with its writing space collapsed.
     this.followed = '';
+    this.writingOpen = false;
     this.stayPut = false;
     this.endCoolOff();
     this.guard.reset();
@@ -82,7 +95,7 @@ export class ExerciseFocus {
     }
     const targets = gradingTargets(this.view.exercises());
     const state = get(gradingStore);
-    const question = this.guard.question(page, at, activeTarget(targets, state.activeExerciseId, state.activePartLabel), targets, Date.now());
+    const question = this.narrow(this.guard.question(page, at, activeTarget(targets, state.activeExerciseId, state.activePartLabel), targets, Date.now()));
     const asking = question ? this.view.ask(question) : null;
     if (!question || !asking) return null;
     const submission = state.strokesSubmissionId;
@@ -96,6 +109,53 @@ export class ExerciseFocus {
       selectTarget(answer);
       return true;
     });
+  }
+
+  /** In a pass only the unit's targets can be offered; a mark on a writing page or another exercise's area goes to the active target unasked. */
+  private narrow(question: GuardQuestion | null): GuardQuestion | null {
+    const unit = this.view.unit();
+    if (!question || !unit) return question;
+    if (question.kind === 'pick') return null;
+    const candidates = question.candidates.filter((t) => t.exercise.id === unit.exerciseId && (unit.partKey === null || t.partKey === unit.partKey));
+    return candidates.length > 0 ? { ...question, candidates } : null;
+  }
+
+  /** The pass's cropped scan per page; null for whole pages (full review, the toolbar's focus switch off, or no printed area for the unit). */
+  crop(): PageCrop[] | null {
+    const unit = this.view.unit();
+    const map = this.usableMap();
+    if (!unit || !map || !get(gradingStore).focusDimming) return null;
+    const bands = cropBands(map, unit, this.view.pageCount());
+    if (!bands) return null;
+    const writing = bands.filter((b) => b.kind === 'writing').length;
+    const firstWriting = bands.findIndex((b) => b.kind === 'writing');
+    return bands.map((band, i): PageCrop => {
+      if (band.kind === 'writing') return { kind: 'writing', open: this.writingOpen, bar: i === firstWriting ? writing : 0 };
+      if (band.kind !== 'band') return band;
+      const page = i + 1;
+      const canvas = this.view.focusCanvas(page);
+      const template = this.ctx?.pages[i];
+      if (!canvas || !template || canvas.height === 0) return { kind: 'full' };
+      this.view.scoreLayer.ensureAligned(page);
+      const H = this.view.scoreLayer.homography(page);
+      const toY = (top: number) => templateTopToCanvasY(H, top, template.pageWidthPt, template.pageHeightPt, canvas.height);
+      const top = band.top <= 0 ? 0 : Math.max(0, Math.round(toY(band.top)));
+      const bottom = band.bottom >= template.pageHeightPt ? canvas.height : Math.min(canvas.height, Math.round(toY(band.bottom)));
+      return bottom > top ? { kind: 'band', top, bottom } : { kind: 'hidden' };
+    });
+  }
+
+  /** Opens or closes the pass's writing space (the bar above its first page). */
+  toggleWriting() {
+    this.writingOpen = !this.writingOpen;
+  }
+
+  /** A pass whose unit has no printed area (no score boxes, or a scan short of pages) shows whole pages and says why; `layoutReady` = the layout has finished loading. */
+  noticeWholePages(layoutReady: boolean) {
+    if (this.cropNotice !== undefined) this.view.notice()?.hide(this.cropNotice);
+    this.cropNotice = undefined;
+    if (!this.view.unit() || !layoutReady || this.scanPages === 0 || !get(gradingStore).focusDimming || this.crop()) return;
+    this.cropNotice = this.view.notice()?.show({ message: translate('grading.pass.noCrop'), timeoutMs: 8000 });
   }
 
   /** The banner while questions pause after "stay": a draining bar and a button to ask again at once. */
@@ -147,6 +207,13 @@ export class ExerciseFocus {
     const map = this.usableMap();
     const viewport = this.view.viewport();
     if (!map || !viewport) return;
+    const crops = this.crop();
+    // A new cropped scan starts with the unit's own area; later target changes (the next part) scroll within the bands.
+    if (crops && this.followed === '') {
+      this.followed = key;
+      viewport.scrollTo({ top: 0 });
+      return;
+    }
     const target = activeTarget(gradingTargets(this.view.exercises()), state.activeExerciseId, state.activePartLabel);
     if (!target) return;
     const region = targetRegion(map, target.exercise.id, target.partLabel);
@@ -160,8 +227,13 @@ export class ExerciseFocus {
     const pageTop = this.view.pageTop(page);
     if (!canvas || !template || pageTop === null || canvas.height === 0) return;
     this.followed = key;
+    const band = crops?.[page - 1];
+    if (band && !cropShown(band)) return;
+    // A band shifts its page up by the band's top; the canvas keeps its full size.
+    const bandTop = band?.kind === 'band' ? band.top : 0;
     const shown = canvas.getBoundingClientRect().height / canvas.height;
-    const y = pageTop + templateTopToCanvasY(this.view.scoreLayer.homography(page), top, template.pageWidthPt, template.pageHeightPt, canvas.height) * shown;
+    const canvasY = templateTopToCanvasY(this.view.scoreLayer.homography(page), top, template.pageWidthPt, template.pageHeightPt, canvas.height);
+    const y = pageTop + Math.max(0, canvasY - bandTop) * shown;
     // Already in the upper part of the pane: no jump.
     if (y >= viewport.scrollTop && y <= viewport.scrollTop + viewport.clientHeight * 0.6) return;
     viewport.scrollTo({ top: Math.max(0, y) });

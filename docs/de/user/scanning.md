@@ -44,7 +44,7 @@ Typische Ursachen sind ein vergessener Aufkleber, eine geknickte oder gefaltete 
 
 ## MC-Erkennungen prüfen {#mc-verification}
 
-Angekreuzte Kästchen werden beim Einlesen automatisch erkannt, auch zurückgenommene Kreuze (ein ganz ausgemaltes Kästchen) und wieder gewählte Kästchen (ein Kreuz links neben einem ausgemalten Kästchen); die Prüfungsoption [Wie man ein Kreuz korrigiert](./exams#mc-hint) druckt diese Regeln zu jeder Ankreuzaufgabe. Der Schritt **Automatik prüfen**, Tab **MC-Erkennung**, listet jede Erkennung in drei Warteschlangen auf (der Tab **KI-Vorschläge** daneben ist für die [Punkte eines KI-Agenten](./agents#suggestions)):
+Angekreuzte Kästchen werden beim Einlesen automatisch erkannt, auch zurückgenommene Kreuze (ein ganz ausgemaltes Kästchen) und wieder gewählte Kästchen (ein Kreuz links neben einem ausgemalten Kästchen); die Prüfungsoption [Wie man ein Kreuz korrigiert](./exams#mc-hint) druckt diese Regeln zu jeder Ankreuzaufgabe. Der Schritt **Digitale Korrektur**, Reiter **MC prüfen**, listet jede Erkennung in drei Warteschlangen auf (die [Punkte eines KI-Agenten](./agents#suggestions) prüfen Sie im Reiter **Nach Aufgaben** daneben):
 
 - **a) Fehlgeschlagene Erkennungen**: Die Seite konnte nicht ausgerichtet werden; kreuzen Sie die markierten Optionen in der Einzelansicht von Hand an.
 - **b) Unsichere / mehrdeutige Erkennungen**: Bitte sehen Sie sich jede davon an.

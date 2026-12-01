@@ -20,6 +20,12 @@ export const review = {
         updateFailed: 'Das Ergebnis konnte nicht aktualisiert werden.',
         navBadge: '{count} offene Einsprüche',
     },
+    byExercise: {
+        title: 'Einsprüche nach Aufgaben',
+        hint: 'Beantworten Sie die Einsprüche zu einer Aufgabe nacheinander, mit dem Ausschnitt der Aufgabe auf jedem Scan (älteste zuerst). Ihre Antworten werden erst verschickt, wenn alle Punkte eines Einspruchs beantwortet sind.',
+        open: '{count} Einsprüche beantworten',
+        unreadable: 'Die Einsprüche konnten nicht gelesen werden; die Liste nach Aufgaben fehlt.',
+    },
     overview: {
         title: 'Einsprüche',
         intro: 'Alle Einsprüche Ihrer Schüler zu dieser Prüfung, offen und beantwortet, mit dem ganzen Gespräch. Die Liste zeigt Pseudonyme; Namen blenden Sie bei Bedarf ein.',
@@ -79,6 +85,7 @@ export const review = {
         resend: 'Antwort erneut senden',
         hint: 'Speichert die Punkte, aktualisiert das Ergebnis unter demselben Link und sendet Ihre Antworten.',
         unanswered: 'Zu {count} Aufgaben gibt es noch keine Antwort. Ändern Sie dort nicht die Punkte, bleibt der Einspruch offen.',
+        held: 'Ihre Antworten werden gespeichert. Die Antwort geht an den Schüler, sobald alle Einsprüche einen Antworttext haben; noch {count} offen (auch bei anderen Aufgaben). Sofort senden können Sie beim Durchsehen der ganzen Arbeit.',
         notify: 'Schüler per E-Mail benachrichtigen',
         notifyNoFactor: 'Dieser Link öffnet sich ohne Code, deshalb wird er nie per E-Mail verschickt.',
         sent: 'Antwort gesendet.',

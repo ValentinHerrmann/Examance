@@ -1,15 +1,15 @@
 <script lang="ts">
-  // The step "Check automatic results" (issue #368): MC detections and AI point suggestions as route tabs over one shared load.
+  // Digital grading (issues #236, #368): MC check, grading by exercise and the whole-exam review as route tabs over one shared check load; the pass, the full review and the MC item have their own back link and no tabs.
   import type { Snippet } from "svelte";
   import { onMount, untrack } from "svelte";
   import { page } from "$app/state";
   import { browser } from "$app/env";
   import { afterNavigate, goto } from "$app/navigation";
   import { get } from "svelte/store";
-  import { faListCheck, faRobot } from "@fortawesome/free-solid-svg-icons";
+  import { faListCheck, faPenToSquare, faUserCheck } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Tabs } from "#lib/components/ui";
-  import { aiCheckHref, mcCheckHref } from "#lib/utils/links";
+  import { gradeHref, gradingStartHref, mcCheckHref } from "#lib/utils/links";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { examMcState } from "#lib/stores/shell";
   import { summarizeMcCheck } from "#lib/grading/mcVerification";
@@ -20,9 +20,14 @@
   let examId = $derived(page.params.id || "");
   const check = provideCheckStats(new CheckStats());
 
-  let active = $derived(page.url.pathname.endsWith("/check/ai") ? "ai" : "mc");
-  // An item view (MC item, AI review in the grading workspace) has its own back link and no tabs.
-  let itemView = $derived(page.url.searchParams.has("submissionId"));
+  let path = $derived(page.url.pathname.replace(/\/$/, ""));
+  let params = $derived(page.url.searchParams);
+  let onMc = $derived(path.endsWith("/grade/mc"));
+  let onExercises = $derived(path.endsWith("/grade/exercises"));
+  // The grading views of the step's own address (pass, full review) need no check load; the landing, both tab pages and the MC item do.
+  let gradingView = $derived(!onMc && !onExercises && (params.has("exercise") || params.has("submissionId") || params.has("view")));
+  let itemView = $derived(gradingView || (onMc && params.has("submissionId")));
+  let active = $derived(onMc ? "mc" : "exercises");
 
   let summary = $derived(check.stats ? summarizeMcCheck(check.stats.items, check.stats.agentItems) : null);
   let mcOpen = $derived(summary ? summary.open - summary.agentOpen : 0);
@@ -32,7 +37,7 @@
   let lastRefreshedKey = "";
 
   function refreshIfStale() {
-    if (!browser || !examId || !get(sessionStore).sessionKey || refreshKey === lastRefreshedKey) return;
+    if (!browser || !examId || gradingView || !get(sessionStore).sessionKey || refreshKey === lastRefreshedKey) return;
     lastRefreshedKey = refreshKey;
     check.examId = examId;
     void check.refresh();
@@ -62,11 +67,12 @@
   <div class="px-3 pt-2 xl:px-6 xl:pt-3">
     <Tabs
       compact
-      label={$t("exam.sidebar.verify")}
+      label={$t("exam.sidebar.grade")}
       value={active}
       items={[
-        { id: "mc", label: $t("scanning.check.tabMc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) },
-        { id: "ai", label: $t("scanning.check.tabAi"), href: aiCheckHref(examId), icon: faRobot, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
+        { id: "mc", label: $t("grading.tabs.mc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) },
+        { id: "exercises", label: $t("grading.tabs.exercises"), href: gradingStartHref(examId), icon: faPenToSquare, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
+        { id: "full", label: $t("grading.tabs.full"), href: gradeHref(examId, { view: "full" }), icon: faUserCheck },
       ]}
     />
   </div>

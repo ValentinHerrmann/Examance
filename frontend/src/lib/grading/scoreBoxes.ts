@@ -56,6 +56,8 @@ export interface ScoreBoxInput {
   scoreInputs: Record<string, number | null | undefined>;
   partInputs: Record<string, PartScores | undefined>;
   gradingKey?: GradingKeyConfig;
+  /** An exercise pass (issue #236): only this exercise's boxes are filled, no Σ or grade. */
+  only?: string;
 }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && !Number.isNaN(v);
@@ -90,8 +92,10 @@ function addTotalValues(values: Map<string, string>, { exercises, scoreInputs, g
 /** Text per score-box key (`scoreBoxKey`). A box stays empty until everything it sums is graded. */
 export function buildScoreBoxValues(input: ScoreBoxInput): Map<string, string> {
   const values = new Map<string, string>();
-  for (const [pos, ids] of Object.entries(input.positions)) addPositionValues(values, Number(pos), ids, input);
-  addTotalValues(values, input);
+  for (const [pos, ids] of Object.entries(input.positions)) {
+    if (input.only === undefined || ids.includes(input.only)) addPositionValues(values, Number(pos), ids, input);
+  }
+  if (input.only === undefined) addTotalValues(values, input);
   return values;
 }
 

@@ -18,10 +18,11 @@ export function registerNavigationGuard(): void {
   });
 }
 
-/** True for a grading view: /grade within an exam, or the AI review of one suggestion (`/check/ai?submissionId=…`, issue #368). */
+/** True for a grading view: /grade within an exam with a student (`submissionId`), the full review (`view`) or an exercise pass (`exercise`, issue #236); the bare /grade is the grading start page. */
 export function isGradeActivePath(pathname: string, search = ""): boolean {
-  if (!pathname.includes("/exam/")) return false;
-  return pathname.endsWith("/grade") || (pathname.endsWith("/check/ai") && new URLSearchParams(search).has("submissionId"));
+  if (!pathname.includes("/exam/") || !pathname.endsWith("/grade")) return false;
+  const params = new URLSearchParams(search);
+  return ["submissionId", "view", "exercise"].some((p) => params.has(p));
 }
 
 /** True if the pathname is /unlock. */

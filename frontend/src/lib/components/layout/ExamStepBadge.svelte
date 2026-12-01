@@ -19,13 +19,12 @@
     students: "exam.sidebar.badge.students",
     print: "exam.sidebar.badge.print",
     scan: "exam.sidebar.badge.scan",
-    verify: "exam.sidebar.badge.verify",
     grade: "exam.sidebar.badge.grade",
     review: "exam.sidebar.badge.review",
   };
   let title = $derived(
     step && status && badgeKeys[step] && status.count !== undefined
-      ? $t(step === "verify" && status.total !== undefined ? "exam.sidebar.badge.verifySure" : badgeKeys[step], { count: status.count, total: status.total ?? 0 })
+      ? $t(badgeKeys[step], { count: status.count, total: status.total ?? 0 })
       : status?.done
         ? $t("exam.sidebar.badge.done")
         : undefined,

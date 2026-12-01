@@ -12,11 +12,12 @@
   import { faFlagCheckered } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, HeroDialog } from "#lib/components/ui";
   import { gradingTargets, keepTargets, selectTarget, skipMc, stepActive, stepTargets, targetInputId, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { tick } from "svelte";
-  import { examHref } from "#lib/utils/links";
+  import { tick, type Snippet } from "svelte";
+  import { isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
+  import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
     examId: string;
@@ -46,6 +47,19 @@
     scoreBoxes?: ScoreBoxContext | null;
     /** Exercises the stepper stops at; MC questions are skipped by default (issue #367). */
     stepFilter?: TargetFilter;
+    /** The exercise pass's unit (issue #236): only its exercise shows, no total or grade; null = full review. */
+    unit?: PassUnit | null;
+    /** The header's back link (`GradingHeader`). */
+    backHref: string;
+    /** A pass's part of the header row and its main button (`GradingHeader` `lead`/`next`). */
+    lead?: Snippet;
+    next?: Snippet;
+    /** A pass's slim line under the header row (the AI reason). */
+    note?: Snippet;
+    /** Enter in a pass: confirms the open AI suggestion and moves on. */
+    onConfirm?: () => void;
+    /** The score-box layout has finished loading. */
+    layoutReady?: boolean;
   }
 
   let {
@@ -69,8 +83,18 @@
     onStayOnLastSub,
     onFlush,
     scoreBoxes = null,
-    stepFilter = skipMc
+    stepFilter = skipMc,
+    unit = null,
+    backHref,
+    lead,
+    next,
+    note,
+    onConfirm,
+    layoutReady = false
   }: Props = $props();
+
+  // A pass shows only its exercise: other scores and the grade would bias the points (issue #236).
+  let cardExercises = $derived(unit ? exercises.filter((ex) => ex.id === unit.exerciseId) : exercises);
 
   /* Controls on the teacher's chosen side (issue #328). */
   let side = $derived($capabilitiesStore?.gradingControlsSide ?? "left");
@@ -89,17 +113,23 @@
   // The exercise stepper (issue #330): leaving the list at either end asks before switching the student.
   let wrap: 1 | -1 | null = $state(null);
 
-  /** One step of the exercise stepper; exported for the AI review's "Confirm & next". */
-  export async function step(dir: 1 | -1) {
+  /** One step of the exercise stepper (its chevrons, Enter in a score field). */
+  async function step(dir: 1 | -1) {
     const all = gradingTargets(exercises);
     const targets = keepTargets(all, stepFilter);
     const state = $gradingStore;
-    const next = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
-    if (next.kind === "before") {
-      if (currentIndex > 0) wrap = -1;
+    const move = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
+    if (move.kind === "before") {
+      // A pass moves on through the students without asking: one exercise is all there is to grade.
+      if (currentIndex > 0 && unit) void onPrev();
+      else if (currentIndex > 0) wrap = -1;
       return;
     }
-    if (next.kind === "after") {
+    if (move.kind === "after") {
+      if (unit) {
+        void onNext();
+        return;
+      }
       // The last student: the end-of-submissions dialog answers instead.
       if (currentIndex >= submissions.length - 1) void onNext();
       else wrap = 1;
@@ -107,7 +137,7 @@
     }
     // Enter in a score field carries the focus along, so typing goes on with the next target.
     const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.id.startsWith("score-") && document.activeElement.id !== "score-stepper";
-    const target = targets[next.index];
+    const target = targets[move.index];
     selectTarget(target);
     await tick();
     const field = document.getElementById(targetInputId(target));
@@ -130,11 +160,27 @@
   /** Replaces the loaded student's marks with a merged layer (`ScanCanvasViewer.replaceStrokes`). */
   export const replaceStrokes = (next: VectorStroke[]) => viewerRef?.replaceStrokes(next);
 
+  /** ← → switch the student and Enter confirms an open AI suggestion in a pass (like the MC check); outside fields and dialogs only. */
+  function navKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    // A held key never walks or confirms past students the teacher has not seen.
+    if (e.repeat) return e.key === "ArrowLeft" || e.key === "ArrowRight";
+    if (e.key === "ArrowLeft") void onPrev();
+    else if (e.key === "ArrowRight") void onNext();
+    else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && isUnconfirmedAgentScore($gradingStore.mcState[$gradingStore.activeExerciseId ?? ""]?.omrMeta)) onConfirm();
+    else return false;
+    return true;
+  }
+
   /** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; a focused field keeps its own text undo. */
   function onKeydown(e: KeyboardEvent) {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable]")) return;
+    if (!document.querySelector("[aria-modal='true']") && navKey(e)) {
+      e.preventDefault();
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     const redo = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
     if (key !== "z" && !redo) return;
@@ -147,12 +193,16 @@
 <svelte:window onkeydown={onKeydown} />
 
 <GradingHeader
-  {examId}
   {exam}
   {currentIndex}
   submissionsLength={submissions.length}
   {currentSub}
-  {calculatedGrade}
+  calculatedGrade={unit ? null : calculatedGrade}
+  {unit}
+  {backHref}
+  {lead}
+  {next}
+  {note}
   {saveStatus}
   {onPrev}
   {onNext}
@@ -166,12 +216,13 @@
       data-grading-rail
     >
       <div class="contents md:block md:h-full" bind:clientWidth={toolboxWidth}>
-        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} />
+        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
       </div>
       <div class="contents md:block md:h-full" bind:clientWidth={cardWidth}>
         <ScoreCard
           {examId}
-          {exercises}
+          exercises={cardExercises}
+          focus={unit !== null}
           {currentSub}
           {isFullyGraded}
           {sumGradedScores}
@@ -198,6 +249,8 @@
       {exercises}
       {onSubmissionHydrated}
       {scoreBoxes}
+      {unit}
+      {layoutReady}
       {side}
       inset={railInset}
       onAskTarget={(question) => switchDialog?.ask(question) ?? null}
@@ -233,6 +286,6 @@
   tone="info"
   title={$t("grading.lastSubmission.title")}
   body={$t("grading.lastSubmission.body")}
-  primary={{ label: $t("grading.lastSubmission.backToOverview"), href: examHref(examId) }}
+  primary={{ label: $t("grading.lastSubmission.backToOverview"), href: backHref }}
   secondary={{ label: $t("grading.lastSubmission.stayHere"), onClick: onStayOnLastSub }}
 />

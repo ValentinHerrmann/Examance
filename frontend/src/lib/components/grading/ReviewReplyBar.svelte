@@ -15,9 +15,11 @@
     exercises: ExerciseRecord[];
     /** Saves the pending score edits first; rejects when that fails. */
     onFlush: () => Promise<void>;
+    /** An exercise pass (issue #236): the reply goes out only once every objected item is answered. */
+    held?: boolean;
   }
 
-  let { examId, sub, exercises, onFlush }: Props = $props();
+  let { examId, sub, exercises, onFlush, held = false }: Props = $props();
 
   let thread = $derived($reviewStore.thread);
   let mine = $derived(Boolean(sub && $reviewStore.submissionId === sub.id && thread?.submittedAt));
@@ -58,7 +60,7 @@
       </p>
     {/if}
   {/if}
-  <ReviewDialog {examId} {sub} {exercises} {onFlush} />
+  <ReviewDialog {examId} {sub} {exercises} {onFlush} {held} />
 {:else if $reviewStore.error}
   <p class="m-0 text-xs text-warning-fg">{$t("review.bar.loadFailed", { message: $reviewStore.error })}</p>
 {/if}

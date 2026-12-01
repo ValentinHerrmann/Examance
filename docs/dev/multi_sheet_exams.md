@@ -16,7 +16,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
 | `dotted_fields` | bool | `false` | Layout step (Writing space) | `karopunkte`: `\kariert` and `\LoesungKaro` draw a 5 mm dot grid on the student sheet (issue #314) |
 | `extra_pages` | int 0–20 | `0` | Layout step | `\Zusatzseiten{n}` |
 | `booklet_offset_mm` | float −10…10 | `0` | Print step | none (applied by `imposeBooklet`) |
-| `digital_grading` | bool | `true` | Layout step (the corner-markers switch) | off: `ohnemarken` (no corner markers, room kept), steps 5A–7A greyed out; `namenszeile` unless `results_qr_box` and not `name_line` (helper `printsNameLine` in `lib/exam/printLayout.ts`); without `results_qr_box` no sticker spots (`printSettingsOf` reads them as `cover`) |
+| `digital_grading` | bool | `true` | Layout step (the corner-markers switch) | off: `ohnemarken` (no corner markers, room kept), steps 5A–6A greyed out; `namenszeile` unless `results_qr_box` and not `name_line` (helper `printsNameLine` in `lib/exam/printLayout.ts`); without `results_qr_box` no sticker spots (`printSettingsOf` reads them as `cover`) |
 | `cut_corner` | bool | `true` (migration 0070: `digital_grading`) | Layout step | off: `ohneecke` (no tinted corner, cut line or scissors); always on for `copies`, whose name and key sit there (`printSettingsOf`); absent in older records = `digital_grading` |
 | `fold_strip` | bool | `true` (migration 0070: `digital_grading`) | Layout step | off: `ohnefalz` (booklets only); absent in older records = `digital_grading` |
 | `results_qr_box` | bool | `false` | Layout step name choice (only when `digital_grading` is off) | `ergebnisqr` (page 1 keeps the QR sticker box with the initials field when there is no name line) |

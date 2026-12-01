@@ -20,6 +20,8 @@ export interface ReviewOverviewItem {
   max: number | null;
   objection: string;
   reply: string;
+  /** A reply text held until every objected item is answered (issue #236); not sent yet. */
+  draft?: string;
   pointsBefore: number | null;
   pointsAfter: number | null;
 }
@@ -50,12 +52,12 @@ function threadItems(thread: ReviewThread, record: GradingReviewRecord | undefin
   return keys.map((k) => {
     const kept = record?.items.find((i) => i.key === k);
     const points = thread.replyPoints?.[k];
-    return { key: k, label: labels.get(k)?.label ?? kept?.label ?? k, max: labels.get(k)?.max ?? null, objection: thread.objections[k] ?? '', reply: thread.replies[k] ?? '', pointsBefore: kept?.pointsBefore ?? points?.before ?? null, pointsAfter: points?.after ?? kept?.pointsAfter ?? null };
+    return { key: k, label: labels.get(k)?.label ?? kept?.label ?? k, max: labels.get(k)?.max ?? null, objection: thread.objections[k] ?? '', reply: thread.replies[k] ?? '', draft: record?.drafts?.[k], pointsBefore: kept?.pointsBefore ?? points?.before ?? null, pointsAfter: points?.after ?? kept?.pointsAfter ?? null };
   });
 }
 
 function recordItems(record: GradingReviewRecord, labels: Map<string, ReviewItem>): ReviewOverviewItem[] {
-  return printableItems(record.items).map((i) => ({ ...i, label: labels.get(i.key)?.label ?? i.label, max: labels.get(i.key)?.max ?? null }));
+  return printableItems(record.items).map((i) => ({ ...i, label: labels.get(i.key)?.label ?? i.label, max: labels.get(i.key)?.max ?? null, draft: record.drafts?.[i.key] }));
 }
 
 /** Status and counts of a row; the server's flag (*complete*, what the nav badge counts) wins when set, else the items decide; an unreadable thread is judged by its timestamps alone. */

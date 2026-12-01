@@ -12,6 +12,30 @@ During the grading pass you see **"Anonymous student #3 of 26"**, never a name. 
 
 ![Blind grading](../screenshots/pitch/06-grading.jpg)
 
+## The recommended order {#workflow}
+
+The **Digital grading** step holds everything that needs the scans, as three tabs in the recommended order:
+
+1. **Check MC**: confirm the multiple-choice detections, see [Check MC detections](./scanning#mc-verification). The step opens here while MC detections are open.
+2. **By exercise**: one exercise for all students, then the next, see [Grading by exercise](#by-exercise). Open AI suggestions of an exercise come first.
+3. **Whole exams**: every exam once more as a whole, student by student, with every tool; fix what the narrow view missed.
+
+The tabs **Check MC**, **By exercise** and **Whole exams** are the order to work in. The **By exercise** tab lists every exercise with how many exams are graded, how many AI suggestions are open, and a **Grade** button. Publishing the results and answering objections follow in the **Review** step, the same as for a class graded on paper.
+
+## Grading by exercise {#by-exercise}
+
+**Grade** opens a pass through one exercise: only the exams of this exercise that still need points, first those with an open AI suggestion, then those without points, each group in a mixed order that stays the same for this exercise. One row above the scan holds everything: **Overview** (back), the exercise, the switch **Part by part**, the arrows (‹ ›) and position of the exam, and the main button (**Confirm & next** for an open AI suggestion, else **Next exam**; each suggestion is still confirmed on its own). For an AI suggestion, the agent's reason sits in full on a thin line below that row.
+
+- **Part by part** (on by default): for an exercise with parts, one part for all exams, then the next part. Switch it off to grade the whole exercise per exam; then pick a part by clicking its row in the score card.
+- **Only this exercise:** the scan shows the exercise's part of the pages (with a little room around it). Writing pages and extra sheets are folded into one bar **Extra writing space (n pages)** below it; **Show** opens them, and they start folded again for the next exam. **Focus** in the toolbox switches to whole pages. Without printed score boxes, or when a scan misses pages, whole pages are shown and a notice says so.
+- **No other points:** the score card shows only this exercise; total, grade, the closing remark, the other score boxes and the multiple-choice marks on the scan are hidden, so other exercises cannot sway the points.
+- **Moving on:** **←** and **→** (outside a text field) go to the previous and next exam, **Enter** confirms an open AI suggestion and moves on, like in the MC check; **Enter** in a score field moves on too. After the last exam, Examance offers the next exercise with open exams, the exams skipped in this one, or the overview.
+- Marks on writing pages count for this exercise without asking.
+
+## Objections by exercise {#objections-by-exercise}
+
+For scanned exams, the **Objections** tab of the **Review** step lists every exercise with unanswered objections; **Answer n objections** opens the exams with an unanswered objection to it, oldest first, with the same cropped scan. Answer in the review dialog as usual. Your reply texts are saved at once and kept until every objected exercise of that student has a reply text; only then can you **Send reply**, so each student gets one updated result and one e-mail. To send a partial reply right away, open the exam in **Whole exams**.
+
 ## The grading view {#workspace}
 
 - **Controls on the left:** from tablet width the toolbox, the **Scoring** card and the bottom bar float on the left of the scan, so a right hand writing on the scan covers none of them; the page sits beside them. Left-handed teachers move them to the right under [Settings → Grading view layout](settings.md#grading-layout). On phones the toolbox is a strip above the scan and the **Scoring** card a sheet below it.
@@ -19,7 +43,7 @@ During the grading pass you see **"Anonymous student #3 of 26"**, never a name. 
 - **All pages of a submission are stacked.** Scroll through them with the mouse wheel or the scrollbar, or with your finger on a touch device.
 - **Pen or finger:** a pen, and the mouse, always draw. On a device without a pen, one finger draws and two fingers scroll. As soon as you use a pen once, Examance remembers it on this device: from then on, fingers and a resting palm only scroll and zoom and never draw. While the pen touches the screen, and for half a second after, a resting palm also never selects text, presses a button or scrolls the scan. A short notice says so when the pen is first detected; to draw with a finger again, reset it under [Settings → Pen input](settings.md#pen-input).
 - **Bottom bar:** **Undo** and **Redo**, the page in view (multi-page scans; scroll to move between pages), zoom out and in, and **Fit**, which fits the page to the view. **Ctrl + mouse wheel** or pinching zooms too.
-- The arrows **Previous** and **Next student**, left and right of the anonymous student in the header, move through the submissions; an icon next to them shows whether everything is saved. The exercise labels in the **Scoring** panel are not links, so tapping one cannot open the exercise by accident.
+- The arrows **Previous** and **Next student**, left and right of the anonymous student in the header, move through the submissions (also **←** and **→** outside a text field); an icon next to them shows whether everything is saved. The exercise labels in the **Scoring** panel are not links, so tapping one cannot open the exercise by accident.
 
 The **Scoring** panel lists the exercises with their points. Click a row to make it the **stamp target**: stamps you place then count towards that exercise. The stamp target is the highlighted row with the thick bar on its left.
 

@@ -21,9 +21,11 @@
     withInput?: boolean;
     /** The first student: stepping back from the first target goes nowhere. */
     atFirstStudent?: boolean;
+    /** Off in an exercise pass (issue #236): there the header moves between students and the score list picks a part. */
+    chevrons?: boolean;
   }
 
-  let { exercises, onStep, stepFilter, withInput = false, atFirstStudent = false }: Props = $props();
+  let { exercises, onStep, stepFilter, withInput = false, atFirstStudent = false, chevrons = true }: Props = $props();
 
   let all = $derived(gradingTargets(exercises));
   let kept = $derived(keepTargets(all, stepFilter ?? skipMc));
@@ -55,7 +57,7 @@
 </script>
 
 <div class="flex min-w-0 items-center gap-0.5" role="group" aria-label={$t("grading.stepper.label")}>
-  <Button
+  {#if chevrons}<Button
     size="sm"
     variant="text"
     severity="secondary"
@@ -65,7 +67,7 @@
     onClick={() => onStep(-1)}
     title={$t("grading.stepper.prev")}
     ariaLabel={$t("grading.stepper.prev")}
-  />
+  />{/if}
   <div class="min-w-0 flex-1">
     {#if target && withInput}
       <ScoreRow
@@ -89,7 +91,7 @@
       <span class="block truncate text-center text-sm font-bold text-content" title={$t("grading.scoreEntry.stampTarget")}>{tag(target)}</span>
     {/if}
   </div>
-  <Button
+  {#if chevrons}<Button
     size="sm"
     variant="text"
     severity="secondary"
@@ -98,5 +100,5 @@
     onClick={() => onStep(1)}
     title={$t("grading.stepper.next")}
     ariaLabel={$t("grading.stepper.next")}
-  />
+  />{/if}
 </div>

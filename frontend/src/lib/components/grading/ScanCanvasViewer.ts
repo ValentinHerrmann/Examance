@@ -276,3 +276,44 @@ export function newStroke(
     pageNumber: page,
   };
 }
+
+/** The 1-based page a pointer event landed on (its `[data-page]` ancestor), or null outside the stack. */
+export function pageOfEvent(e: PointerEvent, pageCount: number): number | null {
+  const el = (e.target as Element | null)?.closest?.("[data-page]") as HTMLElement | null;
+  const page = Number(el?.dataset.page);
+  return page >= 1 && page <= pageCount ? page : null;
+}
+
+/** Maps client coordinates to the overlay's canvas pixels; measures it once per call site, not per coalesced event. A cropped page (issue #236) shifts the whole canvas, so the mapping stays exact. */
+export function clientToCanvas(overlay: HTMLCanvasElement | undefined): ((e: { clientX: number; clientY: number }) => { x: number; y: number }) | null {
+  if (!overlay) return null;
+  const rect = overlay.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  const sx = overlay.width / rect.width;
+  const sy = overlay.height / rect.height;
+  return (e) => ({ x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy });
+}
+
+/** What Fit measures in a cropped pass (issue #236): the current page if shown, else the first shown one, at its band's size; null without a crop. */
+export function cropFit(crops: readonly { kind: string; top?: number; bottom?: number; open?: boolean }[] | null, sizes: readonly { w: number; h: number }[], currentPage: number): { page: number; size: { w: number; h: number } } | null {
+  if (!crops) return null;
+  const shown = (i: number) => crops[i] !== undefined && cropShown(crops[i]) && sizes[i] !== undefined;
+  const index = shown(currentPage - 1) ? currentPage - 1 : crops.findIndex((_, i) => shown(i));
+  if (index < 0) return null;
+  const crop = crops[index];
+  const size = sizes[index];
+  const h = crop.kind === "band" && crop.top !== undefined && crop.bottom !== undefined ? crop.bottom - crop.top : size.h;
+  return { page: index + 1, size: { w: size.w, h } };
+}
+
+/** Whether a page of a pass's cropped scan takes room on screen (`PageCrop`): not hidden, and a writing page only while open. */
+export const cropShown = (crop: { kind: string; open?: boolean } | undefined): boolean => crop?.kind !== "hidden" && !(crop?.kind === "writing" && !crop.open);
+
+/** The 1-based page covering the probe line (the page indicator); a page hidden by a pass's crop (or a closed writing page) measures top 0 and would always win, so it never counts. */
+export function pageAtProbe(pageEls: readonly (HTMLElement | undefined)[], crops: readonly { kind: string; open?: boolean }[] | null, probe: number): number {
+  let page = 1;
+  pageEls.forEach((el, i) => {
+    if (el && (!crops || cropShown(crops[i])) && el.getBoundingClientRect().top <= probe) page = i + 1;
+  });
+  return page;
+}

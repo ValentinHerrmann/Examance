@@ -145,6 +145,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     docs: "grading",
     sections: [
       { headingKey: "help.topics.grading.s1.h", bodyKeys: ["help.topics.grading.s1.p1"], docs: "grading#blind" },
+      { headingKey: "help.topics.grading.s8.h", bodyKeys: ["help.topics.grading.s8.p1"], docs: "grading#by-exercise" },
       { headingKey: "help.topics.grading.s2.h", bodyKeys: ["help.topics.grading.s2.p1", "help.topics.grading.s2.p2"], docs: "grading#tools" },
       { headingKey: "help.topics.grading.s6.h", bodyKeys: ["help.topics.grading.s6.p1"], docs: "grading#parts" },
       { headingKey: "help.topics.grading.s7.h", bodyKeys: ["help.topics.grading.s7.p1"], docs: "grading#exercise-check" },
@@ -280,9 +281,8 @@ export function getHelpTopic(id: HelpTopicId): HelpTopic | undefined {
 
 /** The topic of a page inside an exam. */
 function examTopicForPath(pathname: string): HelpTopicId {
-  if (pathname.includes("/check/ai")) return "agents";
-  if (pathname.includes("/scan") || pathname.includes("/check") || pathname.includes("/verify")) return "scanning";
-  if (pathname.endsWith("/grade") || pathname.endsWith("/manual")) return "grading";
+  if (pathname.includes("/scan") || pathname.includes("/grade/mc")) return "scanning";
+  if (/\/grade(\/|$)/.test(pathname) || pathname.endsWith("/manual")) return "grading";
   if (/\/(stats|results|review|export)(\/|$)/.test(pathname)) return "stats";
   return "examCreation";
 }

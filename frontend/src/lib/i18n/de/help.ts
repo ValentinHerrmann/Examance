@@ -234,6 +234,10 @@ export const help = {
                 p1: 'Korrekturzeichen und Stempel liegen auf einer eigenen Ebene über dem Scan; das Original bleibt unverändert. Text schreibt eine kurze Korrektur (bis 3 Zeilen) dorthin, wo Sie tippen; die Schlussbemerkung unter der Punkteliste steht in einer Zeile unter der Punktetabelle, rechtsbündig mit ihrem rechten Rand. Ein Klick auf eine Aufgabe in der Punkteliste macht sie zum Stempelziel. Scrollen blättert durch die Seiten, Strg + Mausrad oder Zwei-Finger-Geste zoomt.',
                 p2: 'Punkte werden pro Aufgabe vergeben. Gesamtpunktzahl und Note ergeben sich laufend aus dem Notenschlüssel.',
             },
+            s8: {
+                h: 'Nach Aufgaben korrigieren',
+                p1: 'Die Startseite der Korrektur zeigt die empfohlene Reihenfolge: MC prüfen, Aufgabe für Aufgabe korrigieren (offene KI-Vorschläge zuerst), ganze Arbeiten durchsehen, veröffentlichen, Einsprüche beantworten. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe samt Schreibseiten, ohne andere Punkte oder Note.',
+            },
             s6: {
                 h: 'Teilaufgaben und Punktekästchen',
                 p1: 'Aufgaben mit Teilaufgaben lassen sich je Teilaufgabe bewerten; die Aufgabe gilt als bewertet, sobald alle Teilaufgaben bewertet sind. Die gedruckten Punktekästchen und die Tabelle am Ende füllen sich auf dem Scan und im korrigierten PDF automatisch.',
