@@ -22,6 +22,7 @@
   import { printSettingsOf } from "#lib/exam/printLayout";
   import { computeMcVerificationStats, summarizeMcCheck } from "#lib/grading/mcVerification";
   import { t } from "#lib/i18n";
+  import { isGradeActivePath } from "#lib/stores/navigationStore";
 
   interface Props {
     params?: Record<string, string>;
@@ -92,7 +93,7 @@
 
   onDestroy(() => examNavContext.set(null));
 
-  let isGradeActive = $derived(pathname.startsWith(`/exam/${examId}/grade`));
+  let isGradeActive = $derived(isGradeActivePath(pathname, page.url.search));
 
   $effect.pre(() => {
     const id = examId;

@@ -196,7 +196,7 @@ export const exam: Translations['exam'] = {
         students: 'Students',
         print: 'Print',
         scan: 'Scans',
-        verify: 'Check MC',
+        verify: 'Check automatic results',
         grade: 'Digital grading',
         manual: 'Paper grading',
         manualHint: 'Type in or paste from Excel the points of papers graded on paper, without scans',

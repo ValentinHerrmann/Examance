@@ -1,26 +1,20 @@
 <script lang="ts">
-  import { faArrowsRotate, faLayerGroup, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowsRotate, faLayerGroup, faRobot, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
   import { contentHref } from "#lib/utils/links";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
-  import { goto, afterNavigate } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onMount, untrack } from "svelte";
-  import { browser } from "$app/env";
+  import { untrack } from "svelte";
   import { get } from "svelte/store";
-  import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore } from "#lib/stores/session";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, EmptyState, PageShell, Spinner, actionIcons } from "#lib/components/ui";
-  import {
-    computeMcVerificationStats,
-    mcQueue,
-    summarizeMcCheck,
-    type McVerificationStats,
-    type McDetectionItem,
-  } from "#lib/grading/mcVerification";
+  import { mcQueue, summarizeMcCheck, type McDetectionItem } from "#lib/grading/mcVerification";
+  import { useCheckStats } from "#lib/grading/checkStats.svelte";
   import McVerificationOverview from "#lib/components/verify/McVerificationOverview.svelte";
   import McVerificationQueue from "#lib/components/verify/McVerificationQueue.svelte";
   import McItemVerificationView from "#lib/components/verify/McItemVerificationView.svelte";
-  import { verifyHref } from "#lib/utils/links";
+  import { aiCheckHref, mcCheckHref } from "#lib/utils/links";
   import McDetectionSettingsPanel from "#lib/components/verify/McDetectionSettingsPanel.svelte";
   import McRerunDialog from "#lib/components/verify/McRerunDialog.svelte";
   import { createOmrRun } from "#lib/grading/omrSettings";
@@ -31,22 +25,21 @@
   import { omrPinState, versionCandidatesLoader, type OmrPinState } from "#lib/grading/omrTemplatePins";
   import { emptyRereadCounts, omrAnswerKeysOf, rereadSubmission, spawnOmrRunner } from "#lib/grading/mcRerun";
   import { restoreDetections } from "#lib/grading/mcBulkReview";
-  import { examMcState, examNavContext } from "#lib/stores/shell";
+  import { examNavContext } from "#lib/stores/shell";
   import McSureCheck from "#lib/components/verify/McSureCheck.svelte";
-  import McReviewProgress from "#lib/components/verify/McReviewProgress.svelte";
-  import AgentSuggestionQueue from "#lib/components/verify/AgentSuggestionQueue.svelte";
+  import ReviewProgress from "#lib/components/verify/ReviewProgress.svelte";
 
   let examId = $derived(page.params.id || "");
-  // Set = one item (M5, formerly `/verify-item`); the stats below serve both views.
+  // Set = one item (M5, formerly `/verify-item`); the step layout's stats serve both views (issue #368).
   let submissionId = $derived(page.url.searchParams.get("submissionId") || "");
   let exerciseId = $derived(page.url.searchParams.get("exerciseId") || "");
   let queue = $derived(page.url.searchParams.get("queue") || "all");
 
-  // Raw: computed by lib/grading, replaced wholesale on every refresh.
-  let stats = $state.raw<McVerificationStats | null>(null);
+  const check = useCheckStats();
+  let stats = $derived(check.stats);
+  let loading = $derived(check.loading);
+  let errorMsg = $derived(check.errorMsg);
   let pinState = $state.raw<OmrPinState | null>(null);
-  let loading = $state(true);
-  let errorMsg = $state("");
 
   let isRerunningMc = $state(false);
   let showRerunDialog = $state(false);
@@ -55,57 +48,15 @@
   let isResettingReviews = $state(false);
   let resetReviewsMessage = $state("");
   let resetReviewsError = $state("");
-  let lastRefreshId = 0;
-  let lastRefreshedKey = "";
-
-  // Item changes refresh too, so reviewed counts and queue order follow the teacher's last save.
-  let currentRefreshKey = $derived(
-    `${examId}:${submissionId}:${exerciseId}:${$sessionStore.sessionKey ? "unlocked" : "locked"}`
-  );
-
-  afterNavigate(() => {
-    if (examId && $sessionStore.sessionKey && currentRefreshKey !== lastRefreshedKey) {
-      lastRefreshedKey = currentRefreshKey;
-      refresh();
-    }
-  });
-
-  onMount(async () => {
-    await awaitSessionReady();
-    if (!get(isUnlocked)) {
-      await goto("/unlock");
-      return;
-    }
-  });
-
-  async function refresh() {
-    if (!examId) return;
-    const thisRefreshId = ++lastRefreshId;
-    loading = true;
-    errorMsg = "";
-    try {
-      const computedStats = await computeMcVerificationStats(examId, get(sessionStore).sessionKey);
-      if (thisRefreshId !== lastRefreshId) return;
-      stats = computedStats;
-      void loadPinState(thisRefreshId);
-    } catch (err: any) {
-      if (thisRefreshId !== lastRefreshId) return;
-      console.error("Failed to load MC verification data:", err);
-      errorMsg = translate("scanning.verify.loadError", { message: err.message || err });
-    } finally {
-      if (thisRefreshId === lastRefreshId) {
-        loading = false;
-      }
-    }
-  }
+  const refresh = () => check.refresh();
 
   /** The newest pin against the current layout (issue #239); a failed read leaves the note out. */
-  async function loadPinState(refreshId: number) {
+  async function loadPinState(id: string) {
     try {
       const key = get(sessionStore).sessionKey;
-      const ctx = await loadExamCompileContext(examId, key);
+      const ctx = await loadExamCompileContext(id, key);
       const state = ctx ? await omrPinState(ctx, key) : null;
-      if (refreshId === lastRefreshId) pinState = state;
+      if (id === examId) pinState = state;
     } catch (err) {
       console.warn("Failed to read the pinned OMR templates:", err);
     }
@@ -220,7 +171,7 @@
   }
 
   function openVerifyItem(item: McDetectionItem, queueTag: string = "all") {
-    goto(verifyHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: queueTag }));
+    goto(mcCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: queueTag }));
   }
 
   // Each queue's badge counts only that queue's items, so a student gets an independent "reviewed/total" per category instead of one combined count repeated in every section.
@@ -242,20 +193,11 @@
   let unsureProgress = $derived(buildStudentProgress(unsureItems));
   let confidentProgress = $derived(buildStudentProgress(otherItems));
 
-  $effect.pre(() => {
-    const key = currentRefreshKey;
-    if (browser && examId && $sessionStore.sessionKey && key !== lastRefreshedKey) {
-      lastRefreshedKey = key;
-      untrack(refresh);
-    }
-  });
-
   let summary = $derived(stats ? summarizeMcCheck(stats.items, stats.agentItems) : null);
-  // Step badge: the same counts the layout reads from the scans, kept current while reviewing (issue #212).
+  // The pin note follows each fresh load of the stats (issue #239).
   $effect.pre(() => {
     const id = examId;
-    const s = summary;
-    if (s) untrack(() => examMcState.set({ examId: id, ...s }));
+    if (check.stats) untrack(() => void loadPinState(id));
   });
 </script>
 
@@ -325,20 +267,27 @@
     {:else if errorMsg}
       <Alert severity="danger" class="mb-6">{errorMsg}</Alert>
     {:else if stats}
-      {#if stats.agentItems.length > 0}
-        <AgentSuggestionQueue class="mb-6" {examId} items={stats.agentItems} />
-      {/if}
-      {#if stats.totalQuestions === 0 && stats.agentItems.length > 0}
-        <!-- Only AI suggestions: the MC part has nothing to show. -->
-      {:else if stats.totalQuestions === 0}
+      {#if stats.totalQuestions === 0}
         <EmptyState title={$t("scanning.verify.emptyTitle")} description={$t("scanning.verify.emptyDescription")}>
           {#snippet actions()}
+            {#if stats.agentItems.length > 0}
+              <Button variant="outlined" severity="secondary" icon={faRobot} href={aiCheckHref(examId)}>{$t("scanning.check.toAi")}</Button>
+            {/if}
             <Button variant="outlined" severity="secondary" icon={faLayerGroup} href={contentHref(examId)}>{$t("scanning.verify.examSetup")}</Button>
             <Button icon={actionIcons.next} href={`/exam/${examId}/scan`}>{$t("scanning.verify.goToScan")}</Button>
           {/snippet}
         </EmptyState>
       {:else}
-        <McReviewProgress class="mb-6" {stats} />
+        <ReviewProgress
+          class="mb-6"
+          heading={$t("scanning.overview.progressHeading")}
+          overall={$t("scanning.overview.progressOverall", { reviewed: stats.qualityStats.totalReviewed, total: stats.totalQuestions })}
+          rows={[
+            { key: "failed", tone: "failed", label: $t("scanning.overview.progressFailedLabel"), ...stats.qualityStats.failedConfidence },
+            { key: "unsure", tone: "unsure", label: $t("scanning.overview.progressUnsureLabel"), ...stats.qualityStats.ambiguousConfidence },
+            { key: "sure", tone: "sure", label: $t("scanning.overview.progressHighLabel"), ...stats.qualityStats.highConfidence },
+          ]}
+        />
 
         <div class="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(22rem,1fr)]">
           <div class="flex min-w-0 flex-col gap-4 xl:order-2">

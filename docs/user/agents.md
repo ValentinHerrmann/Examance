@@ -93,7 +93,7 @@ The connector never suggests points for multiple-choice questions: those are rea
 
 ## Point suggestions {#suggestions}
 
-With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. The **Check MC** step lists every open suggestion under **AI point suggestions** and counts them in its badge; each row opens the student's grading at that exercise, where you confirm it, one by one. The agent can replace its own unconfirmed suggestions, never points you set or a suggestion you confirmed. Exercises with parts get points per part. While any suggestion is open, results cannot be shared, sent or exported, not even as a single graded PDF. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. The step **Check automatic results**, tab **AI suggestions**, lists every suggestion by exercise (filter: open, confirmed, all) and counts the open ones in its badge. Opening one shows the student's scan with every grading tool, limited to the open suggestions: check the agent's marks and points, change what does not fit, and click **Confirm & next** to confirm it and move on to the next one, one by one. The agent can replace its own unconfirmed suggestions, never points you set or a suggestion you confirmed. Exercises with parts get points per part. While any suggestion is open, results cannot be shared, sent or exported, not even as a single graded PDF. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
 
 ## AI marks on the scan {#marks}
 
@@ -102,7 +102,7 @@ With **Mark scans** the agent stamps, writes short corrections (for example the 
 - **Orange** (pen and line dashed) until you confirm the exercise. They show only while grading, never in a graded PDF, a result link or an export.
 - **Red** like your own once you accept the exercise's suggestion with **Confirm**: that confirms every AI mark of this exercise at once.
 
-The agent's stamps count points exactly like yours (tick +1, half +0.5, quarter +0.25, deductions likewise). Every marked exercise therefore carries an open point suggestion and appears under **Check MC → AI point suggestions**. You can change, erase or add to AI marks like your own. The agent never changes your marks or confirmed AI marks and never marks multiple-choice questions.
+The agent's stamps count points exactly like yours (tick +1, half +0.5, quarter +0.25, deductions likewise). Every marked exercise therefore carries an open point suggestion and appears under **Check automatic results → AI suggestions**. You can change, erase or add to AI marks like your own. The agent never changes your marks or confirmed AI marks and never marks multiple-choice questions.
 
 If you grade the same submission while the agent marks it, Examance merges both: your marks stay, the agent's new ones are added.
 

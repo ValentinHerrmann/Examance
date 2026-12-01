@@ -26,7 +26,7 @@ const EXAM_TAB_PATH: Record<ExamTab, string> = {
   students: '/students',
   print: '/print',
   scan: '/scan',
-  verify: '/verify',
+  verify: '/check/mc',
   grade: '/grade',
   manual: '/manual',
   results: '/results',

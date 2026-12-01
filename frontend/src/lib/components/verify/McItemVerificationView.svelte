@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One MC item of the verify route (`/exam/[id]/verify?submissionId=…&exerciseId=…&queue=…`, M5). The route loads the stats once for dashboard and item; this view loads only the item's scan and scores.
+  // One MC item of the MC tab (`/exam/[id]/check/mc?submissionId=…&exerciseId=…&queue=…`, M5, issue #368). The step layout loads the stats once for dashboard and item; this view loads only the item's scan and scores.
   import { goto } from "$app/navigation";
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
@@ -18,7 +18,7 @@
   import { Alert, Modal, Button } from "#lib/components/ui";
   import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
   import { flushAll, flushQuestion, stageVerifiedQuestion } from "#lib/services/trainingDonation";
-  import { gradeHref, verifyHref } from "#lib/utils/links";
+  import { gradeHref, mcCheckHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
 
   interface Props {
@@ -140,11 +140,11 @@
   onDestroy(() => void flushAll());
 
   const itemHref = (item: { submissionId: string; exerciseId: string }, q: string = queue) =>
-    verifyHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: q });
+    mcCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: q });
 
   function handleNext() {
     const next = activeQueueItems[currentIndex + 1];
-    leaveTo(currentIndex >= 0 && next ? itemHref(next) : verifyHref(examId));
+    leaveTo(currentIndex >= 0 && next ? itemHref(next) : mcCheckHref(examId));
   }
 
   function handlePrev() {
@@ -153,11 +153,11 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-  <Button variant="text" severity="secondary" size="sm" icon={faArrowLeft} onClick={() => leaveTo(verifyHref(examId))}>
+  <Button variant="text" severity="secondary" size="sm" icon={faArrowLeft} onClick={() => leaveTo(mcCheckHref(examId))}>
     {$t("scanning.verifyItem.backLink")}
   </Button>
   <!-- The other version's questions differ, so the dashboard reloads after a change. -->
-  <SubmissionVersionSelect {examId} {submissionId} versionId={matchingItem?.versionId} exam={$examNavContext?.exam} onChanged={() => leaveTo(verifyHref(examId))} />
+  <SubmissionVersionSelect {examId} {submissionId} versionId={matchingItem?.versionId} exam={$examNavContext?.exam} onChanged={() => leaveTo(mcCheckHref(examId))} />
   {#if currentScoreRecord?.omrMeta?.run}
     {@const run = currentScoreRecord.omrMeta.run}
     <!-- The layout this answer was read with (issue #239). -->
@@ -209,6 +209,6 @@
 >
   <p class="text-sm text-content">{$t("scanning.itemCard.endOfQueueMessage")}</p>
   {#snippet footer()}
-    <Button onClick={() => leaveTo(verifyHref(examId))}>{$t("scanning.itemCard.backToDashboard")}</Button>
+    <Button onClick={() => leaveTo(mcCheckHref(examId))}>{$t("scanning.itemCard.backToDashboard")}</Button>
   {/snippet}
 </Modal>

@@ -41,3 +41,12 @@ export function matchBoxesToOptions(
     mismatch: { boxes: byIndex.size, options: texts.length },
   };
 }
+
+/** Whether an MC score is changed only in the MC check (issue #367): the scan has a reading whose boxes match the options. Without one (no reading, a mismatch) the check cannot score it, so grading keeps the score field typable. */
+export function mcCheckOwnsScore(
+  exercise: Pick<ExerciseRecord, 'options' | 'correctAnswers'>,
+  omrMeta: Pick<OmrScoreMeta, 'detections'> | undefined
+): boolean {
+  if (!omrMeta?.detections?.bubbles?.length) return false;
+  return matchBoxesToOptions(exercise, omrMeta.detections).mismatch === null;
+}

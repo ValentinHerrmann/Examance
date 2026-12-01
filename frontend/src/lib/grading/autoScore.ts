@@ -58,7 +58,7 @@ export function recalculateAutoScores(
   const nextParts: Record<string, PartScores> = { ...partInputs };
 
   for (const ex of exercises) {
-    // MC/SC/TF exercises are scored by mcScore.ts (OMR-derived or manually toggled in McAnswerReview), never by summing check/minus stamps — a stray stamp landing near an MC region must not silently overwrite its score.
+    // MC/SC/TF exercises are scored by mcScore.ts (OMR-derived or corrected in the MC check, issue #367), never by summing check/minus stamps — a stray stamp landing near an MC region must not silently overwrite its score.
     if (isMcQuestion(ex)) continue;
     const own = ownStrokes(exercises, strokes, ex.id);
     const wasByParts = hasPartValues(partInputs[ex.id]);

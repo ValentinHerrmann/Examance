@@ -20,6 +20,8 @@
     nested?: boolean;
     /** Not typed (the score follows from the parts); the reason is its tooltip. */
     readonlyReason?: string;
+    /** False hides the reset button (an MC score is reset in the MC check, never here). */
+    resettable?: boolean;
     warning?: string;
     inputId?: string;
     /** Item key of this row in a grading review (issue #226): an objection shows as a badge that opens the review dialog. */
@@ -34,7 +36,7 @@
     onReset: () => void;
   }
 
-  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
+  let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, resettable = true, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
 
   function handleInput(e: Event) {
     const raw = (e.currentTarget as HTMLInputElement).value.trim();
@@ -131,7 +133,7 @@
   {#if !compact}
   <button
     type="button"
-    class="flex size-6 shrink-0 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {value == null && !manual ? 'invisible' : ''}"
+    class="flex size-6 shrink-0 items-center justify-center rounded text-xs text-muted hover:bg-surface-inset hover:text-content focus-visible:outline-2 focus-visible:outline-primary {(value == null && !manual) || !resettable ? 'invisible' : ''}"
     title={$t("grading.scoreEntry.resetTitle")}
     aria-label={$t("grading.scoreEntry.resetTitle")}
     onclick={(e) => { e.stopPropagation(); onReset(); }}

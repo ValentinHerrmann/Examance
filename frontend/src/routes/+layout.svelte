@@ -123,7 +123,7 @@
     }
   }
 
-  let isGradeActive = $derived(isGradeActivePath(page.url.pathname));
+  let isGradeActive = $derived(isGradeActivePath(page.url.pathname, page.url.search));
 
   // Admins manage users and the server only (issue #58). Teaching routes stay unmounted until the session's role is known, so an admin never renders one or calls its (refusing) endpoints.
   let isAdmin = $derived($isUnlocked && $sessionStore.role === "admin");

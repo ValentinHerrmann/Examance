@@ -81,9 +81,7 @@ Unter den Aufgaben hat die Punkteliste ein Feld **Schlussbemerkung**, z. B. „S
 
 ## Multiple Choice beim Korrigieren {#multiple-choice}
 
-Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch übernommen, einschließlich des Punktabzugs der Aufgabe für falsche Kreuze. Sie können sie vor dem Speichern prüfen und korrigieren.
-
-Der gründliche Weg, Erkennungen zu prüfen, ist der Schritt **MC prüfen**, der unsichere Erkennungen zuerst auflistet, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Konnte eine Seite nicht ausgerichtet werden, weist die Korrekturansicht darauf hin: Bewerten Sie diese Aufgabe von Hand.
+Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch übernommen, einschließlich des Punktabzugs der Aufgabe für falsche Kreuze. Die Punktekarte zeigt ihre Punkte schreibgeschützt mit einem Link **MC prüfen**: Geprüft und korrigiert werden die Kreuze nur unter **Automatik prüfen → MC-Erkennung**, das unsichere Erkennungen zuerst auflistet, siehe [MC-Erkennungen prüfen](./scanning#mc-verification). Die Aufgabennavigation überspringt Multiple-Choice-Fragen, und ein Schüler öffnet bei der ersten anderen Aufgabe. Hat der Scan keine verwertbare Lesung einer Frage (etwa weil ihre Optionen nach dem Druck geändert wurden), bleibt ihr Punktefeld hier bearbeitbar.
 
 ## Vorschläge und Markierungen eines KI-Agenten {#ai-suggestions}
 

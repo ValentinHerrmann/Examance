@@ -194,7 +194,7 @@ export const exam = {
         students: 'Schüler',
         print: 'Drucken',
         scan: 'Scans',
-        verify: 'MC prüfen',
+        verify: 'Automatik prüfen',
         grade: 'Digitale Korrektur',
         manual: 'Papierkorrektur',
         manualHint: 'Punkte von auf Papier korrigierten Arbeiten eintippen oder aus Excel einfügen, ohne Scans',

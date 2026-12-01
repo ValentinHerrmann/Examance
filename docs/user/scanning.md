@@ -42,20 +42,20 @@ Pages whose QR sticker is unreadable or missing are listed under **Unmatched Sub
 
 Typical causes are a forgotten sticker, a crumpled or folded corner, a code covered by handwriting, or a page printed with scaling.
 
-## Verify MC detections {#mc-verification}
+## Check MC detections {#mc-verification}
 
-Ticked boxes are detected automatically during the import, including withdrawn crosses (a completely filled box) and boxes chosen again (a cross just left of a filled box); the exam option [How to correct a cross](./exams#mc-hint) prints these rules on every multiple choice task. The **Check MC** step lists every detection in three queues:
+Ticked boxes are detected automatically during the import, including withdrawn crosses (a completely filled box) and boxes chosen again (a cross just left of a filled box); the exam option [How to correct a cross](./exams#mc-hint) prints these rules on every multiple choice task. The step **Check automatic results**, tab **MC detection**, lists every detection in three queues (the tab **AI suggestions** next to it is for an [AI agent's points](./agents#suggestions)):
 
-- **a) Failed detections**: the page could not be aligned; award these points in the [grading view](./grading#multiple-choice).
+- **a) Failed detections**: the page could not be aligned; tick the marked options by hand in the item view.
 - **b) Unsure / ambiguous detections**: please look at each of them.
 - **c) All other detections**: confident ones. Looking at them is up to you (a random sample button helps).
 
 At the top of the page, three bars show how many failed, unsure and sure detections you have checked; a bar turns green once its queue has nothing left open. Opening the page marks nothing. In **MC check progress** you choose how you check the sure detections: **Look at every one**, **Spot checks** (5–30 %; **Spot-check** opens a random unreviewed one) or **Do not check, trust the detection**. The step's badge turns into a check once nothing unsure is open and as many sure ones are looked at as your choice asks for. **Mark all sure as reviewed** confirms every sure detection not yet reviewed at once, without changing points; **Undo** takes back exactly that bulk mark, ones reviewed one by one stay reviewed.
 
-Open an item to see the crop of the question on the scan, the answer options as printed and the detected marks. Confirm the reading, or toggle boxes to correct it. Every confirmed or corrected question counts as **verified**.
+Open an item to see the crop of the question on the scan, the answer options as printed and the detected marks. Confirm the reading, or toggle boxes to correct it. Every confirmed or corrected question counts as **verified**. MC points are changed only here: the grading view shows them read-only with a **Check MC** link to this item.
 
 - Confirming keeps the stored score, including one you entered by hand; only toggling a box recomputes it. If the stored score differs from the answer key, the card offers **Apply answer-key score**.
-- The view scores with the exercise's **current** answer key. If the number of boxes on the scan no longer matches the exercise (because it was changed after printing), the view says so and does not score the question; award the points in the grading view instead.
+- The view scores with the exercise's **current** answer key. If the number of boxes on the scan no longer matches the exercise (because it was changed after printing), the view says so and does not score the question; type the points in the grading view instead (its score field stays editable in that case).
 - **Spot-check** opens a random confident detection that nobody verified yet, so you can check unremarkable questions too.
 
 ![MC verification](../screenshots/pitch/07-mc-review.jpg)

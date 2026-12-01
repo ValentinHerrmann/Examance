@@ -81,9 +81,7 @@ Below the exercises, the score card has a **Closing remark** field, e.g. "Great 
 
 ## Multiple choice while grading {#multiple-choice}
 
-For single and multiple choice questions the detected ticks are applied automatically, including the exercise's penalty for wrong ticks. You can review and correct them before saving.
-
-The thorough way to check detections is the **Check MC** step, which lists unsure detections first, see [MC verification](./scanning#mc-verification). If a page could not be aligned, the grading view says so: grade that exercise by hand.
+For single and multiple choice questions the detected ticks are applied automatically, including the exercise's penalty for wrong ticks. The score card shows their points read-only with a **Check MC** link: the ticks are checked and corrected only in **Check automatic results → MC detection**, which lists unsure detections first, see [Check MC detections](./scanning#mc-verification). The exercise stepper skips multiple choice questions, and a student opens on the first other exercise. If the scan has no usable reading of a question (for example because its options changed after printing), its score field stays editable here.
 
 ## Suggestions and marks of an AI agent {#ai-suggestions}
 

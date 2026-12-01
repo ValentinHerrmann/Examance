@@ -11,7 +11,7 @@
   import { t } from "#lib/i18n";
   import { faFlagCheckered } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, HeroDialog } from "#lib/components/ui";
-  import { gradingTargets, selectTarget, stepTarget, targetIndex, targetInputId } from "#lib/grading/gradingTargets";
+  import { gradingTargets, keepTargets, selectTarget, skipMc, stepActive, stepTargets, targetInputId, type TargetFilter } from "#lib/grading/gradingTargets";
   import { tick } from "svelte";
   import { examHref } from "#lib/utils/links";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
@@ -44,6 +44,8 @@
     /** Saves the pending score edits; rejects when that fails (the objection reply needs them stored). */
     onFlush: () => Promise<void>;
     scoreBoxes?: ScoreBoxContext | null;
+    /** Exercises the stepper stops at; MC questions are skipped by default (issue #367). */
+    stepFilter?: TargetFilter;
   }
 
   let {
@@ -66,7 +68,8 @@
     onNext,
     onStayOnLastSub,
     onFlush,
-    scoreBoxes = null
+    scoreBoxes = null,
+    stepFilter = skipMc
   }: Props = $props();
 
   /* Controls on the teacher's chosen side (issue #328). */
@@ -86,10 +89,12 @@
   // The exercise stepper (issue #330): leaving the list at either end asks before switching the student.
   let wrap: 1 | -1 | null = $state(null);
 
-  async function step(dir: 1 | -1) {
-    const targets = gradingTargets(exercises);
+  /** One step of the exercise stepper; exported for the AI review's "Confirm & next". */
+  export async function step(dir: 1 | -1) {
+    const all = gradingTargets(exercises);
+    const targets = keepTargets(all, stepFilter);
     const state = $gradingStore;
-    const next = stepTarget(targets, targetIndex(targets, state.activeExerciseId, state.activePartLabel), dir);
+    const next = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
     if (next.kind === "before") {
       if (currentIndex > 0) wrap = -1;
       return;
@@ -119,7 +124,7 @@
     const before = currentIndex;
     await (dir === 1 ? onNext() : onPrev());
     // Always the first exercise, also when going back; a refused switch keeps the target.
-    if (currentIndex !== before) selectTarget(gradingTargets(exercises)[0]);
+    if (currentIndex !== before) selectTarget(stepTargets(exercises, stepFilter)[0]);
   }
 
   /** Replaces the loaded student's marks with a merged layer (`ScanCanvasViewer.replaceStrokes`). */
@@ -175,6 +180,7 @@
           {gradedMaxPoints}
           {gradeDetail}
           onStep={step}
+          {stepFilter}
           atFirstStudent={currentIndex === 0}
           {onFlush}
           onRemark={(text) => viewerRef?.setRemark(text)}

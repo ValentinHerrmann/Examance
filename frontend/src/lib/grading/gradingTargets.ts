@@ -4,6 +4,7 @@ import type { ExerciseRecord } from "#lib/db/schema";
 import { gradingStore } from "./gradingStore";
 import { exerciseParts, REST_KEY, restMax } from "./partScores";
 import { exerciseTag } from "./scoreEdits";
+import { isMcQuestion } from "./mcScore";
 
 export interface GradingTarget {
   exercise: ExerciseRecord;
@@ -25,6 +26,23 @@ export function gradingTargets(exercises: ExerciseRecord[]): GradingTarget[] {
   });
 }
 
+/** Which exercises the stepper stops at. */
+export type TargetFilter = (exercise: ExerciseRecord) => boolean;
+
+/** Grading skips MC questions: they are checked in the MC tab of "Check automatic results" (issue #367). */
+export const skipMc: TargetFilter = (exercise) => !isMcQuestion(exercise);
+
+/** The targets the stepper walks and a student starts on; all targets when the filter keeps none, so an all-MC exam still has one. */
+export function stepTargets(exercises: ExerciseRecord[], keep: TargetFilter = skipMc): GradingTarget[] {
+  return keepTargets(gradingTargets(exercises), keep);
+}
+
+/** `stepTargets` over an existing `gradingTargets` list; keeps the target objects, so `all.indexOf` finds them. */
+export function keepTargets(all: GradingTarget[], keep: TargetFilter): GradingTarget[] {
+  const kept = all.filter((t) => keep(t.exercise));
+  return kept.length > 0 ? kept : all;
+}
+
 /** Index of the active target; an empty label on an exercise with parts matches its rest target if it has one, else its first target; -1 when none matches. */
 export function targetIndex(targets: GradingTarget[], exerciseId: string, partLabel: string): number {
   const exact = targets.findIndex((t) => t.exercise.id === exerciseId && t.partLabel === partLabel);
@@ -40,6 +58,18 @@ export function stepTarget(targets: GradingTarget[], index: number, dir: 1 | -1)
   const next = Math.max(index, -1) + dir;
   if (next < 0) return { kind: "before" };
   if (next >= targets.length) return { kind: "after" };
+  return { kind: "target", index: next };
+}
+
+/** One step from the active target through the kept targets; an active target the filter skips (a clicked MC row) steps to the nearest kept one in that direction. */
+export function stepActive(all: GradingTarget[], kept: GradingTarget[], exerciseId: string, partLabel: string, dir: 1 | -1): Step {
+  const index = targetIndex(kept, exerciseId, partLabel);
+  const pos = targetIndex(all, exerciseId, partLabel);
+  if (index >= 0 || pos < 0) return stepTarget(kept, index, dir);
+  const keptBefore = kept.filter((t) => all.indexOf(t) < pos).length;
+  const next = dir === 1 ? keptBefore : keptBefore - 1;
+  if (next < 0) return { kind: "before" };
+  if (next >= kept.length) return { kind: "after" };
   return { kind: "target", index: next };
 }
 

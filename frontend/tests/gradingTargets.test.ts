@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExerciseRecord } from '../src/lib/db/schema';
-import { gradingTargets, stepTarget, targetIndex, targetInputId } from '../src/lib/grading/gradingTargets';
+import { gradingTargets, stepTarget, stepTargets, targetIndex, targetInputId } from '../src/lib/grading/gradingTargets';
 import { REST_KEY } from '../src/lib/grading/partScores';
 
 const parts = String.raw`\begin{Teilaufgabe}{Eins}\BE\BE\end{Teilaufgabe}
@@ -46,5 +46,27 @@ describe('grading targets (issue #330)', () => {
     const [whole, partA] = gradingTargets([plain, split]);
     expect(targetInputId(whole)).toBe('score-one');
     expect(targetInputId(partA)).toBe('score-two-a');
+  });
+});
+
+describe('step targets skip MC questions (issue #367)', () => {
+  const mc = { ...ex('mc', 2), questionType: 'mc' } as ExerciseRecord;
+
+  it('leaves MC out, so a student starts on the first written exercise', () => {
+    expect(stepTargets([mc, plain]).map((t) => t.exercise.id)).toEqual(['one']);
+  });
+
+  it('steps over an MC question between two written ones', () => {
+    const targets = stepTargets([plain, mc, ex('four', 3)]);
+    expect(stepTarget(targets, 0, 1)).toEqual({ kind: 'target', index: 1 });
+    expect(targets[1].exercise.id).toBe('four');
+  });
+
+  it('keeps every target of an exam with only MC questions', () => {
+    expect(stepTargets([mc]).map((t) => t.exercise.id)).toEqual(['mc']);
+  });
+
+  it('takes a custom filter', () => {
+    expect(stepTargets([mc, plain], (e) => e.id === 'mc').map((t) => t.exercise.id)).toEqual(['mc']);
   });
 });

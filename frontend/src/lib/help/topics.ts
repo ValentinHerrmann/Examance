@@ -283,7 +283,8 @@ export function topicForPath(pathname: string): HelpTopicId {
   if (pathname.startsWith("/exercises")) return "exercises";
   if (pathname.startsWith("/exam/new")) return "examCreation";
   if (pathname.startsWith("/exam/")) {
-    if (pathname.includes("/scan") || pathname.includes("/verify")) return "scanning";
+    if (pathname.includes("/check/ai")) return "agents";
+    if (pathname.includes("/scan") || pathname.includes("/check") || pathname.includes("/verify")) return "scanning";
     if (pathname.endsWith("/grade") || pathname.endsWith("/manual")) return "grading";
     if (/\/(stats|results|review|export)(\/|$)/.test(pathname)) return "stats";
     return "examCreation";
