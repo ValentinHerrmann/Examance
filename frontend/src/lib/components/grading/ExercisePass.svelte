@@ -34,6 +34,8 @@
   let exercise = $state.raw<ExerciseRecord | null>(null);
   let scope = $state.raw<GradingScope | null>(null);
   let errorMsg = $state("");
+  /** The unit chosen at mount, also when nothing is open (then there is no scope). */
+  let chosen = $state.raw<PassUnit | null>(null);
   let session: ReturnType<typeof GradingSession> | undefined = $state();
   let ended = $state<{ next: PassUnit | null; remaining: number } | null>(null);
 
@@ -70,6 +72,7 @@
       if (start && d.studentsOf(ex.id).some((s) => s.id === start && s.hasExercise)) order = [start, ...order.filter((id) => id !== start)];
       data = d;
       exercise = ex;
+      chosen = unit;
       if (order.length === 0) {
         await finish(unit);
         return;
@@ -99,7 +102,7 @@
     return `${exerciseTag(ex)}\u00a0${unit.partKey})`;
   }
 
-  let current = $derived(scope?.unit ?? (exercise ? { exerciseId: exercise.id, partKey: partKey || null } : null));
+  let current = $derived(scope?.unit ?? chosen);
   let nextHref = $derived(ended?.next ? exercisePassHref(examId, ended.next.exerciseId, { byPart, part: ended.next.partKey ?? undefined, objections: kind === "objections" }) : null);
   let againHref = $derived(current ? exercisePassHref(examId, current.exerciseId, { byPart, part: current.partKey ?? undefined, objections: kind === "objections" }) : null);
 

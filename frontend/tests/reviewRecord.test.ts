@@ -40,6 +40,14 @@ describe('mergeReviewItems', () => {
 });
 
 describe('saveReviewRecord (issue #226: first write wins)', () => {
+  it('keeps held reply texts through an objection-only save and clears them with a reply (issue #236)', async () => {
+    store.records.set('sub-1', record([], { submittedAt: null, drafts: { 'ex-1': 'Held' } }));
+    await saveReviewRecord('exam', record([item()]), null);
+    expect(stored().drafts).toEqual({ 'ex-1': 'Held' });
+    await saveReviewRecord('exam', record([item({ reply: 'Sent' })], { repliedAt: 't1' }), null);
+    expect(stored().drafts).toBeUndefined();
+  });
+
   it('a reply retry after the header changed keeps 3 -> 4', async () => {
     await saveReviewRecord('exam', record([item({ pointsBefore: 3, pointsAfter: 4 })], { repliedAt: 't1' }), null);
     await saveReviewRecord('exam', record([item({ pointsBefore: 4, pointsAfter: 4 })], { id: 'r2', repliedAt: 't2' }), null);

@@ -22,7 +22,7 @@
 
   let active = $derived(page.url.pathname.endsWith("/check/ai") ? "ai" : "mc");
   // An item view (MC item; an old AI review link on its way to the exercise pass) has its own back link and no tabs.
-  let itemView = $derived(page.url.searchParams.has("submissionId"));
+  let itemView = $derived(page.url.searchParams.has("submissionId") && (active === "mc" || page.url.searchParams.has("exerciseId")));
 
   let summary = $derived(check.stats ? summarizeMcCheck(check.stats.items, check.stats.agentItems) : null);
   let mcOpen = $derived(summary ? summary.open - summary.agentOpen : 0);

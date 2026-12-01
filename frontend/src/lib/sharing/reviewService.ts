@@ -198,6 +198,8 @@ const trimmed = (drafts: Record<string, string>) => Object.fromEntries(Object.en
 const DRAFT_SAVE_MS = 1500;
 let pendingDrafts: { examId: string; submissionId: string; drafts: Record<string, string> } | null = null;
 let draftTimer: ReturnType<typeof setTimeout> | undefined;
+/** The draft save in flight: a reply waits for it, so the reply's record write lands last. */
+let draftWrite: Promise<void> = Promise.resolve();
 
 /** A reply text typed for an objected item: shown at once, and held in the submission's sealed record until the reply is sent (issue #236), so an exercise pass can answer one exercise now and the others later. */
 export function holdDraft(itemKey: string, text: string): void {
@@ -210,11 +212,16 @@ export function holdDraft(itemKey: string, text: string): void {
 }
 
 /** Stores the held texts now (a student switch, the end of the page); a record that does not exist yet holds only drafts, never items, so the first-recorded points stay those of the reply. */
-export async function flushDrafts(): Promise<void> {
+export function flushDrafts(): Promise<void> {
   clearTimeout(draftTimer);
   const pending = pendingDrafts;
   pendingDrafts = null;
-  if (!pending) return;
+  if (!pending) return draftWrite;
+  draftWrite = draftWrite.then(() => writeDrafts(pending));
+  return draftWrite;
+}
+
+async function writeDrafts(pending: { examId: string; submissionId: string; drafts: Record<string, string> }): Promise<void> {
   try {
     const key = await sessionKey();
     const existing = await reviewRepository.getBySubmission(pending.examId, pending.submissionId, key);
@@ -339,6 +346,7 @@ export async function sendReviewReply(examId: string, sub: SubmissionRecord, flu
   const stillShown = () => get(reviewStore).submissionId === sub.id;
   try {
     await flush();
+    await draftWrite;
     const texts = trimmed(state.drafts);
     const repliedAt = new Date().toISOString();
     const { published, complete } = await publishReply(examId, sub, thread, share, texts, repliedAt);

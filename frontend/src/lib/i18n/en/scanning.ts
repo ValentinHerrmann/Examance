@@ -120,7 +120,7 @@ export const scanning: Translations['scanning'] = {
             noNote: 'AI suggestion without a reason',
             waitForScan: 'The scan is still loading; confirm once it is shown.',
             confirmNext: 'Confirm & next',
-            confirmNextHint: 'Confirms this exercise\'s suggestion with all its AI marks and moves to the next exam',
+            confirmNextHint: 'Confirms this exercise\'s suggestion with all its AI marks and moves to the next part or exam',
             next: 'Next',
         },
     },

@@ -143,6 +143,7 @@ export const grading = {
         stepObjections: 'Einsprüche',
         open: '{count} offen',
         graded: '{count} / {total} korrigiert',
+        gradedOf: '{reviewed} / {total} korrigiert',
         shared: '{count} verschickt',
         fullReview: 'Ganze Arbeiten durchsehen',
         loadFailed: 'Die Korrekturdaten konnten nicht geladen werden: {message}',

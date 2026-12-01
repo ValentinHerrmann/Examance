@@ -118,7 +118,7 @@ export const scanning = {
             noNote: 'KI-Vorschlag ohne Begründung',
             waitForScan: 'Der Scan lädt noch; danach können Sie bestätigen.',
             confirmNext: 'Bestätigen & weiter',
-            confirmNextHint: 'Bestätigt den Vorschlag dieser Aufgabe mit allen KI-Markierungen und geht zur nächsten Arbeit',
+            confirmNextHint: 'Bestätigt den Vorschlag dieser Aufgabe mit allen KI-Markierungen und geht zur nächsten Teilaufgabe oder Arbeit',
             next: 'Weiter',
         },
     },

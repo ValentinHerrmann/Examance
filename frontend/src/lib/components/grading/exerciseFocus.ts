@@ -195,8 +195,9 @@ export class ExerciseFocus {
     const map = this.usableMap();
     const viewport = this.view.viewport();
     if (!map || !viewport) return;
-    // A cropped scan starts with the unit's own area.
-    if (this.crop()) {
+    const crops = this.crop();
+    // A new cropped scan starts with the unit's own area; later target changes (the next part) scroll within the bands.
+    if (crops && this.followed === '') {
       this.followed = key;
       viewport.scrollTo({ top: 0 });
       return;
@@ -214,8 +215,13 @@ export class ExerciseFocus {
     const pageTop = this.view.pageTop(page);
     if (!canvas || !template || pageTop === null || canvas.height === 0) return;
     this.followed = key;
+    const band = crops?.[page - 1];
+    if (band?.kind === 'hidden') return;
+    // A band shifts its page up by the band's top; the canvas keeps its full size.
+    const bandTop = band?.kind === 'band' ? band.top : 0;
     const shown = canvas.getBoundingClientRect().height / canvas.height;
-    const y = pageTop + templateTopToCanvasY(this.view.scoreLayer.homography(page), top, template.pageWidthPt, template.pageHeightPt, canvas.height) * shown;
+    const canvasY = templateTopToCanvasY(this.view.scoreLayer.homography(page), top, template.pageWidthPt, template.pageHeightPt, canvas.height);
+    const y = pageTop + Math.max(0, canvasY - bandTop) * shown;
     // Already in the upper part of the pane: no jump.
     if (y >= viewport.scrollTop && y <= viewport.scrollTop + viewport.clientHeight * 0.6) return;
     viewport.scrollTo({ top: Math.max(0, y) });

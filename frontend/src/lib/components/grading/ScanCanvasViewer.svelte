@@ -16,7 +16,7 @@
   import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe } from "./ScanCanvasViewer";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
   import { ExerciseFocus, type PageCrop } from "./exerciseFocus";
@@ -100,13 +100,13 @@
   let loadedSubId: string | null = null;
   let loadSeq = 0;
 
-
   const zoom = new ScanZoom({
     viewport: () => canvasViewport,
     pageSize: (page) => pageSizes[page - 1],
     pageEl: (page) => pageEls[page - 1],
     pageTop,
     padding: VIEWPORT_PADDING,
+    fitTarget: () => cropFit(crops, pageSizes, get(gradingStore).currentPage),
   });
   // Local PDF state (not needed by any other component, unlike currentPage/totalPages/isScanPdf which live in the store for ZoomPageControls to read).
   const pages = new ScanPageRenderer({
@@ -136,7 +136,8 @@
 
   // Raw: replaced wholesale whenever the target, the layout or a page's alignment changes.
   let crops = $state.raw<PageCrop[] | null>(null);
-  const updateCrop = () => (crops = focus.crop());
+  // Turning the crop on or off changes what Fit measures: the band, or the whole page.
+  function updateCrop() { const had = crops !== null; crops = focus.crop(); if (had !== (crops !== null)) fitToPage(); }
   onDestroy(() => scoreLayer.destroy());
   const input = new StrokeInput({
     strokes: () => strokes,
@@ -411,10 +412,7 @@
   function updateCurrentPageFromScroll() {
     if (!canvasViewport || pageSizes.length <= 1) return;
     const probe = canvasViewport.getBoundingClientRect().top + canvasViewport.clientHeight * 0.4;
-    let page = 1;
-    pageEls.forEach((el, i) => {
-      if (el && el.getBoundingClientRect().top <= probe) page = i + 1;
-    });
+    const page = pageAtProbe(pageEls, crops, probe);
     if (page !== get(gradingStore).currentPage) gradingStore.setCurrentPage(page);
   }
 

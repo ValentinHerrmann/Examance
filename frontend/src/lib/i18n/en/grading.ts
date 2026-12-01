@@ -145,6 +145,7 @@ export const grading: Translations['grading'] = {
         stepObjections: 'Objections',
         open: '{count} open',
         graded: '{count} / {total} graded',
+        gradedOf: '{reviewed} / {total} graded',
         shared: '{count} sent',
         fullReview: 'Review whole exams',
         loadFailed: 'The grading data could not be loaded: {message}',

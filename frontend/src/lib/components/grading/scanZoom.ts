@@ -18,6 +18,8 @@ export interface ZoomView {
   /** Scroll offset of a page's top inside the viewport. */
   pageTop: (page: number) => number | null;
   padding: number;
+  /** The page Fit measures and its shown size, when it differs from the current page and its canvas (a cropped exercise pass, issue #236). */
+  fitTarget?: () => { page: number; size: { w: number; h: number } } | null;
 }
 
 const clampZoom = (z: number, min = MIN_ZOOM) => Math.min(MAX_ZOOM, Math.max(min, Math.round(z * 100) / 100));
@@ -43,7 +45,7 @@ export class ScanZoom {
   /** Zoom so the current page fits the pane; the other pages are a scroll away. */
   fitToPage() {
     const viewport = this.view.viewport();
-    const size = this.view.pageSize(get(gradingStore).currentPage) ?? this.view.pageSize(1);
+    const size = this.view.fitTarget?.()?.size ?? this.view.pageSize(get(gradingStore).currentPage) ?? this.view.pageSize(1);
     // The side padding can be wider than `padding` (room for the floating controls), so read it from the pane.
     const style = viewport ? getComputedStyle(viewport) : null;
     const availWidth = (viewport?.clientWidth ?? 0) - (style ? Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight) : 2 * this.view.padding);

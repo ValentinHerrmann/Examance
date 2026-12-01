@@ -92,7 +92,7 @@
     {#if data.objections === null}
       <Alert severity="warning" class="mb-4">{$t("grading.start.objectionsUnreadable")}</Alert>
     {/if}
-    <ReviewProgress heading={$t("grading.start.byExercise")} overall={$t("grading.start.graded", { count: gradedAll, total: totalAll })} {rows}>
+    <ReviewProgress heading={$t("grading.start.byExercise")} overall={$t("grading.start.graded", { count: gradedAll, total: totalAll })} {rows} graded>
       {#snippet rowExtra(row)}
         {@const p = progressById.get(row.key)}
         {#if p}

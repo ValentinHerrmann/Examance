@@ -21,10 +21,12 @@
     rows: ProgressRow[];
     /** Below a row's bar: its actions and extra counts (the grading start page, issue #236). */
     rowExtra?: Snippet<[ProgressRow]>;
+    /** Counts done items as graded instead of reviewed (the grading start page). */
+    graded?: boolean;
     class?: string;
   }
 
-  let { heading, overall, rows: input, rowExtra, class: className = "" }: Props = $props();
+  let { heading, overall, rows: input, rowExtra, graded = false, class: className = "" }: Props = $props();
 
   const OPEN = {
     failed: { bar: "bg-danger", text: "text-danger-fg" },
@@ -55,7 +57,7 @@
         <div class="mb-1 flex items-center justify-between gap-2 text-xs">
           <span class="font-medium {row.tone.text}">{row.label}</span>
           <span class="font-mono text-muted">
-            {$t("scanning.overview.progressReviewedOf", { reviewed: row.reviewed, total: row.total })}
+            {$t(graded ? "grading.start.gradedOf" : "scanning.overview.progressReviewedOf", { reviewed: row.reviewed, total: row.total })}
             {#if row.remaining > 0}
               <span class="ml-1 rounded-md bg-surface-inset px-1.5 py-0.5 font-semibold text-content">{$t("scanning.overview.progressRemaining", { count: row.remaining })}</span>
             {:else if row.total > 0}
