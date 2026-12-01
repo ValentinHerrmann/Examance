@@ -246,6 +246,10 @@ export const help = {
                 h: 'Die richtige Aufgabe',
                 p1: 'Außerhalb der gewählten Aufgabe ist der Scan abgedunkelt („Fokus“ im Werkzeugkasten schaltet es für diese Arbeit aus). Ein Stempel oder Strich im Bereich einer anderen Aufgabe fragt, ob Sie dorthin wechseln; auf Zusatzpapier fragt Examance, zu welcher Aufgabe die Punkte gehören.',
             },
+            s9: {
+                h: 'Musterlösung',
+                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer schmalen Spalte neben den Bedienelementen, auf ihren Inhalt zugeschnitten; ein Klick vergrößert sie. Dieser Browser merkt sich, ob sie offen ist.',
+            },
             s3: {
                 h: 'Ankreuzaufgaben',
                 p1: 'Bei Single und Multiple Choice werden die erkannten Kreuze samt Punktabzug automatisch übernommen. Sie können das Ergebnis vor dem Speichern prüfen und korrigieren.',

@@ -247,6 +247,10 @@ export const help: Translations['help'] = {
                 h: 'The right exercise',
                 p1: 'The scan is dimmed outside the selected exercise (Focus in the toolbox turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',
             },
+            s9: {
+                h: 'Sample solution',
+                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a narrow panel beside the controls, cut down to its content; click it to enlarge. This browser remembers whether it is open.',
+            },
             s3: {
                 h: 'Tick-box exercises',
                 p1: 'For single and multiple choice, the detected ticks and the penalty are applied automatically. You can review and correct the result before saving.',

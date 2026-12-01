@@ -6,6 +6,7 @@
   import ZoomPageControls from "./ZoomPageControls.svelte";
   import AnnotationToolbar from "./AnnotationToolbar.svelte";
   import ScoreCard from "./ScoreCard.svelte";
+  import SolutionPanel from "./SolutionPanel.svelte";
   import ScanCanvasViewer from "./ScanCanvasViewer.svelte";
   import ExerciseSwitchDialog from "./ExerciseSwitchDialog.svelte";
   import { t } from "#lib/i18n";
@@ -107,8 +108,10 @@
   let cardWidth = $state(0);
   let scoreCardCollapsed = $state(false);
   const RAIL_GAP = 8;
+  let solutionWidth = $state(0);
   let openCard = $derived(scoreCardCollapsed ? 0 : RAIL_GAP + cardWidth);
-  let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard : 0);
+  let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
+  let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
 
   // The exercise stepper (issue #330): leaving the list at either end asks before switching the student.
   let wrap: 1 | -1 | null = $state(null);
@@ -240,6 +243,12 @@
           class="order-last md:order-none"
         />
       </div>
+      {#if $gradingStore.solutionShown}
+        <!-- Third column of the rail (issue #237), on the controls' side; above the scan on phones. -->
+        <div class="contents md:block md:h-full" bind:clientWidth={solutionWidth}>
+          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} />
+        </div>
+      {/if}
     </div>
 
     <ScanCanvasViewer

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gradingStore, type ToolType } from "#lib/grading/gradingStore";
   import { t } from "#lib/i18n";
-  import { faCrosshairs, faEraser, faFont, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+  import { faCrosshairs, faEraser, faFont, faLightbulb, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
   import { Button, Icon } from "#lib/components/ui";
   import { minWidth } from "#lib/stores/viewport";
   import type { ControlsSide } from "#lib/stores/capabilities";
@@ -77,6 +77,11 @@
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.focusDimming} onClick={() => gradingStore.setFocusDimming(!$gradingStore.focusDimming)} title={pass ? $t("grading.pass.cropTitle") : $t("grading.toolbar.focusTitle")}>
       <Icon icon={faCrosshairs} />
       <span class="text-xs font-semibold">{$t("grading.toolbar.focus")}</span>
+    </Button>
+    <!-- The current exercise's sample solution beside the scan (issue #237); remembered per browser. -->
+    <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.solutionShown} onClick={() => gradingStore.setSolutionShown(!$gradingStore.solutionShown)} title={$t("grading.toolbar.solutionTitle")}>
+      <Icon icon={faLightbulb} />
+      <span class="text-xs font-semibold">{$t("grading.toolbar.solution")}</span>
     </Button>
     <div class={separator}></div>
     {#each sections as section, i (i)}

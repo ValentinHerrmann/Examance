@@ -37,9 +37,9 @@ The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts 
 
 `sharing/ObjectionPasses` on the Review step's Objections tab (scanned exams only: `digitalGrading !== false` and a scan) lists the exercises with unanswered objections from `loadPassData` + `passProgress` and opens their passes; an objection pass's back link and end dialog return there (`reviewsHref`). Paper exams see the tab unchanged.
 
-## Room for the sample solution
+## Sample solution
 
-A later PR shows an optional sample solution (issue #237). Keep a slot for its toggle in the pass row (`ExercisePassBar`) and put its panel on the side opposite the rail (`GradingWorkspace` `data-controls-side`), so the scan keeps its width logic.
+Issue #237: the toolbox's Solution button (`AnnotationToolbar`, `gradingStore.solutionShown`, remembered per browser under `grading_solution_shown`) opens `grading/SolutionPanel` as the third column of the rail in `GradingWorkspace`, after the score card. It sits on the controls' side (the owner's choice, so the writing hand's side stays free); its width joins `railInset`, so Fit keeps the page beside it. On phones it is a short strip above the scan. It shows the pass's exercise (`unit.exerciseId`) or the full review's active target, looked up in the student's version of the exercises. `lib/grading/solutionPreview.svelte.ts` compiles only the Lösung (`compileExercisePreview` with `angabe: false`, the exercise's own `loesung` cache slot), cuts the pages down to their content with `renderPdfContent` (`pdf/renderPages.ts`, `inkBounds`) and keeps the images per exercise and body for the session; a later exercise wins over a compile still running. `codeWithheld` exercises show "no solution".
 
 ## Held objection replies
 

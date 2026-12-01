@@ -4,6 +4,7 @@ import { writable, get } from 'svelte/store';
 import type { OmrScoreMeta } from '#lib/db/schema';
 import { partTotal, prunePartScores, type PartExercise, type PartScores } from './partScores';
 import { confirmAgentStrokes } from './agentSuggestions';
+import { safeLocalStorage } from '#lib/utils/storage';
 
 export type ToolType =
   | 'pen'
@@ -87,6 +88,8 @@ export interface GradingState {
 
   /** Dims the scan outside the active exercise (issue #235); on again for every student. */
   focusDimming: boolean;
+  /** Shows the current exercise's sample solution beside the scan (issue #237); remembered per browser. */
+  solutionShown: boolean;
 
   // PDF paging
   currentPage: number;
@@ -112,20 +115,28 @@ const INITIAL_STATE: GradingState = {
   canRedo: false,
   isDirty: false,
   focusDimming: true,
+  solutionShown: false,
   currentPage: 1,
   totalPages: 1,
   isScanPdf: false,
 };
 
+const SOLUTION_KEY = 'grading_solution_shown';
+
+/** A fresh state that keeps the browser's sample-solution choice. */
+function initialState(): GradingState {
+  return { ...INITIAL_STATE, solutionShown: safeLocalStorage.getItem(SOLUTION_KEY) === '1' };
+}
+
 function createGradingStore() {
-  const { subscribe, set, update } = writable<GradingState>({ ...INITIAL_STATE });
+  const { subscribe, set, update } = writable<GradingState>(initialState());
 
   return {
     subscribe,
 
     /** Reset to a fresh default state (e.g. when unmounting the grading route). */
     reset() {
-      set({ ...INITIAL_STATE });
+      set(initialState());
     },
 
     setCurrentIndex(index: number) {
@@ -203,6 +214,11 @@ function createGradingStore() {
 
     setFocusDimming(focusDimming: boolean) {
       update((s) => (s.focusDimming === focusDimming ? s : { ...s, focusDimming }));
+    },
+
+    setSolutionShown(solutionShown: boolean) {
+      safeLocalStorage.setItem(SOLUTION_KEY, solutionShown ? '1' : '0');
+      update((s) => (s.solutionShown === solutionShown ? s : { ...s, solutionShown }));
     },
 
     setZoomScale(zoomScale: number) {

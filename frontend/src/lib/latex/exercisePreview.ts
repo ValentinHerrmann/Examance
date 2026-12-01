@@ -32,6 +32,12 @@ export interface ExercisePreviewResult {
   missingGraphics: string[];
 }
 
+export interface SolutionOnlyResult {
+  angabe: null;
+  loesung: CompileResult;
+  missingGraphics: string[];
+}
+
 /** Both standalone documents of one exercise (preview compile, layout reports). */
 export async function prepareExerciseSources(
   rawName: string,
@@ -40,10 +46,11 @@ export async function prepareExerciseSources(
   return exerciseSources(rawName, latexBody, await getAccountPackages());
 }
 
-/** Compiles the Angabe and (unless `solution` is false) the Lösung PDFs of a single exercise into the compile cache. */
+/** Compiles the Angabe and (unless `solution` is false) the Lösung PDFs of a single exercise into the compile cache; `angabe: false` compiles only the Lösung (the grading view's sample solution, issue #237). */
+export function compileExercisePreview(input: ExercisePreviewInput & { angabe: false }): Promise<SolutionOnlyResult>;
 export function compileExercisePreview(input: ExercisePreviewInput & { solution?: true }): Promise<ExercisePreviewResult & { loesung: CompileResult }>;
 export function compileExercisePreview(input: ExercisePreviewInput): Promise<ExercisePreviewResult>;
-export async function compileExercisePreview(input: ExercisePreviewInput): Promise<ExercisePreviewResult> {
+export async function compileExercisePreview(input: ExercisePreviewInput & { angabe?: boolean }): Promise<ExercisePreviewResult | SolutionOnlyResult> {
   const { name, angabeTex, loesungTex } = await prepareExerciseSources(input.name, input.latexBody);
 
   // Staged files are inlined: they may not exist on the server yet.
@@ -55,6 +62,14 @@ export async function compileExercisePreview(input: ExercisePreviewInput): Promi
   // SyncTeX lets a click on the preview jump to the LaTeX (issue #347).
   const opts = { resources: collected.inline, resourceExerciseIds: collected.exerciseIds, synctex: true };
 
+  if (input.angabe === false) {
+    await input.beforeCompile?.();
+    const loesung = await compileWithCache(
+      { kind: "exercise", id: input.cacheId, variant: "loesung" },
+      loesungTex, input.useLocal, input.onStatus, { ...opts, drawn: input.drawn?.("loesung") }
+    );
+    return { angabe: null, loesung, missingGraphics: loesung.missingGraphics ?? [] };
+  }
   await input.beforeCompile?.();
   const angabe = await compileWithCache(
     { kind: "exercise", id: input.cacheId, variant: "angabe" },

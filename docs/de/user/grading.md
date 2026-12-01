@@ -47,6 +47,12 @@ Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsich
 
 Das Feld **Bewertung** listet die Aufgaben mit ihren Punkten auf. Klicken Sie auf eine Zeile, um sie zum **Stempelziel** zu machen: Stempel, die Sie danach setzen, zählen für diese Aufgabe. Das Stempelziel ist die hervorgehobene Zeile mit dem dicken Balken links.
 
+## Musterlösung {#solution}
+
+**Lösung** in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe neben dem Scan: das Stempelziel bei ganzen Arbeiten, die Aufgabe des Durchgangs beim Korrigieren nach Aufgaben. Sie öffnet sich als schmale Spalte neben der Karte **Bewertung**, auf derselben Seite wie die übrigen Bedienelemente, sodass Ihre Schreibhand frei bleibt und die Seite zur Seite rückt, statt verdeckt zu werden. Die Lösung ist auf ihren Inhalt zugeschnitten; ein Klick zeigt sie größer, schließen Sie sie mit **×** oder erneut mit der Schaltfläche. Dieser Browser merkt sich, ob sie offen ist.
+
+Die Lösung wird beim ersten Öffnen aus dem LaTeX der Aufgabe kompiliert, was einen Moment dauern kann; danach erscheint sie sofort. Aufgaben, deren Code nicht verfügbar ist (etwa ohne Code geteilt), haben keine Lösung zum Anzeigen.
+
 ## Stift und Stempel {#tools}
 
 Korrekturzeichen entstehen auf einer eigenen Ebene über dem Scan. Das Original bleibt unverändert und lässt sich jederzeit ohne Anmerkungen anzeigen.

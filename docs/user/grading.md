@@ -47,6 +47,12 @@ For scanned exams, the **Objections** tab of the **Review** step lists every exe
 
 The **Scoring** panel lists the exercises with their points. Click a row to make it the **stamp target**: stamps you place then count towards that exercise. The stamp target is the highlighted row with the thick bar on its left.
 
+## Sample solution {#solution}
+
+**Solution** in the toolbox shows the sample solution of the current exercise beside the scan: the stamp target in a whole exam, the exercise of the pass when grading by exercise. It opens as a narrow column next to the **Scoring** card, on the same side as the other controls, so your writing hand stays free and the page moves aside instead of being covered. The solution is cut down to its content; click it to see it larger, and close it with **×** or the button again. This browser remembers whether it is open.
+
+The solution is compiled from the exercise's LaTeX the first time you open it, which can take a moment; after that it appears at once. Exercises whose code is not available (for example shared without code) have no solution to show.
+
 ## Pen and stamps {#tools}
 
 Correction marks are drawn on a separate layer above the scan. The original stays untouched and can be shown without annotations at any time.
