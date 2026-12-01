@@ -25,6 +25,8 @@
   let meta = $derived(exercise ? $gradingStore.mcState[exercise.id]?.omrMeta : undefined);
   let suggestion = $derived(isAgentSuggestion(meta) ? meta : undefined);
   let confirmed = $derived(!!suggestion?.reviewedAt);
+  // The store refuses a confirmation while the scan loads (its marks are not there yet).
+  let loadingScan = $derived($gradingStore.strokesSubmissionId === null);
 </script>
 
 <!-- One slim row: back, what the agent suggested for the active exercise, and the one action that moves the review on. -->
@@ -47,7 +49,7 @@
       <span class="min-w-0 truncate text-muted">{$t("scanning.check.ai.noSuggestionHere")}</span>
     {/if}
   </div>
-  <Button size="sm" icon={suggestion && !confirmed ? faCheck : actionIcons.next} onClick={onConfirmNext} title={$t("scanning.check.ai.confirmNextHint")}>
+  <Button size="sm" icon={suggestion && !confirmed ? faCheck : actionIcons.next} onClick={onConfirmNext} disabled={loadingScan} title={loadingScan ? $t("scanning.check.ai.waitForScan") : $t("scanning.check.ai.confirmNextHint")}>
     {suggestion && !confirmed ? $t("scanning.check.ai.confirmNext") : $t("scanning.check.ai.next")}
   </Button>
 </div>

@@ -119,6 +119,7 @@ export const scanning: Translations['scanning'] = {
             studentOf: 'Student {current} of {total}',
             noNote: 'AI suggestion without a reason',
             noSuggestionHere: 'There is no AI suggestion for this exercise.',
+            waitForScan: 'The scan is still loading; confirm once it is shown.',
             confirmNext: 'Confirm & next',
             confirmNextHint: 'Confirms the active exercise\'s suggestion with all its AI marks and moves to the next open suggestion',
             next: 'Next',

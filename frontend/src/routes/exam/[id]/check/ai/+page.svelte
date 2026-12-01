@@ -8,6 +8,7 @@
   import { aiCheckHref, mcCheckHref } from "#lib/utils/links";
   import { useCheckStats } from "#lib/grading/checkStats.svelte";
   import type { AgentSuggestionItem } from "#lib/grading/agentSuggestions";
+  import { AgentReviewQueue } from "#lib/grading/agentReview";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import GradingSession, { type GradingScope } from "#lib/components/grading/GradingSession.svelte";
   import ReviewProgress from "#lib/components/verify/ReviewProgress.svelte";
@@ -23,14 +24,14 @@
   let items = $derived(check.stats?.agentItems ?? []);
   let confirmedCount = $derived(items.filter((i) => i.reviewedAt).length);
 
-  /** The review walks the suggestions open when it starts, plus the one asked for (a confirmed one reopened); later loads must not change it under the teacher. */
+  /** The review walks the suggestions open when it starts, plus the one asked for (a confirmed one reopened); later loads must not change it under the teacher (`AgentReviewQueue`). */
   function scopeOf(all: AgentSuggestionItem[], subId: string, exId: string): GradingScope {
-    const walked = all.filter((i) => !i.reviewedAt || (i.submissionId === subId && i.exerciseId === exId));
-    const bySubmission = new Map<string, Set<string>>();
-    for (const i of walked) bySubmission.set(i.submissionId, (bySubmission.get(i.submissionId) ?? new Set()).add(i.exerciseId));
+    const queue = new AgentReviewQueue(all, { submissionId: subId, exerciseId: exId });
     return {
-      submissionIds: new Set(bySubmission.keys()),
-      keep: (id) => (exercise) => bySubmission.get(id)?.has(exercise.id) ?? false,
+      submissionIds: queue.submissionIds,
+      keep: (id) => queue.keep(id),
+      settle: (id, confirmed) => queue.settle(id, confirmed),
+      nextOpen: (order, from) => queue.nextWithOpen(order, from),
       onDone: () => void goto(aiCheckHref(examId)),
     };
   }

@@ -161,6 +161,7 @@ export const grading = {
         sumOfParts: 'Ergibt sich aus den Teilaufgaben, sobald alle bewertet sind',
         mcReadonly: 'Die MC-Punkte ergeben sich aus den angekreuzten Antworten; ändern Sie sie unter „Automatik prüfen“ → MC-Erkennung.',
         mcCheck: 'MC prüfen',
+        mcCheckNoReading: 'Der Scan hat keine verwertbare Lesung dieser Frage, die MC-Erkennung kann sie nicht prüfen: Tippen Sie die Punkte hier ein.',
         mcCheckHint: "Diese MC-Frage dieses Schülers im Tab MC-Erkennung prüfen",
         restRowLabel: 'Ohne Teilaufgabe',
         restOverMax: 'Mehr als die Punkte außerhalb der Teilaufgaben ({max}): Stempel ohne Teilaufgabe?',

@@ -5,7 +5,11 @@
   export interface GradingScope {
     submissionIds: ReadonlySet<string>;
     keep: (submissionId: string) => Filter;
-    /** Called instead of the end-of-submissions dialog once Next passes the last student. */
+    /** Records the exercises confirmed while a student was shown, before Next leaves them. */
+    settle: (submissionId: string, confirmedExerciseIds: string[]) => void;
+    /** The next student index with open items after `fromIndex`, wrapping around; null when none are left. */
+    nextOpen: (order: string[], fromIndex: number) => number | null;
+    /** Called instead of the end-of-submissions dialog once nothing is left open. */
     onDone: () => void;
   }
 </script>
@@ -16,7 +20,6 @@
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount, onDestroy } from "svelte";
-  import { db } from "#lib/db/db";
   import type {
     SubmissionRecord,
     ExerciseRecord,
@@ -416,9 +419,12 @@
     switching = true;
     try {
       if (!(await settleBeforeSwitch("grading.page.unsavedNext"))) return;
+      if (scope) {
+        nextInScope(scope);
+        return;
+      }
       if (currentIndex >= submissions.length - 1) {
-        if (scope) scope.onDone();
-        else gradingStore.setShowLastSubModal(true);
+        gradingStore.setShowLastSubModal(true);
         return;
       }
       // currentIndex derives from the store and changes on set: compute the target once.
@@ -428,6 +434,21 @@
     } finally {
       switching = false;
     }
+  }
+
+  /** The AI review's Next: the next student with open suggestions, wrapping around, or back to the list when none are left. */
+  function nextInScope(review: GradingScope) {
+    const sub = submissions[currentIndex];
+    const mcState = get(gradingStore).mcState;
+    if (sub) review.settle(sub.id, Object.keys(mcState).filter((id) => isAgentSuggestion(mcState[id]?.omrMeta) && mcState[id]?.omrMeta?.reviewedAt));
+    // currentIndex derives from the store and changes on set: compute the target once.
+    const target = review.nextOpen(submissions.map((s) => s.id), currentIndex);
+    if (target === null) {
+      review.onDone();
+      return;
+    }
+    gradingStore.setCurrentIndex(target);
+    void initExerciseScores(submissions[target]);
   }
 
   async function prevStudent() {
@@ -450,8 +471,13 @@
   /** Confirms the open AI suggestion of the active exercise, if there is one, and steps on (the AI review's "Confirm & next"). */
   export async function confirmAndNext(): Promise<void> {
     const state = get(gradingStore);
+    // While the scan loads the store refuses the confirmation (its marks are not there yet): stepping on would leave the suggestion open unnoticed.
+    if (!currentSub || state.strokesSubmissionId !== currentSub.id) return;
     const id = state.activeExerciseId;
-    if (id && isUnconfirmedAgentScore(state.mcState[id]?.omrMeta)) gradingStore.confirmAgentSuggestion(id);
+    if (id && isUnconfirmedAgentScore(state.mcState[id]?.omrMeta)) {
+      gradingStore.confirmAgentSuggestion(id);
+      if (!get(gradingStore).mcState[id]?.omrMeta?.reviewedAt) return;
+    }
     await workspace?.step(1);
   }
 

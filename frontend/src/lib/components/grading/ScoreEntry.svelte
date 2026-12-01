@@ -83,8 +83,11 @@
         <!-- Plain text, no link to the exercise editor: a pen or palm tapped it by accident while grading (issue #233). -->
         <span class="text-sm font-bold text-content">{exerciseTag(ex)}</span>
         <!-- MC answers are checked in their own tab, never in the narrow score card (issue #367). -->
-        {#if mc && submissionId}
+        {#if locked && submissionId}
           <CrossLink href={mcCheckHref(examId, { submissionId, exerciseId: ex.id, queue: "all" })} title={$t("grading.scoreEntry.mcCheckHint")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
+        {:else if mc}
+          <!-- No reading the MC check could open: its overview, and the score is typed here. -->
+          <CrossLink href={mcCheckHref(examId)} title={$t("grading.scoreEntry.mcCheckNoReading")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
         {/if}
       {/snippet}
     </ScoreRow>

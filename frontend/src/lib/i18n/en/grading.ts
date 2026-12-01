@@ -163,6 +163,7 @@ export const grading: Translations['grading'] = {
         sumOfParts: 'Follows from the parts once all of them are graded',
         mcReadonly: 'MC points follow from the ticked answers; change them in “Check automatic results” → MC detection.',
         mcCheck: 'Check MC',
+        mcCheckNoReading: 'The scan has no usable reading of this question, so the MC check cannot check it: type the points here.',
         mcCheckHint: "Check this student's MC question in the MC detection tab",
         restRowLabel: 'Outside the parts',
         restOverMax: 'More than the points outside the parts ({max}): stamps without a part?',

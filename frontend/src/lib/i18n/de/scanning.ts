@@ -117,6 +117,7 @@ export const scanning = {
             studentOf: 'Schüler {current} von {total}',
             noNote: 'KI-Vorschlag ohne Begründung',
             noSuggestionHere: 'Für diese Aufgabe gibt es keinen KI-Vorschlag.',
+            waitForScan: 'Der Scan lädt noch; danach können Sie bestätigen.',
             confirmNext: 'Bestätigen & weiter',
             confirmNextHint: 'Bestätigt den Vorschlag der aktiven Aufgabe mit allen KI-Markierungen und springt zum nächsten offenen Vorschlag',
             next: 'Weiter',

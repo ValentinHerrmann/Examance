@@ -13,12 +13,18 @@ export class CheckStats {
   errorMsg = $state("");
   examId = "";
   #seq = 0;
+  /** The exam `stats` belong to: a load for another exam clears them first, so no reader acts on the previous exam's numbers. */
+  #loadedFor = "";
 
   /** Loads the stats of `examId`; an older load that resolves later is dropped. */
   async refresh(): Promise<void> {
     const examId = this.examId;
     if (!examId) return;
     const seq = ++this.#seq;
+    if (examId !== this.#loadedFor) {
+      this.stats = null;
+      this.#loadedFor = examId;
+    }
     this.loading = true;
     this.errorMsg = "";
     try {
