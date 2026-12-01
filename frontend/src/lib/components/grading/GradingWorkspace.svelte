@@ -54,6 +54,8 @@
     /** A pass's part of the header row and its main button (`GradingHeader` `lead`/`next`). */
     lead?: Snippet;
     next?: Snippet;
+    /** A pass's slim line under the header row (the AI reason). */
+    note?: Snippet;
     /** Enter in a pass: confirms the open AI suggestion and moves on. */
     onConfirm?: () => void;
     /** The score-box layout has finished loading. */
@@ -86,6 +88,7 @@
     backHref,
     lead,
     next,
+    note,
     onConfirm,
     layoutReady = false
   }: Props = $props();
@@ -197,6 +200,7 @@
   {backHref}
   {lead}
   {next}
+  {note}
   {saveStatus}
   {onPrev}
   {onNext}

@@ -60,9 +60,11 @@
     /** A pass's part of the header row and its main button (`GradingHeader` `lead`/`next`). */
     lead?: Snippet;
     next?: Snippet;
+    /** A pass's slim line under the header row (the AI reason). */
+    note?: Snippet;
   }
 
-  let { examId, scope, backHref, lead, next }: Props = $props();
+  let { examId, scope, backHref, lead, next, note }: Props = $props();
 
   // Raw: these records go straight back to repositories (currentSub is saved as-is).
   let exam = $state.raw<ExamRecord | null>(null);
@@ -527,6 +529,7 @@
       backHref={backHref ?? gradingStartHref(examId)}
       {lead}
       {next}
+      {note}
       onConfirm={scope ? () => void confirmAndNext() : undefined}
       {layoutReady}
     />

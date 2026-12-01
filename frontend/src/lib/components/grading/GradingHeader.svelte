@@ -2,7 +2,7 @@
   import type { ExamRecord, SubmissionRecord } from "#lib/db/schema";
   import { examCourse } from "#lib/utils/examLabel";
   import { t } from "#lib/i18n";
-  import { faArrowLeft, faArrowRight } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowLeft, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, SaveStatus } from "#lib/components/ui";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
@@ -27,6 +27,8 @@
     lead?: Snippet;
     /** A pass's main button (Confirm & next / Next) in place of the next arrow. */
     next?: Snippet;
+    /** A pass's slim full-width line under the row (the AI reason); it renders nothing when empty. */
+    note?: Snippet;
     /** Student switches; persistence and navigation stay route-owned (issue #330: the arrows sit at the student, not in the score card). */
     onPrev: () => void;
     onNext: () => void;
@@ -43,6 +45,7 @@
     backHref,
     lead,
     next,
+    note,
     onPrev,
     onNext
   }: Props = $props();
@@ -71,7 +74,7 @@
 </script>
 
 <div
-  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-sunken px-3 py-1 lg:flex-nowrap lg:py-0"
+  class="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-surface-sunken px-3 py-1 {lead ? '' : 'lg:flex-nowrap lg:py-0'}"
 >
   <div class="flex min-w-0 items-center gap-3">
     <Button
@@ -94,19 +97,19 @@
     {/if}
   </div>
 
-  <div class="flex min-w-0 items-center justify-center gap-1">
+  <div class="flex shrink-0 items-center justify-center gap-1">
     <Button
       size="sm"
       variant="outlined"
       severity="secondary"
       iconOnly
-      icon={faArrowLeft}
+      icon={faChevronLeft}
       disabled={currentIndex === 0}
       onClick={onPrev}
       title={$t("grading.actions.prevKey")}
       ariaLabel={$t("grading.actions.prev")}
     />
-    <div class="flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
+    <div class="flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface-raised px-3 py-0.5 text-xs">
       <span class="font-semibold text-content">{$t(unit ? "grading.pass.studentOf" : "grading.header.anonymousStudent", { index: currentIndex + 1, total: submissionsLength })}</span>
       <InfoTip text={$t("help.tips.blindGrading")} topic="grading" />
       <span class="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-muted" title={displayId}>
@@ -124,7 +127,7 @@
         variant="outlined"
         severity="secondary"
         iconOnly
-        icon={faArrowRight}
+        icon={faChevronRight}
         onClick={onNext}
         title={$t("grading.actions.nextKey")}
         ariaLabel={$t("grading.actions.next")}
@@ -143,3 +146,4 @@
     {/if}
   </div>
 </div>
+{@render note?.()}

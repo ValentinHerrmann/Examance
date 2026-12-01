@@ -1,15 +1,13 @@
 <script lang="ts">
-  // Leaf: subscribes to gradingStore directly (scoped exception, see #lib/grading/gradingStore.ts). A pass's part of the grading header row (issue #236): which exercise, the parts switch and the shown student's AI suggestion; the main button is `PassNextButton`.
+  // A pass's part of the grading header row (issue #236): which exercise and the parts switch; the main button is `PassNextButton`, the AI reason `PassAgentNote`.
   import { goto } from "$app/navigation";
-  import { gradingStore } from "#lib/grading/gradingStore";
-  import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
   import type { ExerciseRecord } from "#lib/db/schema";
   import type { PassKind, PassUnit } from "#lib/grading/exercisePass";
   import { exerciseParts, REST_KEY } from "#lib/grading/partScores";
   import { exerciseTag } from "#lib/grading/scoreEdits";
   import { t } from "#lib/i18n";
   import { exercisePassHref } from "#lib/utils/links";
-  import { faCheck, faComments, faRobot } from "@fortawesome/free-solid-svg-icons";
+  import { faComments } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Icon, Switch } from "#lib/components/ui";
 
   interface Props {
@@ -27,8 +25,6 @@
     if (unit.partKey === null) return "";
     return unit.partKey === REST_KEY ? $t("grading.stepper.rest") : `${unit.partKey})`;
   });
-  let meta = $derived($gradingStore.mcState[exercise.id]?.omrMeta);
-  let suggestion = $derived(isAgentSuggestion(meta) ? meta : undefined);
 
   /** The other mode is another pass (its own order), so the switch opens its address. */
   function setByPart(on: boolean) {
@@ -45,14 +41,5 @@
   {/if}
   {#if hasParts}
     <Switch class="text-xs" checked={unit.partKey !== null} label={$t("grading.pass.partsSwitch")} onChange={setByPart} />
-  {/if}
-  {#if suggestion}
-    <span class="flex min-w-0 items-center gap-1.5" title={suggestion.agentNote}>
-      <Icon icon={faRobot} class="shrink-0 text-muted" />
-      <span class="min-w-0 truncate">{suggestion.agentNote ? $t("grading.agent.note", { note: suggestion.agentNote }) : $t("scanning.check.ai.noNote")}</span>
-      {#if suggestion.reviewedAt}
-        <span class="inline-flex shrink-0 items-center gap-1 text-xs text-success-fg"><Icon icon={faCheck} />{$t("grading.agent.confirmed")}</span>
-      {/if}
-    </span>
   {/if}
 </div>

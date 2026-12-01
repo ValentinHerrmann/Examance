@@ -16,6 +16,7 @@
   import GradingSession, { type GradingScope } from "./GradingSession.svelte";
   import ExercisePassBar from "./ExercisePassBar.svelte";
   import PassNextButton from "./PassNextButton.svelte";
+  import PassAgentNote from "./PassAgentNote.svelte";
 
   interface Props {
     examId: string;
@@ -133,6 +134,9 @@
     {/snippet}
     {#snippet next()}
       <PassNextButton exerciseId={exercise!.id} onConfirmNext={() => void session?.confirmAndNext()} />
+    {/snippet}
+    {#snippet note()}
+      <PassAgentNote exerciseId={exercise!.id} />
     {/snippet}
   </GradingSession>
 {:else if !ended}
