@@ -248,7 +248,7 @@ export const help = {
             },
             s9: {
                 h: 'Musterlösung',
-                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben den Bedienelementen, auf ihren Inhalt zugeschnitten; sie beginnt schmal, damit dem Scan der meiste Platz bleibt, ihren Rand ziehen macht sie breiter (höchstens 40 %), ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
+                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben dem Scan (zunächst 40/60, den Rand dazwischen ziehen ändert die Aufteilung), auf ihren Inhalt zugeschnitten; die Bewertungskarte schrumpft dabei zu einer Zeile über dem Scan; ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
             },
             s3: {
                 h: 'Ankreuzaufgaben',

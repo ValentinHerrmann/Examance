@@ -1,20 +1,17 @@
-/** The grading view's sample-solution column width (issue #237): the scan comes first, the solution takes what is left. Pure. */
+/** The grading view's two columns while the sample solution is open (issue #237): solution and scan share the room beside the toolbox, 40/60 by default. Pure. */
 
-export const SOLUTION_DEFAULT_SHARE = 0.25;
-export const SOLUTION_MAX_SHARE = 0.4;
-export const SCAN_MIN_SHARE = 0.6;
-export const SOLUTION_MIN_PX = 200;
+export const SOLUTION_DEFAULT_SHARE = 0.4;
+export const SOLUTION_MIN_PX = 240;
+export const SCAN_MIN_PX = 320;
 
-/** Panel width in pixels for a wanted *share* of the grading *area*; *reserved* is the rest of the rail (inset, toolbox, open score card, gaps). */
-export function solutionPanelWidth(area: number, reserved: number, share: number): number {
-  if (area <= 0) return SOLUTION_MIN_PX;
-  const max = Math.min(SOLUTION_MAX_SHARE * area, area - reserved - SCAN_MIN_SHARE * area);
-  // Too little room (a narrow tablet with the score card open): the panel stays usable and the scan gets the rest.
-  if (max < SOLUTION_MIN_PX) return SOLUTION_MIN_PX;
-  return Math.min(max, Math.max(SOLUTION_MIN_PX, share * area));
+/** Solution column width for a wanted *share* of the *room* (grading area minus the rail's padding, the toolbox and the gaps). */
+export function solutionPanelWidth(room: number, share: number): number {
+  // Too little room for both minimums: the solution stays usable and the scan gets the rest.
+  if (room < SOLUTION_MIN_PX + SCAN_MIN_PX) return SOLUTION_MIN_PX;
+  return Math.min(room - SCAN_MIN_PX, Math.max(SOLUTION_MIN_PX, share * room));
 }
 
-/** The share to remember for a panel *width*. */
-export function shareOf(width: number, area: number): number {
-  return area > 0 ? width / area : SOLUTION_DEFAULT_SHARE;
+/** The share to remember for a column *width*. */
+export function shareOf(width: number, room: number): number {
+  return room > 0 ? width / room : SOLUTION_DEFAULT_SHARE;
 }

@@ -1,29 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { SOLUTION_DEFAULT_SHARE, SOLUTION_MIN_PX, shareOf, solutionPanelWidth } from "../src/lib/grading/solutionLayout";
+import { SCAN_MIN_PX, SOLUTION_DEFAULT_SHARE, SOLUTION_MIN_PX, shareOf, solutionPanelWidth } from "../src/lib/grading/solutionLayout";
 
-// Issue #237: the solution panel crowded the scan (40 % by default and wider on drag); the scan must keep its room.
+// Issue #237: solution and scan are two columns, 40/60 by default; the score card must not squeeze them.
 describe("solutionPanelWidth", () => {
-  it("starts at a quarter of the area", () => {
-    expect(solutionPanelWidth(2000, 200, SOLUTION_DEFAULT_SHARE)).toBe(500);
+  it("splits the room 40/60 by default", () => {
+    expect(solutionPanelWidth(1800, SOLUTION_DEFAULT_SHARE)).toBe(720);
   });
 
-  it("never takes more than 40 % of the area", () => {
-    expect(solutionPanelWidth(2000, 0, 0.9)).toBe(800);
+  it("follows a dragged share within both minimums", () => {
+    expect(solutionPanelWidth(1800, 0.55)).toBeCloseTo(990);
+    expect(solutionPanelWidth(1800, 0.99)).toBe(1800 - SCAN_MIN_PX);
+    expect(solutionPanelWidth(1800, 0.01)).toBe(SOLUTION_MIN_PX);
   });
 
-  it("leaves the scan at least 60 % beside a wide rail", () => {
-    // 2000 − 500 reserved − 1200 for the scan = 300.
-    expect(solutionPanelWidth(2000, 500, 0.4)).toBe(300);
+  it("keeps the solution usable when the room is small", () => {
+    expect(solutionPanelWidth(500, 0.4)).toBe(SOLUTION_MIN_PX);
+    expect(solutionPanelWidth(0, 0.4)).toBe(SOLUTION_MIN_PX);
   });
 
-  it("keeps a usable minimum when the room is too small", () => {
-    expect(solutionPanelWidth(800, 400, 0.25)).toBe(SOLUTION_MIN_PX);
-    expect(solutionPanelWidth(2000, 0, 0.01)).toBe(SOLUTION_MIN_PX);
-  });
-
-  it("handles an unmeasured area", () => {
-    expect(solutionPanelWidth(0, 0, 0.25)).toBe(SOLUTION_MIN_PX);
+  it("remembers a share of the room", () => {
+    expect(shareOf(720, 1800)).toBeCloseTo(0.4);
     expect(shareOf(300, 0)).toBe(SOLUTION_DEFAULT_SHARE);
-    expect(shareOf(500, 2000)).toBe(0.25);
   });
 });

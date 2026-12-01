@@ -111,24 +111,26 @@
   let scoreCardCollapsed = $state(false);
   const RAIL_GAP = 8;
   let solutionWidth = $state(0);
-  let openCard = $derived(scoreCardCollapsed ? 0 : RAIL_GAP + cardWidth);
+  // With the solution open the card floats collapsed over the scan column and takes no room (issue #237).
+  let cardOverlaid = $derived($gradingStore.solutionShown);
+  let openCard = $derived(scoreCardCollapsed || cardOverlaid ? 0 : RAIL_GAP + cardWidth);
   let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
   let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
 
-  // The sample-solution panel's width (issue #237): a share of the grading area, remembered per browser; the scan keeps its room first (`solutionLayout.ts`).
-  const SOLUTION_SHARE_KEY = "grading_solution_share";
+  // Solution and scan are two columns beside the toolbox (issue #237): 40/60 by default, the share remembered per browser (`solutionLayout.ts`).
+  const SOLUTION_SPLIT_KEY = "grading_solution_split";
   let areaWidth = $state(0);
-  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_SHARE_KEY)) || SOLUTION_DEFAULT_SHARE);
-  let solutionReserved = $derived(12 + toolboxWidth + openCard + RAIL_GAP);
-  let panelWidth = $derived(solutionPanelWidth(areaWidth, solutionReserved, solutionShare));
+  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_SPLIT_KEY)) || SOLUTION_DEFAULT_SHARE);
+  let columnsRoom = $derived(areaWidth - 12 - toolboxWidth - 2 * RAIL_GAP - 12);
+  let panelWidth = $derived(solutionPanelWidth(columnsRoom, solutionShare));
 
   function resizeSolution(width: number) {
-    if (areaWidth > 0) solutionShare = shareOf(solutionPanelWidth(areaWidth, solutionReserved, shareOf(width, areaWidth)), areaWidth);
+    if (columnsRoom > 0) solutionShare = shareOf(solutionPanelWidth(columnsRoom, shareOf(width, columnsRoom)), columnsRoom);
   }
 
   /** Saves the width and fits the page beside the panel once a resize is over. */
   async function endSolutionResize() {
-    safeLocalStorage.setItem(SOLUTION_SHARE_KEY, solutionShare.toFixed(3));
+    safeLocalStorage.setItem(SOLUTION_SPLIT_KEY, solutionShare.toFixed(3));
     await refitBesidePanel();
   }
 
@@ -249,12 +251,19 @@
 <div class="box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden p-2" data-controls-side={side}>
   <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0" bind:clientWidth={areaWidth}>
     <div
-      class="contents md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
+      class="contents md:pointer-events-none md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
       data-grading-rail
     >
-      <div class="contents md:block md:h-full" bind:clientWidth={toolboxWidth}>
+      <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={toolboxWidth}>
         <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
       </div>
+      {#if $gradingStore.solutionShown}
+        <!-- Solution and scan are two columns (issue #237); the score card then floats collapsed at the top of the scan column. Above the scan on phones. -->
+        <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={solutionWidth}>
+          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} />
+        </div>
+      {/if}
+      <!-- The wrapper lets pointers through to the scan below the card; the card itself takes them. -->
       <div class="contents md:block md:h-full" bind:clientWidth={cardWidth}>
         <ScoreCard
           {examId}
@@ -274,15 +283,10 @@
           onRemark={(text) => viewerRef?.setRemark(text)}
           onConfirmRemark={() => viewerRef?.confirmRemark()}
           bind:collapsed={scoreCardCollapsed}
-          class="order-last md:order-none"
+          overlay={cardOverlaid}
+          class="order-last md:pointer-events-auto md:order-none"
         />
       </div>
-      {#if $gradingStore.solutionShown}
-        <!-- Third column of the rail (issue #237), on the controls' side; above the scan on phones. -->
-        <div class="contents md:block md:h-full" bind:clientWidth={solutionWidth}>
-          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} />
-        </div>
-      {/if}
     </div>
 
     <ScanCanvasViewer

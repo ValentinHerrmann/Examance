@@ -38,30 +38,44 @@
     onConfirmRemark: () => void;
     /** Whether only the summary and the current target show; bindable so the scan can use the room. */
     collapsed?: boolean;
+    /** From `md`: floats collapsed over the scan beside the sample solution (issue #237); opening it there never touches the stored preference. */
+    overlay?: boolean;
     class?: string;
   }
 
-  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, focus = false, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
+  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, focus = false, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), overlay = false, class: className = "" }: Props = $props();
 
   const KEY = "grading_score_card_collapsed";
   const wide = minWidth("md");
   // Remembered per browser; without a choice the card starts open beside the scan and closed as a phone sheet.
   let stored = $state(safeLocalStorage.getItem(KEY));
+  let overlaid = $derived(overlay && $wide);
+  let overlayOpen = $state(false);
 
   function toggle() {
+    if (overlaid) {
+      overlayOpen = !overlayOpen;
+      return;
+    }
     stored = collapsed ? "0" : "1";
     safeLocalStorage.setItem(KEY, stored);
   }
 
   $effect.pre(() => {
-    const next = stored === null ? !$wide : stored === "1";
+    const folded = stored === null ? !$wide : stored === "1";
+    const next = overlaid ? !overlayOpen : folded;
     untrack(() => (collapsed = next));
+  });
+
+  // Each time the solution opens, the card starts folded again.
+  $effect.pre(() => {
+    if (!overlaid) untrack(() => (overlayOpen = false));
   });
 </script>
 
 <section
   class="z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden rounded-md border border-line bg-surface-raised
-    md:w-52 md:self-start md:shadow-md {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
+    md:w-52 md:self-start md:shadow-md {overlaid ? 'md:shadow-lg' : ''} {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
   aria-label={$t("grading.workspace.scorePanel")}
 >
   <div class="shrink-0 border-b border-line py-1.5 pr-1 pl-2">

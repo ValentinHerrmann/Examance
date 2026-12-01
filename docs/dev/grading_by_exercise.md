@@ -39,10 +39,11 @@ The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts 
 
 ## Sample solution
 
-Issue #237. The toolbox's Solution button (`AnnotationToolbar`) toggles `gradingStore.solutionShown`, remembered per browser under `grading_solution_shown`. It opens `grading/SolutionPanel` as the third column of the rail in `GradingWorkspace`, after the score card:
+Issue #237. The toolbox's Solution button (`AnnotationToolbar`) toggles `gradingStore.solutionShown`, remembered per browser under `grading_solution_shown`. It opens `grading/SolutionPanel` in the rail of `GradingWorkspace`, right after the toolbox, so solution and scan form two columns:
 
 - **Side:** the controls' side, the owner's choice, so the writing hand's side stays free.
-- **Size:** the rail's full height. The width is set by dragging the edge facing the scan (`utils/resizeDrag.ts`, also arrow keys). The workspace keeps it as a share of the grading area (`grading_solution_share`, default 25 %). The scan comes first: `lib/grading/solutionLayout.ts` caps the panel at 40 % of the area and leaves the scan at least 60 % beside the rest of the rail; only when that leaves under 200 px (narrow tablets with the score card open) does the panel keep 200 px. The solution is scaled to the column's width.
+- **Size:** the rail's full height. The width is set by dragging the edge facing the scan (`utils/resizeDrag.ts`, also arrow keys). The workspace keeps it as a share of the room beside the toolbox (`grading_solution_split`, default 40 % solution, 60 % scan; `lib/grading/solutionLayout.ts` keeps the solution at least 240 px and the scan at least 320 px). The solution is scaled to the column's width.
+- **Score card:** while the solution is open it takes no column. `ScoreCard overlay` folds it to its summary and the current target's field, floating at the top of the scan column; its chevron opens it over the scan without touching the stored fold preference. The rail lets pointers through (`pointer-events-none`, its parts `auto`), so the scan below the card stays drawable.
 - **Fit:** the width joins `railInset`, and the page is fitted again when the panel opens, closes or a resize ends. A padding change alone does not refit the viewer.
 - **Phones:** a short strip above the scan.
 
