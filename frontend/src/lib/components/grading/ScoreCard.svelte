@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { ExerciseRecord, SubmissionRecord } from "#lib/db/schema";
   import type { GradeDetail } from "#lib/analytics/gradingKey";
-  import { gradingStore } from "#lib/grading/gradingStore";
-  import { isMcQuestion } from "#lib/grading/mcScore";
+  import type { TargetFilter } from "#lib/grading/gradingTargets";
   import { t } from "#lib/i18n";
   import { untrack } from "svelte";
   import { safeLocalStorage } from "#lib/utils/storage";
@@ -11,7 +10,6 @@
   import { Button } from "#lib/components/ui";
   import GradeSummaryCard from "./GradeSummaryCard.svelte";
   import ScoreEntry from "./ScoreEntry.svelte";
-  import McAnswerReview from "./McAnswerReview.svelte";
   import ReviewReplyBar from "./ReviewReplyBar.svelte";
   import ExerciseStepper from "./ExerciseStepper.svelte";
   import ClosingRemarkField from "./ClosingRemarkField.svelte";
@@ -29,6 +27,8 @@
     gradeDetail: GradeDetail | null;
     /** Steps to the previous or next stamp target (issue #330). */
     onStep: (dir: 1 | -1) => void;
+    /** Exercises the stepper stops at (`stepTargets`). */
+    stepFilter?: TargetFilter;
     atFirstStudent: boolean;
     onFlush: () => Promise<void>;
     /** The closing remark's edits (`ScanCanvasViewer.setRemark`/`confirmRemark`). */
@@ -39,7 +39,7 @@
     class?: string;
   }
 
-  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, atFirstStudent, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
+  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
 
   const KEY = "grading_score_card_collapsed";
   const wide = minWidth("md");
@@ -50,8 +50,6 @@
     stored = collapsed ? "0" : "1";
     safeLocalStorage.setItem(KEY, stored);
   }
-
-  let activeExercise = $derived(exercises.find((e) => e.id === $gradingStore.activeExerciseId));
 
   $effect.pre(() => {
     const next = stored === null ? !$wide : stored === "1";
@@ -84,17 +82,14 @@
   </div>
 
   {#if !collapsed}
-    <ScoreEntry {exercises} {onStep} />
-    {#if activeExercise && isMcQuestion(activeExercise)}
-      <McAnswerReview exercise={activeExercise} />
-    {/if}
+    <ScoreEntry {examId} submissionId={currentSub?.id} {exercises} {onStep} />
     <div class="shrink-0 border-t border-line">
       <ClosingRemarkField onSet={onRemark} onConfirm={onConfirmRemark} />
     </div>
   {/if}
 
   <div class="flex shrink-0 flex-col gap-1.5 px-1 py-1 {collapsed ? '' : 'border-t border-line'}">
-    <ExerciseStepper {exercises} {onStep} {atFirstStudent} withInput={collapsed} />
+    <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput={collapsed} />
     <ReviewReplyBar {examId} sub={currentSub} {exercises} {onFlush} />
   </div>
 </section>

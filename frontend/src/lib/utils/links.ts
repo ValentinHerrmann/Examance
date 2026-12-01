@@ -27,8 +27,14 @@ export const SNIPPET_DEMO_URL = "https://valentin-herrmann.com/examance/#interac
 
 export const exerciseGroupHref =(groupId: string) => `/exercises?group=${q(groupId)}`;
 
-/** The MC verification dashboard, or with `item` one item of it (`routes/exam/[id]/verify/+page.svelte`). */
-export function verifyHref(examId: string, item?: { submissionId: string; exerciseId: string; queue: string }): string {
-  const query = item ? "?" + new URLSearchParams(item).toString() : "";
-  return `/exam/${q(examId)}/verify${query}`;
-}
+/** Query of an item view of "Check automatic results"; absent = the tab's overview. */
+type CheckItem = { submissionId: string; exerciseId: string; queue?: string };
+const checkHref = (examId: string, tab: "mc" | "ai", item?: CheckItem) =>
+  `/exam/${q(examId)}/check/${tab}${item ? "?" + new URLSearchParams(item as Record<string, string>).toString() : ""}`;
+
+/** The step "Check automatic results" (issue #368); its index page opens the tab with open items. */
+export const checkStepHref = (examId: string) => `/exam/${q(examId)}/check`;
+/** The MC tab, or with `item` one MC item of it (`routes/exam/[id]/check/mc/+page.svelte`). */
+export const mcCheckHref = (examId: string, item?: CheckItem & { queue: string }) => checkHref(examId, "mc", item);
+/** The AI suggestions tab, or with `item` the review of one suggestion in the grading workspace (`routes/exam/[id]/check/ai/+page.svelte`). */
+export const aiCheckHref = (examId: string, item?: CheckItem) => checkHref(examId, "ai", item);

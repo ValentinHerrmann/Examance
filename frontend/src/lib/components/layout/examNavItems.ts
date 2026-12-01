@@ -44,7 +44,7 @@ export const EXAM_STEPS: { step: ExamStep; suffix: string; labelKey: Translation
     { step: 'students', suffix: '/students', labelKey: 'exam.sidebar.students', icon: faUsers },
     { step: 'print', suffix: '/print', labelKey: 'exam.sidebar.print', icon: faPrint },
     { step: 'scan', suffix: '/scan', labelKey: 'exam.sidebar.scan', icon: faFileLines, branch: 'A' },
-    { step: 'verify', suffix: '/verify', labelKey: 'exam.sidebar.verify', icon: faListCheck, branch: 'A' },
+    { step: 'verify', suffix: '/check', labelKey: 'exam.sidebar.verify', icon: faListCheck, branch: 'A' },
     { step: 'grade', suffix: '/grade', labelKey: 'exam.sidebar.grade', icon: faPenToSquare, branch: 'A' },
     { step: 'manual', suffix: '/manual', labelKey: 'exam.sidebar.manual', hintKey: 'exam.sidebar.manualHint', icon: faTableCells, branch: 'B' },
     { step: 'results', suffix: '/results', labelKey: 'exam.sidebar.results', icon: faChartColumn },

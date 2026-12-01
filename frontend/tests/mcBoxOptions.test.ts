@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchBoxesToOptions } from '../src/lib/grading/mcBoxOptions';
+import { matchBoxesToOptions, mcCheckOwnsScore } from '../src/lib/grading/mcBoxOptions';
 import type { OmrScoreMeta } from '../src/lib/db/schema';
 
 type Detections = NonNullable<OmrScoreMeta['detections']>;
@@ -62,5 +62,20 @@ describe('matchBoxesToOptions', () => {
   it('reports duplicate box indices', () => {
     const result = matchBoxesToOptions(exercise, detections([bubble(0), bubble(1), bubble(1)]));
     expect(result.mismatch).toEqual({ boxes: 2, options: 3 });
+  });
+});
+
+describe('mcCheckOwnsScore (issue #367)', () => {
+  const exercise = { options: ['a', 'b', 'c'], correctAnswers: [0] };
+  const bubbles = (n: number) => ({ bubbles: Array.from({ length: n }, (_, optionIndex) => ({ optionIndex })) }) as never;
+
+  it('locks a score read from matching boxes', () => {
+    expect(mcCheckOwnsScore(exercise, { detections: bubbles(3) })).toBe(true);
+  });
+
+  it('leaves a score typable without a reading or with a box mismatch', () => {
+    expect(mcCheckOwnsScore(exercise, undefined)).toBe(false);
+    expect(mcCheckOwnsScore(exercise, { detections: bubbles(0) })).toBe(false);
+    expect(mcCheckOwnsScore(exercise, { detections: bubbles(4) })).toBe(false);
   });
 });

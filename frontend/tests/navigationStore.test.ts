@@ -32,5 +32,7 @@ describe('navigationStore public path helpers', () => {
   it('identifies grade active path correctly', () => {
     expect(isGradeActivePath('/exam/123/grade')).toBe(true);
     expect(isGradeActivePath('/exam/123')).toBe(false);
+    expect(isGradeActivePath('/exam/123/check/ai', '?submissionId=s&exerciseId=e')).toBe(true);
+    expect(isGradeActivePath('/exam/123/check/ai')).toBe(false);
   });
 });

@@ -77,7 +77,7 @@ export const help = {
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
             s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
-            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung; der Schritt „MC prüfen“ listet die offenen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs des Schülers, bis Sie sie bestätigen oder ändern.' },
+            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs des Schülers, bis Sie sie bestätigen oder ändern.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
@@ -211,7 +211,7 @@ export const help = {
             },
             s4: {
                 h: 'MC-Erkennung prüfen',
-                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. In der MC-Prüfung bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. „🎲 Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
+                p1: 'Angekreuzte Kästchen werden beim Einlesen automatisch erkannt. Im Schritt „Automatik prüfen“, Tab MC-Erkennung, bestätigen oder korrigieren Sie unsichere Erkennungen zuerst; jede bestätigte oder korrigierte Frage gilt als geprüft. MC-Punkte ändern Sie nur dort, die Korrektur überspringt MC-Fragen. „🎲 Stichprobe prüfen“ öffnet eine zufällige sichere Erkennung.',
             },
             s5: {
                 h: 'Erkennung erneut ausführen',

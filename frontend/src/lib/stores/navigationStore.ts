@@ -18,9 +18,10 @@ export function registerNavigationGuard(): void {
   });
 }
 
-/** True if the pathname is the grading view (/grade within an exam). */
-export function isGradeActivePath(pathname: string): boolean {
-  return pathname.includes("/exam/") && pathname.endsWith("/grade");
+/** True for a grading view: /grade within an exam, or the AI review of one suggestion (`/check/ai?submissionId=…`, issue #368). */
+export function isGradeActivePath(pathname: string, search = ""): boolean {
+  if (!pathname.includes("/exam/")) return false;
+  return pathname.endsWith("/grade") || (pathname.endsWith("/check/ai") && new URLSearchParams(search).has("submissionId"));
 }
 
 /** True if the pathname is /unlock. */

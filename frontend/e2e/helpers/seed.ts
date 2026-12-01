@@ -50,7 +50,7 @@ export function mainRoutes(examId: string): RouteSpec[] {
     { name: 'exam-students', path: `/exam/${examId}/students`, workspace: true },
     { name: 'exam-print', path: `/exam/${examId}/print`, workspace: true },
     { name: 'exam-scan', path: `/exam/${examId}/scan`, workspace: true },
-    { name: 'exam-verify', path: `/exam/${examId}/verify`, workspace: true },
+    { name: 'exam-verify', path: `/exam/${examId}/check/mc`, workspace: true },
     { name: 'exam-grade', path: `/exam/${examId}/grade` },
     { name: 'exam-manual', path: `/exam/${examId}/manual`, workspace: true },
     { name: 'exam-results', path: `/exam/${examId}/results`, workspace: true },

@@ -6,14 +6,21 @@
   import { exerciseParts, hasPartValues, partOverrideKey, REST_KEY, restMax } from "#lib/grading/partScores";
   import { exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
+  import { isMcQuestion } from "#lib/grading/mcScore";
+  import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
+  import { mcCheckHref } from "#lib/utils/links";
+  import { CrossLink } from "#lib/components/ui";
 
   interface Props {
+    examId: string;
+    /** The shown student's submission: the MC rows link to its item in the MC check. */
+    submissionId?: string;
     exercises: ExerciseRecord[];
     /** Enter in a score field steps to the next target. */
     onStep?: (dir: 1 | -1) => void;
   }
 
-  let { exercises, onStep }: Props = $props();
+  let { examId, submissionId, exercises, onStep }: Props = $props();
   let onEnter = $derived(onStep ? () => onStep(1) : undefined);
 
   function isTarget(ex: ExerciseRecord, label: string): boolean {
@@ -37,6 +44,12 @@
     };
   }
 
+  /** Why a total is not typed: an MC score owned by the MC check (issue #367), or a sum of parts. */
+  function readonlyReason(mcLocked: boolean, hasParts: boolean): string | undefined {
+    if (mcLocked) return $t("grading.scoreEntry.mcReadonly");
+    return hasParts ? $t("grading.scoreEntry.sumOfParts") : undefined;
+  }
+
   /** An exercise with parts is graded only through them (issue #330): its row selects the first part. */
   function selectExercise(ex: ExerciseRecord) {
     gradingStore.setActivePart(ex.id, exerciseParts(ex)[0]?.label ?? "");
@@ -48,13 +61,16 @@
   {#each exercises as ex (ex.id)}
     {@const parts = $gradingStore.partInputs[ex.id]}
     {@const hasParts = exerciseParts(ex).length > 0}
+    {@const mc = isMcQuestion(ex)}
+    {@const locked = mc && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
     <div class="divide-y divide-line">
     <ScoreRow
       value={$gradingStore.scoreInputs[ex.id]}
       max={ex.maxPoints}
       active={!hasParts && isTarget(ex, "")}
       manual={!!$gradingStore.manualOverride[ex.id] && !hasPartValues(parts)}
-      readonlyReason={hasParts ? $t("grading.scoreEntry.sumOfParts") : undefined}
+      readonlyReason={readonlyReason(locked, hasParts)}
+      resettable={!locked}
       inputId={`score-${ex.id}`}
       reviewKey={ex.id}
       agent={agentOf(ex)}
@@ -66,6 +82,13 @@
       {#snippet label()}
         <!-- Plain text, no link to the exercise editor: a pen or palm tapped it by accident while grading (issue #233). -->
         <span class="text-sm font-bold text-content">{exerciseTag(ex)}</span>
+        <!-- MC answers are checked in their own tab, never in the narrow score card (issue #367). -->
+        {#if locked && submissionId}
+          <CrossLink href={mcCheckHref(examId, { submissionId, exerciseId: ex.id, queue: "all" })} title={$t("grading.scoreEntry.mcCheckHint")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
+        {:else if mc}
+          <!-- No reading the MC check could open: its overview, and the score is typed here. -->
+          <CrossLink href={mcCheckHref(examId)} title={$t("grading.scoreEntry.mcCheckNoReading")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
+        {/if}
       {/snippet}
     </ScoreRow>
     {#each exerciseParts(ex) as part (part.label)}

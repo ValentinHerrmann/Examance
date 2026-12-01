@@ -44,18 +44,18 @@ Typische Ursachen sind ein vergessener Aufkleber, eine geknickte oder gefaltete 
 
 ## MC-Erkennungen prüfen {#mc-verification}
 
-Angekreuzte Kästchen werden beim Einlesen automatisch erkannt, auch zurückgenommene Kreuze (ein ganz ausgemaltes Kästchen) und wieder gewählte Kästchen (ein Kreuz links neben einem ausgemalten Kästchen); die Prüfungsoption [Wie man ein Kreuz korrigiert](./exams#mc-hint) druckt diese Regeln zu jeder Ankreuzaufgabe. Der Schritt **MC prüfen** listet jede Erkennung in drei Warteschlangen auf:
+Angekreuzte Kästchen werden beim Einlesen automatisch erkannt, auch zurückgenommene Kreuze (ein ganz ausgemaltes Kästchen) und wieder gewählte Kästchen (ein Kreuz links neben einem ausgemalten Kästchen); die Prüfungsoption [Wie man ein Kreuz korrigiert](./exams#mc-hint) druckt diese Regeln zu jeder Ankreuzaufgabe. Der Schritt **Automatik prüfen**, Tab **MC-Erkennung**, listet jede Erkennung in drei Warteschlangen auf (der Tab **KI-Vorschläge** daneben ist für die [Punkte eines KI-Agenten](./agents#suggestions)):
 
-- **a) Fehlgeschlagene Erkennungen**: Die Seite konnte nicht ausgerichtet werden; vergeben Sie diese Punkte in der [Korrekturansicht](./grading#multiple-choice).
+- **a) Fehlgeschlagene Erkennungen**: Die Seite konnte nicht ausgerichtet werden; kreuzen Sie die markierten Optionen in der Einzelansicht von Hand an.
 - **b) Unsichere / mehrdeutige Erkennungen**: Bitte sehen Sie sich jede davon an.
 - **c) Alle übrigen Erkennungen**: sichere. Ob Sie sie ansehen, entscheiden Sie (eine Stichproben-Schaltfläche hilft).
 
 Oben auf der Seite zeigen drei Balken, wie viele nicht erkannte, unsichere und sichere Erkennungen Sie geprüft haben; ein Balken wird grün, sobald in seiner Liste nichts mehr offen ist. Das Öffnen der Seite hakt nichts ab. Im **Stand der MC-Prüfung** wählen Sie, wie Sie die sicheren Erkennungen prüfen: **Alle einzeln ansehen**, **Stichproben** (5–30 %; **Stichprobe prüfen** öffnet eine zufällige ungeprüfte) oder **Nicht prüfen, der Erkennung vertrauen**. Das Zeichen des Schritts wird zum Haken, sobald nichts Unsicheres mehr offen ist und so viele sichere angesehen sind, wie die Wahl verlangt. **Alle sicheren als geprüft markieren** bestätigt alle noch ungeprüften sicheren Erkennungen auf einmal, ohne Punkte zu ändern; **Rückgängig** nimmt genau diese Sammel-Markierung zurück, einzeln geprüfte bleiben geprüft.
 
-Öffnen Sie einen Eintrag, sehen Sie den Ausschnitt der Frage auf dem Scan, die Antwortoptionen wie gedruckt und die erkannten Markierungen. Bestätigen Sie die Erkennung oder schalten Sie Kästchen um, um sie zu korrigieren. Jede bestätigte oder korrigierte Frage gilt als **geprüft**.
+Öffnen Sie einen Eintrag, sehen Sie den Ausschnitt der Frage auf dem Scan, die Antwortoptionen wie gedruckt und die erkannten Markierungen. Bestätigen Sie die Erkennung oder schalten Sie Kästchen um, um sie zu korrigieren. Jede bestätigte oder korrigierte Frage gilt als **geprüft**. MC-Punkte ändern Sie nur hier: Die Korrekturansicht zeigt sie schreibgeschützt mit einem Link **MC prüfen** zu diesem Eintrag.
 
 - Beim Bestätigen bleibt die gespeicherte Punktzahl erhalten, auch eine von Hand eingetragene; erst das Umschalten eines Kästchens berechnet sie neu. Weicht die gespeicherte Punktzahl vom Lösungsschlüssel ab, bietet die Karte **Schlüssel-Punkte übernehmen** an.
-- Die Ansicht bewertet mit dem **aktuellen** Lösungsschlüssel der Aufgabe. Passt die Zahl der Kästchen auf dem Scan nicht mehr zur Aufgabe (weil sie nach dem Druck geändert wurde), weist die Ansicht darauf hin und bewertet die Frage nicht; vergeben Sie die Punkte dann in der Korrekturansicht.
+- Die Ansicht bewertet mit dem **aktuellen** Lösungsschlüssel der Aufgabe. Passt die Zahl der Kästchen auf dem Scan nicht mehr zur Aufgabe (weil sie nach dem Druck geändert wurde), weist die Ansicht darauf hin und bewertet die Frage nicht; tippen Sie die Punkte dann in der Korrekturansicht ein (ihr Punktefeld bleibt in diesem Fall bearbeitbar).
 - **Stichprobe prüfen** öffnet eine zufällige sichere Erkennung, die noch niemand geprüft hat, sodass Sie auch unauffällige Fragen kontrollieren können.
 
 ![MC-Prüfung](../../screenshots/pitch/07-mc-review.jpg)

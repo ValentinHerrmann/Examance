@@ -278,16 +278,20 @@ export function getHelpTopic(id: HelpTopicId): HelpTopic | undefined {
   return HELP_TOPICS.find((topic) => topic.id === id);
 }
 
+/** The topic of a page inside an exam. */
+function examTopicForPath(pathname: string): HelpTopicId {
+  if (pathname.includes("/check/ai")) return "agents";
+  if (pathname.includes("/scan") || pathname.includes("/check") || pathname.includes("/verify")) return "scanning";
+  if (pathname.endsWith("/grade") || pathname.endsWith("/manual")) return "grading";
+  if (/\/(stats|results|review|export)(\/|$)/.test(pathname)) return "stats";
+  return "examCreation";
+}
+
 /** The topic a page opens by default. Matched on the plain pathname, the same way `lib/stores/navigationStore.ts` does it — no route-id lookup needed. */
 export function topicForPath(pathname: string): HelpTopicId {
   if (pathname.startsWith("/exercises")) return "exercises";
   if (pathname.startsWith("/exam/new")) return "examCreation";
-  if (pathname.startsWith("/exam/")) {
-    if (pathname.includes("/scan") || pathname.includes("/verify")) return "scanning";
-    if (pathname.endsWith("/grade") || pathname.endsWith("/manual")) return "grading";
-    if (/\/(stats|results|review|export)(\/|$)/.test(pathname)) return "stats";
-    return "examCreation";
-  }
+  if (pathname.startsWith("/exam/")) return examTopicForPath(pathname);
   if (pathname.startsWith("/analytics")) return "analytics";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/trash")) return "trash";
