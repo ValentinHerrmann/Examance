@@ -118,14 +118,14 @@
     const all = gradingTargets(exercises);
     const targets = keepTargets(all, stepFilter);
     const state = $gradingStore;
-    const next = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
-    if (next.kind === "before") {
+    const move = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
+    if (move.kind === "before") {
       // A pass moves on through the students without asking: one exercise is all there is to grade.
       if (currentIndex > 0 && unit) void onPrev();
       else if (currentIndex > 0) wrap = -1;
       return;
     }
-    if (next.kind === "after") {
+    if (move.kind === "after") {
       if (unit) {
         void onNext();
         return;
@@ -137,7 +137,7 @@
     }
     // Enter in a score field carries the focus along, so typing goes on with the next target.
     const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.id.startsWith("score-") && document.activeElement.id !== "score-stepper";
-    const target = targets[next.index];
+    const target = targets[move.index];
     selectTarget(target);
     await tick();
     const field = document.getElementById(targetInputId(target));
@@ -163,6 +163,8 @@
   /** ← → switch the student and Enter confirms an open AI suggestion in a pass (like the MC check); outside fields and dialogs only. */
   function navKey(e: KeyboardEvent): boolean {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    // A held key never walks or confirms past students the teacher has not seen.
+    if (e.repeat) return e.key === "ArrowLeft" || e.key === "ArrowRight";
     if (e.key === "ArrowLeft") void onPrev();
     else if (e.key === "ArrowRight") void onNext();
     else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && isUnconfirmedAgentScore($gradingStore.mcState[$gradingStore.activeExerciseId ?? ""]?.omrMeta)) onConfirm();

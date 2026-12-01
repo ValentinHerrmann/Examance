@@ -37,7 +37,10 @@ export function examProgress(input: ExamProgressInput): ExamProgress {
     if (input.gradedCount !== undefined && input.submissionCount !== undefined) {
         // One count of what the step still holds (issue #236): open MC items and AI suggestions plus ungraded submissions.
         const ungraded = Math.max(0, input.submissionCount - input.gradedCount);
-        const mcOpen = input.mc && !input.mc.done && input.mc.total === undefined ? (input.mc.count ?? 0) : 0;
+        // A running sample check counts its remaining items; a student with an open AI item and no total yet counts in both terms (no per-student data here).
+        const mc = input.mc;
+        let mcOpen = 0;
+        if (mc && !mc.done) mcOpen = mc.total === undefined ? (mc.count ?? 0) : Math.max(0, mc.total - (mc.count ?? 0));
         p.grade = {
             count: ungraded + mcOpen,
             done: input.submissionCount > 0 && ungraded === 0 && (input.mc?.done ?? true),

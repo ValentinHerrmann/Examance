@@ -19,7 +19,7 @@ describe('examProgress', () => {
 
   it('counts open MC items and AI suggestions into the grading step (issue #236)', () => {
     expect(examProgress({ submissionCount: 4, gradedCount: 3, mc: { count: 2, done: false } }).grade).toEqual({ count: 3, done: false });
-    expect(examProgress({ submissionCount: 4, gradedCount: 4, mc: { count: 1, total: 5, done: false } }).grade).toEqual({ count: 0, done: false });
+    expect(examProgress({ submissionCount: 4, gradedCount: 4, mc: { count: 1, total: 5, done: false } }).grade).toEqual({ count: 4, done: false });
     expect(examProgress({ submissionCount: 4, gradedCount: 4, mc: { count: 0, done: true } }).grade?.done).toBe(true);
   });
 

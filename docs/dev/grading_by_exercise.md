@@ -14,7 +14,7 @@ Issue #236. The step **Digital grading** (6A) holds everything that needs the sc
 | `/grade?exercise=<id>[&whole=1][&part=<key>][&objections=1][&start=<submissionId>]` | an exercise pass, `grading/ExercisePass` (`exercisePassHref`; part by part unless `whole`) |
 | `/grade` | the landing: MC tab while MC items are open, else By exercise |
 
-The pass, the full review and the MC item have no tabs (their own back link). `isGradeActivePath` treats only `/grade` with a view as the full-screen grading view. Old addresses redirect: `check`, `check/mc`, `verify`, `verify-item` to the MC tab (keeping the query), `check/ai` to By exercise or, for an item, its pass. The grade step's badge counts what is still open: MC items and AI suggestions (`mcStatus`) plus ungraded submissions (`examProgress`).
+The pass, the full review and the MC item have no tabs (their own back link). The full review's back link always goes to the grading start page, wherever it was opened from: the full review belongs to Digital grading. `isGradeActivePath` treats only `/grade` with a view as the full-screen grading view. Old addresses redirect: `check`, `check/mc`, `verify`, `verify-item` to the MC tab (keeping the query), `check/ai` to By exercise or, for an item, its pass. The grade step's badge counts what is still open: MC items and AI suggestions (`mcStatus`) plus ungraded submissions (`examProgress`); a running MC sample check counts its remaining items. Held keys (`e.repeat`) never move or confirm.
 
 ## The pass
 
