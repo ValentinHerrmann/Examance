@@ -20,7 +20,7 @@ The **Digital grading** step holds everything that needs the scans, as three tab
 2. **By exercise**: one exercise for all students, then the next, see [Grading by exercise](#by-exercise). Open AI suggestions of an exercise come first.
 3. **Whole exams**: every exam once more as a whole, student by student, with every tool; fix what the narrow view missed.
 
-The **By exercise** tab starts with a row of four linked steps (Check MC, Check AI suggestions, Grade by exercise, Review whole exams) with their status, and lists every exercise with how many exams are graded, how many AI suggestions are open, and a **Grade** button. Publishing the results and answering objections follow in the **Review** step, the same as for a class graded on paper.
+The tabs **Check MC**, **By exercise** and **Whole exams** are the order to work in. The **By exercise** tab lists every exercise with how many exams are graded, how many AI suggestions are open, and a **Grade** button. Publishing the results and answering objections follow in the **Review** step, the same as for a class graded on paper.
 
 ## Grading by exercise {#by-exercise}
 

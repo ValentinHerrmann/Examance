@@ -20,7 +20,7 @@ Der Schritt **Digitale Korrektur** enthält alles, was die Scans braucht, als dr
 2. **Nach Aufgaben**: eine Aufgabe für alle Schüler, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise). Offene KI-Vorschläge einer Aufgabe kommen zuerst.
 3. **Ganze Arbeiten**: jede Arbeit noch einmal als Ganzes, Schüler für Schüler, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat.
 
-Der Reiter **Nach Aufgaben** beginnt mit einer Zeile aus vier verlinkten Schritten (MC prüfen, KI-Vorschläge prüfen, Nach Aufgaben korrigieren, Ganze Arbeiten durchsehen) samt Stand und listet jede Aufgabe mit der Zahl der korrigierten Arbeiten, der offenen KI-Vorschläge und einer Schaltfläche **Korrigieren**. Veröffentlichen und Einsprüche folgen im Schritt **Einsicht**, genau wie bei einer auf Papier korrigierten Klasse.
+Die Reiter **MC prüfen**, **Nach Aufgaben** und **Ganze Arbeiten** sind die Reihenfolge der Arbeit. Der Reiter **Nach Aufgaben** listet jede Aufgabe mit der Zahl der korrigierten Arbeiten, der offenen KI-Vorschläge und einer Schaltfläche **Korrigieren**. Veröffentlichen und Einsprüche folgen im Schritt **Einsicht**, genau wie bei einer auf Papier korrigierten Klasse.
 
 ## Nach Aufgaben korrigieren {#by-exercise}
 

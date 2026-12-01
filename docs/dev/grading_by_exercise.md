@@ -9,7 +9,7 @@ Issue #236. The step **Digital grading** (6A) holds everything that needs the sc
 | URL | View |
 |---|---|
 | `/grade/mc` (`mcCheckHref`) | tab **Check MC**: the MC check, unchanged from issue #368 (an item with `?submissionId&exerciseId&queue`) |
-| `/grade/exercises` (`gradingStartHref`) | tab **By exercise**: `grading/GradingStart`, the four digital steps (`grading/GradingWorkflow`) and every exercise's progress (`verify/ReviewProgress` with `rowExtra`) |
+| `/grade/exercises` (`gradingStartHref`) | tab **By exercise**: `grading/GradingStart`, every exercise's progress (no step row or extra buttons: the route tabs are the only navigation) (`verify/ReviewProgress` with `rowExtra`) |
 | `/grade?submissionId=…`, `/grade?view=full` | tab **Whole exams**: the full review, `grading/GradingSession` without a scope |
 | `/grade?exercise=<id>[&whole=1][&part=<key>][&objections=1][&start=<submissionId>]` | an exercise pass, `grading/ExercisePass` (`exercisePassHref`; part by part unless `whole`) |
 | `/grade` | the landing: MC tab while MC items are open, else By exercise |

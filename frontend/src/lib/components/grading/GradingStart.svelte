@@ -1,20 +1,17 @@
 <script lang="ts">
-  // The "By exercise" tab of Digital grading (issue #236, docs/dev/grading_by_exercise.md): the digital grading steps with their status, and every exercise's progress with its pass; publishing and objections live in the Review step, shared with paper grading.
+  // The "By exercise" tab of Digital grading (issue #236, docs/dev/grading_by_exercise.md): every exercise's progress with its pass (the route tabs are the step's only navigation); publishing and objections live in the Review step, shared with paper grading.
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
-  import { faPenToSquare, faRobot, faUserCheck } from "@fortawesome/free-solid-svg-icons";
+  import { faPenToSquare, faRobot } from "@fortawesome/free-solid-svg-icons";
   import { awaitSessionReady, isUnlocked, sessionStore } from "#lib/stores/session";
-  import { summarizeMcCheck } from "#lib/grading/mcVerification";
-  import { useCheckStats } from "#lib/grading/checkStats.svelte";
   import { passProgress, type ExerciseProgress } from "#lib/grading/exercisePass";
   import { loadPassData, type PassData } from "#lib/grading/exercisePassLoad";
   import { exerciseTag } from "#lib/grading/scoreEdits";
-  import { exercisePassHref, gradeHref, mcCheckHref } from "#lib/utils/links";
+  import { exercisePassHref } from "#lib/utils/links";
   import { t } from "#lib/i18n";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import ReviewProgress, { type ProgressRow } from "#lib/components/verify/ReviewProgress.svelte";
-  import GradingWorkflow, { type WorkflowStep } from "./GradingWorkflow.svelte";
   import { Alert, Badge, Button, EmptyState, Icon, PageShell, Spinner } from "#lib/components/ui";
 
   interface Props {
@@ -43,24 +40,7 @@
     }
   });
 
-  // Open MC items from the step's shared check load (issue #368); the graded count from the loaded submissions.
-  const check = useCheckStats();
-  let mc = $derived(check.stats ? summarizeMcCheck(check.stats.items, check.stats.agentItems) : null);
-  let graded = $derived(data ? { count: data.submissions.filter((s) => typeof s.totalScore === "number" && !Number.isNaN(s.totalScore)).length, total: data.submissions.length } : null);
   let byId = $derived(new Map((data?.exercises ?? []).map((ex) => [ex.id, ex])));
-  let aiOpen = $derived(progress.reduce((s, p) => s + p.aiOpen, 0));
-  let ungraded = $derived(progress.reduce((s, p) => s + p.open - p.aiOpen, 0));
-  let firstAi = $derived(progress.find((p) => p.aiOpen > 0));
-  let firstOpen = $derived(progress.find((p) => p.open > 0));
-
-  /** A failed or pending read shows no count, never a 0 (issue #212). */
-  let steps = $derived<WorkflowStep[]>([
-    { key: "mc", label: $t("grading.start.stepMc"), href: mcCheckHref(examId), done: mc ? mc.open - mc.agentOpen === 0 : undefined, status: mc && mc.open - mc.agentOpen > 0 ? $t("grading.start.open", { count: mc.open - mc.agentOpen }) : undefined },
-    { key: "ai", label: $t("grading.start.stepAi"), href: firstAi ? exercisePassHref(examId, firstAi.exerciseId) : undefined, done: data ? aiOpen === 0 : undefined, status: data && aiOpen > 0 ? $t("grading.start.open", { count: aiOpen }) : undefined },
-    { key: "grade", label: $t("grading.start.stepGrade"), href: firstOpen ? exercisePassHref(examId, firstOpen.exerciseId) : undefined, done: data ? ungraded === 0 : undefined, status: data && ungraded > 0 ? $t("grading.start.open", { count: ungraded }) : undefined },
-    { key: "full", label: $t("grading.start.stepFull"), href: gradeHref(examId, { view: "full" }), done: graded ? graded.count >= graded.total && graded.total > 0 : undefined, status: graded ? $t("grading.start.graded", { count: graded.count, total: graded.total }) : undefined },
-  ]);
-
   let rows = $derived<ProgressRow[]>(
     progress.map((p) => {
       const ex = byId.get(p.exerciseId);
@@ -75,11 +55,7 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="grade" title={$t("grading.start.title")} hint={$t("grading.start.hint")} helpTopic="grading">
-    {#snippet actions()}
-      <Button variant="outlined" severity="secondary" size="sm" icon={faUserCheck} href={gradeHref(examId, { view: "full" })}>{$t("grading.start.fullReview")}</Button>
-    {/snippet}
-  </ExamPageHeader>
+  <ExamPageHeader {examId} step="grade" title={$t("grading.start.title")} hint={$t("grading.start.hint")} helpTopic="grading" />
 
   {#if errorMsg}
     <Alert severity="danger" class="mb-6">{$t("grading.start.loadFailed", { message: errorMsg })}</Alert>
@@ -88,7 +64,6 @@
   {:else if data.submissions.length === 0}
     <EmptyState level="h2" title={$t("grading.page.empty")} class="py-16" />
   {:else}
-    <GradingWorkflow {steps} class="mb-6" />
     <ReviewProgress heading={$t("grading.start.byExercise")} overall={$t("grading.start.graded", { count: gradedAll, total: totalAll })} {rows} graded>
       {#snippet rowExtra(row)}
         {@const p = progressById.get(row.key)}
