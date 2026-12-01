@@ -26,8 +26,8 @@ export function gradingTargets(exercises: ExerciseRecord[]): GradingTarget[] {
   });
 }
 
-/** Which exercises the stepper stops at. */
-export type TargetFilter = (exercise: ExerciseRecord) => boolean;
+/** Which exercises (and, for an exercise pass by part, which part keys) the stepper stops at. */
+export type TargetFilter = (exercise: ExerciseRecord, partKey?: string | null) => boolean;
 
 /** Grading skips MC questions: they are checked in the MC tab of "Check automatic results" (issue #367). */
 export const skipMc: TargetFilter = (exercise) => !isMcQuestion(exercise);
@@ -39,7 +39,7 @@ export function stepTargets(exercises: ExerciseRecord[], keep: TargetFilter = sk
 
 /** `stepTargets` over an existing `gradingTargets` list; keeps the target objects, so `all.indexOf` finds them. */
 export function keepTargets(all: GradingTarget[], keep: TargetFilter): GradingTarget[] {
-  const kept = all.filter((t) => keep(t.exercise));
+  const kept = all.filter((t) => keep(t.exercise, t.partKey));
   return kept.length > 0 ? kept : all;
 }
 

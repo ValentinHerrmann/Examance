@@ -145,6 +145,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     docs: "grading",
     sections: [
       { headingKey: "help.topics.grading.s1.h", bodyKeys: ["help.topics.grading.s1.p1"], docs: "grading#blind" },
+      { headingKey: "help.topics.grading.s8.h", bodyKeys: ["help.topics.grading.s8.p1"], docs: "grading#by-exercise" },
       { headingKey: "help.topics.grading.s2.h", bodyKeys: ["help.topics.grading.s2.p1", "help.topics.grading.s2.p2"], docs: "grading#tools" },
       { headingKey: "help.topics.grading.s6.h", bodyKeys: ["help.topics.grading.s6.p1"], docs: "grading#parts" },
       { headingKey: "help.topics.grading.s7.h", bodyKeys: ["help.topics.grading.s7.p1"], docs: "grading#exercise-check" },

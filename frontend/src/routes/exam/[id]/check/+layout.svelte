@@ -21,7 +21,7 @@
   const check = provideCheckStats(new CheckStats());
 
   let active = $derived(page.url.pathname.endsWith("/check/ai") ? "ai" : "mc");
-  // An item view (MC item, AI review in the grading workspace) has its own back link and no tabs.
+  // An item view (MC item; an old AI review link on its way to the exercise pass) has its own back link and no tabs.
   let itemView = $derived(page.url.searchParams.has("submissionId"));
 
   let summary = $derived(check.stats ? summarizeMcCheck(check.stats.items, check.stats.agentItems) : null);

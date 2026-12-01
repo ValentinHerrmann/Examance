@@ -12,6 +12,32 @@ During the grading pass you see **"Anonymous student #3 of 26"**, never a name. 
 
 ![Blind grading](../screenshots/pitch/06-grading.jpg)
 
+## The recommended order {#workflow}
+
+The **Digital grading** step opens on a start page. A row of six linked steps shows the recommended order with their status:
+
+1. **Check MC**: confirm the multiple-choice detections, see [Check MC detections](./scanning#mc-verification).
+2. **Check AI suggestions** and 3. **Grade by exercise**: one exercise for all students, then the next, see [Grading by exercise](#by-exercise). Open AI suggestions of an exercise come first.
+4. **Review whole exams**: every exam once more as a whole, student by student, with every tool; fix what the narrow view missed. The button **Review whole exams** in the header opens it at any time.
+5. **Publish**: send the results to the students, see [Results](./results).
+6. **Objections**: answer them exercise by exercise again, see [Objections by exercise](#objections-by-exercise).
+
+Below it, **By exercise** lists every exercise with how many exams are graded, how many AI suggestions are open, and the buttons **Grade** and **Objections**.
+
+## Grading by exercise {#by-exercise}
+
+**Grade** opens a pass through one exercise: only the exams of this exercise that still need points, first those with an open AI suggestion, then those without points, each group in a mixed order that stays the same for this exercise. The bar above the scan names the exercise and the position; for an AI suggestion it shows the agent's reason and **Confirm & next** (each suggestion is still confirmed on its own).
+
+- **Only this exercise:** the scan shows the exercise's part of the pages (with a little room around it) and every writing page and extra sheet in full, so no answer written elsewhere is missed. **Focus** in the toolbox switches to whole pages. Without printed score boxes, or when a scan misses pages, whole pages are shown and a notice says so.
+- **No other points:** the score card shows only this exercise; total, grade, the closing remark, the other score boxes and the multiple-choice marks on the scan are hidden, so other exercises cannot sway the points.
+- **Whole exercise or part by part:** for an exercise with parts, the bar switches between grading the whole exercise per exam and one part for all exams at a time.
+- **Moving on:** the arrows in the header, **Next exercise** after the last part, and **Confirm & next** go to the next exam. After the last one, Examance offers the next exercise with open exams, the exams skipped in this one, or the overview.
+- Marks on writing pages count for this exercise without asking.
+
+## Objections by exercise {#objections-by-exercise}
+
+When students objected, **Objections (n)** next to an exercise opens the exams with an unanswered objection to it, oldest first. Answer in the review dialog as usual. Your reply texts are saved at once and kept until every objected exercise of that student has a reply text; only then can you **Send reply**, so each student gets one updated result and one e-mail. To send a partial reply right away, open the exam in **Review whole exams**.
+
 ## The grading view {#workspace}
 
 - **Controls on the left:** from tablet width the toolbox, the **Scoring** card and the bottom bar float on the left of the scan, so a right hand writing on the scan covers none of them; the page sits beside them. Left-handed teachers move them to the right under [Settings → Grading view layout](settings.md#grading-layout). On phones the toolbox is a strip above the scan and the **Scoring** card a sheet below it.

@@ -1,21 +1,17 @@
 <script lang="ts" module>
-  import type { TargetFilter as Filter } from "#lib/grading/gradingTargets";
+  import type { PassUnit } from "#lib/grading/exercisePass";
 
-  /** Narrows the session (the AI review): only these students, and the stepper stops only at the exercises `keep` returns for each; absent = every student, MC skipped. */
+  /** An exercise pass (issue #236): these students in this order, the stepper only at the unit's targets, and nothing of the other exercises shown; absent = every student, MC skipped. */
   export interface GradingScope {
-    submissionIds: ReadonlySet<string>;
-    keep: (submissionId: string) => Filter;
-    /** Records the exercises confirmed while a student was shown, before Next leaves them. */
-    settle: (submissionId: string, confirmedExerciseIds: string[]) => void;
-    /** The next student index with open items after `fromIndex`, wrapping around; null when none are left. */
-    nextOpen: (order: string[], fromIndex: number) => number | null;
-    /** Called instead of the end-of-submissions dialog once nothing is left open. */
+    order: readonly string[];
+    unit: PassUnit;
+    /** Called instead of the end-of-submissions dialog when Next leaves the last student. */
     onDone: () => void;
   }
 </script>
 
 <script lang="ts">
-  // One grading flow (issue #368): the grade route and the AI review of "Check automatic results" both run it; `scope` narrows it to some students and exercises.
+  // One grading flow (issues #236, #368): the full review of the grade route and every exercise pass (grading, AI review, objections) run it; `scope` narrows it to one exercise.
   import type { Snippet } from "svelte";
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -40,6 +36,7 @@
   import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
   import { isAgentSuggestion, isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
+  import { unitKeeps } from "#lib/grading/exercisePass";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
   import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
@@ -57,7 +54,7 @@
   interface Props {
     examId: string;
     scope?: GradingScope;
-    /** Shown above the workspace (the AI review's bar), with the shown student's exercises and position. */
+    /** Shown above the workspace (the pass bar), with the shown student's exercises and position. */
     banner?: Snippet<[{ exercises: ExerciseRecord[]; position: number; total: number }]>;
   }
 
@@ -70,6 +67,8 @@
   let allExercises: ExerciseRecord[] = $state.raw([]);
   /** Printed score boxes the viewer fills in (issue #187); null when the exam has no usable layout. */
   let scoreBoxes: ScoreBoxContext | null = $state.raw(null);
+  /** The shown version's layout has loaded (null `scoreBoxes` then means none): a pass says why it shows whole pages. */
+  let layoutReady = $state(false);
 
   let currentIndex = $derived($gradingStore.currentIndex);
   let currentSub = $derived(submissions[currentIndex]);
@@ -80,14 +79,13 @@
     return exercisesForSubmission(allExercises, exam, sub ?? {});
   }
   let exercises = $derived(exercisesFor(currentSub));
-  /** Where the stepper stops for a submission: the scope's exercises, else every non-MC one (issue #367). */
-  const filterFor = (sub: SubmissionRecord | undefined): TargetFilter => (scope && sub ? scope.keep(sub.id) : skipMc);
-  let stepFilter = $derived(filterFor(currentSub));
+  /** Where the stepper stops: the pass's unit, else every non-MC exercise (issue #367). */
+  let stepFilter = $derived<TargetFilter>(scope ? unitKeeps(scope.unit) : skipMc);
 
-  /** Keeps the stamp target inside the shown version: a target of another version's exercise would grade nothing. */
-  function selectFirstTargetIfForeign(list: ExerciseRecord[], sub: SubmissionRecord | undefined) {
+  /** Keeps the stamp target inside the shown version (a target of another version's exercise would grade nothing); a pass starts every student on the unit's first target. */
+  function selectFirstTargetIfForeign(list: ExerciseRecord[]) {
     const active = get(gradingStore).activeExerciseId;
-    if (list.length > 0 && (!active || !list.some((ex) => ex.id === active))) selectTarget(stepTargets(list, filterFor(sub))[0]);
+    if (list.length > 0 && (scope || !active || !list.some((ex) => ex.id === active))) selectTarget(stepTargets(list, stepFilter)[0]);
   }
 
   // Score-box layouts per version, loaded once each; the shown one follows the current student's version.
@@ -102,8 +100,11 @@
       scoreBoxLoads.set(versionId, load);
     }
     scoreBoxes = null;
+    layoutReady = false;
     void load.then((ctx) => {
-      if (scoreBoxVersion === versionId) scoreBoxes = ctx;
+      if (scoreBoxVersion !== versionId) return;
+      scoreBoxes = ctx;
+      layoutReady = true;
     });
   });
   let scoreInputs = $derived($gradingStore.scoreInputs);
@@ -144,7 +145,8 @@
     reviewsReady = initReviews(examId);
     try {
       const all = await submissionRepository.getByExamId(examId, key);
-      submissions = scope ? all.filter((s) => scope.submissionIds.has(s.id)) : all;
+      const byId = new Map(all.map((s) => [s.id, s]));
+      submissions = scope ? scope.order.map((id) => byId.get(id)).filter((s) => s !== undefined) : all;
     } catch (err) {
       // An empty list would read as "no submissions for this exam".
       submissionsLoadError = translate("grading.page.submissionsLoadFailed", {
@@ -162,7 +164,7 @@
     const shown = exercisesFor(shownSub);
     // Through the targets: an exercise with parts and no points of its own is never the target itself (issue #234).
     if (targetExerciseId) selectTarget(gradingTargets(shown).find((tg) => tg.exercise.id === targetExerciseId));
-    selectFirstTargetIfForeign(shown, shownSub);
+    selectFirstTargetIfForeign(shown);
     if (submissions.length > 0) {
       await initExerciseScores(submissions[get(gradingStore).currentIndex]);
     }
@@ -248,7 +250,7 @@
     gradingStore.setMcState({});
     gradingStore.markClean();
     const subExercises = exercisesFor(sub);
-    selectFirstTargetIfForeign(subExercises, sub);
+    selectFirstTargetIfForeign(subExercises);
     const key = get(sessionStore).sessionKey;
     scoresLoadError = "";
     let existingScores: ExerciseScoreRecord[];
@@ -419,12 +421,9 @@
     switching = true;
     try {
       if (!(await settleBeforeSwitch("grading.page.unsavedNext"))) return;
-      if (scope) {
-        nextInScope(scope);
-        return;
-      }
       if (currentIndex >= submissions.length - 1) {
-        gradingStore.setShowLastSubModal(true);
+        if (scope) scope.onDone();
+        else gradingStore.setShowLastSubModal(true);
         return;
       }
       // currentIndex derives from the store and changes on set: compute the target once.
@@ -434,21 +433,6 @@
     } finally {
       switching = false;
     }
-  }
-
-  /** The AI review's Next: the next student with open suggestions, wrapping around, or back to the list when none are left. */
-  function nextInScope(review: GradingScope) {
-    const sub = submissions[currentIndex];
-    const mcState = get(gradingStore).mcState;
-    if (sub) review.settle(sub.id, Object.keys(mcState).filter((id) => isAgentSuggestion(mcState[id]?.omrMeta) && mcState[id]?.omrMeta?.reviewedAt));
-    // currentIndex derives from the store and changes on set: compute the target once.
-    const target = review.nextOpen(submissions.map((s) => s.id), currentIndex);
-    if (target === null) {
-      review.onDone();
-      return;
-    }
-    gradingStore.setCurrentIndex(target);
-    void initExerciseScores(submissions[target]);
   }
 
   async function prevStudent() {
@@ -468,7 +452,7 @@
     gradingStore.setShowLastSubModal(false);
   }
 
-  /** Confirms the open AI suggestion of the active exercise, if there is one, and steps on (the AI review's "Confirm & next"). */
+  /** Confirms the open AI suggestion of the active exercise, if there is one, and steps on (the pass bar's "Confirm & next"). */
   export async function confirmAndNext(): Promise<void> {
     const state = get(gradingStore);
     // While the scan loads the store refuses the confirmation (its marks are not there yet): stepping on would leave the suggestion open unnoticed.
@@ -536,6 +520,8 @@
       onFlush={flushForReply}
       {scoreBoxes}
       {stepFilter}
+      unit={scope?.unit ?? null}
+      {layoutReady}
     />
   {/if}
 </div>

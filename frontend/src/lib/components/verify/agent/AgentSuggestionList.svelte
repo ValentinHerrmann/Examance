@@ -2,11 +2,11 @@
   import type { AgentSuggestionItem } from "#lib/grading/agentSuggestions";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
-  import { aiCheckHref } from "#lib/utils/links";
-  import { faCheck, faCircle, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+  import { exercisePassHref, gradeHref } from "#lib/utils/links";
+  import { faCheck, faCircle, faPenToSquare, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, FilterPills, Icon } from "#lib/components/ui";
 
-  /** The AI tab's list (issue #368): suggestions grouped by exercise, filtered by state; each row opens its review in the grading workspace, never confirms here (GDPR Art. 22, issue #361). */
+  /** The AI tab's list (issue #368): suggestions grouped by exercise, filtered by state; an exercise's button and each row open its exercise pass (issue #236), never confirm here (GDPR Art. 22, issue #361). */
   interface Props {
     examId: string;
     /** Open first, then confirmed (`collectAgentSuggestions`). */
@@ -22,9 +22,9 @@
 
   // Grouped by exercise in the order the items come: one section per exercise with its own open count.
   let groups = $derived.by(() => {
-    const map = new Map<string, { label: string; items: AgentSuggestionItem[]; open: number }>();
+    const map = new Map<string, { label: string; items: AgentSuggestionItem[]; open: number; onMc: boolean }>();
     for (const item of shown) {
-      const group = map.get(item.exerciseId) ?? { label: item.exerciseLabel, items: [], open: 0 };
+      const group = map.get(item.exerciseId) ?? { label: item.exerciseLabel, items: [], open: 0, onMc: item.onMc };
       group.items.push(item);
       if (!item.reviewedAt) group.open += 1;
       map.set(item.exerciseId, group);
@@ -32,7 +32,9 @@
     return [...map.entries()];
   });
 
-  const href = (item: AgentSuggestionItem) => aiCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId });
+  // An MC question has no exercise pass (it is checked in the MC tab): its stray suggestion opens in the full review.
+  const href = (item: AgentSuggestionItem) =>
+    item.onMc ? gradeHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId }) : exercisePassHref(examId, item.exerciseId, { start: item.submissionId });
 </script>
 
 <section class="min-w-0 {className}" aria-label={$t("scanning.check.ai.listTitle")}>
@@ -59,6 +61,9 @@
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
           <h3 class="m-0 text-sm font-semibold text-content">{group.label}</h3>
           <Badge size="xs" severity={group.open > 0 ? "warning" : "success"}>{$t("scanning.verify.agentQueue.open")}: {group.open}</Badge>
+          {#if group.open > 0 && !group.onMc}
+            <Button size="sm" icon={faPenToSquare} href={exercisePassHref(examId, exerciseId)} class="ml-auto" title={$t("scanning.check.ai.passHint")}>{$t("scanning.check.ai.pass")}</Button>
+          {/if}
         </div>
         <div class="divide-y divide-line px-4">
           {#each group.items as item (item.submissionId)}

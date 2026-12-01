@@ -1,0 +1,35 @@
+# Grading by exercise
+
+Issue #236. Besides the full review (one student after another, every exercise), the grade step runs **exercise passes**: one exercise (or one part) for every student that still needs it, with nothing of the other exercises in view. AI suggestions are reviewed in the same pass, and objections can be answered the same way.
+
+## Routes
+
+`routes/exam/[id]/grade/+page.svelte` picks one of three views:
+
+| URL | View |
+|---|---|
+| `/grade` | `grading/GradingStart`: the recommended order (`grading/GradingWorkflow`) and every exercise's progress (`verify/ReviewProgress` with `rowExtra`) |
+| `/grade?submissionId=…`, `/grade?view=full` | the full review, `grading/GradingSession` without a scope (unchanged behaviour; every older `gradeHref` link lands here) |
+| `/grade?exercise=<id>[&parts=1][&part=<key>][&objections=1][&start=<submissionId>]` | an exercise pass, `grading/ExercisePass` (`exercisePassHref`) |
+
+`isGradeActivePath` treats only the last two as the full-screen grading view; the bare `/grade` is an ordinary step page. The old AI review link `check/ai?submissionId&exerciseId` only redirects to the pass.
+
+## The pass
+
+- **Order** (`lib/grading/exercisePass.ts`, pure): `gradingPassOrder` takes the students whose version has the exercise, first those with an unconfirmed AI suggestion, then those whose unit is open (`unitOpen`, the same rule as `buildGradingSheet`: a stored 0 is graded, a part needs its own value, a typed total grades its parts). Inside each block the order is `shuffleRank` (FNV-1a over exam, exercise, part and submission id): mixed, different per exercise, the same after a reload. `objectionPassOrder` takes the students with an unanswered objection for the unit (a sent or held reply text or a points change answers), oldest first. The order is fixed when the pass starts; students graded during it stay reachable with Prev.
+- **Units** (`passUnits`): a whole exercise, or with "Part by part" one unit per part (plus the rest when it carries points). MC questions have none.
+- **Data** (`exercisePassLoad.ts` `loadPassData`): exam, every version's exercises, submissions and every score row in one read (`scoreRepository.getByExamId`), plus the objections overview. A failed read is an error state, never "everything graded".
+- **Session**: `GradingSession` takes the pass as its `scope` (`order`, `unit`, `onDone`). The stepper keeps only the unit's targets (`unitKeeps`, `TargetFilter` sees the part key), every student starts on the unit's first target, and leaving the unit's last target goes to the next student without the "switch student?" question. Saves are unchanged: every exercise of the student is written with its loaded value, so the hidden ones are never cleared.
+- **End**: after the last student `ExercisePass` reloads the counts and offers the next unit with open students (`nextOpenUnit`, exam order, wrapping), the students skipped in this one, or the overview, through `ui/HeroDialog`.
+
+## What a pass hides
+
+The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts the pass's students, `ScoreCard` shows only the unit's exercise and no `GradeSummaryCard` or closing remark, `buildScoreBoxValues` fills only the unit's boxes (`only`, no Σ or grade) and the viewer draws no MC stamps.
+
+## The crop
+
+`lib/grading/exerciseCrop.ts` `cropBands` turns the unit's areas from `exerciseRegions.ts` into one entry per scan page: `band` (the area plus `CROP_PADDING_PT`, 10 mm, possibly across pages), `full` (writing pages owned by no area, header or points table, and scan pages beyond the template: extra sheets, pages scanned twice) or `hidden`. `ExerciseFocus.crop` maps the bands to canvas pixels through the page homography (`templateTopToCanvasY`) and `grading/ScanPage` shows the band by clipping and shifting the full-size canvases, so stroke coordinates, pointer mapping, undo and the annotation layer never change. The toolbar's focus switch turns the crop off (whole pages, dimmed as in issue #235). Without a usable region map (no score boxes, a scan short of pages) whole pages show with a notice (`noticeWholePages`). In a pass, the mark guard offers only the unit's targets; a mark on a writing page goes to the active target unasked.
+
+## Held objection replies
+
+Reply texts typed in the review dialog are held in the submission's sealed `GradingReviewRecord` (`drafts`, in `REVIEW_CODEC`'s sealed fields; storage follows the account's mode like the record) by `reviewService.holdDraft` (1.5 s debounce, flushed on a student switch and when the page closes). A record created only for drafts has no items, so the reply still records the first points. `showReview` brings them back as drafts; a sent reply stores the record without them. In a pass (`ReviewDialog held`) "Send reply" waits until every objected item of the student has a reply text, so a student gets one republish and one mail; the full review keeps the partial reply.

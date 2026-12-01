@@ -276,3 +276,20 @@ export function newStroke(
     pageNumber: page,
   };
 }
+
+/** The 1-based page a pointer event landed on (its `[data-page]` ancestor), or null outside the stack. */
+export function pageOfEvent(e: PointerEvent, pageCount: number): number | null {
+  const el = (e.target as Element | null)?.closest?.("[data-page]") as HTMLElement | null;
+  const page = Number(el?.dataset.page);
+  return page >= 1 && page <= pageCount ? page : null;
+}
+
+/** Maps client coordinates to the overlay's canvas pixels; measures it once per call site, not per coalesced event. A cropped page (issue #236) shifts the whole canvas, so the mapping stays exact. */
+export function clientToCanvas(overlay: HTMLCanvasElement | undefined): ((e: { clientX: number; clientY: number }) => { x: number; y: number }) | null {
+  if (!overlay) return null;
+  const rect = overlay.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  const sx = overlay.width / rect.width;
+  const sy = overlay.height / rect.height;
+  return (e) => ({ x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy });
+}

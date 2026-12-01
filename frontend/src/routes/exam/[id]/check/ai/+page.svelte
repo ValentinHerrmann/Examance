@@ -1,19 +1,15 @@
 <script lang="ts">
-  // The AI tab of "Check automatic results" (issue #368): the suggestions' list, or with `?submissionId&exerciseId` their review in the grading workspace, limited to the open suggestions.
+  // The AI tab of "Check automatic results" (issue #368): the suggestions' list. Suggestions are reviewed in the exercise pass (issue #236); the old review link `?submissionId&exerciseId` only redirects there.
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { untrack } from "svelte";
   import { faArrowsRotate } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { aiCheckHref, mcCheckHref } from "#lib/utils/links";
+  import { exercisePassHref, mcCheckHref } from "#lib/utils/links";
   import { useCheckStats } from "#lib/grading/checkStats.svelte";
-  import type { AgentSuggestionItem } from "#lib/grading/agentSuggestions";
-  import { AgentReviewQueue } from "#lib/grading/agentReview";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
-  import GradingSession, { type GradingScope } from "#lib/components/grading/GradingSession.svelte";
   import ReviewProgress from "#lib/components/verify/ReviewProgress.svelte";
   import AgentSuggestionList from "#lib/components/verify/agent/AgentSuggestionList.svelte";
-  import AgentReviewBar from "#lib/components/verify/agent/AgentReviewBar.svelte";
   import { Alert, Button, EmptyState, PageShell, Spinner } from "#lib/components/ui";
 
   const check = useCheckStats();
@@ -24,52 +20,15 @@
   let items = $derived(check.stats?.agentItems ?? []);
   let confirmedCount = $derived(items.filter((i) => i.reviewedAt).length);
 
-  /** The review walks the suggestions open when it starts, plus the one asked for (a confirmed one reopened); later loads must not change it under the teacher (`AgentReviewQueue`). */
-  function scopeOf(all: AgentSuggestionItem[], subId: string, exId: string): GradingScope {
-    const queue = new AgentReviewQueue(all, { submissionId: subId, exerciseId: exId });
-    return {
-      submissionIds: queue.submissionIds,
-      keep: (id) => queue.keep(id),
-      settle: (id, confirmed) => queue.settle(id, confirmed),
-      nextOpen: (order, from) => queue.nextWithOpen(order, from),
-      onDone: () => void goto(aiCheckHref(examId)),
-    };
-  }
-
-  // Raw: built once per review; GradingSession reads it at mount.
-  let scope = $state.raw<GradingScope | null>(null);
-  let scopeFor = $state("");
-  let session: ReturnType<typeof GradingSession> | undefined = $state();
-
   $effect.pre(() => {
-    const key = submissionId ? `${examId}:${submissionId}:${exerciseId}` : "";
-    const stats = check.stats;
-    untrack(() => {
-      if (!key) {
-        scope = null;
-        scopeFor = "";
-      } else if (stats && key !== scopeFor) {
-        scopeFor = key;
-        scope = scopeOf(stats.agentItems, submissionId, exerciseId);
-      }
-    });
+    const sub = submissionId;
+    const ex = exerciseId;
+    if (sub && ex) untrack(() => void goto(exercisePassHref(examId, ex, { start: sub }), { replaceState: true }));
   });
 </script>
 
-{#if submissionId}
-  {#if scope}
-    {#key scopeFor}
-      <GradingSession bind:this={session} {examId} {scope}>
-        {#snippet banner({ exercises, position, total })}
-          <AgentReviewBar {examId} {exercises} {position} {total} onConfirmNext={() => void session?.confirmAndNext()} />
-        {/snippet}
-      </GradingSession>
-    {/key}
-  {:else if check.errorMsg}
-    <Alert severity="danger" class="m-3">{check.errorMsg}</Alert>
-  {:else}
-    <div class="p-12 text-center text-sm text-muted"><Spinner class="mr-2" />{$t("scanning.verify.loading")}</div>
-  {/if}
+{#if submissionId && exerciseId}
+  <div class="p-12 text-center text-sm text-muted"><Spinner class="mr-2" />{$t("scanning.verify.loading")}</div>
 {:else}
   <PageShell width="fluid">
     <ExamPageHeader {examId} step="verify" title={$t("scanning.check.ai.heading")} hint={$t("scanning.check.ai.description")} helpTopic="agents">

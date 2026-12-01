@@ -18,9 +18,11 @@
     exercises: ExerciseRecord[];
     /** Saves the pending score edits first; rejects when that fails. */
     onFlush: () => Promise<void>;
+    /** An exercise pass (issue #236): the dialog shows only the pass's exercise, and the reply waits until every objected item has a reply text (one republish and one mail per student). */
+    held?: boolean;
   }
 
-  let { examId, sub, exercises, onFlush }: Props = $props();
+  let { examId, sub, exercises, onFlush, held = false }: Props = $props();
 
   let thread = $derived($reviewStore.thread);
 
@@ -89,7 +91,11 @@
     {/each}
   </div>
   <p class="m-0 mt-4 text-sm text-muted">{$t("review.bar.hint")}</p>
-  {#if unanswered > 0}<p class="m-0 mt-1 text-sm text-warning-fg">{$t("review.bar.unanswered", { count: unanswered })}</p>{/if}
+  {#if held && unanswered > 0}
+    <p class="m-0 mt-1 text-sm text-muted">{$t("review.bar.held", { count: unanswered })}</p>
+  {:else if unanswered > 0}
+    <p class="m-0 mt-1 text-sm text-warning-fg">{$t("review.bar.unanswered", { count: unanswered })}</p>
+  {/if}
 
   {#snippet footer()}
     {#if $reviewStore.canMail}
@@ -100,7 +106,7 @@
         <p class="m-0 text-xs text-muted">{$t("review.bar.notifyNoFactor")}</p>
       </div>
     {/if}
-    <Button icon={actionIcons.send} loading={$reviewStore.sending} disabled={$reviewStore.sending || $reviewStore.lockFailed} onClick={send}>
+    <Button icon={actionIcons.send} loading={$reviewStore.sending} disabled={$reviewStore.sending || $reviewStore.lockFailed || (held && unanswered > 0)} onClick={send}>
       {thread?.repliedAt ? $t("review.bar.resend") : $t("review.bar.send")}
     </Button>
   {/snippet}

@@ -46,12 +46,13 @@ export class ScoreBoxLayer {
     w: number,
     h: number,
     exercises: ExerciseRecord[],
-    scores: { scoreInputs: Record<string, number | null>; partInputs: Record<string, PartScores> }
+    scores: { scoreInputs: Record<string, number | null>; partInputs: Record<string, PartScores> },
+    only?: string
   ) {
     const ctx = this.ctx;
     // The template's pages come first in a stored scan; pages after them (scanned twice, filler backs of older copies) get no boxes (issue #220).
     if (!ctx || this.pageCount < ctx.pages.length || !ctx.pages[page - 1]?.scoreBoxes?.length) return;
-    const values = buildScoreBoxValues({ ...ctx, exercises, ...scores });
+    const values = buildScoreBoxValues({ ...ctx, exercises, ...scores, only });
     if (values.size === 0) return;
     if (!this.aligned.has(page)) {
       this.align(page);

@@ -12,6 +12,8 @@ Issue #226. A student who opens their graded exam through the result link (`docs
 
 Opening is reported honestly: when the "opened" call or the fresh read fails, the error stays in `reviewStore`, the reply field is hidden, the objection shows as not locked yet and a retry button runs `showReview` again.
 
+In an exercise pass (issue #236) reply texts are held in the record until every objected item has one, see `docs/dev/grading_by_exercise.md`.
+
 Score edits outside a reply are never published automatically: the Share page's "Update shared result" row action calls the same `republishShare`.
 
 ## Overview tab

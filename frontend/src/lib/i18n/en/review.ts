@@ -81,6 +81,7 @@ export const review: Translations['review'] = {
         resend: 'Send reply again',
         hint: 'Saves the points, updates the result under the same link and sends your replies.',
         unanswered: '{count} exercises have no reply yet. Unless you change their points, the objection stays open.',
+        held: 'Your replies are saved. The reply goes to the student once every objection has a reply text; {count} still open (also in other exercises). To send right away, use the whole-exam review.',
         notify: 'Notify student by e-mail',
         notifyNoFactor: 'This link opens without a code, so it is never sent by e-mail.',
         sent: 'Reply sent.',

@@ -30,6 +30,8 @@
     /** Exercises the stepper stops at (`stepTargets`). */
     stepFilter?: TargetFilter;
     atFirstStudent: boolean;
+    /** An exercise pass (issue #236): no totals, grade or closing remark, only the pass's exercise. */
+    focus?: boolean;
     onFlush: () => Promise<void>;
     /** The closing remark's edits (`ScanCanvasViewer.setRemark`/`confirmRemark`). */
     onRemark: (text: string) => void;
@@ -39,7 +41,7 @@
     class?: string;
   }
 
-  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
+  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, focus = false, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
 
   const KEY = "grading_score_card_collapsed";
   const wide = minWidth("md");
@@ -63,7 +65,7 @@
   aria-label={$t("grading.workspace.scorePanel")}
 >
   <div class="shrink-0 border-b border-line py-1.5 pr-1 pl-2">
-    <GradeSummaryCard {isFullyGraded} {sumGradedScores} {gradedCount} exercisesLength={exercises.length} {totalMaxPoints} {gradedMaxPoints} {gradeDetail}>
+    <GradeSummaryCard {isFullyGraded} {sumGradedScores} {gradedCount} exercisesLength={exercises.length} {totalMaxPoints} {gradedMaxPoints} {gradeDetail} title={focus ? $t("grading.pass.cardTitle") : undefined}>
       {#snippet end()}
         <!-- Points down while folded ("open"), up while open ("fold"). -->
         <Button
@@ -83,13 +85,15 @@
 
   {#if !collapsed}
     <ScoreEntry {examId} submissionId={currentSub?.id} {exercises} {onStep} />
-    <div class="shrink-0 border-t border-line">
-      <ClosingRemarkField onSet={onRemark} onConfirm={onConfirmRemark} />
-    </div>
+    {#if !focus}
+      <div class="shrink-0 border-t border-line">
+        <ClosingRemarkField onSet={onRemark} onConfirm={onConfirmRemark} />
+      </div>
+    {/if}
   {/if}
 
   <div class="flex shrink-0 flex-col gap-1.5 px-1 py-1 {collapsed ? '' : 'border-t border-line'}">
     <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput={collapsed} />
-    <ReviewReplyBar {examId} sub={currentSub} {exercises} {onFlush} />
+    <ReviewReplyBar {examId} sub={currentSub} {exercises} {onFlush} held={focus} />
   </div>
 </section>

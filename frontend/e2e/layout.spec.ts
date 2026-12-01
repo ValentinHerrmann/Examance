@@ -323,7 +323,7 @@ test('[layout] the grade page keeps the score list roomy with an objection', asy
     { exam: examId, bytes: scanBytes }
   );
 
-  await visit(page, `/exam/${examId}/grade`);
+  await visit(page, `/exam/${examId}/grade?view=full`);
   const reply = page.getByRole('textbox', { name: label('review.thread.reply') });
   const viewport = page.viewportSize()!;
   const desktop = viewport.width >= 768;
@@ -460,7 +460,7 @@ test('[layout] shell: navbar, sidebar, grade page, widths and touch targets', as
     await expect(sidebar).toBeVisible();
     const w = (await sidebar.boundingBox())!.width;
     expect(w, `sidebar width on overview at ${width}px`).toBeCloseTo(width >= 1280 ? 224 : 64, -1);
-    await visit(page, `/exam/${examId}/grade`);
+    await visit(page, `/exam/${examId}/grade?view=full`);
     if (await sidebar.isVisible()) {
       expect((await sidebar.boundingBox())!.width, 'sidebar is a rail on grade').toBeCloseTo(64, -1);
     }
@@ -468,7 +468,7 @@ test('[layout] shell: navbar, sidebar, grade page, widths and touch targets', as
 
   // Grade page: .app-main must not scroll vertically on the target devices.
   if (['laptop-150', 'laptop-125', 'desktop', 'ipad-portrait', 'ipad-landscape'].includes(name)) {
-    await visit(page, `/exam/${examId}/grade`);
+    await visit(page, `/exam/${examId}/grade?view=full`);
     const v = await page.evaluate(() => {
       const el = document.querySelector('.app-main')!;
       return el.scrollHeight - el.clientHeight;

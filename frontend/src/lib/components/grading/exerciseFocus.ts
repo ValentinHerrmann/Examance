@@ -12,6 +12,11 @@ import { canvasToTemplateY, paintFocus, templateTopToCanvasY } from '#lib/gradin
 import type { ScoreBoxContext } from '#lib/grading/scoreBoxes';
 import type { ScoreBoxLayer } from '#lib/grading/scoreBoxLayer';
 import type { Point } from './pointerInput';
+import { cropBands } from '#lib/grading/exerciseCrop';
+import type { PassUnit } from '#lib/grading/exercisePass';
+
+/** A page of an exercise pass's cropped scan (issue #236); `band` in canvas pixels. */
+export type PageCrop = { kind: 'hidden' } | { kind: 'full' } | { kind: 'band'; top: number; bottom: number };
 
 export interface ExerciseFocusView {
   exercises(): ExerciseRecord[];
@@ -26,6 +31,8 @@ export interface ExerciseFocusView {
   pageTop(page: number): number | null;
   /** Shows the question; null when nobody can answer (then marks go to the active target unasked). */
   ask(question: GuardQuestion): Promise<GuardAnswer> | null;
+  /** The exercise pass's unit; null in the full review. */
+  unit(): PassUnit | null;
 }
 
 export class ExerciseFocus {
@@ -40,6 +47,8 @@ export class ExerciseFocus {
   private followed = '';
   /** Id of the shown cool-off banner, so ending the cool-off never hides another notice. */
   private coolOffNotice: number | undefined;
+  /** Id of the "whole pages" notice of a pass, so the next scan replaces it. */
+  private cropNotice: number | undefined;
 
   constructor(private readonly view: ExerciseFocusView) {}
 
@@ -82,7 +91,7 @@ export class ExerciseFocus {
     }
     const targets = gradingTargets(this.view.exercises());
     const state = get(gradingStore);
-    const question = this.guard.question(page, at, activeTarget(targets, state.activeExerciseId, state.activePartLabel), targets, Date.now());
+    const question = this.narrow(this.guard.question(page, at, activeTarget(targets, state.activeExerciseId, state.activePartLabel), targets, Date.now()));
     const asking = question ? this.view.ask(question) : null;
     if (!question || !asking) return null;
     const submission = state.strokesSubmissionId;
@@ -96,6 +105,45 @@ export class ExerciseFocus {
       selectTarget(answer);
       return true;
     });
+  }
+
+  /** In a pass only the unit's targets can be offered; a mark on a writing page or another exercise's area goes to the active target unasked. */
+  private narrow(question: GuardQuestion | null): GuardQuestion | null {
+    const unit = this.view.unit();
+    if (!question || !unit) return question;
+    if (question.kind === 'pick') return null;
+    const candidates = question.candidates.filter((t) => t.exercise.id === unit.exerciseId && (unit.partKey === null || t.partKey === unit.partKey));
+    return candidates.length > 0 ? { ...question, candidates } : null;
+  }
+
+  /** The pass's cropped scan per page; null for whole pages (full review, the toolbar's focus switch off, or no printed area for the unit). */
+  crop(): PageCrop[] | null {
+    const unit = this.view.unit();
+    const map = this.usableMap();
+    if (!unit || !map || !get(gradingStore).focusDimming) return null;
+    const bands = cropBands(map, unit, this.view.pageCount());
+    if (!bands) return null;
+    return bands.map((band, i): PageCrop => {
+      if (band.kind !== 'band') return band;
+      const page = i + 1;
+      const canvas = this.view.focusCanvas(page);
+      const template = this.ctx?.pages[i];
+      if (!canvas || !template || canvas.height === 0) return { kind: 'full' };
+      this.view.scoreLayer.ensureAligned(page);
+      const H = this.view.scoreLayer.homography(page);
+      const toY = (top: number) => templateTopToCanvasY(H, top, template.pageWidthPt, template.pageHeightPt, canvas.height);
+      const top = band.top <= 0 ? 0 : Math.max(0, Math.round(toY(band.top)));
+      const bottom = band.bottom >= template.pageHeightPt ? canvas.height : Math.min(canvas.height, Math.round(toY(band.bottom)));
+      return bottom > top ? { kind: 'band', top, bottom } : { kind: 'hidden' };
+    });
+  }
+
+  /** A pass whose unit has no printed area (no score boxes, or a scan short of pages) shows whole pages and says why; `layoutReady` = the layout has finished loading. */
+  noticeWholePages(layoutReady: boolean) {
+    if (this.cropNotice !== undefined) this.view.notice()?.hide(this.cropNotice);
+    this.cropNotice = undefined;
+    if (!this.view.unit() || !layoutReady || this.scanPages === 0 || !get(gradingStore).focusDimming || this.crop()) return;
+    this.cropNotice = this.view.notice()?.show({ message: translate('grading.pass.noCrop'), timeoutMs: 8000 });
   }
 
   /** The banner while questions pause after "stay": a draining bar and a button to ask again at once. */
@@ -147,6 +195,12 @@ export class ExerciseFocus {
     const map = this.usableMap();
     const viewport = this.view.viewport();
     if (!map || !viewport) return;
+    // A cropped scan starts with the unit's own area.
+    if (this.crop()) {
+      this.followed = key;
+      viewport.scrollTo({ top: 0 });
+      return;
+    }
     const target = activeTarget(gradingTargets(this.view.exercises()), state.activeExerciseId, state.activePartLabel);
     if (!target) return;
     const region = targetRegion(map, target.exercise.id, target.partLabel);

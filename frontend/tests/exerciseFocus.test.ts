@@ -26,6 +26,7 @@ function fakeView() {
     notice: () => undefined,
     pageTop: (p) => (state.ready ? (p - 1) * 1000 : null),
     ask: () => null,
+    unit: () => null,
   };
   return { view, viewport, state };
 }

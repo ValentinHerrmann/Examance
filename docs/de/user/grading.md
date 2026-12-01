@@ -12,6 +12,32 @@ Während des Korrekturgangs sehen Sie **„Anonymer Schüler #3 von 26“**, nie
 
 ![Anonyme Korrektur](../../screenshots/pitch/06-grading.jpg)
 
+## Die empfohlene Reihenfolge {#workflow}
+
+Der Schritt **Digitale Korrektur** öffnet mit einer Startseite. Eine Zeile mit sechs verlinkten Schritten zeigt die empfohlene Reihenfolge samt Stand:
+
+1. **MC prüfen**: die Multiple-Choice-Erkennungen bestätigen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification).
+2. **KI-Vorschläge prüfen** und 3. **Nach Aufgaben korrigieren**: eine Aufgabe für alle Schüler, dann die nächste, siehe [Nach Aufgaben korrigieren](#by-exercise). Offene KI-Vorschläge einer Aufgabe kommen zuerst.
+4. **Ganze Arbeiten durchsehen**: jede Arbeit noch einmal als Ganzes, Schüler für Schüler, mit allen Werkzeugen; korrigieren Sie, was die enge Ansicht übersehen hat. Die Schaltfläche **Ganze Arbeiten durchsehen** in der Kopfzeile öffnet sie jederzeit.
+5. **Veröffentlichen**: die Ergebnisse an die Schüler schicken, siehe [Ergebnisse](./results).
+6. **Einsprüche**: wieder Aufgabe für Aufgabe beantworten, siehe [Einsprüche nach Aufgaben](#objections-by-exercise).
+
+Darunter listet **Nach Aufgaben** jede Aufgabe mit der Zahl der korrigierten Arbeiten und der offenen KI-Vorschläge sowie den Schaltflächen **Korrigieren** und **Einsprüche**.
+
+## Nach Aufgaben korrigieren {#by-exercise}
+
+**Korrigieren** öffnet einen Durchgang durch eine Aufgabe: nur die Arbeiten, die bei dieser Aufgabe noch Punkte brauchen, zuerst die mit offenem KI-Vorschlag, dann die ohne Punkte, jede Gruppe in einer gemischten Reihenfolge, die für diese Aufgabe gleich bleibt. Die Leiste über dem Scan nennt die Aufgabe und die Position; bei einem KI-Vorschlag zeigt sie die Begründung des Agenten und **Bestätigen & weiter** (jeder Vorschlag wird weiterhin einzeln bestätigt).
+
+- **Nur diese Aufgabe:** Der Scan zeigt den Ausschnitt der Aufgabe (mit etwas Rand) und jede Schreibseite und jedes Zusatzblatt ganz, damit keine Antwort an anderer Stelle übersehen wird. **Fokus** im Werkzeugkasten schaltet auf ganze Seiten. Ohne gedruckte Punktekästchen oder wenn dem Scan Seiten fehlen, erscheinen ganze Seiten, und ein Hinweis sagt das.
+- **Keine anderen Punkte:** Die Punktekarte zeigt nur diese Aufgabe; Summe, Note, Schlussbemerkung, die anderen Punktekästchen und die Multiple-Choice-Markierungen auf dem Scan sind ausgeblendet, damit andere Aufgaben die Punkte nicht beeinflussen.
+- **Ganze Aufgabe oder Teilaufgaben einzeln:** Bei einer Aufgabe mit Teilaufgaben wechselt die Leiste zwischen der ganzen Aufgabe je Arbeit und einer Teilaufgabe für alle Arbeiten nacheinander.
+- **Weiter:** Die Pfeile in der Kopfzeile, **Nächste Aufgabe** nach der letzten Teilaufgabe und **Bestätigen & weiter** gehen zur nächsten Arbeit. Nach der letzten bietet Examance die nächste Aufgabe mit offenen Arbeiten, die bei dieser übersprungenen Arbeiten oder die Übersicht an.
+- Markierungen auf Schreibseiten zählen ohne Rückfrage für diese Aufgabe.
+
+## Einsprüche nach Aufgaben {#objections-by-exercise}
+
+Haben Schüler Einspruch erhoben, öffnet **Einsprüche (n)** neben einer Aufgabe die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieses Schülers einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jeder Schüler ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten durchsehen**.
+
 ## Die Korrekturansicht {#workspace}
 
 - **Bedienelemente links:** Ab Tablet-Breite schweben Werkzeugleiste, die Karte **Bewertung** und die untere Leiste links über dem Scan, damit eine rechte Schreibhand nichts davon verdeckt; die Seite steht daneben. Linkshänder legen sie unter [Einstellungen → Anordnung der Korrekturansicht](settings.md#grading-layout) nach rechts. Auf Smartphones liegt die Werkzeugleiste über dem Scan und die Karte **Bewertung** als Leiste darunter.

@@ -17,6 +17,7 @@
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
+  import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
     examId: string;
@@ -46,6 +47,10 @@
     scoreBoxes?: ScoreBoxContext | null;
     /** Exercises the stepper stops at; MC questions are skipped by default (issue #367). */
     stepFilter?: TargetFilter;
+    /** The exercise pass's unit (issue #236): only its exercise shows, no total or grade; null = full review. */
+    unit?: PassUnit | null;
+    /** The score-box layout has finished loading. */
+    layoutReady?: boolean;
   }
 
   let {
@@ -69,8 +74,13 @@
     onStayOnLastSub,
     onFlush,
     scoreBoxes = null,
-    stepFilter = skipMc
+    stepFilter = skipMc,
+    unit = null,
+    layoutReady = false
   }: Props = $props();
+
+  // A pass shows only its exercise: other scores and the grade would bias the points (issue #236).
+  let cardExercises = $derived(unit ? exercises.filter((ex) => ex.id === unit.exerciseId) : exercises);
 
   /* Controls on the teacher's chosen side (issue #328). */
   let side = $derived($capabilitiesStore?.gradingControlsSide ?? "left");
@@ -96,10 +106,16 @@
     const state = $gradingStore;
     const next = stepActive(all, targets, state.activeExerciseId, state.activePartLabel, dir);
     if (next.kind === "before") {
-      if (currentIndex > 0) wrap = -1;
+      // A pass moves on through the students without asking: one exercise is all there is to grade.
+      if (currentIndex > 0 && unit) void onPrev();
+      else if (currentIndex > 0) wrap = -1;
       return;
     }
     if (next.kind === "after") {
+      if (unit) {
+        void onNext();
+        return;
+      }
       // The last student: the end-of-submissions dialog answers instead.
       if (currentIndex >= submissions.length - 1) void onNext();
       else wrap = 1;
@@ -152,7 +168,8 @@
   {currentIndex}
   submissionsLength={submissions.length}
   {currentSub}
-  {calculatedGrade}
+  calculatedGrade={unit ? null : calculatedGrade}
+  {unit}
   {saveStatus}
   {onPrev}
   {onNext}
@@ -166,12 +183,13 @@
       data-grading-rail
     >
       <div class="contents md:block md:h-full" bind:clientWidth={toolboxWidth}>
-        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} />
+        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
       </div>
       <div class="contents md:block md:h-full" bind:clientWidth={cardWidth}>
         <ScoreCard
           {examId}
-          {exercises}
+          exercises={cardExercises}
+          focus={unit !== null}
           {currentSub}
           {isFullyGraded}
           {sumGradedScores}
@@ -198,6 +216,8 @@
       {exercises}
       {onSubmissionHydrated}
       {scoreBoxes}
+      {unit}
+      {layoutReady}
       {side}
       inset={railInset}
       onAskTarget={(question) => switchDialog?.ask(question) ?? null}

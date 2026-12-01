@@ -14,9 +14,11 @@
     onClear: () => void;
     /** Side of the canvas it sits on from `md` up (issue #328); drawers open away from it. */
     side?: ControlsSide;
+    /** In an exercise pass the focus switch shows only the exercise's part of the scan (issue #236). */
+    pass?: boolean;
   }
 
-  let { onClear, side = "left" }: Props = $props();
+  let { onClear, side = "left", pass = false }: Props = $props();
 
   /* Finger-sized (48px) glyph-over-label tool button. `!` beats the Button size recipe's own padding/gap. */
   const toolBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1!";
@@ -71,8 +73,8 @@
       <Icon icon={faEraser} />
       <span class="text-xs font-semibold">{$t("grading.toolbar.eraser")}</span>
     </Button>
-    <!-- Dims the scan outside the selected exercise (issue #235); on again with every student. -->
-    <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.focusDimming} onClick={() => gradingStore.setFocusDimming(!$gradingStore.focusDimming)} title={$t("grading.toolbar.focusTitle")}>
+    <!-- Dims the scan outside the selected exercise (issue #235), in a pass also crops to it (issue #236); on again with every student. -->
+    <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.focusDimming} onClick={() => gradingStore.setFocusDimming(!$gradingStore.focusDimming)} title={pass ? $t("grading.pass.cropTitle") : $t("grading.toolbar.focusTitle")}>
       <Icon icon={faCrosshairs} />
       <span class="text-xs font-semibold">{$t("grading.toolbar.focus")}</span>
     </Button>

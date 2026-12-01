@@ -15,7 +15,7 @@ export interface GradingSheet {
 }
 
 /** The stored score of an exercise not graded part by part; a stored 0 is a grade like any other (issue #298: loading it as ungraded made the next save delete it). */
-function storedScore(row: ExerciseScoreRecord | undefined): number | null {
+export function storedScore(row: ExerciseScoreRecord | undefined): number | null {
   return typeof row?.score === 'number' && !Number.isNaN(row.score) ? row.score : null;
 }
 

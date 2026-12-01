@@ -318,7 +318,9 @@ export interface GradingReviewRecord extends MaybeUndecryptable {
   items: GradingReviewItem[];
   submittedAt: string | null;
   repliedAt: string | null;
-  /** AES-256-GCM encrypted payload containing items, submittedAt and repliedAt. */
+  /** Reply texts held until every objected item is answered (the objection pass, issue #236); cleared when the reply is sent. */
+  drafts?: Record<string, string>;
+  /** AES-256-GCM encrypted payload containing items, submittedAt, repliedAt and drafts. */
   payloadCt?: Uint8Array;
   /** 12-byte GCM IV for payloadCt. */
   payloadIv?: Uint8Array;

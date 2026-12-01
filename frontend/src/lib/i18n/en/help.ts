@@ -239,6 +239,10 @@ export const help: Translations['help'] = {
                 h: 'Parts and score boxes',
                 p1: 'Exercises with parts can be graded part by part; the exercise counts as graded once all of its parts are. The printed score boxes and the table at the end fill in automatically on the scan and in the graded PDF.',
             },
+            s8: {
+                h: 'Grading by exercise',
+                p1: 'The grading start page shows the recommended order: check MC, grade exercise by exercise (open AI suggestions first), review whole exams, publish, answer objections. When grading by exercise you see only the exercise\'s part of the scan plus writing pages, without other points or the grade.',
+            },
             s7: {
                 h: 'The right exercise',
                 p1: 'The scan is dimmed outside the selected exercise (Focus in the toolbox turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',

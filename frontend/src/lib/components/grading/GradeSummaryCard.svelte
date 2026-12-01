@@ -19,15 +19,20 @@
     gradeDetail: GradeDetail | null;
     /** Sits at the end of the first line (the card's fold button). */
     end?: Snippet;
+    /** Shown instead of every figure (an exercise pass hides total and grade, issue #236). */
+    title?: string;
   }
 
-  let { isFullyGraded, sumGradedScores, gradedCount, exercisesLength, totalMaxPoints, gradedMaxPoints, gradeDetail, end }: Props = $props();
+  let { isFullyGraded, sumGradedScores, gradedCount, exercisesLength, totalMaxPoints, gradedMaxPoints, gradeDetail, end, title }: Props = $props();
 
   let percentTotal = $derived(totalMaxPoints > 0 ? sumGradedScores / totalMaxPoints : 0);
   let percentGraded = $derived(gradedMaxPoints > 0 ? sumGradedScores / gradedMaxPoints : 0);
 </script>
 
 <div class="flex min-w-0 flex-col gap-0.5 text-xs leading-tight">
+  {#if title}
+    <div class="flex min-w-0 items-center justify-between gap-1 text-muted">{title}{@render end?.()}</div>
+  {:else}
   <!-- Points and grade wrap as whole pieces: in the slim card the badge moves under the points instead of squeezing them. -->
   <div class="flex min-w-0 items-start gap-1">
     <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -78,5 +83,6 @@
 
   {#if !isFullyGraded}
     <span class="text-warning-fg" title={$t("grading.summary.inProgressTitle")}>{$t("grading.summary.inProgress", { graded: gradedCount, total: exercisesLength })}</span>
+  {/if}
   {/if}
 </div>

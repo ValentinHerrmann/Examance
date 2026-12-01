@@ -613,7 +613,7 @@ test.describe('legal', () => {
     await createExercise(page, { name: 'Legal exercise', topic: 'Legal', latex: exerciseBody('legal', 1) });
     await gotoDashboard(page);
     await createExam(page, { title: 'Legal exam', exercises: ['Legal exercise'] });
-    await gotoExamTab(page, 'grade');
+    await page.goto(`/exam/${currentExamId(page)}/grade?view=full`);
     await expect(page.getByText(await t(page, 'grading.page.empty'))).toBeVisible();
     await expectLegalPages();
   });

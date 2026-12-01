@@ -3,6 +3,7 @@
   import { t } from "#lib/i18n";
   import { Textarea } from "#lib/components/ui";
   import { reviewStore } from "#lib/grading/reviewStore";
+  import { holdDraft } from "#lib/sharing/reviewService";
   import { REVIEW_TEXT_MAX } from "#lib/sharing/shareCrypto";
 
   interface Props {
@@ -38,7 +39,7 @@
         placeholder={$t("review.thread.replyPlaceholder")}
         disabled={$reviewStore.sending}
         value={draft}
-        oninput={(e) => reviewStore.setDraft(itemKey, e.currentTarget.value.slice(0, REVIEW_TEXT_MAX))}
+        oninput={(e) => holdDraft(itemKey, e.currentTarget.value.slice(0, REVIEW_TEXT_MAX))}
       />
       {#if draft.length > COUNTER_FROM}
         <span class="self-end text-xs text-subtle tabular-nums">{$t("review.thread.counter", { count: draft.length, max: REVIEW_TEXT_MAX })}</span>
