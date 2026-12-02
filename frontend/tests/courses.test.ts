@@ -1,0 +1,92 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
+
+vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
+vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
+
+const { nextSchoolYear, nextTitle, schoolYearOf } = await import('#lib/courses/rollover');
+const { formerStudents } = await import('#lib/courses/retentionReminder');
+const { planExamSync } = await import('#lib/courses/examSync');
+const { asListRow, isActive } = await import('#lib/courses/courseRoster');
+
+const student = (id: string, extra: Partial<RosterStudentRecord> = {}): RosterStudentRecord => ({ id, studentName: `Muster, ${id}`, stickerRaw: `Muster, ${id}_${id}`, ...extra });
+const enrolment = (studentId: string, extra: Partial<EnrolmentRecord> = {}): EnrolmentRecord => ({ id: `e-${studentId}`, courseId: 'c1', studentId, ...extra });
+const row = (raw: string, extra: Partial<StudentRecord> = {}): StudentRecord => ({ examId: 'x', pseudonymHmac: `h:${raw}`, pseudonymVersion: 2, pseudonymRaw: raw, piiCt: new Uint8Array(0), piiIv: new Uint8Array(12), ...extra });
+
+describe('rollover suggestions', () => {
+  it('counts the title and the school year on', () => {
+    expect(nextTitle('10a Mathe')).toBe('11a Mathe');
+    expect(nextTitle('Q11')).toBe('Q12');
+    expect(nextTitle('Wahlkurs')).toBe('Wahlkurs');
+    expect(nextSchoolYear('2025/26')).toBe('2026/27');
+    expect(nextSchoolYear('2099/2100')).toBe('2100/2101');
+    expect(nextSchoolYear('2099/00')).toBe('2100/01');
+  });
+
+  it('starts the school year on 1 August', () => {
+    expect(schoolYearOf(new Date(2026, 6, 31))).toBe('2025/26');
+    expect(schoolYearOf(new Date(2026, 7, 1))).toBe('2026/27');
+  });
+});
+
+describe('isActive', () => {
+  it('treats a leaving date still ahead as active', () => {
+    expect(isActive({ leftOn: '2026-12-10' }, '2026-12-02')).toBe(true);
+    expect(isActive({ leftOn: '2026-12-02' }, '2026-12-02')).toBe(false);
+    expect(isActive({}, '2026-12-02')).toBe(true);
+  });
+});
+
+describe('formerStudents', () => {
+  const courses: CourseRecord[] = [
+    { id: 'c1', title: '10a', archivedAt: '2024-07-31T10:00:00Z' },
+    { id: 'c2', title: '11a', archivedAt: null },
+  ];
+  it('offers students whose last course ended longer ago than the reminder time', () => {
+    const students = [student('old'), student('active'), student('left')];
+    const enrolments = [enrolment('old'), enrolment('active'), { ...enrolment('active'), id: 'e2', courseId: 'c2' }, { ...enrolment('left'), courseId: 'c2', leftOn: '2026-01-15' }];
+    expect(formerStudents(students, enrolments, courses, 24, '2026-12-02').map((s) => s.id)).toEqual(['old']);
+    expect(formerStudents(students, enrolments, courses, 6, '2026-12-02').map((s) => s.id)).toEqual(['old', 'left']);
+  });
+});
+
+describe('planExamSync', () => {
+  const members = [
+    { student: student('a', { timeExtension: { value: 25, unit: '%' as const } }), enrolment: enrolment('a', { classPosition: 1 }) },
+    { student: student('b'), enrolment: enrolment('b', { classPosition: 2 }) },
+    { student: student('c'), enrolment: enrolment('c', { classPosition: 3, leftOn: '2026-11-01' }) },
+  ];
+
+  it('adds missing active students, carries the time extension and lists left ones', () => {
+    const rows = [row('Muster, a_a', { studentName: 'Muster, a', classPosition: 1 }), row('Muster, c_c', { studentName: 'Muster, c' })];
+    const plan = planExamSync(rows, members, (r) => r.pseudonymRaw === 'Muster, c_c', '2026-12-02');
+    expect(plan.add.map((m) => m.student.id)).toEqual(['b']);
+    expect(plan.update).toHaveLength(1);
+    expect(plan.update[0].fields).toEqual(expect.arrayContaining(['timeExtension', 'link']));
+    expect(plan.update[0].next.rosterStudentId).toBe('a');
+    expect(plan.left).toEqual([expect.objectContaining({ scanned: true })]);
+  });
+
+  it('matches a row imported before the link by its name', () => {
+    const rows = [row('other-sticker', { studentName: 'b Muster' })];
+    const plan = planExamSync(rows, members.slice(1, 2), () => false, '2026-12-02');
+    expect(plan.add).toEqual([]);
+    expect(plan.update[0].member.student.id).toBe('b');
+  });
+
+  it('leaves a linked, unchanged row alone', () => {
+    const rows = [row('Muster, b_b', { studentName: 'Muster, b', classPosition: 2, rosterStudentId: 'b', fromList: true })];
+    const plan = planExamSync(rows, members.slice(1, 2), () => false, '2026-12-02');
+    expect(plan.unchanged).toBe(1);
+    expect(plan.update).toEqual([]);
+  });
+});
+
+describe('asListRow', () => {
+  it('keys a course row by the student and carries the course number', () => {
+    const r = asListRow({ student: student('a'), enrolment: enrolment('a', { classPosition: 4 }) });
+    expect(r.pseudonymHmac).toBe('a');
+    expect(r.classPosition).toBe(4);
+    expect(r.pseudonymRaw).toBe('Muster, a_a');
+  });
+});

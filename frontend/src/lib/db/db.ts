@@ -4,6 +4,9 @@ import { browser } from '$app/env';
 import Dexie, { type Table } from 'dexie';
 import type {
   AuditEntry,
+  CourseRecord,
+  EnrolmentRecord,
+  RosterStudentRecord,
   ExamExerciseRecord,
   ExamMcGroupRecord,
   ExamRecord,
@@ -38,6 +41,10 @@ export class BlindGradeDB extends Dexie {
   workspace!: Table<WorkspaceManifestRecord>;
   offlineQueue!: Table<QueuedRequest>;
   trash!: Table<LocalTrashRecord>;
+  /** Hybrid mode only (issue #374): sealed course details, persistent students and enrolments. */
+  courseDetails!: Table<CourseRecord>;
+  rosterStudents!: Table<RosterStudentRecord>;
+  courseEnrolments!: Table<EnrolmentRecord>;
 
   constructor() {
     super('BlindGrade');
@@ -215,6 +222,13 @@ export class BlindGradeDB extends Dexie {
       examExercises: '[examId+versionId+exerciseId], examId, versionId, exerciseId, orderIndex, mcGroupId',
       examMcGroups: 'id, examId, versionId, orderIndex',
     });
+
+    // v18 (issue #374): courses and persistent students, the home of hybrid mode's roster.
+    this.version(18).stores({
+      courseDetails: 'id',
+      rosterStudents: 'id',
+      courseEnrolments: 'id, courseId, studentId',
+    });
   }
 }
 
@@ -238,6 +252,9 @@ export function vaultTables(): Table[] {
     db.exerciseResources,
     db.trash,
     db.compiledPdfs,
+    db.courseDetails,
+    db.rosterStudents,
+    db.courseEnrolments,
   ];
 }
 

@@ -44,10 +44,10 @@ export function planImport(students: readonly StudentRecord[], contacts: readonl
   return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged };
 }
 
-/** A new listed student: the sticker payload is the pseudonym's raw value, the id the LMS id or a stable one from the name; the id is also stored as the Mebis or Artemis id of its source. */
-export async function listedStudent(examId: string, contact: Contact): Promise<StudentRecord> {
+/** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a stable one from the name); the id is also stored as the Mebis or Artemis id of its source. */
+export async function listedStudent(examId: string, contact: Contact, minted?: string): Promise<StudentRecord> {
   const name = formatStudentName(contact.name);
-  const raw = formatStudentQr(name, contact.id || (await stickerId(name)));
+  const raw = minted ?? formatStudentQr(name, contact.id || (await stickerId(name)));
   const field = idField(contact);
   const id = normalizeLmsId(contact.id);
   return {

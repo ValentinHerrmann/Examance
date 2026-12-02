@@ -18,6 +18,7 @@ import { applyMode, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { submissionServerPayload } from '#lib/repositories/submissionRepository';
+import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
@@ -41,6 +42,8 @@ export interface MoveProgress {
 export const moveProgressStore = writable<MoveProgress | null>(null);
 
 export interface MoveResult {
+  /** Persistent students moved with their courses (issue #374). */
+  rosterStudents: number;
   students: number;
   submissions: number;
   scores: number;
@@ -226,9 +229,38 @@ async function examIdsToMove(direction: MoveDirection): Promise<string[]> {
   return [...ids];
 }
 
+/** Courses' details, persistent students and enrolments (issue #374), moved before the exams as stored rows: same key and row-bound AAD, so nothing is re-sealed. Rows whose course is gone on the server are skipped. */
+async function moveRoster(direction: MoveDirection): Promise<number> {
+  if (direction === 'to-browser') {
+    const [courses, students, enrolments] = await Promise.all([rosterServerReads.courses(), rosterServerReads.students(), rosterServerReads.enrolments()]);
+    const details = courses.filter((c) => c.payloadCt && c.payloadIv).map((c) => ({ id: c.id, title: '', payloadCt: c.payloadCt, payloadIv: c.payloadIv }));
+    await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments], async () => {
+      await db.courseDetails.bulkPut(details);
+      await db.rosterStudents.bulkPut(students);
+      await db.courseEnrolments.bulkPut(enrolments);
+    });
+    if ((await db.rosterStudents.count()) < students.length || (await db.courseEnrolments.count()) < enrolments.length) {
+      throw new MoveVerificationError('roster', 'students');
+    }
+    return students.length;
+  }
+  const [details, students, enrolments] = await Promise.all([db.courseDetails.toArray(), db.rosterStudents.toArray(), db.courseEnrolments.toArray()]);
+  const live = new Set((await rosterServerReads.courses()).map((c) => c.id));
+  for (const row of details.filter((d) => live.has(d.id))) await rosterServerWriters.courseDetails(row); // NOSONAR: one row at a time keeps the server load flat
+  for (const row of students) await rosterServerWriters.student(row); // NOSONAR: as above
+  const kept = enrolments.filter((e) => live.has(e.courseId));
+  for (const row of kept) await rosterServerWriters.enrolment(row); // NOSONAR: as above
+  const [onServer, enrolledOnServer] = await Promise.all([rosterServerReads.students(), rosterServerReads.enrolments()]);
+  const ids = new Set(onServer.map((s) => s.id));
+  const enrolled = new Set(enrolledOnServer.map((e) => e.id));
+  if (students.some((s) => !ids.has(s.id)) || kept.some((e) => !enrolled.has(e.id))) throw new MoveVerificationError('roster', 'students');
+  return students.length;
+}
+
 /** True when the move has anything to carry (decides whether the choice dialog must move at all). */
 export async function hasResultsToMove(direction: MoveDirection): Promise<boolean> {
-  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) > 0;
+  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) + (await db.rosterStudents.count()) + (await db.courseDetails.count()) > 0;
+  if ((await rosterServerReads.students()).length > 0) return true;
   const examIds = await examIdsToMove('to-browser');
   for (const examId of examIds) {
     const subs = await api.get<any[]>(`/exams/${examId}/submissions`, { silentError: true });
@@ -279,8 +311,9 @@ async function moveUnderLock(from: StorageMode | null, to: StorageMode): Promise
   await flushOfflineQueue();
   beginModeSwitch(from, to);
   try {
+    const rosterStudents = await moveRoster(direction);
     const examIds = await examIdsToMove(direction);
-    const result: MoveResult = { students: 0, submissions: 0, scores: 0, skippedExams: [], movedExams: [] };
+    const result: MoveResult = { rosterStudents, students: 0, submissions: 0, scores: 0, skippedExams: [], movedExams: [] };
     moveProgressStore.set({ direction, examsDone: 0, examsTotal: examIds.length, students: 0, submissions: 0, scores: 0 });
 
     for (const examId of examIds) {
@@ -328,6 +361,9 @@ export async function deleteOldCopy(
     return { students: res.purged_student_identities, submissions: res.purged_submissions };
   }
   // Only exams that moved: a skipped exam's results exist nowhere else.
+  await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments], async () => {
+    await Promise.all([db.courseDetails.clear(), db.rosterStudents.clear(), db.courseEnrolments.clear()]);
+  });
   return db.transaction('rw', [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews], async () => {
     const submissionIds = await db.submissions.where('examId').anyOf(movedExams).primaryKeys();
     const students = await db.examStudents.where('examId').anyOf(movedExams).delete();

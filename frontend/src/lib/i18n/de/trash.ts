@@ -22,6 +22,9 @@ export const trash = {
     unknownExercise: 'Aufgabe',
     unknownStudent: 'Schüler/in',
     kind: {
+        course: 'Kurs „{exam}“ gelöscht',
+        roster_student: '{student} aus den Kursen gelöscht',
+        enrolment: '{student} aus Kurs „{exam}“ entfernt',
         exam: 'Prüfung „{exam}“ gelöscht',
         exam_links: 'Aufgaben aus „{exam}“ entfernt',
         student: '{student} aus „{exam}“ gelöscht',
@@ -37,6 +40,9 @@ export const trash = {
         other: 'Gelöschte Daten',
     },
     table: {
+        courses: 'Kurs',
+        roster_students: 'Schüler im Kurs: {count}',
+        course_enrolments: 'Kurszuordnungen: {count}',
         exams: 'Prüfung',
         exam_mc_groups: 'MC-Gruppen: {count}',
         exam_exercises: 'Aufgaben in Prüfungen: {count}',
