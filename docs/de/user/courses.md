@@ -17,8 +17,8 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 
 ## Prüfungen mit einem Kurs verknüpfen {#exams}
 
-1. Wählen Sie in den Angaben der Prüfung (Übersicht) unter **Kurs** einen Ihrer Kurse. Der Kursname wird als Klasse gedruckt; Sie können den gedruckten Text weiter ändern.
-2. Auf der Seite **Schüler** der Prüfung übernimmt **Schüler aus dem Kurs übernehmen** alle Schüler:innen, die noch im Kurs sind, mit Zeitzuschlag, Großdruck und Nummer.
+1. Wählen Sie beim Anlegen einer Prüfung (**Neue Prüfung**) oder später in ihren Angaben (Übersicht) im ersten Feld **Kurs** einen Ihrer Kurse. Examance füllt damit die gedruckte Klasse (den Kursnamen) und, soweit beim Kurs eingetragen, **Fach** und **Jahrgangsstufe**; alles bleibt änderbar.
+2. Auf der Seite **Schüler** der Prüfung übernimmt **Schüler aus dem Kurs übernehmen** alle Schüler:innen, die noch im Kurs sind, mit Zeitzuschlag, Großdruck und Nummer. Ist die Liste der Prüfung noch leer, öffnet sich diese Übernahme beim ersten Besuch der Seite von selbst.
 3. Ändert sich später etwas im Kurs (neue Schüler:innen, eine neue E-Mail-Adresse, ein geänderter Zeitzuschlag), bringt **Mit Kurs abgleichen** die Prüfung auf den neuesten Stand.
 
 Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert und wer den Kurs verlassen hat. Erst **Übernehmen** schreibt etwas. Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst. Schüler:innen, die Sie vor der Verknüpfung schon von Hand oder aus Mebis eingetragen hatten, erkennt der Abgleich über den QR-Code oder den Namen und verknüpft sie, statt sie doppelt anzulegen.

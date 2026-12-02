@@ -25,7 +25,7 @@ Issue #374. User guide: [Courses and students](../user/courses.md). Prepares the
   - `examSync.ts`: `planExamSync` matches exam rows to members by `rosterStudentId`, then by sticker payload, then by unambiguous name; `applyExamSync` writes new rows, merges changed fields onto the stored row (a student save replaces the whole sealed record) and deletes left students only when chosen and unscanned. Nothing runs without the preview dialog (`courses/ExamSyncDialog`).
   - `rollover.ts`: school year (1 August), next title and year, `applyRollover` (new course with `predecessorId`, chosen students in order, old course archived).
   - `retentionReminder.ts`: `formerStudents` after `teachers.roster_reminder_months` (null = 24, `PUT /user/roster-reminder`); the Courses page offers the delete, nothing is deleted automatically.
-- UI: `routes/courses`, `routes/courses/[id]`, `components/courses/*`, `CoursePicker` in `exam/ExamDetailsForm`, the sync button on the exam's Students page (`?sync=1` opens it after linking), `settings/RosterReminderCard`.
+- UI: `routes/courses`, `routes/courses/[id]`, `components/courses/*`, `CoursePicker` as the first field of `exam/ExamMetadataEditor` (New exam and the Overview; prefills printed class, subject and grade), the sync button on the exam's Students page (opens by itself while the list is empty, or with `?sync=1`), `settings/RosterReminderCard`.
 
 ## Storage modes, trash, backup, GDPR
 

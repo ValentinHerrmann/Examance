@@ -17,8 +17,8 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 
 ## Link exams to a course {#exams}
 
-1. In the exam's details (Overview), choose one of your courses under **Course**. The course name is printed as the class; you can still change the printed text.
-2. On the exam's **Students** page, **Take students over from the course** adds every student still in the course, with time extension, large print and number.
+1. When you create an exam (**New exam**) or later in its details (Overview), choose one of your courses in the first field, **Course**. Examance then fills the printed class (the course name) and, where the course has them, **Subject** and **Grade**; everything stays editable.
+2. On the exam's **Students** page, **Take students over from the course** adds every student still in the course, with time extension, large print and number. While the exam's list is still empty, the take-over opens by itself when you visit the page.
 3. When something changes in the course later (new students, a new e-mail address, a changed time extension), **Sync with course** brings the exam up to date.
 
 Before every sync Examance shows who is added, what changes for whom and who left the course. Only **Apply** writes anything. The exam's list is a copy: what you change in an exam does not change the course, and a course never changes an exam on its own. Students you had entered by hand or from Mebis before linking are recognised by their QR code or name and linked instead of added twice.

@@ -24,6 +24,7 @@
   let grade = $state("10");
   let klasse = $state("a");
   let course = $state("");
+  let courseId = $state("");
   let datum = $state(new Date().toLocaleDateString("de-DE"));
   let durationMinutes = $state<number | null>(30);
   let readingMinutes = $state<number | null>(null);
@@ -62,6 +63,7 @@
       grade,
       klasse,
       course: course.trim() || undefined,
+      courseId: courseId || null,
       datum,
       durationMinutes,
       readingMinutes,
@@ -102,6 +104,7 @@
     bind:editGrade={grade}
     bind:editKlasse={klasse}
     bind:editCourse={course}
+    bind:editCourseId={courseId}
     bind:editDatum={datum}
     bind:editDurationMinutes={durationMinutes}
     bind:editReadingMinutes={readingMinutes}

@@ -320,7 +320,7 @@ export const help = {
             },
             s2: {
                 h: 'Prüfungen verknüpfen',
-                p1: 'Wählen Sie in den Prüfungsdetails den Kurs. Auf der Seite „Schüler“ der Prüfung übernehmen Sie die Schüler mit „Schüler aus dem Kurs übernehmen“ und bringen sie später mit „Mit Kurs abgleichen“ auf den neuesten Stand. Vor jedem Abgleich sehen Sie, was sich ändert.',
+                p1: 'Wählen Sie den Kurs beim Anlegen der Prüfung oder später in ihren Angaben im ersten Feld „Kurs“; Klasse, Fach und Jahrgangsstufe werden dann vorausgefüllt. Auf der Seite „Schüler“ der Prüfung übernehmen Sie die Schüler mit „Schüler aus dem Kurs übernehmen“ (bei leerer Liste öffnet sich das von selbst) und bringen sie später mit „Mit Kurs abgleichen“ auf den neuesten Stand. Vor jedem Abgleich sehen Sie, was sich ändert.',
             },
             s3: {
                 h: 'Austritte und neues Schuljahr',

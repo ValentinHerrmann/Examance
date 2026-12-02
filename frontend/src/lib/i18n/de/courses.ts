@@ -109,7 +109,7 @@ export const courses = {
     picker: {
         label: 'Kurs',
         none: 'Kein Kurs',
-        info: 'Verknüpft die Prüfung mit einem Ihrer Kurse. Der Kursname wird als Klasse gedruckt, und auf der Seite „Schüler“ übernehmen Sie die Schüler mit Zeitzuschlag und A3-Druck.',
+        info: 'Verknüpft die Prüfung mit einem Ihrer Kurse und füllt Klasse, Fach und Jahrgangsstufe vor (änderbar). Auf der Seite „Schüler“ übernehmen Sie dann die Schüler mit Zeitzuschlag und A3-Druck.',
         open: 'Kurs öffnen',
         failed: 'Die Kurse konnten nicht geladen werden.',
     },
@@ -127,7 +127,6 @@ export const courses = {
         nothing: 'Die Prüfung ist auf dem Stand des Kurses.',
         apply: 'Übernehmen',
         failed: 'Der Abgleich ist fehlgeschlagen.',
-        linked: 'Verknüpft mit dem Kurs „{course}“.',
     },
     settings: {
         reminderLabel: 'Erinnerung an ehemalige Schüler',

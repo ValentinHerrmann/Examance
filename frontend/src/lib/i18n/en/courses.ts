@@ -111,7 +111,7 @@ export const courses: Translations['courses'] = {
     picker: {
         label: 'Course',
         none: 'No course',
-        info: 'Links the exam to one of your courses. The course name is printed as the class, and on the Students page you take the students over with time extension and large print.',
+        info: 'Links the exam to one of your courses and prefills class, subject and grade (still editable). On the Students page you then take the students over with time extension and large print.',
         open: 'Open course',
         failed: 'The courses could not be loaded.',
     },
@@ -129,7 +129,6 @@ export const courses: Translations['courses'] = {
         nothing: 'The exam is up to date with the course.',
         apply: 'Apply',
         failed: 'The sync failed.',
-        linked: 'Linked to the course “{course}”.',
     },
     settings: {
         reminderLabel: 'Reminder about former students',

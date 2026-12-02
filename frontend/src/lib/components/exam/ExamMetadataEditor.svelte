@@ -7,6 +7,8 @@
   import { formatExamCourse, generatedExamTitle, legacyDuration } from '#lib/utils/examLabel';
   import { t, translate } from '#lib/i18n';
   import { Modal, Button, Field, actionIcons, controlClass, controlCompactClass } from '#lib/components/ui';
+  import CoursePicker from '#lib/components/courses/CoursePicker.svelte';
+  import type { CourseRecord } from '#lib/db/schema';
 
   interface Props {
     isOpen?: boolean;
@@ -17,6 +19,8 @@
     editKlasse?: string;
     /** Printed course override; empty means grade + klasse. */
     editCourse?: string;
+    /** The linked course (issue #374), "" for none; picking one prefills the printed course, subject and grade. */
+    editCourseId?: string;
     /** The date only; an old unreadable duration text stays in its bracket until minutes are entered (issue #265). */
     editDatum: string;
     /** Working time in whole minutes, null when unset. */
@@ -48,6 +52,7 @@
     editGrade = $bindable(""),
     editKlasse = $bindable(""),
     editCourse = $bindable(""),
+    editCourseId = $bindable(""),
     editDatum = $bindable(),
     editDurationMinutes = $bindable(),
     editReadingMinutes = $bindable(null),
@@ -117,6 +122,15 @@
     editDurationMinutes = parseMinutes(durationText);
     lastSyncedDuration = editDurationMinutes;
     handleDatumChange();
+  }
+
+  /** A picked course fills what it knows; every field stays editable. */
+  function pickCourse(course: CourseRecord | null) {
+    editCourseId = course?.id ?? "";
+    if (!course) return;
+    editCourse = course.title.slice(0, 50);
+    if (course.subject) editFach = course.subject.slice(0, 100);
+    if (course.grade) editGrade = course.grade.slice(0, 50);
   }
 
   /** Offers the saved values as suggestions next time; after a save, not on every keystroke. */
@@ -194,9 +208,10 @@
     onChange={(v) => (editTitle = v)}
     onReset={() => (editTitle = generatedTitle)}
   />
-  <!-- 12 columns on wide cards: short fields (number, grade, class) get narrow cells (issue #212). -->
+  <!-- 12 columns on wide cards: short fields (number, grade, class) get narrow cells (issue #212); the course comes first so picking it prefills the rest (issue #374). -->
   <div class="mb-1 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 @lg:grid-cols-6 @2xl:grid-cols-12">
-    <SuggestField compact id="editTestart" class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.testart")} storageKey="exam.testart" bind:value={editTestart} maxlength={100} />
+    <CoursePicker compact class="{field} col-span-2 @lg:col-span-2 @2xl:col-span-3" value={editCourseId} onChange={pickCourse} />
+    <SuggestField compact id="editTestart" class="{field} @lg:col-span-2 @2xl:col-span-2" label={$t("exam.metadataEditor.testart")} storageKey="exam.testart" bind:value={editTestart} maxlength={100} />
     <Field compact class="{field} @2xl:col-span-1" label={$t("exam.metadataEditor.nr")} forId="editNr">
       {#snippet children({ id })}
         <input {id} type="text" bind:value={editNr} maxlength={10} class={input} />

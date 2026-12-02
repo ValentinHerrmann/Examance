@@ -5,13 +5,10 @@
   import { api } from "#lib/api/client";
   import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
-  import { t, translate } from "#lib/i18n";
+  import { translate } from "#lib/i18n";
   import { isAuthenticated, sessionStore } from "#lib/stores/session";
   import { exerciseTopicSuggestions } from "#lib/utils/examLabel";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
-  import CoursePicker from "#lib/components/courses/CoursePicker.svelte";
-  import type { CourseRecord } from "#lib/db/schema";
-  import { studentsHref } from "#lib/utils/links";
 
   /** The exam's details (title, class, date, teacher, topic, retention), edited in place on the Overview (issue #212); every change saves itself (issue #228). Print layout is edited on the Exam page, the grading key on Statistics. */
   interface Props {
@@ -73,14 +70,6 @@
 
   let editKey = $derived(JSON.stringify(sent(edit)));
   let isDirty = $derived(editKey !== JSON.stringify(saved));
-
-  /** Choosing a course prints its name as the class (still editable) and points to the take-over on the Students page. */
-  let justLinked = $state("");
-  function pickCourse(course: CourseRecord | null) {
-    edit.courseId = course?.id ?? "";
-    if (course) edit.course = course.title.slice(0, 50);
-    justLinked = course?.title ?? "";
-  }
 
   function reset() {
     edit = fromExam(exam);
@@ -154,12 +143,6 @@
   });
 </script>
 
-<div class="mb-3 flex min-w-0 flex-col gap-1">
-  <CoursePicker compact value={edit.courseId} onChange={pickCourse} />
-  {#if justLinked}
-    <p class="m-0 text-sm">{$t("courses.sync.linked", { course: justLinked })} <a class="text-accent" href={`${studentsHref(exam.id)}?sync=1`}>{$t("courses.sync.takeOver")}</a></p>
-  {/if}
-</div>
 <ExamMetadataEditor
   bind:this={editor}
   inline
@@ -168,6 +151,7 @@
   bind:editGrade={edit.grade}
   bind:editKlasse={edit.klasse}
   bind:editCourse={edit.course}
+  bind:editCourseId={edit.courseId}
   bind:editDatum={edit.datum}
   bind:editDurationMinutes={edit.durationMinutes}
   bind:editReadingMinutes={edit.readingMinutes}

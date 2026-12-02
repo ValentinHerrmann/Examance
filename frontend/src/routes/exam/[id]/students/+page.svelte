@@ -33,7 +33,7 @@
   let loading = $state(true);
   let error = $state("");
   let adding = $state(false);
-  // The linked course's take-over or sync (issue #374); `?sync=1` opens it right after linking.
+  // The linked course's take-over or sync (issue #374); opens by itself on an empty list or with `?sync=1`.
   let syncing = $state(false);
   const hasSubmission = (st: StudentRecord) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac);
   let timer: ReturnType<typeof ExamTimerDialog> | undefined = $state();
@@ -66,7 +66,8 @@
       return;
     }
     await load();
-    if (page.url.searchParams.get("sync") === "1" && exam?.courseId) syncing = true;
+    // A linked exam without students offers the take-over at once (preview first, nothing written unasked).
+    if (exam?.courseId && (page.url.searchParams.get("sync") === "1" || (!error && students.length === 0))) syncing = true;
   });
 </script>
 
