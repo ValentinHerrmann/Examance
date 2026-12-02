@@ -24,7 +24,7 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert und wer den Kurs verlassen hat. Erst **Übernehmen** schreibt etwas. Schüler:innen, die Sie vor der Verknüpfung schon von Hand oder aus Mebis eingetragen hatten, erkennt der Abgleich über den QR-Code oder den Namen und verknüpft sie, statt sie doppelt anzulegen.
 
 **Nur für diese Prüfung.** Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst.
-- Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses.
+- Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses. In der Tabelle steht neben jedem geänderten Wert ein kleines ↺, das nur diesen Wert sofort wieder aus dem Kurs übernimmt.
 - Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie erst nach dem Anlegen der Prüfung in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben.
 
 ## Austritte {#leaving}
@@ -38,7 +38,7 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 ## Neues Schuljahr {#years}
 
-**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt), und der bisherige Kurs wird archiviert. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
+**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
 
 Jede Person bleibt dieselbe, auch über Jahre und Kurse hinweg. **Verlauf** (Uhr-Symbol in der Zeile) zeigt ihre Kurse mit Schuljahr und Austrittsdatum und die Prüfungen, in die sie übernommen wurde. Das ist die Grundlage für spätere Notenübersichten über mehrere Jahre.
 

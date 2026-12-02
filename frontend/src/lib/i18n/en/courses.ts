@@ -116,6 +116,7 @@ export const courses: Translations['courses'] = {
         failed: 'The courses could not be loaded.',
     },
     examOnly: 'this exam only',
+    resetField: 'Take the course value again: {fields}',
     examOnlyTip: 'Changed for this exam only: {fields}. The course sync leaves it as it is.',
     examPanel: {
         none: 'No course yet',

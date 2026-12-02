@@ -24,7 +24,7 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 Before every sync Examance shows who is added, what changes for whom and who left the course. Only **Apply** writes anything. Students you had entered by hand or from Mebis before linking are recognised by their QR code or name and linked instead of added twice.
 
 **For this exam only.** The exam's list is a copy: what you change in an exam does not change the course, and a course never changes an exam on its own.
-- If you change something for a course student on the exam's Students page (say a time extension for this exam only, or the order), the row is marked *this exam only*. The sync leaves those values alone and lists them under "Changed for this exam only"; a tick there takes the course values again.
+- If you change something for a course student on the exam's Students page (say a time extension for this exam only, or the order), the row is marked *this exam only*. The sync leaves those values alone and lists them under "Changed for this exam only"; a tick there takes the course values again. In the table, a small ↺ beside each changed value takes the course value of just that field back at once.
 - You can add or remove single students in the exam. When someone from the course is missing at a sync, Examance offers to add them: ticked if they joined the course after the exam was created, otherwise unticked, since you probably removed them on purpose.
 
 ## Students who leave {#leaving}
@@ -38,7 +38,7 @@ When a student leaves the course during the school year (change of school, dropp
 
 ## A new school year {#years}
 
-**Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked), and the current course is archived. Time extensions, large print and the order move along.
+**Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along.
 
 Every student stays the same person across years and courses. **History** (the clock icon in a row) lists their courses with school year and leaving date and the exams they were taken into. This is the basis for grade overviews across several years later.
 

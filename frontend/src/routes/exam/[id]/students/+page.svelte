@@ -20,6 +20,9 @@
   import type { CourseRecord, ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
   import { examRepository } from "#lib/repositories/examRepository";
   import { courseExamFields } from "#lib/courses/courseExamFields";
+  import { loadRoster, membersOf } from "#lib/courses/courseRoster";
+  import { resetOverrides } from "#lib/courses/examSync";
+  import type { SyncField } from "#lib/courses/examOverrides";
   import { examBaseMinutes } from "#lib/students/timeExtension";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
@@ -34,6 +37,7 @@
   let loading = $state(true);
   let error = $state("");
   let adding = $state(false);
+  let resetError = $state("");
   // The linked course's take-over or sync (issue #374); opens by itself on an empty list or with `?sync=1`.
   let syncing = $state(false);
   const hasSubmission = (st: StudentRecord) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac);
@@ -69,6 +73,19 @@
     syncing = true;
   }
 
+  /** The ↺ beside an exam-only value: the course's current value again, and the field follows the course from now on. */
+  async function resetOverride(row: StudentRecord, fields: SyncField[]) {
+    const key = get(sessionStore).sessionKey;
+    resetError = "";
+    try {
+      const member = exam?.courseId ? membersOf(exam.courseId, await loadRoster(key)).find((m) => m.student.id === row.rosterStudentId) : undefined;
+      await studentRepository.save(resetOverrides(row, member, fields), key);
+      await load();
+    } catch (err) {
+      resetError = `${$t("courses.roster.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+    }
+  }
+
   onMount(async () => {
     await awaitSessionReady();
     if (!get(isUnlocked)) {
@@ -101,8 +118,9 @@
           <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         </div>
       </div>
+      {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
-      <RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} onAdd={() => (adding = true)} />
+      <RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride} />
     {/if}
   </div>
 </PageShell>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Takes a course into the next school year (issue #374): a new course with the ticked students in their order; the old course is archived with its exams, and every student keeps their history. */
+  /** Takes a course into the next school year (issue #374): a new course with the ticked students in their order; the old course is archived only when ticked, and every student keeps their history. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
@@ -25,7 +25,8 @@
   const start = untrack(() => ({ course, members }));
   let title = $state(nextTitle(start.course.title));
   let schoolYear = $state(nextSchoolYear(start.course.schoolYear));
-  let archiveOld = $state(true);
+  // The old course stays active unless the teacher ticks archiving (its exams may still be graded).
+  let archiveOld = $state(false);
   const picked = new Selection();
   picked.set(rolloverDefaults(start.members));
   let busy = $state(false);

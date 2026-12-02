@@ -6,7 +6,7 @@ vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} })
 
 const { nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
-const { planExamSync } = await import('#lib/courses/examSync');
+const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
 const { asListRow, isActive } = await import('#lib/courses/courseRoster');
 
 const student = (id: string, extra: Partial<RosterStudentRecord> = {}): RosterStudentRecord => ({ id, studentName: `Muster, ${id}`, stickerRaw: `Muster, ${id}_${id}`, ...extra });
@@ -88,6 +88,14 @@ describe('planExamSync', () => {
     expect(plan.kept[0].fields).toEqual(['timeExtension']);
     expect(plan.kept[0].reset.timeExtension).toEqual({ value: 25, unit: '%' });
     expect(plan.kept[0].reset.examOverrides).toBeUndefined();
+  });
+
+  it('resets one exam-only field to the course value and keeps the others', () => {
+    const r = row('Muster, a_a', { studentName: 'Muster, a', email: 'x@y', rosterStudentId: 'a', examOverrides: ['timeExtension', 'email'] });
+    const next = resetOverrides(r, members[0], ['timeExtension']);
+    expect(next.timeExtension).toEqual({ value: 25, unit: '%' });
+    expect(next.examOverrides).toEqual(['email']);
+    expect(resetOverrides(next, undefined, ['email']).examOverrides).toBeUndefined();
   });
 
   it('ticks missing students only at the first take-over or when they joined after the exam', () => {

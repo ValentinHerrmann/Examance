@@ -114,6 +114,7 @@ export const courses = {
         failed: 'Die Kurse konnten nicht geladen werden.',
     },
     examOnly: 'nur diese Prüfung',
+    resetField: 'Wert aus dem Kurs übernehmen: {fields}',
     examOnlyTip: 'Nur für diese Prüfung geändert: {fields}. Der Abgleich mit dem Kurs lässt das so.',
     examPanel: {
         none: 'Noch kein Kurs',

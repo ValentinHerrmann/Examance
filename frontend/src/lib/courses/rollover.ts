@@ -1,4 +1,4 @@
-/** Moving a course into the next school year (issue #374): a new course with the chosen students, the old one archived, both linked through `predecessorId`; the persistent students and their history stay the same. */
+/** Moving a course into the next school year (issue #374): a new course with the chosen students, the old one archived on request, both linked through `predecessorId`; the persistent students and their history stay the same. */
 
 import type { CourseRecord } from '#lib/db/schema';
 import { courseRepository } from '#lib/repositories/rosterRepository';

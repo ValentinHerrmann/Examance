@@ -7,7 +7,8 @@
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { artemisIdOf, formatStudentName, mebisIdOf } from "#lib/utils/studentQr";
   import { duplicateCandidates, moveStudent, numberStudents, savePositions } from "#lib/students/classList";
-  import { SYNC_FIELD_LABELS } from "#lib/courses/examOverrides";
+  import { SYNC_FIELD_LABELS, type SyncField } from "#lib/courses/examOverrides";
+  import OverrideReset from "#lib/components/courses/OverrideReset.svelte";
   import { faArrowDown, faArrowUp, faCodeMerge, faPen, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
   import { get } from "svelte/store";
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
@@ -32,9 +33,11 @@
     exam?: ExamRecord | null;
     /** The list's "add student" button, beside the order menu (list mode): single students for exceptions; whole classes come from the course. */
     onAdd?: () => void;
+    /** Takes the course value of exam-only fields again (list mode, the ↺ beside a changed value). */
+    onResetOverride?: (row: StudentRecord, fields: SyncField[]) => void;
   }
 
-  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false, exam = null, onAdd }: Props = $props();
+  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false, exam = null, onAdd, onResetOverride }: Props = $props();
   let showVersions = $derived(listMode && !!exam && hasSeveralVersions(exam));
 
   let newName = $state("");
@@ -242,14 +245,14 @@
                       />
                     </th>
                     <th>{$t("grading.manual.roster.colNum")}</th>
-                    <th>{$t("grading.manual.roster.colName")}</th>
-                    <th class="w-px whitespace-normal">{$t("grading.manual.roster.colNumber")}</th>
+                    <th>{$t(listMode ? "lms.students.colName" : "grading.manual.roster.colName")}</th>
+                    <th class="w-px whitespace-normal">{$t(listMode ? "lms.students.colNumberShort" : "grading.manual.roster.colNumber")}</th>
                     {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colMebisId")}</th><th class="w-px whitespace-normal">{$t("lms.students.colArtemisId")}</th>{/if}
                     <th>{$t("grading.manual.roster.colEmail")}</th>
                     {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colNeeds")}</th>{/if}
                     {#if showVersions}<th class="w-px whitespace-normal">{$t("versions.column")}</th>{/if}
-                    <th>{$t("grading.manual.roster.colPseudonym")}</th>
-                    <th>{$t("grading.manual.roster.colType")}</th>
+                    <th class="w-px whitespace-normal">{$t(listMode ? "lms.students.colPseudonym" : "grading.manual.roster.colPseudonym")}</th>
+                    <th class="w-px whitespace-normal">{$t(listMode ? "lms.students.colScan" : "grading.manual.roster.colType")}</th>
                     <th class="w-px"><span class="sr-only">{$t("grading.manual.roster.colActions")}</span></th>
                   </tr>
                 </thead>
@@ -259,28 +262,31 @@
                     {@const isScanned = !!(sub?.scanCt || sub?.scanIv || sub?.hasScan)}
                     <tr>
                       <td><Checkbox checked={selection.has(st.pseudonymHmac)} onChange={(on) => selection.toggle(st.pseudonymHmac, on)} aria-label={st.studentName || st.fallbackCode || ""} /></td>
-                      <td class="tabular-nums">{positions?.get(st.pseudonymHmac) ?? i + 1}</td>
+                      <td class="whitespace-nowrap tabular-nums">{positions?.get(st.pseudonymHmac) ?? i + 1}{#if onResetOverride}<OverrideReset row={st} fields={["classPosition"]} onReset={onResetOverride} />{/if}</td>
                       <td>
-                        <strong class="whitespace-nowrap">{st.studentName || $t("grading.manual.roster.unnamed")}</strong>
+                        <strong class="whitespace-nowrap">{st.studentName || $t("grading.manual.roster.unnamed")}</strong>{#if onResetOverride}<OverrideReset row={st} fields={["studentName"]} onReset={onResetOverride} />{/if}
                         {#if listMode && st.rosterStudentId && st.examOverrides?.length}
                           <Badge class="ml-1" severity="info" size="xs" title={$t("courses.examOnlyTip", { fields: st.examOverrides.map((f) => $t(SYNC_FIELD_LABELS[f as keyof typeof SYNC_FIELD_LABELS] ?? "courses.sync.fieldLink")).join(" · ") })}>{$t("courses.examOnly")}</Badge>
                         {/if}
                       </td>
-                      <td class="whitespace-nowrap tabular-nums">{st.studentNumber || "-"}</td>
-                      {#if listMode}<td class="tabular-nums">{mebisIdOf(st) ?? "-"}</td><td class="tabular-nums">{artemisIdOf(st) ?? "-"}</td>{/if}
-                      <td class="whitespace-nowrap">{st.email || "-"}</td>
-                      {#if listMode}<td class="whitespace-nowrap tabular-nums">{st.timeExtension ? extensionLabel(st.timeExtension) : "-"}{#if st.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}</td>{/if}
+                      <td class="whitespace-nowrap tabular-nums">{st.studentNumber || "-"}{#if onResetOverride}<OverrideReset row={st} fields={["studentNumber"]} onReset={onResetOverride} />{/if}</td>
+                      {#if listMode}
+                        <td class="whitespace-nowrap tabular-nums">{mebisIdOf(st) ?? "-"}{#if onResetOverride}<OverrideReset row={st} fields={["mebisId"]} onReset={onResetOverride} />{/if}</td>
+                        <td class="whitespace-nowrap tabular-nums">{artemisIdOf(st) ?? "-"}{#if onResetOverride}<OverrideReset row={st} fields={["artemisId"]} onReset={onResetOverride} />{/if}</td>
+                      {/if}
+                      <td class="whitespace-nowrap">{st.email || "-"}{#if onResetOverride}<OverrideReset row={st} fields={["email"]} onReset={onResetOverride} />{/if}</td>
+                      {#if listMode}<td class="whitespace-nowrap tabular-nums">{st.timeExtension ? extensionLabel(st.timeExtension) : "-"}{#if st.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}{#if onResetOverride}<OverrideReset row={st} fields={["timeExtension", "largePrint"]} onReset={onResetOverride} />{/if}</td>{/if}
                       {#if showVersions && exam}
-                        <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted">{$t("versions.unassigned")}</span>{/if}</td>
+                        <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted" title={$t("versions.unassigned")}>–<span class="sr-only">{$t("versions.unassigned")}</span></span>{/if}</td>
                       {/if}
                       <td>
-                        <span class="block max-w-[16ch] truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>
+                        <span class="block {listMode ? 'max-w-[10ch]' : 'max-w-[16ch]'} truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>
                           {st.fallbackCode || st.pseudonymHmac.slice(0, 8)}
                         </span>
                       </td>
                       <td>
                         {#if isScanned}
-                          <Badge severity="info" size="xs">{$t("grading.manual.roster.scanned")}</Badge>
+                          <Badge severity="info" size="xs">{$t(listMode ? "lms.students.scanned" : "grading.manual.roster.scanned")}</Badge>
                         {:else if listMode && !sub}
                           <Badge severity="secondary" size="xs">{$t("lms.students.notScanned")}</Badge>
                         {:else}

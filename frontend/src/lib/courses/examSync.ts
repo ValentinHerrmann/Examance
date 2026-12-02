@@ -6,7 +6,7 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { listedStudent } from '#lib/students/classList';
 import { newTrashGroup } from '#lib/trash/group';
 import { contactOf, isActive, type CourseMember } from './courseRoster';
-import { SYNC_FIELDS, sameField } from './examOverrides';
+import { SYNC_FIELDS, sameField, type SyncField } from './examOverrides';
 
 export interface SyncUpdate {
   row: StudentRecord;
@@ -64,7 +64,7 @@ function matchRows(rows: readonly StudentRecord[], members: readonly CourseMembe
 }
 
 /** The course's value of a synced field. */
-function courseValue(member: CourseMember, field: (typeof SYNC_FIELDS)[number]): Partial<StudentRecord> {
+function courseValue(member: CourseMember, field: SyncField): Partial<StudentRecord> {
   return field === 'classPosition' ? { classPosition: member.enrolment.classPosition } : { [field]: member.student[field] };
 }
 
@@ -88,6 +88,16 @@ function synced(row: StudentRecord, member: CourseMember, resetKept = false): Sy
   }
   if (row.rosterStudentId !== member.student.id) fields.push('link');
   return { row, member, fields, kept, next };
+}
+
+/** *row* with the course values of *fields* again and those fields no longer exam-only; without a member (left the course meanwhile) only the marks go. */
+export function resetOverrides(row: StudentRecord, member: CourseMember | undefined, fields: readonly SyncField[]): StudentRecord {
+  const next: StudentRecord = { ...row };
+  if (member) for (const f of fields) Object.assign(next, { [f]: courseValue(member, f)[f] || undefined });
+  const rest = (row.examOverrides ?? []).filter((f) => !fields.includes(f as SyncField));
+  if (rest.length) next.examOverrides = rest;
+  else delete next.examOverrides;
+  return next;
 }
 
 /** What taking over or syncing *members* into an exam with *rows* would do; *examCreatedAt* decides which missing students are ticked. */
