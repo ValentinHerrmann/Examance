@@ -12,9 +12,9 @@ import {
 } from '#lib/db/dbEncryption';
 import type { CourseRecord, EnrolmentRecord, RosterStudentRecord } from '#lib/db/schema';
 import { currentKeyId } from '#lib/services/keyEnvelopeService';
-import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
+import type { DeleteOptions } from '#lib/trash/group';
+import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { captureLocal } from '#lib/trash/localTrash';
 
 interface SealedApi {
@@ -70,30 +70,21 @@ export function mapApiToEnrolment(row: EnrolmentApi): EnrolmentRecord {
   return { id: row.id, courseId: row.course_id, studentId: row.student_id, updatedAt: row.updated_at, ...sealedFields(row) };
 }
 
-/** A write to the server that the offline queue may replay. */
-async function send(method: 'PUT' | 'PATCH', url: string, body: unknown): Promise<void> {
-  try {
-    if (method === 'PUT') await api.put(url, body, { silentError: true });
-    else await api.patch(url, body, { silentError: true });
-  } catch (err) {
-    enqueueOrThrow(err, url, method, body);
-  }
-}
+const studentPath = (id: string) => `/roster/students/${id}`;
+const enrolmentPath = (id: string) => `/roster/enrolments/${id}`;
+const enrolmentBody = (row: EnrolmentRecord) => ({ ...sealedApi(row), course_id: row.courseId, student_id: row.studentId });
 
-async function remove(url: string, opts: DeleteOptions): Promise<void> {
-  const path = deleteUrl(url, opts);
-  const headers = trashHeaders(opts);
-  try {
-    await api.delete(path, { silentError: true, headers });
-  } catch (err) {
-    enqueueOrThrow(err, path, 'DELETE', undefined, headers);
-  }
-}
+/** Raw server reads, still sealed: the repositories below and the mover (`services/resultsMover.ts`). */
+export const rosterServerReads = {
+  courses: async () => (await api.get<CourseApi[]>('/courses', { silentError: true })).map(mapApiToCourse),
+  students: async () => (await api.get<StudentApi[]>('/roster/students', { silentError: true })).map(mapApiToRosterStudent),
+  enrolments: async () => (await api.get<EnrolmentApi[]>('/roster/enrolments', { silentError: true })).map(mapApiToEnrolment),
+};
 
 export const courseRepository = {
   /** Every course with its details opened; a failed read throws (never an empty list). */
   async getAll(key: CryptoKey | null): Promise<CourseRecord[]> {
-    const rows = (await api.get<CourseApi[]>('/courses', { silentError: true })).map(mapApiToCourse);
+    const rows = await rosterServerReads.courses();
     if (!resultsAreLocal()) return Promise.all(rows.map((c) => decryptCourse(c, key)));
     const local = new Map((await db.courseDetails.toArray()).map((d) => [d.id, d]));
     return Promise.all(
@@ -112,7 +103,7 @@ export const courseRepository = {
     const details = local ? undefined : sealedApi(sealed);
     // Create-only on the server (409 for a known id), so it is never queued: a new course needs the connection.
     if (opts.isNew) await api.post('/courses', { id: course.id, ...plain, ...(details ? { details } : {}) });
-    else await send('PATCH', `/courses/${course.id}`, { ...plain, ...(details ? { details } : {}) });
+    else await serverWrite('PATCH', `/courses/${course.id}`, { ...plain, ...(details ? { details } : {}) });
     if (local) await db.courseDetails.put({ id: course.id, title: '', payloadCt: sealed.payloadCt, payloadIv: sealed.payloadIv });
   },
 
@@ -127,7 +118,7 @@ export const courseRepository = {
         await db.courseEnrolments.bulkDelete(enrolments.map((e) => e.id));
       });
     }
-    await remove(`/courses/${courseId}`, opts);
+    await serverDelete(`/courses/${courseId}`, opts);
   },
 };
 
@@ -135,7 +126,7 @@ export const rosterStudentRepository = {
   async getAll(key: CryptoKey | null): Promise<RosterStudentRecord[]> {
     const rows = resultsAreLocal()
       ? await db.rosterStudents.toArray()
-      : (await api.get<StudentApi[]>('/roster/students', { silentError: true })).map(mapApiToRosterStudent);
+      : await rosterServerReads.students();
     return Promise.all(rows.map((s) => decryptRosterStudent(s, key)));
   },
 
@@ -143,7 +134,7 @@ export const rosterStudentRepository = {
   async save(student: RosterStudentRecord, key: CryptoKey | null): Promise<void> {
     const sealed = await encryptRosterStudent({ ...student, updatedAt: new Date().toISOString() }, key);
     if (resultsAreLocal()) await db.rosterStudents.put(sealed);
-    else await send('PUT', `/roster/students/${student.id}`, sealedApi(sealed));
+    else await serverWrite('PUT', studentPath(student.id), sealedApi(sealed));
   },
 
   /** Deletes a persistent student with every enrolment; exam rows copied from them stay. */
@@ -158,7 +149,7 @@ export const rosterStudentRepository = {
       });
       return;
     }
-    await remove(`/roster/students/${studentId}`, opts);
+    await serverDelete(studentPath(studentId), opts);
   },
 };
 
@@ -166,14 +157,14 @@ export const enrolmentRepository = {
   async getAll(key: CryptoKey | null): Promise<EnrolmentRecord[]> {
     const rows = resultsAreLocal()
       ? await db.courseEnrolments.toArray()
-      : (await api.get<EnrolmentApi[]>('/roster/enrolments', { silentError: true })).map(mapApiToEnrolment);
+      : await rosterServerReads.enrolments();
     return Promise.all(rows.map((e) => decryptEnrolment(e, key)));
   },
 
   async save(enrolment: EnrolmentRecord, key: CryptoKey | null): Promise<void> {
     const sealed = await encryptEnrolment({ ...enrolment, updatedAt: new Date().toISOString() }, key);
     if (resultsAreLocal()) await db.courseEnrolments.put(sealed);
-    else await send('PUT', `/roster/enrolments/${enrolment.id}`, { ...sealedApi(sealed), course_id: enrolment.courseId, student_id: enrolment.studentId });
+    else await serverWrite('PUT', enrolmentPath(enrolment.id), enrolmentBody(sealed));
   },
 
   async delete(enrolmentId: string, opts: DeleteOptions = {}): Promise<void> {
@@ -183,7 +174,7 @@ export const enrolmentRepository = {
       await db.courseEnrolments.delete(enrolmentId);
       return;
     }
-    await remove(`/roster/enrolments/${enrolmentId}`, opts);
+    await serverDelete(enrolmentPath(enrolmentId), opts);
   },
 };
 
@@ -193,16 +184,9 @@ export const rosterServerWriters = {
     await api.patch(`/courses/${row.id}`, { details: sealedApi(row) }, { silentError: true });
   },
   async student(row: RosterStudentRecord): Promise<void> {
-    await api.put(`/roster/students/${row.id}`, sealedApi(row), { silentError: true });
+    await api.put(studentPath(row.id), sealedApi(row), { silentError: true });
   },
   async enrolment(row: EnrolmentRecord): Promise<void> {
-    await api.put(`/roster/enrolments/${row.id}`, { ...sealedApi(row), course_id: row.courseId, student_id: row.studentId }, { silentError: true });
+    await api.put(enrolmentPath(row.id), enrolmentBody(row), { silentError: true });
   },
-};
-
-/** Raw server reads for the mover (still sealed). */
-export const rosterServerReads = {
-  courses: async () => (await api.get<CourseApi[]>('/courses', { silentError: true })).map(mapApiToCourse),
-  students: async () => (await api.get<StudentApi[]>('/roster/students', { silentError: true })).map(mapApiToRosterStudent),
-  enrolments: async () => (await api.get<EnrolmentApi[]>('/roster/enrolments', { silentError: true })).map(mapApiToEnrolment),
 };

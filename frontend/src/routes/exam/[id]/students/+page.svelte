@@ -20,7 +20,7 @@
   import type { CourseRecord, ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
   import { examRepository } from "#lib/repositories/examRepository";
   import { courseExamFields } from "#lib/courses/courseExamFields";
-  import { loadRoster, membersOf } from "#lib/courses/courseRoster";
+  import { loadRoster, membersOf, type CourseMember } from "#lib/courses/courseRoster";
   import { resetOverrides } from "#lib/courses/examSync";
   import type { SyncField } from "#lib/courses/examOverrides";
   import { examBaseMinutes } from "#lib/students/timeExtension";
@@ -38,6 +38,8 @@
   let error = $state("");
   let adding = $state(false);
   let resetError = $state("");
+  // The linked course's members, loaded on the first ↺ and kept until a sync or another course.
+  let courseMembers: CourseMember[] | null = null;
   // The linked course's take-over or sync (issue #374); opens by itself on an empty list or with `?sync=1`.
   let syncing = $state(false);
   const hasSubmission = (st: StudentRecord) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac);
@@ -70,6 +72,7 @@
     const fields = courseExamFields(course);
     await examRepository.saveCourseLink(exam.id, course.id, fields);
     exam = { ...exam, ...fields, courseId: course.id };
+    courseMembers = null;
     syncing = true;
   }
 
@@ -78,7 +81,8 @@
     const key = get(sessionStore).sessionKey;
     resetError = "";
     try {
-      const member = exam?.courseId ? membersOf(exam.courseId, await loadRoster(key)).find((m) => m.student.id === row.rosterStudentId) : undefined;
+      if (exam?.courseId) courseMembers ??= membersOf(exam.courseId, await loadRoster(key));
+      const member = courseMembers?.find((m) => m.student.id === row.rosterStudentId);
       await studentRepository.save(resetOverrides(row, member, fields), key);
       await load();
     } catch (err) {
@@ -153,6 +157,7 @@
     {hasSubmission}
     onDone={() => {
       syncing = false;
+      courseMembers = null;
       void load();
     }}
     onClose={() => (syncing = false)}

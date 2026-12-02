@@ -1,13 +1,11 @@
 /** GDPR for persistent students (issue #374): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
 
-import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
-import { encryptAuditEntry } from '#lib/db/dbEncryption';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
-import { sessionStore } from '#lib/stores/session';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
+import { requireSessionKey, sealAuditEntry } from './audit';
 
 export interface RosterSubjectExport {
   generatedAt: string;
@@ -26,15 +24,8 @@ export interface RosterSubjectExport {
   notes: string[];
 }
 
-function sessionKey(): CryptoKey {
-  const key = get(sessionStore).sessionKey;
-  if (!key) throw new Error('Unlock the workspace before exporting or erasing student data.');
-  return key;
-}
-
-async function audit(action: 'EXPORT' | 'DELETE', targetId: string, note: string, key: CryptoKey): Promise<void> {
-  await db.auditLog.add(await encryptAuditEntry({ id: crypto.randomUUID(), action, targetId, timestamp: new Date().toISOString(), note }, key));
-}
+const sessionKey = () => requireSessionKey('Unlock the workspace before exporting or erasing student data.');
+const audit = async (action: 'EXPORT' | 'DELETE', targetId: string, note: string, key: CryptoKey) => db.auditLog.add(await sealAuditEntry(action, targetId, note, key));
 
 /** A readable copy of everything the course management holds about one student. @throws when locked or unknown. */
 export async function exportRosterStudent(studentId: string): Promise<RosterSubjectExport> {

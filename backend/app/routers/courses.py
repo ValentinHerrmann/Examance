@@ -96,26 +96,70 @@ def _course_out(course: Course) -> CourseResponse:
     )
 
 
+def _sealed_fields(row: RosterStudent | CourseEnrolment) -> dict[str, Any]:
+    """The id, timestamp and sealed payload every roster row answers with."""
+    return {
+        "id": row.id,
+        "updated_at": row.updated_at,
+        "payload_ciphertext_b64": encode_b64(row.payload_ciphertext),
+        "payload_iv_b64": encode_b64(row.payload_iv),
+        "key_id_b64": encode_b64(row.key_id),
+    }
+
+
 def _student_out(row: RosterStudent) -> RosterStudentResponse:
-    return RosterStudentResponse(
-        id=row.id,
-        updated_at=row.updated_at,
-        payload_ciphertext_b64=encode_b64(row.payload_ciphertext),
-        payload_iv_b64=encode_b64(row.payload_iv),
-        key_id_b64=encode_b64(row.key_id),
-    )
+    return RosterStudentResponse(**_sealed_fields(row))
 
 
 def _enrolment_out(row: CourseEnrolment) -> EnrolmentResponse:
     return EnrolmentResponse(
-        id=row.id,
-        course_id=row.course_id,
-        student_id=row.student_id,
-        updated_at=row.updated_at,
-        payload_ciphertext_b64=encode_b64(row.payload_ciphertext),
-        payload_iv_b64=encode_b64(row.payload_iv),
-        key_id_b64=encode_b64(row.key_id),
+        **_sealed_fields(row), course_id=row.course_id, student_id=row.student_id
     )
+
+
+def _conflict(detail: str, code: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail=detail, headers={"code": code}
+    )
+
+
+async def _flush_or_conflict(db: DB, detail: str, code: str) -> None:
+    """Flush; a unique or primary-key clash (a concurrent first write included) answers 409."""
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise _conflict(detail, code) from None
+
+
+async def _upsert_sealed[R: (RosterStudent, CourseEnrolment)](
+    db: DB,
+    model: type[R],
+    row_id: uuid.UUID,
+    teacher: Teacher,
+    body: SealedIn,
+    keys: dict[str, uuid.UUID],
+    not_found: tuple[str, str],
+    conflict: tuple[str, str] | None = None,
+) -> R:
+    """Upsert a sealed roster row by its client-minted id; a row of another account, or with other *keys*, answers 404 and never changes owner or keys."""
+    ct, iv, key_id = _sealed(body)
+    row = await db.get(model, row_id)
+    if row is not None and (
+        row.teacher_id != teacher.id or any(getattr(row, k) != v for k, v in keys.items())
+    ):
+        raise _not_found(*not_found)
+    if row is None:
+        row = model(id=row_id, teacher_id=teacher.id, **keys)
+        db.add(row)
+    row.payload_ciphertext, row.payload_iv, row.key_id = ct, iv, key_id
+    row.updated_at = _now()
+    # Only a clash the client can resolve answers 409: the offline queue drops a write answered 409.
+    if conflict is None:
+        await db.flush()
+    else:
+        await _flush_or_conflict(db, *conflict)
+    return row
 
 
 def _set_details(course: Course, details: SealedIn | None) -> None:
@@ -162,15 +206,7 @@ async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) ->
     if body.details is not None:
         _set_details(course, body.details)
     db.add(course)
-    try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A course with this id already exists.",
-            headers={"code": "ERR_COURSE_EXISTS"},
-        ) from None
+    await _flush_or_conflict(db, "A course with this id already exists.", "ERR_COURSE_EXISTS")
     await db.refresh(course)
     return _course_out(course)
 
@@ -234,16 +270,15 @@ async def put_roster_student(
     student_id: uuid.UUID, body: RosterStudentIn, db: DB, teacher: TeachingTeacher
 ) -> RosterStudentResponse:
     """Upsert by the client-minted id; an id of another account answers 404."""
-    ct, iv, key_id = _sealed(body)
-    row = await db.get(RosterStudent, student_id)
-    if row is not None and row.teacher_id != teacher.id:
-        raise _not_found("Student", "ERR_ROSTER_STUDENT_NOT_FOUND")
-    if row is None:
-        row = RosterStudent(id=student_id, teacher_id=teacher.id)
-        db.add(row)
-    row.payload_ciphertext, row.payload_iv, row.key_id = ct, iv, key_id
-    row.updated_at = _now()
-    await db.flush()
+    row = await _upsert_sealed(
+        db,
+        RosterStudent,
+        student_id,
+        teacher,
+        body,
+        {},
+        ("Student", "ERR_ROSTER_STUDENT_NOT_FOUND"),
+    )
     return _student_out(row)
 
 
@@ -288,39 +323,23 @@ async def put_enrolment(
     """Upsert by id; the course and the student must both be the teacher's, and never change on an existing row."""
     await _own_course(db, teacher, body.course_id)
     await _own_student(db, teacher, body.student_id)
-    ct, iv, key_id = _sealed(body)
-    row = await db.get(CourseEnrolment, enrolment_id)
-    if row is not None and (
-        row.teacher_id != teacher.id
-        or row.course_id != body.course_id
-        or row.student_id != body.student_id
-    ):
-        raise _not_found("Enrolment", "ERR_ENROLMENT_NOT_FOUND")
-    if row is None:
-        row = CourseEnrolment(
-            id=enrolment_id,
-            teacher_id=teacher.id,
-            course_id=body.course_id,
-            student_id=body.student_id,
-        )
-        db.add(row)
-    row.payload_ciphertext, row.payload_iv, row.key_id = ct, iv, key_id
-    row.updated_at = _now()
-    try:
-        await db.flush()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The student is already in this course.",
-            headers={"code": "ERR_ENROLMENT_EXISTS"},
-        ) from None
+    row = await _upsert_sealed(
+        db,
+        CourseEnrolment,
+        enrolment_id,
+        teacher,
+        body,
+        {"course_id": body.course_id, "student_id": body.student_id},
+        ("Enrolment", "ERR_ENROLMENT_NOT_FOUND"),
+        ("The student is already in this course.", "ERR_ENROLMENT_EXISTS"),
+    )
     return _enrolment_out(row)
 
 
 @router.delete("/roster/enrolments/{enrolment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_enrolment(
     enrolment_id: uuid.UUID,
+    request: Request,
     trash_scope: trash.Trash,
     db: DB,
     teacher: TeachingTeacher,
@@ -334,7 +353,9 @@ async def delete_enrolment(
     if row is None:
         raise _not_found("Enrolment", "ERR_ENROLMENT_NOT_FOUND")
     snap = await trash.snapshot_enrolment(db, row.id)
-    if not permanent:
+    if permanent:
+        await audit_svc.log(db, request, teacher, "DELETE", row.id)
+    else:
         course = await db.get(Course, row.course_id)
         student = await db.get(RosterStudent, row.student_id)
         label = {**_student_label(student), "course_id": str(row.course_id)}

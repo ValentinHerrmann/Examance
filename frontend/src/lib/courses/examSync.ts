@@ -29,7 +29,7 @@ export interface KeptChanges {
 export interface SyncPlan {
   /** Active members without an exam row. */
   add: CourseMember[];
-  /** Ids of the members in *add* ticked by default: all at the first take-over, else those who joined after the exam was created (the others were probably removed from this exam on purpose). */
+  /** Ids of the members in *add* ticked by default: all at the first take-over, else those who joined on or after the day the exam was created (the others were probably removed from this exam on purpose). */
   addTicked: string[];
   /** Exam rows with exam-only changes the sync keeps. */
   kept: KeptChanges[];
@@ -93,7 +93,13 @@ function synced(row: StudentRecord, member: CourseMember, resetKept = false): Sy
 /** *row* with the course values of *fields* again and those fields no longer exam-only; without a member (left the course meanwhile) only the marks go. */
 export function resetOverrides(row: StudentRecord, member: CourseMember | undefined, fields: readonly SyncField[]): StudentRecord {
   const next: StudentRecord = { ...row };
-  if (member) for (const f of fields) Object.assign(next, { [f]: courseValue(member, f)[f] || undefined });
+  for (const f of fields) {
+    if (!member) break;
+    const value = courseValue(member, f);
+    // A course without numbers keeps the exam's number, as the sync does.
+    if (f === 'classPosition' && value.classPosition === undefined) continue;
+    Object.assign(next, { [f]: value[f] || undefined });
+  }
   const rest = (row.examOverrides ?? []).filter((f) => !fields.includes(f as SyncField));
   if (rest.length) next.examOverrides = rest;
   else delete next.examOverrides;
@@ -118,7 +124,7 @@ export function planExamSync(rows: readonly StudentRecord[], members: readonly C
   plan.add = members.filter((m) => isActive(m.enrolment, on) && !present.has(m.student.id));
   const firstTakeOver = !rows.some((r) => r.rosterStudentId);
   const created = examCreatedAt?.slice(0, 10) ?? '';
-  plan.addTicked = plan.add.filter((m) => firstTakeOver || (!!m.enrolment.joinedOn && !!created && m.enrolment.joinedOn > created)).map((m) => m.student.id);
+  plan.addTicked = plan.add.filter((m) => firstTakeOver || (!!m.enrolment.joinedOn && !!created && m.enrolment.joinedOn >= created)).map((m) => m.student.id);
   return plan;
 }
 

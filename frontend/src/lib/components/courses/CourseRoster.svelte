@@ -2,9 +2,10 @@
   /** A course's students (issue #374): the class-list table of the exam's Students page for persistent students, with leaving and history instead of scans. Selection actions are greyed out with their reason, never hidden. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
-  import { faArrowDown, faArrowUp, faClockRotateLeft, faPen, faRightFromBracket, faRightToBracket, faTrash, faUsers, faUserXmark } from "@fortawesome/free-solid-svg-icons";
+  import { faClockRotateLeft, faPen, faRightFromBracket, faRightToBracket, faTrash, faUsers, faUserXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Badge, Button, Checkbox, ConfirmDialog, EmptyState, SelectionToolbar, TableScroller } from "#lib/components/ui";
+  import { Alert, Badge, Button, ConfirmDialog, EmptyState, SelectionToolbar } from "#lib/components/ui";
+  import StudentListTable from "#lib/components/students/StudentListTable.svelte";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import StudentOrderMenu from "#lib/components/students/StudentOrderMenu.svelte";
   import LeaveCourseDialog from "./LeaveCourseDialog.svelte";
@@ -12,12 +13,10 @@
   import type { CourseRecord, EnrolmentRecord, StudentRecord } from "#lib/db/schema";
   import { asListRow, deleteStudents, isActive, removeFromCourse, saveListRows, setLeft, type CourseMember } from "#lib/courses/courseRoster";
   import { moveStudent, numberStudents } from "#lib/students/classList";
-  import { extensionLabel } from "#lib/students/timeExtension";
   import { eraseRosterStudent } from "#lib/gdpr/rosterSubject";
   import { sessionStore } from "#lib/stores/session";
   import { Selection } from "#lib/utils/selection.svelte";
   import { fmt } from "#lib/utils/format";
-  import { artemisIdOf, formatStudentName, mebisIdOf } from "#lib/utils/studentQr";
 
   interface Props {
     course: CourseRecord;
@@ -35,6 +34,7 @@
   let rows = $derived(members.map(asListRow));
   let numbered = $derived(numberStudents(rows));
   let memberOf = $derived(new Map(members.map((m) => [m.student.id, m])));
+  let positionOf = $derived(new Map(numbered.map((n) => [n.student.pseudonymHmac, n.position])));
   const selection = new Selection();
   let chosen = $derived(members.filter((m) => selection.has(m.student.id)));
   let chosenActive = $derived(chosen.filter((m) => isActive(m.enrolment)));
@@ -106,61 +106,31 @@
         {#snippet end()}<StudentOrderMenu students={rows} save={saveRows} onDone={onChanged} />{/snippet}
       </SelectionToolbar>
     {/if}
-    <TableScroller>
-      <table class="data-table data-table-compact data-table-sticky data-table-hover">
-        <thead>
-          <tr>
-            {#if !readonly}
-              <th class="w-8"><Checkbox checked={chosen.length > 0 && chosen.length === members.length} onChange={(on) => (on ? selection.set(members.map((m) => m.student.id)) : selection.clear())} aria-label={$t("lms.students.selectAll")} /></th>
-            {/if}
-            <th>{$t("grading.manual.roster.colNum")}</th>
-            <th>{$t("grading.manual.roster.colName")}</th>
-            <th class="w-px whitespace-normal">{$t("lms.students.colMebisId")}</th>
-            <th class="w-px whitespace-normal">{$t("lms.students.colArtemisId")}</th>
-            <th>{$t("grading.manual.roster.colEmail")}</th>
-            <th class="w-px whitespace-normal">{$t("lms.students.colNeeds")}</th>
-            <th>{$t("courses.roster.colStatus")}</th>
-            <th class="w-px"><span class="sr-only">{$t("grading.manual.roster.colActions")}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each numbered as { student: row, position }, i (row.pseudonymHmac)}
-            {@const m = memberOf.get(row.pseudonymHmac)}
-            {#if m}
-              {@const active = isActive(m.enrolment)}
-              <tr class={active ? "" : "text-muted"}>
-                {#if !readonly}
-                  <td><Checkbox checked={selection.has(m.student.id)} onChange={(on) => selection.toggle(m.student.id, on)} aria-label={row.studentName ?? ""} /></td>
-                {/if}
-                <td class="tabular-nums">{position}</td>
-                <td><strong class="whitespace-nowrap">{formatStudentName(row.studentName) || $t("grading.manual.roster.unnamed")}</strong></td>
-                <td class="tabular-nums">{mebisIdOf(row) ?? "-"}</td>
-                <td class="tabular-nums">{artemisIdOf(row) ?? "-"}</td>
-                <td class="whitespace-nowrap">{row.email || "-"}</td>
-                <td class="whitespace-nowrap tabular-nums">{row.timeExtension ? extensionLabel(row.timeExtension) : "-"}{#if row.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}</td>
-                <td class="whitespace-nowrap">
-                  {#if active}
-                    <Badge severity="success" size="xs">{$t("courses.roster.active")}</Badge>
-                  {:else}
-                    <Badge severity="secondary" size="xs" title={m.enrolment.leftNote}>{$t("courses.roster.leftOn", { date: $fmt.date(m.enrolment.leftOn ?? "") })}</Badge>
-                  {/if}
-                </td>
-                <td class="whitespace-nowrap">
-                  <div class="flex gap-0.5">
-                    {#if !readonly}
-                      <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowUp} disabled={busy || i === 0} ariaLabel={$t("lms.students.order.moveUp")} title={$t("lms.students.order.moveUp")} onClick={() => move(m, "up")} />
-                      <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowDown} disabled={busy || i === numbered.length - 1} ariaLabel={$t("lms.students.order.moveDown")} title={$t("lms.students.order.moveDown")} onClick={() => move(m, "down")} />
-                      <Button size="sm" variant="text" severity="secondary" iconOnly icon={faPen} ariaLabel={$t("common.edit")} title={$t("common.edit")} onClick={() => (editing = [m])} />
-                    {/if}
-                    <Button size="sm" variant="text" severity="secondary" iconOnly icon={faClockRotateLeft} ariaLabel={$t("courses.roster.history")} title={$t("courses.roster.history")} onClick={() => (history = m)} />
-                  </div>
-                </td>
-              </tr>
-            {/if}
-          {/each}
-        </tbody>
-      </table>
-    </TableScroller>
+    <StudentListTable
+      rows={numbered.map((n) => n.student)}
+      positionOf={(row) => positionOf.get(row.pseudonymHmac) ?? 0}
+      selection={readonly ? undefined : selection}
+      {busy}
+      onMove={(row, direction) => { const m = memberOf.get(row.pseudonymHmac); if (m) move(m, direction); }}
+      onEdit={(row) => { const m = memberOf.get(row.pseudonymHmac); if (m) editing = [m]; }}
+      rowClass={(row) => (isActive(memberOf.get(row.pseudonymHmac)?.enrolment ?? {}) ? "" : "text-muted")}
+    >
+      {#snippet extraHead()}<th>{$t("courses.roster.colStatus")}</th>{/snippet}
+      {#snippet extraCells(row)}
+        {@const m = memberOf.get(row.pseudonymHmac)}
+        <td class="whitespace-nowrap">
+          {#if !m || isActive(m.enrolment)}
+            <Badge severity="success" size="xs">{$t("courses.roster.active")}</Badge>
+          {:else}
+            <Badge severity="secondary" size="xs" title={m.enrolment.leftNote}>{$t("courses.roster.leftOn", { date: $fmt.date(m.enrolment.leftOn ?? "") })}</Badge>
+          {/if}
+        </td>
+      {/snippet}
+      {#snippet rowActions(row)}
+        {@const m = memberOf.get(row.pseudonymHmac)}
+        {#if m}<Button size="sm" variant="text" severity="secondary" iconOnly icon={faClockRotateLeft} ariaLabel={$t("courses.roster.history")} title={$t("courses.roster.history")} onClick={() => (history = m)} />{/if}
+      {/snippet}
+    </StudentListTable>
   {/if}
 </div>
 

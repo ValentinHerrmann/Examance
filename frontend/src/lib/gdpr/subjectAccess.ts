@@ -1,6 +1,5 @@
 /** GDPR Art. 15 / Art. 20 subject access export for one student: the readable, decrypted copy of their personal data that the teacher-key-encrypted `.bgproj` backup cannot serve. Mirrors erasure.ts: resolve via repositories, decrypt with the session key, record the disclosure in the audit log. */
 
-import { get } from 'svelte/store';
 
 import { db } from '#lib/db/db';
 import { joinKey } from '#lib/crypto/pseudonymKey';
@@ -10,8 +9,7 @@ import { reviewRepository } from '#lib/repositories/reviewRepository';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
-import { encryptAuditEntry } from '#lib/db/dbEncryption';
-import { sessionStore } from '#lib/stores/session';
+import { requireSessionKey, sealAuditEntry } from './audit';
 
 async function reviewOf(examId: string, submissionId: string, key: CryptoKey | null): Promise<SubjectAccessSubmission['gradingReview']> {
   const review = await reviewRepository.getBySubmission(examId, submissionId, key);
@@ -51,10 +49,7 @@ export async function exportStudentData(
   who: Pick<StudentRecord, 'examId' | 'pseudonymHmac' | 'pseudonymVersion'>
 ): Promise<SubjectAccessExport> {
   const { examId } = who;
-  const key = get(sessionStore).sessionKey;
-  if (!key) {
-    throw new Error('Unlock the workspace before exporting student data.');
-  }
+  const key = requireSessionKey('Unlock the workspace before exporting student data.');
   // Rows meet on the join key, whatever pseudonym version each is stored at (as erasure.ts does).
   const pseudonymHmac = await joinKey(who);
 
@@ -89,18 +84,7 @@ export async function exportStudentData(
   );
 
   // Record the disclosure under the same target as an erasure (the pseudonym's HMAC).
-  await db.auditLog.add(
-    await encryptAuditEntry(
-      {
-        id: crypto.randomUUID(),
-        action: 'EXPORT',
-        targetId: pseudonymHmac,
-        timestamp: new Date().toISOString(),
-        note: 'GDPR Art. 15 subject access export',
-      },
-      key
-    )
-  );
+  await db.auditLog.add(await sealAuditEntry('EXPORT', pseudonymHmac, 'GDPR Art. 15 subject access export', key));
 
   return {
     generatedAt: new Date().toISOString(),

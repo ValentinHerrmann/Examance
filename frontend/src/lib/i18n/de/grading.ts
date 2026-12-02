@@ -304,8 +304,6 @@ export const grading = {
             bulkImport: 'Zeilen importieren',
             emptyState: 'Noch keine Schüler in dieser Prüfung. Fügen Sie oben einen Schüler hinzu oder importieren Sie aus Excel.',
             colNum: '#',
-            colName: 'Schülername',
-            colNumber: 'Schüler-ID / Nummer',
             colEmail: 'E-Mail',
             colPseudonym: 'Pseudonym / Code',
             colType: 'Typ',

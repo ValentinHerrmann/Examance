@@ -7,7 +7,10 @@ from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.audit_log import AuditLog
 
 from .factors import sign_in, unique_email
 
@@ -143,3 +146,18 @@ async def test_roster_reminder_setting(client: AsyncClient, db: AsyncSession) ->
     assert resp.json()["roster_reminder_months"] == 36
     bad = await client.put("/api/v1/user/roster-reminder", json={"roster_reminder_months": 0})
     assert bad.status_code == 422
+
+
+async def test_permanent_enrolment_delete_is_audited(client: AsyncClient, db: AsyncSession) -> None:
+    teacher = await sign_in(client, db, unique_email("enrol-audit"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    enrolment_id = str(uuid.uuid4())
+    body = {**SEALED, "course_id": course_id, "student_id": student_id}
+    assert (await client.put(f"/api/v1/roster/enrolments/{enrolment_id}", json=body)).status_code == 200
+    resp = await client.delete(f"/api/v1/roster/enrolments/{enrolment_id}?permanent=true")
+    assert resp.status_code == 204
+    actions = (
+        await db.execute(select(AuditLog.action).where(AuditLog.teacher_id == teacher.id))
+    ).scalars().all()
+    assert "DELETE" in actions

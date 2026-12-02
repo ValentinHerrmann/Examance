@@ -98,11 +98,20 @@ describe('planExamSync', () => {
     expect(resetOverrides(next, undefined, ['email']).examOverrides).toBeUndefined();
   });
 
+  it('keeps the exam number when the course has none', () => {
+    const r = row('Muster, b_b', { studentName: 'Muster, b', classPosition: 7, rosterStudentId: 'b', examOverrides: ['classPosition'] });
+    const member = { ...members[1], enrolment: { ...members[1].enrolment, classPosition: undefined } };
+    const next = resetOverrides(r, member, ['classPosition']);
+    expect(next.classPosition).toBe(7);
+    expect(next.examOverrides).toBeUndefined();
+  });
+
   it('ticks missing students only at the first take-over or when they joined after the exam', () => {
     const joined = [{ ...members[1], enrolment: { ...members[1].enrolment, joinedOn: '2026-11-20' } }, { ...members[0], enrolment: { ...members[0].enrolment, joinedOn: '2026-09-01' } }];
     expect(planExamSync([], joined, () => false, '2026-12-02', '2026-10-01T08:00:00Z').addTicked).toEqual(['b', 'a']);
     const linked = [row('x', { studentName: 'Other, x', rosterStudentId: 'x' })];
     expect(planExamSync(linked, joined, () => false, '2026-12-02', '2026-10-01T08:00:00Z').addTicked).toEqual(['b']);
+    expect(planExamSync(linked, joined, () => false, '2026-12-02', '2026-11-20T08:00:00Z').addTicked).toEqual(['b']);
   });
 });
 
