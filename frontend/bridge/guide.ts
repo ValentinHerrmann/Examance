@@ -109,7 +109,7 @@ The connector renders the scan and checks every new mark against the student's w
 
 ## 7. Workflow
 1. Check your tools: without exercise_get or exam_get (the "Read exercises" and "Read exams" permissions), ask the teacher for them, or grade from the scan only and say so in note.
-2. Call results_get: skip every exercise with locked_for_ai: true (the teacher graded or confirmed it, or it is an MC question). Your writes to it fail with already_confirmed.
+2. Call results_get: skip every exercise with locked_for_ai: true (the teacher graded or confirmed it, or it is an MC question). A part can be locked on its own (parts[].locked_for_ai) when the teacher confirmed only that part: leave it alone. Your writes to it fail with already_confirmed.
 3. Read the exercises' LaTeX (rubric, BE per part) and build the element list for each exercise and part (section 3) before you look at the first answer.
 4. Read the teacher's style: annotations_get on submissions the teacher already graded (by: teacher) shows where they put stamps and how they word comments. Match it.
 5. Call scan_layout for the submission: exercise areas, answer fields (gap, line, box), printed exercise text and code, and free_zones, all as page fractions. Check each page's aligned value; on uncertain or mismatch pages trust only what you see on the scan.

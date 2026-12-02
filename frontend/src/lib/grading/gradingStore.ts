@@ -189,8 +189,7 @@ function createGradingStore() {
       update((s) => ({ ...s, mcState: { ...s.mcState, [exerciseId]: state }, isDirty: true }));
     },
 
-    /** Confirms the AI suggestion of an exercise: its score row and every AI mark on it (issue #361); refused while a scan loads, since its marks are not in the store yet. */
-    /** Confirms an AI suggestion: the whole row, or with *part* only that part (`key` of all its `keys`, issue #237). */
+    /** Confirms an AI suggestion with its AI marks (issue #361): the whole row, or with *part* only that part (`key` of all its `keys`, issue #237); refused while a scan loads, since its marks are not in the store yet. */
     confirmAgentSuggestion(exerciseId: string, part?: { key: string; keys: readonly string[] }) {
       const at = new Date().toISOString();
       update((s) => {

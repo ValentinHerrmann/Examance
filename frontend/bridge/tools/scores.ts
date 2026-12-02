@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exercisesOfRecord } from '#lib/analytics/examResults';
-import { isAgentSuggestion } from '#lib/grading/agentSuggestions';
+import { isAgentPartConfirmed, isAgentSuggestion } from '#lib/grading/agentSuggestions';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { recalculateAutoScores } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
@@ -32,6 +32,13 @@ export function blockedBy(row: ExerciseScoreRecord | undefined): string | null {
   if (isAgentSuggestion(row.omrMeta)) return row.omrMeta?.reviewedAt ? 'already_confirmed: the teacher confirmed the AI suggestion here' : null;
   if (row.omrMeta || hasValues(row)) return 'already_confirmed: the exercise has points from the teacher or the scan';
   return null;
+}
+
+/** Why AI tools may not write one part (*key*, or `REST_KEY` for marks without a part) of an exercise: the row's lock, or the teacher confirmed that part alone (issue #237). */
+export function blockedPart(row: ExerciseScoreRecord | undefined, key: string): string | null {
+  const reason = blockedBy(row);
+  if (reason || !isAgentSuggestion(row?.omrMeta) || !isAgentPartConfirmed(row?.omrMeta, key)) return reason;
+  return `already_confirmed: the teacher confirmed ${key === REST_KEY ? 'the points outside the parts' : `part ${key}`} of this AI suggestion`;
 }
 
 /** A cleared value is stored as null (sealed JSON), so only a number, a ticked option or a part value counts. */

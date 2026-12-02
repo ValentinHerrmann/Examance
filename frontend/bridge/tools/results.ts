@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { computeExamResults, exercisesOfRecord, gradingState } from '#lib/analytics/examResults';
 import { calculateGradeFromPercentage } from '#lib/analytics/gradingKey';
-import { countUnconfirmedAgentScores, isAgentSuggestion, isScoreReviewed } from '#lib/grading/agentSuggestions';
+import { countUnconfirmedAgentScores, isAgentPartConfirmed, isAgentSuggestion, isScoreReviewed } from '#lib/grading/agentSuggestions';
 import { exerciseParts, restMax } from '#lib/grading/partScores';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { findVersion, hasSeveralVersions, versionIdOf } from '#lib/exam/versions';
@@ -35,14 +35,15 @@ export function lockState(ex: ExerciseRecord, row: ExerciseScoreRecord | undefin
 export function exerciseView(ex: ExerciseRecord, row: ExerciseScoreRecord | undefined) {
   const parts = exerciseParts(ex);
   const rest = parts.length ? restMax(ex) : 0;
-  // A lock is per exercise: its parts share it.
+  // A lock is per exercise; a part the teacher confirmed alone is locked on its own (issue #237).
   const lock = lockState(ex, row);
+  const partLock = (key: string) => (isAgentSuggestion(row?.omrMeta) && isAgentPartConfirmed(row?.omrMeta, key) ? { confirmed: true, locked_for_ai: true } : lock);
   return {
     exercise_id: ex.id,
     name: ex.title || ex.name,
     max_points: ex.maxPoints,
     mc: isMcQuestion(ex) || undefined,
-    parts: parts.length ? [...parts.map((p) => ({ label: p.label, max: p.max, points: row?.partScores?.[p.label] ?? undefined, ...lock })), ...(rest > 0 ? [{ label: '_', max: rest, points: row?.partScores?._ ?? undefined, ...lock }] : [])] : undefined,
+    parts: parts.length ? [...parts.map((p) => ({ label: p.label, max: p.max, points: row?.partScores?.[p.label] ?? undefined, ...partLock(p.label) })), ...(rest > 0 ? [{ label: '_', max: rest, points: row?.partScores?._ ?? undefined, ...partLock('_') }] : [])] : undefined,
     points: row?.decryptFailed ? undefined : row?.score,
     source: provenance(row),
     ai_note: row?.omrMeta?.agentNote,

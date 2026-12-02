@@ -20,7 +20,7 @@
 
   /* Finger-sized (48px) glyph-over-label tool button, 40px along the bar when dense. `!` beats the Button size recipe's own padding/gap. */
   const fullBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1!";
-  const denseBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1! md:h-10 md:min-h-10 max-md:w-10";
+  const denseBtn = "h-12 min-h-12 w-10 shrink-0 flex-col gap-0! px-1! py-1! md:h-10 md:min-h-10 md:w-12";
   const separator = "h-8 w-px shrink-0 self-center bg-line md:h-px md:w-8";
 
   // Vertical from `md` (a column in the side rail), a strip above the scan on phones; either way it folds stamps into drawers instead of scrolling (issue #330).

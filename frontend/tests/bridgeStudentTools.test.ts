@@ -6,7 +6,7 @@ import { deriveSessionMaterial } from '../src/lib/crypto/sessionMaterial';
 import { SCORE_CODEC, openRecord, sealRecord } from '../src/lib/crypto/recordCodec';
 import type { ExerciseRecord, ExerciseScoreRecord } from '../src/lib/db/schema';
 import { KeyRing } from '../bridge/keys';
-import { blockedBy, keepConfirmedParts, suggestedScore } from '../bridge/tools/scores';
+import { blockedBy, blockedPart, keepConfirmedParts, suggestedScore } from '../bridge/tools/scores';
 
 const TEACHER = '7d1c4b52-1b8e-4d1a-9a4e-1a2b3c4d5e6f';
 const EMAIL = 'teacher@example.com';
@@ -97,5 +97,13 @@ describe('keepConfirmedParts', () => {
     expect(kept.score).toBe(4);
     expect(kept.partsReviewedAt).toEqual({ a: 't' });
     expect(keepConfirmedParts(parts, undefined, { score: 5, partScores: { a: 2, b: 3 } }).partScores).toEqual({ a: 2, b: 3 });
+  });
+
+  // The connector placed new orange marks on a part the teacher had already confirmed.
+  it('locks a confirmed part for marks, the open part stays writable', () => {
+    const row = { id: 'r', submissionId: 's', exerciseId: 'e2', score: 3, partScores: { a: 1, b: 2 }, omrMeta: { source: 'agent' as const, confidence: 'high' as const, partsReviewedAt: { a: 't' } } };
+    expect(blockedPart(row, 'a')).toMatch(/^already_confirmed/);
+    expect(blockedPart(row, 'b')).toBeNull();
+    expect(blockedPart(undefined, 'a')).toBeNull();
   });
 });
