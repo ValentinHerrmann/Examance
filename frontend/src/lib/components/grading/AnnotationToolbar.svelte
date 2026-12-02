@@ -1,33 +1,34 @@
 <script lang="ts">
   import { gradingStore, type ToolType } from "#lib/grading/gradingStore";
   import { t } from "#lib/i18n";
-  import { faCrosshairs, faEraser, faFont, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+  import { faEraser, faFont, faPen, faRulerHorizontal, faTrashCan } from "@fortawesome/free-solid-svg-icons";
   import { Button, Icon } from "#lib/components/ui";
   import { minWidth } from "#lib/stores/viewport";
   import type { ControlsSide } from "#lib/stores/capabilities";
   import StampGlyph from "./StampGlyph.svelte";
   import StampDrawer from "./StampDrawer.svelte";
-  import { toolbarSections, toolbarStep, type StampDef } from "./toolbarLayout";
+  import { toolbarFit, toolbarSections, type StampDef } from "./toolbarLayout";
 
   interface Props {
     /** The viewer owns the strokes; this component only asks, never mutates them. */
     onClear: () => void;
     /** Side of the canvas it sits on from `md` up (issue #328); drawers open away from it. */
     side?: ControlsSide;
-    /** In an exercise pass the focus switch shows only the exercise's part of the scan (issue #236). */
-    pass?: boolean;
   }
 
-  let { onClear, side = "left", pass = false }: Props = $props();
+  let { onClear, side = "left" }: Props = $props();
 
-  /* Finger-sized (48px) glyph-over-label tool button. `!` beats the Button size recipe's own padding/gap. */
-  const toolBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1!";
+  /* Finger-sized (48px) glyph-over-label tool button, 40px along the bar when dense. `!` beats the Button size recipe's own padding/gap. */
+  const fullBtn = "h-12 min-h-12 w-12 shrink-0 flex-col gap-0! px-1! py-1!";
+  const denseBtn = "h-12 min-h-12 w-10 shrink-0 flex-col gap-0! px-1! py-1! md:h-10 md:min-h-10 md:w-12";
   const separator = "h-8 w-px shrink-0 self-center bg-line md:h-px md:w-8";
 
   // Vertical from `md` (a column in the side rail), a strip above the scan on phones; either way it folds stamps into drawers instead of scrolling (issue #330).
   const vertical = minWidth("md");
   let room = $state({ w: 0, h: 0 });
-  let step = $derived(toolbarStep($vertical ? room.h : room.w));
+  let fit = $derived(toolbarFit($vertical ? room.h : room.w));
+  let step = $derived(fit.step);
+  let toolBtn = $derived(fit.dense ? denseBtn : fullBtn);
   let sections = $derived(toolbarSections(step));
   // Drawers open away from the rail's edge, or below the strip.
   const sidePlacement = { left: "right-start", right: "left-start" } as const;
@@ -54,8 +55,9 @@
 <!-- The wrapper takes the room the toolbox may use (the rail's height from `md`, the canvas width below); the bar inside keeps its own size. -->
 <div class="flex min-h-0 min-w-0 shrink-0 md:h-full" use:observe>
   <div
-    class="z-30 flex shrink-0 flex-row gap-1 self-start rounded-md border border-line bg-surface-raised p-1 md:flex-col md:shadow-md"
+    class="z-40 flex shrink-0 flex-row self-start {fit.dense ? 'gap-0.5' : 'gap-1'} rounded-md border border-line bg-surface-raised p-1 md:flex-col md:shadow-md"
     data-toolbar-step={step}
+    data-toolbar-dense={fit.dense}
   >
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "pen"} onClick={() => selectTool("pen")} title={$t("grading.toolbar.penTitle")}>
       <Icon icon={faPen} />
@@ -72,11 +74,6 @@
     <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.drawTool === "eraser"} onClick={() => selectTool("eraser")} title={$t("grading.toolbar.eraserTitle")}>
       <Icon icon={faEraser} />
       <span class="text-xs font-semibold">{$t("grading.toolbar.eraser")}</span>
-    </Button>
-    <!-- Dims the scan outside the selected exercise (issue #235), in a pass also crops to it (issue #236); on again with every student. -->
-    <Button size="sm" variant="text" severity="secondary" class={toolBtn} pressed={$gradingStore.focusDimming} onClick={() => gradingStore.setFocusDimming(!$gradingStore.focusDimming)} title={pass ? $t("grading.pass.cropTitle") : $t("grading.toolbar.focusTitle")}>
-      <Icon icon={faCrosshairs} />
-      <span class="text-xs font-semibold">{$t("grading.toolbar.focus")}</span>
     </Button>
     <div class={separator}></div>
     {#each sections as section, i (i)}

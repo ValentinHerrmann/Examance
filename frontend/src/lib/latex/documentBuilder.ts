@@ -33,14 +33,16 @@ export interface ExerciseDocumentOptions {
   extraPreamble?: string;
   /** The exercise bodies when `content` only `\input`s them, so their package lines still count. */
   packageSource?: string;
+  /** Without corner markers and cut corner, so the page holds only the exercise (the grading view's sample solution, issue #237). */
+  bare?: boolean;
 }
 
 /** One standalone XeLaTeX document around already-wrapped exercise LaTeX (preview, PDFs, group export). */
 export function buildExerciseDocument(
   content: string,
-  { solution, accountPackages, extraPreamble = "", packageSource }: ExerciseDocumentOptions
+  { solution, accountPackages, extraPreamble = "", packageSource, bare = false }: ExerciseDocumentOptions
 ): string {
-  const preamble = getPreamble(solution ? "sans,antworten" : "sans");
+  const preamble = getPreamble(["sans", solution && "antworten", bare && "ohnemarken,ohneecke"].filter(Boolean).join(","));
   const extra = extraPreamble ? `${extraPreamble}\n` : "";
   const doc = `${preamble}\n\\setboolean{Antworten}{${solution}}\n${extra}\\begin{document}\n\\leavevmode\\par\n${content}\n\\end{document}`;
   return withPackages(doc, documentLayers(accountPackages, packageSource ?? documentBody(doc)));
@@ -60,12 +62,13 @@ export function exerciseSources(
   rawName: string,
   latexBody: string,
   accountPackages: readonly LatexPackageEntry[]
-): { name: string; angabeTex: string; loesungTex: string } {
+): { name: string; angabeTex: string; loesungTex: string; bareLoesungTex: string } {
   const name = rawName || "Aufgabe";
   const body = formatExerciseLatex(latexBody, name, undefined, name);
   return {
     name,
     angabeTex: buildExerciseDocument(body, { solution: false, accountPackages }),
     loesungTex: buildExerciseDocument(body, { solution: true, accountPackages }),
+    bareLoesungTex: buildExerciseDocument(body, { solution: true, accountPackages, bare: true }),
   };
 }

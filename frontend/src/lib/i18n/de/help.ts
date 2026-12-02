@@ -77,7 +77,7 @@ export const help = {
             summary: 'Einen KI-Agenten wie Claude Code über einen Connector mit Aufgaben und Prüfungen arbeiten lassen.',
             s1: { h: 'Connector einrichten', p1: 'Laden Sie den Connector in den Einstellungen herunter, erstellen Sie einen Zugang und tragen Sie beides mit dem Befehl, den der Dialog mit Ihrem Zugang zeigt, in Ihrem KI-Client ein; für Schülerdaten steht --allow-student-data nach dem Dateipfad. Der Connector aktualisiert sich bei jedem Start selbst. Der Agent läuft auf Ihrem Rechner; Examance spricht nie mit dem KI-Anbieter.' },
             s2: { h: 'Berechtigungen', p1: 'Jeder Zugang hat eigene Berechtigungen und läuft nach 1 bis 90 Tagen ab. Änderungen an Aufgaben werden als neue Version gespeichert, Gelöschtes landet im Papierkorb, Prüfungen kann ein Agent nicht löschen.' },
-            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs des Schülers, bis Sie sie bestätigen oder ändern.' },
+            s3: { h: 'Schülerdaten', p1: 'Nur wenn die Administration es freigibt, nur mit Ergebnissen auf dem Server und nur mit einer lokalen KI. Punktvorschläge zählen erst nach Ihrer Bestätigung, bei Aufgaben mit Teilaufgaben jede Teilaufgabe einzeln; der Schritt „Automatik prüfen“ (Tab KI-Vorschläge) listet sie zum Prüfen und Bestätigen. Markierungen und kurze Korrekturen des Agenten auf dem Scan sind orange und werden rot, wenn Sie die Aufgabe bestätigen; er setzt sie neben die Antworten, nie auf das Geschriebene. Der Agent schreibt eine Schlussbemerkung nur bei sehr guten Arbeiten (ein lobendes Wort) oder einer klaren allgemeinen Schwäche (was gut läuft und ein allgemeiner Hinweis); sie blockiert die PDFs des Schülers, bis Sie sie bestätigen oder ändern.' },
             s4: { h: 'Widerrufen', p1: 'Widerrufen beendet einen Zugang sofort. Tun Sie es, sobald Sie ihn nicht mehr brauchen.' },
         },
         storageModes: {
@@ -244,7 +244,11 @@ export const help = {
             },
             s7: {
                 h: 'Die richtige Aufgabe',
-                p1: 'Außerhalb der gewählten Aufgabe ist der Scan abgedunkelt („Fokus“ im Werkzeugkasten schaltet es für diese Arbeit aus). Ein Stempel oder Strich im Bereich einer anderen Aufgabe fragt, ob Sie dorthin wechseln; auf Zusatzpapier fragt Examance, zu welcher Aufgabe die Punkte gehören.',
+                p1: 'Außerhalb der gewählten Aufgabe ist der Scan abgedunkelt (der Schalter „Fokus“ in der Kopfzeile schaltet es für diese Arbeit aus). Ein Stempel oder Strich im Bereich einer anderen Aufgabe fragt, ob Sie dorthin wechseln; auf Zusatzpapier fragt Examance, zu welcher Aufgabe die Punkte gehören.',
+            },
+            s9: {
+                h: 'Musterlösung',
+                p1: 'Der Schalter „Lösung“ in der Kopfzeile zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben dem Scan (zunächst 40/60, den Rand dazwischen ziehen ändert die Aufteilung), auf ihren Inhalt zugeschnitten; bei ganzen Arbeiten wird die Bewertungskarte dabei zu einer schmalen Zeile über der Lösung; ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
             },
             s3: {
                 h: 'Ankreuzaufgaben',

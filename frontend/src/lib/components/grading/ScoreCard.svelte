@@ -38,33 +38,50 @@
     onConfirmRemark: () => void;
     /** Whether only the summary and the current target show; bindable so the scan can use the room. */
     collapsed?: boolean;
+    /** From `md`: a slim strip atop the sample-solution column (issue #237), folded to one row; opening it there never touches the stored preference. */
+    strip?: boolean;
     class?: string;
   }
 
-  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, focus = false, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), class: className = "" }: Props = $props();
+  let { examId, exercises, currentSub, isFullyGraded, sumGradedScores, gradedCount, totalMaxPoints, gradedMaxPoints, gradeDetail, onStep, stepFilter, atFirstStudent, focus = false, onFlush, onRemark, onConfirmRemark, collapsed = $bindable(false), strip = false, class: className = "" }: Props = $props();
 
   const KEY = "grading_score_card_collapsed";
   const wide = minWidth("md");
   // Remembered per browser; without a choice the card starts open beside the scan and closed as a phone sheet.
   let stored = $state(safeLocalStorage.getItem(KEY));
+  let stripped = $derived(strip && $wide);
+  let stripOpen = $state(false);
+  let oneRow = $derived(stripped && collapsed);
 
   function toggle() {
+    if (stripped) {
+      stripOpen = !stripOpen;
+      return;
+    }
     stored = collapsed ? "0" : "1";
     safeLocalStorage.setItem(KEY, stored);
   }
 
   $effect.pre(() => {
-    const next = stored === null ? !$wide : stored === "1";
+    const folded = stored === null ? !$wide : stored === "1";
+    const next = stripped ? !stripOpen : folded;
     untrack(() => (collapsed = next));
+  });
+
+  // Each time the solution opens, the strip starts folded again.
+  $effect.pre(() => {
+    if (!stripped) untrack(() => (stripOpen = false));
   });
 </script>
 
 <section
-  class="z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden rounded-md border border-line bg-surface-raised
-    md:w-52 md:self-start md:shadow-md {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
+  class="z-30 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden bg-surface-raised
+    {stripped ? 'w-full' : 'rounded-md border border-line md:w-52 md:self-start md:shadow-md'} {collapsed ? '' : 'h-[70dvh] md:h-auto md:max-h-full'} {className}"
   aria-label={$t("grading.workspace.scorePanel")}
 >
-  <div class="shrink-0 border-b border-line py-1.5 pr-1 pl-2">
+  <!-- Folded in the solution strip, summary and the target's field share one row (issue #237). -->
+  <div class={oneRow ? "flex shrink-0 items-center gap-2 border-b border-line pr-1" : "contents"}>
+  <div class="shrink-0 py-1.5 pr-1 pl-2 {oneRow ? 'min-w-0 flex-1' : 'border-b border-line'}">
     <GradeSummaryCard {isFullyGraded} {sumGradedScores} {gradedCount} exercisesLength={exercises.length} {totalMaxPoints} {gradedMaxPoints} {gradeDetail} title={focus ? $t("grading.pass.cardTitle") : undefined}>
       {#snippet end()}
         <!-- Points down while folded ("open"), up while open ("fold"). -->
@@ -82,6 +99,12 @@
       {/snippet}
     </GradeSummaryCard>
   </div>
+  {#if oneRow}
+    <div class="w-64 max-w-[55%] shrink-0">
+      <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput chevrons />
+    </div>
+  {/if}
+  </div>
 
   {#if !collapsed}
     <ScoreEntry {examId} submissionId={currentSub?.id} {exercises} {onStep} />
@@ -92,9 +115,9 @@
     {/if}
   {/if}
 
-  <div class="flex shrink-0 flex-col gap-1.5 px-1 py-1 {collapsed ? '' : 'border-t border-line'}">
+  <div class="flex shrink-0 flex-col gap-1.5 px-1 {oneRow ? 'empty:hidden' : 'py-1'} {collapsed ? '' : 'border-t border-line'}">
     <!-- A pass has no stepping between targets: open, the score list is enough; folded, the target's field stays. -->
-    {#if !focus || collapsed}
+    {#if (!focus || collapsed) && !oneRow}
       <ExerciseStepper {exercises} {onStep} {stepFilter} {atFirstStudent} withInput={collapsed} chevrons={!focus} />
     {/if}
     <ReviewReplyBar {examId} sub={currentSub} {exercises} {onFlush} held={focus} />

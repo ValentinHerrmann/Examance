@@ -34,7 +34,7 @@
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
   import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
-  import { isAgentSuggestion, isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
+  import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
   import { unitKeeps } from "#lib/grading/exercisePass";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
@@ -458,15 +458,17 @@
     gradingStore.setShowLastSubModal(false);
   }
 
-  /** Confirms the open AI suggestion of the active exercise, if there is one, and moves to the next student (the pass's "Confirm & next", Enter). */
+  /** Confirms the open AI suggestion of the active exercise (only the unit's part in a part pass, issue #237), if there is one, and moves to the next student (the pass's "Confirm & next", Enter). */
   export async function confirmAndNext(): Promise<void> {
     const state = get(gradingStore);
     // While the scan loads the store refuses the confirmation (its marks are not there yet): stepping on would leave the suggestion open unnoticed.
     if (!currentSub || state.strokesSubmissionId !== currentSub.id) return;
     const id = state.activeExerciseId;
-    if (id && isUnconfirmedAgentScore(state.mcState[id]?.omrMeta)) {
-      gradingStore.confirmAgentSuggestion(id);
-      if (!get(gradingStore).mcState[id]?.omrMeta?.reviewedAt) return;
+    const ex = exercises.find((e) => e.id === id);
+    const part = ex ? agentUnitPart(ex, scope?.unit.partKey ?? null) : undefined;
+    if (id && isUnconfirmedAgentUnit(state.mcState[id]?.omrMeta, part)) {
+      gradingStore.confirmAgentSuggestion(id, part);
+      if (isUnconfirmedAgentUnit(get(gradingStore).mcState[id]?.omrMeta, part)) return;
     }
     await nextStudent();
   }

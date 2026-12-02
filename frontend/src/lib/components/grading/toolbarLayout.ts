@@ -34,9 +34,11 @@ export type ToolbarSection = { kind: 'stamps'; stamps: StampDef[] } | { kind: 'd
 
 const BUTTON = 48; // h-12 / w-12
 const GAP = 4; // gap-1
+const DENSE_BUTTON = 40; // h-10, still glyph over label
+const DENSE_GAP = 2; // gap-0.5
 const SEPARATOR = 1;
 const FRAME = 10; // p-1 on both ends plus the border
-const FIXED_BUTTONS = 6; // pen, line, text, eraser, focus, clear
+const FIXED_BUTTONS = 5; // pen, line, text, eraser, clear
 
 const of = (...groups: StampGroup[]) => STAMPS.filter((s) => groups.includes(s.group));
 
@@ -54,17 +56,23 @@ export function toolbarSections(step: ToolbarStep): ToolbarSection[] {
   }
 }
 
+/** How the toolbox fits: its step, and whether its buttons are shorter along the main axis to show every stamp on laptop screens. */
+export interface ToolbarFit {
+  step: ToolbarStep;
+  dense: boolean;
+}
+
 /** Length of the toolbox along its main axis at `step`. Steps 2–4 keep their drawers in one run between two separators. */
-export function toolbarLength(step: ToolbarStep): number {
+export function toolbarLength(step: ToolbarStep, dense = false): number {
   const sections = toolbarSections(step);
   const buttons = FIXED_BUTTONS + sections.reduce((n, s) => n + (s.kind === 'drawer' ? 1 : s.stamps.length), 0);
   const separators = step === 1 ? sections.length + 1 : 2;
   const items = buttons + separators;
-  return buttons * BUTTON + separators * SEPARATOR + (items - 1) * GAP + FRAME;
+  return buttons * (dense ? DENSE_BUTTON : BUTTON) + separators * SEPARATOR + (items - 1) * (dense ? DENSE_GAP : GAP) + FRAME;
 }
 
-/** The fullest step that fits in `available` pixels; step 4 when even that does not fit. */
-export function toolbarStep(available: number): ToolbarStep {
-  for (const step of [1, 2, 3] as const) if (toolbarLength(step) <= available) return step;
-  return 4;
+/** The fullest fit in `available` pixels: every stamp, then every stamp on shorter buttons, then drawers; step 4 when nothing fits. */
+export function toolbarFit(available: number): ToolbarFit {
+  const ladder: ToolbarFit[] = [{ step: 1, dense: false }, { step: 1, dense: true }, { step: 2, dense: false }, { step: 3, dense: false }];
+  return ladder.find((f) => toolbarLength(f.step, f.dense) <= available) ?? { step: 4, dense: false };
 }

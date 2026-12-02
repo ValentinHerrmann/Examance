@@ -37,9 +37,26 @@ The workspace gets the `unit`: `GradingHeader` drops the grade badge and counts 
 
 `sharing/ObjectionPasses` on the Review step's Objections tab (scanned exams only: `digitalGrading !== false` and a scan) lists the exercises with unanswered objections from `loadPassData` + `passProgress` and opens their passes; an objection pass's back link and end dialog return there (`reviewsHref`). Paper exams see the tab unchanged.
 
-## Room for the sample solution
+## Sample solution
 
-A later PR shows an optional sample solution (issue #237). Keep a slot for its toggle in the pass row (`ExercisePassBar`) and put its panel on the side opposite the rail (`GradingWorkspace` `data-controls-side`), so the scan keeps its width logic.
+Issue #237. The toolbox's Solution button (`AnnotationToolbar`) toggles `gradingStore.solutionShown`, remembered per browser under `grading_solution_shown`. It opens `grading/SolutionPanel` in the rail of `GradingWorkspace`, right after the toolbox, so solution and scan form two columns:
+
+- **Side:** the controls' side, the owner's choice, so the writing hand's side stays free.
+- **Size:** the rail's full height. The width is set by dragging the edge facing the scan (`utils/resizeDrag.ts`, also arrow keys). The workspace keeps it as a share of the room beside the toolbox (`grading_solution_split`, default 40 % solution, 60 % scan; `lib/grading/solutionLayout.ts` keeps the solution at least 240 px and the scan at least 320 px). The solution is scaled to the column's width.
+- **Scores (`cardMode` in `GradingWorkspace`):** from `md` an exercise pass has no score card at all (`header`): `GradingHeader score` holds an `ExerciseStepper` with the active part's field and arrows, and the header's `note` adds the `ReviewReplyBar` for an objection. The full review keeps the card in the rail (`rail`), and while the solution is open renders it as `ScoreCard strip` in `SolutionPanel top` (`strip`): one row of summary and field, its chevron opens the full list inside the strip (at most half the column) without touching the stored fold preference. Phones always keep the sheet. The rail lets pointers through (`pointer-events-none`, its parts `auto`).
+- **Fit:** the width joins `railInset`, and the page is fitted again when the panel opens, closes or a resize ends. A padding change alone does not refit the viewer.
+- **Phones:** a short strip above the scan.
+
+It shows the pass's exercise (`unit.exerciseId`) or the full review's active target, looked up in the student's version of the exercises.
+
+`lib/grading/solutionPreview.svelte.ts` compiles only the Lösung (`compileExercisePreview` with `angabe: false`):
+
+- **Bare document:** built without scan aids (`buildExerciseDocument` `bare`: `ohnemarken,ohneecke`). Corner markers and the cut corner would otherwise defeat the trim.
+- **Cache slot:** the exercise's own `solution` slot (aux seeded from `loesung`), so it never evicts the editor's Lösung.
+- **Trim:** `renderPdfContent` (`pdf/renderPages.ts`: `inkBounds`, `keptBands`) cuts each page to its ink and shortens empty stretches over 12 mm, the answer space a solution leaves free, to 6 mm.
+- **Memory:** images are kept per exercise and body for the session, and a later exercise wins over a compile still running.
+
+`codeWithheld` exercises show "no solution".
 
 ## Held objection replies
 

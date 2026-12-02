@@ -8,7 +8,14 @@ import {
   countUnconfirmedAgentScores,
   hasUnconfirmedAgentScores,
   isUnconfirmedAgentScore,
+  agentPartKeys,
+  agentUnitPart,
+  confirmAgentPart,
+  confirmAgentStrokes,
+  isUnconfirmedAgentPart,
+  isUnconfirmedAgentUnit,
 } from '../src/lib/grading/agentSuggestions';
+import type { VectorStroke } from '../src/lib/grading/gradingStore';
 
 const meta = (source: 'omr' | 'manual' | 'agent', reviewedAt?: string) => ({ confidence: 'high', source, reviewedAt }) as ExerciseScoreRecord['omrMeta'];
 const rows = (...metas: ExerciseScoreRecord['omrMeta'][]) => metas.map((omrMeta) => ({ omrMeta }));
@@ -76,5 +83,51 @@ describe('the Verify step\'s AI queue (issue #361)', () => {
     expect(isScoreReviewed(meta('agent'))).toBe(false);
     expect(isScoreReviewed(meta('agent', 't'))).toBe(true);
     expect(isScoreReviewed(meta('manual'))).toBe(true);
+  });
+});
+
+// Issue #237: AI suggestions of an exercise with parts were only confirmable all at once.
+describe('agent suggestions per part', () => {
+  const twoParts = { id: 'ex', maxPoints: 5, latexBody: String.raw`\begin{Teilaufgabe}{Eins}\BE\BE\end{Teilaufgabe}
+\begin{Teilaufgabe}{Zwei}\BE\BE\BE\end{Teilaufgabe}` };
+  const withRest = { ...twoParts, maxPoints: 6 };
+  const open = { confidence: 'high', source: 'agent' } as NonNullable<ExerciseScoreRecord['omrMeta']>;
+
+  it('confirms by part letter, plus the points outside the parts when there are any', () => {
+    expect(agentPartKeys(twoParts)).toEqual(['a', 'b']);
+    expect(agentPartKeys(withRest)).toEqual(['a', 'b', '_']);
+    expect(agentPartKeys({ id: 'p', maxPoints: 2, latexBody: 'x' })).toEqual([]);
+  });
+
+  it('confirms one part and keeps the row open until every part is', () => {
+    const one = confirmAgentPart(open, 'a', ['a', 'b'], 't1');
+    expect(isUnconfirmedAgentPart(one, 'a')).toBe(false);
+    expect(isUnconfirmedAgentPart(one, 'b')).toBe(true);
+    expect(isUnconfirmedAgentScore(one)).toBe(true);
+    const both = confirmAgentPart(one, 'b', ['a', 'b'], 't2');
+    expect(both.reviewedAt).toBe('t2');
+    expect(isUnconfirmedAgentScore(both)).toBe(false);
+    expect(hasUnconfirmedAgentScores([{ omrMeta: one }])).toBe(true);
+  });
+
+  it('decides what a pass unit confirms', () => {
+    expect(agentUnitPart(twoParts, 'a')).toEqual({ key: 'a', keys: ['a', 'b'] });
+    expect(agentUnitPart(twoParts, null)).toBeUndefined();
+    const one = confirmAgentPart(open, 'a', ['a', 'b'], 't');
+    expect(isUnconfirmedAgentUnit(one, { key: 'a' })).toBe(false);
+    expect(isUnconfirmedAgentUnit(one, undefined)).toBe(true);
+  });
+
+  it('confirms only the marks of that part, the unparted ones with the rest', () => {
+    const strokes = [
+      { exerciseId: 'ex', partLabel: 'a', source: 'agent' },
+      { exerciseId: 'ex', partLabel: 'b', source: 'agent' },
+      { exerciseId: 'ex', source: 'agent' },
+    ] as VectorStroke[];
+    const a = confirmAgentStrokes(strokes, 'ex', 't', { label: 'a', withUnparted: false });
+    expect(a.map((s) => !!s.confirmedAt)).toEqual([true, false, false]);
+    const rest = confirmAgentStrokes(strokes, 'ex', 't', { label: '_', withUnparted: true });
+    expect(rest.map((s) => !!s.confirmedAt)).toEqual([false, false, true]);
+    expect(confirmAgentStrokes(strokes, 'ex', 't').every((s) => s.confirmedAt)).toBe(true);
   });
 });

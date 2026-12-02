@@ -1,4 +1,4 @@
-/** PDF pages as images plus their link rects (issue #272: the Layout step's sample): small thumbnails of every page, and one page at the width it is shown at. */
+/** PDF pages as images plus their link rects (issue #272: the Layout step's sample): small thumbnails of every page, one page at the width it is shown at, and pages cut down to their content (issue #237). */
 
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 
@@ -26,13 +26,17 @@ async function withDocument<T>(bytes: Uint8Array, work: (doc: any) => Promise<T>
   }
 }
 
-async function pageToUrl(page: any, scale: number): Promise<string> {
+async function pageToCanvas(page: any, scale: number): Promise<HTMLCanvasElement> {
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
   await page.render({ canvasContext: canvas.getContext('2d')!, canvas, viewport } as any).promise;
-  return canvas.toDataURL('image/png');
+  return canvas;
+}
+
+async function pageToUrl(page: any, scale: number): Promise<string> {
+  return (await pageToCanvas(page, scale)).toDataURL('image/png');
 }
 
 /** Every page as a thumbnail at *pxPerMm* (times the device pixel ratio), with its size and links. */
@@ -74,4 +78,102 @@ export function pdfPageSizes(bytes: Uint8Array): Promise<{ width: number; height
       }),
     ),
   );
+}
+
+export interface InkBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Whether pixel *i* is ink: transparent or near-white is paper, so anti-aliasing fringes stay inside the padding. */
+function isInk(data: Uint8ClampedArray, i: number): boolean {
+  return data[i + 3]! >= 16 && Math.min(data[i]!, data[i + 1]!, data[i + 2]!) < 240;
+}
+
+/** First and last ink column of row *y*, or null for a blank row. */
+function inkSpan(data: Uint8ClampedArray, width: number, y: number): [number, number] | null {
+  let first = 0;
+  while (first < width && !isInk(data, (y * width + first) * 4)) first++;
+  if (first === width) return null;
+  let last = width - 1;
+  while (!isInk(data, (y * width + last) * 4)) last--;
+  return [first, last];
+}
+
+/** The smallest box holding every non-white pixel of RGBA *data* (*width* × *height*), or null for a blank page. */
+export function inkBounds(data: Uint8ClampedArray, width: number, height: number): InkBox | null {
+  let top = -1, bottom = -1, left = width, right = -1;
+  for (let y = 0; y < height; y++) {
+    const span = inkSpan(data, width, y);
+    if (!span) continue;
+    if (top < 0) top = y;
+    bottom = y;
+    left = Math.min(left, span[0]);
+    right = Math.max(right, span[1]);
+  }
+  return top < 0 ? null : { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
+}
+
+/** Row bands [from, to) of rows *top*..*bottom* to keep: blank runs longer than *maxGap* rows shrink to *keep* rows (answer space the solution leaves empty). */
+export function keptBands(blank: readonly boolean[], top: number, bottom: number, maxGap: number, keep: number): [number, number][] {
+  const bands: [number, number][] = [];
+  let start = top;
+  let y = top;
+  while (y <= bottom) {
+    if (!blank[y]) {
+      y++;
+      continue;
+    }
+    let end = y;
+    while (end <= bottom && blank[end]) end++;
+    if (end - y > maxGap) {
+      bands.push([start, y + keep]);
+      start = end - keep;
+    }
+    y = end;
+  }
+  bands.push([start, bottom + 1]);
+  return bands;
+}
+
+/** Every page *widthPx* device pixels wide, cut down to its content plus *padMm*, with long empty stretches shortened (the grading view's sample solution, issue #237); blank pages are left out. */
+export function renderPdfContent(bytes: Uint8Array, widthPx: number, padMm = 2): Promise<string[]> {
+  return withDocument(bytes, async (doc) => {
+    const urls: string[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const scale = Math.min(widthPx, MAX_WIDTH_PX) / page.getViewport({ scale: 1 }).width;
+      const url = contentOf(await pageToCanvas(page, scale), scale / MM_PER_PT, padMm);
+      if (url) urls.push(url);
+    }
+    return urls;
+  });
+}
+
+/** The canvas cut to its ink, gaps over 12 mm shortened to 6 mm; null for a blank page. */
+function contentOf(canvas: HTMLCanvasElement, pxPerMm: number, padMm: number): string | null {
+  const { width, height } = canvas;
+  const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+  const box = inkBounds(data, width, height);
+  if (!box) return null;
+  const pad = Math.round(padMm * pxPerMm);
+  const x = Math.max(0, box.x - pad);
+  const w = Math.min(width, box.x + box.w + pad) - x;
+  const blank = Array.from({ length: height }, (_, y) => inkSpan(data, width, y) === null);
+  const bands = keptBands(blank, box.y, box.y + box.h - 1, Math.round(12 * pxPerMm), Math.round(3 * pxPerMm));
+  const h = bands.reduce((sum, [from, to]) => sum + to - from, 0) + 2 * pad;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  let at = pad;
+  for (const [from, to] of bands) {
+    ctx.drawImage(canvas, x, from, w, to - from, 0, at, w, to - from);
+    at += to - from;
+  }
+  return out.toDataURL('image/png');
 }

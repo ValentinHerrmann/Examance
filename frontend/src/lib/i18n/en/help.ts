@@ -78,7 +78,7 @@ export const help: Translations['help'] = {
             summary: 'Let an AI agent such as Claude Code work with exercises and exams through a connector.',
             s1: { h: 'Set up the connector', p1: 'Download the connector in Settings, create a token and add both to your AI client with the command the dialog shows with your token; for student data --allow-student-data goes after the file path. The connector updates itself every time it starts. The agent runs on your computer; Examance never talks to the AI provider.' },
             s2: { h: 'Permissions', p1: 'Every token has its own permissions and expires after 1 to 90 days. Changes to exercises are saved as a new version, deleted ones go to the trash, and an agent cannot delete exams.' },
-            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them; the step "Check automatic results" (tab AI suggestions) lists them for checking and confirming. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
+            s3: { h: 'Student data', p1: 'Only when your administrators allow it, only with results on the server and only with a local AI. Point suggestions count only once you confirm them, for an exercise with parts each part on its own; the step "Check automatic results" (tab AI suggestions) lists them for checking and confirming. The agent\'s marks and short corrections on the scan are orange and turn red when you confirm the exercise; it places them beside the answers, never on what the student wrote. The agent writes a closing remark only for very good work (one word of praise) or a clear general weakness (what goes well and a general hint); it blocks the student\'s PDFs until you confirm or change it.' },
             s4: { h: 'Revoke', p1: 'Revoking ends a token at once. Do it as soon as you no longer need it.' },
         },
         storageModes: {
@@ -245,7 +245,11 @@ export const help: Translations['help'] = {
             },
             s7: {
                 h: 'The right exercise',
-                p1: 'The scan is dimmed outside the selected exercise (Focus in the toolbox turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',
+                p1: 'The scan is dimmed outside the selected exercise (the Focus switch in the header row turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',
+            },
+            s9: {
+                h: 'Sample solution',
+                p1: 'The Solution switch in the header row shows the sample solution of the current exercise in a column beside the scan (40/60 at first, drag the edge between them to change it), cut down to its content; in a whole exam the score card meanwhile becomes a slim row atop the solution; click the solution to enlarge it. This browser remembers whether it is open and how wide.',
             },
             s3: {
                 h: 'Tick-box exercises',

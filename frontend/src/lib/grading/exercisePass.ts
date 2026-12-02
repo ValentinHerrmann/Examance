@@ -2,7 +2,7 @@
 
 import type { ExerciseScoreRecord } from "#lib/db/schema";
 import { compareCodeUnits } from "#lib/utils/compare";
-import { isUnconfirmedAgentScore, lastScorePerExercise } from "./agentSuggestions";
+import { agentUnitPart, isUnconfirmedAgentUnit, lastScorePerExercise } from "./agentSuggestions";
 import { storedScore } from "./gradingSheet";
 import { isMcQuestion } from "./mcScore";
 import { exerciseParts, hasPartValues, partOverrideKey, partTotal, prunePartScores, REST_KEY, restMax, type PartExercise } from "./partScores";
@@ -72,10 +72,12 @@ export interface PassOrder {
 export function gradingPassOrder(examId: string, ex: Ex, unit: PassUnit, students: readonly PassStudent[]): PassOrder {
   const ai: string[] = [];
   const open: string[] = [];
+  // A part unit walks first the students whose suggestion for that part is open (issue #237).
+  const part = agentUnitPart(ex, unit.partKey);
   for (const st of students) {
     if (!st.hasExercise) continue;
     const row = lastScorePerExercise(st.rows).get(ex.id);
-    if (isUnconfirmedAgentScore(row?.omrMeta)) ai.push(st.id);
+    if (isUnconfirmedAgentUnit(row?.omrMeta, part)) ai.push(st.id);
     else if (unitOpen(ex, unit, row)) open.push(st.id);
   }
   const rank = (a: string, b: string) => shuffleRank(examId, unit, a) - shuffleRank(examId, unit, b) || compareCodeUnits(a, b);

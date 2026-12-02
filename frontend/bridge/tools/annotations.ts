@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { recalculateAutoScores } from '#lib/grading/autoScore';
 import type { VectorStroke } from '#lib/grading/gradingStore';
 import { isMcQuestion } from '#lib/grading/mcScore';
-import { exerciseParts, hasPartValues } from '#lib/grading/partScores';
+import { exerciseParts, hasPartValues, REST_KEY } from '#lib/grading/partScores';
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from '#lib/db/schema';
 import { markLines, TEXT_MARK_LINES, TEXT_MARK_MAX } from '#lib/grading/strokeGeometry';
 import { findRemark, REMARK_MAX, remarkAnchor, setRemark } from '#lib/grading/closingRemark';
@@ -16,7 +16,7 @@ import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMa
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
-import { blockedBy, writeAgentRows } from './scores';
+import { blockedBy, blockedPart, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
@@ -63,14 +63,15 @@ export function rowFromMarks(ex: ExerciseRecord, layer: readonly VectorStroke[],
   };
 }
 
-/** Checks the target exercise and part; throws the reason it may not be marked. */
+/** Checks the target exercise and part; throws the reason it may not be marked (also a part the teacher confirmed alone). */
 function checkTarget(own: ExerciseRecord[], rows: ExerciseScoreRecord[], exerciseId: string, part: string | undefined): ExerciseRecord {
   const ex = own.find((e) => e.id === exerciseId);
   if (!ex) throw new Error('not an exercise of this submission\'s version');
   if (isMcQuestion(ex)) throw new Error('MC questions are graded from the scan, not marked by AI');
   const labels = exerciseParts(ex).map((p) => p.label);
   if (part && !labels.includes(part)) throw new Error(labels.length ? `no part "${part}"; parts: ${labels.join(', ')}` : 'this exercise has no parts');
-  const reason = blockedBy(rows.find((r) => r.exerciseId === exerciseId));
+  const row = rows.find((r) => r.exerciseId === exerciseId);
+  const reason = labels.length ? blockedPart(row, part ?? REST_KEY) : blockedBy(row);
   if (reason) throw new Error(`${reason} (exercise ${exerciseId}); results_get shows locked_for_ai before any write`);
   return ex;
 }

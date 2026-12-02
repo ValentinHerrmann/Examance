@@ -251,8 +251,10 @@ export interface OmrScoreMeta {
     score?: number;
     flaggedOptions?: number[];
   };
-  /** ISO timestamp when the detection was verified or corrected. */
+  /** ISO timestamp when the detection was verified or corrected; for an agent row with parts, set once every part is confirmed. */
   reviewedAt?: string;
+  /** Agent rows with parts: when each part (letter or `REST_KEY`) was confirmed on its own. */
+  partsReviewedAt?: Record<string, string>;
     /** Detection batch that produced this row (when, params, algorithm version). Absent on rows detected before settings existed ("not recorded", don't assume current defaults). Carried through review actions (mcScore.ts spreads `omrMeta`) so a verified row keeps its detection provenance. */
   run?: OmrRunInfo;
   /** Registration diagnostics of the page this exercise sits on. */

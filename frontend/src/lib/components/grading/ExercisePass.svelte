@@ -17,6 +17,7 @@
   import ExercisePassBar from "./ExercisePassBar.svelte";
   import PassNextButton from "./PassNextButton.svelte";
   import PassAgentNote from "./PassAgentNote.svelte";
+  import { agentUnitPart } from "#lib/grading/agentSuggestions";
 
   interface Props {
     examId: string;
@@ -133,10 +134,10 @@
       <ExercisePassBar {examId} exercise={exercise!} unit={scope!.unit} {kind} />
     {/snippet}
     {#snippet next()}
-      <PassNextButton exerciseId={exercise!.id} onConfirmNext={() => void session?.confirmAndNext()} />
+      <PassNextButton exerciseId={exercise!.id} part={agentUnitPart(exercise!, scope!.unit.partKey)} onConfirmNext={() => void session?.confirmAndNext()} />
     {/snippet}
     {#snippet note()}
-      <PassAgentNote exerciseId={exercise!.id} />
+      <PassAgentNote exerciseId={exercise!.id} part={agentUnitPart(exercise!, scope!.unit.partKey)} />
     {/snippet}
   </GradingSession>
 {:else if !ended}

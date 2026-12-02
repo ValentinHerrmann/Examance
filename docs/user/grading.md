@@ -27,9 +27,10 @@ The tabs **Check MC**, **By exercise** and **Whole exams** are the order to work
 **Grade** opens a pass through one exercise: only the exams of this exercise that still need points, first those with an open AI suggestion, then those without points, each group in a mixed order that stays the same for this exercise. One row above the scan holds everything: **Overview** (back), the exercise, the switch **Part by part**, the arrows (‹ ›) and position of the exam, and the main button (**Confirm & next** for an open AI suggestion, else **Next exam**; each suggestion is still confirmed on its own). For an AI suggestion, the agent's reason sits in full on a thin line below that row.
 
 - **Part by part** (on by default): for an exercise with parts, one part for all exams, then the next part. Switch it off to grade the whole exercise per exam; then pick a part by clicking its row in the score card.
-- **Only this exercise:** the scan shows the exercise's part of the pages (with a little room around it). Writing pages and extra sheets are folded into one bar **Extra writing space (n pages)** below it; **Show** opens them, and they start folded again for the next exam. **Focus** in the toolbox switches to whole pages. Without printed score boxes, or when a scan misses pages, whole pages are shown and a notice says so.
-- **No other points:** the score card shows only this exercise; total, grade, the closing remark, the other score boxes and the multiple-choice marks on the scan are hidden, so other exercises cannot sway the points.
-- **Moving on:** **←** and **→** (outside a text field) go to the previous and next exam, **Enter** confirms an open AI suggestion and moves on, like in the MC check; **Enter** in a score field moves on too. After the last exam, Examance offers the next exercise with open exams, the exams skipped in this one, or the overview.
+- **Only this exercise:** the scan shows the exercise's part of the pages (with a little room around it). Writing pages and extra sheets are folded into one bar **Extra writing space (n pages)** below it; **Show** opens them, and they start folded again for the next exam. The **Focus** switch in the header row switches to whole pages for this submission. Without printed score boxes, or when a scan misses pages, whole pages are shown and a notice says so.
+- **No other points:** from tablet width there is no score card: the points field of the current part sits in the header next to **Confirm & next** (its arrows move between the parts), and a student's objection shows on the line below. On phones the score card shows only this exercise. Either way total, grade, the closing remark, the other score boxes and the multiple-choice marks on the scan are hidden, so other exercises cannot sway the points.
+- **AI suggestions with parts:** each part is confirmed on its own, with the **AI · Confirm** badge on its row (also the points field in the header), in every view; the exercise's own row has none. The exercise counts as confirmed, and results can only be released, once all its parts are. Typing other points does not confirm a part.
+- **Moving on:** **←** and **→** (outside a text field) go to the previous and next exam, **Enter** confirms an open AI suggestion and moves on, like in the MC check (graded part by part, only the current part; for the whole exercise, all its parts); **Enter** in a score field moves on too. After the last exam, Examance offers the next exercise with open exams, the exams skipped in this one, or the overview.
 - Marks on writing pages count for this exercise without asking.
 
 ## Objections by exercise {#objections-by-exercise}
@@ -47,17 +48,22 @@ For scanned exams, the **Objections** tab of the **Review** step lists every exe
 
 The **Scoring** panel lists the exercises with their points. Click a row to make it the **stamp target**: stamps you place then count towards that exercise. The stamp target is the highlighted row with the thick bar on its left.
 
+## Sample solution {#solution}
+
+The **Solution** switch in the header row (beside **Part by part** and **Focus**) shows the sample solution of the current exercise beside the scan: the stamp target in a whole exam, the exercise of the pass when grading by exercise. Solution and scan then sit side by side in two columns, the solution on the same side as the other controls, so your writing hand stays free: 40 % for the solution and 60 % for the scan at first; drag the edge between them to change the split. In a whole exam the **Scoring** card meanwhile becomes a slim row at the top of the solution column (points so far and the current score field); its arrow opens the full list there. Nothing covers the scan. The solution is cut down to its content, long empty answer spaces are shortened; click it to see it larger, and close it with **×** or the switch. This browser remembers whether it is open and how wide.
+
+The solution is compiled from the exercise's LaTeX the first time you open it, which can take a moment; after that it appears at once. Exercises whose code is not available (for example shared without code) have no solution to show.
+
 ## Pen and stamps {#tools}
 
 Correction marks are drawn on a separate layer above the scan. The original stays untouched and can be shown without annotations at any time.
 
-The toolbox never scrolls: when the screen is too short for every button, the stamps fold into drawers (first **Plus**, **Minus** and **More**, then **Points** and **More**, at last one **Stamps** drawer). A drawer shows the stamp you picked from it; tap it to see the others.
+The toolbox holds only drawing tools and stamps and never scrolls: when the screen is too short for every button, they first get a little shorter, and only when that is not enough do the stamps fold into drawers (first **Plus**, **Minus** and **More**, then **Points** and **More**, at last one **Stamps** drawer). A drawer shows the stamp you picked from it; tap it to see the others.
 
 | Tool | Does |
 |---|---|
 | **Pen**, **Line**, **Eraser** | Freehand marks in red, straight lines, erase |
 | **Text** | Writes a short correction (e.g. the correct value; up to 3 lines of 40 characters, wrapped at word boundaries, Shift+Enter starts a new line) where you tap, in a handwriting font, so the sheet shows it was graded by hand; choose small, normal or large and press Enter. Counts no points |
-| **Focus** | Dims the scan outside the selected exercise, see [the right exercise for every mark](#exercise-check) |
 | **+1.0**, **+0.5**, **+0.25** | Correct, half or quarter correct: adds the points to the stamp target |
 | **−1.0**, **−0.5**, **−0.25** | Deductions |
 | **Wrong**, **Missing** | Marks without points |
@@ -88,7 +94,7 @@ For an exercise with [parts](./exercises#parts), the scoring panel shows one row
 
 Examance knows from the printed score boxes where each exercise and each part begins on the page, so it can tell which exercise a mark belongs to:
 
-- **Focus:** the scan is dimmed outside the selected exercise or part. With a part selected, only that part stays clear (not the introduction of its exercise). The header above the first exercise (name, date, title) and the points table at the end are always dimmed; writing pages and extra paper never are. When you pick an exercise in the **Scoring** card or with the arrows, and when the next submission opens, the scan jumps to the selected exercise. The **Focus** button in the toolbox switches the dimming off for the current submission; it is on again with the next one.
+- **Focus:** the scan is dimmed outside the selected exercise or part. With a part selected, only that part stays clear (not the introduction of its exercise). The header above the first exercise (name, date, title) and the points table at the end are always dimmed; writing pages and extra paper never are. When you pick an exercise in the **Scoring** card or with the arrows, and when the next submission opens, the scan jumps to the selected exercise. The **Focus** switch in the header row switches the dimming off for the current submission; it is on again with the next one.
 - **Question before the wrong exercise:** if you start a stamp or a pen stroke in the area of another exercise or part, Examance asks whether to continue with that one (**Switch to …**) or to stay with the selected one (**Stay on …**). After **Stay on …** it does not ask again for 30 seconds, so you can finish feedback that crosses into the next exercise; a banner over the scan shows the time left as a shrinking bar, and **Resume now** (or closing it) asks again at once. Marks up to 5 mm across a border never ask; the undimmed area reaches that far. A mark in the introduction of the selected part's own exercise asks **Which part does this belong to?** instead, offering its other parts; **Stay on …** pauses the questions there too. A stamp is placed once you have answered, on the exercise you chose; a pen stroke you simply draw again. **Esc** drops the mark.
 - **Areas without an exercise** (extra paper, writing pages, the cover above the first exercise): Examance asks which exercise the points belong to, with the selected one preselected, and remembers the choice for that page of this submission.
 - An exercise with parts and no points of its own can never be selected itself: its row selects its first part.

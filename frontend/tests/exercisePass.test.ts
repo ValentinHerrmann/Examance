@@ -96,3 +96,15 @@ describe('next open unit and the stepper filter', () => {
     expect(unitKeeps({ exerciseId: 'ex-2', partKey: 'a' })({ id: 'ex-2' }, 'b')).toBe(false);
   });
 });
+
+// Issue #237: a part pass walks first the students whose suggestion for that part is still open.
+describe('part passes and AI suggestions', () => {
+  it('counts a suggestion as open for a part until that part is confirmed', () => {
+    const partA = { exerciseId: 'ex-2', partKey: 'a' };
+    const row = (partsReviewedAt?: Record<string, string>) => [{ exerciseId: 'ex-2', partScores: { a: 1, b: 2 }, omrMeta: { source: 'agent' as const, confidence: 'high', ...(partsReviewedAt ? { partsReviewedAt } : {}) } as never }];
+    const { order, aiOpen } = gradingPassOrder('exam', parted, partA, [student('open', row()), student('done', row({ a: 't' }))]);
+    expect(aiOpen).toBe(1);
+    expect(order).toEqual(['open']);
+    expect(gradingPassOrder('exam', parted, { exerciseId: 'ex-2', partKey: 'b' }, [student('done', row({ a: 't' }))]).aiOpen).toBe(1);
+  });
+});

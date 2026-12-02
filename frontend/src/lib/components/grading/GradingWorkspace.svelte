@@ -6,17 +6,23 @@
   import ZoomPageControls from "./ZoomPageControls.svelte";
   import AnnotationToolbar from "./AnnotationToolbar.svelte";
   import ScoreCard from "./ScoreCard.svelte";
+  import SolutionPanel from "./SolutionPanel.svelte";
+  import ExerciseStepper from "./ExerciseStepper.svelte";
+  import ReviewReplyBar from "./ReviewReplyBar.svelte";
+  import { minWidth } from "#lib/stores/viewport";
   import ScanCanvasViewer from "./ScanCanvasViewer.svelte";
   import ExerciseSwitchDialog from "./ExerciseSwitchDialog.svelte";
   import { t } from "#lib/i18n";
   import { faFlagCheckered } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, HeroDialog } from "#lib/components/ui";
   import { gradingTargets, keepTargets, selectTarget, skipMc, stepActive, stepTargets, targetInputId, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { tick, type Snippet } from "svelte";
-  import { isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
+  import { tick, untrack, type Snippet } from "svelte";
+  import { agentUnitPart, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
+  import { safeLocalStorage } from "#lib/utils/storage";
+  import { SOLUTION_DEFAULT_SHARE, shareOf, solutionPanelWidth } from "#lib/grading/solutionLayout";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
   interface Props {
@@ -95,6 +101,25 @@
 
   // A pass shows only its exercise: other scores and the grade would bias the points (issue #236).
   let cardExercises = $derived(unit ? exercises.filter((ex) => ex.id === unit.exerciseId) : exercises);
+  let cardProps = $derived({
+    examId,
+    exercises: cardExercises,
+    focus: unit !== null,
+    currentSub,
+    isFullyGraded,
+    sumGradedScores,
+    gradedCount,
+    totalMaxPoints,
+    gradedMaxPoints,
+    gradeDetail,
+    onStep: step,
+    stepFilter,
+    atFirstStudent: currentIndex === 0,
+    onFlush,
+    onRemark: (text: string) => viewerRef?.setRemark(text),
+    onConfirmRemark: () => viewerRef?.confirmRemark(),
+    class: "order-last md:order-none"
+  });
 
   /* Controls on the teacher's chosen side (issue #328). */
   let side = $derived($capabilitiesStore?.gradingControlsSide ?? "left");
@@ -107,8 +132,39 @@
   let cardWidth = $state(0);
   let scoreCardCollapsed = $state(false);
   const RAIL_GAP = 8;
-  let openCard = $derived(scoreCardCollapsed ? 0 : RAIL_GAP + cardWidth);
-  let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard : 0);
+  let solutionWidth = $state(0);
+  // Where the scores live from `md` (issue #237): a pass needs only its points field (header), the full review its card (rail, or a strip atop the open solution). Phones keep the sheet.
+  const wide = minWidth("md");
+  let cardMode = $derived.by((): "header" | "strip" | "rail" => {
+    if (!$wide) return "rail";
+    if (unit) return "header";
+    return $gradingStore.solutionShown ? "strip" : "rail";
+  });
+  let openCard = $derived(cardMode !== "rail" || scoreCardCollapsed ? 0 : RAIL_GAP + cardWidth);
+  let openSolution = $derived($gradingStore.solutionShown && solutionWidth > 0 ? RAIL_GAP + solutionWidth : 0);
+  let railInset = $derived(toolboxWidth > 0 ? 12 + toolboxWidth + openCard + openSolution : 0);
+
+  // Solution and scan are two columns beside the toolbox (issue #237): 40/60 by default, the share remembered per browser (`solutionLayout.ts`).
+  const SOLUTION_SPLIT_KEY = "grading_solution_split";
+  let areaWidth = $state(0);
+  let solutionShare = $state(Number(safeLocalStorage.getItem(SOLUTION_SPLIT_KEY)) || SOLUTION_DEFAULT_SHARE);
+  let columnsRoom = $derived(areaWidth - 12 - toolboxWidth - 2 * RAIL_GAP - 12);
+  let panelWidth = $derived(solutionPanelWidth(columnsRoom, solutionShare));
+
+  function resizeSolution(width: number) {
+    if (columnsRoom > 0) solutionShare = shareOf(solutionPanelWidth(columnsRoom, shareOf(width, columnsRoom)), columnsRoom);
+  }
+
+  /** Saves the width and fits the page beside the panel once a resize is over. */
+  async function endSolutionResize() {
+    safeLocalStorage.setItem(SOLUTION_SPLIT_KEY, solutionShare.toFixed(3));
+    await refitBesidePanel();
+  }
+
+  async function refitBesidePanel() {
+    await tick();
+    requestAnimationFrame(() => viewerRef?.fitToPage());
+  }
 
   // The exercise stepper (issue #330): leaving the list at either end asks before switching the student.
   let wrap: 1 | -1 | null = $state(null);
@@ -160,6 +216,13 @@
   /** Replaces the loaded student's marks with a merged layer (`ScanCanvasViewer.replaceStrokes`). */
   export const replaceStrokes = (next: VectorStroke[]) => viewerRef?.replaceStrokes(next);
 
+  /** The active exercise's AI suggestion is open: in a part pass only its part counts (issue #237). */
+  function openSuggestion(): boolean {
+    const id = $gradingStore.activeExerciseId ?? "";
+    const ex = unit ? cardExercises.find((e) => e.id === id) : undefined;
+    return isUnconfirmedAgentUnit($gradingStore.mcState[id]?.omrMeta, ex && unit ? agentUnitPart(ex, unit.partKey) : undefined);
+  }
+
   /** ← → switch the student and Enter confirms an open AI suggestion in a pass (like the MC check); outside fields and dialogs only. */
   function navKey(e: KeyboardEvent): boolean {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
@@ -167,13 +230,14 @@
     if (e.repeat) return e.key === "ArrowLeft" || e.key === "ArrowRight";
     if (e.key === "ArrowLeft") void onPrev();
     else if (e.key === "ArrowRight") void onNext();
-    else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && isUnconfirmedAgentScore($gradingStore.mcState[$gradingStore.activeExerciseId ?? ""]?.omrMeta)) onConfirm();
+    else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && openSuggestion()) onConfirm();
     else return false;
     return true;
   }
 
   /** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; a focused field keeps its own text undo. */
   function onKeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable]")) return;
     if (!document.querySelector("[aria-modal='true']") && navKey(e)) {
@@ -188,9 +252,37 @@
     if (redo) viewerRef?.redo();
     else viewerRef?.undo();
   }
+
+  // Opening or closing the solution panel moves the page's room: fit it again (not on mount, where the viewer fits itself).
+  let solutionWasShown: boolean | null = null;
+  $effect.pre(() => {
+    const shown = $gradingStore.solutionShown;
+    untrack(() => {
+      if (solutionWasShown !== null && shown !== solutionWasShown) void refitBesidePanel();
+      solutionWasShown = shown;
+    });
+  });
 </script>
 
 <svelte:window onkeydown={onKeydown} />
+
+<!-- One set of card props for both places it can sit (rail or the solution's strip, issue #237). -->
+{#snippet stripCard()}
+  <ScoreCard {...cardProps} bind:collapsed={scoreCardCollapsed} strip />
+{/snippet}
+
+<!-- A pass from `md`: the points field of the active part sits in the header, its objection on the line below (issue #237). -->
+{#snippet passScore()}
+  <ExerciseStepper exercises={cardExercises} onStep={step} {stepFilter} atFirstStudent={currentIndex === 0} withInput details chevrons={stepTargets(cardExercises, stepFilter).length > 1} />
+{/snippet}
+
+{#snippet passNote()}
+  {@render note?.()}
+  <!-- No padding of its own: without an objection the bar renders nothing and the line takes no room. -->
+  <div class="bg-surface-sunken px-3">
+    <ReviewReplyBar {examId} sub={currentSub} exercises={cardExercises} {onFlush} held />
+  </div>
+{/snippet}
 
 <GradingHeader
   {exam}
@@ -202,7 +294,8 @@
   {backHref}
   {lead}
   {next}
-  {note}
+  score={cardMode === "header" ? passScore : undefined}
+  note={cardMode === "header" ? passNote : note}
   {saveStatus}
   {onPrev}
   {onNext}
@@ -210,36 +303,25 @@
 
 <!-- `flex-1 min-h-0` rather than a viewport-height magic number: the grade page root is a flex column that fills the space above the footer. From `md` the scan takes the whole card and the controls float on the teacher's side (issue #328): a rail with the toolbox and the score card, the bottom bar below it (issue #330). On phones the rail dissolves (`contents`): toolbox strip above the scan, bottom bar and score sheet below it. -->
 <div class="box-border flex min-h-0 w-full flex-1 flex-col overflow-hidden p-2" data-controls-side={side}>
-  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0">
+  <div class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-md border border-line bg-surface-sunken md:gap-0" bind:clientWidth={areaWidth}>
     <div
-      class="contents md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
+      class="contents md:pointer-events-none md:absolute md:top-3 md:bottom-16 md:z-40 md:flex md:gap-2 {side === 'right' ? 'md:right-3 md:flex-row-reverse' : 'md:left-3'}"
       data-grading-rail
     >
-      <div class="contents md:block md:h-full" bind:clientWidth={toolboxWidth}>
-        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
+      <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={toolboxWidth}>
+        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} />
       </div>
-      <div class="contents md:block md:h-full" bind:clientWidth={cardWidth}>
-        <ScoreCard
-          {examId}
-          exercises={cardExercises}
-          focus={unit !== null}
-          {currentSub}
-          {isFullyGraded}
-          {sumGradedScores}
-          {gradedCount}
-          {totalMaxPoints}
-          {gradedMaxPoints}
-          {gradeDetail}
-          onStep={step}
-          {stepFilter}
-          atFirstStudent={currentIndex === 0}
-          {onFlush}
-          onRemark={(text) => viewerRef?.setRemark(text)}
-          onConfirmRemark={() => viewerRef?.confirmRemark()}
-          bind:collapsed={scoreCardCollapsed}
-          class="order-last md:order-none"
-        />
-      </div>
+      {#if $gradingStore.solutionShown}
+        <!-- Solution and scan are two columns (issue #237); in the full review the score card becomes a strip atop the solution. Above the scan on phones. -->
+        <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={solutionWidth}>
+          <SolutionPanel {exercises} exerciseId={unit?.exerciseId ?? null} width={panelWidth} {side} onResize={resizeSolution} onResizeEnd={endSolutionResize} top={cardMode === "strip" ? stripCard : undefined} />
+        </div>
+      {/if}
+      {#if cardMode === "rail"}
+        <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={cardWidth}>
+          <ScoreCard {...cardProps} bind:collapsed={scoreCardCollapsed} />
+        </div>
+      {/if}
     </div>
 
     <ScanCanvasViewer

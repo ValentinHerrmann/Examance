@@ -2,9 +2,10 @@
 import type { ExerciseScoreRecord, OmrScoreMeta } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
 import { isMcQuestion } from './mcScore';
+import { exerciseParts, REST_KEY, restMax, type PartExercise } from './partScores';
 import type { VectorStroke } from './gradingStore';
 
-type Meta = Pick<OmrScoreMeta, 'source' | 'reviewedAt'> | undefined;
+type Meta = Pick<OmrScoreMeta, 'source' | 'reviewedAt' | 'partsReviewedAt'> | undefined;
 
 /** The one definition of "a teacher has verified this score row" (an OMR reading or an agent suggestion). A re-run must never touch a row for which this is true (issue #32), and the dashboard/queues count by it. */
 export function isScoreReviewed(omrMeta: Meta): boolean {
@@ -15,6 +16,36 @@ export const isAgentSuggestion = (meta: Meta): boolean => meta?.source === 'agen
 
 /** An agent suggestion the teacher has not confirmed yet. */
 export const isUnconfirmedAgentScore = (meta: Meta): boolean => isAgentSuggestion(meta) && !meta?.reviewedAt;
+
+/** The keys an agent row with parts is confirmed by, one at a time: every part letter, plus the points outside the parts when there are any. Empty for an exercise without parts. */
+export function agentPartKeys(ex: PartExercise & { questionType?: string }): string[] {
+  const letters = exerciseParts(ex).map((p) => p.label);
+  return letters.length > 0 && restMax(ex) > 0 ? [...letters, REST_KEY] : letters;
+}
+
+/** Whether one part of an agent row is confirmed (the whole row, or that part alone). */
+export const isAgentPartConfirmed = (meta: Meta, key: string): boolean => !!meta?.reviewedAt || !!meta?.partsReviewedAt?.[key];
+
+/** An agent suggestion whose part *key* the teacher has not confirmed yet. */
+export const isUnconfirmedAgentPart = (meta: Meta, key: string): boolean => isAgentSuggestion(meta) && !isAgentPartConfirmed(meta, key);
+
+/** *meta* with part *key* confirmed at *at*; the row counts as confirmed (`reviewedAt`) once every one of *keys* is. */
+export function confirmAgentPart<M extends NonNullable<Meta>>(meta: M, key: string, keys: readonly string[], at: string): M {
+  if (isAgentPartConfirmed(meta, key)) return meta;
+  const partsReviewedAt = { ...meta.partsReviewedAt, [key]: at };
+  const done = keys.every((k) => partsReviewedAt[k]);
+  return { ...meta, partsReviewedAt, ...(done ? { reviewedAt: at } : {}) };
+}
+
+/** What an exercise pass's unit confirms: one part (a part unit of an exercise with parts), else the whole row (undefined). */
+export function agentUnitPart(ex: PartExercise & { questionType?: string }, partKey: string | null): { key: string; keys: string[] } | undefined {
+  const keys = agentPartKeys(ex);
+  return partKey !== null && keys.includes(partKey) ? { key: partKey, keys } : undefined;
+}
+
+/** Whether the unit's AI suggestion is still open: its part, or the whole row. */
+export const isUnconfirmedAgentUnit = (meta: Meta, part: { key: string } | undefined): boolean =>
+  part ? isUnconfirmedAgentPart(meta, part.key) : isUnconfirmedAgentScore(meta);
 
 export function countUnconfirmedAgentScores(rows: readonly Pick<ExerciseScoreRecord, 'omrMeta'>[]): number {
   return rows.filter((row) => isUnconfirmedAgentScore(row.omrMeta)).length;
@@ -45,10 +76,12 @@ export const isAgentStroke = (stroke: StrokeMeta): boolean => stroke.source === 
 /** An AI mark whose exercise the teacher has not confirmed yet: drawn orange, kept out of every PDF and link. */
 export const isUnconfirmedAgentStroke = (stroke: StrokeMeta): boolean => isAgentStroke(stroke) && !stroke.confirmedAt;
 
-/** Confirming an exercise confirms every AI mark still on it; other marks stay as they are (same array when nothing changes). */
-export function confirmAgentStrokes<T extends VectorStroke>(strokes: T[], exerciseId: string, at: string): T[] {
-  if (!strokes.some((s) => s.exerciseId === exerciseId && isUnconfirmedAgentStroke(s))) return strokes;
-  return strokes.map((s) => (s.exerciseId === exerciseId && isUnconfirmedAgentStroke(s) ? { ...s, confirmedAt: at } : s));
+/** Confirming an exercise confirms every AI mark still on it; with *part* only that part's marks (marks without a part go with `REST_KEY` or the row's last part, `withUnparted`). Other marks stay as they are (same array when nothing changes). */
+export function confirmAgentStrokes<T extends VectorStroke>(strokes: T[], exerciseId: string, at: string, part?: { label: string; withUnparted: boolean }): T[] {
+  const hit = (s: T) =>
+    s.exerciseId === exerciseId && isUnconfirmedAgentStroke(s) && (!part || (s.partLabel ? s.partLabel === part.label : part.withUnparted));
+  if (!strokes.some(hit)) return strokes;
+  return strokes.map((s) => (hit(s) ? { ...s, confirmedAt: at } : s));
 }
 
 /** The layer after a save found it changed (412): the local marks, minus unconfirmed AI marks the agent removed since `base` was read, plus AI marks it added since. Teacher marks on the server are never taken over: this tab's are the teacher's latest. */
