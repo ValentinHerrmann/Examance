@@ -2,20 +2,18 @@ import type { Translations } from '../types';
 
 export const lms: Translations['lms'] = {
     students: {
-        intro: "Keep this exam's students here: names, Mebis or Artemis ID and e-mail address. QR stickers, printed copies and sharing results use this list. Scanned exams are matched to the students by their QR code.",
+        intro: "This exam's class comes from its course; single students can be added by hand. It holds names, Mebis or Artemis ID, e-mail address, time extension and large print. What you change here applies to this exam only. QR stickers, printed copies and sharing results use this list; scanned exams are matched by their QR code.",
         loadFailed: 'The students could not be loaded.',
         manage: 'Manage students',
-        noneYet: 'This exam has no students yet. Add them on the Students page (Mebis list, Artemis course or a pasted list).',
+        noneYet: 'This exam has no students yet. Pick its course on the Students page and take its students over.',
         import: {
             sourceFile: 'File',
             sourcePaste: 'Paste',
             sourceArtemis: 'Artemis course',
             title: 'Use a class list',
-            intro: 'A Mebis grading worksheet or participant list, a pasted list, or an Artemis course. Existing students are recognised by their ID, otherwise by name.',
             preview: 'From {source}:',
             counts: '{add} new, {update} updated, {unchanged} unchanged.',
             newNames: 'New: {names}',
-            storedNote: 'Names, IDs and e-mail addresses are stored encrypted with the exam, like the results.',
             apply: 'Apply',
             failed: 'The class list could not be saved.',
         },
@@ -24,7 +22,7 @@ export const lms: Translations['lms'] = {
         notScanned: 'not scanned yet',
         colName: 'Name',
         colNumber: 'Student number',
-        toolbarHint: 'Tick rows to edit, merge or delete them.',
+        listTitle: 'Students ({count})',
         colEmail: 'E-mail',
         colExtension: 'Extra time',
         colLargePrint: 'Large print (A3)',

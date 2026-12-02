@@ -2,7 +2,6 @@
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into the exam's students (issue #209): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. */
   import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
-  import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Button, Icon, Panel, Tabs, actionIcons } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
@@ -10,23 +9,21 @@
   import type { ArtemisStudent } from "#lib/api/integrations";
   import type { StudentRecord } from "#lib/db/schema";
   import type { Contact } from "#lib/lms/contacts";
-  import { applyImport, planImport, type ImportPlan } from "#lib/students/classList";
+  import { planImport, type ImportPlan } from "#lib/students/classList";
   import { featuresStore } from "#lib/stores/capabilities";
-  import { sessionStore } from "#lib/stores/session";
   import { formatStudentName } from "#lib/utils/studentQr";
 
   interface Props {
-    /** The exam the list goes into; or `apply` writes it elsewhere (a course, issue #374). */
-    examId?: string;
     students: readonly StudentRecord[];
     /** The import was written; the page reloads its students. */
     onImported: () => void;
-    apply?: (plan: ImportPlan) => Promise<void>;
-    intro?: string;
-    storedNote?: string;
+    /** Writes the plan (into a course, issue #374: exams take their students from a course). */
+    apply: (plan: ImportPlan) => Promise<void>;
+    intro: string;
+    storedNote: string;
   }
 
-  let { examId, students, onImported, apply: applyPlan, intro, storedNote }: Props = $props();
+  let { students, onImported, apply: applyPlan, intro, storedNote }: Props = $props();
 
   let pending = $state.raw<{ plan: ImportPlan; source: string } | null>(null);
   let source = $state<"file" | "paste" | "artemis">("file");
@@ -50,8 +47,7 @@
     saving = true;
     error = "";
     try {
-      if (applyPlan) await applyPlan(pending.plan);
-      else if (examId) await applyImport(examId, pending.plan, get(sessionStore).sessionKey, students);
+      await applyPlan(pending.plan);
       pending = null;
       onImported();
     } catch (err) {
@@ -64,7 +60,7 @@
 
 <Panel title={$t("lms.students.import.title")}>
   <div class="flex min-w-0 flex-col gap-4">
-    <p class="m-0 text-sm text-muted">{intro ?? $t("lms.students.import.intro")}</p>
+    <p class="m-0 text-sm text-muted">{intro}</p>
     <!-- Three ways to the same result: one choice, one panel (issue #212). -->
     <Tabs compact items={sources} value={source} label={$t("lms.students.import.title")} onChange={(id) => (source = id as typeof source)} />
     {#if source === "file"}
@@ -92,7 +88,7 @@
             {/each}
           </ul>
         {/if}
-        <p class="m-0 text-muted">{storedNote ?? $t("lms.students.import.storedNote")}</p>
+        <p class="m-0 text-muted">{storedNote}</p>
         <div class="flex flex-wrap gap-2">
           <Button size="sm" icon={faCheck} loading={saving} disabled={saving || !(plan.add.length + plan.update.length)} onClick={apply}>{$t("lms.students.import.apply")}</Button>
           <Button size="sm" variant="text" severity="secondary" disabled={saving} onClick={() => (pending = null)}>{$t("common.cancel")}</Button>

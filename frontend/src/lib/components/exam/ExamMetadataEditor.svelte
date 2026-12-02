@@ -8,6 +8,7 @@
   import { t, translate } from '#lib/i18n';
   import { Modal, Button, Field, actionIcons, controlClass, controlCompactClass } from '#lib/components/ui';
   import CoursePicker from '#lib/components/courses/CoursePicker.svelte';
+  import { courseExamFields } from '#lib/courses/courseExamFields';
   import type { CourseRecord } from '#lib/db/schema';
 
   interface Props {
@@ -136,9 +137,10 @@
     editCourseId = course?.id ?? "";
     linkedCourse = course;
     if (!course) return;
-    editCourse = course.title.slice(0, 50);
-    if (course.subject) editFach = course.subject.slice(0, 100);
-    if (course.grade) editGrade = course.grade.slice(0, 50);
+    const filled = courseExamFields(course);
+    editCourse = filled.course;
+    if (filled.fach) editFach = filled.fach;
+    if (filled.grade) editGrade = filled.grade;
   }
 
   /** Offers the saved values as suggestions next time; after a save, not on every keystroke. */

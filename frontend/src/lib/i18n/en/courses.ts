@@ -118,6 +118,8 @@ export const courses: Translations['courses'] = {
     examOnly: 'this exam only',
     examOnlyTip: 'Changed for this exam only: {fields}. The course sync leaves it as it is.',
     examPanel: {
+        none: 'No course yet',
+        noneHint: 'A whole class comes from a course: pick one or create a new one and import the class list there; the exam then takes the students over with time extension and large print. Single students, say for a shared retake, can be added without a course.',
         title: 'Course',
         body: 'The students come from this course. What you change here (time extension, large print, order, adding and removing) applies to this exam only and stays at the next sync. Import the class list on the course page.',
     },

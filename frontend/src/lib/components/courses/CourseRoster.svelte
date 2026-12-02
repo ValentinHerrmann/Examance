@@ -94,7 +94,7 @@
     <EmptyState icon={faUsers} level="h2" title={$t("courses.roster.emptyTitle")} description={$t("courses.roster.emptyBody")} />
   {:else}
     {#if !readonly}
-      <SelectionToolbar count={chosen.length} hint={$t("lms.students.toolbarHint")} countText={$t("lms.students.selection", { count: chosen.length })}>
+      <SelectionToolbar bare count={chosen.length} total={members.length} onSelectAll={(on) => (on ? selection.set(members.map((m) => m.student.id)) : selection.clear())} selectAllLabel={$t("lms.students.selection", { count: 0 })} countText={$t("lms.students.selection", { count: chosen.length })}>
         {#snippet actions()}
           <Button size="sm" variant="outlined" icon={faPen} disabled={!chosen.length || busy} onClick={() => (editing = chosen)}>{$t("lms.students.edit.action")}</Button>
           <Button size="sm" variant="outlined" icon={faRightFromBracket} disabled={!chosenActive.length || busy} title={chosenActive.length ? undefined : $t("courses.roster.noActive")} onClick={() => (leaving = chosenActive)}>{$t("courses.roster.leave")}</Button>
@@ -103,10 +103,8 @@
           <Button size="sm" variant="outlined" severity="danger" icon={faTrash} disabled={!chosen.length || busy} onClick={() => (confirm = { kind: "delete", members: chosen })}>{$t("common.delete")}</Button>
           <Button size="sm" variant="text" severity="danger" disabled={chosen.length !== 1 || busy} title={chosen.length === 1 ? undefined : $t("courses.roster.eraseOne")} onClick={() => (confirm = { kind: "erase", members: chosen })}>{$t("courses.roster.erase")}</Button>
         {/snippet}
+        {#snippet end()}<StudentOrderMenu students={rows} save={saveRows} onDone={onChanged} />{/snippet}
       </SelectionToolbar>
-      <div class="flex flex-wrap items-center gap-2">
-        <StudentOrderMenu students={rows} save={saveRows} onDone={onChanged} />
-      </div>
     {/if}
     <TableScroller>
       <table class="data-table data-table-compact data-table-sticky data-table-hover">

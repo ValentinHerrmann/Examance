@@ -79,16 +79,6 @@ export async function newListedStudent(examId: string, fields: Partial<Record<Ed
   };
 }
 
-/** Writes *plan* through the student repository (sealed, following the storage mode); new students are numbered after *students* in the list's order, so the class keeps the order of the imported file. */
-export async function applyImport(examId: string, plan: ImportPlan, key: CryptoKey | null, students: readonly StudentRecord[]): Promise<void> {
-  for (const { student, changes } of plan.update) await studentRepository.save({ ...student, ...changes }, key); // NOSONAR: one row at a time keeps the order and the error report simple
-  const next = nextClassPosition(students);
-  for (const [i, contact] of plan.add.entries()) {
-    const student = await listedStudent(examId, contact);
-    await studentRepository.save(next === undefined ? student : { ...student, classPosition: next + i }, key); // NOSONAR: as above
-  }
-}
-
 /** A student with its number in the class list (issue #266). */
 export interface NumberedStudent {
   student: StudentRecord;

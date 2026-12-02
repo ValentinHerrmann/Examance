@@ -17,12 +17,16 @@
     selectAllLabel?: string;
     reason?: string;
     actions: Snippet;
+    /** Controls on the right of the same row (e.g. order and add), wrapping below on narrow screens. */
+    end?: Snippet;
+    /** Inside a card: no own border or padding. */
+    bare?: boolean;
   }
 
-  let { count, hint = "", countText, total = 0, onSelectAll, selectAllLabel = "", reason = "", actions }: Props = $props();
+  let { count, hint = "", countText, total = 0, onSelectAll, selectAllLabel = "", reason = "", actions, end, bare = false }: Props = $props();
 </script>
 
-<div class="flex flex-col gap-1 rounded-md border border-line p-2 text-sm">
+<div class="flex flex-col gap-1 text-sm {bare ? '' : 'rounded-md border border-line p-2'}">
   <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={hint || selectAllLabel}>
     {#if onSelectAll}
       <Checkbox
@@ -41,6 +45,7 @@
     <div class="flex min-w-0 flex-wrap items-center gap-2">
       {@render actions()}
     </div>
+    {#if end}<div class="ml-auto flex min-w-0 flex-wrap items-center gap-2">{@render end()}</div>{/if}
   </div>
   {#if reason && count}
     <p class="m-0 flex items-start gap-1.5 text-muted">

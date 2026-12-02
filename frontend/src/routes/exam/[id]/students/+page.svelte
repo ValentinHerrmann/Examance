@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
-  import { Alert, Button, PageShell, Spinner, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, PageShell, Spinner } from "#lib/components/ui";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
@@ -16,10 +16,10 @@
   import ExamSyncDialog from "#lib/components/courses/ExamSyncDialog.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
-  import StudentImport from "#lib/components/students/StudentImport.svelte";
   import { numberStudents } from "#lib/students/classList";
-  import type { ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
+  import type { CourseRecord, ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
   import { examRepository } from "#lib/repositories/examRepository";
+  import { courseExamFields } from "#lib/courses/courseExamFields";
   import { examBaseMinutes } from "#lib/students/timeExtension";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
@@ -60,6 +60,15 @@
     }
   }
 
+  /** Links the exam to a course, fills what the course knows into its details and offers the take-over. */
+  async function linkCourse(course: CourseRecord) {
+    if (!exam) return;
+    const fields = courseExamFields(course);
+    await examRepository.saveCourseLink(exam.id, course.id, fields);
+    exam = { ...exam, ...fields, courseId: course.id };
+    syncing = true;
+  }
+
   onMount(async () => {
     await awaitSessionReady();
     if (!get(isUnlocked)) {
@@ -74,35 +83,26 @@
 
 <PageShell width="fluid">
   <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
-    <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")}>
-      {#snippet actions()}
-        <Button variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
-        {#if exam && hasSeveralVersions(exam)}
-          <Button variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
-        {/if}
-        <Button variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
-        <Button icon={actionIcons.add} disabled={loading || !!error} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
-      {/snippet}
-    </ExamPageHeader>
+    <ExamPageHeader {examId} step="students" title={$t("exam.sidebar.students")} hint={$t("lms.students.intro")} />
 
     {#if error}
       <Alert severity="danger">{error}</Alert>
     {:else if loading}
       <div class="flex items-center gap-2 text-sm text-muted"><Spinner />{$t("sharing.share.loading")}</div>
     {:else}
-      {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
-      <!-- From xl the import sits beside the list instead of pushing it down. -->
-      <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
-        <!-- A linked exam takes its students from the course; the full import stays on the course page (issue #374). -->
-        <div class="min-w-0 lg:order-2">
-          {#if exam?.courseId}
-            <ExamCoursePanel courseId={exam.courseId} hasStudents={students.length > 0} onSync={() => (syncing = true)} />
-          {:else}
-            <StudentImport {examId} {students} onImported={load} />
+      <!-- One strip for what belongs to the whole exam: its course (students come from it, issue #374) and the exam tools. -->
+      <div class="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-xl border border-line bg-surface-raised p-3">
+        <ExamCoursePanel courseId={exam?.courseId} hasStudents={students.length > 0} disabled={!exam} onSync={() => (syncing = true)} onLink={linkCourse} />
+        <div class="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+          {#if exam && hasSeveralVersions(exam)}
+            <Button size="sm" variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
           {/if}
+          <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         </div>
-        <div class="min-w-0 lg:order-1"><RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} /></div>
       </div>
+      {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
+      <RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} onAdd={() => (adding = true)} />
     {/if}
   </div>
 </PageShell>

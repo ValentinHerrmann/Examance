@@ -26,13 +26,15 @@
     students?: StudentRecord[];
     submissions?: SubmissionRecord[];
     onRosterChanged?: () => void;
-    /** The Students page's class list: no manual-grading add panel (the import does that), the Mebis/Artemis ID column, and unscanned students shown as such. */
+    /** The Students page's class list: no manual-grading add panel (students come from the course), the Mebis/Artemis ID column, and unscanned students shown as such. */
     listMode?: boolean;
     /** With several versions (issues #339, #348) the list shows and edits each student's planned version. */
     exam?: ExamRecord | null;
+    /** The list's "add student" button, beside the order menu (list mode): single students for exceptions; whole classes come from the course. */
+    onAdd?: () => void;
   }
 
-  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false, exam = null }: Props = $props();
+  let { examId, students = [], submissions = [], onRosterChanged = () => {}, listMode = false, exam = null, onAdd }: Props = $props();
   let showVersions = $derived(listMode && !!exam && hasSeveralVersions(exam));
 
   let newName = $state("");
@@ -200,101 +202,110 @@
     </Panel>
   {/if}
 
-  {#if students.length === 0}
-    <EmptyState title={$t("grading.manual.roster.emptyState")} />
-  {:else}
-    <SelectionToolbar
-      count={chosen.length}
-      hint={$t("lms.students.toolbarHint")}
-      countText={$t("lms.students.selection", { count: chosen.length })}
-      reason={chosen.length !== 2 ? $t("lms.students.merge.needTwo") : ""}
-    >
-      {#snippet actions()}
-        <Button size="sm" variant="outlined" icon={faPen} disabled={!chosen.length} onClick={() => (editing = chosen)}>{$t("lms.students.edit.action")}</Button>
-        <Button size="sm" variant="outlined" icon={faCodeMerge} disabled={chosen.length !== 2} onClick={() => (merging = [chosen[0], chosen[1]])}>{$t("lms.students.merge.action")}</Button>
-        <Button size="sm" variant="outlined" severity="danger" icon={faTrash} disabled={!chosen.length} onClick={() => (deleting = chosen)}>{$t("common.delete")}</Button>
-      {/snippet}
-    </SelectionToolbar>
-    {#if listMode}
-      <div class="flex flex-wrap items-center gap-2">
-        <StudentOrderMenu {students} onDone={onRosterChanged} />
-      </div>
+  <!-- One card for the list: selection, order and add in its head row, then the table. -->
+  <Panel title={listMode ? $t("lms.students.listTitle", { count: students.length }) : undefined}>
+    <div class="flex min-w-0 flex-col gap-3">
+        <SelectionToolbar
+          bare={listMode}
+          count={chosen.length}
+          total={students.length}
+          onSelectAll={(on) => (on ? selection.set(students.map((st) => st.pseudonymHmac)) : selection.clear())}
+          selectAllLabel={$t("lms.students.selection", { count: 0 })}
+          countText={$t("lms.students.selection", { count: chosen.length })}
+          reason={chosen.length !== 2 ? $t("lms.students.merge.needTwo") : ""}
+        >
+          {#snippet actions()}
+            <Button size="sm" variant="outlined" icon={faPen} disabled={!chosen.length} onClick={() => (editing = chosen)}>{$t("lms.students.edit.action")}</Button>
+            <Button size="sm" variant="outlined" icon={faCodeMerge} disabled={chosen.length !== 2} onClick={() => (merging = [chosen[0], chosen[1]])}>{$t("lms.students.merge.action")}</Button>
+            <Button size="sm" variant="outlined" severity="danger" icon={faTrash} disabled={!chosen.length} onClick={() => (deleting = chosen)}>{$t("common.delete")}</Button>
+          {/snippet}
+          {#snippet end()}
+            {#if listMode}
+              <StudentOrderMenu {students} onDone={onRosterChanged} />
+              {#if onAdd}<Button size="sm" icon={faPlus} onClick={onAdd}>{$t("lms.students.add.action")}</Button>{/if}
+            {/if}
+          {/snippet}
+        </SelectionToolbar>
       {#if moveError}<Alert severity="danger">{moveError}</Alert>{/if}
-    {/if}
-    <TableScroller>
-      <table class="data-table data-table-compact data-table-sticky data-table-hover">
-        <thead>
-          <tr>
-            <th class="w-8">
-              <Checkbox
-                checked={chosen.length > 0 && chosen.length === students.length}
-                onChange={(on) => (on ? selection.set(students.map((st) => st.pseudonymHmac)) : selection.clear())}
-                aria-label={$t("lms.students.selectAll")}
-              />
-            </th>
-            <th>{$t("grading.manual.roster.colNum")}</th>
-            <th>{$t("grading.manual.roster.colName")}</th>
-            <th class="w-px whitespace-normal">{$t("grading.manual.roster.colNumber")}</th>
-            {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colMebisId")}</th><th class="w-px whitespace-normal">{$t("lms.students.colArtemisId")}</th>{/if}
-            <th>{$t("grading.manual.roster.colEmail")}</th>
-            {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colNeeds")}</th>{/if}
-            {#if showVersions}<th class="w-px whitespace-normal">{$t("versions.column")}</th>{/if}
-            <th>{$t("grading.manual.roster.colPseudonym")}</th>
-            <th>{$t("grading.manual.roster.colType")}</th>
-            <th class="w-px"><span class="sr-only">{$t("grading.manual.roster.colActions")}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each students as st, i (st.pseudonymHmac)}
-            {@const sub = submissionMap.get(st.pseudonymHmac)}
-            {@const isScanned = !!(sub?.scanCt || sub?.scanIv || sub?.hasScan)}
-            <tr>
-              <td><Checkbox checked={selection.has(st.pseudonymHmac)} onChange={(on) => selection.toggle(st.pseudonymHmac, on)} aria-label={st.studentName || st.fallbackCode || ""} /></td>
-              <td class="tabular-nums">{positions?.get(st.pseudonymHmac) ?? i + 1}</td>
-              <td>
-                <strong class="whitespace-nowrap">{st.studentName || $t("grading.manual.roster.unnamed")}</strong>
-                {#if listMode && st.rosterStudentId && st.examOverrides?.length}
-                  <Badge class="ml-1" severity="info" size="xs" title={$t("courses.examOnlyTip", { fields: st.examOverrides.map((f) => $t(SYNC_FIELD_LABELS[f as keyof typeof SYNC_FIELD_LABELS] ?? "courses.sync.fieldLink")).join(" · ") })}>{$t("courses.examOnly")}</Badge>
-                {/if}
-              </td>
-              <td class="whitespace-nowrap tabular-nums">{st.studentNumber || "-"}</td>
-              {#if listMode}<td class="tabular-nums">{mebisIdOf(st) ?? "-"}</td><td class="tabular-nums">{artemisIdOf(st) ?? "-"}</td>{/if}
-              <td class="whitespace-nowrap">{st.email || "-"}</td>
-              {#if listMode}<td class="whitespace-nowrap tabular-nums">{st.timeExtension ? extensionLabel(st.timeExtension) : "-"}{#if st.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}</td>{/if}
-              {#if showVersions && exam}
-                <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted">{$t("versions.unassigned")}</span>{/if}</td>
-              {/if}
-              <td>
-                <span class="block max-w-[16ch] truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>
-                  {st.fallbackCode || st.pseudonymHmac.slice(0, 8)}
-                </span>
-              </td>
-              <td>
-                {#if isScanned}
-                  <Badge severity="info" size="xs">{$t("grading.manual.roster.scanned")}</Badge>
-                {:else if listMode && !sub}
-                  <Badge severity="secondary" size="xs">{$t("lms.students.notScanned")}</Badge>
-                {:else}
-                  <Badge severity="success" size="xs">{$t("grading.manual.roster.manual")}</Badge>
-                {/if}
-              </td>
-              <td class="whitespace-nowrap">
-                <div class="flex gap-0.5">
-                  {#if listMode}
-                    <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowUp} disabled={moving || i === 0} ariaLabel={$t("lms.students.order.moveUp")} title={$t("lms.students.order.moveUp")} onClick={() => move(st, "up")} />
-                    <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowDown} disabled={moving || i === students.length - 1} ariaLabel={$t("lms.students.order.moveDown")} title={$t("lms.students.order.moveDown")} onClick={() => move(st, "down")} />
-                  {/if}
-                  <!-- The same dialog as the bulk edit, so one row gets the same fields and warnings. -->
-                  <Button size="sm" variant="text" severity="secondary" iconOnly icon={faPen} ariaLabel={$t("common.edit")} title={$t("common.edit")} onClick={() => (editing = [st])} />
-                  <Button size="sm" variant="text" severity="danger" iconOnly icon={faTrash} ariaLabel={$t("common.delete")} title={$t("common.delete")} onClick={() => (deleting = [st])} />
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </TableScroller>
-  {/if}
+      {#if students.length === 0}
+        <EmptyState title={$t("grading.manual.roster.emptyState")} />
+      {:else}
+            <TableScroller>
+              <table class="data-table data-table-compact data-table-sticky data-table-hover">
+                <thead>
+                  <tr>
+                    <th class="w-8">
+                      <Checkbox
+                        checked={chosen.length > 0 && chosen.length === students.length}
+                        onChange={(on) => (on ? selection.set(students.map((st) => st.pseudonymHmac)) : selection.clear())}
+                        aria-label={$t("lms.students.selectAll")}
+                      />
+                    </th>
+                    <th>{$t("grading.manual.roster.colNum")}</th>
+                    <th>{$t("grading.manual.roster.colName")}</th>
+                    <th class="w-px whitespace-normal">{$t("grading.manual.roster.colNumber")}</th>
+                    {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colMebisId")}</th><th class="w-px whitespace-normal">{$t("lms.students.colArtemisId")}</th>{/if}
+                    <th>{$t("grading.manual.roster.colEmail")}</th>
+                    {#if listMode}<th class="w-px whitespace-normal">{$t("lms.students.colNeeds")}</th>{/if}
+                    {#if showVersions}<th class="w-px whitespace-normal">{$t("versions.column")}</th>{/if}
+                    <th>{$t("grading.manual.roster.colPseudonym")}</th>
+                    <th>{$t("grading.manual.roster.colType")}</th>
+                    <th class="w-px"><span class="sr-only">{$t("grading.manual.roster.colActions")}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each students as st, i (st.pseudonymHmac)}
+                    {@const sub = submissionMap.get(st.pseudonymHmac)}
+                    {@const isScanned = !!(sub?.scanCt || sub?.scanIv || sub?.hasScan)}
+                    <tr>
+                      <td><Checkbox checked={selection.has(st.pseudonymHmac)} onChange={(on) => selection.toggle(st.pseudonymHmac, on)} aria-label={st.studentName || st.fallbackCode || ""} /></td>
+                      <td class="tabular-nums">{positions?.get(st.pseudonymHmac) ?? i + 1}</td>
+                      <td>
+                        <strong class="whitespace-nowrap">{st.studentName || $t("grading.manual.roster.unnamed")}</strong>
+                        {#if listMode && st.rosterStudentId && st.examOverrides?.length}
+                          <Badge class="ml-1" severity="info" size="xs" title={$t("courses.examOnlyTip", { fields: st.examOverrides.map((f) => $t(SYNC_FIELD_LABELS[f as keyof typeof SYNC_FIELD_LABELS] ?? "courses.sync.fieldLink")).join(" · ") })}>{$t("courses.examOnly")}</Badge>
+                        {/if}
+                      </td>
+                      <td class="whitespace-nowrap tabular-nums">{st.studentNumber || "-"}</td>
+                      {#if listMode}<td class="tabular-nums">{mebisIdOf(st) ?? "-"}</td><td class="tabular-nums">{artemisIdOf(st) ?? "-"}</td>{/if}
+                      <td class="whitespace-nowrap">{st.email || "-"}</td>
+                      {#if listMode}<td class="whitespace-nowrap tabular-nums">{st.timeExtension ? extensionLabel(st.timeExtension) : "-"}{#if st.largePrint}<Badge class="ml-1" severity="secondary" size="xs">A3</Badge>{/if}</td>{/if}
+                      {#if showVersions && exam}
+                        <td class="whitespace-nowrap">{#if st.versionId && exam.versions?.some((v) => v.id === st.versionId)}<Badge severity="info" size="xs">{findVersion(exam, st.versionId).label}</Badge>{:else}<span class="text-muted">{$t("versions.unassigned")}</span>{/if}</td>
+                      {/if}
+                      <td>
+                        <span class="block max-w-[16ch] truncate font-mono text-sm text-muted" title={st.fallbackCode || st.pseudonymHmac.slice(0, 8)}>
+                          {st.fallbackCode || st.pseudonymHmac.slice(0, 8)}
+                        </span>
+                      </td>
+                      <td>
+                        {#if isScanned}
+                          <Badge severity="info" size="xs">{$t("grading.manual.roster.scanned")}</Badge>
+                        {:else if listMode && !sub}
+                          <Badge severity="secondary" size="xs">{$t("lms.students.notScanned")}</Badge>
+                        {:else}
+                          <Badge severity="success" size="xs">{$t("grading.manual.roster.manual")}</Badge>
+                        {/if}
+                      </td>
+                      <td class="whitespace-nowrap">
+                        <div class="flex gap-0.5">
+                          {#if listMode}
+                            <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowUp} disabled={moving || i === 0} ariaLabel={$t("lms.students.order.moveUp")} title={$t("lms.students.order.moveUp")} onClick={() => move(st, "up")} />
+                            <Button size="sm" variant="text" severity="secondary" iconOnly icon={faArrowDown} disabled={moving || i === students.length - 1} ariaLabel={$t("lms.students.order.moveDown")} title={$t("lms.students.order.moveDown")} onClick={() => move(st, "down")} />
+                          {/if}
+                          <!-- The same dialog as the bulk edit, so one row gets the same fields and warnings. -->
+                          <Button size="sm" variant="text" severity="secondary" iconOnly icon={faPen} ariaLabel={$t("common.edit")} title={$t("common.edit")} onClick={() => (editing = [st])} />
+                          <Button size="sm" variant="text" severity="danger" iconOnly icon={faTrash} ariaLabel={$t("common.delete")} title={$t("common.delete")} onClick={() => (deleting = [st])} />
+                        </div>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </TableScroller>
+      {/if}
+    </div>
+  </Panel>
 </div>
 
 {#if deleting}

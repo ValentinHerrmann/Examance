@@ -116,6 +116,8 @@ export const courses = {
     examOnly: 'nur diese Prüfung',
     examOnlyTip: 'Nur für diese Prüfung geändert: {fields}. Der Abgleich mit dem Kurs lässt das so.',
     examPanel: {
+        none: 'Noch kein Kurs',
+        noneHint: 'Eine ganze Klasse kommt aus einem Kurs: Wählen Sie einen oder legen Sie einen neuen an und importieren Sie dort die Klassenliste; die Prüfung übernimmt dann die Schüler mit Zeitzuschlag und A3-Druck. Einzelne Schüler, etwa für einen gemeinsamen Nachtermin, fügen Sie auch ohne Kurs hinzu.',
         title: 'Kurs',
         body: 'Die Schüler kommen aus diesem Kurs. Was Sie hier ändern (Zeitzuschlag, A3-Druck, Reihenfolge, Hinzufügen und Entfernen), gilt nur für diese Prüfung und bleibt beim nächsten Abgleich erhalten. Die Klassenliste importieren Sie auf der Kursseite.',
     },
