@@ -31,6 +31,11 @@
   let busy = $state(false);
   let error = $state("");
 
+  const memberLabel = (m: CourseMember) => {
+    const name = formatStudentName(m.student.studentName);
+    return isActive(m.enrolment) ? name : `${name} (${$t("courses.roster.left")})`;
+  };
+
   async function run() {
     busy = true;
     error = "";
@@ -62,7 +67,7 @@
         {#each members as m (m.student.id)}
           <li class={isActive(m.enrolment) ? "" : "text-muted"}>
             <Checkbox checked={picked.has(m.student.id)} onChange={(on) => picked.toggle(m.student.id, on)} disabled={busy}
-              label={`${formatStudentName(m.student.studentName)}${isActive(m.enrolment) ? "" : ` (${$t("courses.roster.left")})`}`} />
+              label={memberLabel(m)} />
           </li>
         {/each}
       </ul>

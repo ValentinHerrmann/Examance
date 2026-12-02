@@ -10,7 +10,8 @@ function lastActive(enrolment: EnrolmentRecord, course: CourseRecord | undefined
   if (!course) return enrolment.leftOn ?? null;
   const archived = course.archivedAt ? course.archivedAt.slice(0, 10) : null;
   if (isActive(enrolment, on) && !archived) return on;
-  return [enrolment.leftOn, archived].filter((d): d is string => !!d).sort((a, b) => a.localeCompare(b))[0] ?? null;
+  const ends = [enrolment.leftOn, archived].filter((d): d is string => !!d);
+  return ends.reduce<string | null>((a, b) => (a === null || b < a ? b : a), null);
 }
 
 /** Months between two ISO dates, counting whole months only. */
@@ -36,7 +37,7 @@ export function formerStudents(
       .filter((e) => e.studentId === student.id)
       .map((e) => lastActive(e, courseById.get(e.courseId), on))
       .filter((d): d is string => !!d);
-    const last = dates.length ? dates.sort((a, b) => b.localeCompare(a))[0] : student.updatedAt?.slice(0, 10);
+    const last = dates.reduce<string | undefined>((a, b) => (a === undefined || b > a ? b : a), undefined) ?? student.updatedAt?.slice(0, 10);
     return !!last && last < on && monthsBetween(last, on) >= limit;
   });
 }

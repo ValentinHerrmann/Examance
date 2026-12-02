@@ -4,7 +4,8 @@
   import { get } from "svelte/store";
   import { faChalkboardUser, faUserClock } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Badge, Button, Card, CollapsibleSection, ConfirmDialog, EmptyState, PageHeader, PageShell, Spinner, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, CollapsibleSection, ConfirmDialog, EmptyState, PageHeader, PageShell, Spinner, actionIcons } from "#lib/components/ui";
+  import CourseCard from "#lib/components/courses/CourseCard.svelte";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import type { CourseRecord } from "#lib/db/schema";
   import { deleteStudents, isActive, loadRoster, type RosterData } from "#lib/courses/courseRoster";
@@ -68,21 +69,6 @@
   <title>{$t("courses.title")} — Examance</title>
 </svelte:head>
 
-{#snippet courseCard(course: CourseRecord)}
-  {@const n = counts(course)}
-  <a href={courseHref(course.id)} class="block rounded-xl no-underline focus-visible:outline-2">
-    <Card class="h-full transition-colors hover:border-accent">
-      <div class="flex min-w-0 flex-col gap-1">
-        <span class="truncate text-base font-semibold text-fg">{course.title}</span>
-        <span class="text-sm text-muted">{[course.subject, course.schoolYear].filter(Boolean).join(" · ") || " "}</span>
-        <div class="flex flex-wrap gap-1">
-          <Badge severity="info" size="xs">{$t("courses.studentsCount", { count: n.active })}</Badge>
-          {#if n.left}<Badge severity="secondary" size="xs">{$t("courses.leftCount", { count: n.left })}</Badge>{/if}
-        </div>
-      </div>
-    </Card>
-  </a>
-{/snippet}
 
 <PageShell width="wide">
   <PageHeader level="h1" title={$t("courses.title")} subtitle={$t("courses.subtitle")} helpTopic="courses">
@@ -111,13 +97,13 @@
       </EmptyState>
     {:else}
       <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {#each active as course (course.id)}{@render courseCard(course)}{/each}
+        {#each active as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
       </div>
       {#if archived.length}
         <div class="mt-6">
           <CollapsibleSection title={$t("courses.archived")} count={archived.length} open={showArchived} onToggle={(open) => (showArchived = open)}>
             <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {#each archived as course (course.id)}{@render courseCard(course)}{/each}
+              {#each archived as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
             </div>
           </CollapsibleSection>
         </div>

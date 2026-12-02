@@ -31,6 +31,10 @@
 
   let { students, all, hasSubmission, onSaved, onClose, createIn, exam = null, save: saveRows, create }: Props = $props();
   let creating = $derived(!!createIn || !!create);
+  let dialogTitle = $derived.by(() => {
+    if (creating) return $t("lms.students.add.title");
+    return students.length === 1 ? $t("lms.students.edit.titleOne") : $t("lms.students.edit.title", { count: students.length });
+  });
   let versionChoices = $derived(exam && hasSeveralVersions(exam) ? versionsOf(exam) : null);
 
   /** One row of the edit buffer: the text fields, and the time extension as typed value and unit. */
@@ -119,7 +123,7 @@
   }
 </script>
 
-<Modal open={true} size="large" title={creating ? $t("lms.students.add.title") : students.length === 1 ? $t("lms.students.edit.titleOne") : $t("lms.students.edit.title", { count: students.length })} onClose={busy ? undefined : onClose} {error}>
+<Modal open={true} size="large" title={dialogTitle} onClose={busy ? undefined : onClose} {error}>
   <div class="flex min-w-0 flex-col gap-4">
     <TableScroller maxHeight="max-h-96">
       <table class="data-table data-table-compact w-full">

@@ -1670,29 +1670,39 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   }
 
   /** Courses (issue #374): plain titles plus sealed details, create-only POST, PATCH, DELETE with the exam link cleared. */
-  function coursesRoute(verb: string, parts: string[], payload: any): Handled {
+  function createCourse(payload: any): FakeResponse {
+    if (state.courses.has(payload.id)) return fail(409, 'A course with this id already exists.', 'ERR_COURSE_EXISTS');
     const now = new Date().toISOString();
+    const row = { id: payload.id, title: payload.title, archived_at: payload.archived ? now : null, details: payload.details ?? null, created_at: now, updated_at: now };
+    state.courses.set(row.id, row);
+    return ok(row);
+  }
+
+  function patchCourse(row: any, payload: any): FakeResponse {
+    if (payload.title !== undefined) row.title = payload.title;
+    if (payload.archived !== undefined) row.archived_at = payload.archived ? (row.archived_at ?? new Date().toISOString()) : null;
+    if ('details' in payload) row.details = payload.details;
+    return ok(row);
+  }
+
+  function deleteCourse(row: any): FakeResponse {
+    state.courses.delete(row.id);
+    dropEnrolments((e) => e.course_id === row.id);
+    for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
+    return noContent();
+  }
+
+  function dropEnrolments(matches: (e: any) => boolean): void {
+    for (const [id, e] of state.enrolments) if (matches(e)) state.enrolments.delete(id);
+  }
+
+  function coursesRoute(verb: string, parts: string[], payload: any): Handled {
     if (verb === 'GET' && parts.length === 1) return ok([...state.courses.values()]);
-    if (verb === 'POST' && parts.length === 1) {
-      if (state.courses.has(payload.id)) return fail(409, 'A course with this id already exists.', 'ERR_COURSE_EXISTS');
-      const row = { id: payload.id, title: payload.title, archived_at: payload.archived ? now : null, details: payload.details ?? null, created_at: now, updated_at: now };
-      state.courses.set(row.id, row);
-      return ok(row);
-    }
+    if (verb === 'POST' && parts.length === 1) return createCourse(payload);
     const row = state.courses.get(parts[1]);
     if (!row) return notFound('Course not found.');
-    if (verb === 'PATCH') {
-      if (payload.title !== undefined) row.title = payload.title;
-      if (payload.archived !== undefined) row.archived_at = payload.archived ? (row.archived_at ?? now) : null;
-      if ('details' in payload) row.details = payload.details;
-      return ok(row);
-    }
-    if (verb === 'DELETE') {
-      state.courses.delete(row.id);
-      for (const [id, e] of state.enrolments) if (e.course_id === row.id) state.enrolments.delete(id);
-      for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
-      return noContent();
-    }
+    if (verb === 'PATCH') return patchCourse(row, payload);
+    if (verb === 'DELETE') return deleteCourse(row);
     return undefined;
   }
 
@@ -1700,20 +1710,19 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   function rosterRoute(verb: string, parts: string[], payload: any): Handled {
     const tables: Record<string, Map<string, any>> = { students: state.rosterStudents, enrolments: state.enrolments };
     const table = tables[parts[1]];
-    if (!table) return undefined;
-    if (verb === 'GET' && parts.length === 2) return ok([...table.values()]);
     const id = parts[2];
-    if (verb === 'PUT' && id) {
+    if (!table) return undefined;
+    if (verb === 'GET' && !id) return ok([...table.values()]);
+    if (!id) return undefined;
+    if (verb === 'PUT') {
       const row = { ...payload, id, updated_at: new Date().toISOString() };
       table.set(id, row);
       return ok(row);
     }
-    if (verb === 'DELETE' && id) {
-      table.delete(id);
-      if (table === state.rosterStudents) for (const [eid, e] of state.enrolments) if (e.student_id === id) state.enrolments.delete(eid);
-      return noContent();
-    }
-    return undefined;
+    if (verb !== 'DELETE') return undefined;
+    table.delete(id);
+    if (table === state.rosterStudents) dropEnrolments((e) => e.student_id === id);
+    return noContent();
   }
 
   function dispatch(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
