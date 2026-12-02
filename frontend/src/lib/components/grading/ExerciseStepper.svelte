@@ -82,7 +82,7 @@
         inputId="score-stepper"
         compact
         reviewKey={details ? target.exercise.id : undefined}
-        agent={details ? agentRowOf(target.exercise, $gradingStore) : undefined}
+        agent={details ? agentRowOf(target.exercise, $gradingStore, target.partKey) : undefined}
         ariaLabel={tag(target)}
         onEnter={() => onStep(1)}
         onSelect={() => {}}

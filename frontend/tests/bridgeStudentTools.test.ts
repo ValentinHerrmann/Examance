@@ -6,7 +6,7 @@ import { deriveSessionMaterial } from '../src/lib/crypto/sessionMaterial';
 import { SCORE_CODEC, openRecord, sealRecord } from '../src/lib/crypto/recordCodec';
 import type { ExerciseRecord, ExerciseScoreRecord } from '../src/lib/db/schema';
 import { KeyRing } from '../bridge/keys';
-import { blockedBy, suggestedScore } from '../bridge/tools/scores';
+import { blockedBy, keepConfirmedParts, suggestedScore } from '../bridge/tools/scores';
 
 const TEACHER = '7d1c4b52-1b8e-4d1a-9a4e-1a2b3c4d5e6f';
 const EMAIL = 'teacher@example.com';
@@ -83,5 +83,19 @@ describe('scores_suggest guards', () => {
     expect(() => suggestedScore(parts, { ...base, part_scores: { a: 2 } })).toThrow(/missing for b/);
     expect(() => suggestedScore(parts, { ...base, part_scores: { a: 3, b: 1 } })).toThrow(/at most 2/);
     expect(suggestedScore(parts, { ...base, part_scores: { a: 2, b: 1.5 } })).toEqual({ score: 3.5, partScores: { a: 2, b: 1.5 } });
+  });
+});
+
+// Issue #237: a new suggestion never overwrites a part the teacher already confirmed.
+describe('keepConfirmedParts', () => {
+  const parts = { id: 'e2', maxPoints: 5, questionType: 'free_text', latexBody: String.raw`\begin{Teilaufgabe}{Eins}\BE\BE\end{Teilaufgabe}
+\begin{Teilaufgabe}{Zwei}\BE\BE\BE\end{Teilaufgabe}` } as ExerciseRecord;
+  it('keeps the confirmed part and replaces the open one', () => {
+    const existing = { id: 'r', submissionId: 's', exerciseId: 'e2', score: 3, partScores: { a: 1, b: 2 }, omrMeta: { source: 'agent' as const, confidence: 'high' as const, partsReviewedAt: { a: 't' } } };
+    const kept = keepConfirmedParts(parts, existing, { score: 5, partScores: { a: 2, b: 3 } });
+    expect(kept.partScores).toEqual({ a: 1, b: 3 });
+    expect(kept.score).toBe(4);
+    expect(kept.partsReviewedAt).toEqual({ a: 't' });
+    expect(keepConfirmedParts(parts, undefined, { score: 5, partScores: { a: 2, b: 3 } }).partScores).toEqual({ a: 2, b: 3 });
   });
 });

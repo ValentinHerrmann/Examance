@@ -67,6 +67,19 @@ export function suggestedScore(ex: ExerciseRecord, s: Suggestion): Pick<Exercise
   return parts.length === 0 ? wholeScore(ex, s) : scoreFromParts(ex, parts, s);
 }
 
+/** A new suggestion over a partly confirmed agent row (issue #237): the parts the teacher confirmed keep their points and confirmation, only the open ones change. */
+export function keepConfirmedParts(
+  ex: ExerciseRecord,
+  existing: ExerciseScoreRecord | undefined,
+  next: Pick<ExerciseScoreRecord, 'score' | 'partScores'>
+): Pick<ExerciseScoreRecord, 'score' | 'partScores'> & { partsReviewedAt?: Record<string, string> } {
+  const confirmed = isAgentSuggestion(existing?.omrMeta) ? existing?.omrMeta?.partsReviewedAt : undefined;
+  if (!confirmed || !next.partScores || Object.keys(confirmed).length === 0) return next;
+  const partScores = { ...next.partScores };
+  for (const key of Object.keys(confirmed)) partScores[key] = existing?.partScores?.[key] ?? null;
+  return { score: partTotal(ex, partScores) ?? undefined, partScores, partsReviewedAt: { ...confirmed } };
+}
+
 /** The rows to write and the suggestions skipped with their reason. */
 function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>, rows: ExerciseScoreRecord[], suggestions: Suggestion[]) {
   const byExercise = new Map(rows.map((r) => [r.exerciseId, r]));
@@ -79,12 +92,13 @@ function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>,
       if (!ex) throw new Error('not an exercise of this submission\'s version');
       const reason = blockedBy(existing);
       if (reason) throw new Error(reason);
+      const { partsReviewedAt, ...score } = keepConfirmedParts(ex, existing, suggestedScore(ex, s));
       records.push({
         id: existing?.id ?? randomUUID(),
         submissionId,
         exerciseId: ex.id,
-        ...suggestedScore(ex, s),
-        omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note },
+        ...score,
+        omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
       });
     } catch (err: unknown) {
       skipped.push({ exercise_id: s.exercise_id, reason: err instanceof Error ? err.message : String(err) });

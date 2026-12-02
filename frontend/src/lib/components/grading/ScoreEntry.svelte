@@ -88,6 +88,7 @@
         ariaLabel={$t("grading.scoreEntry.partRowLabel", { label: part.label })}
         inputId={`score-${ex.id}-${part.label}`}
         reviewKey={partOverrideKey(ex.id, part.label)}
+        agent={agentRowOf(ex, $gradingStore, part.label)}
         {onEnter}
         onSelect={() => gradingStore.setActivePart(ex.id, part.label)}
         onValue={(v) => setPart(ex, part.label, v)}
@@ -108,6 +109,7 @@
         warning={rest != null && rest > restMax(ex) ? $t("grading.scoreEntry.restOverMax", { max: restMax(ex) }) : undefined}
         ariaLabel={$t("grading.scoreEntry.restRowLabel")}
         inputId={`score-${ex.id}-${REST_KEY}`}
+        agent={agentRowOf(ex, $gradingStore, REST_KEY)}
         {onEnter}
         onSelect={() => (restMax(ex) > 0 ? gradingStore.setActivePart(ex.id, "") : selectExercise(ex))}
         onValue={(v) => setPart(ex, REST_KEY, v)}

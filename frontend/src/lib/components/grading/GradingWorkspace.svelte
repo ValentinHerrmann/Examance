@@ -17,7 +17,7 @@
   import { ConfirmDialog, HeroDialog } from "#lib/components/ui";
   import { gradingTargets, keepTargets, selectTarget, skipMc, stepActive, stepTargets, targetInputId, type TargetFilter } from "#lib/grading/gradingTargets";
   import { tick, untrack, type Snippet } from "svelte";
-  import { isUnconfirmedAgentScore } from "#lib/grading/agentSuggestions";
+  import { agentUnitPart, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
@@ -216,6 +216,13 @@
   /** Replaces the loaded student's marks with a merged layer (`ScanCanvasViewer.replaceStrokes`). */
   export const replaceStrokes = (next: VectorStroke[]) => viewerRef?.replaceStrokes(next);
 
+  /** The active exercise's AI suggestion is open: in a part pass only its part counts (issue #237). */
+  function openSuggestion(): boolean {
+    const id = $gradingStore.activeExerciseId ?? "";
+    const ex = unit ? cardExercises.find((e) => e.id === id) : undefined;
+    return isUnconfirmedAgentUnit($gradingStore.mcState[id]?.omrMeta, ex && unit ? agentUnitPart(ex, unit.partKey) : undefined);
+  }
+
   /** ← → switch the student and Enter confirms an open AI suggestion in a pass (like the MC check); outside fields and dialogs only. */
   function navKey(e: KeyboardEvent): boolean {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
@@ -223,7 +230,7 @@
     if (e.repeat) return e.key === "ArrowLeft" || e.key === "ArrowRight";
     if (e.key === "ArrowLeft") void onPrev();
     else if (e.key === "ArrowRight") void onNext();
-    else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && isUnconfirmedAgentScore($gradingStore.mcState[$gradingStore.activeExerciseId ?? ""]?.omrMeta)) onConfirm();
+    else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && openSuggestion()) onConfirm();
     else return false;
     return true;
   }

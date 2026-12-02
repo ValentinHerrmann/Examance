@@ -2,8 +2,8 @@
 
 import { writable, get } from 'svelte/store';
 import type { OmrScoreMeta } from '#lib/db/schema';
-import { partTotal, prunePartScores, type PartExercise, type PartScores } from './partScores';
-import { confirmAgentStrokes } from './agentSuggestions';
+import { partTotal, prunePartScores, REST_KEY, type PartExercise, type PartScores } from './partScores';
+import { confirmAgentPart, confirmAgentStrokes } from './agentSuggestions';
 import { safeLocalStorage } from '#lib/utils/storage';
 
 export type ToolType =
@@ -190,15 +190,19 @@ function createGradingStore() {
     },
 
     /** Confirms the AI suggestion of an exercise: its score row and every AI mark on it (issue #361); refused while a scan loads, since its marks are not in the store yet. */
-    confirmAgentSuggestion(exerciseId: string) {
+    /** Confirms an AI suggestion: the whole row, or with *part* only that part (`key` of all its `keys`, issue #237). */
+    confirmAgentSuggestion(exerciseId: string, part?: { key: string; keys: readonly string[] }) {
       const at = new Date().toISOString();
       update((s) => {
         const state = s.mcState[exerciseId];
         if (!state?.omrMeta || s.strokesSubmissionId === null) return s;
+        const omrMeta = part ? confirmAgentPart(state.omrMeta, part.key, part.keys, at) : { ...state.omrMeta, reviewedAt: at };
+        const strokePart = part && !omrMeta.reviewedAt ? { label: part.key, withUnparted: part.key === REST_KEY } : undefined;
         return {
           ...s,
-          mcState: { ...s.mcState, [exerciseId]: { ...state, omrMeta: { ...state.omrMeta, reviewedAt: at } } },
-          currentStrokes: confirmAgentStrokes(s.currentStrokes, exerciseId, at),
+          mcState: { ...s.mcState, [exerciseId]: { ...state, omrMeta } },
+          // The last part confirms whatever marks are still open, also those placed without a part.
+          currentStrokes: confirmAgentStrokes(s.currentStrokes, exerciseId, at, strokePart),
           isDirty: true,
         };
       });
