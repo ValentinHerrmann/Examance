@@ -15,7 +15,9 @@ describe("solutionPanelWidth", () => {
 
   it("keeps the solution usable when the room is small", () => {
     expect(solutionPanelWidth(500, 0.4)).toBe(SOLUTION_MIN_PX);
-    expect(solutionPanelWidth(0, 0.4)).toBe(SOLUTION_MIN_PX);
+    // Never wider than half a small room, so the scan keeps a column.
+    expect(solutionPanelWidth(300, 0.4)).toBe(150);
+    expect(solutionPanelWidth(0, 0.4)).toBe(0);
   });
 
   it("remembers a share of the room", () => {

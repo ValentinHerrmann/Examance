@@ -135,6 +135,7 @@ export const grading: Translations['grading'] = {
     },
     stepper: {
         label: 'Change exercise',
+        exerciseTotal: 'Points of the whole exercise',
         prev: 'Previous exercise',
         next: 'Next exercise (also Enter in the score field)',
         rest: 'Rest',

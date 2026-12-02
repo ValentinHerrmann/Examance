@@ -1,7 +1,8 @@
 /** The grading panel's score edits (type, reset) on `gradingStore`, shared by the score list and the objection dialog. */
 
 import type { ExerciseRecord } from '#lib/db/schema';
-import { gradingStore } from './gradingStore';
+import { gradingStore, type GradingState } from './gradingStore';
+import { isAgentSuggestion } from './agentSuggestions';
 import { partOverrideKey } from './partScores';
 
 /** Types the exercise total (a manual override of the parts). */
@@ -35,4 +36,11 @@ export function resetExercise(ex: ExerciseRecord): void {
 export function exerciseTag(ex: ExerciseRecord): string {
   const part = ex.subIndex ? `\u00a0${String.fromCharCode(96 + ex.subIndex)})` : '';
   return `${ex.orderIndex}${part}`;
+}
+
+/** The AI suggestion of *ex* for a score row (issue #361); confirming keeps the agent as source, marks it checked and turns its marks red. */
+export function agentRowOf(ex: ExerciseRecord, state: GradingState): { note?: string; confirmed: boolean; onConfirm: () => void } | undefined {
+  const meta = state.mcState[ex.id]?.omrMeta;
+  if (!meta || !isAgentSuggestion(meta)) return undefined;
+  return { note: meta.agentNote, confirmed: !!meta.reviewedAt, onConfirm: () => gradingStore.confirmAgentSuggestion(ex.id) };
 }

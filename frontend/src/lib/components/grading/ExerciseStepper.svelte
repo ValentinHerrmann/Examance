@@ -2,8 +2,8 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { activeTarget, gradingTargets, keepTargets, skipMc, stepActive, targetTag, type GradingTarget, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
-  import { partOverrideKey } from "#lib/grading/partScores";
+  import { agentRowOf, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
+  import { exerciseParts, partOverrideKey } from "#lib/grading/partScores";
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { t } from "#lib/i18n";
@@ -21,11 +21,13 @@
     withInput?: boolean;
     /** The first student: stepping back from the first target goes nowhere. */
     atFirstStudent?: boolean;
-    /** Off in an exercise pass (issue #236): there the header moves between students and the score list picks a part. */
+    /** Off in the score card of an exercise pass (issue #236), where the list picks a part; the pass header turns them on only with more than one target. */
     chevrons?: boolean;
+    /** The pass header's field (issue #237): it stands in for the score list, so it carries the AI badge, the objection badge and the exercise total. */
+    details?: boolean;
   }
 
-  let { exercises, onStep, stepFilter, withInput = false, atFirstStudent = false, chevrons = true }: Props = $props();
+  let { exercises, onStep, stepFilter, withInput = false, atFirstStudent = false, chevrons = true, details = false }: Props = $props();
 
   let all = $derived(gradingTargets(exercises));
   let kept = $derived(keepTargets(all, stepFilter ?? skipMc));
@@ -79,13 +81,20 @@
         resettable={!mcLocked(target)}
         inputId="score-stepper"
         compact
+        reviewKey={details ? target.exercise.id : undefined}
+        agent={details ? agentRowOf(target.exercise, $gradingStore) : undefined}
         ariaLabel={tag(target)}
         onEnter={() => onStep(1)}
         onSelect={() => {}}
         onValue={(v) => onValue(target!, v)}
         onReset={() => onReset(target!)}
       >
-        {#snippet label()}<span class="text-sm font-bold text-content">{tag(target!)}</span>{/snippet}
+        {#snippet label()}
+          <span class="text-sm font-bold text-content">{tag(target!)}</span>
+          {#if details && target!.partKey !== null && exerciseParts(target!.exercise).length > 0}
+            <span class="shrink-0 text-xs text-muted tabular-nums" title={$t("grading.stepper.exerciseTotal")}>Σ {$gradingStore.scoreInputs[target!.exercise.id] ?? "–"}/{target!.exercise.maxPoints}</span>
+          {/if}
+        {/snippet}
       </ScoreRow>
     {:else if target}
       <span class="block truncate text-center text-sm font-bold text-content" title={$t("grading.scoreEntry.stampTarget")}>{tag(target)}</span>

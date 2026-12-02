@@ -4,8 +4,7 @@
   import { t } from "#lib/i18n";
   import ScoreRow from "./ScoreRow.svelte";
   import { exerciseParts, hasPartValues, partOverrideKey, REST_KEY, restMax } from "#lib/grading/partScores";
-  import { exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
-  import { isAgentSuggestion } from "#lib/grading/agentSuggestions";
+  import { agentRowOf, exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { mcCheckHref } from "#lib/utils/links";
@@ -30,18 +29,6 @@
   /** The points-outside-the-parts row: shown when the exercise has such points or stamps landed there (then only to correct them, never as the target, issue #234). */
   function showRest(ex: ExerciseRecord): boolean {
     return exerciseParts(ex).length > 0 && (restMax(ex) > 0 || $gradingStore.partInputs[ex.id]?.[REST_KEY] != null);
-  }
-
-  /** The AI suggestion of *ex* for the score row (issue #361); confirming keeps the agent as source, marks it checked and turns its marks red. */
-  function agentOf(ex: ExerciseRecord) {
-    const state = $gradingStore.mcState[ex.id];
-    const meta = state?.omrMeta;
-    if (!state || !meta || !isAgentSuggestion(meta)) return undefined;
-    return {
-      note: meta.agentNote,
-      confirmed: !!meta.reviewedAt,
-      onConfirm: () => gradingStore.confirmAgentSuggestion(ex.id),
-    };
   }
 
   /** Why a total is not typed: an MC score owned by the MC check (issue #367), or a sum of parts. */
@@ -73,7 +60,7 @@
       resettable={!locked}
       inputId={`score-${ex.id}`}
       reviewKey={ex.id}
-      agent={agentOf(ex)}
+      agent={agentRowOf(ex, $gradingStore)}
       {onEnter}
       onSelect={() => selectExercise(ex)}
       onValue={(v) => setTotal(ex, v)}

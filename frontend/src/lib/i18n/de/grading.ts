@@ -133,6 +133,7 @@ export const grading = {
     },
     stepper: {
         label: 'Aufgabe wechseln',
+        exerciseTotal: 'Punkte der ganzen Aufgabe',
         prev: 'Vorherige Aufgabe',
         next: 'Nächste Aufgabe (auch Enter im Punktefeld)',
         rest: 'Rest',

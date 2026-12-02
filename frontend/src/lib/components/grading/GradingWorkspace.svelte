@@ -230,6 +230,7 @@
 
   /** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; a focused field keeps its own text undo. */
   function onKeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable]")) return;
     if (!document.querySelector("[aria-modal='true']") && navKey(e)) {
@@ -265,7 +266,7 @@
 
 <!-- A pass from `md`: the points field of the active part sits in the header, its objection on the line below (issue #237). -->
 {#snippet passScore()}
-  <ExerciseStepper exercises={cardExercises} onStep={step} {stepFilter} atFirstStudent={currentIndex === 0} withInput chevrons />
+  <ExerciseStepper exercises={cardExercises} onStep={step} {stepFilter} atFirstStudent={currentIndex === 0} withInput details chevrons={stepTargets(cardExercises, stepFilter).length > 1} />
 {/snippet}
 
 {#snippet passNote()}

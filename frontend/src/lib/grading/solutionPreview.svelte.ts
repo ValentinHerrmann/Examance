@@ -1,4 +1,4 @@
-/** The grading view's sample solution of one exercise (issue #237): compiles its Lösung once and keeps the trimmed page images for the session. */
+/** The grading view's sample solution of one exercise (issue #237): compiles its Lösung and keeps the trimmed page images while the panel is open (the compile cache keeps the PDF beyond). */
 import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { compileExercisePreview } from '#lib/latex/exercisePreview';
@@ -14,7 +14,7 @@ const RENDER_WIDTH_PX = 1600;
 export class SolutionPreview {
   status = $state<SolutionStatus>('idle');
   images = $state.raw<string[]>([]);
-  /** Images per exercise id and body, so stepping through students on one exercise never recompiles. */
+  /** Images per exercise id, version and body, so stepping through students on one exercise never re-renders. */
   private readonly done = new Map<string, string[]>();
   private generation = 0;
 
@@ -24,7 +24,7 @@ export class SolutionPreview {
     const body = exercise?.latexBody?.trim() ?? '';
     if (!exercise) return this.set('idle', []);
     if (exercise.codeWithheld || !body) return this.set('none', []);
-    const memo = `${exercise.id}\u0000${body}`;
+    const memo = `${exercise.id}\u0000${exercise.updatedAt ?? ''}\u0000${body}`;
     const cached = this.done.get(memo);
     if (cached) return this.set(cached.length ? 'ready' : 'none', cached);
     this.set('loading', []);

@@ -6,8 +6,8 @@ export const SCAN_MIN_PX = 320;
 
 /** Solution column width for a wanted *share* of the *room* (grading area minus the rail's padding, the toolbox and the gaps). */
 export function solutionPanelWidth(room: number, share: number): number {
-  // Too little room for both minimums: the solution stays usable and the scan gets the rest.
-  if (room < SOLUTION_MIN_PX + SCAN_MIN_PX) return SOLUTION_MIN_PX;
+  // Too little room for both minimums: up to the minimum, never more than half, so the scan keeps a column.
+  if (room < SOLUTION_MIN_PX + SCAN_MIN_PX) return Math.max(0, Math.min(SOLUTION_MIN_PX, room / 2));
   return Math.min(room - SCAN_MIN_PX, Math.max(SOLUTION_MIN_PX, share * room));
 }
 

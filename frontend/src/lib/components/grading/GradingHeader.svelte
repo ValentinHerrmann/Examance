@@ -123,7 +123,7 @@
       {/if}
     </div>
     {#if score}
-      <div class="ml-2 w-56 shrink-0">{@render score()}</div>
+      <div class="ml-2 min-w-0 max-w-96">{@render score()}</div>
     {/if}
     {#if next}
       {@render next()}

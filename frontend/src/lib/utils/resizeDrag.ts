@@ -39,7 +39,9 @@ export function resizeDrag(node: HTMLElement, initial: ResizeDragOptions) {
   function key(e: KeyboardEvent) {
     const sign = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!sign) return;
+    // The grading view's ← → switch students; a resize key must not reach it.
     e.preventDefault();
+    e.stopPropagation();
     opts.onResize(opts.width() + sign * opts.direction * KEY_STEP);
     opts.onEnd?.();
   }
