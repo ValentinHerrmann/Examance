@@ -15,6 +15,7 @@ Was Sie in Examance versehentlich löschen, lässt sich **7 Tage lang** zurückh
 - Aufgaben und Multiple-Choice-Gruppen, die Sie beim Bearbeiten aus einer Prüfung entfernen.
 - Ihr eigenes Logo und das eigene Logo einer Prüfung, wenn Sie es entfernen.
 - Vorschläge zu einer geteilten Aufgabe, die Sie ablehnen oder zurückziehen.
+- [Kurse](courses.md), Schüler:innen aus der Kursverwaltung und ihre Kurszuordnungen.
 
 Was Sie in einem Schritt löschen (zum Beispiel eine Schülerin samt ihren Scans oder mehrere in der Prüfungsliste ausgewählte Prüfungen), erscheint als ein Eintrag und wird gemeinsam wiederhergestellt oder entfernt.
 

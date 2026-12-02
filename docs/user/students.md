@@ -18,12 +18,13 @@ Two things belong together here: **QR codes**, as stickers that students put on 
 - Students without an ID get a stable one derived from the name.
 - **Order and numbers.** Every student has a number in the class list (the **#** column). It is printed before the name on the QR stickers, the key strips and slips and the corner of the printed exam copies (`07  Muster, Max`), so you can sort a stack of papers quickly. An imported list keeps the order of its file; students added later get the next free number, so stickers already printed stay valid. **Order** above the table renumbers the whole class by last name or by first name (for systems that list first names first); the arrows in a row move a single student up or down. Stickers printed before a renumbering keep their old numbers.
 - **Extra time and large print.** See [Extra time, large print and the room timer](#special-needs).
+- **From a course.** When the exam is linked to a [course](courses.md#exams), **Take students over from the course** adds the class with time extension and large print, and **Sync with course** brings the list up to date with the course later.
 
 The list is stored **encrypted** with the exam, like the results (in hybrid mode only in this browser). When the scans come in, every page is matched to its student by the QR code; a student's address and name stay as entered. Deleting a scan keeps the student on the list.
 
 ## Extra time, large print and the room timer {#special-needs}
 
-Some students are granted more working time or need larger paper. Both are set per student in the **Edit** dialog on the Students page and are stored encrypted with the student, like the name.
+Some students are granted more working time or need larger paper. Both are set per student in the **Edit** dialog on the Students page and are stored encrypted with the student, like the name. Enter them once in the [course](courses.md#create) and they apply to every exam you take the students into.
 
 - **Working time.** Enter the exam's working time as whole **minutes** in its details (Overview). An older exam whose duration was free text that Examance could not read as minutes (for example *2 Schulstunden*) keeps printing that text until you enter the minutes. A **reading time** (whole minutes, empty or 0 for none) goes in the field next to it; it is the same for everyone and printed in the header: *14.08.2026 (45 Minuten + 5 Minuten Einlesezeit)*.
 - **Extra time.** Enter a number and choose **%** or **min** (at most 1000 % or 1440 minutes). A share is taken of the working time plus the reading time and rounded up to half minutes, so nobody gets less than granted: 25 % of 30 minutes are 7.5 minutes, with 5 minutes of reading time 9 minutes.
