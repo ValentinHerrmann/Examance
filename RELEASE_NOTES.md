@@ -1,10 +1,21 @@
 ## What's Changed
-* Server LaTeX compiles exams in under 2 seconds and shows the compile time (#341) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/343
-* Faster browser preview, now the default: updates as you type, first download about 30 MB instead of 250 MB (#346) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/345
-* Edit exercises directly in the PDF preview: click any character and type (#347) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/351
-* Exercise preview updates in a fraction of a second while you type (#352) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/357
-* More room on iPads and small screens (#358) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/360
-* Groups A–D and retake versions inside one exam, with one scan upload and results per version (#339, #348) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/363
 
+### 🤖 AI agents
+* Connect AI agents (e.g. Claude Code) to your exercises and exams; the connector updates itself (#361) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/362, https://github.com/ValentinHerrmann/Examance/pull/366
+    * You stay in control: every access token gets only the permissions you tick (all off by default) and an expiry date, and you can revoke it at any time with immediate effect
+    * Student data stays locked unless your admin allows it, and even then only with a local AI on your own computer
+    * Setup instructions at: https://examance.de/settings#agents
+* AI suggests points and corrections on scans, and nothing counts until you confirm it (local AI only) (#361) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/365
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.8.1...0.8.2
+### ✍️ Grading
+* Separate checks for MC answers and AI suggestions (#367, #368) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/369
+* Grade exercise by exercise across all students (#236) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/371
+* Sample solution shown beside the scan (#237) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/372
+
+### 🎓 Courses
+* Keep students across exams and school years, including time extensions (#374) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/376
+
+### 🔧 Maintenance
+* Dependency updates by @dependabot[bot] in https://github.com/ValentinHerrmann/Examance/pull/370, https://github.com/ValentinHerrmann/Examance/pull/373
+
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.8.2...0.9.0
