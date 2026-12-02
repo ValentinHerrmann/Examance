@@ -5,7 +5,18 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Enum, String, false, func, true
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    Integer,
+    String,
+    false,
+    func,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -88,6 +99,8 @@ class Teacher(Base):
     grading_scratch_out: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Exercise editor preview shows pages drawn from the engine instead of the exact PDF (issue #352): null = on.
     preview_drawn_pages: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Months after which students without an active course are offered for deletion (issue #374): null = 24.
+    roster_reminder_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # LaTeX packages added to every document of the account (#108, app/services/latex_packages.py).
     latex_packages: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     # Load every subject package in every document instead of only the ones it uses (issue #341).

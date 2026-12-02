@@ -24,6 +24,7 @@ from app.routers import (
     agent_tokens,
     auth,
     compile,
+    courses,
     exam_statistics,
     exams,
     exercise_contributions,
@@ -282,6 +283,7 @@ def create_app() -> FastAPI:
     app.include_router(exercise_contributions.router, prefix=API_PREFIX)
     app.include_router(exercises.router, prefix=API_PREFIX)
     app.include_router(students.router, prefix=API_PREFIX)
+    app.include_router(courses.router, prefix=API_PREFIX)
     app.include_router(submissions.router, prefix=API_PREFIX)
     app.include_router(exercise_scores.router, prefix=API_PREFIX)
     app.include_router(exercise_scores.exam_router, prefix=API_PREFIX)

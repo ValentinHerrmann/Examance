@@ -32,6 +32,7 @@ from sqlalchemy.orm import defer
 from app.config import settings
 from app.database import Base
 from app.dependencies import get_teaching_teacher
+from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -56,6 +57,7 @@ from app.services.tokens import rowcount
 
 # Parents before children: restore inserts in this order, delete runs it backwards.
 TABLE_ORDER: tuple[str, ...] = (
+    "courses",
     "exams",
     "exam_versions",
     "exam_mc_groups",
@@ -70,10 +72,19 @@ TABLE_ORDER: tuple[str, ...] = (
     "grading_reviews",
     "teacher_logos",
     "exercise_contribution_resources",
+    "roster_students",
+    "course_enrolments",
 )
 # Grading results: restoring them is a result write (server_results gate).
 RESULT_TABLES = frozenset(
-    {"student_identities", "scan_submissions", "exercise_scores", "grading_reviews"}
+    {
+        "student_identities",
+        "scan_submissions",
+        "exercise_scores",
+        "grading_reviews",
+        "roster_students",
+        "course_enrolments",
+    }
 )
 _CHUNK = 500
 
@@ -380,6 +391,34 @@ async def snapshot_contribution(db: AsyncSession, contribution_id: uuid.UUID, cl
         ExerciseContributionResource,
         ExerciseContributionResource.contribution_id == contribution_id,
     )
+    return snap
+
+
+async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
+    """A course with its enrolments; its exams keep their link back through a fill (the FK clears it)."""
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, Course, Course.id == course.id)
+    await snap.add(db, CourseEnrolment, CourseEnrolment.course_id == course.id)
+    linked = await db.execute(select(Exam.id).where(Exam.course_id == course.id))
+    for (exam_id,) in linked:
+        snap.fill(Exam, {"id": exam_id, "course_id": course.id}, ["course_id"], null=["course_id"])
+    return snap
+
+
+async def snapshot_roster_student(db: AsyncSession, student_id: uuid.UUID) -> Snapshot:
+    """A persistent student with every enrolment."""
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, RosterStudent, RosterStudent.id == student_id)
+    await snap.add(db, CourseEnrolment, CourseEnrolment.student_id == student_id)
+    return snap
+
+
+async def snapshot_enrolment(db: AsyncSession, enrolment_id: uuid.UUID) -> Snapshot:
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, CourseEnrolment, CourseEnrolment.id == enrolment_id)
     return snap
 
 
@@ -734,6 +773,19 @@ async def purge_student(
         return bool((item.label or {}).get("pseudonym_hmac") == pseudonym_hmac)
 
     await _purge_matching(db, teacher, exam_id, matches)
+
+
+async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID) -> None:
+    """GDPR erasure: erase the teacher's trash entries about this persistent student (issue #374)."""
+    items = await db.scalars(
+        select(TrashItem)
+        .where(
+            TrashItem.teacher_id == teacher.id,
+            TrashItem.kind.in_(("roster_student", "enrolment")),
+        )
+        .options(defer(TrashItem.payload))
+    )
+    await purge(db, [i for i in items if (i.label or {}).get("student_id") == str(student_id)])
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:
