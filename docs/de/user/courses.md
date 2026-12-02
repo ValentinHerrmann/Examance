@@ -17,11 +17,15 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 
 ## Prüfungen mit einem Kurs verknüpfen {#exams}
 
-1. Wählen Sie beim Anlegen einer Prüfung (**Neue Prüfung**) oder später in ihren Angaben (Übersicht) im ersten Feld **Kurs** einen Ihrer Kurse. Examance füllt damit die gedruckte Klasse (den Kursnamen) und, soweit beim Kurs eingetragen, **Fach** und **Jahrgangsstufe**; alles bleibt änderbar.
-2. Auf der Seite **Schüler** der Prüfung übernimmt **Schüler aus dem Kurs übernehmen** alle Schüler:innen, die noch im Kurs sind, mit Zeitzuschlag, Großdruck und Nummer. Ist die Liste der Prüfung noch leer, öffnet sich diese Übernahme beim ersten Besuch der Seite von selbst.
+1. Wählen Sie beim Anlegen einer Prüfung (**Neue Prüfung**) oder später in ihren Angaben (Übersicht) in der ersten Zeile **Kurs** einen Ihrer Kurse. In derselben Zeile stehen die Angaben, die der Kurs ausfüllt: **Fach** und **Jgst.** (soweit beim Kurs eingetragen), **Klasse** und die gedruckte Klasse (der Kursname). Sie erscheinen als Text mit Stift: Ein Klick ändert sie. Weicht ein Wert vom Kurs ab, ist er hervorgehoben, und der Pfeil daneben holt den Wert des Kurses zurück.
+2. Auf der Seite **Schüler** der Prüfung steht statt des Klassenlisten-Imports der Kurs. **Schüler aus dem Kurs übernehmen** übernimmt alle Schüler:innen, die noch im Kurs sind, mit Zeitzuschlag, Großdruck und Nummer. Ist die Liste der Prüfung noch leer, öffnet sich diese Übernahme beim ersten Besuch der Seite von selbst. Die Klassenliste selbst importieren Sie auf der Kursseite.
 3. Ändert sich später etwas im Kurs (neue Schüler:innen, eine neue E-Mail-Adresse, ein geänderter Zeitzuschlag), bringt **Mit Kurs abgleichen** die Prüfung auf den neuesten Stand.
 
-Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert und wer den Kurs verlassen hat. Erst **Übernehmen** schreibt etwas. Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst. Schüler:innen, die Sie vor der Verknüpfung schon von Hand oder aus Mebis eingetragen hatten, erkennt der Abgleich über den QR-Code oder den Namen und verknüpft sie, statt sie doppelt anzulegen.
+Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert und wer den Kurs verlassen hat. Erst **Übernehmen** schreibt etwas. Schüler:innen, die Sie vor der Verknüpfung schon von Hand oder aus Mebis eingetragen hatten, erkennt der Abgleich über den QR-Code oder den Namen und verknüpft sie, statt sie doppelt anzulegen.
+
+**Nur für diese Prüfung.** Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst.
+- Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses.
+- Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie erst nach dem Anlegen der Prüfung in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben.
 
 ## Austritte {#leaving}
 
@@ -38,7 +42,7 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 Jede Person bleibt dieselbe, auch über Jahre und Kurse hinweg. **Verlauf** (Uhr-Symbol in der Zeile) zeigt ihre Kurse mit Schuljahr und Austrittsdatum und die Prüfungen, in die sie übernommen wurde. Das ist die Grundlage für spätere Notenübersichten über mehrere Jahre.
 
-Archivierte Kurse stehen unten auf der Seite Kurse; sie lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
+Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das laufende und spätere sind aufgeklappt), dazu „Ohne Schuljahr“ und ganz unten das Archiv. Archivierte Kurse lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
 
 ## Datenschutz {#privacy}
 

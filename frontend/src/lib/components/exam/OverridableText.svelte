@@ -3,7 +3,7 @@
   import { faPen, faRotateLeft } from "@fortawesome/free-solid-svg-icons";
   import { Icon, Tooltip, controlClass, controlCompactClass } from "#lib/components/ui";
 
-  /** A value that is generated unless the teacher overrides it (issue #212): shown as text with a pen, edited in place, custom state marked with ↺ back to generated. `line` for the exam title, `hint` for the printed course as a small line under the Class field. */
+  /** A value that is generated unless the teacher overrides it (issue #212): shown as text with a pen, edited in place, custom state marked with ↺ back to generated. `line` for the exam title, `field` for a labelled cell in a form grid (values a linked course fills, issue #374), `hint` for a small line. */
   interface Props {
     /** The value shown: the override when custom, else the generated one. */
     text: string;
@@ -18,7 +18,7 @@
     customLabel: string;
     /** Explanation shown on hover. */
     hint?: string;
-    variant?: "line" | "hint";
+    variant?: "line" | "field" | "hint";
     maxlength?: number;
     class?: string;
   }
@@ -74,6 +74,32 @@
         {#if custom}
           <span class="ml-1.5 inline-block rounded-full border border-primary bg-highlight px-2 text-xs font-medium text-on-highlight">{customLabel}</span>
           <Tooltip text={resetLabel} wrapperClass="inline-flex align-middle">
+            <button type="button" class={iconButton} aria-label={resetLabel} onclick={onReset}><Icon icon={faRotateLeft} /></button>
+          </Tooltip>
+        {/if}
+      </div>
+    {/if}
+  </div>
+{:else if variant === "field"}
+  <!-- A form cell shown as text: told apart from typed inputs, edited in place. -->
+  <div class="flex min-w-0 flex-col gap-1 {className}">
+    <span class="text-xs font-medium text-content">{label}</span>
+    {#if editing}
+      <input bind:this={input} bind:value={draft} {maxlength} aria-label={label} class="{controlClass} {controlCompactClass} w-full" onblur={commit} onkeydown={onKey} />
+    {:else}
+      <div class="flex min-h-9 min-w-0 items-center gap-1">
+        <Tooltip text={custom ? `${hint ?? editLabel} (${customLabel})` : (hint ?? editLabel)} wrapperClass="inline-flex min-w-0">
+          <button
+            type="button"
+            class="{hit} group inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent p-0 text-left text-base {custom ? 'font-semibold text-accent' : 'font-medium text-content'} hover:text-accent"
+            aria-label="{editLabel}: {text || '–'}{custom ? ` (${customLabel})` : ''}"
+            onclick={start}
+          >
+            <span class="min-w-0 truncate">{text || "–"}</span><Icon icon={faPen} class="w-3 shrink-0 text-xs text-muted group-hover:text-accent" />
+          </button>
+        </Tooltip>
+        {#if custom}
+          <Tooltip text={resetLabel} wrapperClass="inline-flex shrink-0">
             <button type="button" class={iconButton} aria-label={resetLabel} onclick={onReset}><Icon icon={faRotateLeft} /></button>
           </Tooltip>
         {/if}

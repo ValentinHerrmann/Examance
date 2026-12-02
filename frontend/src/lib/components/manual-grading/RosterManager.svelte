@@ -7,6 +7,7 @@
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { artemisIdOf, formatStudentName, mebisIdOf } from "#lib/utils/studentQr";
   import { duplicateCandidates, moveStudent, numberStudents, savePositions } from "#lib/students/classList";
+  import { SYNC_FIELD_LABELS } from "#lib/courses/examOverrides";
   import { faArrowDown, faArrowUp, faCodeMerge, faPen, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
   import { get } from "svelte/store";
   import Checkbox from "#lib/components/ui/Checkbox.svelte";
@@ -98,7 +99,7 @@
     moving = true;
     moveError = "";
     try {
-      await savePositions(moveStudent(students, st.pseudonymHmac, direction), get(sessionStore).sessionKey);
+      await savePositions(moveStudent(students, st.pseudonymHmac, direction), get(sessionStore).sessionKey, students);
       onRosterChanged();
     } catch (err) {
       moveError = `${$t("lms.students.order.failed")} ${err instanceof Error ? err.message : ""}`.trim();
@@ -252,6 +253,9 @@
               <td class="tabular-nums">{positions?.get(st.pseudonymHmac) ?? i + 1}</td>
               <td>
                 <strong class="whitespace-nowrap">{st.studentName || $t("grading.manual.roster.unnamed")}</strong>
+                {#if listMode && st.rosterStudentId && st.examOverrides?.length}
+                  <Badge class="ml-1" severity="info" size="xs" title={$t("courses.examOnlyTip", { fields: st.examOverrides.map((f) => $t(SYNC_FIELD_LABELS[f as keyof typeof SYNC_FIELD_LABELS] ?? "courses.sync.fieldLink")).join(" · ") })}>{$t("courses.examOnly")}</Badge>
+                {/if}
               </td>
               <td class="whitespace-nowrap tabular-nums">{st.studentNumber || "-"}</td>
               {#if listMode}<td class="tabular-nums">{mebisIdOf(st) ?? "-"}</td><td class="tabular-nums">{artemisIdOf(st) ?? "-"}</td>{/if}

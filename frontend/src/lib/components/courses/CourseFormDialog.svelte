@@ -7,7 +7,7 @@
   import type { CourseRecord } from "#lib/db/schema";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { sessionStore } from "#lib/stores/session";
-  import { schoolYearOf } from "#lib/courses/rollover";
+  import { schoolYearText } from "#lib/courses/rollover";
 
   interface Props {
     /** The course to edit; none creates one. */
@@ -22,7 +22,7 @@
   const initial = untrack(() => course);
   let title = $state(initial?.title ?? "");
   let subject = $state(initial?.subject ?? "");
-  let schoolYear = $state(initial?.schoolYear ?? schoolYearOf());
+  let schoolYear = $state(initial?.schoolYear ?? schoolYearText());
   let grade = $state(initial?.grade ?? "");
   let notes = $state(initial?.notes ?? "");
   let busy = $state(false);

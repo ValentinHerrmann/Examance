@@ -5,6 +5,8 @@
   import { faChalkboardUser, faUserClock } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Button, CollapsibleSection, ConfirmDialog, EmptyState, PageHeader, PageShell, Spinner, actionIcons } from "#lib/components/ui";
+  import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
+  import { parseSchoolYear, schoolYearLabel, sectionBySchoolYear, type ListSection } from "#lib/utils/listSections";
   import CourseCard from "#lib/components/courses/CourseCard.svelte";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import type { CourseRecord } from "#lib/db/schema";
@@ -20,7 +22,6 @@
   let data = $state.raw<RosterData | null>(null);
   let loadError = $state("");
   let creating = $state(false);
-  let showArchived = $state(false);
   let reviewFormer = $state(false);
   let busy = $state(false);
   let actionError = $state("");
@@ -39,9 +40,14 @@
     await refresh();
   });
 
-  const sortCourses = (list: CourseRecord[]) => [...list].sort((a, b) => compareText(b.schoolYear ?? "", a.schoolYear ?? "") || compareText(a.title, b.title));
-  let active = $derived(data ? sortCourses(data.courses.filter((c) => !c.archivedAt)) : []);
-  let archived = $derived(data ? sortCourses(data.courses.filter((c) => !!c.archivedAt)) : []);
+  // School-year sections like the exam list (issue #252); inside a section by title.
+  let sections = $derived(data ? sectionBySchoolYear([...data.courses].sort((a, b) => compareText(a.title, b.title)), (c) => parseSchoolYear(c.schoolYear), (c) => !!c.archivedAt) : []);
+  const openKey = (section: ListSection<CourseRecord>) => `courses:${section.key}`;
+  const isOpen = (section: ListSection<CourseRecord>) => $sectionOpenState[openKey(section)] ?? section.defaultOpen;
+  function sectionTitle(section: ListSection<CourseRecord>): string {
+    if (section.kind === "year") return $t("common.listSections.schoolYear", { year: schoolYearLabel(section.year!) });
+    return section.kind === "archive" ? $t("common.listSections.archive") : $t("courses.noSchoolYear");
+  }
   let former = $derived(data ? formerStudents(data.students, data.enrolments, data.courses, $capabilitiesStore?.rosterReminderMonths) : []);
   let months = $derived($capabilitiesStore?.rosterReminderMonths ?? 24);
 
@@ -70,7 +76,7 @@
 </svelte:head>
 
 
-<PageShell width="wide">
+<PageShell width="fluid">
   <PageHeader level="h1" title={$t("courses.title")} subtitle={$t("courses.subtitle")} helpTopic="courses">
     {#snippet actions()}
       <Button icon={actionIcons.add} onClick={() => (creating = true)} disabled={!data}>{$t("courses.newCourse")}</Button>
@@ -96,18 +102,15 @@
         {#snippet actions()}<Button icon={actionIcons.add} onClick={() => (creating = true)}>{$t("courses.newCourse")}</Button>{/snippet}
       </EmptyState>
     {:else}
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {#each active as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
-      </div>
-      {#if archived.length}
-        <div class="mt-6">
-          <CollapsibleSection title={$t("courses.archived")} count={archived.length} open={showArchived} onToggle={(open) => (showArchived = open)}>
-            <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {#each archived as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
+      <div class="flex min-w-0 flex-col gap-4 xl:gap-6">
+        {#each sections as section (section.key)}
+          <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
+            <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              {#each section.items as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
             </div>
           </CollapsibleSection>
-        </div>
-      {/if}
+        {/each}
+      </div>
     {/if}
   {/if}
 </PageShell>

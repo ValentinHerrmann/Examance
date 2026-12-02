@@ -4,7 +4,7 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 
-const { nextSchoolYear, nextTitle, schoolYearOf } = await import('#lib/courses/rollover');
+const { nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { planExamSync } = await import('#lib/courses/examSync');
 const { asListRow, isActive } = await import('#lib/courses/courseRoster');
@@ -24,8 +24,8 @@ describe('rollover suggestions', () => {
   });
 
   it('starts the school year on 1 August', () => {
-    expect(schoolYearOf(new Date(2026, 6, 31))).toBe('2025/26');
-    expect(schoolYearOf(new Date(2026, 7, 1))).toBe('2026/27');
+    expect(schoolYearText(new Date(2026, 6, 31))).toBe('2025/26');
+    expect(schoolYearText(new Date(2026, 7, 1))).toBe('2026/27');
   });
 });
 
@@ -79,6 +79,22 @@ describe('planExamSync', () => {
     const plan = planExamSync(rows, members.slice(1, 2), () => false, '2026-12-02');
     expect(plan.unchanged).toBe(1);
     expect(plan.update).toEqual([]);
+  });
+
+  it('keeps exam-only changes and offers their reset', () => {
+    const rows = [row('Muster, a_a', { studentName: 'Muster, a', classPosition: 1, rosterStudentId: 'a', fromList: true, examOverrides: ['timeExtension'] })];
+    const plan = planExamSync(rows, members.slice(0, 1), () => false, '2026-12-02');
+    expect(plan.update).toEqual([]);
+    expect(plan.kept[0].fields).toEqual(['timeExtension']);
+    expect(plan.kept[0].reset.timeExtension).toEqual({ value: 25, unit: '%' });
+    expect(plan.kept[0].reset.examOverrides).toBeUndefined();
+  });
+
+  it('ticks missing students only at the first take-over or when they joined after the exam', () => {
+    const joined = [{ ...members[1], enrolment: { ...members[1].enrolment, joinedOn: '2026-11-20' } }, { ...members[0], enrolment: { ...members[0].enrolment, joinedOn: '2026-09-01' } }];
+    expect(planExamSync([], joined, () => false, '2026-12-02', '2026-10-01T08:00:00Z').addTicked).toEqual(['b', 'a']);
+    const linked = [row('x', { studentName: 'Other, x', rosterStudentId: 'x' })];
+    expect(planExamSync(linked, joined, () => false, '2026-12-02', '2026-10-01T08:00:00Z').addTicked).toEqual(['b']);
   });
 });
 

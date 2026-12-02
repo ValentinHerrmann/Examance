@@ -1,5 +1,6 @@
 /** The exam's class list (issue #209, docs/dev/result_sharing.md): students entered on the Students page before any scan, as ordinary student records keyed by their sticker payload, so a scan of the sticker lands on the same row. Stickers, sharing and Mebis/Artemis read only these records; a later cross-exam student management feeds the same import. Merging and bulk edits go only through this module. */
 
+import { markAllOverrides } from '#lib/courses/examOverrides';
 import { stickerId } from '#lib/crypto/stickerKey';
 import type { StudentRecord } from '#lib/db/schema';
 import type { TranslationKey } from '#lib/i18n/types';
@@ -159,8 +160,9 @@ export function moveStudent(students: readonly StudentRecord[], pseudonymHmac: s
 }
 
 /** Saves renumbered rows (from `renumberStudents`/`moveStudent`). */
-export async function savePositions(rows: readonly StudentRecord[], key: CryptoKey | null): Promise<void> {
-  for (const row of rows) await studentRepository.save(row, key); // NOSONAR: one row at a time keeps the error report simple
+export async function savePositions(rows: readonly StudentRecord[], key: CryptoKey | null, before: readonly StudentRecord[] = []): Promise<void> {
+  // A moved course student keeps their exam number through the next sync.
+  for (const row of markAllOverrides(before, rows)) await studentRepository.save(row, key); // NOSONAR: one row at a time keeps the error report simple
 }
 
 /** A field both rows fill with different text: the teacher picks the value (a merge only happens when something already went wrong, so nothing is decided silently). */

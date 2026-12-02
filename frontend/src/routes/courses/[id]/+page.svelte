@@ -99,7 +99,7 @@
   <title>{course?.title ?? $t("courses.title")} — Examance</title>
 </svelte:head>
 
-<PageShell width="wide">
+<PageShell width="fluid">
   {#if loadError}
     <Alert severity="danger" title={$t("courses.loadFailed")}>
       <p class="m-0">{loadError}</p>
@@ -140,38 +140,39 @@
     {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
     {#if course.notes}<p class="mt-0 mb-4 text-sm whitespace-pre-line text-muted">{course.notes}</p>{/if}
 
-    <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <Panel title={$t("courses.detail.students", { count: members.length })}>
-        <CourseRoster {course} {members} courses={data.courses} enrolments={data.enrolments} {readonly} onChanged={reload} />
-      </Panel>
-      <div class="flex min-w-0 flex-col gap-4">
-        {#if !readonly}
+    <!-- The side panels sit in a row above the table, so the table gets the full width. -->
+    <div class="mb-4 grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {#if !readonly}
+        <div class="min-w-0 md:col-span-2 xl:col-span-1">
           <StudentImport students={rows} apply={importPlan} intro={$t("courses.import.intro")} storedNote={$t("courses.import.storedNote")} onImported={reload} />
+        </div>
+      {/if}
+      <Panel title={$t("courses.detail.exams")}>
+        {#if exams.length === 0}
+          <p class="m-0 text-sm text-muted">{$t("courses.detail.noExams")}</p>
+        {:else}
+          <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+            {#each exams as exam (exam.id)}
+              <li class="flex flex-wrap gap-x-2">
+                <a href={examHref(exam.id)} class="text-accent">{exam.title}</a>
+                <a href={studentsHref(exam.id)} class="text-muted">{$t("courses.detail.examStudents")}</a>
+              </li>
+            {/each}
+          </ul>
         {/if}
-        <Panel title={$t("courses.detail.exams")}>
-          {#if exams.length === 0}
-            <p class="m-0 text-sm text-muted">{$t("courses.detail.noExams")}</p>
-          {:else}
-            <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-              {#each exams as exam (exam.id)}
-                <li class="flex flex-wrap gap-x-2">
-                  <a href={examHref(exam.id)} class="text-accent">{exam.title}</a>
-                  <a href={studentsHref(exam.id)} class="text-muted">{$t("courses.detail.examStudents")}</a>
-                </li>
-              {/each}
-            </ul>
-          {/if}
+      </Panel>
+      {#if predecessor || successors.length}
+        <Panel title={$t("courses.detail.years")}>
+          <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+            {#if predecessor}<li>{$t("courses.detail.previous")}: <a href={courseHref(predecessor.id)} class="text-accent">{predecessor.title}</a> {predecessor.schoolYear ?? ""}</li>{/if}
+            {#each successors as next (next.id)}<li>{$t("courses.detail.next")}: <a href={courseHref(next.id)} class="text-accent">{next.title}</a> {next.schoolYear ?? ""}</li>{/each}
+          </ul>
         </Panel>
-        {#if predecessor || successors.length}
-          <Panel title={$t("courses.detail.years")}>
-            <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-              {#if predecessor}<li>{$t("courses.detail.previous")}: <a href={courseHref(predecessor.id)} class="text-accent">{predecessor.title}</a> {predecessor.schoolYear ?? ""}</li>{/if}
-              {#each successors as next (next.id)}<li>{$t("courses.detail.next")}: <a href={courseHref(next.id)} class="text-accent">{next.title}</a> {next.schoolYear ?? ""}</li>{/each}
-            </ul>
-          </Panel>
-        {/if}
-      </div>
+      {/if}
     </div>
+    <Panel title={$t("courses.detail.students", { count: members.length })}>
+      <CourseRoster {course} {members} courses={data.courses} enrolments={data.enrolments} {readonly} onChanged={reload} />
+    </Panel>
   {/if}
 </PageShell>
 

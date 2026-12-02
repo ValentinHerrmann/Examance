@@ -4,24 +4,35 @@ import type { StudentRecord } from '#lib/db/schema';
 import { nameKey } from '#lib/lms/contacts';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { listedStudent } from '#lib/students/classList';
-import { sameExtension } from '#lib/students/timeExtension';
 import { newTrashGroup } from '#lib/trash/group';
 import { contactOf, isActive, type CourseMember } from './courseRoster';
-
-/** The fields a sync copies from the persistent student onto the exam row. */
-const SYNCED = ['studentName', 'studentNumber', 'email', 'mebisId', 'artemisId'] as const;
+import { SYNC_FIELDS, sameField } from './examOverrides';
 
 export interface SyncUpdate {
   row: StudentRecord;
   member: CourseMember;
   /** What changes on the exam row (names of fields, for the preview). */
   fields: string[];
+  /** Fields changed for this exam only that differ from the course and stay. */
+  kept: string[];
   next: StudentRecord;
+}
+
+export interface KeptChanges {
+  row: StudentRecord;
+  member: CourseMember;
+  fields: string[];
+  /** The row with the course values again and no exam-only marks. */
+  reset: StudentRecord;
 }
 
 export interface SyncPlan {
   /** Active members without an exam row. */
   add: CourseMember[];
+  /** Ids of the members in *add* ticked by default: all at the first take-over, else those who joined after the exam was created (the others were probably removed from this exam on purpose). */
+  addTicked: string[];
+  /** Exam rows with exam-only changes the sync keeps. */
+  kept: KeptChanges[];
   /** Exam rows whose course data changed (or that get linked for the first time). */
   update: SyncUpdate[];
   /** Exam rows of students who left the course; removable only without a scan. */
@@ -52,37 +63,37 @@ function matchRows(rows: readonly StudentRecord[], members: readonly CourseMembe
   return out;
 }
 
-/** The exam row with the persistent student's data and the course number; the pseudonym and sticker payload stay. */
-function synced(row: StudentRecord, member: CourseMember): SyncUpdate {
-  const { student, enrolment } = member;
-  const next: StudentRecord = { ...row, rosterStudentId: student.id, fromList: true };
-  const fields: string[] = [];
-  for (const f of SYNCED) {
-    if ((student[f] ?? '') !== (row[f] ?? '')) {
-      next[f] = student[f] || undefined;
-      fields.push(f);
-    }
-  }
-  if (!sameExtension(student.timeExtension, row.timeExtension)) {
-    next.timeExtension = student.timeExtension;
-    fields.push('timeExtension');
-  }
-  if (!!student.largePrint !== !!row.largePrint) {
-    next.largePrint = student.largePrint || undefined;
-    fields.push('largePrint');
-  }
-  if (enrolment.classPosition !== undefined && enrolment.classPosition !== row.classPosition) {
-    next.classPosition = enrolment.classPosition;
-    fields.push('classPosition');
-  }
-  if (row.rosterStudentId !== student.id) fields.push('link');
-  return { row, member, fields, next };
+/** The course's value of a synced field. */
+function courseValue(member: CourseMember, field: (typeof SYNC_FIELDS)[number]): Partial<StudentRecord> {
+  return field === 'classPosition' ? { classPosition: member.enrolment.classPosition } : { [field]: member.student[field] };
 }
 
-/** What taking over or syncing *members* into an exam with *rows* would do. */
-export function planExamSync(rows: readonly StudentRecord[], members: readonly CourseMember[], hasSubmission: (row: StudentRecord) => boolean, on?: string): SyncPlan {
+/** The exam row with the persistent student's data and the course number; the pseudonym and sticker payload stay, and exam-only changes stay unless *resetKept*. */
+function synced(row: StudentRecord, member: CourseMember, resetKept = false): SyncUpdate {
+  const own = new Set(resetKept ? [] : (row.examOverrides ?? []));
+  const next: StudentRecord = { ...row, rosterStudentId: member.student.id, fromList: true };
+  if (resetKept) delete next.examOverrides;
+  const fields: string[] = [];
+  const kept: string[] = [];
+  for (const f of SYNC_FIELDS) {
+    const value = courseValue(member, f);
+    if (f === 'classPosition' && value.classPosition === undefined) continue;
+    if (sameField(value, row, f)) continue;
+    if (own.has(f)) {
+      kept.push(f);
+      continue;
+    }
+    Object.assign(next, { [f]: value[f] || undefined });
+    fields.push(f);
+  }
+  if (row.rosterStudentId !== member.student.id) fields.push('link');
+  return { row, member, fields, kept, next };
+}
+
+/** What taking over or syncing *members* into an exam with *rows* would do; *examCreatedAt* decides which missing students are ticked. */
+export function planExamSync(rows: readonly StudentRecord[], members: readonly CourseMember[], hasSubmission: (row: StudentRecord) => boolean, on?: string, examCreatedAt?: string): SyncPlan {
   const matched = matchRows(rows, members);
-  const plan: SyncPlan = { add: [], update: [], left: [], unchanged: 0 };
+  const plan: SyncPlan = { add: [], addTicked: [], update: [], kept: [], left: [], unchanged: 0 };
   for (const [row, member] of matched) {
     if (!isActive(member.enrolment, on)) {
       plan.left.push({ row, member, scanned: hasSubmission(row) });
@@ -91,23 +102,37 @@ export function planExamSync(rows: readonly StudentRecord[], members: readonly C
     const update = synced(row, member);
     if (update.fields.length) plan.update.push(update);
     else plan.unchanged++;
+    if (update.kept.length) plan.kept.push({ row, member, fields: update.kept, reset: synced(row, member, true).next });
   }
   const present = new Set([...matched.values()].map((m) => m.student.id));
   plan.add = members.filter((m) => isActive(m.enrolment, on) && !present.has(m.student.id));
+  const firstTakeOver = !rows.some((r) => r.rosterStudentId);
+  const created = examCreatedAt?.slice(0, 10) ?? '';
+  plan.addTicked = plan.add.filter((m) => firstTakeOver || (!!m.enrolment.joinedOn && !!created && m.enrolment.joinedOn > created)).map((m) => m.student.id);
   return plan;
 }
 
-/** Writes a sync plan: new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the stored row, and the chosen left students without a scan go to the trash. */
-export async function applyExamSync(examId: string, plan: SyncPlan, removeLeft: ReadonlySet<string>, key: CryptoKey | null): Promise<void> {
+/** What the teacher chose in the preview: members to add, rows whose exam-only changes go back to the course, left rows to remove (by pseudonym). */
+export interface SyncChoices {
+  add: ReadonlySet<string>;
+  reset: ReadonlySet<string>;
+  removeLeft: ReadonlySet<string>;
+}
+
+/** Writes a sync plan: the chosen new rows get the course's sticker payload (so stickers match across exams), updates are merged onto the stored row, chosen exam-only changes go back to the course, and the chosen left students without a scan go to the trash. */
+export async function applyExamSync(examId: string, plan: SyncPlan, choices: SyncChoices, key: CryptoKey | null): Promise<void> {
   for (const member of plan.add) {
+    if (!choices.add.has(member.student.id)) continue;
     const { student } = member;
     const row = await listedStudent(examId, contactOf(student), student.stickerRaw);
     await studentRepository.save(synced({ ...row, mebisId: student.mebisId, artemisId: student.artemisId }, member).next, key); // NOSONAR: one row at a time keeps the order and the error report simple
   }
-  for (const update of plan.update) await studentRepository.save(update.next, key); // NOSONAR: as above
+  const reset = new Map(plan.kept.filter((k) => choices.reset.has(k.row.pseudonymHmac)).map((k) => [k.row.pseudonymHmac, k.reset]));
+  for (const update of plan.update) if (!reset.has(update.row.pseudonymHmac)) await studentRepository.save(update.next, key); // NOSONAR: as above
+  for (const row of reset.values()) await studentRepository.save(row, key); // NOSONAR: as above
   const group = newTrashGroup();
   for (const { row, scanned } of plan.left) {
-    if (scanned || !removeLeft.has(row.pseudonymHmac)) continue;
+    if (scanned || !choices.removeLeft.has(row.pseudonymHmac)) continue;
     await studentRepository.delete(row, { group }); // NOSONAR: one row at a time, one trash group
   }
 }

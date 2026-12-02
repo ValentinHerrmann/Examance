@@ -28,7 +28,7 @@
     try {
       const rows = renumberStudents(students, pending);
       if (save) await save(rows);
-      else await savePositions(rows, get(sessionStore).sessionKey);
+      else await savePositions(rows, get(sessionStore).sessionKey, students);
       pending = null;
       onDone();
     } catch (err) {

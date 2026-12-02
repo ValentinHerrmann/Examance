@@ -9,6 +9,7 @@
   import { editWarnings, EDITABLE_FIELDS, newListedStudent, nextClassPosition, type EditableField } from "#lib/students/classList";
   import { nameKey } from "#lib/lms/contacts";
   import { studentRepository } from "#lib/repositories/studentRepository";
+  import { markAllOverrides } from "#lib/courses/examOverrides";
   import { sessionStore } from "#lib/stores/session";
   import { extensionFrom, sameExtension, type ExtensionUnit } from "#lib/students/timeExtension";
 
@@ -113,7 +114,8 @@
         onSaved();
         return;
       }
-      for (const st of changed) await studentRepository.save(st, key); // NOSONAR: one row at a time keeps the error report simple
+      // A changed course student keeps the change through the next sync.
+      for (const st of markAllOverrides(students, changed)) await studentRepository.save(st, key); // NOSONAR: one row at a time keeps the error report simple
       onSaved();
     } catch (err) {
       error = `${$t("lms.students.edit.failed")} ${err instanceof Error ? err.message : ""}`.trim();

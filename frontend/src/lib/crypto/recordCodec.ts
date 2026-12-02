@@ -194,7 +194,7 @@ export const REVIEW_CODEC: RecordCodec<GradingReviewRecord> = {
 export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
   kind: 'student',
   plain: ['examId', 'pseudonymHmac', 'pseudonymVersion', 'piiCt', 'piiIv'],
-  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'versionId', 'rosterStudentId', 'pseudonymRaw', 'pseudonymBase'],
+  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'versionId', 'rosterStudentId', 'examOverrides', 'pseudonymRaw', 'pseudonymBase'],
   // Only keyed rows: a version-1 row is renamed on the server by the re-key, which must not strand its payload.
   aad: (r) => (r.pseudonymVersion === 2 ? aadFor('student', r.examId, r.pseudonymHmac) : undefined),
 };

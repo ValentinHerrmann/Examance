@@ -13,12 +13,16 @@
   interface Props {
     value: string | null | undefined;
     onChange: (course: CourseRecord | null) => void;
+    /** The linked course once the list has loaded and after every pick; null when none or unknown. */
+    onResolve?: (course: CourseRecord | null) => void;
+    /** Accent border while no course is linked: the place to start (issue #374). */
+    emphasize?: boolean;
     disabled?: boolean;
     compact?: boolean;
     class?: string;
   }
 
-  let { value, onChange, disabled = false, compact = false, class: className = "" }: Props = $props();
+  let { value, onChange, onResolve, emphasize = false, disabled = false, compact = false, class: className = "" }: Props = $props();
 
   let courses = $state.raw<CourseRecord[]>([]);
   let failed = $state(false);
@@ -26,6 +30,7 @@
   onMount(async () => {
     try {
       courses = (await courseRepository.getAll(get(sessionStore).sessionKey)).sort((a, b) => compareText(a.title, b.title));
+      onResolve?.(courses.find((c) => c.id === value) ?? null);
     } catch {
       failed = true;
     }
@@ -37,14 +42,16 @@
 
   function changed(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;
-    onChange(courses.find((c) => c.id === id) ?? null);
+    const course = courses.find((c) => c.id === id) ?? null;
+    onChange(course);
+    onResolve?.(course);
   }
 </script>
 
 <Field label={$t("courses.picker.label")} hint={failed ? $t("courses.picker.failed") : undefined} info={$t("courses.picker.info")} {compact} class={className}>
   {#snippet children({ id })}
     <div class="flex min-w-0 flex-col gap-0.5">
-      <Select {id} size={compact ? "sm" : "md"} value={value ?? ""} onchange={changed} disabled={disabled || failed}>
+      <Select {id} size={compact ? "sm" : "md"} value={value ?? ""} onchange={changed} disabled={disabled || failed} class={emphasize && !value ? "border-primary! ring-1 ring-primary" : ""}>
         <option value="">{$t("courses.picker.none")}</option>
         {#each shown as c (c.id)}<option value={c.id}>{label(c)}</option>{/each}
       </Select>

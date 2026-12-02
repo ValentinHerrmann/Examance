@@ -1,4 +1,4 @@
-/** Sections of the overview lists (issue #252): favorites, school years (exams only) and the archive. Input order is kept inside every section. */
+/** Sections of the overview lists (issue #252): favorites, school years (exams and courses) and the archive. Input order is kept inside every section. */
 import type { ExamRecord } from '#lib/db/schema';
 import { parseDatumAndDauer } from '#lib/utils/examLabel';
 
@@ -57,27 +57,44 @@ export function examDateUnclear(exam: Pick<ExamRecord, 'datum'>): boolean {
 
 /** Favorites (also listed in their year), exams without a full date, one section per school year of the written date (newest first; the current and later ones open), archive (closed). */
 export function sectionExams(exams: ExamRecord[], now: Date = new Date()): ListSection<ExamRecord>[] {
-  const current = schoolYearOf(now);
   const live = exams.filter((e) => !e.archivedAt);
-  const unclear: ExamRecord[] = [];
-  const byYear = new Map<number, ExamRecord[]>();
-  for (const exam of live) {
-    const date = parseExamDatum(exam.datum);
-    if (!date) {
-      unclear.push(exam);
-      continue;
-    }
-    const year = schoolYearOf(date);
-    byYear.set(year, [...(byYear.get(year) ?? []), exam]);
+  return [
+    ...nonEmpty([{ key: 'favorites', kind: 'favorites', items: live.filter((e) => e.isFavorite), defaultOpen: true }]),
+    ...sectionBySchoolYear(exams, (e) => {
+      const date = parseExamDatum(e.datum);
+      return date ? schoolYearOf(date) : null;
+    }, (e) => !!e.archivedAt, now),
+  ];
+}
+
+/** The first year of a school year typed as text ("2026/27", "2026/2027", "2026"); null when unreadable. */
+export function parseSchoolYear(text: string | undefined): number | null {
+  const match = /^\s*(\d{4})(?:\s*[/-]\s*\d{2,4})?\s*$/.exec(text ?? '');
+  return match ? Number(match[1]) : null;
+}
+
+/** Items without a year, one section per school year (newest first; the current and later ones open), archive (closed). */
+export function sectionBySchoolYear<T>(
+  items: T[],
+  yearOf: (item: T) => number | null,
+  archived: (item: T) => boolean,
+  now: Date = new Date(),
+): ListSection<T>[] {
+  const current = schoolYearOf(now);
+  const unclear: T[] = [];
+  const byYear = new Map<number, T[]>();
+  for (const item of items.filter((i) => !archived(i))) {
+    const year = yearOf(item);
+    if (year === null) unclear.push(item);
+    else byYear.set(year, [...(byYear.get(year) ?? []), item]);
   }
   const years = [...byYear.keys()].sort((a, b) => b - a);
   return nonEmpty([
-    { key: 'favorites', kind: 'favorites', items: live.filter((e) => e.isFavorite), defaultOpen: true },
     { key: 'unclear', kind: 'unclear', items: unclear, defaultOpen: true },
-    ...years.map((year): ListSection<ExamRecord> => ({
+    ...years.map((year): ListSection<T> => ({
       key: `year:${year}`, kind: 'year', year, items: byYear.get(year)!, defaultOpen: year >= current,
     })),
-    { key: 'archive', kind: 'archive', items: exams.filter((e) => e.archivedAt), defaultOpen: false },
+    { key: 'archive', kind: 'archive', items: items.filter(archived), defaultOpen: false },
   ]);
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. */
+  /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
@@ -11,7 +11,8 @@
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
   import AssignVersionsDialog from "#lib/components/students/AssignVersionsDialog.svelte";
   import { hasSeveralVersions, nextRetakeLabel } from "#lib/exam/versions";
-  import { faArrowsRotate, faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import { faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import ExamCoursePanel from "#lib/components/courses/ExamCoursePanel.svelte";
   import ExamSyncDialog from "#lib/components/courses/ExamSyncDialog.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
@@ -80,9 +81,6 @@
           <Button variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
         {/if}
         <Button variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
-        {#if exam?.courseId}
-          <Button variant="outlined" icon={faArrowsRotate} disabled={loading || !!error} onClick={() => (syncing = true)}>{students.length ? $t("courses.sync.button") : $t("courses.sync.takeOver")}</Button>
-        {/if}
         <Button icon={actionIcons.add} disabled={loading || !!error} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
       {/snippet}
     </ExamPageHeader>
@@ -95,7 +93,14 @@
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
       <!-- From xl the import sits beside the list instead of pushing it down. -->
       <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)]">
-        <div class="min-w-0 lg:order-2"><StudentImport {examId} {students} onImported={load} /></div>
+        <!-- A linked exam takes its students from the course; the full import stays on the course page (issue #374). -->
+        <div class="min-w-0 lg:order-2">
+          {#if exam?.courseId}
+            <ExamCoursePanel courseId={exam.courseId} hasStudents={students.length > 0} onSync={() => (syncing = true)} />
+          {:else}
+            <StudentImport {examId} {students} onImported={load} />
+          {/if}
+        </div>
         <div class="min-w-0 lg:order-1"><RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} /></div>
       </div>
     {/if}
@@ -126,6 +131,7 @@
     {examId}
     courseId={exam.courseId}
     {students}
+    examCreatedAt={exam.createdAt}
     {hasSubmission}
     onDone={() => {
       syncing = false;

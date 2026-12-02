@@ -365,6 +365,8 @@ export interface StudentRecord extends MaybeUndecryptable {
   versionId?: string;
   /** The persistent student this row was taken over from (issue #374, `lib/courses/examSync.ts`). Decrypted only. */
   rosterStudentId?: string;
+  /** Course fields changed for this exam only; a course sync keeps them (issue #374, `lib/courses/examOverrides.ts`). Decrypted only. */
+  examOverrides?: string[];
   /** AES-256-GCM ciphertext of PII (name, student number, etc.). */
   piiCt: Uint8Array;
   /** 12-byte GCM IV for piiCt. */

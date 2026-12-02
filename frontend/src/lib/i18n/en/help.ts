@@ -321,7 +321,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Linking exams',
-                p1: 'Choose the course when you create the exam or later in its details, in the first field “Course”; class, subject and grade are then prefilled. On the exam’s Students page, “Take students over from the course” fills the list (it opens by itself while the list is empty), and “Sync with course” brings it up to date later. Every sync shows what changes first.',
+                p1: 'Choose the course when you create the exam or later in its details, in the first row “Course”; the course fills in subject, grade and class beside it, and the pen changes them. On the exam’s Students page, “Take students over from the course” fills the list (it opens by itself while the list is empty), and “Sync with course” brings it up to date later. What you change there for this exam only stays at a sync; every sync shows what changes first.',
             },
             s3: {
                 h: 'Leaving students and a new school year',

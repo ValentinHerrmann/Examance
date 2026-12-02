@@ -2,18 +2,18 @@
 
 import type { CourseRecord } from '#lib/db/schema';
 import { courseRepository } from '#lib/repositories/rosterRepository';
+import { schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
 import { enrol, isActive, type CourseMember } from './courseRoster';
 
-/** The school year a date falls in (Bavarian school years start on 1 August): "2026/27". */
-export function schoolYearOf(date = new Date()): string {
-  const start = date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
-  return `${start}/${String((start + 1) % 100).padStart(2, '0')}`;
+/** The school year a date falls in, as course text: "2026/27". */
+export function schoolYearText(date = new Date()): string {
+  return schoolYearLabel(schoolYearOf(date));
 }
 
 /** The year after "2025/26" (also "2025/2026" and "2025"); empty text gives the current school year. */
 export function nextSchoolYear(year: string | undefined): string {
   const match = /^(\d{4})(?:\s*[/-]\s*(\d{2}|\d{4}))?$/.exec((year ?? '').trim());
-  if (!match) return schoolYearOf();
+  if (!match) return schoolYearText();
   const start = Number(match[1]) + 1;
   const long = match[2]?.length === 4;
   return `${start}/${long ? start + 1 : String((start + 1) % 100).padStart(2, '0')}`;
