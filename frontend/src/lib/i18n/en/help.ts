@@ -245,11 +245,11 @@ export const help: Translations['help'] = {
             },
             s7: {
                 h: 'The right exercise',
-                p1: 'The scan is dimmed outside the selected exercise (Focus in the toolbox turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',
+                p1: 'The scan is dimmed outside the selected exercise (the Focus switch in the header row turns it off for this submission). A stamp or stroke in another exercise\'s area asks whether to switch to it; on extra paper Examance asks which exercise the points belong to.',
             },
             s9: {
                 h: 'Sample solution',
-                p1: 'Solution in the toolbox shows the sample solution of the current exercise in a column beside the scan (40/60 at first, drag the edge between them to change it), cut down to its content; in a whole exam the score card meanwhile becomes a slim row atop the solution; click the solution to enlarge it. This browser remembers whether it is open and how wide.',
+                p1: 'The Solution switch in the header row shows the sample solution of the current exercise in a column beside the scan (40/60 at first, drag the edge between them to change it), cut down to its content; in a whole exam the score card meanwhile becomes a slim row atop the solution; click the solution to enlarge it. This browser remembers whether it is open and how wide.',
             },
             s3: {
                 h: 'Tick-box exercises',

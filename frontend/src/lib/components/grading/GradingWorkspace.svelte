@@ -309,7 +309,7 @@
       data-grading-rail
     >
       <div class="contents md:pointer-events-auto md:block md:h-full" bind:clientWidth={toolboxWidth}>
-        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} pass={unit !== null} />
+        <AnnotationToolbar onClear={() => viewerRef?.clearAnnotations()} {side} />
       </div>
       {#if $gradingStore.solutionShown}
         <!-- Solution and scan are two columns (issue #237); in the full review the score card becomes a strip atop the solution. Above the scan on phones. -->

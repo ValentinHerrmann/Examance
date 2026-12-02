@@ -244,11 +244,11 @@ export const help = {
             },
             s7: {
                 h: 'Die richtige Aufgabe',
-                p1: 'Außerhalb der gewählten Aufgabe ist der Scan abgedunkelt („Fokus“ im Werkzeugkasten schaltet es für diese Arbeit aus). Ein Stempel oder Strich im Bereich einer anderen Aufgabe fragt, ob Sie dorthin wechseln; auf Zusatzpapier fragt Examance, zu welcher Aufgabe die Punkte gehören.',
+                p1: 'Außerhalb der gewählten Aufgabe ist der Scan abgedunkelt (der Schalter „Fokus“ in der Kopfzeile schaltet es für diese Arbeit aus). Ein Stempel oder Strich im Bereich einer anderen Aufgabe fragt, ob Sie dorthin wechseln; auf Zusatzpapier fragt Examance, zu welcher Aufgabe die Punkte gehören.',
             },
             s9: {
                 h: 'Musterlösung',
-                p1: 'Lösung in der Werkzeugleiste zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben dem Scan (zunächst 40/60, den Rand dazwischen ziehen ändert die Aufteilung), auf ihren Inhalt zugeschnitten; bei ganzen Arbeiten wird die Bewertungskarte dabei zu einer schmalen Zeile über der Lösung; ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
+                p1: 'Der Schalter „Lösung“ in der Kopfzeile zeigt die Musterlösung der aktuellen Aufgabe in einer Spalte neben dem Scan (zunächst 40/60, den Rand dazwischen ziehen ändert die Aufteilung), auf ihren Inhalt zugeschnitten; bei ganzen Arbeiten wird die Bewertungskarte dabei zu einer schmalen Zeile über der Lösung; ein Klick auf die Lösung vergrößert sie. Dieser Browser merkt sich, ob sie offen ist und wie breit.',
             },
             s3: {
                 h: 'Ankreuzaufgaben',

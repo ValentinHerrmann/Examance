@@ -6,6 +6,7 @@
   import { Badge, Button, SaveStatus } from "#lib/components/ui";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
+  import GradingViewSwitches from "./GradingViewSwitches.svelte";
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { untrack, type Snippet } from "svelte";
   import { findVersion, hasSeveralVersions } from "#lib/exam/versions";
@@ -97,6 +98,8 @@
           {exam?.testart || "Kurzarbeit"} • {$t("grading.header.classLabel")} {(exam ? examCourse(exam) : "") || "-"} • {$t("grading.header.subjectLabel")} {exam?.fach || "-"}
         </span>
       </div>
+      <!-- A pass shows them in its lead, beside the parts switch. -->
+      <div class="flex shrink-0 items-center gap-3"><GradingViewSwitches /></div>
     {/if}
   </div>
 

@@ -9,6 +9,7 @@
   import { exercisePassHref } from "#lib/utils/links";
   import { faComments } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Icon, Switch } from "#lib/components/ui";
+  import GradingViewSwitches from "./GradingViewSwitches.svelte";
 
   interface Props {
     examId: string;
@@ -42,4 +43,5 @@
   {#if hasParts}
     <Switch class="text-xs" checked={unit.partKey !== null} label={$t("grading.pass.partsSwitch")} onChange={setByPart} />
   {/if}
+  <GradingViewSwitches pass />
 </div>
