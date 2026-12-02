@@ -2,6 +2,7 @@ import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import {
   faBook,
   faCamera,
+  faChalkboardUser,
   faChartColumn,
   faChartLine,
   faDatabase,
@@ -28,6 +29,7 @@ export type HelpTopicId =
   | "grading"
   | "stats"
   | "analytics"
+  | "courses"
   | "trash"
   | "settings"
   | "agents"
@@ -184,6 +186,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "courses",
+    icon: faChalkboardUser,
+    titleKey: "help.topics.courses.title",
+    summaryKey: "help.topics.courses.summary",
+    docs: "courses",
+    sections: [
+      { headingKey: "help.topics.courses.s1.h", bodyKeys: ["help.topics.courses.s1.p1"], docs: "courses#create" },
+      { headingKey: "help.topics.courses.s2.h", bodyKeys: ["help.topics.courses.s2.p1"], docs: "courses#exams" },
+      { headingKey: "help.topics.courses.s3.h", bodyKeys: ["help.topics.courses.s3.p1"], docs: "courses#years" },
+      { headingKey: "help.topics.courses.s4.h", bodyKeys: ["help.topics.courses.s4.p1"], docs: "courses#privacy" },
+    ],
+  },
+  {
     id: "trash",
     icon: faTrashCan,
     titleKey: "help.topics.trash.title",
@@ -296,6 +311,7 @@ export function topicForPath(pathname: string): HelpTopicId {
   if (pathname.startsWith("/analytics")) return "analytics";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/trash")) return "trash";
+  if (pathname.startsWith("/courses")) return "courses";
   if (pathname.startsWith("/admin")) return "accounts";
   if (pathname.startsWith("/legal")) return "privacy";
   if (

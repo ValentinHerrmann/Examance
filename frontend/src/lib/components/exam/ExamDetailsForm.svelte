@@ -5,10 +5,13 @@
   import { api } from "#lib/api/client";
   import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
-  import { translate } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
   import { isAuthenticated, sessionStore } from "#lib/stores/session";
   import { exerciseTopicSuggestions } from "#lib/utils/examLabel";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
+  import CoursePicker from "#lib/components/courses/CoursePicker.svelte";
+  import type { CourseRecord } from "#lib/db/schema";
+  import { studentsHref } from "#lib/utils/links";
 
   /** The exam's details (title, class, date, teacher, topic, retention), edited in place on the Overview (issue #212); every change saves itself (issue #228). Print layout is edited on the Exam page, the grading key on Statistics. */
   interface Props {
@@ -31,6 +34,8 @@
     grade: string;
     klasse: string;
     course: string;
+    /** The linked course (issue #374), "" for none. */
+    courseId: string;
     datum: string;
     durationMinutes: number | null;
     readingMinutes: number | null;
@@ -47,6 +52,7 @@
     grade: e.grade || "",
     klasse: e.klasse || "",
     course: e.course || "",
+    courseId: e.courseId || "",
     datum: e.datum || "",
     durationMinutes: e.durationMinutes ?? null,
     readingMinutes: e.readingMinutes ?? null,
@@ -68,6 +74,14 @@
   let editKey = $derived(JSON.stringify(sent(edit)));
   let isDirty = $derived(editKey !== JSON.stringify(saved));
 
+  /** Choosing a course prints its name as the class (still editable) and points to the take-over on the Students page. */
+  let justLinked = $state("");
+  function pickCourse(course: CourseRecord | null) {
+    edit.courseId = course?.id ?? "";
+    if (course) edit.course = course.title.slice(0, 50);
+    justLinked = course?.title ?? "";
+  }
+
   function reset() {
     edit = fromExam(exam);
     saved = sent(edit);
@@ -87,6 +101,7 @@
           grade: values.grade,
           klasse: values.klasse,
           course: values.course,
+          course_id: values.courseId || null,
           datum: values.datum,
           duration_minutes: values.durationMinutes,
           reading_minutes: values.readingMinutes,
@@ -99,7 +114,7 @@
         { silentError: true },
       );
     }
-    const updated: ExamRecord = { ...exam, ...values };
+    const updated: ExamRecord = { ...exam, ...values, courseId: values.courseId || null };
     await saveExamEncrypted(updated, get(sessionStore).sessionKey);
     saved = values;
     editor?.remember();
@@ -139,6 +154,12 @@
   });
 </script>
 
+<div class="mb-3 flex min-w-0 flex-col gap-1">
+  <CoursePicker compact value={edit.courseId} onChange={pickCourse} />
+  {#if justLinked}
+    <p class="m-0 text-sm">{$t("courses.sync.linked", { course: justLinked })} <a class="text-accent" href={`${studentsHref(exam.id)}?sync=1`}>{$t("courses.sync.takeOver")}</a></p>
+  {/if}
+</div>
 <ExamMetadataEditor
   bind:this={editor}
   inline

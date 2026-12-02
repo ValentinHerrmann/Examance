@@ -33,6 +33,7 @@ import { lms } from './lms';
 import { review } from './review';
 import { agents } from './agents';
 import { versions } from './versions';
+import { courses } from './courses';
 
 export const de = {
     common,
@@ -69,4 +70,5 @@ export const de = {
     review,
     agents,
     versions,
+    courses,
 } as const;

@@ -312,6 +312,26 @@ export const help: Translations['help'] = {
                 p1: 'For every graded exam Examance keeps anonymous, encrypted statistics without names or scans that only you can see. They stay when the results are deleted after the retention period and, if you choose, after the exam is deleted.',
             },
         },
+        courses: {
+            title: 'Courses and students',
+            summary: 'Create classes once, keep time extensions, take them into the next school year.',
+            s1: {
+                h: 'Creating courses',
+                p1: 'Under “Courses” you create your classes and courses and import the class list once (Mebis, a pasted list or Artemis). Enter time extension and large print on the student; they then apply to every exam of the course.',
+            },
+            s2: {
+                h: 'Linking exams',
+                p1: 'Choose the course in the exam’s details. On the exam’s Students page, “Take students over from the course” fills the list, and “Sync with course” brings it up to date later. Every sync shows what changes first.',
+            },
+            s3: {
+                h: 'Leaving students and a new school year',
+                p1: 'When a student leaves the course, record it: they stay visible, greyed out, with their past exams, but are not taken into new exams. “Next school year” creates a new course with the students you pick and archives the old one; every student’s history stays.',
+            },
+            s4: {
+                h: 'Privacy',
+                p1: 'Only the course name is stored unencrypted on the server. All student data is encrypted and stored where your results live. After a time you choose without a running course, the page suggests deleting former students.',
+            },
+        },
         trash: {
             title: 'Trash',
             summary: 'Get back anything deleted by mistake for 7 days.',

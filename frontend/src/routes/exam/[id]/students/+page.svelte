@@ -11,7 +11,8 @@
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
   import AssignVersionsDialog from "#lib/components/students/AssignVersionsDialog.svelte";
   import { hasSeveralVersions, nextRetakeLabel } from "#lib/exam/versions";
-  import { faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowsRotate, faLayerGroup, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import ExamSyncDialog from "#lib/components/courses/ExamSyncDialog.svelte";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import RosterManager from "#lib/components/manual-grading/RosterManager.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
@@ -32,6 +33,9 @@
   let loading = $state(true);
   let error = $state("");
   let adding = $state(false);
+  // The linked course's take-over or sync (issue #374); `?sync=1` opens it right after linking.
+  let syncing = $state(false);
+  const hasSubmission = (st: StudentRecord) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac);
   let timer: ReturnType<typeof ExamTimerDialog> | undefined = $state();
   let retake: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
   let assign: ReturnType<typeof AssignVersionsDialog> | undefined = $state();
@@ -62,6 +66,7 @@
       return;
     }
     await load();
+    if (page.url.searchParams.get("sync") === "1" && exam?.courseId) syncing = true;
   });
 </script>
 
@@ -74,6 +79,9 @@
           <Button variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
         {/if}
         <Button variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
+        {#if exam?.courseId}
+          <Button variant="outlined" icon={faArrowsRotate} disabled={loading || !!error} onClick={() => (syncing = true)}>{students.length ? $t("courses.sync.button") : $t("courses.sync.takeOver")}</Button>
+        {/if}
         <Button icon={actionIcons.add} disabled={loading || !!error} onClick={() => (adding = true)}>{$t("lms.students.add.action")}</Button>
       {/snippet}
     </ExamPageHeader>
@@ -101,7 +109,7 @@
   <StudentEditDialog
     students={[]}
     all={students}
-    hasSubmission={(st) => submissions.some((sub) => sub.pseudonymHmac === st.pseudonymHmac)}
+    {hasSubmission}
     createIn={examId}
     {exam}
     onSaved={() => {
@@ -109,5 +117,19 @@
       void load();
     }}
     onClose={() => (adding = false)}
+  />
+{/if}
+
+{#if syncing && exam?.courseId}
+  <ExamSyncDialog
+    {examId}
+    courseId={exam.courseId}
+    {students}
+    {hasSubmission}
+    onDone={() => {
+      syncing = false;
+      void load();
+    }}
+    onClose={() => (syncing = false)}
   />
 {/if}

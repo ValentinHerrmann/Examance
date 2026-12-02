@@ -29,6 +29,8 @@ export interface Capabilities {
   gradingScratchOut?: boolean;
   /** The exercise editor's preview draws pages from the engine instead of showing the exact PDF (issue #352); on unless false. */
   previewDrawnPages?: boolean;
+  /** Months after which students without an active course are offered for deletion (issue #374); null = 24. */
+  rosterReminderMonths?: number | null;
 }
 
 const CACHE_KEY = 'bg_capabilities';
@@ -78,6 +80,7 @@ interface CapabilitiesResponse {
   grading_controls_side?: string;
   grading_scratch_out?: boolean;
   preview_drawn_pages?: boolean;
+  roster_reminder_months?: number | null;
 }
 
 function fromResponse(res: CapabilitiesResponse): Capabilities {
@@ -94,6 +97,7 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
     gradingControlsSide: res.grading_controls_side === 'right' ? 'right' : 'left',
     gradingScratchOut: res.grading_scratch_out !== false,
     previewDrawnPages: res.preview_drawn_pages !== false,
+    rosterReminderMonths: typeof res.roster_reminder_months === 'number' ? res.roster_reminder_months : null,
   };
 }
 
@@ -150,6 +154,9 @@ export const saveGradingScratchOut = (on: boolean) => saveAccountPreference('/us
 
 /** Drawn pages or the exact PDF in the exercise editor's preview (issue #352). */
 export const savePreviewDrawnPages = (value: boolean) => saveAccountPreference('/user/preview-drawn-pages', { preview_drawn_pages: value });
+
+/** When former students are offered for deletion (issue #374); null restores 24 months. */
+export const saveRosterReminder = (months: number | null) => saveAccountPreference('/user/roster-reminder', { roster_reminder_months: months });
 
 /** Forgets the answer, e.g. at sign-out: the next account must never start from this one's switches. */
 export function clearCapabilities(): void {

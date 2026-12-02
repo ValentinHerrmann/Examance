@@ -75,6 +75,11 @@ export interface FakeApiState {
   resultShares: Map<string, { lookupB64: string; content: any }>;
   /** Stored grading review records (issue #226) by submission id: `{ id, submission_id, payload_ciphertext_b64, payload_iv_b64 }`. */
   gradingReviews: Map<string, any>;
+  /** Courses, persistent students and enrolments by id (issue #374). */
+  courses: Map<string, any>;
+  rosterStudents: Map<string, any>;
+  enrolments: Map<string, any>;
+  rosterReminderMonths: number | null;
 }
 
 export interface FakeApi {
@@ -399,6 +404,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     layoutTemplates: [],
     resultShares: new Map(),
     gradingReviews: new Map(),
+    courses: new Map(),
+    rosterStudents: new Map(),
+    enrolments: new Map(),
+    rosterReminderMonths: null,
   };
 
   function reset(): void {
@@ -430,6 +439,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.layoutTemplates = [];
     state.resultShares.clear();
     state.gradingReviews.clear();
+    state.courses.clear();
+    state.rosterStudents.clear();
+    state.enrolments.clear();
+    state.rosterReminderMonths = null;
   }
 
   /* ------------------------------------------------------------------------ */
@@ -514,6 +527,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     grading_controls_side: state.gradingControlsSide,
     grading_scratch_out: state.gradingScratchOut,
     preview_drawn_pages: state.previewDrawnPages,
+    roster_reminder_months: state.rosterReminderMonths,
     allowed_storage_modes: state.role === 'admin' ? [] : [...ALLOWED_MODES],
     features:
       state.role === 'admin'
@@ -593,6 +607,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     if (action === 'grading-scratch-out') {
       state.gradingScratchOut = body?.grading_scratch_out !== false;
+      return ok(capabilities());
+    }
+    if (action === 'roster-reminder') {
+      state.rosterReminderMonths = typeof body?.roster_reminder_months === 'number' ? body.roster_reminder_months : null;
       return ok(capabilities());
     }
     if (action === 'preview-drawn-pages') {
@@ -1651,6 +1669,53 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return undefined;
   }
 
+  /** Courses (issue #374): plain titles plus sealed details, create-only POST, PATCH, DELETE with the exam link cleared. */
+  function coursesRoute(verb: string, parts: string[], payload: any): Handled {
+    const now = new Date().toISOString();
+    if (verb === 'GET' && parts.length === 1) return ok([...state.courses.values()]);
+    if (verb === 'POST' && parts.length === 1) {
+      if (state.courses.has(payload.id)) return fail(409, 'A course with this id already exists.', 'ERR_COURSE_EXISTS');
+      const row = { id: payload.id, title: payload.title, archived_at: payload.archived ? now : null, details: payload.details ?? null, created_at: now, updated_at: now };
+      state.courses.set(row.id, row);
+      return ok(row);
+    }
+    const row = state.courses.get(parts[1]);
+    if (!row) return notFound('Course not found.');
+    if (verb === 'PATCH') {
+      if (payload.title !== undefined) row.title = payload.title;
+      if (payload.archived !== undefined) row.archived_at = payload.archived ? (row.archived_at ?? now) : null;
+      if ('details' in payload) row.details = payload.details;
+      return ok(row);
+    }
+    if (verb === 'DELETE') {
+      state.courses.delete(row.id);
+      for (const [id, e] of state.enrolments) if (e.course_id === row.id) state.enrolments.delete(id);
+      for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
+      return noContent();
+    }
+    return undefined;
+  }
+
+  /** Persistent students and enrolments (issue #374): sealed rows upserted by id. */
+  function rosterRoute(verb: string, parts: string[], payload: any): Handled {
+    const tables: Record<string, Map<string, any>> = { students: state.rosterStudents, enrolments: state.enrolments };
+    const table = tables[parts[1]];
+    if (!table) return undefined;
+    if (verb === 'GET' && parts.length === 2) return ok([...table.values()]);
+    const id = parts[2];
+    if (verb === 'PUT' && id) {
+      const row = { ...payload, id, updated_at: new Date().toISOString() };
+      table.set(id, row);
+      return ok(row);
+    }
+    if (verb === 'DELETE' && id) {
+      table.delete(id);
+      if (table === state.rosterStudents) for (const [eid, e] of state.enrolments) if (e.student_id === id) state.enrolments.delete(eid);
+      return noContent();
+    }
+    return undefined;
+  }
+
   function dispatch(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     switch (parts[0]) {
       case 'auth':
@@ -1694,6 +1759,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return sharesRoute(verb, parts, payload);
       case 'statistics':
         return statisticsRoute(verb, parts, payload);
+      case 'courses':
+        return coursesRoute(verb, parts, payload);
+      case 'roster':
+        return rosterRoute(verb, parts, payload);
       case 'trash':
         // The fake deletes for good, so its trash is always empty (issue #125).
         return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;

@@ -1,6 +1,7 @@
 export const nav = {
     dashboard: 'Prüfungen',
     exerciseLibrary: 'Aufgabenbibliothek',
+    courses: 'Kurse',
     analytics: 'Auswertung',
     userManagement: 'Benutzerverwaltung',
     settings: 'Einstellungen',

@@ -11,9 +11,11 @@
   interface Props {
     students: readonly StudentRecord[];
     onDone: () => void;
+    /** Writes the renumbered rows elsewhere than the exam (a course, issue #374). */
+    save?: (rows: StudentRecord[]) => Promise<void>;
   }
 
-  let { students, onDone }: Props = $props();
+  let { students, onDone, save }: Props = $props();
 
   let pending = $state<NameOrder | null>(null);
   let busy = $state(false);
@@ -24,7 +26,9 @@
     busy = true;
     error = "";
     try {
-      await savePositions(renumberStudents(students, pending), get(sessionStore).sessionKey);
+      const rows = renumberStudents(students, pending);
+      if (save) await save(rows);
+      else await savePositions(rows, get(sessionStore).sessionKey);
       pending = null;
       onDone();
     } catch (err) {

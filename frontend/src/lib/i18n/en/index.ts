@@ -33,6 +33,7 @@ import { lms } from './lms';
 import { review } from './review';
 import { agents } from './agents';
 import { versions } from './versions';
+import { courses } from './courses';
 
 export const en: Translations = {
     common,
@@ -69,4 +70,5 @@ export const en: Translations = {
     review,
     agents,
     versions,
+    courses,
 };
