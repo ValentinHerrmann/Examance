@@ -140,7 +140,7 @@ export async function applyExamSync(examId: string, plan: SyncPlan, choices: Syn
   for (const member of plan.add) {
     if (!choices.add.has(member.student.id)) continue;
     const { student } = member;
-    const row = await listedStudent(examId, contactOf(student), student.stickerRaw);
+    const row = await listedStudent(examId, contactOf(student), student.stickerRaw); // NOSONAR: one row at a time keeps the order
     await studentRepository.save(synced({ ...row, mebisId: student.mebisId, artemisId: student.artemisId }, member).next, key); // NOSONAR: one row at a time keeps the order and the error report simple
   }
   const reset = new Map(plan.kept.filter((k) => choices.reset.has(k.row.pseudonymHmac)).map((k) => [k.row.pseudonymHmac, k.reset]));

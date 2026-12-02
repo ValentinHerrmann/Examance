@@ -177,10 +177,23 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         json={"title": "Exported", "retention_until": "2027-12-31", "topic": "Optik"},
     )
     exam_id = created.json()["id"]
+    course_id = "5f0c2d3e-0000-4000-8000-000000000374"
+    course = await client.post("/api/v1/courses", json={"id": course_id, "title": "10a"})
+    assert course.status_code == 201, course.text
 
     first = (await client.get("/api/v1/user/me/export")).json()
+    # Only the course's own labels; sealed details and students are exported by the client.
+    assert first["courses"] == [
+        {
+            "id": course_id,
+            "title": "10a",
+            "archived_at": None,
+            "created_at": first["courses"][0]["created_at"],
+        }
+    ]
     assert set(first) == {
         "generated_at",
+        "courses",
         "account",
         "exams",
         "shared_exercises",
@@ -203,6 +216,7 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "grading_controls_side",
         "grading_scratch_out",
         "preview_drawn_pages",
+        "roster_reminder_months",
         "exam_logo",
         "latex_packages",
         "latex_all_subject_packages",

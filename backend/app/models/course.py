@@ -9,6 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
+_TEACHERS_FK = "teachers.id"
+
 
 def _now() -> datetime:
     return datetime.now(UTC)
@@ -21,7 +23,7 @@ class Course(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey(_TEACHERS_FK, ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(100), nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -47,7 +49,7 @@ class RosterStudent(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey(_TEACHERS_FK, ondelete="CASCADE"), nullable=False, index=True
     )
     payload_ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     payload_iv: Mapped[bytes] = mapped_column(LargeBinary(12), nullable=False)
@@ -68,7 +70,7 @@ class CourseEnrolment(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey(_TEACHERS_FK, ondelete="CASCADE"), nullable=False, index=True
     )
     course_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True

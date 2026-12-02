@@ -142,7 +142,7 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
   }
   const next = nextClassPosition(members.map(asListRow));
   for (const [i, contact] of plan.add.entries()) {
-    const student = await newRosterStudent(contact);
+    const student = await newRosterStudent(contact); // NOSONAR: as above
     await rosterStudentRepository.save(student, key); // NOSONAR: as above
     await enrol(courseId, student, members, key, next === undefined ? undefined : next + i); // NOSONAR: as above
   }

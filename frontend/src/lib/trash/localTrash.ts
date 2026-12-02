@@ -138,11 +138,11 @@ async function restoreReview(row: GradingReviewRecord, result: RestoreResult): P
 /** Puts back missing course details, persistent students and enrolments (issue #374), never over a live row; an enrolment needs its student. */
 async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): Promise<void> {
   const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<boolean> = async () => true) => {
-    for (const row of [...new Map(rows.map((r) => [r.id, r])).values()]) {
-      if (await table.get(row.id)) result.skipped.push({ table: name, id: row.id, reason: 'already_exists' });
-      else if (!(await ready(row))) result.skipped.push({ table: name, id: row.id, reason: 'parent_missing' });
+    for (const row of new Map(rows.map((r) => [r.id, r])).values()) {
+      if (await table.get(row.id)) result.skipped.push({ table: name, id: row.id, reason: 'already_exists' }); // NOSONAR: each row is checked against the live table, one at a time
+      else if (!(await ready(row))) result.skipped.push({ table: name, id: row.id, reason: 'parent_missing' }); // NOSONAR: as above
       else {
-        await table.add(row);
+        await table.add(row); // NOSONAR: as above
         tally(result, name);
       }
     }
@@ -255,8 +255,8 @@ export async function purgeLocalRosterStudent(studentId: string): Promise<void> 
     if (!students.some((s) => s.id === studentId) && !enrolments.some((e) => e.studentId === studentId)) continue;
     const rows = { ...item.rows, rosterStudents: students.filter((s) => s.id !== studentId), courseEnrolments: enrolments.filter((e) => e.studentId !== studentId) };
     const left = Object.values(rows).some((list) => list && list.length > 0) || (item.cleared?.length ?? 0) > 0;
-    if (left) await db.trash.put({ ...item, rows });
-    else await db.trash.delete(item.id);
+    if (left) await db.trash.put({ ...item, rows }); // NOSONAR: one trash item at a time
+    else await db.trash.delete(item.id); // NOSONAR: as above
   }
 }
 

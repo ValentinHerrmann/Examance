@@ -371,6 +371,14 @@ function userMatchesStatus(u: any, status: string): boolean {
   return true;
 }
 
+/** A course PATCH (issue #374): absent fields stay, `details: null` clears the sealed details. */
+function patchCourse(row: any, payload: any): FakeResponse {
+  if (payload.title !== undefined) row.title = payload.title;
+  if (payload.archived !== undefined) row.archived_at = payload.archived ? (row.archived_at ?? new Date().toISOString()) : null;
+  if ('details' in payload) row.details = payload.details;
+  return ok(row);
+}
+
 export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   const initialMode = (): FakeStorageMode | null => (opts.storageMode === undefined ? 'all-server' : opts.storageMode);
 
@@ -1675,13 +1683,6 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     const now = new Date().toISOString();
     const row = { id: payload.id, title: payload.title, archived_at: payload.archived ? now : null, details: payload.details ?? null, created_at: now, updated_at: now };
     state.courses.set(row.id, row);
-    return ok(row);
-  }
-
-  function patchCourse(row: any, payload: any): FakeResponse {
-    if (payload.title !== undefined) row.title = payload.title;
-    if (payload.archived !== undefined) row.archived_at = payload.archived ? (row.archived_at ?? new Date().toISOString()) : null;
-    if ('details' in payload) row.details = payload.details;
     return ok(row);
   }
 

@@ -193,6 +193,13 @@ async function loadArchivedStatistics(key: CryptoKey | null, scopeIds: Set<strin
   }
 }
 
+/** Courses, persistent students and enrolments for a whole-workspace archive; none for a single-exam one. */
+async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> | null) {
+  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [] };
+  const [courses, rosterStudents, courseEnrolments] = await Promise.all([courseRepository.getAll(key), rosterStudentRepository.getAll(key), enrolmentRepository.getAll(key)]);
+  return { courses, rosterStudents, courseEnrolments };
+}
+
 export async function packProject(
   password: string,
   onProgress?: ProgressCallback,
@@ -236,13 +243,7 @@ export async function packProject(
   const examStatistics = await loadArchivedStatistics(key, new Set(exams.map((e) => e.id)), report);
 
   // Courses and persistent students travel with a whole-workspace archive only (issue #374); a single exam keeps just its course link.
-  const roster = onlyExams
-    ? { courses: [], rosterStudents: [], courseEnrolments: [] }
-    : {
-        courses: await courseRepository.getAll(key),
-        rosterStudents: await rosterStudentRepository.getAll(key),
-        courseEnrolments: await enrolmentRepository.getAll(key),
-      };
+  const roster = await loadArchivedRoster(key, onlyExams);
 
   // Exercise links and MC groups, per exam, through the repository for the same reason: the local Dexie tables can be empty in server-backed modes.
   const structures = await Promise.all(exams.map((e) => examRepository.getStructure(e.id)));
