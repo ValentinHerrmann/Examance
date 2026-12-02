@@ -276,6 +276,8 @@ class ExamCreate(BaseModel):
     grade: str | None = Field(default=None, max_length=50)
     klasse: str | None = Field(default=None, max_length=50)
     course: str | None = Field(default=None, max_length=50)
+    # The teacher's course (issue #374); in an update null unlinks it, absent keeps it.
+    course_id: uuid.UUID | None = None
     datum: str | None = Field(default=None, max_length=100)
     duration_minutes: int | None = Field(default=None, ge=1, le=1440)
     reading_minutes: int | None = Field(default=None, ge=0, le=1440)
@@ -341,6 +343,8 @@ class ExamUpdate(BaseModel):
     grade: str | None = Field(default=None, max_length=50)
     klasse: str | None = Field(default=None, max_length=50)
     course: str | None = Field(default=None, max_length=50)
+    # The teacher's course (issue #374); in an update null unlinks it, absent keeps it.
+    course_id: uuid.UUID | None = None
     datum: str | None = Field(default=None, max_length=100)
     duration_minutes: int | None = Field(default=None, ge=1, le=1440)
     reading_minutes: int | None = Field(default=None, ge=0, le=1440)
@@ -398,6 +402,7 @@ class ExamResponse(BaseModel):
     grade: str | None = None
     klasse: str | None = None
     course: str | None = None
+    course_id: uuid.UUID | None = None
     datum: str | None = None
     duration_minutes: int | None = None
     reading_minutes: int | None = None

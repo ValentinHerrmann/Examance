@@ -7,6 +7,9 @@
   import { formatExamCourse, generatedExamTitle, legacyDuration } from '#lib/utils/examLabel';
   import { t, translate } from '#lib/i18n';
   import { Modal, Button, Field, actionIcons, controlClass, controlCompactClass } from '#lib/components/ui';
+  import CoursePicker from '#lib/components/courses/CoursePicker.svelte';
+  import { courseExamFields } from '#lib/courses/courseExamFields';
+  import type { CourseRecord } from '#lib/db/schema';
 
   interface Props {
     isOpen?: boolean;
@@ -17,6 +20,8 @@
     editKlasse?: string;
     /** Printed course override; empty means grade + klasse. */
     editCourse?: string;
+    /** The linked course (issue #374), "" for none; picking one prefills the printed course, subject and grade. */
+    editCourseId?: string;
     /** The date only; an old unreadable duration text stays in its bracket until minutes are entered (issue #265). */
     editDatum: string;
     /** Working time in whole minutes, null when unset. */
@@ -48,6 +53,7 @@
     editGrade = $bindable(""),
     editKlasse = $bindable(""),
     editCourse = $bindable(""),
+    editCourseId = $bindable(""),
     editDatum = $bindable(),
     editDurationMinutes = $bindable(),
     editReadingMinutes = $bindable(null),
@@ -88,8 +94,15 @@
   let generatedTitle = $derived(generateTitle());
   // Generated or custom is decided by comparison, so no flag is stored; an empty title counts as generated.
   let titleCustom = $derived(!!editTitle.trim() && editTitle !== generatedTitle);
+  // The linked course once the picker has loaded it; until then nothing counts as differing from it.
+  let linkedCourse = $state.raw<CourseRecord | null>(null);
+  let courseUnknown = $derived(!!editCourseId && linkedCourse?.id !== editCourseId);
+  let linked = $derived(editCourseId && linkedCourse?.id === editCourseId ? linkedCourse : null);
   let derivedCourse = $derived(formatExamCourse(editGrade, editKlasse));
-  let courseCustom = $derived(!!editCourse?.trim());
+  let printedCourse = $derived(editCourse?.trim() || derivedCourse);
+  let courseCustom = $derived(linked ? printedCourse !== linked.title.slice(0, 50) : !courseUnknown && !!editCourse?.trim());
+  // A value differs from the course only when the course has one.
+  const differs = (value: string, from: string | undefined) => !!linked && !!from && value.trim() !== from.trim();
   // The title the fields generated last time: a title still equal to it follows the next change.
   let lastGenerated = untrack(() => generateTitle());
 
@@ -117,6 +130,17 @@
     editDurationMinutes = parseMinutes(durationText);
     lastSyncedDuration = editDurationMinutes;
     handleDatumChange();
+  }
+
+  /** A picked course fills what it knows; every field stays editable. */
+  function pickCourse(course: CourseRecord | null) {
+    editCourseId = course?.id ?? "";
+    linkedCourse = course;
+    if (!course) return;
+    const filled = courseExamFields(course);
+    editCourse = filled.course;
+    if (filled.fach) editFach = filled.fach;
+    if (filled.grade) editGrade = filled.grade;
   }
 
   /** Offers the saved values as suggestions next time; after a save, not on every keystroke. */
@@ -194,7 +218,67 @@
     onChange={(v) => (editTitle = v)}
     onReset={() => (editTitle = generatedTitle)}
   />
-  <!-- 12 columns on wide cards: short fields (number, grade, class) get narrow cells (issue #212). -->
+  <!-- The course row first (issue #374): the course and the values it fills, shown as text with a pen so they read as filled in, not typed. -->
+  <div class="mb-2.5 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 rounded-md bg-surface-sunken p-2 @lg:grid-cols-6 @2xl:grid-cols-12">
+    <CoursePicker compact emphasize class="{field} col-span-2 @2xl:col-span-3" value={editCourseId} onChange={pickCourse} onResolve={(c) => (linkedCourse = c)} />
+    <OverridableText
+      variant="field"
+      class="{field} @lg:col-span-2 @2xl:col-span-3"
+      text={editFach}
+      custom={differs(editFach, linked?.subject)}
+      maxlength={100}
+      label={$t("exam.metadataEditor.fach")}
+      editLabel={$t("exam.metadataEditor.fieldEdit", { field: $t("exam.metadataEditor.fach") })}
+      resetLabel={$t("exam.metadataEditor.fieldReset")}
+      customLabel={$t("exam.metadataEditor.fieldCustom")}
+      hint={$t("exam.metadataEditor.fieldHint")}
+      onChange={(v) => (editFach = v)}
+      onReset={() => (editFach = linked?.subject?.slice(0, 100) ?? editFach)}
+    />
+    <OverridableText
+      variant="field"
+      class="{field} @2xl:col-span-2"
+      text={editGrade}
+      custom={differs(editGrade, linked?.grade)}
+      maxlength={50}
+      label={$t("exam.metadataEditor.grade")}
+      editLabel={$t("exam.metadataEditor.fieldEdit", { field: $t("exam.metadataEditor.grade") })}
+      resetLabel={$t("exam.metadataEditor.fieldReset")}
+      customLabel={$t("exam.metadataEditor.fieldCustom")}
+      hint={$t("exam.metadataEditor.fieldHint")}
+      onChange={(v) => (editGrade = v)}
+      onReset={() => (editGrade = linked?.grade?.slice(0, 50) ?? editGrade)}
+    />
+    <OverridableText
+      variant="field"
+      class="{field} @2xl:col-span-2"
+      text={editKlasse}
+      custom={false}
+      maxlength={50}
+      label={$t("exam.metadataEditor.klasse")}
+      editLabel={$t("exam.metadataEditor.fieldEdit", { field: $t("exam.metadataEditor.klasse") })}
+      resetLabel={$t("exam.metadataEditor.fieldReset")}
+      customLabel={$t("exam.metadataEditor.fieldCustom")}
+      onChange={(v) => (editKlasse = v)}
+      onReset={() => {}}
+    />
+    <!-- The printed course (\Klasse): the course name, without a course grade + class; the pen sets an own value. -->
+    <OverridableText
+      variant="field"
+      class="{field} col-span-2 @lg:col-span-2 @2xl:col-span-2"
+      text={printedCourse}
+      custom={courseCustom}
+      maxlength={50}
+      label={$t("exam.metadataEditor.course")}
+      editLabel={$t("exam.metadataEditor.courseEdit")}
+      resetLabel={linked ? $t("exam.metadataEditor.courseResetLinked") : $t("exam.metadataEditor.courseReset")}
+      customLabel={$t("exam.metadataEditor.courseCustom")}
+      hint={$t("exam.metadataEditor.courseHint")}
+      onChange={(v) => (editCourse = v === derivedCourse ? "" : v)}
+      onReset={() => (editCourse = linked ? linked.title.slice(0, 50) : "")}
+    />
+  </div>
+  <!-- 12 columns on wide cards: short fields (number) get narrow cells (issue #212). -->
   <div class="mb-1 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 @lg:grid-cols-6 @2xl:grid-cols-12">
     <SuggestField compact id="editTestart" class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.testart")} storageKey="exam.testart" bind:value={editTestart} maxlength={100} />
     <Field compact class="{field} @2xl:col-span-1" label={$t("exam.metadataEditor.nr")} forId="editNr">
@@ -202,27 +286,8 @@
         <input {id} type="text" bind:value={editNr} maxlength={10} class={input} />
       {/snippet}
     </Field>
-    <SuggestField compact id="editFach" class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.fach")} storageKey="exam.fach" bind:value={editFach} maxlength={100} />
-    <SuggestField compact id="editGrade" class="{field} @2xl:col-span-1" label={$t("exam.metadataEditor.grade")} storageKey="exam.grade" bind:value={editGrade} maxlength={50} placeholder="10" />
-    <div class="{field} flex flex-col gap-1 @lg:col-span-2">
-      <SuggestField compact id="editKlasse" label={$t("exam.metadataEditor.klasse")} storageKey="exam.klasse" bind:value={editKlasse} maxlength={50} placeholder="a" />
-      <!-- The printed course (\Klasse) as a small line under Class; the pen sets an own value. -->
-      <OverridableText
-        variant="hint"
-        text={courseCustom ? editCourse.trim() : derivedCourse}
-        custom={courseCustom}
-        maxlength={50}
-        label={$t("exam.metadataEditor.course")}
-        editLabel={$t("exam.metadataEditor.courseEdit")}
-        resetLabel={$t("exam.metadataEditor.courseReset")}
-        customLabel={$t("exam.metadataEditor.courseCustom")}
-        hint={$t("exam.metadataEditor.courseHint")}
-        onChange={(v) => (editCourse = v === derivedCourse ? "" : v)}
-        onReset={() => (editCourse = "")}
-      />
-    </div>
-    <SuggestField compact id="editLehrernachname" class="{field} @lg:col-span-2" label={$t("exam.metadataEditor.lehrernachname")} storageKey="exam.lehrernachname" bind:value={editLehrernachname} maxlength={100} />
-    <Field compact class="{field} @lg:col-span-2" label={$t("exam.metadataEditor.datum")} forId="editDatumDate" hint={datumUnclear ? $t("exam.metadataEditor.datumUnclear") : undefined}>
+    <SuggestField compact id="editLehrernachname" class="{field} @lg:col-span-3 @2xl:col-span-2" label={$t("exam.metadataEditor.lehrernachname")} storageKey="exam.lehrernachname" bind:value={editLehrernachname} maxlength={100} />
+    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-2" label={$t("exam.metadataEditor.datum")} forId="editDatumDate" hint={datumUnclear ? $t("exam.metadataEditor.datumUnclear") : undefined}>
       {#snippet children({ id })}
         <input {id} type="text" bind:value={editDatumDate} oninput={handleDatumChange} placeholder="14.08.2026" class={input} />
       {/snippet}

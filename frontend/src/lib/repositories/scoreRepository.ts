@@ -4,9 +4,9 @@ import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptScore, decryptScore } from '#lib/db/dbEncryption';
-import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
-import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
+import type { DeleteOptions } from '#lib/trash/group';
+import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
@@ -21,22 +21,6 @@ async function openAll(rows: ExerciseScoreRecord[], key: CryptoKey | null) {
 /** A failed GET throws, never reads as "no scores": grading views delete rows they think are ungraded. */
 async function fetchScores(path: string, key: CryptoKey | null) {
   return openAll((await api.get<any[]>(path, { silentError: true })).map(scoreFromApi), key);
-}
-
-/** Server write with offline-queue fallback (none with *noQueue*). Safe to replay: the endpoints are idempotent. */
-async function send(method: 'PUT' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>, noQueue = false) {
-  try {
-    if (method === 'PUT') await api.put(path, body, { silentError: true });
-    else await api.delete(path, { silentError: true, headers });
-  } catch (err) {
-    if (noQueue) throw err;
-    enqueueOrThrow(err, path, method, body, headers);
-  }
-}
-
-/** Server delete of scores; unless permanent, they go to the trash of `opts.group` (issue #125). */
-function sendDelete(path: string, opts: DeleteOptions) {
-  return send('DELETE', deleteUrl(path, opts), undefined, trashHeaders(opts));
 }
 
 export const scoreRepository = {
@@ -73,7 +57,7 @@ export const scoreRepository = {
     const sealed = await Promise.all(unique.map((s) => encryptScore({ ...s, submissionId }, key)));
 
     if (!resultsAreLocal()) {
-      return send('PUT', submissionPath(examId, submissionId), { scores: sealed.map(scoreToApi) }, undefined, opts.noQueue);
+      return serverWrite('PUT', submissionPath(examId, submissionId), { scores: sealed.map(scoreToApi) }, { noQueue: opts.noQueue });
     }
     const existing = await db.exerciseScores.where('submissionId').equals(submissionId).toArray();
     const idOf = new Map(existing.map((row) => [row.exerciseId, row.id]));
@@ -86,7 +70,7 @@ export const scoreRepository = {
 
   async deleteOne(examId: string, submissionId: string, exerciseId: string, opts: DeleteOptions = {}): Promise<void> {
     markStatisticsDirty(examId);
-    if (!resultsAreLocal()) return sendDelete(`${submissionPath(examId, submissionId)}/${exerciseId}`, opts);
+    if (!resultsAreLocal()) return serverDelete(`${submissionPath(examId, submissionId)}/${exerciseId}`, opts);
     const rows = db.exerciseScores.where('submissionId').equals(submissionId).and((row) => row.exerciseId === exerciseId);
     await captureLocal(opts, { kind: 'scores', examId, submissionId, rows: { exerciseScores: await rows.toArray() } });
     await rows.delete();

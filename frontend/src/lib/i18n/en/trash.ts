@@ -24,6 +24,9 @@ export const trash: Translations['trash'] = {
     unknownExercise: 'Exercise',
     unknownStudent: 'Student',
     kind: {
+        course: 'Course “{exam}” deleted',
+        roster_student: '{student} deleted from your courses',
+        enrolment: '{student} removed from course “{exam}”',
         exam: 'Exam “{exam}” deleted',
         exam_links: 'Exercises removed from “{exam}”',
         student: '{student} deleted from “{exam}”',
@@ -39,6 +42,9 @@ export const trash: Translations['trash'] = {
         other: 'Deleted data',
     },
     table: {
+        courses: 'Course',
+        roster_students: 'Course students: {count}',
+        course_enrolments: 'Course memberships: {count}',
         exams: 'Exam',
         exam_mc_groups: 'MC groups: {count}',
         exam_exercises: 'Exercises in exams: {count}',

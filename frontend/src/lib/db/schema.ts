@@ -72,6 +72,8 @@ export interface ExamRecord extends MaybeUndecryptable {
   klasse?: string;
   /** Printed course (`\Klasse`) when set; empty means grade + klasse (`examCourse`). */
   course?: string;
+  /** The teacher's course the exam is written in (issue #374); the printed text stays in `klasse`/`course`. Undefined leaves the stored link alone on a save, null unlinks it. */
+  courseId?: string | null;
   datum?: string;
   /** Working time in whole minutes (issue #265); printed with the date through `printedDatum`. */
   durationMinutes?: number | null;
@@ -361,6 +363,10 @@ export interface StudentRecord extends MaybeUndecryptable {
   largePrint?: boolean;
   /** The exam version this student is planned to write (issues #339, #348); the scanned page codes decide in the end. Decrypted only. */
   versionId?: string;
+  /** The persistent student this row was taken over from (issue #374, `lib/courses/examSync.ts`). Decrypted only. */
+  rosterStudentId?: string;
+  /** Course fields changed for this exam only; a course sync keeps them (issue #374, `lib/courses/examOverrides.ts`). Decrypted only. */
+  examOverrides?: string[];
   /** AES-256-GCM ciphertext of PII (name, student number, etc.). */
   piiCt: Uint8Array;
   /** 12-byte GCM IV for piiCt. */
@@ -368,6 +374,60 @@ export interface StudentRecord extends MaybeUndecryptable {
   /** AES-256-GCM encrypted payload containing fallbackCode, studentName, studentNumber. */
   payloadCt?: Uint8Array;
   /** 12-byte GCM IV for payloadCt. */
+  payloadIv?: Uint8Array;
+}
+
+/** A teacher's course (issue #374, docs/dev/courses.md). `title` and `archivedAt` live on the server in plain; the details are sealed and follow the results mode (server in all-server, `db.courseDetails` in hybrid). */
+export interface CourseRecord extends MaybeUndecryptable {
+  id: string;
+  title: string;
+  archivedAt?: string | null;
+  createdAt?: string;
+  /** Subject taught in the course. Decrypted only. */
+  subject?: string;
+  /** School year, e.g. "2026/27" (`lib/courses/rollover.ts`). Decrypted only. */
+  schoolYear?: string;
+  /** Grade (Jahrgangsstufe). Decrypted only. */
+  grade?: string;
+  notes?: string;
+  /** The course this one was rolled over from. Decrypted only. */
+  predecessorId?: string;
+  payloadCt?: Uint8Array;
+  payloadIv?: Uint8Array;
+}
+
+/** A pupil across exams, courses and years (issue #374). Everything but the id is sealed; the time extension and large print are disadvantage compensation and never leave the payload. */
+export interface RosterStudentRecord extends MaybeUndecryptable {
+  id: string;
+  updatedAt?: string;
+  studentName?: string;
+  studentNumber?: string;
+  email?: string;
+  mebisId?: string;
+  artemisId?: string;
+  /** The sticker payload minted once (`formatStudentQr`), so every exam prints the same sticker and personal key, even after a rename. */
+  stickerRaw?: string;
+  timeExtension?: TimeExtension;
+  largePrint?: boolean;
+  notes?: string;
+  payloadCt?: Uint8Array;
+  payloadIv?: Uint8Array;
+}
+
+/** A student's membership in a course (issue #374); everything but the ids is sealed. */
+export interface EnrolmentRecord extends MaybeUndecryptable {
+  id: string;
+  courseId: string;
+  studentId: string;
+  updatedAt?: string;
+  /** Number in the course list. Decrypted only. */
+  classPosition?: number;
+  /** ISO date the student joined. Decrypted only. */
+  joinedOn?: string;
+  /** ISO date the student left the course (drop-out, change of school); a left student is skipped by new exams and syncs. Decrypted only. */
+  leftOn?: string;
+  leftNote?: string;
+  payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
 
@@ -542,8 +602,11 @@ export interface LocalTrashRecord {
   id: string;
   /** One UI action; shared with the server trash entries of the same action. */
   groupId: string;
-  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading';
-  examId: string;
+  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'course' | 'roster_student' | 'enrolment';
+  /** Missing on course and roster entries (issue #374), which belong to no exam. */
+  examId?: string;
+  /** Plain course title of a course entry, for the Trash page. */
+  courseTitle?: string;
   /** Plain index values the stored rows already carry (never a name). */
   pseudonymHmac?: string;
   submissionId?: string;
@@ -554,6 +617,9 @@ export interface LocalTrashRecord {
     submissions?: SubmissionRecord[];
     exerciseScores?: ExerciseScoreRecord[];
     gradingReviews?: GradingReviewRecord[];
+    courseDetails?: CourseRecord[];
+    rosterStudents?: RosterStudentRecord[];
+    courseEnrolments?: EnrolmentRecord[];
   };
   /** Submissions as they were before an in-place clear (grading); put back only while still cleared. */
   cleared?: SubmissionRecord[];

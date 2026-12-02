@@ -1,5 +1,6 @@
 /** The exam's class list (issue #209, docs/dev/result_sharing.md): students entered on the Students page before any scan, as ordinary student records keyed by their sticker payload, so a scan of the sticker lands on the same row. Stickers, sharing and Mebis/Artemis read only these records; a later cross-exam student management feeds the same import. Merging and bulk edits go only through this module. */
 
+import { markAllOverrides } from '#lib/courses/examOverrides';
 import { stickerId } from '#lib/crypto/stickerKey';
 import type { StudentRecord } from '#lib/db/schema';
 import type { TranslationKey } from '#lib/i18n/types';
@@ -44,10 +45,10 @@ export function planImport(students: readonly StudentRecord[], contacts: readonl
   return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged };
 }
 
-/** A new listed student: the sticker payload is the pseudonym's raw value, the id the LMS id or a stable one from the name; the id is also stored as the Mebis or Artemis id of its source. */
-export async function listedStudent(examId: string, contact: Contact): Promise<StudentRecord> {
+/** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a stable one from the name); the id is also stored as the Mebis or Artemis id of its source. */
+export async function listedStudent(examId: string, contact: Contact, minted?: string): Promise<StudentRecord> {
   const name = formatStudentName(contact.name);
-  const raw = formatStudentQr(name, contact.id || (await stickerId(name)));
+  const raw = minted ?? formatStudentQr(name, contact.id || (await stickerId(name)));
   const field = idField(contact);
   const id = normalizeLmsId(contact.id);
   return {
@@ -76,16 +77,6 @@ export async function newListedStudent(examId: string, fields: Partial<Record<Ed
     ...(mebisId ? { mebisId } : {}),
     ...(artemisId ? { artemisId } : {}),
   };
-}
-
-/** Writes *plan* through the student repository (sealed, following the storage mode); new students are numbered after *students* in the list's order, so the class keeps the order of the imported file. */
-export async function applyImport(examId: string, plan: ImportPlan, key: CryptoKey | null, students: readonly StudentRecord[]): Promise<void> {
-  for (const { student, changes } of plan.update) await studentRepository.save({ ...student, ...changes }, key); // NOSONAR: one row at a time keeps the order and the error report simple
-  const next = nextClassPosition(students);
-  for (const [i, contact] of plan.add.entries()) {
-    const student = await listedStudent(examId, contact);
-    await studentRepository.save(next === undefined ? student : { ...student, classPosition: next + i }, key); // NOSONAR: as above
-  }
 }
 
 /** A student with its number in the class list (issue #266). */
@@ -159,8 +150,9 @@ export function moveStudent(students: readonly StudentRecord[], pseudonymHmac: s
 }
 
 /** Saves renumbered rows (from `renumberStudents`/`moveStudent`). */
-export async function savePositions(rows: readonly StudentRecord[], key: CryptoKey | null): Promise<void> {
-  for (const row of rows) await studentRepository.save(row, key); // NOSONAR: one row at a time keeps the error report simple
+export async function savePositions(rows: readonly StudentRecord[], key: CryptoKey | null, before: readonly StudentRecord[] = []): Promise<void> {
+  // A moved course student keeps their exam number through the next sync.
+  for (const row of markAllOverrides(before, rows)) await studentRepository.save(row, key); // NOSONAR: one row at a time keeps the error report simple
 }
 
 /** A field both rows fill with different text: the teacher picks the value (a merge only happens when something already went wrong, so nothing is decided silently). */

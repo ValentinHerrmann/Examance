@@ -27,6 +27,7 @@ from app.schemas.capabilities import (
     ReviewMailUpdate,
     StorageModeUpdate,
 )
+from app.schemas.courses import RosterReminderUpdate
 from app.schemas.user import AccountDeletionRequestIn
 from app.services import account_mail
 from app.services import audit as audit_svc
@@ -35,6 +36,7 @@ from app.services.account_export import build_export
 from app.services.capabilities import (
     capabilities_for,
 )
+from app.services.courses import purge_server_roster
 from app.services.tokens import rowcount
 
 router = APIRouter(prefix="/user", tags=["user"])
@@ -53,6 +55,7 @@ def _capabilities_out(teacher: Teacher) -> CapabilitiesOut:
         grading_controls_side="right" if teacher.grading_controls_side == "right" else "left",
         grading_scratch_out=teacher.grading_scratch_out is not False,
         preview_drawn_pages=teacher.preview_drawn_pages is not False,
+        roster_reminder_months=teacher.roster_reminder_months,
     )
 
 
@@ -133,6 +136,15 @@ async def set_preview_drawn_pages(
     return await _saved(teacher, db)
 
 
+@router.put("/roster-reminder")
+async def set_roster_reminder(
+    body: RosterReminderUpdate, teacher: TeachingTeacher, db: DB
+) -> CapabilitiesOut:
+    """When former students are offered for deletion (issue #374); null restores 24 months."""
+    teacher.roster_reminder_months = body.roster_reminder_months
+    return await _saved(teacher, db)
+
+
 @router.post(
     "/purge-server-student-data",
     status_code=status.HTTP_200_OK,
@@ -153,9 +165,13 @@ async def purge_server_student_data(
     )
     exam_ids = exam_ids_result.scalars().all()
 
+    # Persistent students, enrolments and sealed course details are pupil data too (issue #374).
+    purged_roster = await purge_server_roster(db, teacher)
+
     if not exam_ids:
         return {
             "status": "ok",
+            "purged_roster_students": purged_roster,
             "purged_student_identities": 0,
             "purged_submissions": 0,
             "retention_until": retention_until.isoformat(),
@@ -187,6 +203,7 @@ async def purge_server_student_data(
 
     return {
         "status": "ok",
+        "purged_roster_students": purged_roster,
         "purged_student_identities": purged_students_count,
         "purged_submissions": purged_submissions_count,
         "retention_until": retention_until.isoformat(),

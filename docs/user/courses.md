@@ -1,0 +1,53 @@
+---
+editLink: false
+---
+
+# Courses and students {#courses}
+
+Under **Courses** (in the navigation bar) you manage your classes and courses with their students, across every exam and school year. You import a class list once, enter time extensions and large print once, and then take the students over into every exam of the course.
+
+## Create a course and add students {#create}
+
+- **New course** creates a course: name (for example *10a Maths*), subject, school year, grade and notes.
+- **Use a class list** works as on an [exam's Students page](students.md#student-data): a Mebis list, a pasted list or an Artemis course. Examance shows first what is added and what changes. Students already in the course are recognised by their ID, otherwise by name.
+- **Add student** adds a single student by hand.
+- **Edit** changes name, student number, Mebis ID, Artemis ID, e-mail address, [time extension and large print (A3)](students.md#special-needs), for one row or several ticked ones at once. Time extension and large print then apply to every exam you take the students into.
+- **Order** and the arrows in a row set the numbers in the course list; exams take them over and print them on the stickers.
+- Every student gets a fixed QR code content when created. Their stickers therefore carry the same code and the same [personal key](students.md#personal-keys) in every exam, even after you change the name.
+
+## Link exams to a course {#exams}
+
+1. When you create an exam (**New exam**) or later in its details (Overview), choose one of your courses in the first row, **Course**. The same row holds what the course fills in: **Subject** and **Grade** (where the course has them), **Class** and the printed class (the course name). They show as text with a pen: a click changes them. A value that differs from the course is highlighted, and the arrow beside it brings back the course's value.
+2. On the exam's **Students** page, the course sits in a strip at the top; without one, pick or create it there, since a whole class always comes from a course (single students can be added without one). **Take students over from the course** adds every student still in the course, with time extension, large print and number. While the exam's list is still empty, the take-over opens by itself when you visit the page. The class list itself is imported on the course page.
+3. When something changes in the course later (new students, a new e-mail address, a changed time extension), **Sync with course** brings the exam up to date.
+
+Before every sync Examance shows who is added, what changes for whom and who left the course. Only **Apply** writes anything. Students you had entered by hand or from Mebis before linking are recognised by their QR code or name and linked instead of added twice.
+
+**For this exam only.** The exam's list is a copy: what you change in an exam does not change the course, and a course never changes an exam on its own.
+- If you change something for a course student on the exam's Students page (say a time extension for this exam only, or the order), the row is marked *this exam only*. The sync leaves those values alone and lists them under "Changed for this exam only"; a tick there takes the course values again. In the table, a small ↺ beside each changed value takes the course value of just that field back at once.
+- You can add or remove single students in the exam. When someone from the course is missing at a sync, Examance offers to add them: ticked if they joined the course on or after the day the exam was created, otherwise unticked, since you probably removed them on purpose.
+
+## Students who leave {#leaving}
+
+When a student leaves the course during the school year (change of school, dropping out), tick them and choose **Record leaving**, with the date and a short note.
+
+- They stay in the course list, greyed out, and in every past exam with their results.
+- They are not taken into new exams. When syncing an existing exam you can remove them while their work is not scanned; scanned work always stays.
+- **Take back in** undoes a leaving date.
+- **Remove from course** takes a student out of this course only; **Delete** deletes them with every course membership. Both go to the [trash](trash.md). Their rows in existing exams stay either way.
+
+## A new school year {#years}
+
+**Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along.
+
+Every student stays the same person across years and courses. **History** (the clock icon in a row) lists their courses with school year and leaving date and the exams they were taken into. This is the basis for grade overviews across several years later.
+
+The Courses page groups courses by school year like the exam list (the current and later years open), plus "No school year" and the archive at the bottom. Archived courses can be viewed but not edited until you restore them from the archive.
+
+## Privacy {#privacy}
+
+- Only the **course name** is stored unencrypted on the server, like the class of an exam. Subject, school year, grade, notes and all student data (names, IDs, addresses, time extensions, large print, leaving dates) are encrypted.
+- They are stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. When you [switch the storage mode](settings.md#switching), they move along.
+- A [backup](backup.md) of a whole workspace contains courses and students; a backup of a single exam only its link.
+- **Former students.** When students have not been in a running course for longer than the time you set (24 months by default, **Settings → Reminder about former students**), the Courses page suggests deleting them. Nothing is deleted on its own.
+- **Access and erasure (GDPR).** In **History**, **Export data** exports everything the course management holds about a student. **GDPR erasure** deletes a student from every course at once, without the trash. Export and erase exam results in the exam itself.

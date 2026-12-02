@@ -9,7 +9,7 @@ Issue #47 ("Ensure consistent mode switching") reported that modes got mixed up,
 ## Model
 
 - **Every session is an account session.** The local passphrase vault and the `all-local` mode were discontinued; there is no migration (see "Legacy local data").
-- **Exams and exercises always live on the server.** The storage mode only decides where grading results live. Grading results are students, submissions with their scans and annotations, and per-exercise scores.
+- **Exams and exercises always live on the server.** The storage mode only decides where grading results live. Grading results are students, submissions with their scans and annotations, and per-exercise scores. Courses' sealed details, persistent students and their enrolments (issue #374, `docs/dev/courses.md`) count as results too; only course titles stay on the server in both modes.
 
   | Mode | Results live in |
   |---|---|

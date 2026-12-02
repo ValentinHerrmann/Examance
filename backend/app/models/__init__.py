@@ -3,6 +3,7 @@ from app.models.account_deletion_request import AccountDeletionRequest
 from app.models.agent_token import AgentToken
 from app.models.allowed_email_domain import AllowedEmailDomain
 from app.models.audit_log import AuditLog
+from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -41,6 +42,9 @@ __all__ = [
     "AllowedEmailDomain",
     "RefreshToken",
     "Exam",
+    "Course",
+    "CourseEnrolment",
+    "RosterStudent",
     "ResultShare",
     "ResultShareReview",
     "ResultDelivery",

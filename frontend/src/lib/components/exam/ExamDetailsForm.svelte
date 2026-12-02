@@ -31,6 +31,8 @@
     grade: string;
     klasse: string;
     course: string;
+    /** The linked course (issue #374), "" for none. */
+    courseId: string;
     datum: string;
     durationMinutes: number | null;
     readingMinutes: number | null;
@@ -47,6 +49,7 @@
     grade: e.grade || "",
     klasse: e.klasse || "",
     course: e.course || "",
+    courseId: e.courseId || "",
     datum: e.datum || "",
     durationMinutes: e.durationMinutes ?? null,
     readingMinutes: e.readingMinutes ?? null,
@@ -87,6 +90,7 @@
           grade: values.grade,
           klasse: values.klasse,
           course: values.course,
+          course_id: values.courseId || null,
           datum: values.datum,
           duration_minutes: values.durationMinutes,
           reading_minutes: values.readingMinutes,
@@ -99,7 +103,7 @@
         { silentError: true },
       );
     }
-    const updated: ExamRecord = { ...exam, ...values };
+    const updated: ExamRecord = { ...exam, ...values, courseId: values.courseId || null };
     await saveExamEncrypted(updated, get(sessionStore).sessionKey);
     saved = values;
     editor?.remember();
@@ -147,6 +151,7 @@
   bind:editGrade={edit.grade}
   bind:editKlasse={edit.klasse}
   bind:editCourse={edit.course}
+  bind:editCourseId={edit.courseId}
   bind:editDatum={edit.datum}
   bind:editDurationMinutes={edit.durationMinutes}
   bind:editReadingMinutes={edit.readingMinutes}

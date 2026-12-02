@@ -1,0 +1,53 @@
+---
+editLink: false
+---
+
+# Kurse und Schüler {#courses}
+
+Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse mit ihren Schüler:innen, über alle Prüfungen und Schuljahre hinweg. Sie importieren eine Klassenliste einmal, tragen Zeitzuschläge und Großdruck einmal ein und übernehmen die Schüler:innen dann in jede Prüfung des Kurses.
+
+## Kurs anlegen und Schüler eintragen {#create}
+
+- **Neuer Kurs** legt einen Kurs an: Name (zum Beispiel *10a Mathematik*), Fach, Schuljahr, Jahrgangsstufe und Notizen.
+- **Klassenliste übernehmen** funktioniert wie auf der Seite [Schüler einer Prüfung](students.md#student-data): Mebis-Liste, eingefügte Liste oder Artemis-Kurs. Examance zeigt vorher, was neu dazukommt und was sich ändert. Wer schon im Kurs ist, wird über die ID erkannt, sonst über den Namen.
+- **Schüler hinzufügen** legt eine einzelne Person von Hand an.
+- **Bearbeiten** ändert Name, Schülernummer, Mebis-ID, Artemis-ID, E-Mail-Adresse, [Zeitzuschlag und Großdruck (A3)](students.md#special-needs), für eine Zeile oder mehrere angekreuzte auf einmal. Zeitzuschlag und Großdruck gelten ab dann für jede Prüfung, in die Sie die Schüler:innen übernehmen.
+- **Reihenfolge** und die Pfeile in einer Zeile legen die Nummern in der Kursliste fest; sie werden in Prüfungen übernommen und auf Aufkleber gedruckt.
+- Jede Person bekommt beim Anlegen einen festen QR-Code-Inhalt. Dadurch tragen ihre Aufkleber in allen Prüfungen denselben Code und denselben [persönlichen Schlüssel](students.md#personal-keys), auch wenn Sie später den Namen ändern.
+
+## Prüfungen mit einem Kurs verknüpfen {#exams}
+
+1. Wählen Sie beim Anlegen einer Prüfung (**Neue Prüfung**) oder später in ihren Angaben (Übersicht) in der ersten Zeile **Kurs** einen Ihrer Kurse. In derselben Zeile stehen die Angaben, die der Kurs ausfüllt: **Fach** und **Jgst.** (soweit beim Kurs eingetragen), **Klasse** und die gedruckte Klasse (der Kursname). Sie erscheinen als Text mit Stift: Ein Klick ändert sie. Weicht ein Wert vom Kurs ab, ist er hervorgehoben, und der Pfeil daneben holt den Wert des Kurses zurück.
+2. Auf der Seite **Schüler** der Prüfung steht der Kurs oben in einer Leiste; ohne Kurs wählen oder anlegen Sie ihn dort, denn eine ganze Klasse kommt immer aus einem Kurs (einzelne Schüler:innen fügen Sie auch ohne Kurs hinzu). **Schüler aus dem Kurs übernehmen** übernimmt alle Schüler:innen, die noch im Kurs sind, mit Zeitzuschlag, Großdruck und Nummer. Ist die Liste der Prüfung noch leer, öffnet sich diese Übernahme beim ersten Besuch der Seite von selbst. Die Klassenliste selbst importieren Sie auf der Kursseite.
+3. Ändert sich später etwas im Kurs (neue Schüler:innen, eine neue E-Mail-Adresse, ein geänderter Zeitzuschlag), bringt **Mit Kurs abgleichen** die Prüfung auf den neuesten Stand.
+
+Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert und wer den Kurs verlassen hat. Erst **Übernehmen** schreibt etwas. Schüler:innen, die Sie vor der Verknüpfung schon von Hand oder aus Mebis eingetragen hatten, erkennt der Abgleich über den QR-Code oder den Namen und verknüpft sie, statt sie doppelt anzulegen.
+
+**Nur für diese Prüfung.** Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst.
+- Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses. In der Tabelle steht neben jedem geänderten Wert ein kleines ↺, das nur diesen Wert sofort wieder aus dem Kurs übernimmt.
+- Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie am Tag des Anlegens der Prüfung oder später in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben.
+
+## Austritte {#leaving}
+
+Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreuzen Sie die Person an und wählen **Austritt eintragen**, mit Datum und einer kurzen Notiz.
+
+- Die Person bleibt ausgegraut in der Kursliste und in allen bisherigen Prüfungen, mit ihren Ergebnissen.
+- In neue Prüfungen wird sie nicht mehr übernommen. Beim Abgleich einer bestehenden Prüfung können Sie sie entfernen, solange ihre Arbeit nicht eingescannt ist; eingescannte Arbeiten bleiben immer.
+- **Wieder aufnehmen** macht einen Austritt rückgängig.
+- **Aus Kurs entfernen** nimmt eine Person nur aus diesem Kurs; **Löschen** löscht sie mit allen Kurszuordnungen. Beides landet im [Papierkorb](trash.md). Ihre Zeilen in bestehenden Prüfungen bleiben in beiden Fällen.
+
+## Neues Schuljahr {#years}
+
+**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
+
+Jede Person bleibt dieselbe, auch über Jahre und Kurse hinweg. **Verlauf** (Uhr-Symbol in der Zeile) zeigt ihre Kurse mit Schuljahr und Austrittsdatum und die Prüfungen, in die sie übernommen wurde. Das ist die Grundlage für spätere Notenübersichten über mehrere Jahre.
+
+Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das laufende und spätere sind aufgeklappt), dazu „Ohne Schuljahr“ und ganz unten das Archiv. Archivierte Kurse lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
+
+## Datenschutz {#privacy}
+
+- Nur der **Kursname** wird unverschlüsselt auf dem Server gespeichert, wie die Klasse einer Prüfung. Fach, Schuljahr, Jahrgangsstufe, Notizen und alle Schülerdaten (Namen, IDs, Adressen, Zeitzuschläge, Großdruck, Austritte) sind verschlüsselt.
+- Sie liegen dort, wo Ihre Ergebnisse liegen: im Modus „Alles auf dem Server“ auf dem Server, im Hybrid-Modus nur in diesem Browser. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um.
+- Die [Sicherung](backup.md) eines ganzen Arbeitsbereichs enthält Kurse und Schüler:innen; die Sicherung einer einzelnen Prüfung nur deren Verknüpfung.
+- **Ehemalige Schüler:innen.** Sind Schüler:innen länger als die eingestellte Zeit (Standard 24 Monate, **Einstellungen → Erinnerung an ehemalige Schüler**) in keinem laufenden Kurs, schlägt die Seite Kurse vor, sie zu löschen. Gelöscht wird nichts von selbst.
+- **Auskunft und Löschung (DSGVO).** Im **Verlauf** exportiert **Daten exportieren** alles, was die Kursverwaltung über eine Person weiß. **DSGVO-Löschung** löscht eine Person sofort und ohne Papierkorb aus allen Kursen. Ergebnisse in Prüfungen exportieren und löschen Sie in der jeweiligen Prüfung.

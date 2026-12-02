@@ -29,6 +29,7 @@
       : [
           { href: "/", label: $t("nav.dashboard") },
           { href: "/exercises", label: $t("nav.exerciseLibrary") },
+          { href: "/courses", label: $t("nav.courses") },
           { href: "/analytics", label: $t("nav.analytics") },
         ]),
     { href: "/settings", label: $t("nav.settings") },

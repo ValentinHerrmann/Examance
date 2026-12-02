@@ -306,8 +306,6 @@ export const grading: Translations['grading'] = {
             bulkImport: 'Import lines',
             emptyState: 'No students in this exam yet. Add a student above or import from Excel.',
             colNum: '#',
-            colName: 'Student name',
-            colNumber: 'Student ID / number',
             colEmail: 'E-mail',
             colPseudonym: 'Pseudonym / code',
             colType: 'Type',

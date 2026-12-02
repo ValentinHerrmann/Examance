@@ -1,3 +1,4 @@
+import type { CourseExamFields } from '#lib/courses/courseExamFields';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
@@ -89,6 +90,16 @@ export const examRepository = {
   /** Writes only the hand-set ticks, so a page holding an older copy of the exam can never overwrite them with its save(). */
   async saveStepChecks(examId: string, checks: StepChecks): Promise<void> {
     const payload = { step_checks: checks };
+    try {
+      await api.patch(`/exams/${examId}`, payload, { silentError: true });
+    } catch (err: any) {
+      enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
+    }
+  },
+
+  /** Links the exam to a course and writes the values it fills (issue #374), like `saveStepChecks`: an exam held by a page without its links must never go through save(). */
+  async saveCourseLink(examId: string, courseId: string, fields: CourseExamFields): Promise<void> {
+    const payload = { course_id: courseId, course: fields.course, ...(fields.fach ? { fach: fields.fach } : {}), ...(fields.grade ? { grade: fields.grade } : {}) };
     try {
       await api.patch(`/exams/${examId}`, payload, { silentError: true });
     } catch (err: any) {

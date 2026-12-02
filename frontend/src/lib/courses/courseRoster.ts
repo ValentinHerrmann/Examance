@@ -1,0 +1,169 @@
+/** A course's students (issue #374, docs/dev/courses.md): members joined from enrolments and persistent students, shown and edited as class-list rows so the exam's class-list tools (`students/classList.ts`: import plan, numbering, edit warnings, the edit and import dialogs) work on a course unchanged. Every course roster write goes through this module. */
+
+import { stickerId } from '#lib/crypto/stickerKey';
+import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
+import type { Contact } from '#lib/lms/contacts';
+import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
+import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/students/classList';
+import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
+import { newTrashGroup } from '#lib/trash/group';
+
+export interface CourseMember {
+  enrolment: EnrolmentRecord;
+  student: RosterStudentRecord;
+}
+
+/** Everything the course pages read, loaded once. */
+export interface RosterData {
+  courses: CourseRecord[];
+  students: RosterStudentRecord[];
+  enrolments: EnrolmentRecord[];
+}
+
+export async function loadRoster(key: CryptoKey | null): Promise<RosterData> {
+  const [courses, students, enrolments] = await Promise.all([courseRepository.getAll(key), rosterStudentRepository.getAll(key), enrolmentRepository.getAll(key)]);
+  return { courses, students, enrolments };
+}
+
+/** Today as an ISO date in local time (enrolment dates are calendar days). */
+export function today(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Still in the course: no leaving date, or one still ahead. */
+export function isActive(enrolment: Pick<EnrolmentRecord, 'leftOn'>, on = today()): boolean {
+  return !enrolment.leftOn || enrolment.leftOn > on;
+}
+
+/** The members of one course; enrolments whose student is gone are left out. */
+export function membersOf(courseId: string, data: Pick<RosterData, 'students' | 'enrolments'>): CourseMember[] {
+  const byId = new Map(data.students.map((s) => [s.id, s]));
+  return data.enrolments.flatMap((enrolment) => {
+    const student = enrolment.courseId === courseId ? byId.get(enrolment.studentId) : undefined;
+    return student ? [{ enrolment, student }] : [];
+  });
+}
+
+/** A member as a class-list row: keyed by the student id (`pseudonymHmac`), the sticker payload as `pseudonymRaw`, the course number as `classPosition`. Never stored as an exam row. */
+export function asListRow(member: CourseMember): StudentRecord {
+  const { student, enrolment } = member;
+  return {
+    examId: enrolment.courseId,
+    pseudonymHmac: student.id,
+    pseudonymVersion: 2,
+    pseudonymRaw: student.stickerRaw,
+    studentName: student.studentName,
+    studentNumber: student.studentNumber,
+    email: student.email,
+    mebisId: student.mebisId,
+    artemisId: student.artemisId,
+    timeExtension: student.timeExtension,
+    largePrint: student.largePrint,
+    classPosition: enrolment.classPosition,
+    fromList: true,
+    piiCt: new Uint8Array(0),
+    piiIv: new Uint8Array(12),
+  };
+}
+
+/** The persistent student with a class-list row's edits; the sticker payload never changes. */
+function withRowFields(student: RosterStudentRecord, row: StudentRecord): RosterStudentRecord {
+  const next: RosterStudentRecord = { ...student };
+  for (const f of EDITABLE_FIELDS) next[f] = row[f]?.trim() || undefined;
+  next.timeExtension = row.timeExtension;
+  next.largePrint = row.largePrint || undefined;
+  return next;
+}
+
+/** A new persistent student from a contact: the sticker payload is minted once, from the LMS id or a stable id from the name. */
+export async function newRosterStudent(contact: Contact): Promise<RosterStudentRecord> {
+  const name = formatStudentName(contact.name);
+  const id = normalizeLmsId(contact.id);
+  return {
+    id: crypto.randomUUID(),
+    studentName: name,
+    email: contact.email ?? undefined,
+    ...(contact.source === 'mebis' && id ? { mebisId: id } : {}),
+    ...(contact.source === 'artemis' && id ? { artemisId: id } : {}),
+    stickerRaw: formatStudentQr(name, contact.id || (await stickerId(name))),
+  };
+}
+
+/** Writes the member rows an edit, renumbering or the edit dialog changed (`rows` are class-list rows of `members`). */
+export async function saveListRows(members: readonly CourseMember[], rows: readonly StudentRecord[], key: CryptoKey | null): Promise<void> {
+  const byStudent = new Map(members.map((m) => [m.student.id, m]));
+  for (const row of rows) {
+    const member = byStudent.get(row.pseudonymHmac);
+    if (!member) continue;
+    const student = withRowFields(member.student, row);
+    if (JSON.stringify(student) !== JSON.stringify(member.student)) await rosterStudentRepository.save(student, key); // NOSONAR: one row at a time keeps the error report simple
+    if (row.classPosition !== member.enrolment.classPosition) await enrolmentRepository.save({ ...member.enrolment, classPosition: row.classPosition }, key); // NOSONAR: as above
+  }
+}
+
+/** Enrols a persistent student at the end of the list (joined today). */
+export async function enrol(courseId: string, student: RosterStudentRecord, members: readonly CourseMember[], key: CryptoKey | null, position?: number): Promise<EnrolmentRecord> {
+  const enrolment: EnrolmentRecord = {
+    id: crypto.randomUUID(),
+    courseId,
+    studentId: student.id,
+    joinedOn: today(),
+    classPosition: position ?? nextClassPosition(members.map(asListRow)),
+  };
+  await enrolmentRepository.save(enrolment, key);
+  return enrolment;
+}
+
+/** A persistent student (or a list row) as the contact the class-list tools take; its id is the Mebis id, else the Artemis id. */
+export function contactOf(student: Pick<RosterStudentRecord, 'studentName' | 'mebisId' | 'artemisId' | 'email'>): Contact {
+  const mebis = normalizeLmsId(student.mebisId);
+  const artemis = normalizeLmsId(student.artemisId);
+  let source: Contact['source'] = 'list';
+  if (mebis) source = 'mebis';
+  else if (artemis) source = 'artemis';
+  return { name: student.studentName ?? '', id: mebis ?? artemis, email: student.email ?? null, source };
+}
+
+/** Adds one student typed into the edit dialog (a list row) as a new persistent student of the course. */
+export async function addTypedStudent(courseId: string, row: StudentRecord, members: readonly CourseMember[], key: CryptoKey | null): Promise<void> {
+  const base = await newRosterStudent(contactOf(row));
+  const student = withRowFields(base, row);
+  await rosterStudentRepository.save(student, key);
+  await enrol(courseId, student, members, key);
+}
+
+/** Writes a class-list import plan (`planImport` over `asListRow` rows) into the course: matched students get the list's address and ids, new ones become persistent students in the file's order. */
+export async function applyCourseImport(courseId: string, plan: ImportPlan, members: readonly CourseMember[], key: CryptoKey | null): Promise<void> {
+  const byStudent = new Map(members.map((m) => [m.student.id, m]));
+  for (const { student: row, changes } of plan.update) {
+    const member = byStudent.get(row.pseudonymHmac);
+    if (member) await rosterStudentRepository.save(withRowFields(member.student, { ...row, ...changes }), key); // NOSONAR: one row at a time keeps the order and the error report simple
+  }
+  const next = nextClassPosition(members.map(asListRow));
+  for (const [i, contact] of plan.add.entries()) {
+    const student = await newRosterStudent(contact); // NOSONAR: as above
+    await rosterStudentRepository.save(student, key); // NOSONAR: as above
+    await enrol(courseId, student, members, key, next === undefined ? undefined : next + i); // NOSONAR: as above
+  }
+}
+
+/** Marks members as left on `leftOn` (drop-out, change of school), or back in the course with `leftOn` null. */
+export async function setLeft(members: readonly CourseMember[], leftOn: string | null, note: string | undefined, key: CryptoKey | null): Promise<void> {
+  for (const { enrolment } of members) {
+    const next: EnrolmentRecord = { ...enrolment, leftOn: leftOn ?? undefined, leftNote: leftOn ? note?.trim() || undefined : undefined };
+    await enrolmentRepository.save(next, key); // NOSONAR: one row at a time keeps the error report simple
+  }
+}
+
+/** Removes members from the course (to the trash); the persistent students and their exam rows stay. */
+export async function removeFromCourse(members: readonly CourseMember[]): Promise<void> {
+  const group = newTrashGroup();
+  for (const { enrolment } of members) await enrolmentRepository.delete(enrolment.id, { group }); // NOSONAR: one row at a time, one trash group
+}
+
+/** Deletes persistent students entirely (to the trash), with every enrolment; their exam rows stay. */
+export async function deleteStudents(students: readonly RosterStudentRecord[]): Promise<void> {
+  const group = newTrashGroup();
+  for (const student of students) await rosterStudentRepository.delete(student.id, { group }); // NOSONAR: as above
+}

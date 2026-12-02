@@ -1,4 +1,5 @@
 /** The browser's trash for hybrid results (issue #125): what a local delete removed, kept as stored (still sealed) for the grace period. The server keeps its own trash; `trashService.ts` shows both as one. */
+import type { Table } from 'dexie';
 import { db } from '#lib/db/db';
 import { decryptSubmission } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
@@ -134,6 +135,23 @@ async function restoreReview(row: GradingReviewRecord, result: RestoreResult): P
   tally(result, 'grading_reviews');
 }
 
+/** Puts back missing course details, persistent students and enrolments (issue #374), never over a live row; an enrolment needs its student. */
+async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): Promise<void> {
+  const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<boolean> = async () => true) => {
+    for (const row of new Map(rows.map((r) => [r.id, r])).values()) {
+      if (await table.get(row.id)) result.skipped.push({ table: name, id: row.id, reason: 'already_exists' }); // NOSONAR: each row is checked against the live table, one at a time
+      else if (!(await ready(row))) result.skipped.push({ table: name, id: row.id, reason: 'parent_missing' }); // NOSONAR: as above
+      else {
+        await table.add(row); // NOSONAR: as above
+        tally(result, name);
+      }
+    }
+  };
+  await put(db.courseDetails, 'courses', items.flatMap((i) => i.rows.courseDetails ?? []));
+  await put(db.rosterStudents, 'roster_students', items.flatMap((i) => i.rows.rosterStudents ?? []));
+  await put(db.courseEnrolments, 'course_enrolments', items.flatMap((i) => i.rows.courseEnrolments ?? []), async (row) => !!(await db.rosterStudents.get(row.studentId)));
+}
+
 /** Puts a cleared submission back only while it is still cleared: grading added since is never overwritten. */
 async function refill(row: SubmissionRecord, key: CryptoKey | null, result: RestoreResult): Promise<void> {
   const live = await db.submissions.get(row.id);
@@ -157,17 +175,17 @@ async function restoreAll<T>(rows: T[], keyOf: (row: T) => string, restore: (row
   await Promise.all(unique.map(restore));
 }
 
-/** Entries whose exam still exists; the others are reported as `parent_missing`. */
+/** Entries whose exam still exists (course and roster entries have none); the others are reported as `parent_missing`. */
 async function withLiveExam(
   items: LocalTrashRecord[],
   examExists: (examId: string) => Promise<boolean>,
   result: RestoreResult
 ): Promise<LocalTrashRecord[]> {
-  const examIds = [...new Set(items.map((item) => item.examId))];
+  const examIds = [...new Set(items.flatMap((item) => (item.examId ? [item.examId] : [])))];
   const exists = await Promise.all(examIds.map(examExists));
   const live = new Map(examIds.map((id, i) => [id, exists[i]]));
   return items.filter((item) => {
-    if (live.get(item.examId)) return true;
+    if (!item.examId || live.get(item.examId)) return true;
     result.skipped.push({ table: 'exams', id: item.examId, reason: 'parent_missing' });
     return false;
   });
@@ -193,6 +211,7 @@ async function restoreGroupInto(
   await restoreAll(reviews, (row) => row.submissionId, (row) => restoreReview(row, result));
   const cleared = usable.flatMap((item) => item.cleared ?? []);
   await restoreAll(cleared, (row) => row.id, (row) => refill(row, key, result));
+  await restoreRoster(usable, result);
   // Only restored entries leave; skipped ones wait for their grace period (issue #281).
   await db.trash.bulkDelete(usable.map((item) => item.id));
 }
@@ -225,6 +244,20 @@ async function purgeStudentFromItem(item: LocalTrashRecord, target: string): Pro
   const left = Object.values(rows).some((list) => list && list.length > 0) || cleared.length > 0;
   if (left) await db.trash.put({ ...item, rows, cleared });
   else await db.trash.delete(item.id);
+}
+
+/** GDPR erasure: drops one persistent student and their enrolments from this browser's trash (issue #374). */
+export async function purgeLocalRosterStudent(studentId: string): Promise<void> {
+  if (!hasTrash()) return;
+  for (const item of await db.trash.toArray()) {
+    const students = item.rows.rosterStudents ?? [];
+    const enrolments = item.rows.courseEnrolments ?? [];
+    if (!students.some((s) => s.id === studentId) && !enrolments.some((e) => e.studentId === studentId)) continue;
+    const rows = { ...item.rows, rosterStudents: students.filter((s) => s.id !== studentId), courseEnrolments: enrolments.filter((e) => e.studentId !== studentId) };
+    const left = Object.values(rows).some((list) => list && list.length > 0) || (item.cleared?.length ?? 0) > 0;
+    if (left) await db.trash.put({ ...item, rows }); // NOSONAR: one trash item at a time
+    else await db.trash.delete(item.id); // NOSONAR: as above
+  }
 }
 
 /** GDPR erasure: drops every row of one student (compared by join key) from this browser's trash. */

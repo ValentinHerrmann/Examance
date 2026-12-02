@@ -23,6 +23,7 @@
   import OmrDonationCard from "#lib/components/settings/OmrDonationCard.svelte";
   import ShareDefaultCard from "#lib/components/settings/ShareDefaultCard.svelte";
   import ReviewMailCard from "#lib/components/settings/ReviewMailCard.svelte";
+  import RosterReminderCard from "#lib/components/settings/RosterReminderCard.svelte";
   import AgentAccessCard from "#lib/components/settings/AgentAccessCard.svelte";
   import AccountLogoCard from "#lib/components/logo/AccountLogoCard.svelte";
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
@@ -158,6 +159,7 @@
       { id: "examtimer", label: $t("settings.examTimer.heading") },
       { id: "storage-policy", label: $t("settings.storage.heading") },
       ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }] : []),
+      { id: "roster-reminder", label: $t("courses.settings.reminderLabel") },
       ...(donationAvailable || $trainingDonationStore.enabled
         ? [{ id: "donation", label: $t("settings.donation.heading") }]
         : []),
@@ -247,6 +249,8 @@
         <ShareDefaultCard />
 
         <ReviewMailCard />
+
+        <RosterReminderCard />
 
         <OmrDonationCard
           enabled={$trainingDonationStore.enabled}

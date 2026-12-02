@@ -3,8 +3,9 @@ import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { decryptStudent } from '#lib/db/dbEncryption';
-import type { LocalTrashRecord, StudentRecord } from '#lib/db/schema';
+import { decryptRosterStudent, decryptStudent } from '#lib/db/dbEncryption';
+import type { LocalTrashRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
+import { mapApiToRosterStudent } from '#lib/repositories/rosterRepository';
 import { examRepository } from '#lib/repositories/examRepository';
 import { mapApiToStudentRecord } from '#lib/repositories/resultMapping';
 import { listServerTrash, purgeServerGroup, restoreServerGroup, type RestoreResult, type ServerTrashEntry, type ServerTrashList } from './api';
@@ -45,6 +46,13 @@ async function studentName(record: StudentRecord | undefined, key: CryptoKey | n
   return open.studentName || open.fallbackCode || undefined;
 }
 
+/** Name of a persistent student (issue #374), from a browser row or a server label. */
+async function rosterName(record: RosterStudentRecord | undefined, key: CryptoKey | null): Promise<string | undefined> {
+  if (!record?.payloadCt) return undefined;
+  const open = await decryptRosterStudent(record, key);
+  return open.decryptFailed ? undefined : open.studentName || undefined;
+}
+
 const shortPseudonym = (hmac: unknown) => (typeof hmac === 'string' && hmac ? `#${hmac.slice(0, 4).toUpperCase()}` : undefined);
 
 async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promise<TrashItemView> {
@@ -55,10 +63,13 @@ async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promi
     kind: entry.kind,
     local: false,
     examId: label.exam_id ?? undefined,
-    examTitle: label.exam_title ?? undefined,
+    examTitle: label.exam_title ?? label.course_title ?? undefined,
     exerciseName: label.exercise_name ?? undefined,
     filename: label.filename ?? undefined,
-    student: (await studentName(identity, key)) ?? shortPseudonym(label.pseudonym_hmac),
+    student:
+      (await studentName(identity, key)) ??
+      (label.student_id ? await rosterName(mapApiToRosterStudent({ id: label.student_id, payload_ciphertext_b64: label.payload_ciphertext_b64, payload_iv_b64: label.payload_iv_b64, key_id_b64: '' }), key) : undefined) ??
+      shortPseudonym(label.pseudonym_hmac),
     counts: label.counts ?? {},
   };
 }
@@ -70,14 +81,17 @@ async function localItem(entry: LocalTrashRecord, titles: Map<string, string>, k
   if (entry.rows.exerciseScores?.length) counts.exercise_scores = entry.rows.exerciseScores.length;
   if (entry.rows.gradingReviews?.length) counts.grading_reviews = entry.rows.gradingReviews.length;
   if (entry.cleared?.length) counts.scan_submissions = (counts.scan_submissions ?? 0) + entry.cleared.length;
+  if (entry.rows.rosterStudents?.length) counts.roster_students = entry.rows.rosterStudents.length;
+  if (entry.rows.courseEnrolments?.length) counts.course_enrolments = entry.rows.courseEnrolments.length;
+  if (entry.rows.courseDetails?.length) counts.courses = entry.rows.courseDetails.length;
   const single = entry.kind === 'exam' ? undefined : entry.rows.examStudents?.[0];
   return {
     id: entry.id,
     kind: entry.kind,
     local: true,
     examId: entry.examId,
-    examTitle: titles.get(entry.examId),
-    student: (await studentName(single, key)) ?? shortPseudonym(entry.pseudonymHmac),
+    examTitle: entry.examId ? titles.get(entry.examId) : entry.courseTitle,
+    student: (await studentName(single, key)) ?? (await rosterName(entry.rows.rosterStudents?.[0], key)) ?? shortPseudonym(entry.pseudonymHmac),
     counts,
   };
 }
@@ -150,7 +164,7 @@ export async function restoreGroup(group: TrashGroupView): Promise<RestoreResult
     }
   } finally {
     // Restored results count again (issue #238), also when a later part failed after the server part came back.
-    for (const examId of new Set(group.items.map((item) => item.examId))) markStatisticsDirty(examId);
+    for (const examId of new Set(group.items.flatMap((item) => (item.examId ? [item.examId] : [])))) markStatisticsDirty(examId);
   }
   return result;
 }

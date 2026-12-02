@@ -6,6 +6,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.course import Course
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -46,6 +47,11 @@ async def find_own_exercise(
     return await db.scalar(
         select(Exercise).where(Exercise.id == exercise_id, Exercise.teacher_id == teacher_id)
     )
+
+
+async def find_own_course(db: AsyncSession, teacher_id: uuid.UUID, course_id: uuid.UUID) -> Course | None:
+    """The teacher's course, or None for a missing or foreign one: the one ownership check for courses (issue #374)."""
+    return await db.scalar(select(Course).where(Course.id == course_id, Course.teacher_id == teacher_id))
 
 
 def exercise_response(row: ExerciseRow, default_version: uuid.UUID | None = None) -> ExerciseResponse:

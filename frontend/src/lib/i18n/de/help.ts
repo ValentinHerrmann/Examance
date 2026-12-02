@@ -311,6 +311,26 @@ export const help = {
                 p1: 'Für jede korrigierte Prüfung führt Examance anonyme, verschlüsselte Statistiken ohne Namen und Scans, die nur Sie sehen. Sie bleiben erhalten, wenn die Ergebnisse nach der Aufbewahrungsfrist gelöscht werden, und auf Wunsch auch nach dem Löschen der Prüfung.',
             },
         },
+        courses: {
+            title: 'Kurse und Schüler',
+            summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',
+            s1: {
+                h: 'Kurse anlegen',
+                p1: 'Unter „Kurse“ legen Sie Ihre Klassen und Kurse an und importieren die Klassenliste einmal (Mebis, eingefügte Liste oder Artemis). Zeitzuschlag und A3-Druck tragen Sie beim Schüler ein; sie gelten dann für jede Prüfung des Kurses.',
+            },
+            s2: {
+                h: 'Prüfungen verknüpfen',
+                p1: 'Wählen Sie den Kurs beim Anlegen der Prüfung oder später in ihren Angaben in der ersten Zeile „Kurs“; Fach, Jahrgangsstufe und Klasse daneben füllt der Kurs aus, ein Klick auf den Stift ändert sie. Auf der Seite „Schüler“ der Prüfung übernehmen Sie die Schüler mit „Schüler aus dem Kurs übernehmen“ (bei leerer Liste öffnet sich das von selbst) und bringen sie später mit „Mit Kurs abgleichen“ auf den neuesten Stand. Was Sie dort nur für diese Prüfung ändern, bleibt beim Abgleich erhalten; vor jedem Abgleich sehen Sie, was sich ändert.',
+            },
+            s3: {
+                h: 'Austritte und neues Schuljahr',
+                p1: 'Verlässt ein Schüler den Kurs, tragen Sie den Austritt ein: Er bleibt ausgegraut sichtbar, mit seinen bisherigen Prüfungen, kommt aber in neue Prüfungen nicht mehr. „Ins nächste Schuljahr“ legt einen neuen Kurs mit den gewählten Schülern an und archiviert den alten; der Verlauf jedes Schülers bleibt erhalten.',
+            },
+            s4: {
+                h: 'Datenschutz',
+                p1: 'Nur der Kursname liegt unverschlüsselt auf dem Server. Alle Schülerdaten sind verschlüsselt und liegen dort, wo Ihre Ergebnisse liegen. Nach einer einstellbaren Zeit ohne laufenden Kurs schlägt die Seite vor, ehemalige Schüler zu löschen.',
+            },
+        },
         trash: {
             title: 'Papierkorb',
             summary: 'Versehentlich Gelöschtes 7 Tage lang zurückholen.',

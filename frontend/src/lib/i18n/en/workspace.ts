@@ -58,6 +58,8 @@ export const workspace: Translations['workspace'] = {
             logos: 'Exam logos',
             reviews: 'Grading reviews',
             auditLogs: 'Audit entries',
+            courses: 'Courses',
+            rosterStudents: 'Course students',
         },
         outcome: {
             included: 'Included',

@@ -56,6 +56,8 @@ export const workspace = {
             logos: 'Klausur-Logos',
             reviews: 'Einsichten',
             auditLogs: 'Protokolleinträge',
+            courses: 'Kurse',
+            rosterStudents: 'Schüler in Kursen',
         },
         outcome: {
             included: 'Enthalten',

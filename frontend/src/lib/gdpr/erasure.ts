@@ -2,7 +2,7 @@
 
 import { db } from '#lib/db/db';
 import { sessionStore } from '#lib/stores/session';
-import { encryptAuditEntry } from '#lib/db/dbEncryption';
+import { sealAuditEntry } from './audit';
 import { joinKey, joinKeys, pseudonymBase } from '#lib/crypto/pseudonymKey';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
@@ -52,13 +52,7 @@ export async function eraseStudent(student: ErasedStudent): Promise<ErasureResul
 
   const key = get(sessionStore).sessionKey;
   const queuedBefore = get(pendingWritesCount);
-  const encryptedAudit = await encryptAuditEntry({
-    id: auditId,
-    action: 'DELETE',
-    targetId: target,
-    timestamp: new Date().toISOString(),
-    note: 'GDPR Art. 17 student erasure',
-  }, key);
+  const encryptedAudit = await sealAuditEntry('DELETE', target, 'GDPR Art. 17 student erasure', key, auditId);
 
   if (resultsAreLocal()) await deleteServerCopy(student, target);
   const matchingSubs = await submissionsOf(examId, target, key);

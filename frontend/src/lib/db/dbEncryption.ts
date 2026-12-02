@@ -4,9 +4,12 @@ import { MissingSessionKeyError, type MaybeUndecryptable } from './decryptGuard'
 import {
   AUDIT_CODEC,
   BYTES_AAD,
+  COURSE_CODEC,
+  ENROLMENT_CODEC,
   EXAM_CODEC,
   EXERCISE_CODEC,
   REVIEW_CODEC,
+  ROSTER_STUDENT_CODEC,
   SCORE_CODEC,
   STUDENT_CODEC,
   SUBMISSION_CODEC,
@@ -24,6 +27,9 @@ import { db } from '#lib/db/db';
 import { sessionFallbackKeys } from '#lib/stores/session';
 import { vaultIntegrityStore } from '#lib/stores/vaultIntegrity';
 import type {
+  CourseRecord,
+  EnrolmentRecord,
+  RosterStudentRecord,
   ExamRecord,
   ExerciseRecord,
   ExerciseResourceRecord,
@@ -119,6 +125,12 @@ export const encryptStudent = (r: StudentRecord, k: Key) => sealRecord(r, k, STU
 export const decryptStudent = (r: StudentRecord, k: Key) => openRecord(r, k, STUDENT_CODEC);
 export const encryptSubmission = (r: SubmissionRecord, k: Key) => sealRecord(r, k, SUBMISSION_CODEC);
 export const decryptSubmission = (r: SubmissionRecord, k: Key) => openRecord(r, k, SUBMISSION_CODEC);
+export const encryptCourse = (r: CourseRecord, k: Key) => sealRecord(r, k, COURSE_CODEC);
+export const decryptCourse = (r: CourseRecord, k: Key) => openRecord(r, k, COURSE_CODEC);
+export const encryptRosterStudent = (r: RosterStudentRecord, k: Key) => sealRecord(r, k, ROSTER_STUDENT_CODEC);
+export const decryptRosterStudent = (r: RosterStudentRecord, k: Key) => openRecord(r, k, ROSTER_STUDENT_CODEC);
+export const encryptEnrolment = (r: EnrolmentRecord, k: Key) => sealRecord(r, k, ENROLMENT_CODEC);
+export const decryptEnrolment = (r: EnrolmentRecord, k: Key) => openRecord(r, k, ENROLMENT_CODEC);
 export const encryptAuditEntry = (r: AuditEntry, k: Key) => sealRecord(r, k, AUDIT_CODEC);
 export const decryptAuditEntry = (r: AuditEntry, k: Key) => openRecord(r, k, AUDIT_CODEC);
 

@@ -41,6 +41,7 @@ export function mainRoutes(examId: string): RouteSpec[] {
     { name: 'analytics', path: '/analytics' },
     { name: 'settings', path: '/settings' },
     { name: 'trash', path: '/trash' },
+    { name: 'courses', path: '/courses' },
     { name: 'help', path: '/help' },
     { name: 'impressum', path: '/legal/impressum' },
     { name: 'exam-new', path: '/exam/new' },

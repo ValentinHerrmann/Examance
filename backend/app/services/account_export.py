@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit_log import AuditLog
+from app.models.course import Course
 from app.models.exam import Exam
 from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
@@ -87,8 +88,24 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
         )
     ).scalars().all()
 
+    # Course titles are the teacher's own labels; the sealed details and the students are pupil data (client-side export).
+    courses = (
+        await db.execute(
+            select(Course).where(Course.teacher_id == teacher.id).order_by(Course.created_at.asc())
+        )
+    ).scalars().all()
+
     return {
         "generated_at": datetime.now(UTC).isoformat(),
+        "courses": [
+            {
+                "id": str(c.id),
+                "title": c.title,
+                "archived_at": _iso(c.archived_at),
+                "created_at": _iso(c.created_at),
+            }
+            for c in courses
+        ],
         "account": {
             "id": str(teacher.id),
             "email": teacher.email,
@@ -104,6 +121,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
             "grading_controls_side": teacher.grading_controls_side,
             "grading_scratch_out": teacher.grading_scratch_out,
             "preview_drawn_pages": teacher.preview_drawn_pages,
+            "roster_reminder_months": teacher.roster_reminder_months,
             # The logo is printed on the exams, so the export carries the file itself. "default" prints the bundled default logo, which is not the teacher's data.
             "exam_logo": (
                 {"mode": "default"}

@@ -44,6 +44,7 @@ from app.services.exam_queries import (
     exercise_response,
     fetch_exam_exercises,
     fetch_exam_mc_groups,
+    find_own_course,
     find_own_exercise,
     load_exam_response,
     load_exam_responses,
@@ -96,7 +97,7 @@ _HEADER_FIELDS = (
     "dotted_fields",
 )
 # What a duplicate takes over; the title, retention and versions are set separately.
-_COPIED_FIELDS = (*_HEADER_FIELDS, "extra_notes")
+_COPIED_FIELDS = (*_HEADER_FIELDS, "extra_notes", "course_id")
 # Update keeps the stored value for a null here, except `topic` (null or blank clears it).
 _UPDATED_FIELDS = {"title", "retention_until", *_HEADER_FIELDS}
 
@@ -112,6 +113,17 @@ async def _resolve_linkable_exercise(
             detail="Referenced exercise not found.",
         )
     return ex
+
+
+async def _linkable_course(course_id: uuid.UUID, teacher: Teacher, db: AsyncSession) -> uuid.UUID:
+    """Only the teacher's own course may be linked (issue #374); anything else is 404."""
+    if await find_own_course(db, teacher.id, course_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+            headers={"code": "ERR_COURSE_NOT_FOUND"},
+        )
+    return course_id
 
 
 def _resolve_mc_group_id(
@@ -332,6 +344,8 @@ async def create_exam(
     }
     if body.id:
         kwargs["id"] = body.id
+    if body.course_id is not None:
+        kwargs["course_id"] = await _linkable_course(body.course_id, teacher, db)
     exam = Exam(**kwargs)
     db.add(exam)
     # Client-chosen ids let local-mode records keep their UUID when syncing. A collision must be a deterministic 409, not an IntegrityError surfacing as a 500 — which would distinguish "id exists" from "id is free".
@@ -589,6 +603,10 @@ async def update_exam(
 ) -> ExamResponse:
     """Update exam details and exercise links."""
     _apply_exam_fields(body, exam)
+    if "course_id" in body.model_fields_set:
+        exam.course_id = (
+            await _linkable_course(body.course_id, teacher, db) if body.course_id else None
+        )
 
     await _trash_dropped_links(body, exam, trash_scope, db)
     versions = await _apply_versions(body, exam, db)

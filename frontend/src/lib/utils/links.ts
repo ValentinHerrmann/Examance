@@ -3,6 +3,7 @@
 const q = encodeURIComponent;
 
 export const examHref = (examId: string) => `/exam/${q(examId)}`;
+export const courseHref = (courseId: string) => `/courses/${q(courseId)}`;
 export const contentHref = (examId: string) => `/exam/${q(examId)}/content`;
 export const archiveHref = (examId: string) => `/exam/${q(examId)}/export`;
 export const shareHref = (examId: string) => `/exam/${q(examId)}/review`;

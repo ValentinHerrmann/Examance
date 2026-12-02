@@ -1,5 +1,6 @@
 /** Export a .bgproj archive, encrypting records with a fresh Argon2id key from the export password. Freshness invariant: a new 16-byte salt and 12-byte nonce MUST be generated on every pack (ciphertext uniqueness, no key/nonce reuse or replay). */
 
+import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import type { StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
 import { get } from 'svelte/store';
@@ -192,6 +193,13 @@ async function loadArchivedStatistics(key: CryptoKey | null, scopeIds: Set<strin
   }
 }
 
+/** Courses, persistent students and enrolments for a whole-workspace archive; none for a single-exam one. */
+async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> | null) {
+  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [] };
+  const [courses, rosterStudents, courseEnrolments] = await Promise.all([courseRepository.getAll(key), rosterStudentRepository.getAll(key), enrolmentRepository.getAll(key)]);
+  return { courses, rosterStudents, courseEnrolments };
+}
+
 export async function packProject(
   password: string,
   onProgress?: ProgressCallback,
@@ -233,6 +241,9 @@ export async function packProject(
   const auditLogs = await loadAuditLogs(key, auditTargets);
   // Kept anonymous statistics of the exams in scope (issue #238); the importer prefers rebuilding them from results.
   const examStatistics = await loadArchivedStatistics(key, new Set(exams.map((e) => e.id)), report);
+
+  // Courses and persistent students travel with a whole-workspace archive only (issue #374); a single exam keeps just its course link.
+  const roster = await loadArchivedRoster(key, onlyExams);
 
   // Exercise links and MC groups, per exam, through the repository for the same reason: the local Dexie tables can be empty in server-backed modes.
   const structures = await Promise.all(exams.map((e) => examRepository.getStructure(e.id)));
@@ -306,6 +317,7 @@ export async function packProject(
     examLogos,
     auditLogs,
     examStatistics,
+    ...roster,
   };
 
   // 5. Encrypt payload with fresh archive session key using header nonce as IV. Bytes are encoded
@@ -352,6 +364,8 @@ export async function packProject(
   bump(report, 'resources', 'included', exerciseResources.length);
   bump(report, 'logos', 'included', examLogos.filter((l) => l.bytes).length);
   bump(report, 'auditLogs', 'included', auditLogs.length);
+  bump(report, 'courses', 'included', roster.courses.length);
+  bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
   if (!includeExerciseCode) report.withheld.push('exerciseCode', 'resourceFiles');
   // Answer-sheet templates are rebuilt from the exercises when needed; they never travel.
   report.withheld.push('omrTemplates');

@@ -4,10 +4,13 @@ import { encrypt, toArrayBuffer } from './aesGcm';
 import { assertEncryptable, markDecryptFailed, type MaybeUndecryptable } from '#lib/db/decryptGuard';
 import type {
   AuditEntry,
+  CourseRecord,
+  EnrolmentRecord,
   ExamRecord,
   ExerciseRecord,
   ExerciseScoreRecord,
   GradingReviewRecord,
+  RosterStudentRecord,
   StudentRecord,
   SubmissionRecord,
 } from '#lib/db/schema';
@@ -150,7 +153,7 @@ export const EXAM_CODEC: RecordCodec<ExamRecord> = {
   kind: 'exam',
   plain: ['id', 'teacherId', 'retentionUntil', 'compilationStatus', 'createdAt', 'isDirty', 'pseudonymVersion'],
   sealed: [
-    'title', 'testart', 'grade', 'klasse', 'course', 'datum', 'durationMinutes', 'readingMinutes', 'nr', 'fach', 'topic', 'lehrernachname',
+    'title', 'testart', 'grade', 'klasse', 'course', 'courseId', 'datum', 'durationMinutes', 'readingMinutes', 'nr', 'fach', 'topic', 'lehrernachname',
     'infoText', 'latexPreamble', 'latexTemplate', 'gradingKey',
     // `pageBreaks` only for copies sealed before versions (issues #339, #348): `versionsOf` reads them as version A's.
     'versions', 'pageBreaks', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'printLayout', 'stickerSpots', 'printMode',
@@ -191,9 +194,32 @@ export const REVIEW_CODEC: RecordCodec<GradingReviewRecord> = {
 export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
   kind: 'student',
   plain: ['examId', 'pseudonymHmac', 'pseudonymVersion', 'piiCt', 'piiIv'],
-  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'versionId', 'pseudonymRaw', 'pseudonymBase'],
+  sealed: ['fallbackCode', 'studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'fromList', 'classPosition', 'timeExtension', 'largePrint', 'versionId', 'rosterStudentId', 'examOverrides', 'pseudonymRaw', 'pseudonymBase'],
   // Only keyed rows: a version-1 row is renamed on the server by the re-key, which must not strand its payload.
   aad: (r) => (r.pseudonymVersion === 2 ? aadFor('student', r.examId, r.pseudonymHmac) : undefined),
+};
+
+// Courses and persistent students (issue #374): the title is plain on the server, so it is a plain field here; the details are the payload.
+export const COURSE_CODEC: RecordCodec<CourseRecord> = {
+  kind: 'course',
+  plain: ['id', 'title', 'archivedAt', 'createdAt'],
+  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId'],
+  aad: (r) => aadFor('courseDetails', r.id),
+};
+
+export const ROSTER_STUDENT_CODEC: RecordCodec<RosterStudentRecord> = {
+  kind: 'rosterStudent',
+  plain: ['id', 'updatedAt'],
+  sealed: ['studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'stickerRaw', 'timeExtension', 'largePrint', 'notes'],
+  aad: (r) => aadFor('rosterStudent', r.id),
+};
+
+// Bound to course and student: an enrolment payload copied onto another pair fails to open.
+export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
+  kind: 'enrolment',
+  plain: ['id', 'courseId', 'studentId', 'updatedAt'],
+  sealed: ['classPosition', 'joinedOn', 'leftOn', 'leftNote'],
+  aad: (r) => aadFor('enrolment', r.id, r.courseId, r.studentId),
 };
 
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {

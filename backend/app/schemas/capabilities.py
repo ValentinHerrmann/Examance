@@ -28,6 +28,8 @@ class CapabilitiesOut(BaseModel):
     grading_scratch_out: bool = True
     # The exercise editor's preview draws pages from the engine (issue #352); a stored null reads as on.
     preview_drawn_pages: bool = True
+    # Months after which students without an active course are offered for deletion (issue #374); null = 24.
+    roster_reminder_months: int | None = None
 
 
 class StorageModeUpdate(BaseModel):

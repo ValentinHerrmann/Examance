@@ -301,6 +301,10 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 *What the table means per location.* It describes the browser representation (IndexedDB). On the server, everything above is client-side encrypted **except** the LaTeX of exams and exercises and `total_score`, which are plaintext there (see below). In `all-server` mode IndexedDB is only a purged-on-lock cache; in `hybrid` mode `students`, `submissions` and `exerciseScores` exist only in IndexedDB.
 
+### Courses and persistent students (issue #374)
+
+A teacher's courses, the students in them across exams and years, and the enrolments between them (`docs/dev/courses.md`). Only the course **title** is plaintext on the server (it is printed on exams like the class). Course details, the persistent students (name, ids, e-mail, sticker payload, time extension, large print) and the enrolments (class number, joining and leaving dates) are sealed client-side under the account data key with row-bound AAD (`courseDetails`, `rosterStudent`, `enrolment`) and follow the results mode: server rows in `all-server`, IndexedDB only in `hybrid`, moved by `resultsMover.ts`. Retention: no automatic expiry; the Courses page reminds the teacher after `teachers.roster_reminder_months` (default 24) without a running course, deletes go through the trash, `?permanent=true` and `gdpr/rosterSubject.ts` are the Art. 17 erasure, and the server purge on a move to hybrid erases the server roster too.
+
 ### Per-exercise scores on the server
 
 In `all-server` mode, per-exercise results live in the server's

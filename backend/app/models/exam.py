@@ -56,6 +56,10 @@ class Exam(Base):
     klasse: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # Printed course (\Klasse) when set; empty means grade + klasse (issue #212).
     course: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # The teacher's course this exam was written in (issue #374); the printed text stays in klasse/course.
+    course_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     datum: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # Working time in whole minutes (issue #265); `datum` holds the date only, legacy texts keep their bracket.
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)

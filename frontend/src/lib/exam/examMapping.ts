@@ -94,6 +94,7 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     grade: raw.grade,
     klasse: raw.klasse,
     course: raw.course ?? undefined,
+    courseId: raw.course_id ?? raw.courseId ?? null,
     // An old record or archive still carries the minutes in the date's bracket (issue #265).
     ...datumFields(raw),
     readingMinutes: raw.reading_minutes ?? raw.readingMinutes ?? null,
@@ -134,6 +135,8 @@ export function mapExamRecordToApi(exam: ExamRecord): any {
     grade: exam.grade,
     klasse: exam.klasse,
     course: exam.course ?? "",
+    // Undefined leaves the stored link alone, null unlinks it (issue #374).
+    ...(exam.courseId === undefined ? {} : { course_id: exam.courseId }),
     datum: datumFields(exam).datum,
     duration_minutes: datumFields(exam).durationMinutes,
     reading_minutes: exam.readingMinutes ?? null,

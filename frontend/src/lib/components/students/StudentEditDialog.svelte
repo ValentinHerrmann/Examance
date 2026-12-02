@@ -9,6 +9,7 @@
   import { editWarnings, EDITABLE_FIELDS, newListedStudent, nextClassPosition, type EditableField } from "#lib/students/classList";
   import { nameKey } from "#lib/lms/contacts";
   import { studentRepository } from "#lib/repositories/studentRepository";
+  import { markAllOverrides } from "#lib/courses/examOverrides";
   import { sessionStore } from "#lib/stores/session";
   import { extensionFrom, sameExtension, type ExtensionUnit } from "#lib/students/timeExtension";
 
@@ -23,9 +24,18 @@
     createIn?: string;
     /** An exam with several versions (issues #339, #348) gets a column for the planned version of each student. */
     exam?: Pick<ExamRecord, "id" | "versions"> | null;
+    /** Writes the edited rows somewhere else than the exam (a course's class-list rows, issue #374). */
+    save?: (changed: StudentRecord[]) => Promise<void>;
+    /** Adds the typed student somewhere else than an exam (a course, issue #374); opens the dialog in its add mode. */
+    create?: (row: StudentRecord) => Promise<void>;
   }
 
-  let { students, all, hasSubmission, onSaved, onClose, createIn, exam = null }: Props = $props();
+  let { students, all, hasSubmission, onSaved, onClose, createIn, exam = null, save: saveRows, create }: Props = $props();
+  let creating = $derived(!!createIn || !!create);
+  let dialogTitle = $derived.by(() => {
+    if (creating) return $t("lms.students.add.title");
+    return students.length === 1 ? $t("lms.students.edit.titleOne") : $t("lms.students.edit.title", { count: students.length });
+  });
   let versionChoices = $derived(exam && hasSeveralVersions(exam) ? versionsOf(exam) : null);
 
   /** One row of the edit buffer: the text fields, and the time extension as typed value and unit. */
@@ -38,7 +48,7 @@
     versionId: st?.versionId ?? "",
   });
   // Local edit buffer: one plain object per row.
-  let rows = $state(untrack(() => (createIn ? [rowOf()] : students.map(rowOf))));
+  let rows = $state(untrack(() => (createIn || create ? [rowOf()] : students.map(rowOf))));
   let accepted = $state(false);
   let busy = $state(false);
   let error = $state("");
@@ -51,8 +61,8 @@
     email: "lms.students.colEmail",
   };
 
-  function edited(): StudentRecord[] {
-    return students.map((st, i) => {
+  function edited(base: readonly StudentRecord[] = students): StudentRecord[] {
+    return base.map((st, i) => {
       const row = rows[i];
       const next: StudentRecord = { ...st };
       for (const f of EDITABLE_FIELDS) next[f] = row[f].trim() || undefined;
@@ -64,7 +74,7 @@
     });
   }
 
-  let after = $derived(edited());
+  let after = $derived(creating ? [] : edited());
   let changed = $derived(after.filter((st, i) => EDITABLE_FIELDS.some((f) => (st[f] ?? "") !== (students[i][f] ?? "")) || !sameExtension(st.timeExtension, students[i].timeExtension) || !!st.largePrint !== !!students[i].largePrint || (st.versionId ?? "") !== (students[i].versionId ?? "")));
   let createNotices = $derived.by(() => {
     const name = rows[0]?.studentName.trim() ?? "";
@@ -72,7 +82,7 @@
     return all.some((st) => nameKey(st.studentName) === nameKey(name)) ? [{ key: "lms.students.add.duplicateName" as const, name, blocking: false }] : [];
   });
   let notices = $derived.by(() => {
-    if (createIn) return createNotices;
+    if (creating) return createNotices;
     const byKey = new Map(after.map((st) => [st.pseudonymHmac, st]));
     const whole = all.map((st) => byKey.get(st.pseudonymHmac) ?? st);
     return editWarnings(students, after, whole, hasSubmission);
@@ -87,6 +97,16 @@
     error = "";
     try {
       const key = get(sessionStore).sessionKey;
+      if (create) {
+        await create(edited([{ examId: "", pseudonymHmac: "", piiCt: new Uint8Array(0), piiIv: new Uint8Array(12) }])[0]);
+        onSaved();
+        return;
+      }
+      if (saveRows) {
+        await saveRows(changed);
+        onSaved();
+        return;
+      }
       if (createIn) {
         const position = nextClassPosition(all);
         const student = { ...(await newListedStudent(createIn, rows[0])), timeExtension: extensionFrom(rows[0].extValue, rows[0].extUnit), ...(rows[0].largePrint ? { largePrint: true } : {}), ...(versionChoices && rows[0].versionId ? { versionId: rows[0].versionId } : {}) };
@@ -94,7 +114,8 @@
         onSaved();
         return;
       }
-      for (const st of changed) await studentRepository.save(st, key); // NOSONAR: one row at a time keeps the error report simple
+      // A changed course student keeps the change through the next sync.
+      for (const st of markAllOverrides(students, changed)) await studentRepository.save(st, key); // NOSONAR: one row at a time keeps the error report simple
       onSaved();
     } catch (err) {
       error = `${$t("lms.students.edit.failed")} ${err instanceof Error ? err.message : ""}`.trim();
@@ -104,7 +125,7 @@
   }
 </script>
 
-<Modal open={true} size="large" title={createIn ? $t("lms.students.add.title") : students.length === 1 ? $t("lms.students.edit.titleOne") : $t("lms.students.edit.title", { count: students.length })} onClose={busy ? undefined : onClose} {error}>
+<Modal open={true} size="large" title={dialogTitle} onClose={busy ? undefined : onClose} {error}>
   <div class="flex min-w-0 flex-col gap-4">
     <TableScroller maxHeight="max-h-96">
       <table class="data-table data-table-compact w-full">
@@ -112,7 +133,7 @@
           <tr>{#each EDITABLE_FIELDS as f (f)}<th>{$t(COLUMNS[f])}</th>{/each}<th>{$t("lms.students.colExtension")}</th><th>{$t("lms.students.colLargePrint")}</th>{#if versionChoices}<th>{$t("versions.column")}</th>{/if}</tr>
         </thead>
         <tbody>
-          {#each rows as row, i (createIn ? i : students[i].pseudonymHmac)}
+          {#each rows as row, i (creating ? i : students[i].pseudonymHmac)}
             <tr>
               {#each EDITABLE_FIELDS as f (f)}
                 <td><TextInput size="sm" type={f === "email" ? "email" : "text"} bind:value={row[f]} aria-label={$t(COLUMNS[f])} disabled={busy} /></td>
@@ -156,8 +177,8 @@
 
   {#snippet footer()}
     <Button variant="outlined" severity="secondary" icon={actionIcons.remove} disabled={busy} onClick={onClose}>{$t("common.cancel")}</Button>
-    <Button icon={createIn ? actionIcons.add : actionIcons.edit} loading={busy} disabled={busy || (!createIn && !changed.length) || blocking || (warnings.length > 0 && !accepted)} onClick={save}>
-      {createIn ? $t("lms.students.add.save") : $t("lms.students.edit.save", { count: changed.length })}
+    <Button icon={creating ? actionIcons.add : actionIcons.edit} loading={busy} disabled={busy || (!creating && !changed.length) || blocking || (warnings.length > 0 && !accepted)} onClick={save}>
+      {creating ? $t("lms.students.add.save") : $t("lms.students.edit.save", { count: changed.length })}
     </Button>
   {/snippet}
 </Modal>
