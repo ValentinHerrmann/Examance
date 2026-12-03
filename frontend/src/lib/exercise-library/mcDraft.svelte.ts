@@ -1,7 +1,7 @@
 /** The MC editor's state inside the exercise editor: question, options and columns parsed from the body's LaTeX, and the body rebuilt from them. */
 import { buildMcOptionsLatex, parseMcOptions, type McOption } from '#lib/latex/mcOptions';
 import { parseExerciseStructure, setCompetencies, setRequirementLevel } from '#lib/latex/exerciseStructure';
-import { withoutMetaTags } from './exerciseEditorSave';
+import { withoutMetaTags } from './exerciseDraft';
 
 export class McDraft {
   questionText = $state('');

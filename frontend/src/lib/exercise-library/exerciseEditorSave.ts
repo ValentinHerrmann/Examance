@@ -5,51 +5,12 @@ import { saveExerciseEncrypted, loadExercisesEncrypted } from '#lib/db/dbEncrypt
 import { api } from '#lib/api/client';
 import { sessionStore, isAuthenticated } from '#lib/stores/session';
 import { parseExerciseScore } from '#lib/latex/scoreParser';
-import { parseMcOptions, MC_MIN_OPTIONS, type McOption } from '#lib/latex/mcOptions';
-import { setCompetencies, setRequirementLevel } from '#lib/latex/exerciseStructure';
-import { translate, type TranslationKey } from '#lib/i18n';
+import { mcAnswerKey, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
+import { translate } from '#lib/i18n';
 import { recordValue } from '#lib/utils/recentValues';
 
 /** Typing LaTeX is bursty and each save encrypts and PATCHes the record: wait longer than the form default. */
 export const EDITOR_AUTOSAVE_MS = 2000;
-
-export interface ExerciseDraft {
-  name: string;
-  topicTag: string;
-  grade: string;
-  subject: string;
-  variantKey: string;
-  latexBody: string;
-  questionType: 'free_text' | 'mc';
-  penalty: number;
-}
-
-/** MC LaTeX without the AFB/competency tags, which travel separately. */
-export function withoutMetaTags(latex: string): string {
-  return setCompetencies(setRequirementLevel(latex, null), []);
-}
-
-/** The options as printed: the LaTeX is what gets saved, so the answer key is read from it. */
-export function mcOptionsOf(latex: string): McOption[] {
-  return parseMcOptions(withoutMetaTags(latex)).options;
-}
-
-export function mcAnswerKey(draft: ExerciseDraft): { options: string[]; correct: number[] } | null {
-  if (draft.questionType !== 'mc') return null;
-  const opts = mcOptionsOf(draft.latexBody);
-  return { options: opts.map((o) => o.text), correct: opts.flatMap((o, i) => (o.correct ? [i] : [])) };
-}
-
-/** The i18n key of why *draft* cannot be saved, or null. */
-export function exerciseDraftError(draft: ExerciseDraft): TranslationKey | null {
-  if (!draft.name.trim()) return 'exercises.editor.nameRequired';
-  if (draft.questionType === 'mc') {
-    const opts = mcOptionsOf(draft.latexBody);
-    if (opts.length < MC_MIN_OPTIONS) return 'exercises.editor.mcMinOptions';
-    if (!opts.some((o) => o.correct)) return 'exercises.editor.mcCorrectRequired';
-  }
-  return null;
-}
 
 /** Writes *draft* onto *base* (or a new exercise when null) and returns the stored record. */
 export async function writeExercise(

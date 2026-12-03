@@ -8,6 +8,8 @@ import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
+import { DEFAULT_MC_GROUP_SCORING_TEXT, DEFAULT_MC_GROUP_TITLE } from '#lib/exam/mcGroupStaging';
+import { isMcQuestion } from '#lib/grading/mcScore';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
 
 const metadata = {
@@ -54,7 +56,7 @@ function versionSummary(loaded: Loaded) {
 function describeItem(item: ExamItemRef, exercises: ExerciseRecord[], groups: McGroup[]) {
   if (item.type === 'exercise') {
     const ex = exercises.find((e) => e.id === item.id);
-    return { exercise_id: item.id, name: ex?.name, max_points: ex?.maxPoints, variant_key: ex?.variantKey };
+    return { exercise_id: item.id, name: ex?.name, max_points: ex?.maxPoints, variant_key: ex?.variantKey, question_type: ex && isMcQuestion(ex) ? ex.questionType : undefined };
   }
   const group = groups.find((g) => g.id === item.id);
   return { mc_group: { id: item.id, title: group?.title, scoring_text: group?.scoringText, exercise_ids: group?.memberIds ?? [] } };
@@ -76,17 +78,48 @@ function examView(remote: any) {
   };
 }
 
+const mcBlockFields = {
+  title: z.string().min(1).max(200).optional().describe(`Printed heading of the block (default for a new block: "${DEFAULT_MC_GROUP_TITLE}").`),
+  scoring_text: z.string().max(500).optional().describe("Printed scoring rule below the block (default for a new block: the app's rule, 1 BE per correct cross, -0.5 BE per wrong one, never below 0 per question)."),
+  exercise_ids: z.array(z.string()).min(1).optional().describe('Its multiple-choice questions in print order (sub-questions a), b), …); required for a new block.'),
+};
+
 const itemSchema = z.union([
   z.object({ exercise_id: z.string() }),
-  z.object({ mc_group: z.object({ title: z.string().min(1), scoring_text: z.string().optional(), exercise_ids: z.array(z.string()).min(1) }) }),
+  z.object({ mc_group: z.object({ id: z.string().optional().describe('An MC block of this version (from exam_get) to keep, move or change; omit for a new block.'), ...mcBlockFields }) }),
 ]);
 type ItemIn = z.infer<typeof itemSchema>;
+type BlockIn = Extract<ItemIn, { mc_group: unknown }>['mc_group'];
 /** An item of the list being edited: a new one from the agent, or an MC block the version already has. */
 type Item = ItemIn | { keep: McGroup };
+/** An item once its MC block is resolved. */
+type Resolved = { exercise_id: string } | { keep: McGroup };
 
-function exerciseIdsOf(item: Item): string[] {
-  if ('exercise_id' in item) return [item.exercise_id];
-  return 'keep' in item ? item.keep.memberIds : item.mc_group.exercise_ids;
+/** The block an item names: an existing one of the version with the given changes, or a new one with the app's default texts. */
+function resolveBlock(spec: BlockIn, existing: readonly McGroup[]): McGroup {
+  if (spec.id) {
+    const kept = existing.find((g) => g.id === spec.id);
+    if (!kept) throw new Error(`This exam version has no MC block ${spec.id}; exam_get lists its blocks.`);
+    return { ...kept, title: spec.title ?? kept.title, scoringText: spec.scoring_text ?? kept.scoringText, memberIds: spec.exercise_ids ?? kept.memberIds };
+  }
+  if (!spec.exercise_ids) throw new Error('A new MC block needs exercise_ids.');
+  return { id: crypto.randomUUID(), title: spec.title ?? DEFAULT_MC_GROUP_TITLE, scoringText: spec.scoring_text ?? DEFAULT_MC_GROUP_SCORING_TEXT, memberIds: spec.exercise_ids };
+}
+
+function exerciseIdsOf(item: Resolved): string[] {
+  return 'exercise_id' in item ? [item.exercise_id] : item.keep.memberIds;
+}
+
+/** Refuses what the app never saves (an exercise or block twice in one version); warns about free-text exercises inside an MC block. */
+function checkItems(items: readonly Resolved[], byId: ReadonlyMap<string, ExerciseRecord>): string[] {
+  const seen = new Set<string>();
+  for (const id of [...items.flatMap(exerciseIdsOf), ...items.flatMap((i) => ('keep' in i ? [i.keep.id] : []))]) {
+    if (seen.has(id)) throw new Error(`${byId.get(id)?.name ?? id} appears twice in this exam version.`);
+    seen.add(id);
+  }
+  return items.flatMap((item) => ('keep' in item ? item.keep.memberIds : []))
+    .filter((id) => !isMcQuestion(byId.get(id) ?? {}))
+    .map((id) => `${byId.get(id)?.name ?? id} is not a multiple-choice question: inside an MC block it prints as a sub-question whose ticks are not read from scans.`);
 }
 
 async function fetchExam(ctx: ToolContext, examId: string): Promise<Loaded> {
@@ -103,12 +136,14 @@ async function save(ctx: ToolContext, exam: ExamRecord, contents: ReadonlyMap<st
 async function editItems(ctx: ToolContext, examId: string, version: string | undefined, edit: (current: Item[]) => Item[]) {
   const { exam, exercises: all, groups, contents } = await fetchExam(ctx, examId);
   const target = findVersion(exam, version).id;
+  const existing = contents.get(target)?.mcGroups ?? [];
   const current: Item[] = (contents.get(target)?.items ?? []).map((ref) => (ref.type === 'exercise' ? { exercise_id: ref.id } : { keep: groups.find((g) => g.id === ref.id)! })).filter((i) => !('keep' in i) || i.keep);
-  const items = edit(current);
+  const items: Resolved[] = edit(current).map((item) => ('mc_group' in item ? { keep: resolveBlock(item.mc_group, existing) } : item));
   const byId = new Map(all.map((e) => [e.id, e]));
   const wanted = items.flatMap(exerciseIdsOf);
   const missing = [...new Set(wanted)].filter((id) => !byId.has(id));
   for (const raw of await Promise.all(missing.map((id) => ctx.api.get<any>(`/exercises/${idPart(id)}`)))) byId.set(raw.id, mapApiToExerciseRecord(raw));
+  const warnings = checkItems(items, byId);
   const mcGroups: McGroup[] = [];
   const exercises: ExerciseRecord[] = [];
   const refs: ExamItemRef[] = [];
@@ -118,13 +153,14 @@ async function editItems(ctx: ToolContext, examId: string, version: string | und
       refs.push({ type: 'exercise', id: item.exercise_id });
       continue;
     }
-    const group: McGroup = 'keep' in item ? { ...item.keep, versionId: target } : { id: crypto.randomUUID(), title: item.mc_group.title, scoringText: item.mc_group.scoring_text ?? '', memberIds: item.mc_group.exercise_ids, versionId: target };
+    const group: McGroup = { ...item.keep, versionId: target };
     mcGroups.push(group);
     for (const memberId of group.memberIds) exercises.push({ ...byId.get(memberId)!, versionId: target, mcGroupId: group.id });
     refs.push({ type: 'mc_group', id: group.id });
   }
   contents.set(target, { exercises, mcGroups, items: refs.length ? refs : buildExamItems(exercises, mcGroups) });
-  return save(ctx, exam, contents);
+  const view = await save(ctx, exam, contents);
+  return warnings.length ? { warnings, ...view } : view;
 }
 
 /** Removes exercises (also from inside MC blocks) and whole MC blocks by id; a block left empty goes too. */
@@ -191,7 +227,7 @@ export function registerExamTools(ctx: ToolContext): void {
     'exam_set_exercises',
     {
       title: 'Set the exercises of an exam',
-      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items.',
+      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises; list an existing block as {mc_group: {id}} to keep it (exam_get gives the ids), since a block left out is removed. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items.',
       inputSchema: { exam_id: z.string(), version: versionArg, items: z.array(itemSchema) },
     },
     ({ exam_id, version, items }) => answer(ctx, 'exam_set_exercises', () => editItems(ctx, exam_id, version, () => items)),
@@ -215,6 +251,22 @@ export function registerExamTools(ctx: ToolContext): void {
     'exam_remove_items',
     { title: 'Remove exercises from an exam', description: 'Removes exercises (also from inside MC blocks) or whole MC blocks (by their id from exam_get) from one exam version. The exercises stay in the library.', inputSchema: { exam_id: z.string(), version: versionArg, ids: z.array(z.string()).min(1) } },
     ({ exam_id, version, ids }) => answer(ctx, 'exam_remove_items', () => editItems(ctx, exam_id, version, without(new Set(ids)))),
+  );
+  server.registerTool(
+    'exam_update_mc_block',
+    {
+      title: 'Change an MC block of an exam',
+      description: 'Changes the heading, the scoring text or the questions (in print order) of one MC block of an exam version, keeping its place and id. To move it, use exam_set_exercises with {mc_group: {id}}.',
+      inputSchema: { exam_id: z.string(), version: versionArg, mc_block_id: z.string().describe('The block id from exam_get.'), ...mcBlockFields },
+    },
+    ({ exam_id, version, mc_block_id, ...changes }) =>
+      answer(ctx, 'exam_update_mc_block', () => {
+        changesOf(changes);
+        return editItems(ctx, exam_id, version, (current) => {
+          if (!current.some((i) => 'keep' in i && i.keep.id === mc_block_id)) throw new Error(`This exam version has no MC block ${mc_block_id}; exam_get lists its blocks.`);
+          return current.map((i) => ('keep' in i && i.keep.id === mc_block_id ? { mc_group: { id: mc_block_id, ...changes } } : i));
+        });
+      }),
   );
   server.registerTool(
     'exam_add_version',

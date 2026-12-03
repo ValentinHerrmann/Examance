@@ -4,13 +4,12 @@ import { askToShare } from '#lib/exercise-library/askToShare';
 import {
   EDITOR_AUTOSAVE_MS,
   cascadeGroupMetadata,
-  exerciseDraftError,
   reportAfterSave,
   resourceSyncError,
   writeExercise,
   writeNewVersion,
-  type ExerciseDraft,
 } from '#lib/exercise-library/exerciseEditorSave';
+import { exerciseDraftError, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
 import { translate } from '#lib/i18n';
 import { exerciseResourceRepository } from '#lib/repositories/exerciseResourceRepository';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
