@@ -4,8 +4,9 @@ vi.mock('../src/lib/repositories/studentRepository', () => ({
   studentRepository: { getByExamId: vi.fn(async () => { throw new Error('offline'); }) },
 }));
 
-import { copiesUnavailable, loadStickerEntries, stickerEntries } from '../src/lib/sharing/stickerEntries';
+import { chosenEntries, copiesUnavailable, stickerIdIssues, loadStickerEntries, pickerRows, stickerEntries } from '../src/lib/sharing/stickerEntries';
 import { printedLabel } from '../src/lib/qr/stickerSheet';
+import { formatStudentQr } from '../src/lib/utils/studentQr';
 import type { StudentRecord } from '../src/lib/db/schema';
 
 describe('sticker printing', () => {
@@ -30,4 +31,26 @@ describe('sticker printing', () => {
     expect(copiesUnavailable([{ codeWithheld: false }])).toBeNull();
     expect(copiesUnavailable([{ codeWithheld: false }, { codeWithheld: true }])).toBeTypeOf('string');
   });
+
+  it('prints stickers or copies for chosen students only, e.g. a sticker for extra paper', () => {
+    const entries = [
+      { label: 'Anna Berg', number: '01', payload: 'a' },
+      { label: 'Ben Cole', number: '02', payload: 'b' },
+      { label: 'Cleo Dorn', number: '03', payload: 'c' },
+    ];
+    expect(chosenEntries(entries, new Set(['2', '0'])).map((e) => e.payload)).toEqual(['a', 'c']);
+    expect(pickerRows(entries, ' ben ').map((r) => r.id)).toEqual(['1']);
+    expect(pickerRows(entries, '03').map((r) => r.entry.label)).toEqual(['Cleo Dorn']);
+    expect(pickerRows(entries, '')).toHaveLength(3);
+  });
+
+  it('blocks a copy for one chosen student whose ID another, unchosen student shares', () => {
+    const anna = { label: 'Anna Berg', payload: formatStudentQr('Berg, Anna', 'X1Y2Z3') };
+    const ben = { label: 'Ben Cole', payload: formatStudentQr('Cole, Ben', 'X1Y2Z3') };
+    const cleo = { label: 'Cleo Dorn', payload: formatStudentQr('Dorn, Cleo', 'Q9R8S7') };
+    expect(stickerIdIssues([anna], [anna, ben, cleo]).duplicates).toEqual(['Anna Berg']);
+    expect(stickerIdIssues([cleo], [anna, ben, cleo]).duplicates).toEqual([]);
+    expect(stickerIdIssues([anna, ben, cleo]).duplicates).toEqual(['Anna Berg', 'Ben Cole']);
+  });
 });
+

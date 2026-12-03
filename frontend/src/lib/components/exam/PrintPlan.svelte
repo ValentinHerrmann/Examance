@@ -15,7 +15,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack, type Snippet } from "svelte";
   import type { OmrPinSource } from "#lib/grading/omrTemplateChoice";
-  import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faNoteSticky, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
@@ -50,6 +50,7 @@
   import type { ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import type { ExamPreviewStatus } from "#lib/components/exam/ExamPreviewPanel.svelte";
   import StickerSheetForm from "#lib/components/sharing/StickerSheetForm.svelte";
+  import PrintSingleStudents from "#lib/components/exam/PrintSingleStudents.svelte";
   import { Alert, Badge, Button, Card, Checkbox, Field, Icon, OptionTile, SaveStatus, actionIcons, controlClass, controlCompactClass } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
@@ -216,6 +217,15 @@
   let creators = $state<Partial<Record<PrintJobId, () => Promise<void>>>>({});
 
   let preparing = $state(false);
+
+  // The extra-sheet card and the runs for single students (stickers for extra paper, a lost sticker, a spoiled copy).
+  let singles = $state<ReturnType<typeof PrintSingleStudents>>();
+  /** A QR job's students: the copies jobs keep large-print students apart. */
+  function jobEntries(job: PrintJobId): StickerEntry[] | undefined {
+    if (job === "copies") return normalEntries;
+    if (job === "copiesA3") return largeEntries;
+    return entries ?? undefined;
+  }
 
   // The extra sheet (issue #228): no exam content and no "printed" tick, it is printed in stock; current while made for the chosen paper.
   let extraSheet = $state.raw<{ url: string; bytes: Uint8Array; key: string } | null>(null);
@@ -569,6 +579,10 @@
             {:else if sheet}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!made(job)} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadSheet(job === "exam" ? "exam" : "solution")} />
             {:else}
+              {@const list = jobEntries(job)}
+              {#if list?.length && !((job === "copies" || job === "copiesA3") && copiesUnavailable)}
+                <Button size="sm" variant="outlined" severity="secondary" icon={faUser} disabled={busy} onClick={() => singles?.open(job === "copies" || job === "copiesA3" ? job : "qr", list)}>{$t("exam.print.job.single")}</Button>
+              {/if}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!jobPdf[job]} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadJob(job)} />
             {/if}
           </div>
@@ -594,7 +608,7 @@
             <StickerSheetForm
               {examId}
               exam={sharedExam}
-              entries={job === "copies" ? normalEntries : job === "copiesA3" ? largeEntries : entries}
+              entries={jobEntries(job)}
               output={job === "qr" ? "stickers" : "copies"}
               largePrint={job === "copiesA3"}
               loadExamPdf={job === "qr" ? undefined : loadExamPdf}
@@ -620,16 +634,23 @@
         </div>
       </li>
     {/each}
-    <li class="flex min-w-0 flex-col gap-2 rounded-xl border border-line bg-surface-raised p-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0 flex-1">
-          <h3 class="m-0 flex items-center gap-1.5 text-base font-semibold"><Icon icon={faNoteSticky} class="text-muted" />{$t("exam.print.extra.title")}</h3>
-          <p class="m-0 mt-0.5 text-sm text-muted">{$t("exam.print.extra.hint", { paper: $t(`exam.layout.paper.${print.paperStyle}`) })}</p>
-        </div>
-        <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!extraMade} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={downloadExtraSheet} />
-      </div>
-      {#if !extraMade}<span class="text-xs text-muted">{$t("exam.print.extra.needsPdf")}</span>{/if}
-    </li>
+    <PrintSingleStudents
+      bind:this={singles}
+      {examId}
+      exam={sharedExam}
+      {entries}
+      paperStyle={print.paperStyle}
+      {extraMade}
+      onDownloadExtra={downloadExtraSheet}
+      {busy}
+      {copiesUnavailable}
+      {loadExamPdf}
+      versionPlan={versionPlan && severalVersions ? { exam: versionPlan.exam, order: copiesOrder, loadPdf: versionPlan.loadPdf } : undefined}
+      {booklet}
+      bookletOffsetMm={print.bookletOffsetMm}
+      {stickers}
+    />
   </ol>
   {@render pins?.()}
 </div>
+
