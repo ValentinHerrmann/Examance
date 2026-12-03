@@ -15,7 +15,7 @@ export async function addPlaceholderPage(lib: PdfLib, doc: PDFDocument, page: nu
   const placeholder = doc.addPage(size);
   placeholder.node.set(lib.PDFName.of(MISSING_KEY), lib.PDFNumber.of(page));
   const font = await doc.embedFont(lib.StandardFonts.Helvetica);
-  const lines = [`Seite ${page} fehlt / Page ${page} missing`, 'Wird beim Scannen dieser Seite ersetzt. / Replaced when this page is scanned.'];
+  const lines = [`Seite ${page} fehlt / Page ${page} missing`, 'Wird beim Scannen ersetzt oder unter „Seiten ordnen“ zugeordnet.', 'Replaced when scanned, or assigned under "Arrange pages".'];
   lines.forEach((text, i) => {
     const sizePt = i === 0 ? 18 : 11;
     const width = font.widthOfTextAtSize(text, sizePt);

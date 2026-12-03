@@ -7,7 +7,9 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
-import { carryAttachments } from '#lib/scan/scanPdf';
+import { addPlaceholderPage, carryAttachments, placeholderOf } from '#lib/scan/scanPdf';
+import { missingPagesOf, orderOf, scannedSources, type Arrangement } from '#lib/scan/pageArrangement';
+import { rereadWithVersionTemplates } from '#lib/grading/mcRerun';
 import { newTrashGroup } from '#lib/trash/group';
 import type { TranslationKey } from '#lib/i18n/types';
 
@@ -63,6 +65,21 @@ function movedRow(row: ExerciseScoreRecord, firstMoved: number, part2Id: string)
   };
 }
 
+/** The stored scan and its rows of a submission that may be changed by hand; throws `SplitRefused` for a missing scan or hand grading (split and rearrange share the rule). */
+async function loadUngradedScan(examId: string, id: string, key: CryptoKey, gradedKey: TranslationKey) {
+  let stored: Awaited<ReturnType<typeof submissionRepository.getById>>;
+  let scores: ExerciseScoreRecord[];
+  try {
+    stored = await submissionRepository.getById(examId, id, key);
+    scores = await scoreRepository.getBySubmissionId(examId, id, key);
+  } catch (err) {
+    throw new SplitRefused('scanning.errorLoadScan', { message: err instanceof Error ? err.message : String(err) });
+  }
+  if (!stored?.scanCt || !stored.scanIv) throw new SplitRefused('scanning.splitNoScan');
+  if (stored.annotationCt || stored.hasAnnotations || scores.some((row) => !row.omrMeta)) throw new SplitRefused(gradedKey);
+  return { stored, scores, ct: stored.scanCt, iv: stored.scanIv };
+}
+
 /** Splits a scan before *splitPage* (1-based) into two submissions. The second part, with the MC rows read from its pages, is stored before the original shrinks, so a failure never loses a page. Refuses a scan with hand grading. */
 export async function splitScan(
   examId: string,
@@ -72,19 +89,9 @@ export async function splitScan(
 ): Promise<{ firstEnd: number; secondStart: number; totalPages: number }> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
-  let stored: Awaited<ReturnType<typeof submissionRepository.getById>>;
-  let scores: ExerciseScoreRecord[];
-  try {
-    stored = await submissionRepository.getById(examId, item.id, activeKey);
-    scores = await scoreRepository.getBySubmissionId(examId, item.id, activeKey);
-  } catch (err) {
-    throw new SplitRefused('scanning.errorLoadScan', { message: err instanceof Error ? err.message : String(err) });
-  }
-  if (!stored?.scanCt || !stored.scanIv) throw new SplitRefused('scanning.splitNoScan');
-  if (stored.annotationCt || stored.hasAnnotations || scores.some((row) => !row.omrMeta)) throw new SplitRefused('scanning.splitGraded');
-
+  const { stored, scores, ct, iv } = await loadUngradedScan(examId, item.id, activeKey, 'scanning.splitGraded');
   const pdfLib = await import('pdf-lib');
-  const srcPdf = await pdfLib.PDFDocument.load(await openScan(item.id, stored.scanCt, stored.scanIv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
+  const srcPdf = await pdfLib.PDFDocument.load(await openScan(item.id, ct, iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
   const totalPages = srcPdf.getPageCount();
   if (splitPage > totalPages) throw new SplitRefused('scanning.splitExceedsPages', { splitPage, totalPages });
 
@@ -142,4 +149,63 @@ export async function splitScan(
   await Promise.all(moves.map(({ from }) => scoreRepository.deleteOne(examId, item.id, from.exerciseId, { group })));
 
   return { firstEnd: firstMoved, secondStart: splitPage, totalPages };
+}
+
+/** What the rearrange dialog shows: each stored page's placeholder number (null for a scanned page), the scan bytes and the submission's version. */
+export async function loadScanForRearrange(
+  examId: string,
+  id: string,
+  keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
+): Promise<{ bytes: Uint8Array; placeholders: (number | null)[]; versionId?: string }> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.rearrange.graded');
+  const bytes = await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null);
+  const lib = await import('pdf-lib');
+  const doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  return { bytes, placeholders: doc.getPages().map((page) => placeholderOf(lib, page)), versionId: stored.versionId };
+}
+
+/** Rewrites a scan in the order of *arr* (issue #381): placeholders where pages are missing, every scanned page kept, the A3 original carried. MC rows follow their pages first, then the scan is saved and its MC answers read again. Refuses a scan with hand grading. */
+export async function rearrangeScan(
+  examId: string,
+  id: string,
+  arr: Arrangement,
+  keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
+): Promise<{ missing: number[]; reread: boolean }> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const { stored, scores, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.rearrange.graded');
+  const lib = await import('pdf-lib');
+  const src = await lib.PDFDocument.load(await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
+  const scanned = src.getPages().flatMap((page, i) => (placeholderOf(lib, page) === null ? [i] : []));
+  // Never drop a scanned page (legal requirement): the new order holds each one exactly once.
+  if (scannedSources(arr).join() !== scanned.join()) throw new SplitRefused('scanning.rearrange.stale');
+
+  const out = await lib.PDFDocument.create();
+  const newIndex = new Map<number, number>();
+  for (const entry of orderOf(arr)) {
+    if (entry.kind === 'missing') {
+      await addPlaceholderPage(lib, out, entry.page); // NOSONAR: page order matters
+      continue;
+    }
+    newIndex.set(entry.source, out.getPageCount());
+    out.addPage((await out.copyPages(src, [entry.source]))[0]); // NOSONAR: page order matters
+  }
+  await carryAttachments(lib, src, out);
+  const sealed = await sealScan(id, await out.save(), activeKey);
+
+  // The scan first, then the rows it moved: a failed row write leaves detections on old positions, which the re-read below or a later MC re-run replaces.
+  const moved = scores.flatMap((row) => {
+    const detections = row.omrMeta?.detections;
+    const to = detections ? newIndex.get(detections.pageIndex) : undefined;
+    if (!detections || to === undefined || to === detections.pageIndex) return [];
+    return [{ ...row, omrMeta: { ...row.omrMeta!, detections: { ...detections, pageIndex: to } } }];
+  });
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey);
+  if (moved.length) await scoreRepository.saveMany(examId, id, moved, activeKey);
+
+  const saved = await submissionRepository.getById(examId, id, activeKey);
+  const reread = saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false;
+  return { missing: missingPagesOf(arr), reread };
 }

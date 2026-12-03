@@ -172,24 +172,24 @@ export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, 
   return true;
 }
 
+/** Re-reads one submission's MC answers with the templates of version *versionId* (absent = the default version), as `rereadSubmission` does; false when the version has no template, so nothing was read. */
+export async function rereadWithVersionTemplates(examId: string, submission: SubmissionRecord, versionId: string | null | undefined, key: CryptoKey): Promise<boolean> {
+  const [candidates, mcExercises] = await Promise.all([versionCandidatesLoader(examId, key)(versionId), loadExamMcExercises(examId, key)]);
+  if (candidates.candidates.length === 0) return false;
+  const runner = spawnOmrRunner();
+  try {
+    const omrRun = createOmrRun("rerun", get(omrSettingsStore));
+    return await rereadSubmission(submission, { examId, key, templates: candidates.candidates, answerKeys: omrAnswerKeysOf(mcExercises), omrRun, runOmr: runner.run }, emptyRereadCounts());
+  } finally {
+    runner.terminate();
+  }
+}
+
 /** Moves a submission to another exam version (verify page): re-reads its scan with that version's templates, then saves `versionId`, so a failed re-read leaves the paper as it was. Unchecked detections of questions the version lacks go to the trash (one group); checked answers and hand-typed scores stay (totals count only the version's questions), so moving back restores them. False when the submission is gone. */
 export async function changeSubmissionVersion(examId: string, submissionId: string, versionId: string, key: CryptoKey): Promise<boolean> {
   const submission = await submissionRepository.getById(examId, submissionId, key);
   if (!submission) return false;
-  const [candidates, mcExercises, ctx] = await Promise.all([
-    versionCandidatesLoader(examId, key)(versionId),
-    loadExamMcExercises(examId, key),
-    loadExamCompileContext(examId, key, versionId),
-  ]);
-  if (candidates.candidates.length > 0) {
-    const runner = spawnOmrRunner();
-    try {
-      const omrRun = createOmrRun("rerun", get(omrSettingsStore));
-      await rereadSubmission(submission, { examId, key, templates: candidates.candidates, answerKeys: omrAnswerKeysOf(mcExercises), omrRun, runOmr: runner.run }, emptyRereadCounts());
-    } finally {
-      runner.terminate();
-    }
-  }
+  const [ctx] = await Promise.all([loadExamCompileContext(examId, key, versionId), rereadWithVersionTemplates(examId, submission, versionId, key)]);
   await submissionRepository.save({ ...submission, versionId }, key, { omitScan: true });
   if (!ctx) return true;
   const own = new Set(resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).map((e) => e.id));

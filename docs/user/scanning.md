@@ -28,7 +28,9 @@ On the exam's **Scans** step, **Select Scan Files (PDF only)** in the page heade
 
 In hybrid mode the scans never leave your device; in "All on the server" mode they reach the server only as ciphertext. (The one optional exception are anonymised crops of single tick boxes, if you switched on [Improve MC detection](./settings#donation).)
 
-The list below shows every imported submission. Each row has **Preview**, **Grade** and the download icon (PDF export); the ⋯ menu holds **Split** (a booklet that was merged by mistake; MC answers read from the moved pages go along, and a scan you already graded by hand cannot be split), **Delete Grading** and **Delete**.
+The list below shows every imported submission. Each row has **Preview**, **Grade** and the download icon (PDF export); the ⋯ menu holds **Arrange pages**, **Split** (a booklet that was merged by mistake; MC answers read from the moved pages go along, and a scan you already graded by hand cannot be split), **Delete Grading** and **Delete**.
+
+**Arrange pages** fixes a page whose page code was not read: it sits after the exam pages while a "page missing" placeholder holds its place. The dialog shows the exam's pages in order (a missing one as an empty tile) and the unassigned pages below. Tap a scanned page, then the place it belongs to: a placeholder there disappears, a page already there swaps places (or moves to the unassigned pages). **Apply** saves the new order and reads the multiple-choice answers again; answers you verified or set by hand stay as they are. No page is ever dropped. Like **Split**, it is not available once you graded the scan by hand. After an upload, the note about missing pages links straight to this dialog.
 
 ![Scan import](../screenshots/pitch/05-scan-import.jpg)
 

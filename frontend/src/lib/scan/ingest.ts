@@ -72,7 +72,7 @@ export type IngestWarning =
   /** A personalised page code whose sticker ID no student of the exam has: the page went to an unmatched booklet named by the ID. */
   | { kind: "unknownId"; fileName: string; id: string }
   /** A student's scan lacks printed pages: placeholders stand in until they are scanned. */
-  | { kind: "missingPages"; student: string; pages: number[] }
+  | { kind: "missingPages"; student: string; pages: number[]; submissionId: string }
   /** Pages without a readable page code (loose paper with a sticker, issue #228): kept after the exam's pages; a note, not a fault. */
   | { kind: "extraPages"; student: string; count: number }
   /** Printed pages this student's scan already holds (scanned again, or a second student whose sticker was not read): kept at the end, their MC answers not read (issue #283). */
@@ -661,6 +661,7 @@ async function assembleBooklet(
   templatePages: number,
   label: string,
   warnings: IngestWarning[],
+  submissionId: string,
 ): Promise<{ scanBuffer: Uint8Array; placed: Set<PdfPageRef>; repeated: number[] }> {
   const out = await lib.PDFDocument.create();
   const { slots, extras } = bookletLayout(booklet.pageRefs, templatePages);
@@ -669,7 +670,7 @@ async function assembleBooklet(
   const originals = booklet.pageRefs.flatMap((r) => (r.original ? [r.original] : []));
   if (originals.length) await attachOriginals(lib, out, originals, earlier?.doc ?? null);
   else if (earlier) await carryAttachments(lib, earlier.doc, out);
-  if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing });
+  if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing, submissionId });
   // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
   const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
   if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });
@@ -700,10 +701,10 @@ export async function saveBooklet(
   const earlier = (coded || extraOnly) && !booklet.isUnmatched ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true, sameVersion) : null;
 
   const label = booklet.studentName || booklet.fallbackCode;
-  const { scanBuffer, placed, repeated } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings);
-
-  // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178).
+  // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178), and a missing-pages note links to it (issue #381).
   const subId: string = earlier?.id ?? crypto.randomUUID();
+  const { scanBuffer, placed, repeated } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings, subId);
+
   let scanCt: Uint8Array | undefined;
   let scanIv: Uint8Array | undefined;
   if (key) ({ ct: scanCt, iv: scanIv } = await sealScan(subId, scanBuffer, key));

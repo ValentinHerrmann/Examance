@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { faEraser, faEye, faPenToSquare, faScissors } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowDownUpAcrossLine, faEraser, faEye, faPenToSquare, faScissors } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { gradeHref } from "#lib/utils/links";
@@ -30,6 +30,7 @@
     onPreview: (item: ScannedSubmissionItem) => void;
     onExportPdf: (item: ScannedSubmissionItem) => void;
     onSplit: (item: ScannedSubmissionItem) => void;
+    onRearrange: (item: ScannedSubmissionItem) => void;
     onDeleteGrading: (item: ScannedSubmissionItem) => void;
     onDelete: (item: ScannedSubmissionItem) => void;
     onDeleteAll: () => void;
@@ -44,6 +45,7 @@
     onPreview,
     onExportPdf,
     onSplit,
+    onRearrange,
     onDeleteGrading,
     onDelete,
     onDeleteAll
@@ -135,6 +137,7 @@
                   />
                   <Menu label={$t("scanning.submissionsTable.more")} icon={actionIcons.more} align="end">
                     {#snippet children({ close })}
+                      <MenuItem icon={faArrowDownUpAcrossLine} onSelect={() => { close(); onRearrange(item); }}>{$t("scanning.submissionsTable.rearrange")}</MenuItem>
                       <MenuItem icon={faScissors} onSelect={() => { close(); onSplit(item); }}>{$t("scanning.submissionsTable.split")}</MenuItem>
                       <MenuItem icon={faEraser} disabled={!isGraded(item)} onSelect={() => { close(); onDeleteGrading(item); }}>{$t("scanning.submissionsTable.deleteGrading")}</MenuItem>
                       <MenuItem icon={actionIcons.delete} danger onSelect={() => { close(); onDelete(item); }}>{$t("scanning.submissionsTable.delete")}</MenuItem>

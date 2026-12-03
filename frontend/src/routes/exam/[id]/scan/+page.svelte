@@ -55,6 +55,7 @@
   import ScannedSubmissionsTable from "#lib/components/scanning/ScannedSubmissionsTable.svelte";
   import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
+  import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
@@ -131,7 +132,9 @@
   let omrAvailable = false;
   let omrBanner = $state("");
   // Pages the last upload could not place (issue #220): missing, extra or of another exam. Every page was kept.
-  let pageNotes = $state.raw<string[]>([]);
+  /** Upload notes; a missing-pages note links to its scan for "Arrange pages" (issue #381). */
+  let pageNotes = $state.raw<{ text: string; rearrange?: { id: string; label: string } }[]>([]);
+  let rearrangeDialog: RearrangePagesDialog | undefined = $state();
   /** Loose or twice-scanned pages kept after the exam's pages: expected with extra paper (issue #228), so a note, not a warning. */
   let paperNotes = $state.raw<string[]>([]);
   /** Null until `loadOmrContext` knows; without MC the template only serves the score boxes in grading. */
@@ -554,7 +557,11 @@
         bookletCount: result.bookletCount,
       });
       if (omrAvailable && result.omr.alignmentFailures > 0) omrBanner = alignmentBanner(result.omr);
-      pageNotes = [...new Set(result.warnings.map(pageNote).filter((n): n is string => n !== null))];
+      const notes = result.warnings.flatMap((w) => {
+        const text = pageNote(w);
+        return text === null ? [] : [{ text, rearrange: w.kind === "missingPages" ? { id: w.submissionId, label: w.student } : undefined }];
+      });
+      pageNotes = notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
       paperNotes = result.warnings.flatMap((w) => (w.kind === "extraPages" ? [translate("scanning.pageNotes.extra", { student: w.student, count: w.count })] : []));
     } catch (err) {
       console.error("[scan] ingest failed:", err);
@@ -590,6 +597,11 @@
       await loadScannedSubmissions();
       alert(translate("scanning.fallbackCodeUpdated", { code: st.fallbackCode }));
     }
+  }
+
+  async function afterRearrange(message: string) {
+    await loadScannedSubmissions();
+    alert(message);
   }
 
   async function handleSplitSubmission(item: ScannedSubmissionItem) {
@@ -630,7 +642,17 @@
   {/if}
   {#if pageNotes.length}
     <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
-      <ul class="m-0 ps-5">{#each pageNotes as note (note)}<li>{note}</li>{/each}</ul>
+      <ul class="m-0 ps-5">
+        {#each pageNotes as note (note.text)}
+          <li>
+            {note.text}
+            {#if note.rearrange}
+              {@const target = note.rearrange}
+              <Button variant="text" size="sm" onClick={() => rearrangeDialog?.open(target.id, target.label)}>{$t("scanning.pageNotes.rearrangeLink")}</Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
     </Alert>
   {/if}
   {#if paperNotes.length}
@@ -666,12 +688,15 @@
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
+      onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onDeleteGrading={handleDeleteGrading}
       onDelete={handleDeleteScan}
       onDeleteAll={handleDeleteAllScans}
     />
   {/if}
 </PageShell>
+
+<RearrangePagesDialog bind:this={rearrangeDialog} {examId} onDone={afterRearrange} />
 
 {#if reviewAsk}
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />
