@@ -82,7 +82,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
   - the page code `EXM1:X` on both sides (`EXTRA_SHEET_CODE`, `isExtraSheetCode`). It names no exam and no page, so one printed stack serves every exam.
 - **Print step**: the extra-sheet card is always there; "Create print files" also compiles the extra sheet (cached by paper style), shown as the `extra` preview pane. It has no "printed" tick: the sheet is printed in stock.
 - **Preview invalidation**: every edit that changes the printed exam bumps the page's `layoutVersion` (`afterLayoutChange` on the Exam step, `savePrint` on the Print step, including a quick exercise edit), and a reopened page compares the cached PDF with the current sources. `tests/examPreview.test.ts` checks that each print-shaping option changes the source.
-- **Stickers**: the sticker sheet adds no spare stickers for extra paper; the teacher reprints one student's sticker (reprints always match).
+- **Stickers**: the sticker sheet adds no spare stickers for extra paper. The extra-sheet card's "Sticker for extra paper …" opens `StickerSheetDialog` with `pick="selected"` and `stickersOnly`, in both print modes (personalised copies carry the same payload, so the sticker names the same student); reprints always match. "Single students …" on the sticker and copies jobs opens the same dialog with the job's output. These runs download directly and never touch `jobPdf`, `printFileKey` or the ticks; their file names carry the student's name or the count (`partLabel`).
 
 ## Print step (`components/exam/PrintPlan.svelte`)
 

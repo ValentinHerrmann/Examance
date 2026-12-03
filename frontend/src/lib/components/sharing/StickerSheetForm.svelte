@@ -1,10 +1,11 @@
 <script lang="ts">
-  /** Prints QR name stickers, optionally with personal key slips (issues #83, #207), or the QR codes directly onto personalised exam copies (issue #211). It prints the exam's students as entered on the Students page, or only their key slips (reprint of lost keys). Shown inline on the Print page and inside `StickerSheetDialog` (issue #212). */
+  /** Prints QR name stickers, optionally with personal key slips (issues #83, #207), or the QR codes directly onto personalised exam copies (issue #211). It prints the exam's students as entered on the Students page, chosen ones with `pick` (extra paper, a lost sticker, a spoiled copy), or only their key slips (reprint of lost keys). Shown inline on the Print page and inside `StickerSheetDialog` (issue #212). */
   import { onMount, untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
-  import { faKey, faQrcode, faScissors, faTag, faUser } from "@fortawesome/free-solid-svg-icons";
-  import { Alert, Button, OptionTile, TextInput, actionIcons } from "#lib/components/ui";
+  import { faKey, faQrcode, faScissors, faTag, faUser, faUserCheck, faUsers } from "@fortawesome/free-solid-svg-icons";
+  import { Alert, Button, Checkbox, OptionTile, TextInput, actionIcons } from "#lib/components/ui";
+  import { Selection } from "#lib/utils/selection.svelte";
   import { downloadBlob } from "#lib/utils/download";
   import { ZipBuilder } from "#lib/export/zip";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";
@@ -14,8 +15,8 @@
   import { copyRuns, copyVersionOf, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
   import { hasSeveralVersions } from "#lib/exam/versions";
   import { imposeBooklet, scaleToA3, splitCopies } from "#lib/qr/booklet";
-  import { renderStickerSheet, STICKER_GRID, type StickerEntry } from "#lib/qr/stickerSheet";
-  import { loadStickerEntries, stickerIdIssues } from "#lib/sharing/stickerEntries";
+  import { printedLabel, renderStickerSheet, STICKER_GRID, type StickerEntry } from "#lib/qr/stickerSheet";
+  import { chosenEntries, loadStickerEntries, pickerRows, stickerIdIssues } from "#lib/sharing/stickerEntries";
   import { examRepository } from "#lib/repositories/examRepository";
   import { examBaseMinutes } from "#lib/students/timeExtension";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
@@ -29,6 +30,10 @@
     exam?: ExamFileFields;
     /** Starts with only the key slips (reprint from the Share page). */
     keysOnly?: boolean;
+    /** Offers printing for chosen students only (a sticker for extra paper, a lost sticker, a spoiled copy); `"selected"` starts with the choice open. */
+    pick?: "all" | "selected";
+    /** Prints the QR codes alone: no key slip choice (a sticker for extra paper; the student has their key already). */
+    stickersOnly?: boolean;
     /** The compiled student sheet; offers printing onto exam copies. */
     loadExamPdf?: () => Promise<Uint8Array>;
     /** An exam with several versions (issues #339, #348): each student's copy is made from their planned version's sheet, in this order; `loadPdf` gives the current sheet of one version. */
@@ -61,6 +66,8 @@
     examId,
     exam: givenExam,
     keysOnly: startKeysOnly = false,
+    pick,
+    stickersOnly = false,
     loadExamPdf,
     versionPlan,
     copiesUnavailable = null,
@@ -91,20 +98,33 @@
   let skip = $state("0");
   // One choice instead of two checkboxes that exclude each other (issue #212).
   type What = "stickers" | "stickersKeys" | "keys";
-  let what = $state<What>(initialKeysOnly ? "keys" : "stickersKeys");
+  let what = $state<What>(initialKeysOnly ? "keys" : untrack(() => (stickersOnly ? "stickers" : "stickersKeys")));
   let keys = $derived(what !== "stickers");
   let keysOnly = $derived(what === "keys");
   let chosenOutput = $state<"stickers" | "copies">("stickers");
   let output = $derived(fixedOutput ?? chosenOutput);
+  // Chosen students by their index in the list (payloads may repeat for students without a sticker ID).
+  let scope = $state<"all" | "selected">(untrack(() => pick ?? "all"));
+  const chosen = new Selection();
+  let filter = $state("");
+  let allEntries = $derived(entries ?? examEntries);
+  let partial = $derived(!!pick && scope === "selected");
+  let list = $derived(partial ? chosenEntries(allEntries, chosen) : allEntries);
+  let shownEntries = $derived(pickerRows(allEntries, filter));
+  // A partial run is named after its student (or its count), so it never passes for the full set.
+  let partLabel = $derived.by(() => {
+    if (!partial) return undefined;
+    return list.length === 1 ? list[0].label : String(list.length);
+  });
   let progress = $state("");
   let copiesMode = $derived(output === "copies" && !copiesUnavailable);
   // Key slips alone print on plain paper: no labels, so no copies or used cells.
   let onlyKeys = $derived(!copiesMode && keysOnly);
   // Personalised page codes name the student by sticker ID (issue #220): a shared ID blocks copies, a missing one leaves only the cover code.
-  let idIssues = $derived(copiesMode ? stickerIdIssues(entries ?? examEntries) : null);
+  let idIssues = $derived(copiesMode ? stickerIdIssues(list) : null);
   // With several versions every student needs a planned version (the Students step sets it).
   let severalVersions = $derived(!!versionPlan && hasSeveralVersions(versionPlan.exam));
-  let unplanned = $derived(copiesMode && severalVersions && versionPlan ? unplannedStudents(entries ?? examEntries, versionPlan.exam) : []);
+  let unplanned = $derived(copiesMode && severalVersions && versionPlan ? unplannedStudents(list, versionPlan.exam) : []);
   let error = $state("");
   let loadedExam = $state.raw<ExamFileFields | undefined>(undefined);
   let fileExam = $derived<ExamFileFields>(givenExam ?? loadedExam ?? {});
@@ -140,7 +160,7 @@
 
   /** One run of copies as the chosen print way needs them: A4 one after the other, A3 booklets, or (for the printer's booklet function) a ZIP with one A4 file per student. With `largePrint` every sheet is enlarged to A3, always as loose sheets (issue #265). *suffix* (a version label) joins the file names. */
   async function arrangeCopies(list: StickerEntry[], { pdf, pagesPerEntry }: ExamCopies, suffix?: string) {
-    const name = (kind: string, ext = "pdf") => examFileName(fileExam, [kind, suffix], ext);
+    const name = (kind: string, ext = "pdf") => examFileName(fileExam, [kind, suffix, partLabel], ext);
     if (largePrint) return { pdf: await scaleToA3(pdf), fileName: name(FILE_KIND.copiesA3) };
     if (booklet === "impose") return { pdf: await imposeBooklet(pdf, pagesPerEntry, bookletOffsetMm), fileName: name(FILE_KIND.booklets) };
     if (booklet === "printer") {
@@ -196,16 +216,15 @@
     }
     let kind: string = booklet === "impose" ? FILE_KIND.booklets : FILE_KIND.copies;
     if (largePrint) kind = FILE_KIND.copiesA3;
-    deliver(await mergePdfs(parts), "copies", examFileName(fileExam, [kind], "pdf"), { bytes: zip.toBytes(), fileName: examFileName(fileExam, [kind], "zip"), type: "application/zip" });
+    deliver(await mergePdfs(parts), "copies", examFileName(fileExam, [kind, partLabel], "pdf"), { bytes: zip.toBytes(), fileName: examFileName(fileExam, [kind, partLabel], "zip"), type: "application/zip" });
   }
 
   async function download() {
     busy = true;
     error = "";
     try {
-      const list = entries ?? examEntries;
       if (!list.length) {
-        error = $t("sharing.stickers.empty");
+        error = $t(partial ? "sharing.stickers.pickNone" : "sharing.stickers.empty");
         return;
       }
       if (copiesMode && (loadExamPdf || versionPlan)) {
@@ -219,7 +238,7 @@
         keys,
         keysOnly: onlyKeys,
       });
-      deliver(pdf, onlyKeys ? "keys" : "stickers", examFileName(fileExam, [onlyKeys ? FILE_KIND.keys : FILE_KIND.qr], "pdf"));
+      deliver(pdf, onlyKeys ? "keys" : "stickers", examFileName(fileExam, [onlyKeys ? FILE_KIND.keys : FILE_KIND.qr, partLabel], "pdf"));
     } catch (err) {
       error = `${$t("sharing.errors.stickers")} ${err instanceof Error ? err.message : ""}`.trim();
     } finally {
@@ -277,6 +296,28 @@
     <Alert severity="danger">{loadError}</Alert>
   {/if}
 
+  {#if pick && allEntries.length}
+    <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0" disabled={busy}>
+      <legend class="mb-1 text-sm font-medium">{$t("sharing.stickers.pick")}</legend>
+      <div class="@container">
+        <div class="grid grid-cols-1 gap-2 @xs:grid-cols-2">
+          <OptionTile compact name="sticker-pick-{examId}" value="all" checked={scope === "all"} icon={faUsers} title={$t("sharing.stickers.pickAll")} text={$t("sharing.stickers.pickAllText", { count: allEntries.length })} onchange={() => (scope = "all")} />
+          <OptionTile compact name="sticker-pick-{examId}" value="selected" checked={scope === "selected"} icon={faUserCheck} title={$t("sharing.stickers.pickSelected")} text={$t("sharing.stickers.pickSelectedText", { count: chosen.size })} onchange={() => (scope = "selected")} />
+        </div>
+      </div>
+      {#if scope === "selected"}
+        <TextInput size="sm" type="search" bind:value={filter} placeholder={$t("sharing.stickers.pickFilter")} aria-label={$t("sharing.stickers.pickFilter")} />
+        <ul class="m-0 flex max-h-60 list-none flex-col gap-1 overflow-y-auto rounded-md border border-line p-2">
+          {#each shownEntries as { entry, id } (id)}
+            <li><Checkbox checked={chosen.has(id)} onChange={(on) => chosen.toggle(id, on)} label={printedLabel(entry)} /></li>
+          {:else}
+            <li class="text-sm text-muted">{$t("sharing.stickers.pickNoMatch")}</li>
+          {/each}
+        </ul>
+      {/if}
+    </fieldset>
+  {/if}
+
   {#if unplanned.length}
     <Alert severity="danger">{$t("versions.print.unplanned", { names: unplanned.join(", ") })} <a href={studentsHref(examId)}>{$t("versions.print.assignInStudents")}</a></Alert>
   {/if}
@@ -288,7 +329,7 @@
 
   {#if copiesMode}
     <p class="m-0 text-sm text-muted">{$t(booklet ? "sharing.stickers.copiesBookletHint" : "sharing.stickers.copiesPrintHint")}</p>
-  {:else}
+  {:else if !stickersOnly}
     <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0" disabled={busy}>
       <legend class="mb-1 text-sm font-medium">{$t("sharing.stickers.what")}</legend>
       <div class="@container">
@@ -303,20 +344,20 @@
         </div>
       </div>
     </fieldset>
-    {#if !onlyKeys}
-      <!-- Two small number fields on one line. -->
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <label class="flex items-center gap-2 whitespace-nowrap">
-          <span class="w-16 shrink-0"><TextInput size="sm" type="number" min="1" max="10" bind:value={copies} disabled={busy} /></span>
-          {$t("sharing.stickers.copies")}
-        </label>
-        <label class="flex items-center gap-2 whitespace-nowrap">
-          <span class="w-16 shrink-0"><TextInput size="sm" type="number" min="0" max={STICKER_GRID.cols * STICKER_GRID.rows - 1} bind:value={skip} disabled={busy} /></span>
-          {$t("sharing.stickers.skip")}
-        </label>
-        <InfoTip text={$t("sharing.stickers.skipHint")} />
-      </div>
-    {/if}
+  {/if}
+  {#if !copiesMode && !onlyKeys}
+    <!-- Two small number fields on one line. -->
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+      <label class="flex items-center gap-2 whitespace-nowrap">
+        <span class="w-16 shrink-0"><TextInput size="sm" type="number" min="1" max="10" bind:value={copies} disabled={busy} /></span>
+        {$t("sharing.stickers.copies")}
+      </label>
+      <label class="flex items-center gap-2 whitespace-nowrap">
+        <span class="w-16 shrink-0"><TextInput size="sm" type="number" min="0" max={STICKER_GRID.cols * STICKER_GRID.rows - 1} bind:value={skip} disabled={busy} /></span>
+        {$t("sharing.stickers.skip")}
+      </label>
+      <InfoTip text={$t("sharing.stickers.skipHint")} />
+    </div>
   {/if}
 
   {#if error}<Alert severity="danger">{error}</Alert>{/if}
@@ -326,7 +367,7 @@
   {:else}
   <div class="flex flex-wrap items-center justify-end gap-2">
     {#if progress}<span class="text-sm text-muted" role="status">{progress}</span>{/if}
-    <Button icon={actionIcons.qr} loading={busy} disabled={busy || !!loadError || loading || (fixedOutput !== undefined && !(entries ?? examEntries).length)} onClick={download}>{$t("sharing.stickers.download")}</Button>
+    <Button icon={actionIcons.qr} loading={busy} disabled={busy || !!loadError || loading || ((fixedOutput !== undefined || partial) && !list.length)} title={partial && !list.length ? $t("sharing.stickers.pickNone") : undefined} onClick={download}>{$t("sharing.stickers.download")}</Button>
   </div>
   {/if}
 </div>

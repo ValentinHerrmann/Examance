@@ -1,5 +1,5 @@
 import type { ExerciseRecord, StudentRecord } from '#lib/db/schema';
-import type { StickerEntry } from '#lib/qr/stickerSheet';
+import { printedLabel, type StickerEntry } from '#lib/qr/stickerSheet';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { numberStudents, positionLabel } from '#lib/students/classList';
 import { formatStudentName, parseStudentQr, stickerRawOf } from '#lib/utils/studentQr';
@@ -39,4 +39,15 @@ export function stickerIdIssues(entries: readonly StickerEntry[]): { missing: st
         else byId.set(id, [...(byId.get(id) ?? []), entry.label]);
     }
     return { missing, duplicates: [...byId.values()].filter((labels) => labels.length > 1).flat() };
+}
+
+/** The entries chosen for a run for single students, in list order; *chosen* holds list indexes as strings (payloads may repeat for students without a sticker ID). */
+export function chosenEntries(entries: readonly StickerEntry[], chosen: { has(id: string): boolean }): StickerEntry[] {
+    return entries.filter((_, i) => chosen.has(String(i)));
+}
+
+/** The entries of the student picker whose printed label contains *filter* (case-insensitive), each with its list index as id. */
+export function pickerRows(entries: readonly StickerEntry[], filter: string): { entry: StickerEntry; id: string }[] {
+    const needle = filter.trim().toLowerCase();
+    return entries.map((entry, i) => ({ entry, id: String(i) })).filter(({ entry }) => !needle || printedLabel(entry).toLowerCase().includes(needle));
 }

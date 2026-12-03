@@ -50,6 +50,7 @@
   import type { ExamLayoutPatch } from "#lib/exam/saveExamLayout";
   import type { ExamPreviewStatus } from "#lib/components/exam/ExamPreviewPanel.svelte";
   import StickerSheetForm from "#lib/components/sharing/StickerSheetForm.svelte";
+  import StickerSheetDialog from "#lib/components/sharing/StickerSheetDialog.svelte";
   import { Alert, Badge, Button, Card, Checkbox, Field, Icon, OptionTile, SaveStatus, actionIcons, controlClass, controlCompactClass } from "#lib/components/ui";
   import { createAutosave } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
@@ -216,6 +217,15 @@
   let creators = $state<Partial<Record<PrintJobId, () => Promise<void>>>>({});
 
   let preparing = $state(false);
+
+  // Stickers or copies for chosen students (extra paper, a lost sticker, a spoiled copy): a dialog that downloads itself, so the full-set files and ticks stay valid.
+  let single = $state<"extra" | "qr" | "copies" | "copiesA3" | null>(null);
+  // The copies jobs keep large-print students apart, as their inline forms do.
+  let singleEntries = $derived.by(() => {
+    if (single === "copies") return normalEntries;
+    if (single === "copiesA3") return largeEntries;
+    return entries ?? undefined;
+  });
 
   // The extra sheet (issue #228): no exam content and no "printed" tick, it is printed in stock; current while made for the chosen paper.
   let extraSheet = $state.raw<{ url: string; bytes: Uint8Array; key: string } | null>(null);
@@ -569,6 +579,9 @@
             {:else if sheet}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!made(job)} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadSheet(job === "exam" ? "exam" : "solution")} />
             {:else}
+              {#if entries?.length && !((job === "copies" || job === "copiesA3") && copiesUnavailable)}
+                <Button size="sm" variant="outlined" severity="secondary" icon={faUser} disabled={busy} onClick={() => (single = job === "copies" || job === "copiesA3" ? job : "qr")}>{$t("exam.print.job.single")}</Button>
+              {/if}
               <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!jobPdf[job]} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={() => downloadJob(job)} />
             {/if}
           </div>
@@ -629,7 +642,33 @@
         <Button size="sm" variant="outlined" severity="secondary" iconOnly icon={actionIcons.download} disabled={!extraMade} ariaLabel={$t("exam.print.job.download")} title={$t("exam.print.job.download")} onClick={downloadExtraSheet} />
       </div>
       {#if !extraMade}<span class="text-xs text-muted">{$t("exam.print.extra.needsPdf")}</span>{/if}
+      <!-- Personalised copies have no sticker sheet: this is where a student who asks for extra paper gets their sticker. -->
+      <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <Button size="sm" variant="outlined" severity="secondary" icon={actionIcons.qr} disabled={!entries?.length} onClick={() => (single = "extra")}>{$t("exam.print.extra.sticker")}</Button>
+        <InfoTip text={$t("exam.print.extra.stickerHint")} />
+      </div>
     </li>
   </ol>
   {@render pins?.()}
 </div>
+
+{#if single && entries}
+  {@const copiesJob = single === "copies" || single === "copiesA3"}
+  <StickerSheetDialog
+    {examId}
+    title={$t(single === "extra" ? "exam.print.extra.sticker" : `exam.print.job.${single}`)}
+    exam={sharedExam}
+    pick="selected"
+    stickersOnly={single === "extra"}
+    output={copiesJob ? "copies" : "stickers"}
+    entries={singleEntries}
+    largePrint={single === "copiesA3"}
+    loadExamPdf={copiesJob ? loadExamPdf : undefined}
+    versionPlan={versionPlan && severalVersions && copiesJob ? { exam: versionPlan.exam, order: copiesOrder, loadPdf: versionPlan.loadPdf } : undefined}
+    {copiesUnavailable}
+    booklet={single === "copies" ? booklet : null}
+    bookletOffsetMm={print.bookletOffsetMm}
+    stickersPerStudent={single === "extra" ? 1 : stickers}
+    onClose={() => (single = null)}
+  />
+{/if}

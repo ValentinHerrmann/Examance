@@ -4,7 +4,7 @@ vi.mock('../src/lib/repositories/studentRepository', () => ({
   studentRepository: { getByExamId: vi.fn(async () => { throw new Error('offline'); }) },
 }));
 
-import { copiesUnavailable, loadStickerEntries, stickerEntries } from '../src/lib/sharing/stickerEntries';
+import { chosenEntries, copiesUnavailable, loadStickerEntries, pickerRows, stickerEntries } from '../src/lib/sharing/stickerEntries';
 import { printedLabel } from '../src/lib/qr/stickerSheet';
 import type { StudentRecord } from '../src/lib/db/schema';
 
@@ -29,5 +29,17 @@ describe('sticker printing', () => {
   it('offers no exam copies for a results-only exam', () => {
     expect(copiesUnavailable([{ codeWithheld: false }])).toBeNull();
     expect(copiesUnavailable([{ codeWithheld: false }, { codeWithheld: true }])).toBeTypeOf('string');
+  });
+
+  it('prints stickers or copies for chosen students only, e.g. a sticker for extra paper', () => {
+    const entries = [
+      { label: 'Anna Berg', number: '01', payload: 'a' },
+      { label: 'Ben Cole', number: '02', payload: 'b' },
+      { label: 'Cleo Dorn', number: '03', payload: 'c' },
+    ];
+    expect(chosenEntries(entries, new Set(['2', '0'])).map((e) => e.payload)).toEqual(['a', 'c']);
+    expect(pickerRows(entries, ' ben ').map((r) => r.id)).toEqual(['1']);
+    expect(pickerRows(entries, '03').map((r) => r.entry.label)).toEqual(['Cleo Dorn']);
+    expect(pickerRows(entries, '')).toHaveLength(3);
   });
 });
