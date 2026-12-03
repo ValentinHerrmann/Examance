@@ -279,6 +279,19 @@ async def test_scores_write_without_results_read_is_refused(
     assert _code(res) == "ERR_AGENT_SCOPE_REQUIRES"
 
 
+async def test_write_scopes_need_their_read_scopes(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """Regression (issue #378): the connector reads a row before every edit, so a write-only token's tools always failed."""
+    (cookie,) = await client_factory(1)
+    await _teacher(cookie, db)
+    for scopes in (["exercises:write"], ["exams:read", "exams:write"], ["exercises:read", "exams:write"]):
+        status, body = await _create(cookie, scopes)
+        assert status == 400, (scopes, body)
+    status, body = await _create(cookie, ["exercises:read", "exams:read", "exams:write"])
+    assert status == 201, body
+
+
 async def test_bridge_of_another_major_version_is_refused(
     client_factory: ClientFactory, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -301,7 +314,7 @@ async def test_permanent_delete_is_refused_for_agents(
 ) -> None:
     cookie, bare = await client_factory(2)
     await _teacher(cookie, db)
-    raw = await _raw_token(cookie, ["exercises:write"])
+    raw = await _raw_token(cookie, ["exercises:read", "exercises:write"])
     res = await bare.delete(
         f"{V1}/exercises/{uuid.uuid4()}", params={"permanent": "true"}, headers=_bearer(raw)
     )
@@ -416,7 +429,9 @@ async def test_write_tokens_may_update_groups_and_duplicate_exams(
     assert res.status_code == 403
     assert _code(res) == "ERR_AGENT_SCOPE"
 
-    writer = await _raw_token(cookie, ["exercises:write", "exams:write"])
+    writer = await _raw_token(
+        cookie, ["exercises:read", "exercises:write", "exams:read", "exams:write"]
+    )
     res = await bare.patch(
         f"{V1}/exercises/groups/{group_id}", json={"name": "Renamed"}, headers=_bearer(writer)
     )

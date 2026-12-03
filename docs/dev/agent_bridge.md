@@ -60,9 +60,9 @@ Security, privacy and authentication come first. Every feature is off until it i
 | Scope | Needs | Allows |
 |---|---|---|
 | `exercises:read` | `agent_access` | list/get exercises and resources; read `/texlive/*` and `/latex-assets/*` |
-| `exercises:write` | | create/update exercises and resources; delete goes through the trash |
+| `exercises:write` | needs `exercises:read` (issue #378) | create/update exercises and resources; delete goes through the trash |
 | `exams:read` | | list/get exams; also gives LaTeX tree/assets read |
-| `exams:write` | | create/update exams, assign and reorder exercises |
+| `exams:write` | needs `exams:read`, `exercises:read` (issue #378) | create/update exams, assign and reorder exercises |
 | `library:shared` | `exercise_sharing` | search the shared library and copy exercises |
 | `compile:server` | `server_latex` | server compile jobs (fallback only) |
 | `results:read` | `agent_student_data` + `all-server` | scores, totals, grades, statistics; also list/get exams, i.e. their exercises' LaTeX, MC options and answer keys (owner-visible content the agent needs to grade; results need the maxima and grading key) |
@@ -160,7 +160,9 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 - **Multiple choice (issue #378).** Before it, `exercise_create` saved every question as free text (no `question_type`), and `exercise_create_variant` patched an MC variant to free text. Now:
   - `exercise_create`/`exercise_update` take `question_type` (`free_text`/`mc`, the editor's two kinds) and `penalty`; the answer key comes from `exercise-library/exerciseDraft.ts` (`mcAnswerKey`, `mcBodyError`, `draftPenalty`, `MC_DEFAULT_PENALTY`), the pure module the editor saves through too, so both read the key from the `\LoesungMulti` block alike. An MC body without 2 options, a correct one or a closed block is refused; a free-text body with options and an MC question whose points differ from its correct options answer with `warnings`.
   - `exercise_update` reads the old row only when the LaTeX, kind or deduction changes, then sends kind, key and deduction as "Save as new version" does; a legacy `sc`/`tf` row keeps its kind. A variant keeps its group's kind and gets the key of its own LaTeX.
-  - Exam MC blocks: an item `{mc_group: {id}}` keeps (moves, changes) an existing block of the version, a new block gets the app's default heading and scoring text (`mcGroupStaging.ts`), and `exam_update_mc_block` changes heading, scoring text or questions in place. `editItems` refuses an exercise or block twice per version and warns about free-text members.
+  - An MC body must have exactly one `\LoesungMulti` block and no option outside it: the key is read from the block (`mcAnswerKey`), but the scan reader numbers every option of the body (`printedMcOptions`). Its refusals reuse the editor's i18n messages (`translateIn('en', …)`).
+  - Exam MC blocks: an item `{mc_group: {id}}` keeps (moves, changes) an existing block of the version, a new block gets the app's default heading and scoring text (`mcGroupStaging.ts`), and `exam_update_mc_block` changes heading, scoring text or questions in place. `exam_add_items` and `exam_update_mc_block` move what the version already has to the new place; `editItems` refuses an exercise or block twice per version and warns, only for blocks the call made or changed, about free-text members and a default scoring text over another deduction.
+  - Every edit reads first, so `exercises:write` needs `exercises:read` and `exams:write` needs `exams:read` plus `exercises:read` (`SCOPE_REQUIRES`; before, a write-only token's variant, update and item tools always failed with 403). For tokens made earlier the connector registers those tools only when the read scopes hold.
 - Speed: read tools carry `_meta["anthropic/alwaysLoad"]` (`READ_TOOL` in `tools/common.ts`), so Claude Code loads them without a tool-search turn; answers are compact JSON without empty fields; independent requests run in parallel; every call logs `<tool> <ms> ms, <n> request(s)` to stderr (`claude --debug=mcp`). Most latency is the client's model turns, not the API (about 1 s per request from far away).
 - `/user/latex-packages` stays closed to tokens; `/agent/whoami` returns the account packages (`latex_packages`) when a LaTeX-read scope holds.
 - Tried end to end against a SQLite backend with the SDK's own client: every content tool works; the WASM compile could not be tried in that container (no TeX Live tree there), so the first real compile is still untested.

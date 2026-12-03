@@ -39,7 +39,7 @@ export const errors: Translations['errors'] = {
         ERR_INVALID_REGISTRATION_TOKEN: 'This confirmation link is invalid or has expired. Please register again.',
         ERR_FEATURE_NOT_ALLOWED: 'This feature is not enabled for your account.',
         ERR_AGENT_SCOPE: 'This agent token may not do that.',
-        ERR_AGENT_SCOPE_REQUIRES: 'This permission needs others: suggesting points works only with reading results, marking scans only with reading scans and suggesting points.',
+        ERR_AGENT_SCOPE_REQUIRES: 'This permission needs others: writing exercises works only with reading exercises, writing exams only with reading exams and exercises, suggesting points only with reading results, marking scans only with reading scans and suggesting points.',
         ERR_ANNOTATIONS_CHANGED: 'The marks on the scan were changed meanwhile. Reload the page.',
         ERR_AGENT_SCOPE_UNKNOWN: 'Unknown permission.',
         ERR_AGENT_TOKEN_LIMIT: 'You hold the maximum number of agent tokens. Revoke one first.',

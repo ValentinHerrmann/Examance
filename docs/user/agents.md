@@ -65,9 +65,9 @@ The token is shown **only once**. Copy it straight into your AI client's configu
 | Permission | What the agent may do |
 |---|---|
 | Read exercises | Read your exercises with all their variants and versions, save their files on your computer, and compile them |
-| Write exercises | Create exercises, including **multiple-choice questions** with their answer key and point deduction per wrong cross, add **variants** to an exercise and duplicate exercises; change name, topic, class and subject of all variants at once, mark exercises as favourite or archive them; attach, rename and remove images and PDFs. Every change to the exercise text is saved as a **new version**, your earlier version stays. Deleting moves an exercise to the [trash](./trash). |
+| Write exercises | Create exercises, including **multiple-choice questions** with their answer key and point deduction per wrong cross, add **variants** to an exercise and duplicate exercises; change name, topic, class and subject of all variants at once, mark exercises as favourite or archive them; attach, rename and remove images and PDFs. Every change to the exercise text is saved as a **new version**, your earlier version stays. Deleting moves an exercise to the [trash](./trash). Needs **Read exercises** |
 | Read exams | Read your exams with their exercises and order, and compile them |
-| Write exams | Create and duplicate exams (never with students or results), change their details, add, remove and reorder exercises, put multiple-choice questions into **MC blocks** and change a block's heading, scoring text and questions, and add or remove **versions** (groups B–D and retakes, filled with variants of equal points as in the app). Exams cannot be deleted by an agent. |
+| Write exams | Create and duplicate exams (never with students or results), change their details, add, remove and reorder exercises, put multiple-choice questions into **MC blocks** and change a block's heading, scoring text and questions, and add or remove **versions** (groups B–D and retakes, filled with variants of equal points as in the app). Exams cannot be deleted by an agent. Needs **Read exams** and **Read exercises** |
 | Shared exercises | Search exercises colleagues shared and copy them into your library |
 | Compile on the server | Only as a fallback when the engine on your computer fails |
 

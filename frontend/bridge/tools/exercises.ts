@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { mapApiToExerciseRecord, mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
 import { draftPenalty, MC_DEFAULT_PENALTY, mcAnswerKey, mcBodyError, withoutMetaTags } from '#lib/exercise-library/exerciseDraft';
 import { isMcQuestion } from '#lib/grading/mcScore';
-import { MC_MAX_OPTIONS, parseMcOptions } from '#lib/latex/mcOptions';
+import { mapComments, MC_MAX_OPTIONS, parseMcOptions, printedMcOptions } from '#lib/latex/mcOptions';
+import { translateIn } from '#lib/i18n';
 import { variantPoints } from '#lib/exercise-library/groupExercises';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
@@ -31,10 +32,12 @@ type QuestionType = 'free_text' | 'mc';
 /** The editor's two kinds; a legacy single-choice or true/false row stays a choice question with the same key format. */
 const kindOf = (questionType: string | undefined): QuestionType => (isMcQuestion({ questionType }) ? 'mc' : 'free_text');
 
-const MC_BODY_ERRORS = {
-  'exercises.editor.mcMinOptions': String.raw`A multiple-choice question needs at least 2 options in one \LoesungMulti{…} block: \multi{wrong option}, \Lmulti{correct option}.`,
-  'exercises.editor.mcCorrectRequired': String.raw`Mark at least one option as correct with \Lmulti{…}.`,
-} as const;
+const MC_SYNTAX = String.raw`Options go into one \LoesungMulti{…} block: \multi{wrong option}, \Lmulti{correct option}.`;
+
+/** How many \LoesungMulti blocks the body has outside comments. */
+function blockCount(latex: string): number {
+  return mapComments(latex, (comment) => ' '.repeat(comment.length)).match(/\\LoesungMulti(?![A-Za-z])/g)?.length ?? 0;
+}
 
 /** Refuses a body the app would refuse for *kind*; returns warnings about a body it would save but probably not as meant. */
 function checkBody(kind: QuestionType, latex: string): string[] {
@@ -44,7 +47,9 @@ function checkBody(kind: QuestionType, latex: string): string[] {
   }
   if (parsed.malformed) throw new Error(String.raw`The \LoesungMulti{ block is never closed.`);
   const problem = mcBodyError(latex);
-  if (problem) throw new Error(MC_BODY_ERRORS[problem]);
+  if (problem) throw new Error(`${translateIn('en', problem)} ${MC_SYNTAX}`);
+  // The key is read from the block, but the scan reader numbers every option of the body: both must be the same options.
+  if (blockCount(latex) > 1 || printedMcOptions(latex).length !== parsed.options.length) throw new Error(`A multiple-choice question has exactly one block and no options outside it. ${MC_SYNTAX}`);
   if (parsed.options.length > MC_MAX_OPTIONS) throw new Error(`A multiple-choice question has at most ${MC_MAX_OPTIONS} options.`);
   return [];
 }
@@ -172,52 +177,55 @@ export function registerExerciseTools(ctx: ToolContext): void {
         return written(await api.post('/exercises', createBody(fields, kind, kind === 'mc' ? (penalty ?? draftPenalty(null)) : 0)), warnings);
       }),
   );
-  server.registerTool(
-    'exercise_create_variant',
-    {
-      title: 'Add a variant to an exercise',
-      description: 'Adds a parallel variant (e.g. "B", other numbers or context) to the group of an existing exercise; name and details are the group\'s. Variants with equal points let exam_add_version swap them in. Compile the LaTeX first.',
-      inputSchema: { exercise_id: z.string().describe('Any current variant of the group.'), variant_key: z.string().min(1).max(100).describe('Label of the new variant, e.g. "B".'), latex_body: content.latex_body },
-    },
-    ({ exercise_id, variant_key, latex_body }) =>
-      answer(ctx, 'exercise_create_variant', async () => {
-        // A variant keeps the group's kind: an MC question gets MC variants, so exam_add_version can swap them in.
-        const base = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
-        const kind = kindOf(base.question_type);
-        const warnings = checkBody(kind, latex_body);
-        const created = await api.post<any>(`/exercises/${idPart(exercise_id)}/new-variant`, { latex_body, variant_key });
-        // The server copies the base variant's answer key; the new LaTeX has its own.
-        const key = mcAnswerKey({ questionType: kind, latexBody: latex_body });
-        if (key && !sameKey(key, created.correct_answers)) return written(await api.patch(`/exercises/${idPart(created.id)}`, { correct_answers: key }), warnings);
-        return written(created, warnings);
-      }),
-  );
-  server.registerTool(
-    'exercise_update',
-    {
-      title: 'Update an exercise (new version)',
-      description: "Saves changes as a new version of the exercise; the teacher's earlier version stays in its history. Only the given fields change; an MC question's answer key follows its LaTeX. question_type turns a free-text exercise into a multiple-choice question or back. For name, topic, grade or subject of all variants at once use exercise_group_update.",
-      inputSchema: { exercise_id: z.string(), name: content.name.optional(), latex_body: content.latex_body.optional(), topic_tag: content.topic_tag, grade: content.grade, subject: content.subject, ...mcFields },
-    },
-    ({ exercise_id, question_type, penalty, ...changes }) =>
-      answer(ctx, 'exercise_update', async () => {
-        const body = changesOf({ ...changes, question_type, penalty });
-        const warnings: string[] = [];
-        if (changes.latex_body !== undefined || question_type !== undefined || penalty !== undefined) {
-          const old = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
-          const kind = question_type ?? kindOf(old.question_type);
-          const latex: string | null = changes.latex_body ?? old.latex_body;
-          if (kind !== 'mc' && penalty !== undefined) throw new Error('penalty applies only to multiple-choice questions (question_type "mc").');
-          if (!latex) throw new Error('The code of this exercise was withheld, so its LaTeX cannot be checked; edit it in the app.');
-          warnings.push(...checkBody(kind, latex));
-          // As the editor's "Save as new version": the kind and the key read from the LaTeX; a legacy choice question keeps its own kind.
-          body.question_type = question_type ?? old.question_type ?? 'free_text';
-          body.correct_answers = mcAnswerKey({ questionType: kind, latexBody: latex });
-          if (kind === 'mc') body.penalty = penalty ?? draftPenalty(mapApiToExerciseRecord(old));
-        }
-        return written(await api.post(`/exercises/${idPart(exercise_id)}/new-version`, body), warnings);
-      }),
-  );
+  // Both read the exercise first (its kind and answer key); tokens made before write needed read lack them.
+  if (has(ctx, 'exercises:read')) {
+    server.registerTool(
+      'exercise_create_variant',
+      {
+        title: 'Add a variant to an exercise',
+        description: 'Adds a parallel variant (e.g. "B", other numbers or context) to the group of an existing exercise; name and details are the group\'s. Variants with equal points let exam_add_version swap them in. Compile the LaTeX first.',
+        inputSchema: { exercise_id: z.string().describe('Any current variant of the group.'), variant_key: z.string().min(1).max(100).describe('Label of the new variant, e.g. "B".'), latex_body: content.latex_body },
+      },
+      ({ exercise_id, variant_key, latex_body }) =>
+        answer(ctx, 'exercise_create_variant', async () => {
+          // A variant keeps the group's kind: an MC question gets MC variants, so exam_add_version can swap them in.
+          const base = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
+          const kind = kindOf(base.question_type);
+          const warnings = checkBody(kind, latex_body);
+          const created = await api.post<any>(`/exercises/${idPart(exercise_id)}/new-variant`, { latex_body, variant_key });
+          // The server copies the base variant's answer key; the new LaTeX has its own.
+          const key = mcAnswerKey({ questionType: kind, latexBody: latex_body });
+          if (key && !sameKey(key, created.correct_answers)) return written(await api.patch(`/exercises/${idPart(created.id)}`, { correct_answers: key }), warnings);
+          return written(created, warnings);
+        }),
+    );
+    server.registerTool(
+      'exercise_update',
+      {
+        title: 'Update an exercise (new version)',
+        description: "Saves changes as a new version of the exercise; the teacher's earlier version stays in its history. Only the given fields change; an MC question's answer key follows its LaTeX. question_type turns a free-text exercise into a multiple-choice question or back. For name, topic, grade or subject of all variants at once use exercise_group_update.",
+        inputSchema: { exercise_id: z.string(), name: content.name.optional(), latex_body: content.latex_body.optional(), topic_tag: content.topic_tag, grade: content.grade, subject: content.subject, ...mcFields },
+      },
+      ({ exercise_id, question_type, penalty, ...changes }) =>
+        answer(ctx, 'exercise_update', async () => {
+          const body = changesOf({ ...changes, question_type, penalty });
+          const warnings: string[] = [];
+          if (changes.latex_body !== undefined || question_type !== undefined || penalty !== undefined) {
+            const old = await api.get<any>(`/exercises/${idPart(exercise_id)}`);
+            const kind = question_type ?? kindOf(old.question_type);
+            const latex: string | null = changes.latex_body ?? old.latex_body;
+            if (kind !== 'mc' && penalty !== undefined) throw new Error('penalty applies only to multiple-choice questions (question_type "mc").');
+            if (!latex) throw new Error('The code of this exercise was withheld, so its LaTeX cannot be checked; edit it in the app.');
+            warnings.push(...checkBody(kind, latex));
+            // As the editor's "Save as new version": the kind and the key read from the LaTeX; a legacy choice question keeps its own kind.
+            body.question_type = question_type ?? old.question_type ?? 'free_text';
+            body.correct_answers = mcAnswerKey({ questionType: kind, latexBody: latex });
+            if (kind === 'mc') body.penalty = penalty ?? draftPenalty(mapApiToExerciseRecord(old));
+          }
+          return written(await api.post(`/exercises/${idPart(exercise_id)}/new-version`, body), warnings);
+        }),
+    );
+  }
   server.registerTool(
     'exercise_group_update',
     {

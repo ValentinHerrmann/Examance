@@ -10,6 +10,7 @@ import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
 import { DEFAULT_MC_GROUP_SCORING_TEXT, DEFAULT_MC_GROUP_TITLE } from '#lib/exam/mcGroupStaging';
 import { isMcQuestion } from '#lib/grading/mcScore';
+import { MC_DEFAULT_PENALTY } from '#lib/exercise-library/exerciseDraft';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
 
 const metadata = {
@@ -92,8 +93,16 @@ type ItemIn = z.infer<typeof itemSchema>;
 type BlockIn = Extract<ItemIn, { mc_group: unknown }>['mc_group'];
 /** An item of the list being edited: a new one from the agent, or an MC block the version already has. */
 type Item = ItemIn | { keep: McGroup };
-/** An item once its MC block is resolved. */
-type Resolved = { exercise_id: string } | { keep: McGroup };
+/** An item once its MC block is resolved; `touched` marks a block that is new or got other questions or another scoring text. */
+type Resolved = { exercise_id: string } | { keep: McGroup; touched?: boolean };
+
+const touches = (spec: BlockIn) => !spec.id || spec.exercise_ids !== undefined || spec.scoring_text !== undefined;
+
+/** The ids an agent's item places: an exercise, or a block and its questions. */
+function placedIds(item: ItemIn): string[] {
+  if ('exercise_id' in item) return [item.exercise_id];
+  return [...(item.mc_group.id ? [item.mc_group.id] : []), ...(item.mc_group.exercise_ids ?? [])];
+}
 
 /** The block an item names: an existing one of the version with the given changes, or a new one with the app's default texts. */
 function resolveBlock(spec: BlockIn, existing: readonly McGroup[]): McGroup {
@@ -110,16 +119,27 @@ function exerciseIdsOf(item: Resolved): string[] {
   return 'exercise_id' in item ? [item.exercise_id] : item.keep.memberIds;
 }
 
-/** Refuses what the app never saves (an exercise or block twice in one version); warns about free-text exercises inside an MC block. */
+/** What may be wrong with a block the agent just made or changed: free-text questions in it, or the default scoring text over other deductions. */
+function blockWarnings(group: McGroup, byId: ReadonlyMap<string, ExerciseRecord>): string[] {
+  const members = group.memberIds.map((id) => byId.get(id));
+  const name = (ex: ExerciseRecord | undefined, i: number) => ex?.name ?? group.memberIds[i];
+  const warnings = members.flatMap((ex, i) => (ex && isMcQuestion(ex) ? [] : [`${name(ex, i)} is not a multiple-choice question: inside an MC block it prints as a sub-question whose ticks are not read from scans.`]));
+  const other = members.filter((ex): ex is ExerciseRecord => !!ex && isMcQuestion(ex) && (ex.penalty ?? 0) !== MC_DEFAULT_PENALTY);
+  if (group.scoringText === DEFAULT_MC_GROUP_SCORING_TEXT && other.length > 0) {
+    const deductions = other.map((ex) => ex.name + ' deducts ' + String(ex.penalty ?? 0)).join(', ');
+    warnings.push(`The block "${group.title}" prints the default scoring rule (-${MC_DEFAULT_PENALTY} BE per wrong cross), but ${deductions}: give a scoring_text that matches.`);
+  }
+  return warnings;
+}
+
+/** Refuses what the app never saves (an exercise or block twice in one version); warns only about the blocks this edit made or changed. */
 function checkItems(items: readonly Resolved[], byId: ReadonlyMap<string, ExerciseRecord>): string[] {
   const seen = new Set<string>();
   for (const id of [...items.flatMap(exerciseIdsOf), ...items.flatMap((i) => ('keep' in i ? [i.keep.id] : []))]) {
     if (seen.has(id)) throw new Error(`${byId.get(id)?.name ?? id} appears twice in this exam version.`);
     seen.add(id);
   }
-  return items.flatMap((item) => ('keep' in item ? item.keep.memberIds : []))
-    .filter((id) => !isMcQuestion(byId.get(id) ?? {}))
-    .map((id) => `${byId.get(id)?.name ?? id} is not a multiple-choice question: inside an MC block it prints as a sub-question whose ticks are not read from scans.`);
+  return items.flatMap((item) => ('keep' in item && item.touched ? blockWarnings(item.keep, byId) : []));
 }
 
 async function fetchExam(ctx: ToolContext, examId: string): Promise<Loaded> {
@@ -138,7 +158,7 @@ async function editItems(ctx: ToolContext, examId: string, version: string | und
   const target = findVersion(exam, version).id;
   const existing = contents.get(target)?.mcGroups ?? [];
   const current: Item[] = (contents.get(target)?.items ?? []).map((ref) => (ref.type === 'exercise' ? { exercise_id: ref.id } : { keep: groups.find((g) => g.id === ref.id)! })).filter((i) => !('keep' in i) || i.keep);
-  const items: Resolved[] = edit(current).map((item) => ('mc_group' in item ? { keep: resolveBlock(item.mc_group, existing) } : item));
+  const items: Resolved[] = edit(current).map((item) => ('mc_group' in item ? { keep: resolveBlock(item.mc_group, existing), touched: touches(item.mc_group) } : item));
   const byId = new Map(all.map((e) => [e.id, e]));
   const wanted = items.flatMap(exerciseIdsOf);
   const missing = [...new Set(wanted)].filter((id) => !byId.has(id));
@@ -223,6 +243,30 @@ export function registerExamTools(ctx: ToolContext): void {
     { title: 'Update exam details', description: 'Changes only the given details of an exam.', inputSchema: { exam_id: z.string(), ...metadata } },
     ({ exam_id, ...changes }) => answer(ctx, 'exam_update', async () => examView(await api.patch(`/exams/${idPart(exam_id)}`, changesOf(changes)))),
   );
+  // These read the exam (and the library) before they write; tokens made before write needed read lack them.
+  if (has(ctx, 'exams:read') && has(ctx, 'exercises:read')) registerItemTools(ctx);
+  if (!has(ctx, 'exams:read')) return;
+  server.registerTool(
+    'exam_remove_version',
+    { title: 'Remove a version from an exam', description: 'Deletes one version (not the only one) with its exercise list; refused while it has results.', inputSchema: { exam_id: z.string(), version: z.string().describe('Version id or label, e.g. "B".') }, annotations: { destructiveHint: true } },
+    ({ exam_id, version }) =>
+      answer(ctx, 'exam_remove_version', async () => {
+        // Hybrid results live only in the teacher's browser, where neither the server nor the connector can see them.
+        if (ctx.storageMode !== 'all-server') throw new Error('Results of this account live in the browser: remove the version in the app, which checks them.');
+        const { exam, contents } = await fetchExam(ctx, exam_id);
+        const all = versionsOf(exam);
+        const target = all.find((v) => v.id === version || v.label === version);
+        if (!target) throw new Error(`The exam has no version ${version}; it has ${all.map((v) => v.label).join(', ')}.`);
+        if (all.length === 1) throw new Error('An exam keeps at least one version.');
+        contents.delete(target.id);
+        return save(ctx, { ...exam, versions: all.filter((v) => v.id !== target.id) }, contents);
+      }),
+  );
+}
+
+/** The tools that edit a version's items or add a version: they read the exam and the library first. */
+function registerItemTools(ctx: ToolContext): void {
+  const { server, api } = ctx;
   server.registerTool(
     'exam_set_exercises',
     {
@@ -236,14 +280,15 @@ export function registerExamTools(ctx: ToolContext): void {
     'exam_add_items',
     {
       title: 'Add exercises to an exam',
-      description: 'Inserts exercises or MC blocks into one exam version, at a 1-based position (default: at the end), keeping everything else.',
+      description: 'Inserts exercises or MC blocks into one exam version, at a 1-based position (default: at the end), keeping everything else. An exercise or block already in the version moves there (an exercise also out of its MC block).',
       inputSchema: { exam_id: z.string(), version: versionArg, items: z.array(itemSchema).min(1), position: z.number().int().min(1).optional() },
     },
     ({ exam_id, version, items, position }) =>
       answer(ctx, 'exam_add_items', () =>
         editItems(ctx, exam_id, version, (current) => {
-          const at = Math.min(position ? position - 1 : current.length, current.length);
-          return [...current.slice(0, at), ...items, ...current.slice(at)];
+          const rest = without(new Set(items.flatMap(placedIds)))(current);
+          const at = Math.min(position ? position - 1 : rest.length, rest.length);
+          return [...rest.slice(0, at), ...items, ...rest.slice(at)];
         }),
       ),
   );
@@ -256,7 +301,7 @@ export function registerExamTools(ctx: ToolContext): void {
     'exam_update_mc_block',
     {
       title: 'Change an MC block of an exam',
-      description: 'Changes the heading, the scoring text or the questions (in print order) of one MC block of an exam version, keeping its place and id. To move it, use exam_set_exercises with {mc_group: {id}}.',
+      description: 'Changes the heading, the scoring text or the questions (in print order) of one MC block of an exam version, keeping its place and id; a question elsewhere in the version moves into the block. To move the block, use exam_add_items with {mc_group: {id}} and a position.',
       inputSchema: { exam_id: z.string(), version: versionArg, mc_block_id: z.string().describe('The block id from exam_get.'), ...mcBlockFields },
     },
     ({ exam_id, version, mc_block_id, ...changes }) =>
@@ -264,7 +309,8 @@ export function registerExamTools(ctx: ToolContext): void {
         changesOf(changes);
         return editItems(ctx, exam_id, version, (current) => {
           if (!current.some((i) => 'keep' in i && i.keep.id === mc_block_id)) throw new Error(`This exam version has no MC block ${mc_block_id}; exam_get lists its blocks.`);
-          return current.map((i) => ('keep' in i && i.keep.id === mc_block_id ? { mc_group: { id: mc_block_id, ...changes } } : i));
+          const elsewhere = without(new Set(changes.exercise_ids ?? []));
+          return current.flatMap((i) => ('keep' in i && i.keep.id === mc_block_id ? [{ mc_group: { id: mc_block_id, ...changes } }] : elsewhere([i])));
         });
       }),
   );
@@ -288,22 +334,6 @@ export function registerExamTools(ctx: ToolContext): void {
         // Several versions are told apart only by their page codes; the server forces them on too.
         const view = await save(ctx, { ...exam, versions: [...versionsOf(exam), version], pageCodes: true }, contents, { page_codes: true });
         return { added: version.label, same_as_source: unchanged.length ? unchanged : undefined, exam: view };
-      }),
-  );
-  server.registerTool(
-    'exam_remove_version',
-    { title: 'Remove a version from an exam', description: 'Deletes one version (not the only one) with its exercise list; refused while it has results.', inputSchema: { exam_id: z.string(), version: z.string().describe('Version id or label, e.g. "B".') }, annotations: { destructiveHint: true } },
-    ({ exam_id, version }) =>
-      answer(ctx, 'exam_remove_version', async () => {
-        // Hybrid results live only in the teacher's browser, where neither the server nor the connector can see them.
-        if (ctx.storageMode !== 'all-server') throw new Error('Results of this account live in the browser: remove the version in the app, which checks them.');
-        const { exam, contents } = await fetchExam(ctx, exam_id);
-        const all = versionsOf(exam);
-        const target = all.find((v) => v.id === version || v.label === version);
-        if (!target) throw new Error(`The exam has no version ${version}; it has ${all.map((v) => v.label).join(', ')}.`);
-        if (all.length === 1) throw new Error('An exam keeps at least one version.');
-        contents.delete(target.id);
-        return save(ctx, { ...exam, versions: all.filter((v) => v.id !== target.id) }, contents);
       }),
   );
 }

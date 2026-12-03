@@ -21,7 +21,7 @@ type Handler = (args: any) => Promise<{ content: { text: string }[]; isError?: b
 type Call = { method: string; path: string; body?: any };
 
 /** Registers the tools against a recording API whose answers come from *reply*. */
-function harness(reply: (call: Call) => unknown) {
+function harness(reply: (call: Call) => unknown, scopes = ['exercises:read', 'exercises:write', 'exams:read', 'exams:write']) {
   const tools = new Map<string, Handler>();
   const calls: Call[] = [];
   const record = (method: string) => async (path: string, body?: unknown) => {
@@ -34,7 +34,7 @@ function harness(reply: (call: Call) => unknown) {
     server: { registerTool: (name: string, _config: unknown, handler: Handler) => tools.set(name, handler) },
     api,
     config: {},
-    scopes: new Set(['exercises:read', 'exercises:write', 'exams:read', 'exams:write']),
+    scopes: new Set(scopes),
     storageMode: 'all-server',
     notice: () => '',
   } as never;
@@ -44,7 +44,7 @@ function harness(reply: (call: Call) => unknown) {
     const res = await tools.get(tool)!(args);
     return { isError: res.isError === true, text: res.content[0].text };
   };
-  return { run, calls };
+  return { run, calls, tools };
 }
 
 /** The server's answer to an exercise write: the body back, points counted from the LaTeX as `parse_exercise_score` does. */
@@ -71,6 +71,15 @@ describe('exercise_create', () => {
     expect(none).toMatchObject({ isError: true, text: expect.stringMatching(/correct/) });
     const one = await run('exercise_create', { name: 'x', latex_body: String.raw`Q \LoesungMulti{\Lmulti{a}}`, question_type: 'mc' });
     expect(one).toMatchObject({ isError: true, text: expect.stringMatching(/at least 2/) });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('refuses a second block or an option outside the block, which the scan reader would number but the key would miss', async () => {
+    const { run, calls } = harness((call) => stored(call.body));
+    const two = await run('exercise_create', { name: 'x', latex_body: String.raw`Q \LoesungMulti{\multi{a}\Lmulti{b}} \LoesungMulti{\multi{c}\Lmulti{d}}`, question_type: 'mc' });
+    expect(two).toMatchObject({ isError: true, text: expect.stringMatching(/exactly one block/) });
+    const outside = await run('exercise_create', { name: 'x', latex_body: String.raw`Q \LoesungMulti{\multi{a}\Lmulti{b}} \multi{c}`, question_type: 'mc' });
+    expect(outside.isError).toBe(true);
     expect(calls).toHaveLength(0);
   });
 
@@ -123,12 +132,20 @@ describe('exercise_update', () => {
   });
 });
 
+describe('scopes', () => {
+  it('offers the tools that read before they write only with the read scopes', () => {
+    const { tools } = harness(() => ({}), ['exercises:write', 'exams:write']);
+    expect([...tools.keys()]).toEqual(expect.arrayContaining(['exercise_create', 'exam_create', 'exam_update']));
+    for (const name of ['exercise_create_variant', 'exercise_update', 'exam_set_exercises', 'exam_add_items', 'exam_update_mc_block', 'exam_add_version', 'exam_remove_version']) expect(tools.has(name)).toBe(false);
+  });
+});
+
 describe('exam MC blocks', () => {
   const remote = {
     id: EXAM,
     title: 'Test',
     exercises: [
-      { id: Q1, name: 'Q1', question_type: 'mc', latex_body: MC_BODY, max_points: 1, mc_group_id: BLOCK, sub_index: 1, order_index: 1 },
+      { id: Q1, name: 'Q1', question_type: 'mc', latex_body: MC_BODY, max_points: 1, penalty: 0.5, mc_group_id: BLOCK, sub_index: 1, order_index: 1 },
       { id: Q2, name: 'Q2', question_type: 'free_text', latex_body: 'Erkläre. \\BE', max_points: 1, order_index: 2 },
     ],
     mc_groups: [{ id: BLOCK, title: 'Grundlagen', scoring_text: 'Pro Kreuz 1BE', member_ids: [Q1], order_index: 1 }],
@@ -155,8 +172,28 @@ describe('exam MC blocks', () => {
 
   it('refuses an exercise twice and an unknown block', async () => {
     const { run } = harness(() => remote);
-    expect((await run('exam_add_items', { exam_id: EXAM, items: [{ exercise_id: Q1 }] })).text).toMatch(/twice/);
+    expect((await run('exam_set_exercises', { exam_id: EXAM, items: [{ exercise_id: Q2 }, { exercise_id: Q2 }] })).text).toMatch(/twice/);
     expect((await run('exam_update_mc_block', { exam_id: EXAM, mc_block_id: Q2, title: 'x' })).text).toMatch(/no MC block/);
+  });
+
+  it('moves what is already in the version instead of refusing it', async () => {
+    const { run, calls } = harness(() => remote);
+    expect((await run('exam_add_items', { exam_id: EXAM, items: [{ mc_group: { id: BLOCK } }], position: 2 })).isError).toBe(false);
+    expect(patchOf(calls).mc_groups).toEqual([expect.objectContaining({ id: BLOCK, order_index: 2 })]);
+
+    const into = harness(() => remote);
+    expect((await into.run('exam_update_mc_block', { exam_id: EXAM, mc_block_id: BLOCK, exercise_ids: [Q1, Q2] })).isError).toBe(false);
+    expect(patchOf(into.calls).exercise_links).toHaveLength(2);
+    expect(patchOf(into.calls).exercise_links.every((l: any) => l.mc_group_id === BLOCK)).toBe(true);
+  });
+
+  it('warns only about blocks the edit made or changed, also when their scoring text does not match the deduction', async () => {
+    const mixed = { ...remote, exercises: [{ ...remote.exercises[0], penalty: 0 }, { ...remote.exercises[1], mc_group_id: BLOCK, sub_index: 2 }], mc_groups: [{ ...remote.mc_groups[0], scoring_text: DEFAULT_MC_GROUP_SCORING_TEXT, member_ids: [Q1, Q2] }] };
+    const untouched = harness(() => mixed);
+    expect(JSON.parse((await untouched.run('exam_update_mc_block', { exam_id: EXAM, mc_block_id: BLOCK, title: 'Neu' })).text).warnings).toBeUndefined();
+    const changed = harness(() => mixed);
+    const warnings = JSON.parse((await changed.run('exam_update_mc_block', { exam_id: EXAM, mc_block_id: BLOCK, exercise_ids: [Q2, Q1] })).text).warnings;
+    expect(warnings).toEqual([expect.stringMatching(/Q2 is not a multiple-choice question/), expect.stringMatching(/Q1 deducts 0: give a scoring_text/)]);
   });
 });
 
