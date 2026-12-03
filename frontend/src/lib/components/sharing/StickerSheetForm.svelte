@@ -121,7 +121,7 @@
   // Key slips alone print on plain paper: no labels, so no copies or used cells.
   let onlyKeys = $derived(!copiesMode && keysOnly);
   // Personalised page codes name the student by sticker ID (issue #220): a shared ID blocks copies, a missing one leaves only the cover code.
-  let idIssues = $derived(copiesMode ? stickerIdIssues(list) : null);
+  let idIssues = $derived(copiesMode ? stickerIdIssues(list, allEntries) : null);
   // With several versions every student needs a planned version (the Students step sets it).
   let severalVersions = $derived(!!versionPlan && hasSeveralVersions(versionPlan.exam));
   let unplanned = $derived(copiesMode && severalVersions && versionPlan ? unplannedStudents(list, versionPlan.exam) : []);
@@ -184,7 +184,7 @@
   }
 
   async function deliverCopies(list: StickerEntry[], examPdf: Uint8Array | undefined) {
-    const issues = stickerIdIssues(list);
+    const issues = stickerIdIssues(list, allEntries);
     if (issues.duplicates.length) throw new Error($t("sharing.stickers.idDuplicates", { names: issues.duplicates.join(", ") }));
     const base = { examTitle: fileExam.title ?? "", examId };
     if (!versionPlan || !severalVersions) {
@@ -249,6 +249,14 @@
 
   $effect.pre(() => {
     untrack(() => (create = download));
+  });
+
+  // The choice holds list positions: a new or reordered list would point them at other students.
+  $effect.pre(() => {
+    const listed = allEntries;
+    untrack(() => {
+      if (listed) chosen.clear();
+    });
   });
 
   // The page learns the sheet count after its PDF loads: the count field follows until it is edited.

@@ -4,8 +4,9 @@ vi.mock('../src/lib/repositories/studentRepository', () => ({
   studentRepository: { getByExamId: vi.fn(async () => { throw new Error('offline'); }) },
 }));
 
-import { chosenEntries, copiesUnavailable, loadStickerEntries, pickerRows, stickerEntries } from '../src/lib/sharing/stickerEntries';
+import { chosenEntries, copiesUnavailable, stickerIdIssues, loadStickerEntries, pickerRows, stickerEntries } from '../src/lib/sharing/stickerEntries';
 import { printedLabel } from '../src/lib/qr/stickerSheet';
+import { formatStudentQr } from '../src/lib/utils/studentQr';
 import type { StudentRecord } from '../src/lib/db/schema';
 
 describe('sticker printing', () => {
@@ -42,4 +43,14 @@ describe('sticker printing', () => {
     expect(pickerRows(entries, '03').map((r) => r.entry.label)).toEqual(['Cleo Dorn']);
     expect(pickerRows(entries, '')).toHaveLength(3);
   });
+
+  it('blocks a copy for one chosen student whose ID another, unchosen student shares', () => {
+    const anna = { label: 'Anna Berg', payload: formatStudentQr('Berg, Anna', 'X1Y2Z3') };
+    const ben = { label: 'Ben Cole', payload: formatStudentQr('Cole, Ben', 'X1Y2Z3') };
+    const cleo = { label: 'Cleo Dorn', payload: formatStudentQr('Dorn, Cleo', 'Q9R8S7') };
+    expect(stickerIdIssues([anna], [anna, ben, cleo]).duplicates).toEqual(['Anna Berg']);
+    expect(stickerIdIssues([cleo], [anna, ben, cleo]).duplicates).toEqual([]);
+    expect(stickerIdIssues([anna, ben, cleo]).duplicates).toEqual(['Anna Berg', 'Ben Cole']);
+  });
 });
+

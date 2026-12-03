@@ -29,16 +29,22 @@ export function copiesUnavailable(exercises: readonly Pick<ExerciseRecord, 'code
     return exercises.some((ex) => ex.codeWithheld) ? translate('sharing.stickers.copiesResultsOnly') : null;
 }
 
-/** Students whose personalised page codes cannot name them (issue #220): no sticker ID, or an ID another student shares (the scan could not tell them apart). Labels, in list order. */
-export function stickerIdIssues(entries: readonly StickerEntry[]): { missing: string[]; duplicates: string[] } {
-    const byId = new Map<string, string[]>();
-    const missing: string[] = [];
-    for (const entry of entries) {
-        const id = parseStudentQr(entry.payload)?.studentNumber?.trim();
-        if (!id) missing.push(entry.label);
-        else byId.set(id, [...(byId.get(id) ?? []), entry.label]);
+/** Students of *entries* whose personalised page codes cannot name them (issue #220): no sticker ID, or an ID another student of *all* (the whole class, also when only some are printed) shares, so the scan could not tell them apart. Labels, in list order. */
+export function stickerIdIssues(entries: readonly StickerEntry[], all: readonly StickerEntry[] = entries): { missing: string[]; duplicates: string[] } {
+    const idOf = (entry: StickerEntry) => parseStudentQr(entry.payload)?.studentNumber?.trim();
+    const count = new Map<string, number>();
+    for (const entry of all) {
+        const id = idOf(entry);
+        if (id) count.set(id, (count.get(id) ?? 0) + 1);
     }
-    return { missing, duplicates: [...byId.values()].filter((labels) => labels.length > 1).flat() };
+    const missing: string[] = [];
+    const duplicates: string[] = [];
+    for (const entry of entries) {
+        const id = idOf(entry);
+        if (!id) missing.push(entry.label);
+        else if ((count.get(id) ?? 0) > 1) duplicates.push(entry.label);
+    }
+    return { missing, duplicates };
 }
 
 /** The entries chosen for a run for single students, in list order; *chosen* holds list indexes as strings (payloads may repeat for students without a sticker ID). */
