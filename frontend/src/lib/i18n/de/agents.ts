@@ -36,7 +36,7 @@ export const agents = {
     },
     scopes: {
         'exercises:read': { title: 'Aufgaben lesen', text: 'Ihre Aufgaben, Ressourcen und die LaTeX-Dateien zum Kompilieren.' },
-        'exercises:write': { title: 'Aufgaben schreiben', text: 'Aufgaben anlegen und ändern. Gelöschtes landet im Papierkorb.' },
+        'exercises:write': { title: 'Aufgaben schreiben', text: 'Aufgaben anlegen und ändern, auch Multiple-Choice-Fragen. Gelöschtes landet im Papierkorb.' },
         'exams:read': { title: 'Prüfungen lesen', text: 'Ihre Prüfungen mit Aufgabenauswahl und Reihenfolge.' },
         'exams:write': { title: 'Prüfungen schreiben', text: 'Prüfungen anlegen, ändern und Aufgaben zuordnen. Löschen ist nicht möglich.' },
         'library:shared': { title: 'Geteilte Aufgaben', text: 'In geteilten Aufgaben suchen und sie in die eigene Sammlung übernehmen.' },

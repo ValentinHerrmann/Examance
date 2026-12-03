@@ -9,7 +9,8 @@
   import { parseExerciseScore } from "#lib/latex/scoreParser";
   import type { McOption } from "#lib/latex/mcOptions";
   import { McDraft } from "#lib/exercise-library/mcDraft.svelte";
-  import { exerciseDraftError, rememberDraftSuggestions, type ExerciseDraft } from "#lib/exercise-library/exerciseEditorSave";
+  import { rememberDraftSuggestions } from "#lib/exercise-library/exerciseEditorSave";
+  import { draftPenalty, exerciseDraftError, type ExerciseDraft } from "#lib/exercise-library/exerciseDraft";
   import { httpErrorStore } from "#lib/stores/httpErrorStore";
   import { EditorSession } from "#lib/exercise-library/editorSession.svelte";
   import { EditorPreview } from "#lib/exercise-library/editorPreview.svelte";
@@ -63,7 +64,7 @@
   let editorQuestionType: "free_text" | "mc" = $state("free_text");
   const mc = new McDraft();
   /** Points deducted per wrongly-crossed MC option (right-minus-wrong scoring). Matches the printed scoring text convention. */
-  let editorPenalty = $state(0.5);
+  let editorPenalty = $state(draftPenalty(null));
 
   // The form as opened, for dirty tracking.
   let initial: ExerciseDraft = $state.raw(currentDraft());
@@ -119,7 +120,7 @@
       editorVariantKey = source.variantKey || "";
       editorLatexBody = source.latexBody || "";
       editorQuestionType = source.questionType === "mc" ? "mc" : "free_text";
-      editorPenalty = source.penalty || 0.5;
+      editorPenalty = draftPenalty(source);
     } else {
       editorName = "New_Exercise";
       editorTopicTag = "_General";
@@ -128,7 +129,7 @@
       editorVariantKey = "";
       editorLatexBody = "Frage hier eingeben...";
       editorQuestionType = "free_text";
-      editorPenalty = 0.5;
+      editorPenalty = draftPenalty(null);
     }
 
     initial = currentDraft();

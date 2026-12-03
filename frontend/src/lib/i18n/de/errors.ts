@@ -40,7 +40,7 @@ export const errors = {
         ERR_INVALID_REGISTRATION_TOKEN: 'Dieser Bestätigungslink ist ungültig oder abgelaufen. Bitte registrieren Sie sich erneut.',
         ERR_FEATURE_NOT_ALLOWED: 'Diese Funktion ist für Ihr Konto nicht freigeschaltet.',
         ERR_AGENT_SCOPE: 'Dieser Agenten-Zugang darf das nicht.',
-        ERR_AGENT_SCOPE_REQUIRES: 'Diese Berechtigung braucht weitere: Punkte vorschlagen geht nur mit Ergebnisse lesen, Scans markieren nur mit Scans lesen und Punkte vorschlagen.',
+        ERR_AGENT_SCOPE_REQUIRES: 'Diese Berechtigung braucht weitere: Aufgaben schreiben geht nur mit Aufgaben lesen, Prüfungen schreiben nur mit Prüfungen lesen und Aufgaben lesen, Punkte vorschlagen nur mit Ergebnisse lesen, Scans markieren nur mit Scans lesen und Punkte vorschlagen.',
         ERR_ANNOTATIONS_CHANGED: 'Die Markierungen auf dem Scan wurden inzwischen geändert. Laden Sie die Seite neu.',
         ERR_AGENT_SCOPE_UNKNOWN: 'Unbekannte Berechtigung.',
         ERR_AGENT_TOKEN_LIMIT: 'Sie haben die Höchstzahl an Agenten-Zugängen erreicht. Widerrufen Sie zuerst einen.',

@@ -38,7 +38,7 @@ export const agents: Translations['agents'] = {
     },
     scopes: {
         'exercises:read': { title: 'Read exercises', text: 'Your exercises, their resources and the LaTeX files for compiling.' },
-        'exercises:write': { title: 'Write exercises', text: 'Create and change exercises. Deleted ones go to the trash.' },
+        'exercises:write': { title: 'Write exercises', text: 'Create and change exercises, multiple-choice questions included. Deleted ones go to the trash.' },
         'exams:read': { title: 'Read exams', text: 'Your exams with their exercises and order.' },
         'exams:write': { title: 'Write exams', text: 'Create and change exams and assign exercises. Deleting is not possible.' },
         'library:shared': { title: 'Shared exercises', text: 'Search shared exercises and copy them into your own library.' },

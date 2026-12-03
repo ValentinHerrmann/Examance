@@ -29,8 +29,10 @@ CONTENT_SCOPES = (
 )
 STUDENT_SCOPES = (RESULTS_READ, STUDENTS_READ, SCANS_READ, SCORES_WRITE, ANNOTATIONS_WRITE)
 ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
-# Scopes that only make sense with others: suggestions sit in sealed rows the bridge must read first, and marks on a scan come with the score row they add up to.
+# Scopes that only make sense with others: every edit reads the row first (issue #378: MC answer keys, exam item lists), suggestions sit in sealed rows the bridge must read first, and marks on a scan come with the score row they add up to.
 SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
+    EXERCISES_WRITE: (EXERCISES_READ,),
+    EXAMS_WRITE: (EXAMS_READ, EXERCISES_READ),
     SCORES_WRITE: (RESULTS_READ,),
     ANNOTATIONS_WRITE: (SCANS_READ, SCORES_WRITE),
 }
