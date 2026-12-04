@@ -2,7 +2,8 @@
 
 export interface HardwareProfile {
   logicalCores: number;
-  estimatedRAMGB: number;
+  /** null when the browser reports none (Safari, privacy-hardened Firefox). */
+  estimatedRAMGB: number | null;
   simdSupported: boolean;
   fileSystemAccessAPI: boolean;
   recommendedMode: 'parallel' | 'constrained';
@@ -36,12 +37,12 @@ export function detectHardware(): HardwareProfile {
     // `navigator` is guarded like `window`: absent under SSR/prerender and Node < 21. The conservative defaults below apply when the probe cannot run.
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const logicalCores = nav?.hardwareConcurrency || 2;
-  // deviceMemory is rounded to powers of 2 by browsers; Firefox privacy.resistFingerprinting omits it
-  const estimatedRAMGB = (nav as any)?.deviceMemory || 2;
+  // Rounded to powers of 2 by browsers; Safari never reports it and Firefox's privacy.resistFingerprinting omits it: null, never a guess shown as a value.
+  const estimatedRAMGB = (nav as { deviceMemory?: number } | undefined)?.deviceMemory ?? null;
   const simdSupported = checkSimdSupport();
   const fileSystemAccessAPI = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 
-  const isLowEnd = estimatedRAMGB < 4 || logicalCores < 4;
+  const isLowEnd = lowMemoryDevice() || logicalCores < 4;
   const recommendedMode: 'parallel' | 'constrained' = isLowEnd ? 'constrained' : 'parallel';
 
   return {

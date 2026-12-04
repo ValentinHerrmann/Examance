@@ -16,6 +16,7 @@ The 2026-11 code review found second implementations of the same job, several of
 | Byte-stable order | `utils/compare.ts` `compareCodeUnits` | `latex/compileCache.ts` keys (review item L12), `archive/conflicts.ts` page-break ids | cache keys no longer depend on the browser locale |
 | Decimal input | `utils/parseDecimal.ts` `parseDecimal` (strict) | `manual-grading/ScoreGrid`, `ScoreInputCell`, `PasteImportModal`, `exercise/ExerciseStructurePanel`, `latex/exerciseStructure.ts`, `students/timeExtension.ts`, `exam/printLayout.ts`, `utils/examLabel.ts` | only a whole number counts ("5", "5,5", "5.5", ",5"): "5abc" and "1e3" are invalid in every field (the score grid and paste import used to read "5abc" as 5) |
 | Result writes to the server | `services/resultsMover.ts` `serverResultWriters` | the archive import (`archive/unpacker.ts`) | none; one place builds the endpoints and payloads |
+| Freeing a dropped canvas | `utils/canvas.ts` `releaseCanvas` | none: scan ingest, the grading viewer, page thumbnails, MC crops, MC re-read and training samples dropped their canvases unreleased | WebKit frees their pixels at once instead of at GC (iPad tab crashes) |
 
 Ordering ISO timestamps with `localeCompare` (newest first and so on) is left as it is: the order is the same in every locale. `grading/mcExerciseHash.ts` still sorts exercise ids with `localeCompare`, because changing its sort could change hashes already stored on OMR template pins.
 

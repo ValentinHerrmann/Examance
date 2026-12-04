@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { storagePolicyStore, DEFAULT_POLICY, getStoragePolicyBadge, localSwitchPending, switchToLocalOnce } from '../src/lib/stores/storagePolicy';
+import { storagePolicyStore, DEFAULT_POLICY, getStoragePolicyBadge, localSwitchPending, moveToServerOnce, serverMovePending, switchToLocalOnce } from '../src/lib/stores/storagePolicy';
 import { get } from 'svelte/store';
 
 // Mock localStorage for Vitest environment
@@ -71,6 +71,19 @@ describe('storagePolicyStore', () => {
     storagePolicyStore.updateSetting('latexCompilation', 'local');
     expect(switchToLocalOnce()).toBe(false);
     expect(localSwitchPending()).toBe(false);
+  });
+
+  // Regression: iPads (3 GB) crashed compiling in the browser after the one-time move to local.
+  it('moves a low-memory browser to the server once, even after its local move, and keeps a later local choice', () => {
+    switchToLocalOnce();
+    expect(serverMovePending()).toBe(true);
+    moveToServerOnce();
+    expect(localStorage.getItem('bg_latex_compilation')).toBe('server');
+    expect(serverMovePending()).toBe(false);
+    expect(localSwitchPending()).toBe(false);
+    storagePolicyStore.updateSetting('latexCompilation', 'local');
+    expect(serverMovePending()).toBe(false);
+    expect(get(storagePolicyStore).latexCompilation).toBe('local');
   });
 });
 

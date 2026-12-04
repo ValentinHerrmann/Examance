@@ -16,7 +16,8 @@
   import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, releaseCanvas } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe } from "./ScanCanvasViewer";
+  import { releaseCanvas } from "#lib/utils/canvas";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
   import { ExerciseFocus, type PageCrop } from "./exerciseFocus";

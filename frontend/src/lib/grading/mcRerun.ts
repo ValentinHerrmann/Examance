@@ -1,4 +1,5 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
+import { releaseCanvas } from "#lib/utils/canvas";
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
 import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
@@ -89,6 +90,7 @@ async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanSca
   if (!ctx) return null;
   await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  releaseCanvas(canvas);
   pdfPage.cleanup();
   return imageData;
 }

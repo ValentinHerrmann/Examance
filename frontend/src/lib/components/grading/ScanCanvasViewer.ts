@@ -1,5 +1,6 @@
 import type { GradingState, VectorStroke } from '#lib/grading/gradingStore';
 import type { Point } from './pointerInput';
+import { releaseCanvas } from '#lib/utils/canvas';
 
 export interface AutoCropBounds {
   x: number;
@@ -51,13 +52,6 @@ export function getAutoCropBounds(
     console.error("Auto crop calculation failed:", e);
   }
   return full;
-}
-
-/** Frees a canvas's pixels now: WebKit keeps a dropped canvas's backing store until GC and ends the tab once the sum passes its canvas cap (iPad grading crashes). */
-export function releaseCanvas(canvas: HTMLCanvasElement | undefined): void {
-  if (!canvas) return;
-  canvas.width = 0;
-  canvas.height = 0;
 }
 
 /** Scans are sealed PDFs; legacy submissions hold a PNG. */

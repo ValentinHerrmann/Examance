@@ -1,4 +1,5 @@
 /** Scan ingest: uploaded PDFs -> QR decode (+ OMR) per page -> one encrypted booklet per student. No UI here (no dialogs, no component state): the scan page renders `onProgress` and the result. Multi-sheet exams (issue #220, docs/dev/multi_sheet_exams.md): page codes order each booklet, A3 booklet sheets are split, missing pages get placeholders; no scanned page is ever dropped. */
+import { releaseCanvas } from "#lib/utils/canvas";
 import type { PageViewport, PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
@@ -257,7 +258,9 @@ async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<I
   canvas.height = viewport.height;
   const ctx = canvas.getContext("2d")!;
   await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  releaseCanvas(canvas);
+  return image;
 }
 
 /** What a page's QR codes say: the student (a sticker, or the ID in a personalised page code), its printed page number, whether the page code belongs to another exam, an ID no student has, and whether it is an extra sheet. */
@@ -347,7 +350,9 @@ async function renderCodeSpot(page: PDFPageProxy, side: "left" | "right"): Promi
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
   await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-  return ctx.getImageData(0, 0, w, h);
+  const image = ctx.getImageData(0, 0, w, h);
+  releaseCanvas(canvas);
+  return image;
 }
 
 async function decodeQr(pool: IngestDeps["qrPool"], imageData: ImageData): Promise<string[]> {
@@ -393,30 +398,32 @@ class ScanPass {
 
     for (let pIdx = 1; pIdx <= source.pdf.numPages; pIdx++) {
       const page = await source.pdf.getPage(pIdx); // NOSONAR: one page at a time keeps only one page's pixels alive
-      // ~200 DPI; must equal the scanScale the OMR worker is told, or bubble geometry breaks.
-      const viewport = scanViewport(page, this.omrRun.params.scanScale);
-      const imageData = await renderPage(page, viewport); // NOSONAR: one page at a time keeps only one page's pixels alive
-      const libPage = pdfLibDoc.getPage(pIdx - 1);
+      try {
+        // ~200 DPI; must equal the scanScale the OMR worker is told, or bubble geometry breaks.
+        const viewport = scanViewport(page, this.omrRun.params.scanScale);
+        const imageData = await renderPage(page, viewport); // NOSONAR: one page at a time keeps only one page's pixels alive
+        const libPage = pdfLibDoc.getPage(pIdx - 1);
 
-      // Right half first: a sheet's front right page (2s+1) carries its sticker spot, so its left half follows the right student.
-      const landscape = isLandscape(libPage);
-      const rightImage = landscape ? halfImage(imageData, "right") : null;
-      const leftImage = landscape ? halfImage(imageData, "left") : null;
-      // Any other landscape scan is a booklet sheet when both halves carry a page code (scanners store A3 rotated, scaled or cropped).
-      const spread = rightImage && leftImage && (isA3Landscape(libPage) || (await this.halvesCoded(rightImage, leftImage))); // NOSONAR: one page at a time keeps only one page's pixels alive
-      if (rightImage && leftImage && spread) {
-        // An unfolded booklet sheet: each half is its own page; the A3 original stays with the scan.
-        halves ??= await PDFDocClass.create(); // NOSONAR: one shared document for every split half
-        const [left, right] = await splitA3(halves, libPage); // NOSONAR: sequential on purpose
-        const original = { doc: pdfLibDoc, index: pIdx - 1 };
-        await this.processPage(fileName, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
-        await this.processPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
-      } else {
-        // Scan and group immediately, dropping imageData after use
-        await this.processPage(fileName, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+        // Right half first: a sheet's front right page (2s+1) carries its sticker spot, so its left half follows the right student.
+        const landscape = isLandscape(libPage);
+        const rightImage = landscape ? halfImage(imageData, "right") : null;
+        const leftImage = landscape ? halfImage(imageData, "left") : null;
+        // Any other landscape scan is a booklet sheet when both halves carry a page code (scanners store A3 rotated, scaled or cropped).
+        const spread = rightImage && leftImage && (isA3Landscape(libPage) || (await this.halvesCoded(rightImage, leftImage))); // NOSONAR: one page at a time keeps only one page's pixels alive
+        if (rightImage && leftImage && spread) {
+          // An unfolded booklet sheet: each half is its own page; the A3 original stays with the scan.
+          halves ??= await PDFDocClass.create(); // NOSONAR: one shared document for every split half
+          const [left, right] = await splitA3(halves, libPage); // NOSONAR: sequential on purpose
+          const original = { doc: pdfLibDoc, index: pIdx - 1 };
+          await this.processPage(fileName, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
+          await this.processPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
+        } else {
+          // Scan and group immediately, dropping imageData after use
+          await this.processPage(fileName, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+        }
+      } finally {
+        page.cleanup();
       }
-
-      page.cleanup();
     }
 
     await source.loadingTask.destroy();
@@ -764,7 +771,12 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
   // Read once, before scanning (personalised page codes name students by sticker ID) and before writing: a failed read throws, so an imported class list is never overwritten blindly.
   const existing = sources.length ? await studentRepository.getByExamId(deps.examId, deps.getSessionKey()) : [];
   const pass = new ScanPass(deps, omrRun, totalPages, warnings, stickerIdMap(existing));
-  for (const source of sources) await pass.scan(source); // NOSONAR: sources are scanned in order, one at a time, to bound memory
+  try {
+    for (const source of sources) await pass.scan(source); // NOSONAR: sources are scanned in order, one at a time, to bound memory
+  } finally {
+    // A failed page leaves its file and every later one open; pdf.js holds each whole file.
+    for (const source of sources) if (source.kind === "pdf") void source.loadingTask.destroy().catch(() => undefined);
+  }
 
   const { booklets } = pass.collector;
   const existingKeys = await joinKeys(existing);

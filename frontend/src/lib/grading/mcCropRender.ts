@@ -1,3 +1,4 @@
+import { releaseCanvas } from '#lib/utils/canvas';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { scanViewport } from '#lib/scan/scanViewport';
 import { drawOmrOverlayForPage } from '#lib/grading/omrOverlay';
@@ -196,9 +197,14 @@ export async function renderMcCrop(options: McCropOptions): Promise<McCropLayers
       cropCtx.fillRect(0, bottomOverlayY, cropWidth, cropHeight - bottomOverlayY);
     }
 
-    return cropCanvas.toDataURL('image/png');
+    const url = cropCanvas.toDataURL('image/png');
+    releaseCanvas(cropCanvas);
+    return url;
   };
 
   const plain = cropToDataUrl(plainPage);
-  return { plain, marked: overlay ? cropToDataUrl(canvas) : plain };
+  const marked = overlay ? cropToDataUrl(canvas) : plain;
+  releaseCanvas(plainPage);
+  releaseCanvas(canvas);
+  return { plain, marked };
 }

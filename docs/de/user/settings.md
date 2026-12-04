@@ -51,6 +51,8 @@ Was Sie in der App löschen (Prüfungen, Aufgaben, Dateien, Logos, Schüler:inne
 
 Browser, die bisher auf dem Server kompiliert haben, wurden einmalig auf den Browser umgestellt, mit einem kurzen Hinweis nach der Anmeldung; **Weiter auf dem Server kompilieren** in diesem Hinweis oder diese Einstellung stellt zurück.
 
+Auf Geräten mit wenig Arbeitsspeicher, etwa iPads, kann das Kompilieren im Browser den Tab abstürzen lassen. Erlaubt Ihr Konto den Server, werden diese Geräte einmalig und ohne Hinweis auf **Server** umgestellt, und die Option „Im Browser“ zeigt einen Hinweis; wählen können Sie sie weiterhin.
+
 ## Sprache und Farbschema {#language}
 
 *Wird in diesem Browser gespeichert.* Die Oberfläche gibt es auf Deutsch und Englisch; das Farbschema kann hell, dunkel oder **Wie System** sein. Beides lässt sich auch in der Navigationsleiste umschalten. Keines von beiden betrifft die gedruckte Prüfung, die immer auf Deutsch ist.

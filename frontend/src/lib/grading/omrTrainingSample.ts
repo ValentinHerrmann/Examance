@@ -1,4 +1,5 @@
 /** Builds anonymous training samples (opt-in donation) from one teacher-verified MC question: a small grayscale crop of one box plus redo zone, the teacher's label and the detector's reading. Deliberately no exam, submission, exercise, pupil or teacher id and no timestamp; `sample_token` is random per box so a re-donation replaces it. Match backend/app/schemas/training.py. */
+import { releaseCanvas } from '#lib/utils/canvas';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { OmrScoreMeta } from '#lib/db/schema';
 import { renderScanPage } from './mcCropRender';
@@ -91,7 +92,10 @@ export async function buildTrainingSamples(
   out.width = OMR_CROP_WIDTH;
   out.height = OMR_CROP_HEIGHT;
   const octx = out.getContext('2d', { willReadFrequently: true });
-  if (!octx) return [];
+  if (!octx) {
+    releaseCanvas(page);
+    return [];
+  }
   octx.imageSmoothingEnabled = true;
   octx.imageSmoothingQuality = 'high';
 
@@ -152,5 +156,7 @@ export async function buildTrainingSamples(
       },
     });
   }
+  releaseCanvas(page);
+  releaseCanvas(out);
   return samples;
 }

@@ -16,7 +16,7 @@ describe('Hardware Detection & Pipeline Monitor', () => {
     try {
       const profile = detectHardware();
       expect(profile.logicalCores).toBe(2);
-      expect(profile.estimatedRAMGB).toBe(2);
+      expect(profile.estimatedRAMGB).toBeNull();
       expect(profile.recommendedMode).toBe('constrained');
     } finally {
       if (had) (globalThis as any).navigator = original;
@@ -67,5 +67,13 @@ describe('lowMemoryDevice', () => {
   it('keeps a real Mac (no touch screen) at full memory', () => {
     vi.stubGlobal('navigator', { userAgent: IPAD_UA, maxTouchPoints: 0 });
     expect(lowMemoryDevice()).toBe(false);
+  });
+
+  // Regression: Safari's missing deviceMemory showed as "2 GB" and forced every Safari, Macs included, into single-worker scanning.
+  it('reports unknown RAM on Safari and throttles only the iPad', () => {
+    vi.stubGlobal('navigator', { userAgent: IPAD_UA, maxTouchPoints: 0, hardwareConcurrency: 8 });
+    expect(detectHardware()).toMatchObject({ estimatedRAMGB: null, recommendedMode: 'parallel' });
+    vi.stubGlobal('navigator', { userAgent: IPAD_UA, maxTouchPoints: 5, hardwareConcurrency: 6 });
+    expect(detectHardware()).toMatchObject({ estimatedRAMGB: null, recommendedMode: 'constrained' });
   });
 });
