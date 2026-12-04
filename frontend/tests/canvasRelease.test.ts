@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const getDocument = vi.fn();
+vi.mock('#lib/pdf/pdfjs', () => ({ loadPdfjs: vi.fn(async () => ({ getDocument })) }));
+
+import { releaseCanvas } from '../src/lib/utils/canvas';
+import { renderPdfPages } from '../src/lib/pdf/renderPages';
+
+describe('releaseCanvas', () => {
+  it('frees the pixels at once and ignores a missing canvas', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1190;
+    canvas.height = 1684;
+    releaseCanvas(canvas);
+    expect([canvas.width, canvas.height]).toEqual([0, 0]);
+    expect(() => releaseCanvas(undefined)).not.toThrow();
+  });
+});
+
+// Regression: iPad Safari ended the tab once dropped canvases passed its canvas cap; thumbnails also rendered every page at once.
+describe('renderPdfPages', () => {
+  const created: HTMLCanvasElement[] = [];
+  let rendering = 0;
+  let maxRendering = 0;
+
+  beforeEach(() => {
+    created.length = 0;
+    rendering = 0;
+    maxRendering = 0;
+    const make = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string, opts?: ElementCreationOptions) => {
+      const el = make(tag, opts);
+      if (tag === 'canvas') created.push(el as HTMLCanvasElement);
+      return el;
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,');
+    const page = {
+      getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
+      getAnnotations: async () => [],
+      render: () => {
+        rendering++;
+        maxRendering = Math.max(maxRendering, rendering);
+        return { promise: new Promise<void>((resolve) => setTimeout(() => { rendering--; resolve(); }, 1)) };
+      },
+    };
+    getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage: async () => page }), destroy: async () => undefined });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('frees every page canvas and renders one page at a time', async () => {
+    const pages = await renderPdfPages(new Uint8Array([1, 2, 3]));
+    expect(pages).toHaveLength(3);
+    expect(created).toHaveLength(3);
+    for (const canvas of created) expect([canvas.width, canvas.height]).toEqual([0, 0]);
+    expect(maxRendering).toBe(1);
+  });
+});

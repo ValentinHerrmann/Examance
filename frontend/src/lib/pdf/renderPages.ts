@@ -1,5 +1,6 @@
 /** PDF pages as images plus their link rects (issue #272: the Layout step's sample): small thumbnails of every page, one page at the width it is shown at, and pages cut down to their content (issue #237). */
 
+import { releaseCanvas } from '#lib/utils/canvas';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 
 const MM_PER_PT = 25.4 / 72;
@@ -36,13 +37,21 @@ async function pageToCanvas(page: any, scale: number): Promise<HTMLCanvasElement
 }
 
 async function pageToUrl(page: any, scale: number): Promise<string> {
-  return (await pageToCanvas(page, scale)).toDataURL('image/png');
+  const canvas = await pageToCanvas(page, scale);
+  const url = canvas.toDataURL('image/png');
+  releaseCanvas(canvas);
+  return url;
 }
 
 /** Every page as a thumbnail at *pxPerMm* (times the device pixel ratio), with its size and links. */
 export function renderPdfPages(bytes: Uint8Array, pxPerMm = 1.5): Promise<RenderedPage[]> {
   const scale = pxPerMm * MM_PER_PT * (globalThis.devicePixelRatio || 1);
-  return withDocument(bytes, (doc) => Promise.all(Array.from({ length: doc.numPages }, (_, i) => thumbnailOf(doc, i + 1, scale))));
+  return withDocument(bytes, async (doc) => {
+    const pages: RenderedPage[] = [];
+    // One page at a time: in parallel every page's canvas is alive at once, too much for an iPad tab on a long scan.
+    for (let n = 1; n <= doc.numPages; n++) pages.push(await thumbnailOf(doc, n, scale)); // NOSONAR: sequential on purpose, to bound memory
+    return pages;
+  });
 }
 
 /** One page's size, links and thumbnail. */
@@ -145,7 +154,9 @@ export function renderPdfContent(bytes: Uint8Array, widthPx: number, padMm = 2):
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const scale = Math.min(widthPx, MAX_WIDTH_PX) / page.getViewport({ scale: 1 }).width;
-      const url = contentOf(await pageToCanvas(page, scale), scale / MM_PER_PT, padMm);
+      const canvas = await pageToCanvas(page, scale);
+      const url = contentOf(canvas, scale / MM_PER_PT, padMm);
+      releaseCanvas(canvas);
       if (url) urls.push(url);
     }
     return urls;
@@ -175,5 +186,7 @@ function contentOf(canvas: HTMLCanvasElement, pxPerMm: number, padMm: number): s
     ctx.drawImage(canvas, x, from, w, to - from, 0, at, w, to - from);
     at += to - from;
   }
-  return out.toDataURL('image/png');
+  const url = out.toDataURL('image/png');
+  releaseCanvas(out);
+  return url;
 }

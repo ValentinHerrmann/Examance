@@ -8,6 +8,7 @@
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import HelpButton from "#lib/components/help/HelpButton.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
+  import { lowMemoryDevice } from "#lib/hardware/detect";
 
   interface Props {
     /** Null until the account has chosen one. */
@@ -43,6 +44,9 @@
     dark: "nav.themeDark",
   } as const;
 
+  /** The browser engine needs about 0.8 GB: low-memory devices (iPads) get a hint, and the server is recommended there when allowed. */
+  const lowMemory = lowMemoryDevice();
+  let serverRecommended = $derived(lowMemory && serverLatexEnabled);
   /** The exercise editor's preview mode is only offered while the browser engine compiles. */
   let drawnPages = $derived($capabilitiesStore?.previewDrawnPages !== false);
   let previewBusy = $state(false);
@@ -129,10 +133,10 @@
         checked={latexCompilation === "local"}
         icon={latexPlaceIcons.local}
         title={$t("settings.latex.localTitle")}
-        text={$t("settings.latex.localText")}
+        text={lowMemory ? `${$t("settings.latex.localText")} ${$t("settings.latex.lowMemoryHint")}` : $t("settings.latex.localText")}
         onclick={() => onLatexChange("local")}
       >
-        {#snippet titleExtra()}<Badge severity="success" size="xs">{$t("settings.latex.recommended")}</Badge><InfoTip text={$t("help.tips.latexLocal")} topic="settings" />{/snippet}
+        {#snippet titleExtra()}{#if !serverRecommended}<Badge severity="success" size="xs">{$t("settings.latex.recommended")}</Badge>{/if}<InfoTip text={$t("help.tips.latexLocal")} topic="settings" />{/snippet}
       </OptionTile>
       <OptionTile
         name="latexCompilation"
@@ -144,7 +148,7 @@
         text={$t("settings.latex.serverText")}
         onclick={() => onLatexChange("server")}
       >
-        {#snippet titleExtra()}<InfoTip text={$t("help.tips.latexServer")} topic="settings" />{/snippet}
+        {#snippet titleExtra()}{#if serverRecommended}<Badge severity="success" size="xs">{$t("settings.latex.recommended")}</Badge>{/if}<InfoTip text={$t("help.tips.latexServer")} topic="settings" />{/snippet}
       </OptionTile>
     </div>
     {#if !serverLatexEnabled}

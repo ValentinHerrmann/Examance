@@ -1,5 +1,6 @@
 import type { GradingState, VectorStroke } from '#lib/grading/gradingStore';
 import type { Point } from './pointerInput';
+import { releaseCanvas } from '#lib/utils/canvas';
 
 export interface AutoCropBounds {
   x: number;
@@ -77,7 +78,9 @@ export function legacyScanCrop(img: HTMLImageElement): AutoCropBounds {
   canvas.height = img.height;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(img, 0, 0);
-  return getAutoCropBounds(ctx, img.width, img.height);
+  const crop = getAutoCropBounds(ctx, img.width, img.height);
+  releaseCanvas(canvas);
+  return crop;
 }
 
 function distanceToSegment(p: Point, a: Point, b: Point): number {
@@ -316,4 +319,16 @@ export function pageAtProbe(pageEls: readonly (HTMLElement | undefined)[], crops
     if (el && (!crops || cropShown(crops[i])) && el.getBoundingClientRect().top <= probe) page = i + 1;
   });
   return page;
+}
+
+/** Size of one page of the scan stack, in canvas pixels. */
+export interface PageSize {
+  w: number;
+  h: number;
+}
+
+/** Scroll offset that puts the page's top at the top of the pane (inside its padding); null before both are mounted. */
+export function pageTopIn(viewport: HTMLElement | undefined, el: HTMLElement | undefined, padding: number): number | null {
+  if (!el || !viewport) return null;
+  return viewport.scrollTop + el.getBoundingClientRect().top - viewport.getBoundingClientRect().top - padding;
 }

@@ -11,6 +11,7 @@ import type { CompileLogo } from './logo';
 import { LatexCompileError, withSourceLocations } from './compileError';
 import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
 import { latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
+import { lowMemoryDevice } from '#lib/hardware/detect';
 
 /** "Exercise “X”, line n" or "generated document, line n". */
 function describeLocation(loc: SourceLocation): string {
@@ -108,6 +109,7 @@ function publishLoad(): void {
 function acquireWorker(): Worker {
   if (!worker) {
     const w = new Worker(new URL('./compiler.worker.ts', import.meta.url), { type: 'module' });
+    w.postMessage({ type: 'device', lowMemory: lowMemoryDevice() });
     // Download progress is not tied to a compile id, so it is handled here for the worker's whole life.
     let bytesDone = false;
     w.addEventListener('message', (e: MessageEvent) => {

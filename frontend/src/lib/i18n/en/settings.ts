@@ -58,6 +58,7 @@ export const settings: Translations['settings'] = {
         description: 'Select where LaTeX files are compiled (independent of storage strategy):',
         localTitle: 'In the browser',
         localText: 'Fastest, with a live preview while you type. Your LaTeX code does not leave this device to compile. The first time, about 30 MB are downloaded once.',
+        lowMemoryHint: 'May crash on devices with little memory (e.g. iPads).',
         recommended: 'Recommended',
         serverTitle: 'Server',
         serverText: 'Compiles on the server: slower and without a live preview. For devices where compiling in the browser does not work.',

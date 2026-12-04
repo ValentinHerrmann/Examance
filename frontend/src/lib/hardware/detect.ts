@@ -2,7 +2,8 @@
 
 export interface HardwareProfile {
   logicalCores: number;
-  estimatedRAMGB: number;
+  /** null when the browser reports none (Safari, privacy-hardened Firefox). */
+  estimatedRAMGB: number | null;
   simdSupported: boolean;
   fileSystemAccessAPI: boolean;
   recommendedMode: 'parallel' | 'constrained';
@@ -21,17 +22,34 @@ export function checkSimdSupport(): boolean {
   }
 }
 
+/** Few-GB devices, and iPhones and iPads: their WebKit reports no `deviceMemory` and ends a tab far below the device's RAM. iPadOS Safari poses as a Mac; only a touch screen tells them apart, and workers cannot see it, so the main thread decides. */
+export function lowMemoryDevice(): boolean {
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  if (!nav) return false;
+  const memory = (nav as { deviceMemory?: number }).deviceMemory;
+  if (memory !== undefined) return memory <= 4;
+  const ua = nav.userAgent ?? '';
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1);
+}
+
+/** A Mac without a touch screen (not an iPad posing as one): it has the memory, but Safari and Firefox report none. */
+function macDesktop(nav: Navigator): boolean {
+  return /Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) <= 1;
+}
+
 /** Probe current browser environment hardware profile. */
 export function detectHardware(): HardwareProfile {
     // `navigator` is guarded like `window`: absent under SSR/prerender and Node < 21. The conservative defaults below apply when the probe cannot run.
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const logicalCores = nav?.hardwareConcurrency || 2;
-  // deviceMemory is rounded to powers of 2 by browsers; Firefox privacy.resistFingerprinting omits it
-  const estimatedRAMGB = (nav as any)?.deviceMemory || 2;
+  // Rounded to powers of 2 by browsers; Safari never reports it and Firefox's privacy.resistFingerprinting omits it: null, never a guess shown as a value.
+  const estimatedRAMGB = (nav as { deviceMemory?: number } | undefined)?.deviceMemory ?? null;
   const simdSupported = checkSimdSupport();
   const fileSystemAccessAPI = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 
-  const isLowEnd = estimatedRAMGB < 4 || logicalCores < 4;
+  // An unknown size stays constrained (Firefox never reports one) except on a Mac, whose Safari never does either.
+  const unknownLow = estimatedRAMGB === null && !(nav && macDesktop(nav));
+  const isLowEnd = lowMemoryDevice() || unknownLow || logicalCores < 4;
   const recommendedMode: 'parallel' | 'constrained' = isLowEnd ? 'constrained' : 'parallel';
 
   return {

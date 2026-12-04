@@ -3,6 +3,7 @@ export const scanning = {
         title: 'Hardware-Umgebungsprofil',
         cpuCores: 'CPU-Kerne:',
         ramEstimate: 'RAM-Schätzung:',
+        ramUnknown: 'unbekannt',
         wasmSimd: 'WASM SIMD:',
         supported: 'Unterstützt',
         notSupported: 'Nicht unterstützt',

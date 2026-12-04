@@ -56,6 +56,7 @@ export const settings = {
         description: 'Legen Sie fest, wo LaTeX-Dateien kompiliert werden (unabhängig von der Speicherstrategie):',
         localTitle: 'Im Browser',
         localText: 'Am schnellsten, mit Live-Vorschau beim Tippen. Der LaTeX-Code verlässt zum Kompilieren dieses Gerät nicht. Beim ersten Mal werden einmalig etwa 30 MB geladen.',
+        lowMemoryHint: 'Kann auf Geräten mit wenig Arbeitsspeicher (z. B. iPads) abstürzen.',
         recommended: 'Empfohlen',
         serverTitle: 'Server',
         serverText: 'Kompiliert auf dem Server: langsamer und ohne Live-Vorschau. Für Geräte, auf denen die Kompilierung im Browser nicht läuft.',
