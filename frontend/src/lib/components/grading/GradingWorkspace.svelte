@@ -47,6 +47,9 @@
     /** Student switches; resolve once the switch ran (or was refused). */
     onPrev: () => Promise<void>;
     onNext: () => Promise<void>;
+    /** "Next ungraded" in the header; `nextUngradedDisabled` when no open student follows. */
+    onNextUngraded?: () => void;
+    nextUngradedDisabled?: boolean;
     onStayOnLastSub: () => void;
     /** Saves the pending score edits; rejects when that fails (the objection reply needs them stored). */
     onFlush: () => Promise<void>;
@@ -86,6 +89,8 @@
     saveStatus,
     onPrev,
     onNext,
+    onNextUngraded,
+    nextUngradedDisabled = false,
     onStayOnLastSub,
     onFlush,
     scoreBoxes = null,
@@ -299,6 +304,8 @@
   {saveStatus}
   {onPrev}
   {onNext}
+  {onNextUngraded}
+  {nextUngradedDisabled}
 />
 
 <!-- `flex-1 min-h-0` rather than a viewport-height magic number: the grade page root is a flex column that fills the space above the footer. From `md` the scan takes the whole card and the controls float on the teacher's side (issue #328): a rail with the toolbox and the score card, the bottom bar below it (issue #330). On phones the rail dissolves (`contents`): toolbox strip above the scan, bottom bar and score sheet below it. -->

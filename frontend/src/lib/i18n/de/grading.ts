@@ -145,13 +145,16 @@ export const grading = {
     },
     start: {
         title: 'Korrigieren',
-        hint: 'Reihenfolge: zuerst im Reiter „MC prüfen“ Multiple Choice kontrollieren, dann hier Aufgabe für Aufgabe korrigieren (offene KI-Vorschläge kommen zuerst), danach im Reiter „Ganze Arbeiten“ jede Arbeit noch einmal ganz ansehen. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe und keine anderen Punkte oder Noten. Veröffentlichen und Einsprüche folgen im Schritt „Einsicht“.',
+        hint: 'Reihenfolge: zuerst im Reiter „MC prüfen“ Multiple Choice kontrollieren, dann hier Aufgabe für Aufgabe korrigieren, danach im Reiter „Ganze Arbeiten“ jede Arbeit noch einmal ganz ansehen. Jede Korrektur geht alle Arbeiten in derselben festen Reihenfolge durch, auch bereits korrigierte; beginnen Sie am Anfang oder bei der nächsten unkorrigierten Arbeit. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe und keine anderen Punkte oder Noten. Veröffentlichen und Einsprüche folgen im Schritt „Einsicht“.',
         graded: '{count} / {total} korrigiert',
         gradedOf: '{reviewed} / {total} korrigiert',
         loadFailed: 'Die Korrekturdaten konnten nicht geladen werden: {message}',
         byExercise: 'Aufgaben',
         aiOpen: '{count} KI-Vorschläge offen',
-        grade: 'Korrigieren',
+        fromBeginning: 'Von Anfang an',
+        nextUngraded: 'Mit nächster unkorrigierter Arbeit beginnen',
+        wholeHeading: 'Ganze Arbeiten',
+        wholeRow: 'Vollständig korrigierte Arbeiten',
         onlyMc: 'Diese Prüfung hat nur Multiple-Choice-Aufgaben; sie werden im Reiter „MC prüfen“ kontrolliert.',
     },
     tabs: {
@@ -192,6 +195,8 @@ export const grading = {
         next: 'Nächster Schüler',
         prevKey: 'Vorheriger Schüler (Pfeil nach links)',
         nextKey: 'Nächster Schüler (Pfeil nach rechts)',
+        nextUngraded: 'Nächste unkorrigierte',
+        noMoreUngraded: 'Nach dieser Arbeit ist keine mehr unkorrigiert',
     },
     remark: {
         label: 'Schlussbemerkung',

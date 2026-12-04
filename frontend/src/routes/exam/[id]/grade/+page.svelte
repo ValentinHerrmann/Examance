@@ -33,10 +33,10 @@
 {#if exerciseId}
   <!-- A new pass (another exercise, part or mode) starts fresh. -->
   {#key page.url.search}
-    <ExercisePass {examId} {exerciseId} byPart={params.get("whole") !== "1"} partKey={params.get("part") ?? ""} kind={params.get("objections") === "1" ? "objections" : "grade"} start={params.get("start") ?? ""} />
+    <ExercisePass {examId} {exerciseId} byPart={params.get("whole") !== "1"} partKey={params.get("part") ?? ""} kind={params.get("objections") === "1" ? "objections" : "grade"} start={params.get("start") ?? ""} ungraded={params.get("ungraded") === "1"} />
   {/key}
 {:else if full}
-  <GradingSession {examId} />
+  <GradingSession {examId} ungraded={params.get("ungraded") === "1"} />
 {:else}
   <div class="p-8 text-center text-sm text-muted"><Spinner class="mr-2" />{$t("scanning.verify.loading")}</div>
 {/if}

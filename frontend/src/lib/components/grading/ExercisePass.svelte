@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An exercise pass (issue #236, docs/dev/grading_by_exercise.md): one exercise (or part) for every open student, run through the one grading flow `GradingSession`; at the end it offers the next exercise with open students.
+  // An exercise pass (issue #236, docs/dev/grading_by_exercise.md): one exercise (or part) for every student in the exam's order, from the beginning or the first open one, run through the one grading flow `GradingSession`; at the end it offers the next exercise with open students.
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -10,7 +10,7 @@
   import { loadPassData, type PassData } from "#lib/grading/exercisePassLoad";
   import { exerciseTag } from "#lib/grading/scoreEdits";
   import { REST_KEY } from "#lib/grading/partScores";
-  import { exercisePassHref, gradeHref, gradingStartHref, reviewsHref } from "#lib/utils/links";
+  import { exercisePassHref, fullReviewStartHref, gradingStartHref, reviewsHref } from "#lib/utils/links";
   import { t, translate } from "#lib/i18n";
   import { Alert, HeroDialog, Spinner } from "#lib/components/ui";
   import GradingSession, { type GradingScope } from "./GradingSession.svelte";
@@ -26,11 +26,13 @@
     /** The part to walk with `byPart`; empty = the first one with open students. */
     partKey: string;
     kind: PassKind;
-    /** A student to open first (a row of the AI list). */
+    /** A student to open first. */
     start: string;
+    /** Open at the first student who still needs the unit, else at the beginning. */
+    ungraded: boolean;
   }
 
-  let { examId, exerciseId, byPart, partKey, kind, start }: Props = $props();
+  let { examId, exerciseId, byPart, partKey, kind, start, ungraded }: Props = $props();
 
   // Raw: loaded records, handed on unchanged.
   let data = $state.raw<PassData | null>(null);
@@ -42,15 +44,19 @@
   let session: ReturnType<typeof GradingSession> | undefined = $state();
   let ended = $state<{ next: PassUnit | null; remaining: number } | null>(null);
 
-  const passOrder = (d: PassData, ex: ExerciseRecord, unit: PassUnit): string[] =>
-    kind === "objections" ? objectionPassOrder(unit, d.objections ?? []) : gradingPassOrder(examId, ex, unit, d.studentsOf(ex.id)).order;
+  /** Who the pass walks and who of them is open; an objection pass walks only the open objections. */
+  const passOrder = (d: PassData, ex: ExerciseRecord, unit: PassUnit): { order: string[]; open: string[] } => {
+    if (kind === "grade") return gradingPassOrder(examId, ex, unit, d.studentsOf(ex.id));
+    const order = objectionPassOrder(unit, d.objections ?? []);
+    return { order, open: order };
+  };
 
   /** Every unit of the exam in this pass's mode, in exam order. */
   const allUnits = (d: PassData) => d.exercises.flatMap((ex) => passUnits(ex, byPart));
   const exerciseOf = (d: PassData, unit: PassUnit) => d.exercises.find((ex) => ex.id === unit.exerciseId);
   const openCount = (d: PassData) => (unit: PassUnit) => {
     const ex = exerciseOf(d, unit);
-    return ex ? passOrder(d, ex, unit).length : 0;
+    return ex ? passOrder(d, ex, unit).open.length : 0;
   };
 
   async function load(): Promise<PassData> {
@@ -70,9 +76,10 @@
       const units = passUnits(ex, byPart);
       if (units.length === 0) throw new Error(translate("grading.pass.notFound"));
       const unit = units.find((u) => u.partKey === partKey) ?? units.find((u) => openCount(d)(u) > 0) ?? units[0];
-      let order = passOrder(d, ex, unit);
-      // The student asked for walks first, also when already done (a confirmed suggestion opened again).
-      if (start && d.studentsOf(ex.id).some((s) => s.id === start && s.hasExercise)) order = [start, ...order.filter((id) => id !== start)];
+      const { order, open } = passOrder(d, ex, unit);
+      // A student asked for opens in place, also when already done; else the first open one or the beginning.
+      const firstOpen = ungraded ? (open[0] ?? null) : null;
+      const startId = start && order.includes(start) ? start : firstOpen;
       data = d;
       exercise = ex;
       chosen = unit;
@@ -80,7 +87,7 @@
         await finish(unit);
         return;
       }
-      scope = { order, unit, onDone: () => void finish(unit) };
+      scope = { order, open: kind === "objections" ? null : open, startId, unit, onDone: () => void finish(unit) };
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
     }
@@ -108,8 +115,8 @@
   let current = $derived(scope?.unit ?? chosen);
   // An objection pass starts from Review → Objections and returns there.
   let backHref = $derived(kind === "objections" ? reviewsHref(examId) : gradingStartHref(examId));
-  let nextHref = $derived(ended?.next ? exercisePassHref(examId, ended.next.exerciseId, { whole: !byPart, part: ended.next.partKey ?? undefined, objections: kind === "objections" }) : null);
-  let againHref = $derived(current ? exercisePassHref(examId, current.exerciseId, { whole: !byPart, part: current.partKey ?? undefined, objections: kind === "objections" }) : null);
+  let nextHref = $derived(ended?.next ? exercisePassHref(examId, ended.next.exerciseId, { whole: !byPart, part: ended.next.partKey ?? undefined, objections: kind === "objections", ungraded: true }) : null);
+  let againHref = $derived(current ? exercisePassHref(examId, current.exerciseId, { whole: !byPart, part: current.partKey ?? undefined, objections: kind === "objections", ungraded: true }) : null);
 
   /** The end dialog: the next exercise first, else the students skipped here, else the overview and the full review. */
   let endDialog = $derived.by(() => {
@@ -122,7 +129,7 @@
     }
     if (ended.remaining > 0 && againHref) return { body: $t("grading.pass.doneRemaining", { count: ended.remaining }), primary: { label: $t("grading.pass.again", { count: ended.remaining }), href: againHref }, secondary: overview };
     const body = kind === "objections" ? $t("grading.pass.doneAllObjections") : $t("grading.pass.doneAll");
-    return { body, primary: overview, secondary: { label: $t("grading.pass.toFullReview"), href: gradeHref(examId, { view: "full" }) } };
+    return { body, primary: overview, secondary: { label: $t("grading.pass.toFullReview"), href: fullReviewStartHref(examId) } };
   });
 </script>
 
@@ -131,7 +138,7 @@
 {:else if scope && exercise}
   <GradingSession bind:this={session} {examId} {scope} {backHref}>
     {#snippet lead()}
-      <ExercisePassBar {examId} exercise={exercise!} unit={scope!.unit} {kind} />
+      <ExercisePassBar {examId} exercise={exercise!} unit={scope!.unit} {kind} {ungraded} />
     {/snippet}
     {#snippet next()}
       <PassNextButton exerciseId={exercise!.id} part={agentUnitPart(exercise!, scope!.unit.partKey)} onConfirmNext={() => void session?.confirmAndNext()} />
