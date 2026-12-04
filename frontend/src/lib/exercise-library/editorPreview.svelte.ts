@@ -12,6 +12,7 @@ import { capabilitiesStore, effectiveLatexStore } from '#lib/stores/capabilities
 import type { ClickTarget, PageClick } from '#lib/latex/clickToSource';
 import type { PageEditProps } from '#lib/components/latex/PageEditLayer.svelte';
 import type { EditorKey, EditorPos } from '#lib/components/LatexEditor.svelte';
+import { lowMemoryDevice } from '#lib/hardware/detect';
 
 type PreviewInput = Omit<ExercisePreviewInput, 'onAngabe'>;
 /** The part of `LatexEditor` the pages drive. */
@@ -24,8 +25,8 @@ export interface CursorTarget {
 
 const isWordChar = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 
-/** The live preview compiles at once on an edit (the queue keeps only the newest source waiting, so fast typing skips versions); devices with 4 GB or less, where the worker also keeps fewer sessions, wait a moment so a typing burst costs one compile (issue #347). */
-const LIVE_DELAY_MS = ((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 8) <= 4 ? 300 : 0;
+/** The live preview compiles at once on an edit (the queue keeps only the newest source waiting, so fast typing skips versions); low-memory devices (`lowMemoryDevice`), where the worker also keeps fewer sessions, wait a moment so a typing burst costs one compile (issue #347). */
+const LIVE_DELAY_MS = lowMemoryDevice() ? 300 : 0;
 
 /** The exercise editor's compile preview: the two PDFs as object URLs, which panes are open, and the last compile's failure (sent with a layout report). The editor owns one and calls `cleanup()` when it closes. */
 export class EditorPreview {

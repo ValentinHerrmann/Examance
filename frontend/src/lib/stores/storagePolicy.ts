@@ -21,6 +21,8 @@ const LEGACY_MODE_KEY = 'bg_storage_policy';
 const LATEX_KEY = 'bg_latex_compilation';
 /** Set once this browser was moved to the browser engine (or had nothing to move); `LocalLatexNotice` moves every browser once. */
 const LOCAL_SWITCH_KEY = 'bg_latex_local_switch';
+/** Set once a low-memory browser (iPads, devices with 4 GB or less) was moved to the server engine; a later choice in Settings is kept. */
+const LOW_MEMORY_SERVER_KEY = 'bg_latex_low_memory_server';
 
 /** The storage mode decides which store every repository uses, so it is only settable via `commitStorageMode` with a token from `armStorageModeSwitch` (only `lib/db/workspace.ts` calls it); `updateSetting` is narrowed to `latexCompilation` so any other caller is a compile error. */
 let activeSwitchToken: string | null = null;
@@ -156,6 +158,18 @@ export function switchToLocalOnce(): boolean {
     if (safeLocalStorage.getItem(LATEX_KEY) === 'local') return false;
     storagePolicyStore.updateSetting('latexCompilation', 'local');
     return true;
+}
+
+/** Whether this browser still waits for its one-time move to the server engine (low-memory devices only). */
+export function serverMovePending(): boolean {
+    return safeLocalStorage.getItem(LOW_MEMORY_SERVER_KEY) === null;
+}
+
+/** The one-time move of a low-memory device to the server engine (the browser engine needs about 0.8 GB, more than an iPad tab may use); it also settles the local move, so its dialog never shows. */
+export function moveToServerOnce(): void {
+    safeLocalStorage.setItem(LOW_MEMORY_SERVER_KEY, '1');
+    markLocalSwitch();
+    storagePolicyStore.updateSetting('latexCompilation', 'server');
 }
 
 /** True when grading results (students, submissions, scores) live in IndexedDB, i.e. in `hybrid` mode. */

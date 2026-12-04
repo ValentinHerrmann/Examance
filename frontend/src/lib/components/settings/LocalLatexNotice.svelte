@@ -1,11 +1,12 @@
 <script lang="ts">
-  /** Moves every browser to the browser LaTeX engine once, with a one-time explanation and a way back; offers the server after the engine failed here (docs/dev/latex.md). */
+  /** Moves every browser to the browser LaTeX engine once (low-memory devices to the server instead), with a one-time explanation and a way back; offers the server after the engine failed here (docs/dev/latex.md). */
   import { untrack } from "svelte";
   import { HeroDialog } from "#lib/components/ui";
   import { latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import { t } from "#lib/i18n";
   import { capabilitiesStore } from "#lib/stores/capabilities";
-  import { localSwitchPending, markLocalSwitch, storagePolicyStore, switchToLocalOnce } from "#lib/stores/storagePolicy";
+  import { localSwitchPending, markLocalSwitch, moveToServerOnce, serverMovePending, storagePolicyStore, switchToLocalOnce } from "#lib/stores/storagePolicy";
+  import { lowMemoryDevice } from "#lib/hardware/detect";
   import { workspaceStatusStore } from "#lib/stores/workspaceState";
   import { engineFallbackStore } from "#lib/latex/compiler";
   import { safeSessionStorage } from "#lib/utils/storage";
@@ -19,6 +20,8 @@
 
   function decide(state: string, serverAllowed: boolean | undefined) {
     if (state === "needs-choice") sawFirstChoice = true;
+    // Low-memory devices compile on the server where the account may, silently and once (the engine needs about 0.8 GB).
+    if (state === "ok" && serverAllowed === true && lowMemoryDevice() && serverMovePending()) return moveToServerOnce();
     if (!localSwitchPending()) return;
     if (state === "admin" || (state === "ok" && serverAllowed === false)) return markLocalSwitch();
     if (state !== "ok" || serverAllowed === undefined) return;

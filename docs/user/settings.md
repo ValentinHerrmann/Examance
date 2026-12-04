@@ -51,6 +51,8 @@ Whatever you delete in the app (exams, exercises, files, logos, students, scans,
 
 Browsers that compiled on the server were switched to the browser once, with a short note after sign-in; **Keep compiling on the server** in that note, or this setting, switches back.
 
+On devices with little memory, such as iPads, compiling in the browser can crash the tab. If your account allows the server, these devices are switched to **Server** once, without a note, and the browser option shows a hint; you can still choose it.
+
 ## Language and colour scheme {#language}
 
 *Stored in this browser.* The interface is available in German and English; the colour scheme can be light, dark or **Match system**. Both can also be switched from the navigation bar. Neither affects the printed exam, which is always in German.

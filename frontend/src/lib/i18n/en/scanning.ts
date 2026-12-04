@@ -5,6 +5,7 @@ export const scanning: Translations['scanning'] = {
         title: 'Hardware Environment Profile',
         cpuCores: 'CPU Cores:',
         ramEstimate: 'RAM Estimate:',
+        ramUnknown: 'unknown',
         wasmSimd: 'WASM SIMD:',
         supported: 'Supported',
         notSupported: 'Not Supported',

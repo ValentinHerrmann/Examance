@@ -1,4 +1,5 @@
 /** Builds anonymous training samples (opt-in donation) from one teacher-verified MC question: a small grayscale crop of one box plus redo zone, the teacher's label and the detector's reading. Deliberately no exam, submission, exercise, pupil or teacher id and no timestamp; `sample_token` is random per box so a re-donation replaces it. Match backend/app/schemas/training.py. */
+import { releaseCanvas } from '#lib/utils/canvas';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { OmrScoreMeta } from '#lib/db/schema';
 import { renderScanPage } from './mcCropRender';
@@ -87,70 +88,76 @@ export async function buildTrainingSamples(
   if (usable.length === 0) return [];
 
   const page = await renderScanPage(scanPdfBytes, detections.pageIndex, RENDER_SCALE);
-  const out = document.createElement('canvas');
-  out.width = OMR_CROP_WIDTH;
-  out.height = OMR_CROP_HEIGHT;
-  const octx = out.getContext('2d', { willReadFrequently: true });
-  if (!octx) return [];
-  octx.imageSmoothingEnabled = true;
-  octx.imageSmoothingQuality = 'high';
+  let out: HTMLCanvasElement | undefined;
+  try {
+    out = document.createElement('canvas');
+    out.width = OMR_CROP_WIDTH;
+    out.height = OMR_CROP_HEIGHT;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    if (!octx) return [];
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
 
-  const selected = new Set(selectedOptions);
-  const samples: OmrTrainingSampleIn[] = [];
-  for (const b of usable) {
-    const shape = b.shape!;
-    const token = tokens[b.optionIndex];
-    const fill = unit(b.fillRatio);
-    const required = [shape.minCellFill, shape.cellEvenness, shape.ringFill, shape.inkContrast,
-      shape.strokeSpan, shape.strokeFrac, shape.snapDx, shape.snapDy, shape.bg];
-    if (!token || fill === null || !required.every(Number.isFinite)) continue;
-    const [x0, y0, x1, y1] = b.rect;
-    const bw = (x1 - x0) * page.width;
-    const bh = (y1 - y0) * page.height;
-    const sx = clamp(x0 * page.width - CROP_LEFT * bw, 0, page.width);
-    const sy = clamp(y0 * page.height - CROP_VERTICAL * bh, 0, page.height);
-    const ex = clamp(x1 * page.width + CROP_RIGHT * bw, 0, page.width);
-    const ey = clamp(y1 * page.height + CROP_VERTICAL * bh, 0, page.height);
-    if (ex - sx < 4 || ey - sy < 4) continue;
+    const selected = new Set(selectedOptions);
+    const samples: OmrTrainingSampleIn[] = [];
+    for (const b of usable) {
+      const shape = b.shape!;
+      const token = tokens[b.optionIndex];
+      const fill = unit(b.fillRatio);
+      const required = [shape.minCellFill, shape.cellEvenness, shape.ringFill, shape.inkContrast,
+        shape.strokeSpan, shape.strokeFrac, shape.snapDx, shape.snapDy, shape.bg];
+      if (!token || fill === null || !required.every(Number.isFinite)) continue;
+      const [x0, y0, x1, y1] = b.rect;
+      const bw = (x1 - x0) * page.width;
+      const bh = (y1 - y0) * page.height;
+      const sx = clamp(x0 * page.width - CROP_LEFT * bw, 0, page.width);
+      const sy = clamp(y0 * page.height - CROP_VERTICAL * bh, 0, page.height);
+      const ex = clamp(x1 * page.width + CROP_RIGHT * bw, 0, page.width);
+      const ey = clamp(y1 * page.height + CROP_VERTICAL * bh, 0, page.height);
+      if (ex - sx < 4 || ey - sy < 4) continue;
 
-    octx.fillStyle = '#fff';
-    octx.fillRect(0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT);
-    octx.drawImage(page, sx, sy, ex - sx, ey - sy, 0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT);
-    const rgba = octx.getImageData(0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT).data;
-    const grayBytes = new Uint8Array(OMR_CROP_WIDTH * OMR_CROP_HEIGHT);
-    for (let p = 0; p < grayBytes.length; p++) {
-      const i = p * 4;
-      grayBytes[p] = Math.round(0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]);
+      octx.fillStyle = '#fff';
+      octx.fillRect(0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT);
+      octx.drawImage(page, sx, sy, ex - sx, ey - sy, 0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT);
+      const rgba = octx.getImageData(0, 0, OMR_CROP_WIDTH, OMR_CROP_HEIGHT).data;
+      const grayBytes = new Uint8Array(OMR_CROP_WIDTH * OMR_CROP_HEIGHT);
+      for (let p = 0; p < grayBytes.length; p++) {
+        const i = p * 4;
+        grayBytes[p] = Math.round(0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2]);
+      }
+
+      samples.push({
+        schema_version: OMR_SAMPLE_SCHEMA_VERSION,
+        algorithm_version: version,
+        label_selected: selected.has(b.optionIndex),
+        detected_state: b.detectedState ?? b.state,
+        provisional: b.provisional ?? null,
+        alt_state: b.alt?.state ?? null,
+        reasons: b.reasons ?? [],
+        has_redo_zone: b.redoRatio !== undefined,
+        crop_b64: uint8ArrayToBase64(grayBytes),
+        sample_token: token,
+        features: {
+          fill,
+          redo_ratio: unit(b.redoRatio),
+          min_cell_fill: clamp(shape.minCellFill, 0, 1),
+          cell_evenness: clamp(shape.cellEvenness, 0, 1),
+          ring_fill: clamp(shape.ringFill, 0, 1),
+          spill_excess: unit(shape.spillExcess, -1, 1),
+          ink_contrast: clamp(shape.inkContrast, 0, 1),
+          stroke_span: clamp(shape.strokeSpan, 0, 1),
+          stroke_frac: clamp(shape.strokeFrac, 0, 1),
+          redo_near_frac: unit(shape.redoNearFrac),
+          snap_dx: clamp(shape.snapDx, -1, 1),
+          snap_dy: clamp(shape.snapDy, -1, 1),
+          border_found: shape.borderFound,
+          bg: Math.round(clamp(shape.bg, 0, 255)),
+        },
+      });
     }
-
-    samples.push({
-      schema_version: OMR_SAMPLE_SCHEMA_VERSION,
-      algorithm_version: version,
-      label_selected: selected.has(b.optionIndex),
-      detected_state: b.detectedState ?? b.state,
-      provisional: b.provisional ?? null,
-      alt_state: b.alt?.state ?? null,
-      reasons: b.reasons ?? [],
-      has_redo_zone: b.redoRatio !== undefined,
-      crop_b64: uint8ArrayToBase64(grayBytes),
-      sample_token: token,
-      features: {
-        fill,
-        redo_ratio: unit(b.redoRatio),
-        min_cell_fill: clamp(shape.minCellFill, 0, 1),
-        cell_evenness: clamp(shape.cellEvenness, 0, 1),
-        ring_fill: clamp(shape.ringFill, 0, 1),
-        spill_excess: unit(shape.spillExcess, -1, 1),
-        ink_contrast: clamp(shape.inkContrast, 0, 1),
-        stroke_span: clamp(shape.strokeSpan, 0, 1),
-        stroke_frac: clamp(shape.strokeFrac, 0, 1),
-        redo_near_frac: unit(shape.redoNearFrac),
-        snap_dx: clamp(shape.snapDx, -1, 1),
-        snap_dy: clamp(shape.snapDy, -1, 1),
-        border_found: shape.borderFound,
-        bg: Math.round(clamp(shape.bg, 0, 255)),
-      },
-    });
+    return samples;
+  } finally {
+    releaseCanvas(page);
+    releaseCanvas(out);
   }
-  return samples;
 }

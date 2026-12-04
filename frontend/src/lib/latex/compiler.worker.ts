@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 /**
  * The browser LaTeX engine (issue #346): the browser shell around the host-neutral core `engine/host.ts`.
- * Protocol (compiler.ts): {type:'assets'}, {type:'preload'}, {id, latexSource, resources, seedAux, session?}; answers {id, status},
+ * Protocol (compiler.ts): {type:'device', lowMemory} first, {type:'assets'}, {type:'preload'}, {id, latexSource, resources, seedAux, session?}; answers {id, status},
  * {type:'download', …}, {id, success, pdfBytes, missingGraphics, aux} or {id, success:false, error, log, engineFailed?, unavailable?}; with `drawn` first
  * {id, type:'page', page, drawable, bitmap, width, height} per typeset page and {id, type:'pages-done', count} (drawn pages, issue #352); and asks
  * {type:'tree-request', reqId, kind, path?} for TeX Live files, which the main thread fetches through the authenticated API client.
@@ -14,8 +14,8 @@ import type { DrawContext } from './engine/xdvRender/content';
 import engineSums from '../../../static/core/latex-engine/SHA256SUMS?raw';
 
 const ENGINE_BASE = '/core/latex-engine';
-/** Few-GB devices keep one live session and a lower budget, and draw no pages (the outline instance needs memory of its own); elsewhere the exercise editor's task sheet and solution each keep theirs. */
-const lowMemory = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+/** Set by the main thread's first message (`lowMemoryDevice`: workers cannot tell an iPad from a Mac): low-memory devices keep one live session and a lower budget, and draw no pages (the outline instance needs memory of its own); elsewhere the exercise editor's task sheet and solution each keep theirs. */
+let lowMemory = false;
 
 // --- TeX Live files through the main thread ------------------------------------------------
 
@@ -108,18 +108,24 @@ const offscreen: CanvasHost<ImageBitmap> = {
 
 // --- host and messages ----------------------------------------------------------------------
 
-const host = createEngineHost<ImageBitmap>({
-  source,
-  loadEngineFile: fetchGz,
-  formatCache,
-  memoryBudget: lowMemory ? 500 * 2 ** 20 : DEFAULT_MEMORY_BUDGET,
-  maxSessions: lowMemory ? 1 : 2,
-  canvas: lowMemory ? null : offscreen,
-  onDownload: (event) => self.postMessage({ type: 'download', ...event }),
-});
+let engineHost: ReturnType<typeof createEngineHost<ImageBitmap>> | null = null;
+
+/** Created on first use, after the `device` message set `lowMemory`. */
+function host() {
+  engineHost ??= createEngineHost<ImageBitmap>({
+    source,
+    loadEngineFile: fetchGz,
+    formatCache,
+    memoryBudget: lowMemory ? 500 * 2 ** 20 : DEFAULT_MEMORY_BUDGET,
+    maxSessions: lowMemory ? 1 : 2,
+    canvas: lowMemory ? null : offscreen,
+    onDownload: (event) => self.postMessage({ type: 'download', ...event }),
+  });
+  return engineHost;
+}
 
 async function compile(req: CompileRequest): Promise<void> {
-  const answer = await host.compile(req, {
+  const answer = await host().compile(req, {
     compiling: () => self.postMessage({ id: req.id, status: 'compiling' }),
     page: ({ page, drawable, bitmap, width, height }) =>
       self.postMessage({ id: req.id, type: 'page', page, drawable, bitmap, width, height }, bitmap ? [bitmap] : []),
@@ -138,7 +144,7 @@ let queue: Promise<void> = Promise.resolve();
 
 async function preload(): Promise<void> {
   try {
-    await host.boot();
+    await host().boot();
   } catch (err) {
     console.warn('[CompilerWorker] Preload failed; the first compile will retry.', err);
   }
@@ -153,8 +159,12 @@ self.onmessage = (e: MessageEvent) => {
     else w?.resolve(data.value);
     return;
   }
+  if (data?.type === 'device') {
+    lowMemory = data.lowMemory === true;
+    return;
+  }
   if (data?.type === 'assets') {
-    queue = queue.then(() => host.setAssets(data.files));
+    queue = queue.then(() => host().setAssets(data.files));
     return;
   }
   if (data?.type === 'preload') {
@@ -168,7 +178,7 @@ self.onmessage = (e: MessageEvent) => {
       await compile(req);
     } catch (err) {
       // The engine is in an unknown state: drop the session, so the next compile starts clean (the old resetRunner rule).
-      if (req.session) host.dropSession(req.session);
+      if (req.session) host().dropSession(req.session);
       const message = err instanceof Error ? err.message : String(err);
       // A throw is the engine failing (boot, download, crash), never the document: the main thread may compile it on the server instead.
       self.postMessage({ id: req.id, success: false, error: message, engineFailed: true, unavailable: err instanceof EngineUnavailableError });
