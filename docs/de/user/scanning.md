@@ -28,7 +28,9 @@ Im Schritt **Scans** der Prüfung liest **Scan-Dateien auswählen (nur PDF)** in
 
 Im Hybrid-Modus verlassen die Scans Ihr Gerät nie; im Modus „Alles auf dem Server“ erreichen sie den Server nur als Chiffrat. (Die einzige optionale Ausnahme sind anonymisierte Bildausschnitte einzelner Kästchen, wenn Sie [MC-Erkennung verbessern](./settings#donation) eingeschaltet haben.)
 
-Die Liste darunter zeigt jede eingelesene Abgabe. Jede Zeile hat **Vorschau**, **Korrigieren** und das Download-Symbol (PDF-Export); im Menü ⋯ liegen **Aufteilen** (ein versehentlich zusammengeführter Bogen; erkannte MC-Antworten der abgetrennten Seiten wandern mit, ein schon von Hand korrigierter Scan lässt sich nicht aufteilen), **Bewertung löschen** und **Löschen**.
+Die Liste darunter zeigt jede eingelesene Abgabe. Jede Zeile hat **Vorschau**, **Korrigieren** und das Download-Symbol (PDF-Export); im Menü ⋯ liegen **Seiten ordnen**, **Aufteilen** (ein versehentlich zusammengeführter Bogen; erkannte MC-Antworten der abgetrennten Seiten wandern mit, ein schon von Hand korrigierter Scan lässt sich nicht aufteilen), **Bewertung löschen** und **Löschen**.
+
+**Seiten ordnen** hilft, wenn der Seitencode einer Seite nicht gelesen wurde: Sie steht dann nach den Prüfungsseiten, und ein Platzhalter „Seite fehlt“ hält ihren Platz. Der Dialog zeigt die Prüfungsseiten der Reihe nach (eine fehlende als leere Kachel) und darunter die nicht zugeordneten Seiten. Tippen Sie eine gescannte Seite an und dann den Platz, an den sie gehört: Ein Platzhalter dort verschwindet, eine Seite dort tauscht den Platz (oder kommt zu den nicht zugeordneten Seiten). **Übernehmen** speichert die neue Reihenfolge und liest die MC-Antworten neu; geprüfte oder von Hand gesetzte Antworten bleiben, wie sie sind. Keine Seite geht verloren. Wie **Aufteilen** steht es nicht mehr zur Verfügung, sobald Sie den Scan von Hand korrigiert haben. Nach einem Upload führt der Hinweis zu fehlenden Seiten direkt zu diesem Dialog.
 
 ![Scan-Import](../../screenshots/pitch/05-scan-import.jpg)
 

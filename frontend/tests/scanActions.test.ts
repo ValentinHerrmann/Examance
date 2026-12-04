@@ -8,13 +8,19 @@ import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord
 import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { studentRepository } from '../src/lib/repositories/studentRepository';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
-import { deleteScans, splitScan, SplitRefused } from '../src/lib/scan/scanActions';
+import { deleteScans, loadScanForRearrange, rearrangeScan, splitScan, SplitRefused } from '../src/lib/scan/scanActions';
+import { addPlaceholderPage, placeholderOf } from '../src/lib/scan/scanPdf';
+import { arrangementOf, movePage } from '../src/lib/scan/pageArrangement';
+import * as pdfLib from 'pdf-lib';
 import { sessionStore } from '../src/lib/stores/session';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import { hkdfMasterKey } from './helpers/keys';
 import { api } from '../src/lib/api/client';
 import { offlineQueue } from '../src/lib/services/offlineQueue';
 import { uint8ArrayToBase64 } from '../src/lib/crypto/aesGcm';
+
+// The MC re-read needs a template and a worker; the rearrange tests check the pages and rows only.
+vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn(async () => false) }));
 
 vi.mock('../src/lib/api/client', () => ({
   api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -119,5 +125,50 @@ describe('scan split and delete (issue #292)', () => {
     let queued: unknown[] = [];
     offlineQueue.subscribe((q) => (queued = q))();
     expect(queued.filter((q: any) => String(q.url).endsWith('/submissions'))).toHaveLength(0);
+  });
+
+  describe('arrange pages (issue #381)', () => {
+    // Page 2 unrecognised: [page 1, placeholder 2, page 3, loose page] with the loose page's MC row on index 3.
+    async function storeGap() {
+      const doc = await PDFDocument.create();
+      doc.addPage([100, 100]);
+      await addPlaceholderPage(pdfLib, doc, 2);
+      doc.addPage([300, 300]);
+      doc.addPage([200, 200]);
+      await doc.attach(new Uint8Array([1, 2, 3]), 'original-scan.pdf', { mimeType: 'application/pdf' });
+      const { ct, iv } = await sealScan('sub-1', await doc.save(), key);
+      await submissionRepository.save({ id: 'sub-1', examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z' }, key);
+    }
+
+    it('puts a loose page into its gap, keeps every page and the original, and moves its MC row', async () => {
+      await storeGap();
+      await scoreRepository.saveMany(EXAM, 'sub-1', [mcRow('ex-2', 3), mcRow('ex-3', 2)], key);
+      const scan = await loadScanForRearrange(EXAM, 'sub-1', { key });
+      expect(scan.placeholders).toEqual([null, 2, null, null]);
+
+      const result = await rearrangeScan(EXAM, 'sub-1', movePage(arrangementOf(scan.placeholders, 3), 3, 1), { key });
+      expect(result).toEqual({ missing: [], reread: false });
+
+      const sub = await submissionRepository.getById(EXAM, 'sub-1', key);
+      const doc = await PDFDocument.load(await openScan('sub-1', sub!.scanCt!, sub!.scanIv!, key));
+      expect(doc.getPages().map((p) => p.getSize().width)).toEqual([100, 200, 300]);
+      expect(doc.getPages().every((p) => placeholderOf(pdfLib, p) === null)).toBe(true);
+      expect(doc.catalog.toString()).toContain('EmbeddedFiles');
+      const rows = await scoreRepository.getBySubmissionId(EXAM, 'sub-1', key);
+      const indexOf = (id: string) => rows.find((r) => r.exerciseId === id)?.omrMeta?.detections?.pageIndex;
+      expect([indexOf('ex-2'), indexOf('ex-3')]).toEqual([1, 2]);
+    });
+
+    it('refuses a scan with hand grading', async () => {
+      await storeGap();
+      await scoreRepository.saveMany(EXAM, 'sub-1', [{ id: 'r', submissionId: 'sub-1', exerciseId: 'ex-1', score: 2 }], key);
+      await expect(loadScanForRearrange(EXAM, 'sub-1', { key })).rejects.toMatchObject({ key: 'scanning.rearrange.graded' });
+    });
+
+    it('refuses an arrangement that would lose a scanned page', async () => {
+      await storeGap();
+      const lost = { slots: arrangementOf([null, 2, null, null], 3).slots, tail: [] };
+      await expect(rearrangeScan(EXAM, 'sub-1', lost, { key })).rejects.toMatchObject({ key: 'scanning.rearrange.stale' });
+    });
   });
 });
