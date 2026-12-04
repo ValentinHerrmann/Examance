@@ -1,4 +1,4 @@
-/** Grading by exercise (issue #236, docs/dev/grading_by_exercise.md): which students an exercise pass walks and in which order. Pure: no stores, repositories or i18n. */
+/** Grading by exercise (issue #236, docs/dev/grading_by_exercise.md): which students a pass and the full review walk, in which order, and which are still open. Pure: no stores, repositories or i18n. */
 
 import type { ExerciseScoreRecord } from "#lib/db/schema";
 import { compareCodeUnits } from "#lib/utils/compare";
@@ -43,15 +43,37 @@ export function unitOpen(ex: Ex, unit: PassUnit, row: Row | undefined): boolean 
   return typeof parts[unit.partKey] !== "number";
 }
 
-/** Stable pseudo-random rank (FNV-1a): different per exercise and part, the same after a reload, so Prev and resuming stay predictable. */
-export function shuffleRank(examId: string, unit: PassUnit, submissionId: string): number {
-  const text = `${examId}:${unit.exerciseId}:${unit.partKey ?? ""}:${submissionId}`;
+/** Stable pseudo-random rank (FNV-1a) of a submission in its exam: the same in every pass and the full review and after a reload, so graded students keep their place. */
+export function examRank(examId: string, submissionId: string): number {
+  const text = `${examId}:${submissionId}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.codePointAt(i) ?? 0;
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash;
+}
+
+/** The exam's one walking order of submissions (`examRank`); every view walks it and skips the students it does not show. */
+export function examOrder(examId: string, ids: readonly string[]): string[] {
+  return [...ids].sort((a, b) => examRank(examId, a) - examRank(examId, b) || compareCodeUnits(a, b));
+}
+
+/** Whether the unit still needs the teacher: open (`unitOpen`) or an unconfirmed AI suggestion for it. */
+export function unitNeedsGrading(ex: Ex, unit: PassUnit, row: Row | undefined): boolean {
+  return isUnconfirmedAgentUnit(row?.omrMeta, agentUnitPart(ex, unit.partKey)) || unitOpen(ex, unit, row);
+}
+
+/** Whether a student of the full review still needs the teacher: any non-MC exercise of their version open as a whole or with an unconfirmed AI suggestion. */
+export function studentNeedsGrading(exercises: readonly Ex[], rows: readonly Row[]): boolean {
+  const byExercise = lastScorePerExercise(rows);
+  return exercises.some((ex) => passUnits(ex, false).some((unit) => unitNeedsGrading(ex, unit, byExercise.get(ex.id))));
+}
+
+/** The first open student after position `from` (-1 = from the start), or -1; never wraps around. */
+export function nextOpenIndex(order: readonly string[], open: ReadonlySet<string>, from: number): number {
+  for (let i = Math.max(from + 1, 0); i < order.length; i++) if (open.has(order[i])) return i;
+  return -1;
 }
 
 export interface PassStudent {
@@ -62,28 +84,23 @@ export interface PassStudent {
 }
 
 export interface PassOrder {
-  /** Submission ids in walking order. */
+  /** Every student whose version has the exercise, in `examOrder`, graded or not. */
   order: string[];
-  /** Of them, the students with an open AI suggestion (walked first). */
+  /** Of them, those the unit still needs (`unitNeedsGrading`), in walking order. */
+  open: string[];
+  /** Of the open ones, those with an unconfirmed AI suggestion. */
   aiOpen: number;
 }
 
-/** Students the grading pass of a unit walks: first those with an open AI suggestion for the exercise, then the ungraded ones, each block in `shuffleRank` order. */
+/** Students the grading pass of a unit walks: everyone with the exercise in the exam's order, and which of them are still open. */
 export function gradingPassOrder(examId: string, ex: Ex, unit: PassUnit, students: readonly PassStudent[]): PassOrder {
-  const ai: string[] = [];
-  const open: string[] = [];
-  // A part unit walks first the students whose suggestion for that part is open (issue #237).
+  // A part unit counts only the suggestion for that part (issue #237).
   const part = agentUnitPart(ex, unit.partKey);
-  for (const st of students) {
-    if (!st.hasExercise) continue;
-    const row = lastScorePerExercise(st.rows).get(ex.id);
-    if (isUnconfirmedAgentUnit(row?.omrMeta, part)) ai.push(st.id);
-    else if (unitOpen(ex, unit, row)) open.push(st.id);
-  }
-  const rank = (a: string, b: string) => shuffleRank(examId, unit, a) - shuffleRank(examId, unit, b) || compareCodeUnits(a, b);
-  ai.sort(rank);
-  open.sort(rank);
-  return { order: [...ai, ...open], aiOpen: ai.length };
+  const order = examOrder(examId, students.filter((st) => st.hasExercise).map((st) => st.id));
+  const rowOf = new Map(students.map((st) => [st.id, lastScorePerExercise(st.rows).get(ex.id)]));
+  const open = order.filter((id) => unitNeedsGrading(ex, unit, rowOf.get(id)));
+  const aiOpen = open.filter((id) => isUnconfirmedAgentUnit(rowOf.get(id)?.omrMeta, part)).length;
+  return { order, open, aiOpen };
 }
 
 /** Whether an objection key belongs to the unit: the exercise's own key or one of its parts' (`partOverrideKey`). */
@@ -146,18 +163,18 @@ export interface ExerciseProgress {
   exerciseId: string;
   /** Students whose version has the exercise. */
   total: number;
-  /** Students the grading pass would walk (open AI suggestions and ungraded). */
+  /** Students the unit still needs (open AI suggestions and ungraded). */
   open: number;
   aiOpen: number;
   objections: number;
 }
 
-/** Per exercise (in the given order, MC questions left out): how many students the pass would still walk. */
+/** Per exercise (in the given order, MC questions left out): how many students still need it. */
 export function passProgress(examId: string, exercises: readonly Ex[], studentsOf: (exerciseId: string) => readonly PassStudent[], objectionRows: readonly ObjectionRow[]): ExerciseProgress[] {
   return exercises.filter((ex) => !isMcQuestion(ex)).map((ex) => {
     const unit = { exerciseId: ex.id, partKey: null };
     const students = studentsOf(ex.id);
-    const { order, aiOpen } = gradingPassOrder(examId, ex, unit, students);
-    return { exerciseId: ex.id, total: students.filter((s) => s.hasExercise).length, open: order.length, aiOpen, objections: objectionPassOrder(unit, objectionRows).length };
+    const { order, open, aiOpen } = gradingPassOrder(examId, ex, unit, students);
+    return { exerciseId: ex.id, total: order.length, open: open.length, aiOpen, objections: objectionPassOrder(unit, objectionRows).length };
   });
 }

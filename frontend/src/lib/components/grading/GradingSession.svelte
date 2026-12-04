@@ -3,7 +3,12 @@
 
   /** An exercise pass (issue #236): these students in this order, the stepper only at the unit's targets, and nothing of the other exercises shown; absent = every student, MC skipped. */
   export interface GradingScope {
+    /** Every student with the exercise, in the exam's order (graded ones keep their place). */
     order: readonly string[];
+    /** Of them, those still open when the pass started, kept current by the saves here; null = no "Next ungraded" (an objection pass walks only open objections). */
+    open: readonly string[] | null;
+    /** Position to open first. */
+    startIndex: number;
     unit: PassUnit;
     /** Called instead of the end-of-submissions dialog when Next leaves the last student. */
     onDone: () => void;
@@ -33,10 +38,12 @@
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
-  import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
+  import { gradingStore, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
+  import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { unitKeeps } from "#lib/grading/exercisePass";
+  import { nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
+  import { wholeWalk } from "#lib/grading/exercisePassLoad";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
   import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
@@ -48,14 +55,16 @@
   import { palmGuard } from "#lib/components/grading/palmGuard";
   import { penSeenStore } from "#lib/stores/penInput";
   import { createAutosave } from "#lib/utils/autosave";
-  import { gradingStartHref } from "#lib/utils/links";
+  import { fullReviewStartHref } from "#lib/utils/links";
   import { initReviews, resetReviews, showReview } from "#lib/sharing/reviewService";
   import { exercisesForSubmission, uniqueExercises, versionIdOf } from "#lib/exam/versions";
 
   interface Props {
     examId: string;
     scope?: GradingScope;
-    /** The header's back link; default the grading start page. */
+    /** The full review opens at the first student who still needs grading (else at the first). */
+    ungraded?: boolean;
+    /** The header's back link; default the Whole exams start page. */
     backHref?: string;
     /** A pass's part of the header row and its main button (`GradingHeader` `lead`/`next`). */
     lead?: Snippet;
@@ -64,7 +73,7 @@
     note?: Snippet;
   }
 
-  let { examId, scope, backHref, lead, next, note }: Props = $props();
+  let { examId, scope, ungraded = false, backHref, lead, next, note }: Props = $props();
 
   // Raw: these records go straight back to repositories (currentSub is saved as-is).
   let exam = $state.raw<ExamRecord | null>(null);
@@ -78,6 +87,9 @@
 
   let currentIndex = $derived($gradingStore.currentIndex);
   let currentSub = $derived(submissions[currentIndex]);
+  /** Students that still need grading (the pass's unit, or any exercise in the full review); "Next ungraded" jumps to the next one, never wrapping around. */
+  let openIds = $state.raw<ReadonlySet<string>>(new Set());
+  let nextOpenAt = $derived(nextOpenIndex(submissions.map((s) => s.id), openIds, currentIndex));
 
   /** The exercises a submission is graded on: its version's. */
   function exercisesFor(sub: SubmissionRecord | undefined): ExerciseRecord[] {
@@ -152,7 +164,13 @@
     try {
       const all = await submissionRepository.getByExamId(examId, key);
       const byId = new Map(all.map((s) => [s.id, s]));
-      submissions = scope ? scope.order.map((id) => byId.get(id)).filter((s) => s !== undefined) : all;
+      // The full review walks the same exam-wide order as every pass.
+      const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, key);
+      submissions = walk.order.map((id) => byId.get(id)).filter((s) => s !== undefined);
+      openIds = walk.open;
+      let first = scope?.startIndex ?? 0;
+      if (!scope && ungraded) first = nextOpenIndex(walk.order, walk.open, -1);
+      gradingStore.setCurrentIndex(Math.max(0, Math.min(first, submissions.length - 1)));
     } catch (err) {
       // An empty list would read as "no submissions for this exam".
       submissionsLoadError = translate("grading.page.submissionsLoadFailed", {
@@ -175,6 +193,25 @@
       await initExerciseScores(submissions[get(gradingStore).currentIndex]);
     }
   });
+
+  /** The full review's order and open students from one read of every score row. */
+  async function fullWalk(all: SubmissionRecord[], key: CryptoKey | null): Promise<{ order: string[]; open: Set<string> }> {
+    if (!exam) return { order: all.map((s) => s.id), open: new Set() };
+    const { wholeOrder, wholeOpen } = wholeWalk(examId, exam, allExercises, all, await scoreRepository.getByExamId(examId, key));
+    return { order: wholeOrder, open: wholeOpen };
+  }
+
+  /** After a save: whether the saved student still needs grading, from the values just written. */
+  function updateOpen(sub: SubmissionRecord, subExercises: ExerciseRecord[], values: Map<string, number | null>, parts: Record<string, PartScores>, mcState: Record<string, McAnswerState>) {
+    const rowOf = (ex: ExerciseRecord) => ({ exerciseId: ex.id, score: values.get(ex.id) ?? undefined, partScores: parts[ex.id], omrMeta: mcState[ex.id]?.omrMeta });
+    const unitEx = scope ? subExercises.find((ex) => ex.id === scope.unit.exerciseId) : undefined;
+    const open = scope ? !!unitEx && unitNeedsGrading(unitEx, scope.unit, rowOf(unitEx)) : studentNeedsGrading(subExercises, subExercises.map(rowOf));
+    if (open === openIds.has(sub.id)) return;
+    const nextOpen = new Set(openIds);
+    if (open) nextOpen.add(sub.id);
+    else nextOpen.delete(sub.id);
+    openIds = nextOpen;
+  }
 
   /** Grading saves itself a few seconds after the last edit (issue #233): small, frequent saves lose little on a disruption. */
   const GRADING_AUTOSAVE_MS = 3000;
@@ -410,6 +447,7 @@
       { mc, existing: loadedScores, clearAnnotations, parts, ifAnnotationIv },
     );
     if (ownsStrokes) baseStrokes = strokes;
+    if (scope?.open !== null) updateOpen(sub, subExercises, values, parts, mcState);
     submissions = submissions.map((s) => (s.id === sub.id ? { ...sub } : s));
     // An edit made while this save ran is saved by the autosave's next run.
     if (currentSub?.id === sub.id && rev === editRev) gradingStore.markClean();
@@ -447,6 +485,22 @@
     try {
       if (!(await settleBeforeSwitch("grading.page.unsavedPrev"))) return;
       const target = currentIndex - 1;
+      gradingStore.setCurrentIndex(target);
+      void initExerciseScores(submissions[target]);
+    } finally {
+      switching = false;
+    }
+  }
+
+  /** Jumps past graded students to the next one who still needs grading (header button "Next ungraded"). */
+  async function nextUngraded() {
+    if (switching || nextOpenAt < 0) return;
+    switching = true;
+    try {
+      if (!(await settleBeforeSwitch("grading.page.unsavedNext"))) return;
+      // Recomputed after the save: it may have changed which students are open.
+      const target = nextOpenIndex(submissions.map((s) => s.id), openIds, currentIndex);
+      if (target < 0) return;
       gradingStore.setCurrentIndex(target);
       void initExerciseScores(submissions[target]);
     } finally {
@@ -523,12 +577,14 @@
       saveStatus={$autosave}
       onPrev={prevStudent}
       onNext={nextStudent}
+      onNextUngraded={scope?.open === null ? undefined : () => void nextUngraded()}
+      nextUngradedDisabled={nextOpenAt < 0}
       onStayOnLastSub={stayOnLastSub}
       onFlush={flushForReply}
       {scoreBoxes}
       {stepFilter}
       unit={scope?.unit ?? null}
-      backHref={backHref ?? gradingStartHref(examId)}
+      backHref={backHref ?? fullReviewStartHref(examId)}
       {lead}
       {next}
       {note}

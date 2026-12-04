@@ -2,7 +2,7 @@
   import type { ExamRecord, SubmissionRecord } from "#lib/db/schema";
   import { examCourse } from "#lib/utils/examLabel";
   import { t } from "#lib/i18n";
-  import { faArrowLeft, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowLeft, faChevronLeft, faChevronRight, faForwardFast } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, SaveStatus } from "#lib/components/ui";
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
@@ -35,6 +35,9 @@
     /** Student switches; persistence and navigation stay route-owned (issue #330: the arrows sit at the student, not in the score card). */
     onPrev: () => void;
     onNext: () => void;
+    /** Jumps to the next student after this one who still needs grading; disabled at the last one (no wrap-around). */
+    onNextUngraded?: () => void;
+    nextUngradedDisabled?: boolean;
   }
 
   let {
@@ -51,7 +54,9 @@
     score,
     note,
     onPrev,
-    onNext
+    onNext,
+    onNextUngraded,
+    nextUngradedDisabled = false
   }: Props = $props();
 
   // Only exams printed in several versions show which one this booklet is.
@@ -141,6 +146,18 @@
         title={$t("grading.actions.nextKey")}
         ariaLabel={$t("grading.actions.next")}
       />
+    {/if}
+    {#if onNextUngraded}
+      <Button
+        size="sm"
+        variant="outlined"
+        severity="secondary"
+        icon={faForwardFast}
+        disabled={nextUngradedDisabled}
+        onClick={onNextUngraded}
+        title={nextUngradedDisabled ? $t("grading.actions.noMoreUngraded") : $t("grading.actions.nextUngraded")}
+        ariaLabel={$t("grading.actions.nextUngraded")}
+      ><span class="hidden lg:inline">{$t("grading.actions.nextUngraded")}</span></Button>
     {/if}
     <SaveStatus status={saveStatus} />
   </div>

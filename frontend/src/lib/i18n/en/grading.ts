@@ -147,13 +147,16 @@ export const grading: Translations['grading'] = {
     },
     start: {
         title: 'Grading',
-        hint: 'Order: check multiple choice in the tab "Check MC" first, then grade exercise by exercise here (open AI suggestions come first), then look through every exam once more in the tab "Whole exams". When grading by exercise you see only the exercise\'s part of the scan and no other points or grades. Publishing and objections follow in the step "Review".',
+        hint: 'Order: check multiple choice in the tab "Check MC" first, then grade exercise by exercise here, then look through every exam once more in the tab "Whole exams". Grading always goes through every exam in the same fixed order, graded ones included; start at the beginning or at the next ungraded exam. When grading by exercise you see only the exercise\'s part of the scan and no other points or grades. Publishing and objections follow in the step "Review".',
         graded: '{count} / {total} graded',
         gradedOf: '{reviewed} / {total} graded',
         loadFailed: 'The grading data could not be loaded: {message}',
         byExercise: 'Exercises',
         aiOpen: '{count} AI suggestions open',
-        grade: 'Grade',
+        fromBeginning: 'Start from beginning',
+        nextUngraded: 'Start with next ungraded submission',
+        wholeHeading: 'Whole exams',
+        wholeRow: 'Fully graded exams',
         onlyMc: 'This exam has only multiple-choice exercises; they are checked in the tab "Check MC".',
     },
     tabs: {
@@ -194,6 +197,8 @@ export const grading: Translations['grading'] = {
         next: 'Next student',
         prevKey: 'Previous student (left arrow)',
         nextKey: 'Next student (right arrow)',
+        nextUngraded: 'Next ungraded',
+        noMoreUngraded: 'No ungraded exam after this one',
     },
     remark: {
         label: 'Closing remark',

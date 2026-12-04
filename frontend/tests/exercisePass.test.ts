@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradingPassOrder, nextOpenUnit, objectionPassOrder, passUnits, shuffleRank, unitKeeps, unitOpen, type PassStudent } from '../src/lib/grading/exercisePass';
+import { examOrder, examRank, gradingPassOrder, nextOpenIndex, nextOpenUnit, objectionPassOrder, passUnits, studentNeedsGrading, unitKeeps, unitOpen, type PassStudent } from '../src/lib/grading/exercisePass';
 import { REST_KEY } from '../src/lib/grading/partScores';
 
 const body = String.raw`\begin{Teilaufgabe}{Eins}\BE\BE\end{Teilaufgabe}
@@ -48,19 +48,42 @@ describe('grading pass order', () => {
     student('s6'),
   ];
 
-  it('walks open AI suggestions first, then ungraded students, and skips other versions', () => {
-    const { order, aiOpen } = gradingPassOrder('exam', plain, whole, students);
+  it('walks every student with the exercise, graded or not, and marks the open AI suggestions and ungraded ones', () => {
+    const { order, open, aiOpen } = gradingPassOrder('exam', plain, whole, students);
+    expect(new Set(order)).toEqual(new Set(['s1', 's2', 's3', 's4', 's6']));
+    expect(new Set(open)).toEqual(new Set(['s2', 's3', 's6']));
+    expect(open).toEqual(order.filter((id) => open.includes(id)));
     expect(aiOpen).toBe(1);
-    expect(order[0]).toBe('s3');
-    expect(new Set(order.slice(1))).toEqual(new Set(['s2', 's6']));
   });
 
-  it('shuffles stably: the same order after a reload, another one for another exercise', () => {
+  it('uses one stable exam-wide order: the same for every exercise and after a reload', () => {
     const many = Array.from({ length: 30 }, (_, i) => student(`s${i}`));
     const a = gradingPassOrder('exam', plain, whole, many).order;
     expect(gradingPassOrder('exam', plain, whole, many).order).toEqual(a);
-    expect(gradingPassOrder('exam', { ...plain, id: 'ex-9' }, { exerciseId: 'ex-9', partKey: null }, many).order).not.toEqual(a);
-    expect(shuffleRank('exam', whole, 's1')).toBe(shuffleRank('exam', whole, 's1'));
+    expect(gradingPassOrder('exam', { ...plain, id: 'ex-9' }, { exerciseId: 'ex-9', partKey: null }, many).order).toEqual(a);
+    expect(a).toEqual(examOrder('exam', many.map((st) => st.id)));
+    expect(examRank('exam', 's1')).toBe(examRank('exam', 's1'));
+  });
+
+  it('keeps the exam order when a view skips students without the exercise', () => {
+    const many = Array.from({ length: 10 }, (_, i) => student(`s${i}`, [], i % 3 !== 0));
+    const all = examOrder('exam', many.map((st) => st.id));
+    expect(gradingPassOrder('exam', plain, whole, many).order).toEqual(all.filter((id) => !['s0', 's3', 's6', 's9'].includes(id)));
+  });
+
+  it('finds the next open student after a position without wrapping around', () => {
+    const order = ['a', 'b', 'c', 'd'];
+    const open = new Set(['a', 'c']);
+    expect(nextOpenIndex(order, open, -1)).toBe(0);
+    expect(nextOpenIndex(order, open, 0)).toBe(2);
+    expect(nextOpenIndex(order, open, 2)).toBe(-1);
+  });
+
+  it('counts a student of the full review as open while any non-MC exercise is open', () => {
+    const mc = { id: 'mc', maxPoints: 1, questionType: 'mc' };
+    expect(studentNeedsGrading([plain, mc], [scored('ex-1', 2) as never])).toBe(false);
+    expect(studentNeedsGrading([plain, mc], [ai('ex-1')])).toBe(true);
+    expect(studentNeedsGrading([plain, parted], [scored('ex-1', 2) as never])).toBe(true);
   });
 });
 
@@ -97,14 +120,14 @@ describe('next open unit and the stepper filter', () => {
   });
 });
 
-// Issue #237: a part pass walks first the students whose suggestion for that part is still open.
+// Issue #237: a part pass counts a student as open while the suggestion for that part is unconfirmed.
 describe('part passes and AI suggestions', () => {
   it('counts a suggestion as open for a part until that part is confirmed', () => {
     const partA = { exerciseId: 'ex-2', partKey: 'a' };
     const row = (partsReviewedAt?: Record<string, string>) => [{ exerciseId: 'ex-2', partScores: { a: 1, b: 2 }, omrMeta: { source: 'agent' as const, confidence: 'high', ...(partsReviewedAt ? { partsReviewedAt } : {}) } as never }];
-    const { order, aiOpen } = gradingPassOrder('exam', parted, partA, [student('open', row()), student('done', row({ a: 't' }))]);
+    const { open, aiOpen } = gradingPassOrder('exam', parted, partA, [student('open', row()), student('done', row({ a: 't' }))]);
     expect(aiOpen).toBe(1);
-    expect(order).toEqual(['open']);
+    expect(open).toEqual(['open']);
     expect(gradingPassOrder('exam', parted, { exerciseId: 'ex-2', partKey: 'b' }, [student('done', row({ a: 't' }))]).aiOpen).toBe(1);
   });
 });
