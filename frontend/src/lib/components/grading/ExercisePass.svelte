@@ -6,7 +6,7 @@
   import { faFlagCheckered } from "@fortawesome/free-solid-svg-icons";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { awaitSessionReady, isUnlocked, sessionStore } from "#lib/stores/session";
-  import { gradingPassOrder, nextOpenIndex, nextOpenUnit, objectionPassOrder, passUnits, type PassKind, type PassUnit } from "#lib/grading/exercisePass";
+  import { gradingPassOrder, nextOpenUnit, objectionPassOrder, passUnits, type PassKind, type PassUnit } from "#lib/grading/exercisePass";
   import { loadPassData, type PassData } from "#lib/grading/exercisePassLoad";
   import { exerciseTag } from "#lib/grading/scoreEdits";
   import { REST_KEY } from "#lib/grading/partScores";
@@ -78,9 +78,8 @@
       const unit = units.find((u) => u.partKey === partKey) ?? units.find((u) => openCount(d)(u) > 0) ?? units[0];
       const { order, open } = passOrder(d, ex, unit);
       // A student asked for opens in place, also when already done; else the first open one or the beginning.
-      const asked = start ? order.indexOf(start) : -1;
-      const firstOpen = ungraded ? nextOpenIndex(order, new Set(open), -1) : 0;
-      const startIndex = asked >= 0 ? asked : Math.max(0, firstOpen);
+      const firstOpen = ungraded ? (open[0] ?? null) : null;
+      const startId = start && order.includes(start) ? start : firstOpen;
       data = d;
       exercise = ex;
       chosen = unit;
@@ -88,7 +87,7 @@
         await finish(unit);
         return;
       }
-      scope = { order, open: kind === "objections" ? null : open, startIndex, unit, onDone: () => void finish(unit) };
+      scope = { order, open: kind === "objections" ? null : open, startId, unit, onDone: () => void finish(unit) };
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
     }

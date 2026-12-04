@@ -62,11 +62,12 @@
   let gradedAll = $derived(rows.reduce((s, r) => s + r.reviewed, 0));
   let totalAll = $derived(rows.reduce((s, r) => s + r.total, 0));
 
-  /** The two start links of a row: from the beginning, and at the first student who still needs grading (only while one does). */
-  function startLinks(row: ProgressRow): { begin: string; ungraded: string | null } {
+  /** The two start links of a row: from the beginning (only with students to walk), and at the first student who still needs grading (only while one does). */
+  function startLinks(row: ProgressRow): { begin: string | null; ungraded: string | null } {
     const open = row.total - row.reviewed > 0;
-    if (row.key === WHOLE) return { begin: gradeHref(examId, { view: "full" }), ungraded: open ? gradeHref(examId, { view: "full", ungraded: true }) : null };
-    return { begin: exercisePassHref(examId, row.key), ungraded: open ? exercisePassHref(examId, row.key, { ungraded: true }) : null };
+    const any = row.total > 0;
+    if (row.key === WHOLE) return { begin: any ? gradeHref(examId, { view: "full" }) : null, ungraded: open ? gradeHref(examId, { view: "full", ungraded: true }) : null };
+    return { begin: any ? exercisePassHref(examId, row.key) : null, ungraded: open ? exercisePassHref(examId, row.key, { ungraded: true }) : null };
   }
 </script>
 
@@ -89,7 +90,9 @@
           {#if links.ungraded}
             <Button size="sm" icon={faForwardFast} href={links.ungraded}>{$t("grading.start.nextUngraded")}</Button>
           {/if}
-          <Button size="sm" variant={links.ungraded ? "outlined" : "solid"} severity={links.ungraded ? "secondary" : "primary"} icon={faPlay} href={links.begin}>{$t("grading.start.fromBeginning")}</Button>
+          {#if links.begin}
+            <Button size="sm" variant={links.ungraded ? "outlined" : "solid"} severity={links.ungraded ? "secondary" : "primary"} icon={faPlay} href={links.begin}>{$t("grading.start.fromBeginning")}</Button>
+          {/if}
         </div>
       {/snippet}
     </ReviewProgress>

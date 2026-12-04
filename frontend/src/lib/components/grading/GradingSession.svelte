@@ -7,8 +7,8 @@
     order: readonly string[];
     /** Of them, those still open when the pass started, kept current by the saves here; null = no "Next ungraded" (an objection pass walks only open objections). */
     open: readonly string[] | null;
-    /** Position to open first. */
-    startIndex: number;
+    /** Student to open first (by id: the session reads the submissions again, and a missing one must not shift the start); null = the first. */
+    startId: string | null;
     unit: PassUnit;
     /** Called instead of the end-of-submissions dialog when Next leaves the last student. */
     onDone: () => void;
@@ -42,8 +42,8 @@
   import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
-  import { nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
-  import { wholeWalk } from "#lib/grading/exercisePassLoad";
+  import { examOrder, nextOpenIndex, studentNeedsGrading, unitKeeps, unitNeedsGrading } from "#lib/grading/exercisePass";
+  import { openSubmissions } from "#lib/grading/exercisePassLoad";
   import { saveSubmissionScores } from "#lib/grading/scoreService";
   import { buildGradingSheet, carriedMcState } from "#lib/grading/gradingSheet";
   import { mergeServerLayer } from "#lib/grading/annotationMerge";
@@ -168,8 +168,8 @@
       const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, key);
       submissions = walk.order.map((id) => byId.get(id)).filter((s) => s !== undefined);
       openIds = walk.open;
-      let first = scope?.startIndex ?? 0;
-      if (!scope && ungraded) first = nextOpenIndex(walk.order, walk.open, -1);
+      let first = scope?.startId ? submissions.findIndex((s) => s.id === scope.startId) : 0;
+      if (!scope && ungraded) first = nextOpenIndex(submissions.map((s) => s.id), walk.open, -1);
       gradingStore.setCurrentIndex(Math.max(0, Math.min(first, submissions.length - 1)));
     } catch (err) {
       // An empty list would read as "no submissions for this exam".
@@ -194,11 +194,16 @@
     }
   });
 
-  /** The full review's order and open students from one read of every score row. */
+  /** The full review's order and open students from one read of every score row; a failed read only costs "Next ungraded", never the review. */
   async function fullWalk(all: SubmissionRecord[], key: CryptoKey | null): Promise<{ order: string[]; open: Set<string> }> {
-    if (!exam) return { order: all.map((s) => s.id), open: new Set() };
-    const { wholeOrder, wholeOpen } = wholeWalk(examId, exam, allExercises, all, await scoreRepository.getByExamId(examId, key));
-    return { order: wholeOrder, open: wholeOpen };
+    const order = examOrder(examId, all.map((s) => s.id));
+    if (!exam) return { order, open: new Set() };
+    try {
+      return { order, open: openSubmissions(exam, allExercises, all, await scoreRepository.getByExamId(examId, key)) };
+    } catch (err) {
+      console.error("[grade] open students did not load:", err);
+      return { order, open: new Set() };
+    }
   }
 
   /** After a save: whether the saved student still needs grading, from the values just written. */

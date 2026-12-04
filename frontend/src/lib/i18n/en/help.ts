@@ -241,7 +241,7 @@ export const help: Translations['help'] = {
             },
             s8: {
                 h: 'Grading by exercise',
-                p1: 'The grading start page shows the recommended order: check MC, grade exercise by exercise (open AI suggestions first), review whole exams, publish, answer objections. When grading by exercise you see only the exercise\'s part of the scan plus writing pages, without other points or the grade.',
+                p1: 'The grading start page shows the recommended order: check MC, grade exercise by exercise, review whole exams, publish, answer objections. When grading by exercise you see only the exercise\'s part of the scan plus writing pages, without other points or the grade.',
             },
             s7: {
                 h: 'The right exercise',

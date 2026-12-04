@@ -6,7 +6,7 @@ import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
 import { scoreRepository } from "#lib/repositories/scoreRepository";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { loadReviewOverview } from "#lib/sharing/reviewOverview";
-import { examOrder, studentNeedsGrading, type ObjectionRow, type PassStudent } from "./exercisePass";
+import { studentNeedsGrading, type ObjectionRow, type PassStudent } from "./exercisePass";
 
 export interface PassData {
   exam: ExamRecord;
@@ -15,8 +15,6 @@ export interface PassData {
   submissions: SubmissionRecord[];
   /** The pass students of an exercise (version and score rows). */
   studentsOf: (exerciseId: string) => PassStudent[];
-  /** The full review's walk: every submission in the exam's order (`examOrder`). */
-  wholeOrder: string[];
   /** Submissions with any exercise still open (`studentNeedsGrading`). */
   wholeOpen: Set<string>;
   /** Objections with their held replies; empty when the exam has none, null when they could not be read. */
@@ -32,8 +30,8 @@ export async function loadPassData(examId: string, key: CryptoKey | null, withOb
   const versionIds = new Map(submissions.map((sub) => [sub.id, new Set(exercisesForSubmission(all, exam, sub).map((ex) => ex.id))]));
   const studentsOf = (exerciseId: string): PassStudent[] =>
     submissions.map((sub) => ({ id: sub.id, hasExercise: versionIds.get(sub.id)?.has(exerciseId) ?? false, rows: bySub.get(sub.id) ?? [] }));
-  const { wholeOrder, wholeOpen } = wholeWalk(examId, exam, all, submissions, rows);
-  return { exam, exercises: uniqueExercises(all), submissions, studentsOf, wholeOrder, wholeOpen, objections: withObjections ? await loadObjections(examId) : [] };
+  const wholeOpen = openSubmissions(exam, all, submissions, rows);
+  return { exam, exercises: uniqueExercises(all), submissions, studentsOf, wholeOpen, objections: withObjections ? await loadObjections(examId) : [] };
 }
 
 function rowsBySubmission(rows: readonly ExerciseScoreRecord[]): Map<string, ExerciseScoreRecord[]> {
@@ -42,11 +40,10 @@ function rowsBySubmission(rows: readonly ExerciseScoreRecord[]): Map<string, Exe
   return bySub;
 }
 
-/** The full review's walk (shared by the Whole exams page and `GradingSession`): every submission in the exam's order and which still need grading. */
-export function wholeWalk(examId: string, exam: ExamRecord, all: ExerciseRecord[], submissions: readonly SubmissionRecord[], rows: readonly ExerciseScoreRecord[]): { wholeOrder: string[]; wholeOpen: Set<string> } {
+/** The full review's open students (shared by the Whole exams page and `GradingSession`): those with any exercise still needing grading. */
+export function openSubmissions(exam: ExamRecord, all: ExerciseRecord[], submissions: readonly SubmissionRecord[], rows: readonly ExerciseScoreRecord[]): Set<string> {
   const bySub = rowsBySubmission(rows);
-  const wholeOpen = new Set(submissions.filter((sub) => studentNeedsGrading(exercisesForSubmission(all, exam, sub), bySub.get(sub.id) ?? [])).map((sub) => sub.id));
-  return { wholeOrder: examOrder(examId, submissions.map((sub) => sub.id)), wholeOpen };
+  return new Set(submissions.filter((sub) => studentNeedsGrading(exercisesForSubmission(all, exam, sub), bySub.get(sub.id) ?? [])).map((sub) => sub.id));
 }
 
 async function loadObjections(examId: string): Promise<ObjectionRow[] | null> {

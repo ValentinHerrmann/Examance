@@ -36,7 +36,7 @@ Each exam has a sidebar (on a phone: the menu) with numbered steps. Every step h
 | 3 **Students** | The class list, see [Student data](./students#student-data) |
 | 4 **Print** | Create the PDFs and the QR codes, see [Print](#print) |
 | 5A **Scans** | Import the scanned sheets, see [Scanning and assignment](./scanning) |
-| 6A **Digital grading** | Tabs **Check MC** (multiple choice readings, see [Check MC detections](./scanning#mc-verification)), **By exercise** (grade one exercise for all students, AI suggestions first, see [Grading by exercise](./grading#by-exercise)) and **Whole exams** (see [Grading](./grading)) |
+| 6A **Digital grading** | Tabs **Check MC** (multiple choice readings, see [Check MC detections](./scanning#mc-verification)), **By exercise** (grade one exercise for all students, see [Grading by exercise](./grading#by-exercise)) and **Whole exams** (see [Grading](./grading)) |
 | B **Paper grading** | Instead of 5A–6A: enter points for papers graded on paper, without scanning, see [Classes graded on paper](./grading#paper) |
 | 7 **Results** | Grade distribution, key figures and borderline cases, see [Results and analysis](./results) |
 | 8 **Review** | Tabs **Send to students** and **Objections** (for scanned exams also objections by exercise), see [Share results](./results#share), [Objections](./students#grading-review) and [Objections by exercise](./grading#objections-by-exercise) |
