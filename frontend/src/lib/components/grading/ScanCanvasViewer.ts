@@ -53,6 +53,13 @@ export function getAutoCropBounds(
   return full;
 }
 
+/** Frees a canvas's pixels now: WebKit keeps a dropped canvas's backing store until GC and ends the tab once the sum passes its canvas cap (iPad grading crashes). */
+export function releaseCanvas(canvas: HTMLCanvasElement | undefined): void {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 /** Scans are sealed PDFs; legacy submissions hold a PNG. */
 export function isPdfBytes(bytes: Uint8Array): boolean {
   return bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
@@ -77,7 +84,9 @@ export function legacyScanCrop(img: HTMLImageElement): AutoCropBounds {
   canvas.height = img.height;
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(img, 0, 0);
-  return getAutoCropBounds(ctx, img.width, img.height);
+  const crop = getAutoCropBounds(ctx, img.width, img.height);
+  releaseCanvas(canvas);
+  return crop;
 }
 
 function distanceToSegment(p: Point, a: Point, b: Point): number {

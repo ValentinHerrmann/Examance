@@ -21,6 +21,16 @@ export function checkSimdSupport(): boolean {
   }
 }
 
+/** Few-GB devices, and iPhones and iPads: their WebKit reports no `deviceMemory` and ends a tab far below the device's RAM. iPadOS Safari poses as a Mac; only a touch screen tells them apart, and workers cannot see it, so the main thread decides. */
+export function lowMemoryDevice(): boolean {
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  if (!nav) return false;
+  const memory = (nav as { deviceMemory?: number }).deviceMemory;
+  if (memory !== undefined) return memory <= 4;
+  const ua = nav.userAgent ?? '';
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1);
+}
+
 /** Probe current browser environment hardware profile. */
 export function detectHardware(): HardwareProfile {
     // `navigator` is guarded like `window`: absent under SSR/prerender and Node < 21. The conservative defaults below apply when the probe cannot run.

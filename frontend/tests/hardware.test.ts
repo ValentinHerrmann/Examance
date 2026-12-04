@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { detectHardware, PipelineMonitor } from '../src/lib/hardware/detect';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { detectHardware, lowMemoryDevice, PipelineMonitor } from '../src/lib/hardware/detect';
 
 describe('Hardware Detection & Pipeline Monitor', () => {
   it('detects hardware profile correctly', () => {
@@ -44,5 +44,28 @@ describe('Hardware Detection & Pipeline Monitor', () => {
 
     expect(downgradeFired).toBe(true);
     expect(monitor.inConstrainedMode).toBe(true);
+  });
+});
+
+describe('lowMemoryDevice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+
+  it('trusts deviceMemory where the browser reports it', () => {
+    vi.stubGlobal('navigator', { deviceMemory: 4, userAgent: 'Chrome' });
+    expect(lowMemoryDevice()).toBe(true);
+    vi.stubGlobal('navigator', { deviceMemory: 8, userAgent: 'Chrome' });
+    expect(lowMemoryDevice()).toBe(false);
+  });
+
+  // Regression: Safari has no deviceMemory, so iPads ran the 8 GB engine configuration and the tab crashed while compiling.
+  it('treats an iPad posing as a Mac as low memory', () => {
+    vi.stubGlobal('navigator', { userAgent: IPAD_UA, maxTouchPoints: 5 });
+    expect(lowMemoryDevice()).toBe(true);
+  });
+
+  it('keeps a real Mac (no touch screen) at full memory', () => {
+    vi.stubGlobal('navigator', { userAgent: IPAD_UA, maxTouchPoints: 0 });
+    expect(lowMemoryDevice()).toBe(false);
   });
 });

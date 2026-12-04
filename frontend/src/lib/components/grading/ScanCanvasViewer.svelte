@@ -16,7 +16,7 @@
   import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, releaseCanvas } from "./ScanCanvasViewer";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
   import { ExerciseFocus, type PageCrop } from "./exerciseFocus";
@@ -233,6 +233,7 @@
   /** Replaces the page stack with `sizes` (fresh canvases) and waits until they are in the DOM. */
   async function setPages(sizes: PageSize[]) {
     pages.reset();
+    releaseAllCanvases();
     scoreLayer.newDocument(0);
     focus.newDocument(0);
     updateCrop();
@@ -244,6 +245,11 @@
     docKey += 1;
     await tick();
     if (canvasViewport) canvasViewport.scrollTop = 0;
+  }
+
+  /** Three full-size canvases per page add up fast; a pass switches students every few seconds. */
+  function releaseAllCanvases() {
+    for (const list of [scanCanvases, focusCanvases, overlayCanvases]) list.forEach(releaseCanvas);
   }
 
   async function showMessage(message: string, color: string, x: number) {
@@ -441,6 +447,7 @@
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       stopResize();
       pages.destroy();
+      releaseAllCanvases();
     };
   });
 
