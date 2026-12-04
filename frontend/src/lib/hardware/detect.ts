@@ -32,6 +32,11 @@ export function lowMemoryDevice(): boolean {
   return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1);
 }
 
+/** A Mac without a touch screen (not an iPad posing as one): it has the memory, but Safari and Firefox report none. */
+function macDesktop(nav: Navigator): boolean {
+  return /Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) <= 1;
+}
+
 /** Probe current browser environment hardware profile. */
 export function detectHardware(): HardwareProfile {
     // `navigator` is guarded like `window`: absent under SSR/prerender and Node < 21. The conservative defaults below apply when the probe cannot run.
@@ -42,7 +47,9 @@ export function detectHardware(): HardwareProfile {
   const simdSupported = checkSimdSupport();
   const fileSystemAccessAPI = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 
-  const isLowEnd = lowMemoryDevice() || logicalCores < 4;
+  // An unknown size stays constrained (Firefox never reports one) except on a Mac, whose Safari never does either.
+  const unknownLow = estimatedRAMGB === null && !(nav && macDesktop(nav));
+  const isLowEnd = lowMemoryDevice() || unknownLow || logicalCores < 4;
   const recommendedMode: 'parallel' | 'constrained' = isLowEnd ? 'constrained' : 'parallel';
 
   return {

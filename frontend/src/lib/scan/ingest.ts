@@ -768,13 +768,15 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
   report?.({ phase: "analyzing", progress: 0 });
   const { sources, totalPages } = await openSources(files, warnings);
 
-  // Read once, before scanning (personalised page codes name students by sticker ID) and before writing: a failed read throws, so an imported class list is never overwritten blindly.
-  const existing = sources.length ? await studentRepository.getByExamId(deps.examId, deps.getSessionKey()) : [];
-  const pass = new ScanPass(deps, omrRun, totalPages, warnings, stickerIdMap(existing));
+  let existing: Awaited<ReturnType<typeof studentRepository.getByExamId>>;
+  let pass: ScanPass;
   try {
+    // Read once, before scanning (personalised page codes name students by sticker ID) and before writing: a failed read throws, so an imported class list is never overwritten blindly.
+    existing = sources.length ? await studentRepository.getByExamId(deps.examId, deps.getSessionKey()) : [];
+    pass = new ScanPass(deps, omrRun, totalPages, warnings, stickerIdMap(existing));
     for (const source of sources) await pass.scan(source); // NOSONAR: sources are scanned in order, one at a time, to bound memory
   } finally {
-    // A failed page leaves its file and every later one open; pdf.js holds each whole file.
+    // A failed read or page leaves its file and every later one open; pdf.js holds each whole file.
     for (const source of sources) if (source.kind === "pdf") void source.loadingTask.destroy().catch(() => undefined);
   }
 

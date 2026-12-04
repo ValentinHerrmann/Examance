@@ -16,7 +16,7 @@
   import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
   import { releaseCanvas } from "#lib/utils/canvas";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
@@ -70,11 +70,6 @@
   }
 
   // One scan + overlay canvas pair per page, stacked in a single scroll pane (like the read-only PDF previews). Stroke coordinates stay in each page's own canvas pixels (pdf.js scale 2), so annotations saved by the old one-page-at-a-time viewer line up unchanged.
-  interface PageSize {
-    w: number;
-    h: number;
-  }
-
   const VIEWPORT_PADDING = 8; // `p-2` on the scroll pane
 
   let canvasViewport: HTMLDivElement | undefined = $state();
@@ -394,16 +389,7 @@
     }
   }
 
-  function pageTop(page: number): number | null {
-    const el = pageEls[page - 1];
-    if (!el || !canvasViewport) return null;
-    return (
-      canvasViewport.scrollTop +
-      el.getBoundingClientRect().top -
-      canvasViewport.getBoundingClientRect().top -
-      VIEWPORT_PADDING
-    );
-  }
+  function pageTop(page: number): number | null { return pageTopIn(canvasViewport, pageEls[page - 1], VIEWPORT_PADDING); }
 
   let scrollFrame = 0;
   // One page lookup per frame: it measures every page, and scroll events come faster than frames.

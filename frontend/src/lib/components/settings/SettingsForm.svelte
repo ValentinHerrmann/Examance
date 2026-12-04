@@ -44,10 +44,10 @@
     dark: "nav.themeDark",
   } as const;
 
-  /** The exercise editor's preview mode is only offered while the browser engine compiles. */
   /** The browser engine needs about 0.8 GB: low-memory devices (iPads) get a hint, and the server is recommended there when allowed. */
   const lowMemory = lowMemoryDevice();
   let serverRecommended = $derived(lowMemory && serverLatexEnabled);
+  /** The exercise editor's preview mode is only offered while the browser engine compiles. */
   let drawnPages = $derived($capabilitiesStore?.previewDrawnPages !== false);
   let previewBusy = $state(false);
   let previewError = $state("");

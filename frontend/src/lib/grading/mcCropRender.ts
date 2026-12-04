@@ -132,79 +132,82 @@ export async function renderMcCrop(options: McCropOptions): Promise<McCropLayers
   plainPage.width = canvas.width;
   plainPage.height = canvas.height;
   plainPage.getContext('2d')?.drawImage(canvas, 0, 0);
+  try {
+    if (overlay) {
+      drawOmrOverlayForPage(
+        ctx,
+        canvas.width,
+        canvas.height,
+        pageIndex + 1,
+        { [overlay.exercise.id]: { omrMeta: overlay.omrMeta } },
+        [overlay.exercise],
+        { subExerciseLetters: new Map(), scoreInputs: {} } // no sub-exercise letter/running-total stamp in the single-item crop view
+      );
+    }
 
-  if (overlay) {
-    drawOmrOverlayForPage(
-      ctx,
-      canvas.width,
-      canvas.height,
-      pageIndex + 1,
-      { [overlay.exercise.id]: { omrMeta: overlay.omrMeta } },
-      [overlay.exercise],
-      { subExerciseLetters: new Map(), scoreInputs: {} } // no sub-exercise letter/running-total stamp in the single-item crop view
+    const { minX, minY, maxX, maxY } = bubbleBounds(bubbles);
+
+    const cropMinX = Math.max(0, minX - paddingX);
+    const cropMaxX = Math.min(1, maxX + paddingX);
+    const [cropMinY0, cropMaxY0] = trimToNeighbours(
+      Math.max(0, minY - paddingTop),
+      Math.min(1, maxY + paddingBottom),
+      minY,
+      maxY,
+      neighbourRects
     );
-  }
+    let cropMinY = cropMinY0;
+    let cropMaxY = cropMaxY0;
 
-  const { minX, minY, maxX, maxY } = bubbleBounds(bubbles);
-
-  const cropMinX = Math.max(0, minX - paddingX);
-  const cropMaxX = Math.min(1, maxX + paddingX);
-  const [cropMinY0, cropMaxY0] = trimToNeighbours(
-    Math.max(0, minY - paddingTop),
-    Math.min(1, maxY + paddingBottom),
-    minY,
-    maxY,
-    neighbourRects
-  );
-  let cropMinY = cropMinY0;
-  let cropMaxY = cropMaxY0;
-
-  if (cropMinY > cropMaxY) {
-    cropMinY = Math.max(0, minY - paddingTop);
-    cropMaxY = Math.min(1, maxY + paddingBottom);
-  }
-
-  const pxMinX = Math.floor(cropMinX * canvas.width);
-  const pxMinY = Math.floor(cropMinY * canvas.height);
-  const pxMaxX = Math.ceil(cropMaxX * canvas.width);
-  const pxMaxY = Math.ceil(cropMaxY * canvas.height);
-
-  const cropWidth = Math.max(1, pxMaxX - pxMinX);
-  const cropHeight = Math.max(1, pxMaxY - pxMinY);
-
-  const ownBandTop = minY - 0.03;
-  const ownBandBottom = maxY + 0.01;
-
-  const cropToDataUrl = (source: HTMLCanvasElement): string => {
-    const cropCanvas = document.createElement('canvas');
-    cropCanvas.width = cropWidth;
-    cropCanvas.height = cropHeight;
-    const cropCtx = cropCanvas.getContext('2d');
-    if (!cropCtx) throw new Error('Failed to get crop canvas context');
-
-    cropCtx.drawImage(source, pxMinX, pxMinY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
-
-    // Dim what lies outside the exercise's own band, so leftover neighbour content reads as "not this one".
-    cropCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    const pxBandTop = Math.round(ownBandTop * canvas.height);
-    const topOverlayHeight = Math.max(0, Math.min(cropHeight, pxBandTop - pxMinY));
-    if (topOverlayHeight > 0) {
-      cropCtx.fillRect(0, 0, cropWidth, topOverlayHeight);
-    }
-    const pxBandBottom = Math.round(ownBandBottom * canvas.height);
-    const bottomOverlayY = Math.max(0, pxBandBottom - pxMinY);
-    if (bottomOverlayY < cropHeight) {
-      cropCtx.fillRect(0, bottomOverlayY, cropWidth, cropHeight - bottomOverlayY);
+    if (cropMinY > cropMaxY) {
+      cropMinY = Math.max(0, minY - paddingTop);
+      cropMaxY = Math.min(1, maxY + paddingBottom);
     }
 
-    const url = cropCanvas.toDataURL('image/png');
-    releaseCanvas(cropCanvas);
-    return url;
-  };
+    const pxMinX = Math.floor(cropMinX * canvas.width);
+    const pxMinY = Math.floor(cropMinY * canvas.height);
+    const pxMaxX = Math.ceil(cropMaxX * canvas.width);
+    const pxMaxY = Math.ceil(cropMaxY * canvas.height);
 
-  const plain = cropToDataUrl(plainPage);
-  const marked = overlay ? cropToDataUrl(canvas) : plain;
-  releaseCanvas(plainPage);
-  releaseCanvas(canvas);
-  return { plain, marked };
+    const cropWidth = Math.max(1, pxMaxX - pxMinX);
+    const cropHeight = Math.max(1, pxMaxY - pxMinY);
+
+    const ownBandTop = minY - 0.03;
+    const ownBandBottom = maxY + 0.01;
+
+    const cropToDataUrl = (source: HTMLCanvasElement): string => {
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = cropWidth;
+      cropCanvas.height = cropHeight;
+      const cropCtx = cropCanvas.getContext('2d');
+      if (!cropCtx) throw new Error('Failed to get crop canvas context');
+
+      cropCtx.drawImage(source, pxMinX, pxMinY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+
+      // Dim what lies outside the exercise's own band, so leftover neighbour content reads as "not this one".
+      cropCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      const pxBandTop = Math.round(ownBandTop * canvas.height);
+      const topOverlayHeight = Math.max(0, Math.min(cropHeight, pxBandTop - pxMinY));
+      if (topOverlayHeight > 0) {
+        cropCtx.fillRect(0, 0, cropWidth, topOverlayHeight);
+      }
+      const pxBandBottom = Math.round(ownBandBottom * canvas.height);
+      const bottomOverlayY = Math.max(0, pxBandBottom - pxMinY);
+      if (bottomOverlayY < cropHeight) {
+        cropCtx.fillRect(0, bottomOverlayY, cropWidth, cropHeight - bottomOverlayY);
+      }
+
+      try {
+        return cropCanvas.toDataURL('image/png');
+      } finally {
+        releaseCanvas(cropCanvas);
+      }
+    };
+
+    const plain = cropToDataUrl(plainPage);
+    return { plain, marked: overlay ? cropToDataUrl(canvas) : plain };
+  } finally {
+    releaseCanvas(plainPage);
+    releaseCanvas(canvas);
+  }
 }

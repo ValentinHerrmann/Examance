@@ -46,7 +46,12 @@ async function pageToUrl(page: any, scale: number): Promise<string> {
 /** Every page as a thumbnail at *pxPerMm* (times the device pixel ratio), with its size and links. */
 export function renderPdfPages(bytes: Uint8Array, pxPerMm = 1.5): Promise<RenderedPage[]> {
   const scale = pxPerMm * MM_PER_PT * (globalThis.devicePixelRatio || 1);
-  return withDocument(bytes, (doc) => Promise.all(Array.from({ length: doc.numPages }, (_, i) => thumbnailOf(doc, i + 1, scale))));
+  return withDocument(bytes, async (doc) => {
+    const pages: RenderedPage[] = [];
+    // One page at a time: in parallel every page's canvas is alive at once, too much for an iPad tab on a long scan.
+    for (let n = 1; n <= doc.numPages; n++) pages.push(await thumbnailOf(doc, n, scale)); // NOSONAR: sequential on purpose, to bound memory
+    return pages;
+  });
 }
 
 /** One page's size, links and thumbnail. */

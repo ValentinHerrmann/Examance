@@ -320,3 +320,15 @@ export function pageAtProbe(pageEls: readonly (HTMLElement | undefined)[], crops
   });
   return page;
 }
+
+/** Size of one page of the scan stack, in canvas pixels. */
+export interface PageSize {
+  w: number;
+  h: number;
+}
+
+/** Scroll offset that puts the page's top at the top of the pane (inside its padding); null before both are mounted. */
+export function pageTopIn(viewport: HTMLElement | undefined, el: HTMLElement | undefined, padding: number): number | null {
+  if (!el || !viewport) return null;
+  return viewport.scrollTop + el.getBoundingClientRect().top - viewport.getBoundingClientRect().top - padding;
+}
