@@ -1,6 +1,6 @@
 // Capture the pitch screenshots from the seeded demo instance into .state/shots/.
 // Usage: node capture.mjs [name ...]   (no names = all). assets.py crops them into docs/screenshots/pitch/.
-import { open, login, shot, BASE, readState, writeState, setCodeMirror, openBooklet } from './lib.mjs';
+import { open, login, shot, BASE, readState, writeState, setCodeMirror, openBooklet, pickRow, scoreRow, settleSave } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const only = process.argv.slice(2);
@@ -15,8 +15,8 @@ async function scrollTo(page, locator, offset = 90) {
   await page.waitForTimeout(600);
 }
 
-// The MC group is listed first on the grade page, so the free exercises Q1-Q3 are Q2-Q4; the label itself opens the exercise editor, so click the row's padding.
-const pick = (page, q) => page.locator('div[role=button]').filter({ has: page.getByText(q, { exact: true }) }).first().click({ position: { x: 3, y: 3 } });
+// The MC group is listed first on the grade page, so the free exercises are rows 2-4.
+const pick = (page, q) => pickRow(page, q);
 
 async function go(page, path, wait = 4500) {
   await page.goto(BASE + path);
@@ -222,7 +222,7 @@ async function clickAt(page, x, y) {
   await page.waitForTimeout(400);
 }
 
-const scoreOf = (page, q) => page.getByText(q, { exact: true }).first().locator('xpath=ancestor::*[.//input][1]').locator('input').first().inputValue();
+const scoreOf = async (page, q) => (await scoreRow(page, q)).locator('input[type=number]').inputValue();
 
 async function tourGrading(page) {
   // Booklet RPCPDW (af14…; plan Q2-Q4: 3 / 4 / 2.5), zoomed onto the MC group and Q2. Once a booklet has stamps its tasks score the sum of their stamps, so the stamps (set once, persisted) cover Q2-Q4 and add up to the plan.
@@ -250,16 +250,15 @@ async function tourGrading(page) {
     await stamp('Teilaufgabe b)', ONE, [[370, 588]]);
     await stamp('Teilaufgabe b)', HALF, [[250, 622]]);
     await page.mouse.click(611, 721); await page.waitForTimeout(3500); // page 2: Q3 at the top
-    await stamp('Q3', ONE, [[275, 236], [275, 267], [275, 297], [525, 478]]);
+    await stamp('3', ONE, [[275, 236], [275, 267], [275, 297], [525, 478]]);
     await page.mouse.move(500, 400); await page.mouse.wheel(0, 300); await page.waitForTimeout(1200); // Q4 below
-    await stamp('Q4', ONE, [[515, 410], [612, 462]]);
-    await stamp('Q4', HALF, [[612, 500]]);
-    await page.getByRole('button', { name: /Note & Anmerkungen speichern/ }).click();
-    await page.waitForTimeout(3000);
+    await stamp('4', ONE, [[515, 410], [612, 462]]);
+    await stamp('4', HALF, [[612, 500]]);
+    await settleSave(page);
     writeState('progress.json', { ...progress, 'tour-stamps': true });
     await open1();
     const v = [];
-    for (const q of ['Q2', 'Q3', 'Q4']) v.push(await scoreOf(page, q)); // NOSONAR: UI steps run in order in one browser
+    for (const q of ['2', '3', '4']) v.push(await scoreOf(page, q)); // NOSONAR: UI steps run in order in one browser
     console.log('af14 scores after stamping', v.join(' / '));
   }
   await shot(page, 'tour-grading');
@@ -458,7 +457,7 @@ async function guide() {
   if (g('grading-parts')) {
     // First booklet: part rows of Q2 in the scoring panel, score boxes filled on the scan.
     await go(page, `/exam/${ids['10b']}/grade`, 9000);
-    await page.locator('div[role=button]').filter({ has: page.getByText('Teilaufgabe a)', { exact: true }) }).first().click({ position: { x: 3, y: 3 } });
+    await pickRow(page, 'Teilaufgabe a)');
     await page.waitForTimeout(1500);
     await shot(page, 'guide-grading-parts');
   }

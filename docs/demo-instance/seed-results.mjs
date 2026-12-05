@@ -2,7 +2,7 @@
 // annotate one showcase booklet, and enter the paper-graded class via the Excel paste import.
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, login, shot, BASE, STATE, readState, writeState, openBooklet } from './lib.mjs';
+import { open, login, shot, BASE, STATE, readState, writeState, openBooklet, enterScore, pickRow, settleSave, pastePoints } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const done = readState('progress.json', {});
@@ -25,23 +25,10 @@ for (const key of ['10b', '10a']) {
   await scanKey(key); // NOSONAR: UI steps run in order in one browser
 }
 
-// The MC group is listed first now (Q1 a-c), so the plan's free exercises q1-q3 are Q2-Q4 on the grade page.
-const LABEL = { q1: 'Q2', q2: 'Q3', q3: 'Q4' };
-// The row label itself opens the exercise editor; click the row's padding to set the stamp target.
-const pick = (q) => page.locator('div[role=button]').filter({ has: page.getByText(q, { exact: true }) }).first().click({ position: { x: 3, y: 3 } });
-const row = (q) => page.getByText(q, { exact: true }).first().locator('xpath=ancestor::*[.//input][1]').locator('input').first();
-async function fillScore(label, value) {
-  const inp = row(label);
-  await inp.fill(String(value));
-  await inp.press('Tab');
-}
-
-async function enterScore(label, value) {
-  const inp = row(label);
-  await inp.click();
-  await inp.fill(String(value));
-  await inp.press('Tab');
-}
+// The MC group is listed first (1 a-c), so the plan's free exercises q1-q3 are rows 2-4 on the grade page.
+const LABEL = { q1: '2', q2: '3', q3: '4' };
+const pick = (q) => pickRow(page, q);
+const fillScore = (label, value) => enterScore(page, label, value);
 
 async function gradeBooklet(key, subId, entry) {
   await page.goto(`${BASE}/exam/${ids[key]}/grade?submissionId=${subId}`);
@@ -51,28 +38,26 @@ async function gradeBooklet(key, subId, entry) {
     const parts = entry.parts?.[q];
     const cells = parts ? Object.entries(parts).map(([l, p]) => [`Teilaufgabe ${l})`, p]) : [[LABEL[q], v]];
     for (const [label, value] of cells) {
-      await enterScore(label, value); // NOSONAR: UI steps run in order in one browser
+      await enterScore(page, label, value); // NOSONAR: UI steps run in order in one browser
     }
   }
-  await page.waitForTimeout(400);
-  await page.getByRole('button', { name: /Note & Anmerkungen speichern/ }).click();
-  await page.waitForTimeout(1500);
+  await settleSave(page);
 }
 
 async function gradeKey(key) {
   if (done[`graded-${key}`]) return;
   const plan = JSON.parse(fs.readFileSync(path.join(STATE, `plan-${key}.json`), 'utf8'));
-  const byCode = Object.fromEntries(Object.values(plan).map((p) => [p.code, p]));
-  // Booklets are found by their printed fallback code: the grade page shows only the exam-keyed pseudonym (issue #177).
+  const byName = Object.fromEntries(Object.values(plan).map((p) => [p.name, p]));
+  // Booklets are found by their course student (the scan list's name): the grade page shows only the exam-keyed pseudonym (issue #177).
   await page.goto(`${BASE}/exam/${ids[key]}/scan`);
   await page.waitForTimeout(8000);
   const subs = await page.locator('tr:has(td[title^="Abgabe-ID: "])').evaluateAll((trs) => trs.map((tr) => {
     const td = [...tr.querySelectorAll('td')];
     return [td[0].title.replace('Abgabe-ID: ', ''), td[2].innerText.trim()];
   }));
-  for (const [subId, code] of subs) {
-    const entry = byCode[code];
-    if (!entry) throw new Error(`booklet ${code}: not in plan`);
+  for (const [subId, name] of subs) {
+    const entry = byName[name];
+    if (!entry) throw new Error(`booklet of ${name}: not in plan`);
     await gradeBooklet(key, subId, entry); // NOSONAR: UI steps run in order in one browser
   }
   console.log('graded', key, subs.length);
@@ -97,33 +82,17 @@ if (!done.annotated) {
   await tool(/^(\+1\.0|\+1,0)/); await at(515, 712);
   await tool(/Fehlt/); await at(440, 731);
   // Stamps rewrite the scores they touch; type the planned ones again.
-  const planned = { 'Teilaufgabe a)': show.parts.q1.a, 'Teilaufgabe b)': show.parts.q1.b, Q3: show.scores.q2, Q4: show.scores.q3 };
+  const planned = { 'Teilaufgabe a)': show.parts.q1.a, 'Teilaufgabe b)': show.parts.q1.b, 3: show.scores.q2, 4: show.scores.q3 };
   for (const [q, v] of Object.entries(planned)) { await fillScore(q, v); } // NOSONAR: UI steps run in order in one browser
   await pick('Teilaufgabe a)');
-  await page.getByRole('button', { name: /Note & Anmerkungen speichern/ }).click();
-  await page.waitForTimeout(2000);
+  await settleSave(page);
   done.annotated = true;
   writeState('progress.json', done);
 }
 
 if (!done.paper) {
-  // 9c was graded on paper: names, IDs and points pasted from a spreadsheet.
-  const tsv = fs.readFileSync(path.join(STATE, 'paper-9c.tsv'), 'utf8');
-  await page.goto(`${BASE}/exam/${ids['9c']}/manual`);
-  await page.waitForTimeout(5000);
-  await page.getByRole('button', { name: /Aus Excel importieren/ }).click();
-  const modal = page.getByRole('dialog').last();
-  await modal.locator('textarea').fill(tsv);
-  await page.waitForTimeout(500);
-  await modal.getByRole('button', { name: /Weiter: Vorschau/ }).click();
-  await page.waitForTimeout(1500);
-  const auto = modal.getByLabel(/Fehlende Schüler automatisch/);
-  if ((await auto.count()) && !(await auto.isChecked())) await auto.check();
-  await shot(page, 'seed-paste-preview');
-  await modal.getByRole('button', { name: /Weiter: Bestätigen/ }).click();
-  await page.waitForTimeout(1000);
-  await modal.getByRole('button', { name: /Import ausführen/ }).click();
-  await page.waitForTimeout(5000);
+  // 9c was graded on paper: names, IDs and points pasted from a spreadsheet; the course's students are matched by ID.
+  await pastePoints(page, ids['9c'], path.join(STATE, 'paper-9c.tsv'));
   done.paper = true;
   writeState('progress.json', done);
 }

@@ -1,12 +1,6 @@
 [
- { "key": "10b", "title": "Leistungsnachweis Informatik 10b", "testart": "Kurzarbeit", "grade": "10", "klasse": "b", "nr": "2", "datum": "14.10.2026",
-   "free": [["Binärzahlen umrechnen", "Gruppe A"], ["Bubblesort nachvollziehen"], ["SQL-Abfrage formulieren"]],
-   "mc": ["Personenbezogene Daten", "Laufzeit von Schleifen", "Hexadezimalziffern"], "scan": true, "mcHint": true },
- { "key": "10a", "title": "Leistungsnachweis Informatik 10a", "testart": "Kurzarbeit", "grade": "10", "klasse": "a", "nr": "2", "datum": "13.10.2026",
-   "free": [["Binärzahlen umrechnen", "Gruppe B"], ["Bubblesort nachvollziehen"], ["SQL-Abfrage formulieren"]],
-   "mc": ["Personenbezogene Daten", "Laufzeit von Schleifen", "Hexadezimalziffern"], "scan": true, "mcHint": true },
- { "key": "9c", "title": "Stegreifaufgabe Informatik 9c", "testart": "Stegreifaufgabe", "grade": "9", "klasse": "c", "nr": "1", "datum": "24.09.2026",
-   "free": [["Caesar-Verschlüsselung"], ["Binärzahlen umrechnen", "Gruppe A"]], "mc": [], "paper": true },
- { "key": "q11", "title": "Rekursion und Netzwerke Q11", "testart": "Kurzarbeit", "grade": "11", "klasse": "", "nr": "1", "datum": "05.11.2026",
-   "free": [["Rekursive Fakultät"], ["IPv4-Adressen"], ["Tabellen normalisieren"]], "mc": [] }
+ {"key": "10b", "testart": "Kurzarbeit", "nr": "2", "datum": "14.10.2026", "free": [["Binärzahlen umrechnen", "Gruppe A"], ["Bubblesort nachvollziehen"], ["SQL-Abfrage formulieren"]], "mc": ["Personenbezogene Daten", "Laufzeit von Schleifen", "Hexadezimalziffern"], "scan": true, "minutes": 45, "topic": "Zahlensysteme, Sortieren, SQL", "layout": "Examance, anonym"},
+ {"key": "10a", "testart": "Kurzarbeit", "nr": "2", "datum": "13.10.2026", "free": [["Binärzahlen umrechnen", "Gruppe B"], ["Bubblesort nachvollziehen"], ["SQL-Abfrage formulieren"]], "mc": ["Personenbezogene Daten", "Laufzeit von Schleifen", "Hexadezimalziffern"], "scan": true, "minutes": 45, "topic": "Zahlensysteme, Sortieren, SQL", "layout": "Examance, anonym"},
+ {"key": "9c", "testart": "Stegreifaufgabe", "nr": "1", "datum": "24.09.2026", "free": [["Caesar-Verschlüsselung"], ["Binärzahlen umrechnen", "Gruppe A"]], "mc": [], "paper": true, "minutes": 20, "topic": "Verschlüsselung und Binärzahlen", "layout": "Anonym auf Papier"},
+ {"key": "q11", "testart": "Kurzarbeit", "nr": "1", "datum": "15.12.2026", "free": [["Rekursive Fakultät"], ["IPv4-Adressen"], ["Tabellen normalisieren"]], "mc": [], "minutes": 60, "topic": "Rekursion und Netzwerke", "layout": "Examance, personalisiertes Heft"}
 ]

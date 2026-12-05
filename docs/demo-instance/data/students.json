@@ -1,0 +1,461 @@
+{
+ "10b": [
+  {
+   "name": "Albrecht, Lea",
+   "id": "6116115",
+   "email": "lea.albrecht@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Bauer, Henri",
+   "id": "6712390",
+   "email": "henri.bauer@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Bergmann, Jonas",
+   "id": "6758237",
+   "email": "jonas.bergmann@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Bergmann, Noah",
+   "id": "6927066",
+   "email": "noah.bergmann@schueler.gymnasium-example.de",
+   "timeExtension": 10
+  },
+  {
+   "name": "Brandt, Luis",
+   "id": "6584529",
+   "email": "luis.brandt@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Demir, Sami",
+   "id": "6821426",
+   "email": "sami.demir@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Dietrich, Carla",
+   "id": "6803027",
+   "email": "carla.dietrich@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Ebert, Emil",
+   "id": "6657111",
+   "email": "emil.ebert@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Franke, Henri",
+   "id": "6417488",
+   "email": "henri.franke@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Haas, Fabian",
+   "id": "6974459",
+   "email": "fabian.haas@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Horn, Paula",
+   "id": "6446109",
+   "email": "paula.horn@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Iwanow, Sami",
+   "id": "6591396",
+   "email": "sami.iwanow@schueler.gymnasium-example.de",
+   "timeExtension": 25
+  },
+  {
+   "name": "Köhler, Erik",
+   "id": "6749231",
+   "email": "erik.koehler@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Lang, Mia",
+   "id": "6471497",
+   "email": "mia.lang@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Lorenz, Lotta",
+   "id": "6782206",
+   "email": "lotta.lorenz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Martin, Luis",
+   "id": "6418144",
+   "email": "luis.martin@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Möller, Pia",
+   "id": "6479668",
+   "email": "pia.moeller@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Nowak, Tara",
+   "id": "6492873",
+   "email": "tara.nowak@schueler.gymnasium-example.de",
+   "largePrint": true
+  },
+  {
+   "name": "Peters, Vincent",
+   "id": "6526925",
+   "email": "vincent.peters@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Pohl, Zoe",
+   "id": "6416512",
+   "email": "zoe.pohl@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Quast, Greta",
+   "id": "6738892",
+   "email": "greta.quast@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Schulz, Frieda",
+   "id": "6927262",
+   "email": "frieda.schulz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Schulz, Tom",
+   "id": "6025941",
+   "email": "tom.schulz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Sommer, Jana",
+   "id": "6483469",
+   "email": "jana.sommer@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Stein, Konstantin",
+   "id": "6543148",
+   "email": "konstantin.stein@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Vogt, Wiebke",
+   "id": "6251589",
+   "email": "wiebke.vogt@schueler.gymnasium-example.de"
+  }
+ ],
+ "10a": [
+  {
+   "name": "Albrecht, Vincent",
+   "id": "6696864",
+   "email": "vincent.albrecht@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Arnold, Leon",
+   "id": "6726293",
+   "email": "leon.arnold@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Arnold, Rafael",
+   "id": "6872249",
+   "email": "rafael.arnold@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Bauer, Luis",
+   "id": "6000224",
+   "email": "luis.bauer@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Berg, Phil",
+   "id": "6977459",
+   "email": "phil.berg@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Bergmann, Leon",
+   "id": "6474921",
+   "email": "leon.bergmann@schueler.gymnasium-example.de",
+   "timeExtension": 15
+  },
+  {
+   "name": "Engel, Rafael",
+   "id": "6332039",
+   "email": "rafael.engel@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Haas, Oskar",
+   "id": "6702287",
+   "email": "oskar.haas@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Horn, Valentin",
+   "id": "6584935",
+   "email": "valentin.horn@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Jung, Ben",
+   "id": "6034717",
+   "email": "ben.jung@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Jung, Ilka",
+   "id": "6162278",
+   "email": "ilka.jung@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Jung, Isabel",
+   "id": "6388108",
+   "email": "isabel.jung@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Kaiser, Theo",
+   "id": "6259876",
+   "email": "theo.kaiser@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Keller, Yusuf",
+   "id": "6471224",
+   "email": "yusuf.keller@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Köhler, Mia",
+   "id": "6459749",
+   "email": "mia.koehler@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Meyer, Samuel",
+   "id": "6783864",
+   "email": "samuel.meyer@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Peters, Felix",
+   "id": "6788377",
+   "email": "felix.peters@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Stein, Ida",
+   "id": "6680052",
+   "email": "ida.stein@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Stein, Oskar",
+   "id": "6454103",
+   "email": "oskar.stein@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Thiel, Bruno",
+   "id": "6842580",
+   "email": "bruno.thiel@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Vogt, Defne",
+   "id": "6536102",
+   "email": "defne.vogt@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Vogt, Jana",
+   "id": "6966272",
+   "email": "jana.vogt@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Vogt, Tim",
+   "id": "6572316",
+   "email": "tim.vogt@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Yıldız, Tara",
+   "id": "6883362",
+   "email": "tara.yildiz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Özdemir, Jule",
+   "id": "6732245",
+   "email": "jule.oezdemir@schueler.gymnasium-example.de"
+  }
+ ],
+ "9c": [
+  {
+   "name": "Arnold, Lotta",
+   "id": "6014818",
+   "email": "lotta.arnold@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Brandt, Bruno",
+   "id": "6627278",
+   "email": "bruno.brandt@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Böhm, Valentin",
+   "id": "6653622",
+   "email": "valentin.boehm@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Celik, Sofia",
+   "id": "6677015",
+   "email": "sofia.celik@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Conrad, Leni",
+   "id": "6938072",
+   "email": "leni.conrad@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Demir, Erik",
+   "id": "6616494",
+   "email": "erik.demir@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Dietrich, David",
+   "id": "6535180",
+   "email": "david.dietrich@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Ebert, Ida",
+   "id": "6573942",
+   "email": "ida.ebert@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Graf, Aylin",
+   "id": "6910263",
+   "email": "aylin.graf@schueler.gymnasium-example.de",
+   "leftOn": "2026-11-20",
+   "leftNote": "Schulwechsel"
+  },
+  {
+   "name": "Hahn, Elif",
+   "id": "6204990",
+   "email": "elif.hahn@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Jansen, Greta",
+   "id": "6874302",
+   "email": "greta.jansen@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Kaiser, Sami",
+   "id": "6701030",
+   "email": "sami.kaiser@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Keller, Milan",
+   "id": "6847244",
+   "email": "milan.keller@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Kraus, Ilka",
+   "id": "6979940",
+   "email": "ilka.kraus@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Kurz, Nele",
+   "id": "6161365",
+   "email": "nele.kurz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Neumann, Aylin",
+   "id": "6341880",
+   "email": "aylin.neumann@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Nowak, Milan",
+   "id": "6930895",
+   "email": "milan.nowak@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Peters, Isabel",
+   "id": "6994870",
+   "email": "isabel.peters@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Quast, Jule",
+   "id": "6304800",
+   "email": "jule.quast@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Schuster, Alma",
+   "id": "6715961",
+   "email": "alma.schuster@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Thiel, Leni",
+   "id": "6846104",
+   "email": "leni.thiel@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Uhl, Tim",
+   "id": "6821494",
+   "email": "tim.uhl@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Weiß, Felix",
+   "id": "6679719",
+   "email": "felix.weiss@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Zimmer, Frieda",
+   "id": "6745480",
+   "email": "frieda.zimmer@schueler.gymnasium-example.de"
+  }
+ ],
+ "q11": [
+  {
+   "name": "Conrad, Finn",
+   "id": "6005144",
+   "email": "finn.conrad@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Iwanow, Defne",
+   "id": "6521773",
+   "email": "defne.iwanow@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Kaiser, Milan",
+   "id": "6319720",
+   "email": "milan.kaiser@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Krüger, Mia",
+   "id": "6889056",
+   "email": "mia.krueger@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Lange, Pia",
+   "id": "6490419",
+   "email": "pia.lange@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Lehmann, Bruno",
+   "id": "6677043",
+   "email": "bruno.lehmann@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Martin, Nina",
+   "id": "6434201",
+   "email": "nina.martin@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Roth, Max",
+   "id": "6693342",
+   "email": "max.roth@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Seidel, Ronja",
+   "id": "6571536",
+   "email": "ronja.seidel@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Stein, Wiebke",
+   "id": "6125939",
+   "email": "wiebke.stein@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Weiß, Alma",
+   "id": "6544562",
+   "email": "alma.weiss@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Yıldız, David",
+   "id": "6369046",
+   "email": "david.yildiz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Yıldız, Fabian",
+   "id": "6183180",
+   "email": "fabian.yildiz@schueler.gymnasium-example.de"
+  },
+  {
+   "name": "Yıldız, Milan",
+   "id": "6286058",
+   "email": "milan.yildiz@schueler.gymnasium-example.de"
+  }
+ ]
+}

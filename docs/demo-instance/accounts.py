@@ -28,7 +28,7 @@ for acc in accounts.values():
 
 with engine.begin() as db:
     for acc in accounts.values():
-        sets = {k: acc[k] for k in ("storage_mode", "allow_server_results", "allow_exercise_sharing") if k in acc}
+        sets = {k: acc[k] for k in ("storage_mode", "allow_server_results", "allow_exercise_sharing", "allow_result_delivery", "allow_agent_access", "allow_agent_student_data") if k in acc}
         if acc.get("pending"):
             db.execute(text("update teachers set approved_at = null where email = :e"), {"e": acc["email"]})
         for col, val in sets.items():
