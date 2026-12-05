@@ -236,7 +236,7 @@ export const help = {
             },
             s8: {
                 h: 'Nach Aufgaben korrigieren',
-                p1: 'Die Startseite der Korrektur zeigt die empfohlene Reihenfolge: MC prüfen, Aufgabe für Aufgabe korrigieren (offene KI-Vorschläge zuerst), ganze Arbeiten durchsehen, veröffentlichen, Einsprüche beantworten. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe samt Schreibseiten, ohne andere Punkte oder Note.',
+                p1: 'Die Startseite der Korrektur zeigt die empfohlene Reihenfolge: MC prüfen, Aufgabe für Aufgabe korrigieren, ganze Arbeiten durchsehen, veröffentlichen, Einsprüche beantworten. Beim Korrigieren nach Aufgaben sehen Sie nur den Ausschnitt der Aufgabe samt Schreibseiten, ohne andere Punkte oder Note.',
             },
             s6: {
                 h: 'Teilaufgaben und Punktekästchen',

@@ -9,7 +9,7 @@
   import { faListCheck, faPenToSquare, faUserCheck } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Tabs } from "#lib/components/ui";
-  import { gradeHref, gradingStartHref, mcCheckHref } from "#lib/utils/links";
+  import { fullReviewStartHref, gradingStartHref, mcCheckHref } from "#lib/utils/links";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { examMcState } from "#lib/stores/shell";
   import { summarizeMcCheck } from "#lib/grading/mcVerification";
@@ -24,10 +24,14 @@
   let params = $derived(page.url.searchParams);
   let onMc = $derived(path.endsWith("/grade/mc"));
   let onExercises = $derived(path.endsWith("/grade/exercises"));
-  // The grading views of the step's own address (pass, full review) need no check load; the landing, both tab pages and the MC item do.
-  let gradingView = $derived(!onMc && !onExercises && (params.has("exercise") || params.has("submissionId") || params.has("view")));
+  let onFull = $derived(path.endsWith("/grade/full"));
+  // The grading views of the step's own address (pass, full review) need no check load; the landing, the tab pages and the MC item do.
+  let gradingView = $derived(!onMc && !onExercises && !onFull && (params.has("exercise") || params.has("submissionId") || params.has("view")));
   let itemView = $derived(gradingView || (onMc && params.has("submissionId")));
-  let active = $derived(onMc ? "mc" : "exercises");
+  let active = $derived.by(() => {
+    if (onMc) return "mc";
+    return onFull ? "full" : "exercises";
+  });
 
   let summary = $derived(check.stats ? summarizeMcCheck(check.stats.items, check.stats.agentItems) : null);
   let mcOpen = $derived(summary ? summary.open - summary.agentOpen : 0);
@@ -72,7 +76,7 @@
       items={[
         { id: "mc", label: $t("grading.tabs.mc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) },
         { id: "exercises", label: $t("grading.tabs.exercises"), href: gradingStartHref(examId), icon: faPenToSquare, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
-        { id: "full", label: $t("grading.tabs.full"), href: gradeHref(examId, { view: "full" }), icon: faUserCheck },
+        { id: "full", label: $t("grading.tabs.full"), href: fullReviewStartHref(examId), icon: faUserCheck },
       ]}
     />
   </div>

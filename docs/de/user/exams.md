@@ -36,7 +36,7 @@ Jede Prüfung hat eine Seitenleiste (auf dem Handy: das Menü) mit nummerierten 
 | 3 **Schüler** | Die Klassenliste, siehe [Schülerdaten](./students#student-data) |
 | 4 **Drucken** | PDFs und QR-Codes erstellen, siehe [Drucken](#print) |
 | 5A **Scans** | Die gescannten Bögen einlesen, siehe [Scannen und Zuordnen](./scanning) |
-| 6A **Digitale Korrektur** | Reiter **MC prüfen** (Multiple-Choice-Lesungen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification)), **Nach Aufgaben** (eine Aufgabe für alle Schüler korrigieren, KI-Vorschläge zuerst, siehe [Nach Aufgaben korrigieren](./grading#by-exercise)) und **Ganze Arbeiten** (siehe [Korrigieren](./grading)) |
+| 6A **Digitale Korrektur** | Reiter **MC prüfen** (Multiple-Choice-Lesungen, siehe [MC-Erkennungen prüfen](./scanning#mc-verification)), **Nach Aufgaben** (eine Aufgabe für alle Schüler korrigieren, siehe [Nach Aufgaben korrigieren](./grading#by-exercise)) und **Ganze Arbeiten** (siehe [Korrigieren](./grading)) |
 | B **Papierkorrektur** | Statt 5A–6A: Punkte für auf Papier korrigierte Arbeiten eintragen, ohne Scans, siehe [Auf Papier korrigierte Klassen](./grading#paper) |
 | 7 **Ergebnisse** | Notenverteilung, Kennzahlen und Grenzfälle, siehe [Ergebnisse und Auswertung](./results) |
 | 8 **Einsicht** | Reiter **An Schüler senden** und **Einsprüche** (bei gescannten Prüfungen auch Einsprüche nach Aufgaben), siehe [Ergebnisse teilen](./results#share), [Einsprüche](./students#grading-review) und [Einsprüche nach Aufgaben](./grading#objections-by-exercise) |

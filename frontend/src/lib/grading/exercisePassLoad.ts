@@ -1,4 +1,4 @@
-/** Loads what the exercise passes and the grading start page read (issue #236): the exam, every version's exercises, the submissions and every score row in one read. */
+/** Loads what the exercise passes, the full review and the grading start pages read (issue #236): the exam, every version's exercises, the submissions and every score row in one read. */
 
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from "#lib/db/schema";
 import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
@@ -6,7 +6,7 @@ import { exercisesForSubmission, uniqueExercises } from "#lib/exam/versions";
 import { scoreRepository } from "#lib/repositories/scoreRepository";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { loadReviewOverview } from "#lib/sharing/reviewOverview";
-import type { ObjectionRow, PassStudent } from "./exercisePass";
+import { studentNeedsGrading, type ObjectionRow, type PassStudent } from "./exercisePass";
 
 export interface PassData {
   exam: ExamRecord;
@@ -15,6 +15,8 @@ export interface PassData {
   submissions: SubmissionRecord[];
   /** The pass students of an exercise (version and score rows). */
   studentsOf: (exerciseId: string) => PassStudent[];
+  /** Submissions with any exercise still open (`studentNeedsGrading`). */
+  wholeOpen: Set<string>;
   /** Objections with their held replies; empty when the exam has none, null when they could not be read. */
   objections: ObjectionRow[] | null;
 }
@@ -24,12 +26,24 @@ export async function loadPassData(examId: string, key: CryptoKey | null, withOb
   const exam = await loadExamEncrypted(examId, key);
   if (!exam) throw new Error(`exam ${examId} not found`);
   const [all, submissions, rows] = await Promise.all([loadExamExercisesEncrypted(examId, key), submissionRepository.getByExamId(examId, key), scoreRepository.getByExamId(examId, key)]);
-  const bySub = new Map<string, ExerciseScoreRecord[]>();
-  for (const row of rows) bySub.set(row.submissionId, [...(bySub.get(row.submissionId) ?? []), row]);
+  const bySub = rowsBySubmission(rows);
   const versionIds = new Map(submissions.map((sub) => [sub.id, new Set(exercisesForSubmission(all, exam, sub).map((ex) => ex.id))]));
   const studentsOf = (exerciseId: string): PassStudent[] =>
     submissions.map((sub) => ({ id: sub.id, hasExercise: versionIds.get(sub.id)?.has(exerciseId) ?? false, rows: bySub.get(sub.id) ?? [] }));
-  return { exam, exercises: uniqueExercises(all), submissions, studentsOf, objections: withObjections ? await loadObjections(examId) : [] };
+  const wholeOpen = openSubmissions(exam, all, submissions, rows);
+  return { exam, exercises: uniqueExercises(all), submissions, studentsOf, wholeOpen, objections: withObjections ? await loadObjections(examId) : [] };
+}
+
+function rowsBySubmission(rows: readonly ExerciseScoreRecord[]): Map<string, ExerciseScoreRecord[]> {
+  const bySub = new Map<string, ExerciseScoreRecord[]>();
+  for (const row of rows) bySub.set(row.submissionId, [...(bySub.get(row.submissionId) ?? []), row]);
+  return bySub;
+}
+
+/** The full review's open students (shared by the Whole exams page and `GradingSession`): those with any exercise still needing grading. */
+export function openSubmissions(exam: ExamRecord, all: ExerciseRecord[], submissions: readonly SubmissionRecord[], rows: readonly ExerciseScoreRecord[]): Set<string> {
+  const bySub = rowsBySubmission(rows);
+  return new Set(submissions.filter((sub) => studentNeedsGrading(exercisesForSubmission(all, exam, sub), bySub.get(sub.id) ?? [])).map((sub) => sub.id));
 }
 
 async function loadObjections(examId: string): Promise<ObjectionRow[] | null> {

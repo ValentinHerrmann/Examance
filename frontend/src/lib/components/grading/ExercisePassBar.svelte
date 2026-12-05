@@ -16,9 +16,11 @@
     exercise: ExerciseRecord;
     unit: PassUnit;
     kind: PassKind;
+    /** The pass started at the first open student: the other mode does too. */
+    ungraded: boolean;
   }
 
-  let { examId, exercise, unit, kind }: Props = $props();
+  let { examId, exercise, unit, kind, ungraded }: Props = $props();
 
   let hasParts = $derived(exerciseParts(exercise).length > 0);
   let title = $derived(exercise.title || exercise.name || "");
@@ -29,7 +31,7 @@
 
   /** The other mode is another pass (its own order), so the switch opens its address. */
   function setByPart(on: boolean) {
-    void goto(exercisePassHref(examId, exercise.id, { whole: !on, objections: kind === "objections" }));
+    void goto(exercisePassHref(examId, exercise.id, { whole: !on, objections: kind === "objections", ungraded }));
   }
 </script>
 
