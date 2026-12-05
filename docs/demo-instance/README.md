@@ -6,21 +6,25 @@ Scripts that rebuild a local Examance instance with **demo data only** and captu
 
 | Account | Role | Purpose |
 |---|---|---|
-| `m.berger@gymnasium-example.de` | teacher, server mode | Main demo teacher: 11 exercises (one with variants *Gruppe A*/*Gruppe B*), 4 exams, all results |
+| `m.berger@gymnasium-example.de` | teacher, server mode | Main demo teacher: 11 exercises (one with variants *Gruppe A*/*Gruppe B*), 4 courses, 4 exams plus last year's deleted one, all results, an AI-agent token |
 | `s.yilmaz@gymnasium-example.de` | teacher | Colleague who shares 3 exercises and receives a change proposal |
 | `n.weber@gymnasium-example.de` | teacher, never signed in | First sign-in screens (second factor, storage choice) |
 | `admin@gymnasium-example.de` | admin | User management |
-| 4 more teachers, 2 pending registrations | | Populate the admin views with different feature switches |
+| 4 more teachers, 2 pending registrations | | Populate the admin views with different feature switches (server results, server LaTeX, sharing, result delivery, AI agents) |
 
 Passwords and roles are in `data/accounts.json` (demo values, local use only). TOTP secrets are enrolled on first sign-in and kept in `.state/totp.json`; `lib.mjs` computes the codes.
 
-Results: *10b* (26 pupils, Gruppe A) and *10a* (25 pupils, Gruppe B, weaker on that exercise) are scanned and graded on screen, "Binärzahlen umrechnen" part by part (a, b), with the MC correction line printed; *9c* (24 pupils) was "graded on paper" and pasted from a spreadsheet. Target percentages follow a normal distribution (`data/classes.json`), so every grade from 1 to 5 occurs and the variant comparison shows a real gap. Pupil names exist only in the paper class's spreadsheet; scanned booklets carry pseudonymous `BG:` QR codes. Everything is invented.
+Courses (`seed-courses.mjs`, `data/students.json`): *10b* (26 students, rolled over from last year's *9b*, which is then archived), *10a* (25), *9c* (24) and *Q11* (14), imported from generated Mebis CSV files and, for Q11, a pasted list. Three 10b students and one 10a student have a time extension, one 10b student large print, and one 9c student left the course after the exam ("Schulwechsel").
+
+Exams (`data/exams.json`), each linked to its course and printed through the Print step: *10b* (Gruppe A) and *10a* (Gruppe B, weaker on that exercise) use the template "Examance, anonym" with one sticker per exam, are scanned and graded on screen, "Binärzahlen umrechnen" part by part (a, b), with the MC correction line printed; *9c* ("Anonym auf Papier") was graded on paper and pasted from a spreadsheet; *Q11* ("Examance, personalisiertes Heft") is still being prepared. Last year's *9b* exam was graded on paper and deleted with its statistics kept, so it shows in the trash and in Analytics. Target percentages follow a normal distribution (`data/classes.json`), so every grade from 1 to 5 occurs and the variant comparison shows a real gap.
+
+After grading, *10b* is shared with the students (slips, link only, objections allowed, sample solution included); two students object through their result links and the teacher answers one with half a point more (`seed-share.mjs`). On six *10a* booklets exercise 4 is cleared and marked by the AI connector instead (`seed-agent.mjs`: orange stamps, a point suggestion with its reason, one closing remark), waiting for the teacher to confirm. Every name, ID and e-mail address is invented.
 
 ## Run
 
 1. Start the dev stack: PostgreSQL with user/database `blindgrade` (`CREATEDB` right), Redis, `backend/.env` from `.env.example` (development accepts any loopback port; Vite proxies `/api` to the backend), `uvicorn app.main:app --port 8000` in `backend/`, and `npx vite dev --port 4173` in `frontend/`. The exams are compiled in the browser, whose engine reads TeX Live through the backend: run the backend with TeX Live in `/opt/texlive` (the backend image, or `backend/latex-texlive/install.sh`).
-2. Python with `pymupdf pillow qrcode numpy` for the scan generator (`DEMO_PYTHON=/path/to/python`).
-3. `./setup.sh` (about 40 minutes, mostly scan import and grading). `CHROMIUM_PATH` points Playwright at a browser if its own is not installed.
+2. Python with `pymupdf pillow qrcode numpy` for the scan generator and the slip reader (`DEMO_PYTHON=/path/to/python`). `npm run bridge:build` once in `frontend/`, so `frontend/static/agent/examance-mcp.mjs` exists for `seed-agent.mjs`; the connector talks to the backend directly (`DEMO_BACKEND`, default `http://localhost:8000`).
+3. `./setup.sh` (about an hour, mostly scan import and grading). `CHROMIUM_PATH` points Playwright at a browser if its own is not installed.
 
 4. Optional, for the in-app example data (issue #120): `node export-example.mjs` writes `frontend/static/example-data/` (plain archive payload `example.json` plus `scans/*.pdf`) from m.berger's library, a few booklets of *10b* (including the annotated showcase) and the paper class *9c*. Only *10b* and *9c* need results, so `seed-results.mjs` may skip *10a* for this. Commit the output; the dashboard's "Add example data" imports it like a `.bgproj` archive.
 
@@ -28,7 +32,7 @@ Results: *10b* (26 pupils, Gruppe A) and *10a* (25 pupils, Gruppe B, weaker on t
 
 `capture.mjs exam-new` (and `tour-exam-new`) creates a real exam "Leistungsnachweis Informatik 10c", because the new-exam flow saves before picking exercises; delete it afterwards. Run `capture.mjs` with one name per group: a failing step aborts the rest. Without TeX Live on the host, set `bg_latex_compilation` to `local` in the Playwright profiles so exams compile in the browser.
 
-The grading seed finds each booklet by its printed fallback code (the plan records it; `openBooklet()` in `lib.mjs`): the grade page shows only the exam-keyed pseudonym. The annotated showcase is booklet F7A9BG, the poster's grading booklet RPCPDW. `mkscans.py` places the handwriting under each prompt as found in the compiled exam and reads the MC boxes from every page, so the exercise order of the exam does not matter. The stamp positions in `seed-results.mjs` (showcase) and `capture.mjs` (`tour-grading`) are screen coordinates for the current layout; check them after a layout change.
+Each booklet's sticker carries `BG:<name>_<ID>:A:<code>`, so the scan import matches it to the course student by ID. The grading seed finds a booklet by that student's name in the scan list (`openBooklet()` in `lib.mjs` also takes the plan's fallback code): the grade page shows only the exam-keyed pseudonym. The annotated showcase is booklet F7A9BG, the poster's grading booklet RPCPDW. `mkscans.py` places the handwriting under each prompt as found in the compiled exam and reads the MC boxes from every page, so the exercise order of the exam does not matter. The stamp positions in `seed-results.mjs` (showcase) and `capture.mjs` (`tour-grading`) are screen coordinates for the current layout; check them after a layout change.
 
 The demo exercises put `\BE` inside their solutions (checkmark per scored part). The student sheet counts those only with the `\LSG` fix from PR #84; without it the score boxes read "/ 0".
 
@@ -38,10 +42,14 @@ The demo exercises put `\BE` inside their solutions (checkmark per scored part).
 |---|---|
 | `reset.sh`, `accounts.py` | Recreate the database, migrate, create accounts and set admin-side flags |
 | `seed-library.mjs` | Exercises, variant, sharing, copy and change proposal (through the UI) |
-| `seed-exams.mjs` | Exams; compiles 10a/10b and downloads the blank PDFs |
+| `seed-courses.mjs`, `data/students.json` | Courses, Mebis import and pasted list, time extensions, large print, rollover |
+| `seed-exams.mjs` | Exams linked to courses: layout template, students taken over, print files from the Print step (blank PDFs of 10a/10b) |
 | `mkscans.py`, `data/answers.json`, `data/classes.json` | Synthetic scans and the grading plan per class |
-| `mkpaper.py` | Spreadsheet for the paper-graded class |
+| `mkpaper.py <out.tsv> <class>` | Spreadsheet for a paper-graded class (9c, and last year's 9b) |
 | `seed-results.mjs` | Scan import, grading, showcase annotations, Excel paste |
+| `seed-extras.mjs` | Last year's 9b exam deleted with kept statistics, 9b archived, the 9c leaver |
+| `seed-share.mjs` | Result sharing with slips (`.state/result-links.json`), student objections, one reply |
+| `seed-agent.mjs [probe]` | Agent token in Settings (`.state/agent-token`) and the scripted AI marking over the real connector |
 | `capture.mjs`, `assets.py` | Dark-theme screenshots and crops (`node capture.mjs tour-…` for the 1280 px UI tour set; `node capture.mjs guide-…` and `python assets.py guide` for the user-guide set in `docs/screenshots/guide/`) |
 | `relatex.mjs "<name>[|<variant>]" …` | Pushes changed exercise LaTeX from `data/library.json` into an already seeded instance |
 | `export-example.mjs` | Writes the in-app example data (`frontend/static/example-data/`) from the seeded instance |
