@@ -22,6 +22,8 @@ Zwei Dinge gehören hier zusammen: **QR-Codes**, als Aufkleber, die Schülerinne
 
 Die Liste wird **verschlüsselt** bei der Prüfung gespeichert, wie die Ergebnisse (im Hybridmodus nur in diesem Browser). Beim Einscannen wird jede Seite über den QR-Code ihrer Person zugeordnet; Adresse und Name bleiben, wie eingetragen. Wird ein Scan gelöscht, bleibt die Person in der Liste.
 
+![Schüler einer Prüfung, aus dem Kurs übernommen](../../screenshots/pitch/25-exam-students.jpg)
+
 ## Zeitzuschlag, Großdruck und Timer im Prüfungsraum {#special-needs}
 
 Manche Schüler bekommen mehr Arbeitszeit oder brauchen größeres Papier. Beides stellen Sie pro Person im Dialog **Bearbeiten** auf der Seite Schüler ein; es wird wie der Name verschlüsselt bei der Person gespeichert. Tragen Sie es einmal im [Kurs](courses.md#create) ein, gilt es für jede Prüfung, in die Sie die Schüler:innen übernehmen.
@@ -31,6 +33,8 @@ Manche Schüler bekommen mehr Arbeitszeit oder brauchen größeres Papier. Beide
 - **Auf dem Papier.** Gedruckt wird nur der Zuschlag, direkt hinter Name und Listennummer, überall wo der Name steht: auf QR-Aufklebern, Schlüsselstreifen und -zetteln und in der Ecke der personalisierten Exemplare, als `+10 Min` oder `+25 % (+7,5 Min)`. Die Ecke mit dem Namen wird vor der Korrektur abgeschnitten; auf der korrigierten Arbeit eines personalisierten Exemplars ist der Zuschlag also nicht zu sehen. Ändern Sie einen Zuschlag, gelten die Druckdateien als veraltet.
 - **Großdruck (A3).** Setzen Sie bei der Person den Haken **Großdruck (A3)**. Beim Erstellen der [personalisierten Exemplare](#printed-copies) werden die Exemplare dieser Schüler von A4 auf A3 vergrößert und sind im Schritt Drucken eine eigene Druckdatei, **Personalisierte Exemplare in Großdruck (A3)**, mit eigener Vorschau, eigenem Download und eigenem Haken „gedruckt“; die übrigen Exemplare enthalten sie nicht. Drucken Sie die A3-Datei beidseitig auf A3-Papier. A3-Exemplare sind immer lose Blätter, auch wenn der Rest der Klasse Hefte bekommt. Seitenumbrüche, Codes und Antwortfelder sind die des A4-Bogens, der Scan wird also wie jeder andere gelesen: Scannen Sie die A3-Blätter **hochkant**, zusammen mit den übrigen oder getrennt.
 - **Timer im Prüfungsraum.** **Timer** (in der Übersicht der Prüfung und auf der Seite Schüler) übergibt Klasse, Fach, Prüfung, Arbeitszeit, Einlesezeit und die Zuschläge an den [Examtimer](https://examtimer.valentin-herrmann.com/), der die verbleibende Zeit am Beamer zeigt. **Im Examtimer öffnen** öffnet ihn in einem neuen Tab; **Timer-Datei herunterladen** speichert eine Datei, die Sie dort importieren, etwa am Rechner im Klassenzimmer. Jeder Zuschlag erscheint einmal, in Minuten genau wie auf dem Papier (ein Anteil schon umgerechnet). Ein Fach, das der Examtimer nicht kennt, erscheint dort als *Sonstige*. Mehr als 20 verschiedene Zuschläge lassen sich nicht als Link öffnen; nehmen Sie dann die Datei. Namen bleiben weg; mit **Vornamen anzeigen** wird ein Zuschlag, den genau eine Person hat, mit deren Vornamen beschriftet, der dann im Examtimer sichtbar ist. Die Daten stecken im Link selbst und werden an keinen Server geschickt. Ihre eigene Examtimer-Adresse stellen Sie unter **Einstellungen → Examtimer** ein (gilt für diesen Browser).
+
+![Export für den Examtimer mit der Arbeitszeit je Schüler](../../screenshots/pitch/26-examtimer.jpg)
 
 ## QR-Aufkleber {#qr-stickers}
 
@@ -92,6 +96,8 @@ Teilen Sie eine Person **erneut**, behält sie ihren Link, auch wenn Sie einen a
 ::: tip Hybrid-Modus
 Liegen Ihre Ergebnisse nur in diesem Browser, ist das Teilen die einzige Ausnahme: Die korrigierten PDFs werden **verschlüsselt** auf den Server hochgeladen, damit die Schüler sie abrufen können. Die Seite weist darauf hin. Nur wer den Link hat, kann sie öffnen.
 :::
+
+![Korrigierte Arbeiten mit den Schülern teilen](../../screenshots/pitch/08c-share-results.jpg)
 
 ## Linkschutz {#link-protection}
 
@@ -172,6 +178,8 @@ Schüler scannen den QR-Code oder geben den Link ein (eine Adresse, die mit `/re
 
 Eine Anmeldung oder ein Konto ist nicht nötig. Das PDF wird nur im Browser der Schülerin oder des Schülers entschlüsselt.
 
+![Was ein Schüler hinter dem Ergebnis-Link sieht](../../screenshots/pitch/08d-student-result.jpg)
+
 ## Einsicht und Einwände {#grading-review}
 
 Schüler können über ihren Ergebnislink Einwände gegen die Bewertung einzelner Aufgaben erheben, und Sie antworten in der App.
@@ -185,6 +193,10 @@ Schüler können über ihren Ergebnislink Einwände gegen die Bewertung einzelne
 - **Ältere Links.** Links aus der Zeit vor dieser Funktion können keine Einwände tragen und nicht aktualisiert werden; teilen Sie das Ergebnis erneut (der alte Link funktioniert dann nicht mehr).
 - **Erneut teilen oder widerrufen.** Ein noch nicht beantworteter Einwand geht nicht verloren: Bevor Sie erneut teilen (oder den Link widerrufen), wird der Einwand in der Bewertung gespeichert, beim erneuten Teilen bleibt er außerdem am Link der Schülerin oder des Schülers sichtbar, und der Dialog nennt die betroffenen Schüler. Auf der Korrekturseite ist er mit „von einem ersetzten Link“ markiert, und Sie können ihn weiter beantworten; die Antwort wird gespeichert und in den aktuellen Link der Schülerin oder des Schülers übernommen. Lässt sich ein Einwand nicht lesen, bleibt dieser Link unverändert, und eine Warnung weist darauf hin.
 - **Verlauf aufbewahren.** Der Verlauf wird bei den Ergebnissen der Prüfung gespeichert (dort, wo Ihre Ergebnisse liegen, je nach Speichermodus). Überall, wo Sie korrigierte PDFs herunterladen (Export-Dialog, ZIP-Liste und gemeinsame Druck-PDF im Reiter Archiv, Download einer einzelnen Arbeit auf der Scan-Seite), erscheint **Einsicht drucken**, sobald es einen Einwand gibt; sonst steht dort eine kurze Zeile, dass es keinen gibt. Sie können beliebig kombinieren: **Kurz unter dem Punktefeld** (eine kleine rote Zeile „Einsicht: 3 -> 4 P.“; voreingestellt), **Randstreifen seitlich** oder **unten** (ein Streifen mit Einwand, Antwort und Punkten; der Scan wird nicht verdeckt; nur einer von beiden). Der angefügte Streifen ist grau, als Ergänzung beschriftet und durch eine gestrichelte Linie mit Schere vom gescannten Papier getrennt, sodass Sie ihn am Ausdruck abschneiden und das Original-Papier zurückerhalten, **Zusatzseite am Ende** und **Volltext als Anhang** (der vollständige Verlauf als Textdatei in der PDF, damit auch ein gekürzter Text nicht verloren geht). Ihre Auswahl merkt sich dieser Browser. In der gemeinsamen Druck-PDF ist kein Anhang möglich (ausgegraut; die ZIP-Datei enthält ihn). Die Kopie, die Schüler über ihren Link sehen, nutzt dieselben Möglichkeiten (getrennt gemerkt), aber ohne Anhang, weil Schüler die PDF nur ansehen.
+
+![Ein Schüler erhebt über den Ergebnis-Link Einspruch gegen eine Aufgabe](../../screenshots/pitch/08g-student-objection.jpg)
+
+![Einsprüche der Schüler, nach Status gefiltert](../../screenshots/pitch/08e-objections.jpg)
 
 ## Links widerrufen und Ablauf {#revoke}
 

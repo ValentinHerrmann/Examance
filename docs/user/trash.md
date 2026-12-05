@@ -28,6 +28,8 @@ For each entry you can:
 - **Restore** it. Examance puts back what is missing. It never overwrites anything you have now: if you created the same thing again in the meantime, the current version stays. When part of an entry cannot come back, the page tells you what and why.
 - **Delete permanently** to erase it at once, including the scanned sheets. Without this, an entry disappears by itself after 7 days.
 
+![The trash with a deleted exam](../screenshots/pitch/27-trash.jpg)
+
 ## What cannot always come back {#limits}
 
 - **Parts whose parent is gone.** A scanned sheet cannot return into an exam that no longer exists. If the exam is still in the trash, restore it first: it brings its sheets with it.

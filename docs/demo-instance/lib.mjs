@@ -201,3 +201,13 @@ export async function pastePoints(page, examId, tsvFile) {
   await modal.getByRole('button', { name: /Import ausführen/ }).click();
   await page.waitForTimeout(5000);
 }
+
+/** Turn the grading view's sample-solution panel on or off (the choice persists in the profile). */
+export async function solution(page, on) {
+  const sw = page.getByRole('switch', { name: /Lösung/ }).or(page.getByLabel(/^Lösung$/)).first();
+  await sw.waitFor({ timeout: 30000 });
+  if ((await sw.isChecked()) !== on) {
+    await sw.click();
+    await page.waitForTimeout(on ? 20000 : 1500);
+  }
+}

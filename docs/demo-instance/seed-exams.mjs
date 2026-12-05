@@ -37,6 +37,13 @@ async function createExam(e) {
   await d.getByLabel(/^Datum/).fill(e.datum);
   await d.getByLabel(/^Arbeitszeit/).fill(String(e.minutes));
   if (e.topic) await d.getByLabel(/^Thema/).fill(e.topic);
+  // The class field keeps its default "a" beside a course; give it the course's letter (10b → b).
+  const letter = /^\d+([a-z])$/.exec(e.key)?.[1];
+  const pen = d.getByRole('button', { name: /^Klasse ändern/ });
+  if (letter && (await pen.count())) {
+    await pen.click();
+    await d.getByLabel(/^Klasse$/).fill(letter);
+  }
   // Current UI: "Neue Prüfung" saves the exam and opens the library picker on the exam page.
   await page.getByRole('button', { name: /Prüfung anlegen und Aufgaben wählen/ }).click();
   await page.waitForURL((u) => /\/exam\/[^/]+\/content$/.test(u.pathname), { timeout: 60000 });
