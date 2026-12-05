@@ -311,6 +311,26 @@ export const help = {
                 p1: 'Für jede korrigierte Prüfung führt Examance anonyme, verschlüsselte Statistiken ohne Namen und Scans, die nur Sie sehen. Sie bleiben erhalten, wenn die Ergebnisse nach der Aufbewahrungsfrist gelöscht werden, und auf Wunsch auch nach dem Löschen der Prüfung.',
             },
         },
+        gradebook: {
+            title: 'Notenbuch',
+            summary: 'Mündliche Noten, Referate, Projekte und Tests je Kurs, mit Gewichtung und Durchschnitten.',
+            s1: {
+                h: 'Bewertungsschema wählen',
+                p1: 'Im Kurs unter „Noten“ wählen Sie zuerst ein Schema: Bayern Sek I (große zu kleinen Leistungsnachweisen), Bayern Oberstufe (0–15 Punkte), schriftlich zu mündlich oder einfacher Durchschnitt. Kategorien, Gewichte, Halbjahre und Symbole passen Sie danach frei an.',
+            },
+            s2: {
+                h: 'Bewertungen anlegen',
+                p1: '„Neue Bewertung“ legt eine mündliche Note, ein Referat, ein Projekt, einen Test oder eine eigene Art an, mit Kategorie, Datum, Gewicht und Bewertungsart (Noten, Punkte, Rohpunkte mit Notenschlüssel oder Symbole). Prüfungen des Kurses erscheinen von selbst mit ihren Noten.',
+            },
+            s3: {
+                h: 'Schnelleingabe',
+                p1: 'Die Schnelleingabe ist für das Handy im Unterricht gemacht: als Liste der Klasse oder Schüler für Schüler als Karte, die nach jeder Note weiterspringt. Jede Note wird sofort gespeichert. Teams erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
+            },
+            s4: {
+                h: 'Durchschnitte',
+                p1: 'Die Tabelle zeigt je Halbjahr (und auf Wunsch für das ganze Jahr) die gewichteten Durchschnitte jeder Kategorie und insgesamt, auf zwei Stellen. Die Zeugnisnote tragen Sie selbst in der letzten Spalte ein.',
+            },
+        },
         courses: {
             title: 'Kurse und Schüler',
             summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',

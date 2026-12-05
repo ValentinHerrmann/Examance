@@ -30,6 +30,7 @@ export type HelpTopicId =
   | "stats"
   | "analytics"
   | "courses"
+  | "gradebook"
   | "trash"
   | "settings"
   | "agents"
@@ -196,6 +197,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.courses.s2.h", bodyKeys: ["help.topics.courses.s2.p1"], docs: "courses#exams" },
       { headingKey: "help.topics.courses.s3.h", bodyKeys: ["help.topics.courses.s3.p1"], docs: "courses#years" },
       { headingKey: "help.topics.courses.s4.h", bodyKeys: ["help.topics.courses.s4.p1"], docs: "courses#privacy" },
+    ],
+  },
+  {
+    id: "gradebook",
+    icon: faChartColumn,
+    titleKey: "help.topics.gradebook.title",
+    summaryKey: "help.topics.gradebook.summary",
+    docs: "gradebook",
+    sections: [
+      { headingKey: "help.topics.gradebook.s1.h", bodyKeys: ["help.topics.gradebook.s1.p1"], docs: "gradebook#scheme" },
+      { headingKey: "help.topics.gradebook.s2.h", bodyKeys: ["help.topics.gradebook.s2.p1"], docs: "gradebook#items" },
+      { headingKey: "help.topics.gradebook.s3.h", bodyKeys: ["help.topics.gradebook.s3.p1"], docs: "gradebook#entry" },
+      { headingKey: "help.topics.gradebook.s4.h", bodyKeys: ["help.topics.gradebook.s4.p1"], docs: "gradebook#averages" },
     ],
   },
   {

@@ -5,12 +5,15 @@ from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.course import Course, CourseEnrolment, RosterStudent
+from app.models.gradebook import GradeEntry, GradeItem
 from app.models.teacher import Teacher
 from app.services.tokens import rowcount
 
 
 async def purge_server_roster(db: AsyncSession, teacher: Teacher) -> int:
-    """Erase the teacher's server copy of pupil data outside exams: enrolments, persistent students and sealed course details (titles stay). Returns the number of students."""
+    """Erase the teacher's server copy of pupil data outside exams: gradebook, enrolments, persistent students and sealed course details (titles stay). Returns the number of students."""
+    await db.execute(delete(GradeEntry).where(GradeEntry.teacher_id == teacher.id))
+    await db.execute(delete(GradeItem).where(GradeItem.teacher_id == teacher.id))
     await db.execute(delete(CourseEnrolment).where(CourseEnrolment.teacher_id == teacher.id))
     result = await db.execute(delete(RosterStudent).where(RosterStudent.teacher_id == teacher.id))
     await db.execute(

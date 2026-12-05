@@ -312,6 +312,26 @@ export const help: Translations['help'] = {
                 p1: 'For every graded exam Examance keeps anonymous, encrypted statistics without names or scans that only you can see. They stay when the results are deleted after the retention period and, if you choose, after the exam is deleted.',
             },
         },
+        gradebook: {
+            title: 'Gradebook',
+            summary: 'Oral grades, presentations, projects and quizzes per course, with weights and averages.',
+            s1: {
+                h: 'Choose a grading structure',
+                p1: 'In a course, under “Grades”, first choose a structure: Bavaria lower secondary (major to minor assessments), Bavaria upper secondary (0–15 points), written to oral or a simple average. Adjust categories, weights, terms and symbols freely afterwards.',
+            },
+            s2: {
+                h: 'Add graded work',
+                p1: '“New graded work” adds an oral grade, a presentation, a project, a quiz or a type of your own, with category, date, weight and how it is marked (grades, points, raw points with a grading key or symbols). The course’s exams appear on their own with their grades.',
+            },
+            s3: {
+                h: 'Quick entry',
+                p1: 'Quick entry is made for the phone in class: as a list of the class, or one student at a time as a card that moves on after each grade. Every grade is saved at once. Teams get one grade that you can change for single members.',
+            },
+            s4: {
+                h: 'Averages',
+                p1: 'The table shows per term (and, if you like, for the whole year) the weighted averages of each category and overall, to two decimals. Enter the report grade yourself in the last column.',
+            },
+        },
         courses: {
             title: 'Courses and students',
             summary: 'Create classes once, keep time extensions, take them into the next school year.',

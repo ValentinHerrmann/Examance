@@ -40,7 +40,7 @@ When a student leaves the course during the school year (change of school, dropp
 
 **Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along.
 
-Every student stays the same person across years and courses. **History** (the clock icon in a row) lists their courses with school year and leaving date and the exams they were taken into. This is the basis for grade overviews across several years later.
+Every student stays the same person across years and courses. **History** (the clock icon in a row) lists their courses with school year and leaving date and the exams they were taken into. Their grades in each course are in the course's [gradebook](gradebook.md).
 
 The Courses page groups courses by school year like the exam list (the current and later years open), plus "No school year" and the archive at the bottom. Archived courses can be viewed but not edited until you restore them from the archive.
 

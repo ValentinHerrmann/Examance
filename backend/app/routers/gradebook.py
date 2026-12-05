@@ -1,0 +1,169 @@
+"""Gradebook — /api/v1/gradebook (issue #375, docs/dev/gradebook.md). Grades are sealed results: writes carry the `server_results` gate, reads and deletes never do."""
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import select
+
+from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
+from app.models.course import Course, RosterStudent
+from app.models.gradebook import GradeEntry, GradeItem
+from app.models.teacher import Teacher
+from app.schemas.gradebook import (
+    GradeEntryIn,
+    GradeEntryResponse,
+    GradeItemIn,
+    GradeItemResponse,
+)
+from app.services import audit as audit_svc
+from app.services import sealed_rows, trash
+from app.services.capabilities import require_server_results_writable
+
+router = APIRouter(
+    prefix="/gradebook", tags=["gradebook"], dependencies=[Depends(get_teaching_teacher)]
+)
+
+_Permanent = Annotated[bool, Query(description="GDPR Art. 17 erasure: skip the trash.")]
+_CourseFilter = Annotated[uuid.UUID | None, Query(description="Only this course's rows.")]
+_ITEM_MISSING = ("Grade item", "ERR_GRADE_ITEM_NOT_FOUND")
+_ENTRY_MISSING = ("Grade", "ERR_GRADE_ENTRY_NOT_FOUND")
+
+
+def _item_out(row: GradeItem) -> GradeItemResponse:
+    return GradeItemResponse(**sealed_rows.sealed_fields(row), course_id=row.course_id)
+
+
+def _entry_out(row: GradeEntry) -> GradeEntryResponse:
+    return GradeEntryResponse(
+        **sealed_rows.sealed_fields(row), item_id=row.item_id, student_id=row.student_id
+    )
+
+
+async def _own_item(db: DB, teacher: Teacher, item_id: uuid.UUID) -> GradeItem:
+    row = await db.scalar(
+        select(GradeItem).where(GradeItem.id == item_id, GradeItem.teacher_id == teacher.id)
+    )
+    if row is None:
+        raise sealed_rows.not_found(*_ITEM_MISSING)
+    return row
+
+
+async def _course_label(db: DB, course_id: uuid.UUID) -> dict[str, Any]:
+    course = await db.get(Course, course_id)
+    label: dict[str, Any] = {"course_id": str(course_id)}
+    if course is not None:
+        label["course_title"] = course.title
+    return label
+
+
+# --- items -------------------------------------------------------------------------------------
+
+
+@router.get("/items")
+async def list_grade_items(
+    db: DB, teacher: TeachingTeacher, course_id: _CourseFilter = None
+) -> list[GradeItemResponse]:
+    """The teacher's grade items, of one course or all."""
+    query = select(GradeItem).where(GradeItem.teacher_id == teacher.id)
+    if course_id is not None:
+        query = query.where(GradeItem.course_id == course_id)
+    return [_item_out(r) for r in await db.scalars(query)]
+
+
+@router.put("/items/{item_id}", dependencies=[Depends(require_server_results_writable)])
+async def put_grade_item(
+    item_id: uuid.UUID, body: GradeItemIn, db: DB, teacher: TeachingTeacher
+) -> GradeItemResponse:
+    """Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row."""
+    await sealed_rows.own_course(db, teacher, body.course_id)
+    row = await sealed_rows.upsert_sealed(
+        db, GradeItem, item_id, teacher, body, {"course_id": body.course_id}, _ITEM_MISSING
+    )
+    return _item_out(row)
+
+
+@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_grade_item(
+    item_id: uuid.UUID,
+    request: Request,
+    trash_scope: trash.Trash,
+    db: DB,
+    teacher: TeachingTeacher,
+    permanent: _Permanent = False,
+) -> None:
+    """Delete a grade item with every grade on it."""
+    row = await _own_item(db, teacher, item_id)
+    snap = await trash.snapshot_grade_item(db, row.id)
+    if permanent:
+        await audit_svc.log(db, request, teacher, "DELETE", row.id)
+    else:
+        label = await _course_label(db, row.course_id)
+        await trash_scope.capture(
+            db, "grade_item", snap, label={**label, "item_id": str(row.id)}
+        )
+    await snap.delete(db)
+
+
+# --- entries -----------------------------------------------------------------------------------
+
+
+@router.get("/entries")
+async def list_grade_entries(
+    db: DB, teacher: TeachingTeacher, course_id: _CourseFilter = None
+) -> list[GradeEntryResponse]:
+    """The teacher's grades, of one course's items or all."""
+    query = select(GradeEntry).where(GradeEntry.teacher_id == teacher.id)
+    if course_id is not None:
+        query = query.join(GradeItem, GradeItem.id == GradeEntry.item_id).where(
+            GradeItem.course_id == course_id
+        )
+    return [_entry_out(r) for r in await db.scalars(query)]
+
+
+@router.put("/entries/{entry_id}", dependencies=[Depends(require_server_results_writable)])
+async def put_grade_entry(
+    entry_id: uuid.UUID, body: GradeEntryIn, db: DB, teacher: TeachingTeacher
+) -> GradeEntryResponse:
+    """Upsert by id; item and student must both be the teacher's and never change on an existing row."""
+    await _own_item(db, teacher, body.item_id)
+    await sealed_rows.own_student(db, teacher, body.student_id)
+    row = await sealed_rows.upsert_sealed(
+        db,
+        GradeEntry,
+        entry_id,
+        teacher,
+        body,
+        {"item_id": body.item_id, "student_id": body.student_id},
+        _ENTRY_MISSING,
+        ("The student already has a grade on this item.", "ERR_GRADE_ENTRY_EXISTS"),
+    )
+    return _entry_out(row)
+
+
+@router.delete("/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_grade_entry(
+    entry_id: uuid.UUID,
+    request: Request,
+    trash_scope: trash.Trash,
+    db: DB,
+    teacher: TeachingTeacher,
+    permanent: _Permanent = False,
+) -> None:
+    row = await db.scalar(
+        select(GradeEntry).where(GradeEntry.id == entry_id, GradeEntry.teacher_id == teacher.id)
+    )
+    if row is None:
+        raise sealed_rows.not_found(*_ENTRY_MISSING)
+    snap = await trash.snapshot_grade_entry(db, row.id)
+    if permanent:
+        await audit_svc.log(db, request, teacher, "DELETE", row.id)
+    else:
+        item = await db.get(GradeItem, row.item_id)
+        student = await db.get(RosterStudent, row.student_id)
+        label = await _course_label(db, item.course_id) if item is not None else {}
+        label["item_id"] = str(row.item_id)
+        label.update(sealed_rows.student_label(student))
+        await trash_scope.capture(db, "grade_entry", snap, label=label)
+    await snap.delete(db)

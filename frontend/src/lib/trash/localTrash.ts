@@ -135,7 +135,7 @@ async function restoreReview(row: GradingReviewRecord, result: RestoreResult): P
   tally(result, 'grading_reviews');
 }
 
-/** Puts back missing course details, persistent students and enrolments (issue #374), never over a live row; an enrolment needs its student. */
+/** Puts back missing course details, persistent students, enrolments and gradebook rows (issues #374, #375), never over a live row; an enrolment needs its student. */
 async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): Promise<void> {
   const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<boolean> = async () => true) => {
     for (const row of new Map(rows.map((r) => [r.id, r])).values()) {
@@ -150,6 +150,13 @@ async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): 
   await put(db.courseDetails, 'courses', items.flatMap((i) => i.rows.courseDetails ?? []));
   await put(db.rosterStudents, 'roster_students', items.flatMap((i) => i.rows.rosterStudents ?? []));
   await put(db.courseEnrolments, 'course_enrolments', items.flatMap((i) => i.rows.courseEnrolments ?? []), async (row) => !!(await db.rosterStudents.get(row.studentId)));
+  // Gradebook (issue #375): a grade needs its item and its student, and stays one per pair.
+  await put(db.gradeItems, 'grade_items', items.flatMap((i) => i.rows.gradeItems ?? []));
+  const entries = items.flatMap((i) => i.rows.gradeEntries ?? []);
+  await put(db.gradeEntries, 'grade_entries', entries, async (row) => {
+    if (!(await db.gradeItems.get(row.itemId)) || !(await db.rosterStudents.get(row.studentId))) return false;
+    return (await db.gradeEntries.where('itemId').equals(row.itemId).and((e) => e.studentId === row.studentId).count()) === 0;
+  });
 }
 
 /** Puts a cleared submission back only while it is still cleared: grading added since is never overwritten. */
@@ -252,8 +259,15 @@ export async function purgeLocalRosterStudent(studentId: string): Promise<void> 
   for (const item of await db.trash.toArray()) {
     const students = item.rows.rosterStudents ?? [];
     const enrolments = item.rows.courseEnrolments ?? [];
-    if (!students.some((s) => s.id === studentId) && !enrolments.some((e) => e.studentId === studentId)) continue;
-    const rows = { ...item.rows, rosterStudents: students.filter((s) => s.id !== studentId), courseEnrolments: enrolments.filter((e) => e.studentId !== studentId) };
+    const grades = item.rows.gradeEntries ?? [];
+    const holds = students.some((s) => s.id === studentId) || enrolments.some((e) => e.studentId === studentId) || grades.some((g) => g.studentId === studentId);
+    if (!holds) continue;
+    const rows = {
+      ...item.rows,
+      rosterStudents: students.filter((s) => s.id !== studentId),
+      courseEnrolments: enrolments.filter((e) => e.studentId !== studentId),
+      gradeEntries: grades.filter((g) => g.studentId !== studentId),
+    };
     const left = Object.values(rows).some((list) => list && list.length > 0) || (item.cleared?.length ?? 0) > 0;
     if (left) await db.trash.put({ ...item, rows }); // NOSONAR: one trash item at a time
     else await db.trash.delete(item.id); // NOSONAR: as above

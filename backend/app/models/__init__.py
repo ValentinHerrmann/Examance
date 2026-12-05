@@ -14,6 +14,7 @@ from app.models.exercise_contribution import ExerciseContribution, ExerciseContr
 from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.exercise_score import ExerciseScore
+from app.models.gradebook import GradeEntry, GradeItem
 from app.models.grading_review import GradingReview
 from app.models.key_envelope import KeyEnvelope
 from app.models.layout_report import LayoutReport, LayoutReportFile
@@ -54,6 +55,8 @@ __all__ = [
     "ExerciseContributionResource",
     "ExerciseResource",
     "ExerciseScore",
+    "GradeItem",
+    "GradeEntry",
     "GradingReview",
     "KeyEnvelope",
     "TeacherLogo",

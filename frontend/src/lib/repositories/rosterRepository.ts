@@ -107,15 +107,21 @@ export const courseRepository = {
     if (local) await db.courseDetails.put({ id: course.id, title: '', payloadCt: sealed.payloadCt, payloadIv: sealed.payloadIv });
   },
 
-  /** Deletes a course with its enrolments (trash unless permanent); students and exams stay. */
+  /** Deletes a course with its enrolments and gradebook (trash unless permanent); students and exams stay. */
   async delete(courseId: string, opts: DeleteOptions = {}): Promise<void> {
     if (resultsAreLocal()) {
       const details = await db.courseDetails.where('id').equals(courseId).toArray();
       const enrolments = await db.courseEnrolments.where('courseId').equals(courseId).toArray();
-      await captureLocal(opts, { kind: 'course', rows: { courseDetails: details, courseEnrolments: enrolments } });
-      await db.transaction('rw', db.courseDetails, db.courseEnrolments, async () => {
+      // The gradebook goes with its course (issue #375), as the server's foreign keys do.
+      const gradeItems = await db.gradeItems.where('courseId').equals(courseId).toArray();
+      const itemIds = gradeItems.map((i) => i.id);
+      const gradeEntries = itemIds.length ? await db.gradeEntries.where('itemId').anyOf(itemIds).toArray() : [];
+      await captureLocal(opts, { kind: 'course', rows: { courseDetails: details, courseEnrolments: enrolments, gradeItems, gradeEntries } });
+      await db.transaction('rw', [db.courseDetails, db.courseEnrolments, db.gradeItems, db.gradeEntries], async () => {
         await db.courseDetails.delete(courseId);
         await db.courseEnrolments.bulkDelete(enrolments.map((e) => e.id));
+        await db.gradeEntries.bulkDelete(gradeEntries.map((e) => e.id));
+        await db.gradeItems.bulkDelete(itemIds);
       });
     }
     await serverDelete(`/courses/${courseId}`, opts);
@@ -137,15 +143,17 @@ export const rosterStudentRepository = {
     else await serverWrite('PUT', studentPath(student.id), sealedApi(sealed));
   },
 
-  /** Deletes a persistent student with every enrolment; exam rows copied from them stay. */
+  /** Deletes a persistent student with every enrolment and grade; exam rows copied from them stay. */
   async delete(studentId: string, opts: DeleteOptions = {}): Promise<void> {
     if (resultsAreLocal()) {
       const rows = await db.rosterStudents.where('id').equals(studentId).toArray();
       const enrolments = await db.courseEnrolments.where('studentId').equals(studentId).toArray();
-      await captureLocal(opts, { kind: 'roster_student', rows: { rosterStudents: rows, courseEnrolments: enrolments } });
-      await db.transaction('rw', db.rosterStudents, db.courseEnrolments, async () => {
+      const gradeEntries = await db.gradeEntries.where('studentId').equals(studentId).toArray();
+      await captureLocal(opts, { kind: 'roster_student', rows: { rosterStudents: rows, courseEnrolments: enrolments, gradeEntries } });
+      await db.transaction('rw', [db.rosterStudents, db.courseEnrolments, db.gradeEntries], async () => {
         await db.rosterStudents.delete(studentId);
         await db.courseEnrolments.bulkDelete(enrolments.map((e) => e.id));
+        await db.gradeEntries.bulkDelete(gradeEntries.map((e) => e.id));
       });
       return;
     }

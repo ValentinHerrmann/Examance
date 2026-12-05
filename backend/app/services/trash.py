@@ -42,6 +42,7 @@ from app.models.exercise_contribution import ExerciseContribution, ExerciseContr
 from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.exercise_score import ExerciseScore
+from app.models.gradebook import GradeEntry, GradeItem
 from app.models.grading_review import GradingReview
 from app.models.logo import ExamLogo, TeacherLogo
 from app.models.omr_template_pin import OmrTemplatePin
@@ -74,6 +75,8 @@ TABLE_ORDER: tuple[str, ...] = (
     "exercise_contribution_resources",
     "roster_students",
     "course_enrolments",
+    "grade_items",
+    "grade_entries",
 )
 # Grading results: restoring them is a result write (server_results gate).
 RESULT_TABLES = frozenset(
@@ -84,6 +87,8 @@ RESULT_TABLES = frozenset(
         "grading_reviews",
         "roster_students",
         "course_enrolments",
+        "grade_items",
+        "grade_entries",
     }
 )
 _CHUNK = 500
@@ -395,11 +400,14 @@ async def snapshot_contribution(db: AsyncSession, contribution_id: uuid.UUID, cl
 
 
 async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
-    """A course with its enrolments; its exams keep their link back through a fill (the FK clears it)."""
+    """A course with its enrolments and gradebook; its exams keep their link back through a fill (the FK clears it)."""
     await db.flush()
     snap = Snapshot()
     await snap.add(db, Course, Course.id == course.id)
     await snap.add(db, CourseEnrolment, CourseEnrolment.course_id == course.id)
+    items = select(GradeItem.id).where(GradeItem.course_id == course.id)
+    await snap.add(db, GradeItem, GradeItem.course_id == course.id)
+    await snap.add(db, GradeEntry, GradeEntry.item_id.in_(items))
     linked = await db.execute(select(Exam.id).where(Exam.course_id == course.id))
     for (exam_id,) in linked:
         snap.fill(Exam, {"id": exam_id, "course_id": course.id}, ["course_id"], null=["course_id"])
@@ -407,11 +415,12 @@ async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
 
 
 async def snapshot_roster_student(db: AsyncSession, student_id: uuid.UUID) -> Snapshot:
-    """A persistent student with every enrolment."""
+    """A persistent student with every enrolment and grade."""
     await db.flush()
     snap = Snapshot()
     await snap.add(db, RosterStudent, RosterStudent.id == student_id)
     await snap.add(db, CourseEnrolment, CourseEnrolment.student_id == student_id)
+    await snap.add(db, GradeEntry, GradeEntry.student_id == student_id)
     return snap
 
 
@@ -419,6 +428,22 @@ async def snapshot_enrolment(db: AsyncSession, enrolment_id: uuid.UUID) -> Snaps
     await db.flush()
     snap = Snapshot()
     await snap.add(db, CourseEnrolment, CourseEnrolment.id == enrolment_id)
+    return snap
+
+
+async def snapshot_grade_item(db: AsyncSession, item_id: uuid.UUID) -> Snapshot:
+    """A grade item with every grade on it (issue #375)."""
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, GradeItem, GradeItem.id == item_id)
+    await snap.add(db, GradeEntry, GradeEntry.item_id == item_id)
+    return snap
+
+
+async def snapshot_grade_entry(db: AsyncSession, entry_id: uuid.UUID) -> Snapshot:
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, GradeEntry, GradeEntry.id == entry_id)
     return snap
 
 
@@ -781,7 +806,7 @@ async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: u
         select(TrashItem)
         .where(
             TrashItem.teacher_id == teacher.id,
-            TrashItem.kind.in_(("roster_student", "enrolment")),
+            TrashItem.kind.in_(("roster_student", "enrolment", "grade_entry")),
         )
         .options(defer(TrashItem.payload))
     )

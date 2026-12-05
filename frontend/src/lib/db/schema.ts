@@ -392,6 +392,8 @@ export interface CourseRecord extends MaybeUndecryptable {
   notes?: string;
   /** The course this one was rolled over from. Decrypted only. */
   predecessorId?: string;
+  /** Grading structure of the gradebook (issue #375); absent until the teacher picks one. Decrypted only. */
+  gradingScheme?: GradingScheme;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -427,6 +429,102 @@ export interface EnrolmentRecord extends MaybeUndecryptable {
   /** ISO date the student left the course (drop-out, change of school); a left student is skipped by new exams and syncs. Decrypted only. */
   leftOn?: string;
   leftNote?: string;
+  payloadCt?: Uint8Array;
+  payloadIv?: Uint8Array;
+}
+
+/** The course's grading scale (issue #375): grades 1–6 (Sek I) or 0–15 points (Oberstufe). */
+export type CourseScale = 'grades' | 'points15';
+
+/** How a grade item is marked: the course's scale, grades or points explicitly, raw points out of `maxPoints` (converted through a grading key) or the scheme's symbols. */
+export type GradeItemScale = 'course' | 'grades' | 'points15' | 'raw' | 'symbols';
+
+/** A symbol mark (++, +, o, -) and what it counts in the course scale; null = a note that never counts. */
+export interface GradeSymbol {
+  symbol: string;
+  value: number | null;
+}
+
+export interface GradeCategory {
+  id: string;
+  name: string;
+  /** Relative weight against the other categories (2:1, 50:50, …). */
+  weight: number;
+  /** Written exams of the course land here by default. */
+  examDefault?: boolean;
+}
+
+/** A term (Halbjahr) of the school year, starting on `start` (MM-DD) and running until the next term starts. */
+export interface GradeTerm {
+  id: string;
+  name: string;
+  start: string;
+}
+
+/** A course's grading structure (issue #375, `lib/gradebook/schemes.ts`), sealed with the course details. */
+export interface GradingScheme {
+  /** The built-in template it started from (`custom` once nothing matches). */
+  templateId: string;
+  scale: CourseScale;
+  /** Grades 1–6 may carry tendencies (1+, 2-), worth ± `tendencyStep`. */
+  tendencies: boolean;
+  tendencyStep: number;
+  symbols: GradeSymbol[];
+  categories: GradeCategory[];
+  terms: GradeTerm[];
+  /** Also show the whole-year average (Sek I: Jahreszeugnis). */
+  yearAverage: boolean;
+}
+
+export type GradeItemType = 'oral' | 'presentation' | 'project' | 'quiz' | 'abfrage' | 'practical' | 'other' | 'exam' | 'final';
+
+/** A team of a presentation or project; a team grade is copied to its members, who can each be changed. */
+export interface GradeTeam {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
+/** Something graded in a course (issue #375): everything but the ids is sealed. Exam items hold only the settings of a linked exam (grades come live from its results); final items hold manual term grades. */
+export interface GradeItemRecord extends MaybeUndecryptable {
+  id: string;
+  courseId: string;
+  updatedAt?: string;
+  title?: string;
+  type?: GradeItemType;
+  /** Name of an `other` item type. */
+  customType?: string;
+  categoryId?: string;
+  /** ISO date. */
+  date?: string;
+  termId?: string;
+  scale?: GradeItemScale;
+  /** Raw-point items: the maximum and the key from percent to the course scale. */
+  maxPoints?: number;
+  gradingKey?: GradingKeyConfig;
+  /** Weight within its category; absent = 1. */
+  weight?: number;
+  teams?: GradeTeam[];
+  examId?: string;
+  /** Kept in the list but left out of every average. */
+  excluded?: boolean;
+  payloadCt?: Uint8Array;
+  payloadIv?: Uint8Array;
+}
+
+/** One student's grade on one item (issue #375); everything but the ids is sealed. */
+export interface GradeEntryRecord extends MaybeUndecryptable {
+  id: string;
+  itemId: string;
+  studentId: string;
+  updatedAt?: string;
+  /** Numeric mark on the item's scale (a grade, 0–15 points or raw points). */
+  value?: number;
+  /** Symbol of a symbol item. */
+  symbol?: string;
+  note?: string;
+  /** Set while the grade is the copy of this team's grade. */
+  fromTeam?: string;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -602,8 +700,8 @@ export interface LocalTrashRecord {
   id: string;
   /** One UI action; shared with the server trash entries of the same action. */
   groupId: string;
-  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'course' | 'roster_student' | 'enrolment';
-  /** Missing on course and roster entries (issue #374), which belong to no exam. */
+  kind: 'exam' | 'student' | 'submission' | 'scores' | 'grading' | 'course' | 'roster_student' | 'enrolment' | 'grade_item' | 'grade_entry';
+  /** Missing on course, roster and gradebook entries (issues #374, #375), which belong to no exam. */
   examId?: string;
   /** Plain course title of a course entry, for the Trash page. */
   courseTitle?: string;
@@ -620,6 +718,8 @@ export interface LocalTrashRecord {
     courseDetails?: CourseRecord[];
     rosterStudents?: RosterStudentRecord[];
     courseEnrolments?: EnrolmentRecord[];
+    gradeItems?: GradeItemRecord[];
+    gradeEntries?: GradeEntryRecord[];
   };
   /** Submissions as they were before an in-place clear (grading); put back only while still cleared. */
   cleared?: SubmissionRecord[];
