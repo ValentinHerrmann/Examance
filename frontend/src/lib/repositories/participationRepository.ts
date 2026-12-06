@@ -50,7 +50,7 @@ export const participationServerReads = {
 };
 
 /** Stored (sealed) local notes of one course, or of every course. */
-async function storedParticipationNotes(courseId?: string): Promise<ParticipationNoteRecord[]> {
+function storedParticipationNotes(courseId?: string): Promise<ParticipationNoteRecord[]> {
   return courseId ? db.participationNotes.where('courseId').equals(courseId).toArray() : db.participationNotes.toArray();
 }
 

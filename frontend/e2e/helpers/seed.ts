@@ -38,6 +38,15 @@ function currentCourseId(page: Page): string {
   return id;
 }
 
+/** Adds one student to the open course through its add dialog. */
+async function addCourseStudent(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: await t(page, 'courses.detail.addStudent') }).click();
+  const add = page.getByRole('dialog', { name: await t(page, 'lms.students.add.title') });
+  await add.getByRole('textbox', { name: await t(page, 'lms.students.colName') }).fill(name);
+  await add.getByRole('button', { name: await t(page, 'lms.students.add.save') }).click();
+  await add.waitFor({ state: 'hidden' });
+}
+
 /** Creates a course with a few roster students and the default grading structure through the app's own screens (names are sealed, so no API shortcut); returns the course id. */
 export async function seedCourse(page: Page): Promise<string> {
   await page.goto('/courses');
@@ -47,13 +56,7 @@ export async function seedCourse(page: Page): Promise<string> {
   await form.getByRole('button', { name: await t(page, 'courses.form.create') }).click();
   await page.waitForURL(/\/courses\/[^/?#]+$/);
   const courseId = currentCourseId(page);
-  for (const name of COURSE_STUDENTS) {
-    await page.getByRole('button', { name: await t(page, 'courses.detail.addStudent') }).click();
-    const add = page.getByRole('dialog', { name: await t(page, 'lms.students.add.title') });
-    await add.getByRole('textbox', { name: await t(page, 'lms.students.colName') }).fill(name);
-    await add.getByRole('button', { name: await t(page, 'lms.students.add.save') }).click();
-    await add.waitFor({ state: 'hidden' });
-  }
+  for (const name of COURSE_STUDENTS) await addCourseStudent(page, name); // NOSONAR: UI steps run in order in one browser
   await page.goto(`/courses/${courseId}/grades`);
   await page.getByRole('button', { name: await t(page, 'gradebook.empty.choose') }).click();
   await page.getByRole('dialog', { name: await t(page, 'gradebook.scheme.title') }).getByRole('button', { name: await t(page, 'common.save') }).click();

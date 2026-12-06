@@ -30,8 +30,9 @@ const neighbours = ({ c, r }: { c: number; r: number }): string[] => [cellKey(c 
 function component(start: string, left: Set<string>): string[] {
   const table = [start];
   left.delete(start);
-  for (let i = 0; i < table.length; i++) {
-    const at = parseCell(table[i]);
+  // for...of visits the cells pushed during the walk too (breadth-first search).
+  for (const cell of table) {
+    const at = parseCell(cell);
     for (const next of at ? neighbours(at) : []) {
       if (left.delete(next)) table.push(next);
     }

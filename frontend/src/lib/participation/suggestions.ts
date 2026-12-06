@@ -62,8 +62,9 @@ export function takeOverMarks(
   for (const studentId of studentIds) {
     if (isOverride(entryOf(studentId))) continue;
     const s = suggestions.get(studentId);
-    const value = s && !s.belowMin && s.value !== null ? takeOverValue(s.value, item, scheme) : null;
-    if (s && s.value !== null && value !== null) marks.push({ studentId, mark: { value, takenFrom: s.value } });
+    if (!s || s.belowMin || s.value === null) continue;
+    const value = takeOverValue(s.value, item, scheme);
+    if (value !== null) marks.push({ studentId, mark: { value, takenFrom: s.value } });
   }
   return { marks, skipped: studentIds.length - marks.length };
 }
