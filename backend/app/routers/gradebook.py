@@ -79,7 +79,15 @@ async def put_grade_item(
     """Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row."""
     await sealed_rows.own_course(db, teacher, body.course_id)
     row = await sealed_rows.upsert_sealed(
-        db, GradeItem, item_id, teacher, body, {"course_id": body.course_id}, _ITEM_MISSING
+        db,
+        GradeItem,
+        item_id,
+        teacher,
+        body,
+        {"course_id": body.course_id},
+        _ITEM_MISSING,
+        # Two first writes of one new item (a grade and its settings) race to insert: 409, never 500.
+        ("The grade item was just created.", "ERR_GRADE_ITEM_EXISTS"),
     )
     return _item_out(row)
 

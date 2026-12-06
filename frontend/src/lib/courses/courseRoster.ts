@@ -86,6 +86,7 @@ export async function newRosterStudent(contact: Contact): Promise<RosterStudentR
     email: contact.email ?? undefined,
     ...(contact.source === 'mebis' && id ? { mebisId: id } : {}),
     ...(contact.source === 'artemis' && id ? { artemisId: id } : {}),
+    ...(contact.login ? { artemisLogin: contact.login } : {}),
     stickerRaw: formatStudentQr(name, contact.id || (await stickerId(name))),
   };
 }
@@ -138,7 +139,14 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
   const byStudent = new Map(members.map((m) => [m.student.id, m]));
   for (const { student: row, changes } of plan.update) {
     const member = byStudent.get(row.pseudonymHmac);
-    if (member) await rosterStudentRepository.save(withRowFields(member.student, { ...row, ...changes }), key); // NOSONAR: one row at a time keeps the order and the error report simple
+    const login = plan.logins.get(row.pseudonymHmac);
+    if (member) await rosterStudentRepository.save({ ...withRowFields(member.student, { ...row, ...changes }), ...(login ? { artemisLogin: login } : {}) }, key); // NOSONAR: one row at a time keeps the order and the error report simple
+  }
+  // A list that changes nothing else may still bring the Artemis usernames.
+  const updated = new Set(plan.update.map((u) => u.student.pseudonymHmac));
+  for (const [id, login] of plan.logins) {
+    const member = byStudent.get(id);
+    if (member && !updated.has(id) && member.student.artemisLogin !== login) await rosterStudentRepository.save({ ...member.student, artemisLogin: login }, key); // NOSONAR: as above
   }
   const next = nextClassPosition(members.map(asListRow));
   for (const [i, contact] of plan.add.entries()) {

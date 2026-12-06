@@ -4,11 +4,11 @@ editLink: false
 
 # Notenbuch {#gradebook}
 
-Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr. Schriftliche Tests wie eine Stegreifaufgabe sind Prüfungen: Legen Sie sie unter **Prüfungen** an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.
+Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten und Leistungsnachweise**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr. Schriftliche Tests wie eine Stegreifaufgabe sind Prüfungen: Legen Sie sie unter **Prüfungen** an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.
 
 ## Bewertungsschema wählen {#scheme}
 
-Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlagen:
+Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kurs bewertet wird. Vorlagen:
 
 - **Bayern Sek I**: Noten 1–6 mit Tendenzen (2+, 2-), große zu kleinen Leistungsnachweisen 2 : 1, dazu ein Durchschnitt für das ganze Schuljahr.
 - **Bayern Oberstufe**: 0–15 Punkte, Klausuren zu kleinen Leistungsnachweisen 1 : 1, je Halbjahr.
@@ -26,20 +26,20 @@ Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlag
 
 **Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
 
-**Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, ein Klick auf die Spaltenüberschrift einer Bewertung öffnet es später. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
+**Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, der Stift in der Spaltenüberschrift einer Bewertung öffnet es später. Der Titel der Spalte öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlichen Noten die Mitarbeit. Einfache Noten haben keine eigene Seite; der Titel erklärt nur, dass Sie sie direkt in der Tabelle ändern. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
 
 - in der Skala des Kurses (Noten oder Punkte),
 - in der anderen Skala (Punkte in einem Notenkurs oder umgekehrt),
 - in **Rohpunkten** mit Höchstpunktzahl und Notenschlüssel (zum Beispiel 17 von 20 Punkten),
 - mit **Symbolen** aus dem Bewertungsschema.
 
-Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte und Noten nach der amtlichen Tabelle (15 Punkte = 0,7, 14 = 1, 11 = 2 … 0 = 6), Rohpunkte über den Notenschlüssel, Symbole über ihre Werte.
+Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte und Noten nach der amtlichen Tabelle (15 Punkte = 0,7, 14 = 1, 11 = 2 … 0 = 6), Rohpunkte über den Notenschlüssel, Symbole über ihre Werte. Eine Rohpunkte-Spalte zeigt in der Tabelle die Note, die Punkte klein darunter.
 
 **Nicht in die Durchschnitte einrechnen** lässt eine Bewertung in der Tabelle stehen, ohne dass sie zählt.
 
-**Teams.** Referate und Projekte können Teams haben. In der Klassenliste bekommt ein Team eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten.
+**Gruppen.** Referate und Projekte können Gruppen haben. In der Klassenliste bekommt eine Gruppe eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten. Mit einem [Bewertungsbogen](criterion-sheets.md#teams) bewerten Sie Gruppen direkt im Bogen.
 
-**Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Ein Klick auf die Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
+**Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Der Stift in der Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest, ihr Titel öffnet die Prüfung. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
 
 ## Noten eintragen {#entry}
 
@@ -101,4 +101,4 @@ In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr sel
 
 ## Datenschutz {#privacy}
 
-Noten, Notizen, Titel und Teams werden verschlüsselt und dort gespeichert, wo Ihre Ergebnisse liegen: auf dem Server im Modus „alles auf dem Server“, nur in diesem Browser im Hybrid-Modus. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um, sie sind Teil einer [Sicherung](backup.md) des ganzen Arbeitsbereichs, kommen beim Löschen in den [Papierkorb](trash.md) und gehören zum Datenexport und zur Löschung eines Schülers unter **Verlauf**.
+Noten, Notizen, Titel und Gruppen werden verschlüsselt und dort gespeichert, wo Ihre Ergebnisse liegen: auf dem Server im Modus „alles auf dem Server“, nur in diesem Browser im Hybrid-Modus. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um, sie sind Teil einer [Sicherung](backup.md) des ganzen Arbeitsbereichs, kommen beim Löschen in den [Papierkorb](trash.md) und gehören zum Datenexport und zur Löschung eines Schülers unter **Verlauf**.

@@ -14,6 +14,7 @@ import { registerExerciseTools } from './tools/exercises';
 import { registerLibraryTools } from './tools/library';
 import { registerResourceTools } from './tools/resources';
 import { registerResultTools } from './tools/results';
+import { registerRubricTools } from './tools/rubrics';
 import { registerScanTools } from './tools/scans';
 import { registerScoreTools } from './tools/scores';
 import { registerAnnotationTools } from './tools/annotations';
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
   registerExamTools(ctx);
   registerLibraryTools(ctx);
   registerResourceTools(ctx);
+  registerRubricTools(ctx);
   // Student tools only with the local flag and a key part; each answers why while its scope is not in effect (hybrid, switch off).
   if (config.allowStudentData && config.keySecret) {
     const student = { ...ctx, keys: new KeyRing(api, config, me.email), requested: new Set(me.scopes) };

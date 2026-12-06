@@ -32,7 +32,7 @@ Issue #375. User guide: [Gradebook](../user/gradebook.md). Builds on [courses an
 
 ## Adding a grade type's own entry flow
 
-A type issue adds a component under `components/gradebook/` opened from the item (for example a rubric for presentations). It writes only through `saveMark` or the repositories and keeps the result a `GradeEntryRecord` on the item's scale; extra structure (rubric scores, quiz parts) goes into new sealed fields on the item or the entry, added to the codec's `sealed` list. `entryValue` stays the only conversion into averages.
+A type issue adds a component under `components/gradebook/` opened from the item (for example a rubric for presentations). It writes only through `saveMark` or the repositories and keeps the result a `GradeEntryRecord` on the item's scale; extra structure (rubric scores, quiz parts) goes into new sealed fields on the item or the entry, added to the codec's `sealed` list. `entryValue` stays the only conversion into averages. The first such flow is the criterion sheet (its own page per sheet use, `criterion_sheets.md`).
 
 ## Storage modes, trash, backup, GDPR
 

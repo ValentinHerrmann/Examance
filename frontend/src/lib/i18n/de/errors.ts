@@ -58,6 +58,8 @@ export const errors = {
         ERR_MAIL_UNAVAILABLE: 'Auf diesem Server ist kein E-Mail-Versand eingerichtet.',
         ERR_EXAM_NOT_FOUND: 'Diese Prüfung gibt es nicht (mehr), oder sie gehört zu einem anderen Konto.',
         ERR_OMR_PIN_TOO_LARGE: 'Das Antwortbogen-Layout ist zu groß zum Speichern.',
+        ERR_GRADE_ITEM_EXISTS: 'Diese Bewertung wurde gerade gleichzeitig angelegt. Bitte noch einmal speichern.',
+        ERR_GRADE_ENTRY_EXISTS: 'Für diese Person gibt es in dieser Bewertung schon eine Note. Laden Sie die Seite neu.',
         ERR_TEACHER_ROLE_REQUIRED: 'Administrationskonten verwalten Benutzer und Server. Für Prüfungen und Aufgaben brauchen Sie ein Lehrkraft-Konto.',
         ERR_SHARE_SOURCE_CHANGED: 'Die Quelle hat sich inzwischen geändert. Bitte prüfen Sie die Änderungen erneut.',
         ERR_SHARE_SOURCE_UNAVAILABLE: 'Die Quelle dieser Aufgabe wird nicht mehr geteilt.',

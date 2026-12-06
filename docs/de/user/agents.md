@@ -68,7 +68,9 @@ Der Zugang wird **nur einmal** angezeigt. Kopieren Sie ihn direkt in die Konfigu
 | Aufgaben schreiben | Aufgaben anlegen, auch **Multiple-Choice-Fragen** mit Lösungsschlüssel und Punktabzug je falschem Kreuz, einer Aufgabe **Varianten** hinzufügen und Aufgaben duplizieren; Name, Thema, Jahrgangsstufe und Fach aller Varianten auf einmal ändern, Aufgaben als Favorit markieren oder archivieren; Bilder und PDFs anhängen, umbenennen und entfernen. Jede Änderung am Aufgabentext wird als **neue Version** gespeichert, Ihre bisherige Version bleibt erhalten. Löschen verschiebt eine Aufgabe in den [Papierkorb](./trash). Setzt **Aufgaben lesen** voraus |
 | Prüfungen lesen | Ihre Prüfungen mit Aufgaben und Reihenfolge lesen und kompilieren |
 | Prüfungen schreiben | Prüfungen anlegen und duplizieren (nie mit Schülerinnen, Schülern oder Ergebnissen), ihre Angaben ändern, Aufgaben hinzufügen, entfernen und umordnen, Multiple-Choice-Fragen in **MC-Blöcke** fassen und Überschrift, Bewertungstext und Fragen eines Blocks ändern sowie **Versionen** hinzufügen oder entfernen (Gruppen B–D und Nachschriften, wie in der App mit punktgleichen Varianten gefüllt). Löschen kann ein Agent Prüfungen nicht. Setzt **Prüfungen lesen** und **Aufgaben lesen** voraus |
-| Geteilte Aufgaben | In Aufgaben suchen, die Kolleginnen und Kollegen geteilt haben, und sie in die eigene Sammlung übernehmen |
+| Bewertungsbögen lesen | Ihre [Bewertungsbögen](./criterion-sheets) für Referate und Projekte lesen (nie Noten) |
+| Bewertungsbögen schreiben | Bewertungsbögen anlegen und ändern; Löschen verschiebt einen Bogen in den [Papierkorb](./trash). Schon vergebene Noten ändern sich nie. Setzt **Bewertungsbögen lesen** voraus |
+| Geteiltes Material | In Aufgaben und Bewertungsbögen suchen, die Kolleginnen und Kollegen geteilt haben, und sie in die eigene Sammlung übernehmen |
 | Auf dem Server kompilieren | Nur als Ausweg, wenn die Engine auf Ihrem Rechner versagt |
 
 Drucklayout, Schülerinnen und Schüler, Scannen und Korrigieren bleiben in der App.

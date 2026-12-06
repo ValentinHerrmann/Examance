@@ -1,0 +1,57 @@
+---
+editLink: false
+---
+
+# Bewertungsbögen {#criterion-sheets}
+
+Ein Bewertungsbogen bewertet ein Referat oder ein Projekt Kriterium für Kriterium, wie die Papierbögen vieler Schulen. Ihre Bögen verwalten Sie im Menü unter **Bewertungsbögen** und verwenden einen, wann immer Sie im [Notenbuch](gradebook.md) eine Note für ein Referat oder Projekt anlegen.
+
+## Bogen anlegen {#create}
+
+**Neuer Bewertungsbogen** öffnet den Editor. Er speichert sich beim Tippen selbst.
+
+- **Punkte pro Kriterium**: Jedes Kriterium hat Stufen wie 0–3 BE, jede mit einer optionalen Beschreibung. Ein **Faktor** multipliziert die Stufe; ein negativer Faktor zieht ab (etwa −5 für Unpünktlichkeit). Die Summe ergibt über den Notenschlüssel der Spalte die Note; das Maximum zählt nur positive Faktoren.
+- **Note pro Kriterium**: Jedes Kriterium bekommt eine Note mit einer **Gewichtung**; die Gesamtnote ist der gewichtete Durchschnitt.
+- **Abschnitte** fassen Kriterien unter Überschriften zusammen. **Kommentarzeilen** nehmen freien Text je Schülerin oder Schüler auf und, wenn Sie es einschalten, eine Bewertung, die wie ein Kriterium zählt.
+- Ein Bogen kann **mehrere Noten** ergeben (etwa eine für die schriftliche Ausarbeitung und eine für den Vortrag). Jede Note wird eine eigene Spalte im Notenbuch, und Sie füllen alle auf einer Seite aus.
+
+Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Präsentation behält den Bogen so, wie er war, bis Sie die Änderungen in ihrem Reiter **Bogen** übernehmen.
+
+## Referat oder Projekt planen {#plan}
+
+Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note** → **Referat / Präsentation** oder **Projektarbeit**. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt), oder wählen Sie **Ohne Bogen** für eine einfache Note je Schüler. Mit einem Bogen öffnet **Weiter zum Plan** die eigene Seite der Präsentation. Ein Klick auf den Spaltentitel oder eine Zelle in der Notentabelle öffnet dieselbe Seite, und die Startseite zeigt die Vorträge von heute und dieser Woche.
+
+Die Seite hat fünf Reiter: **Bogen**, **Plan**, **Bewerten**, **Ergebnisse** und **Einstellungen**. **Drucken / Exportieren** oben enthält alles zum Drucken: den Bogen der Gruppe oder Person, die Sie gerade bewerten, alle ausgefüllten Bögen, einen leeren Bogen, den Plan als PDF und die [Artemis-Teamdatei](#artemis).
+
+Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Zeile ist eine Gruppe oder eine Person, die allein präsentiert, mit ihrer Nummer in der Reihenfolge, ihrem Datum und ihrem Thema; die Zeilen sind nach Tagen gruppiert.
+
+- **Gruppen à 3 bilden** (oder jede andere Größe) teilt die Klasse nach Liste oder zufällig auf. **+ Gruppe** fügt eine leere hinzu.
+- Ziehen Sie einen Namen in eine andere Gruppe oder eine Zeile am Griff an eine neue Stelle. Ohne Maus tippen Sie einen Namen an und dann **Hierher** bei der Zielgruppe oder **Allein präsentieren**.
+- **+ Schüler…** in einer Gruppe fügt jemanden ohne Gruppe hinzu. Wer am Tag der Gruppe fehlt, nehmen Sie aus der Gruppe (×); er bekommt eine eigene Zeile mit dem Datum der Gruppe, das Sie dort ändern.
+- Wer in keiner Gruppe ist, präsentiert allein. Für Einzelreferate bilden Sie einfach keine Gruppen: Jede Schülerin und jeder Schüler hat eine Zeile.
+
+## Mit einem Bogen bewerten {#grading}
+
+Der Reiter **Bewerten** zeigt den Plan nach Tagen, unter jeder Gruppe ihre Mitglieder, jeweils mit Stand (fertig bewertet, teilweise, noch offen) und Ergebnis. Er öffnet beim ersten Vortrag von heute, der noch nicht fertig bewertet ist. Wählen Sie links jemanden (oder mit ↑/↓), tippen Sie für jedes Kriterium eine Stufe oder Note an und schreiben Sie die Kommentare; **Weiter** folgt dem Plan. Auf dem Handy ist die Liste ein Auswahlfeld mit Pfeilen. Die Überschrift zeigt Thema, Tag und Platz im Plan. Das Ergebnis steht unter jeder Note. **Note selbst festlegen** (bei Punkten: **Punkte selbst festlegen**) ersetzt das berechnete Ergebnis; leeren Sie das Feld, gilt wieder das berechnete.
+
+**Ergebnisse** zeigt alle Schüler unter ihrer Gruppe mit jeder Note des Bogens; ein Stift markiert ein selbst festgelegtes Ergebnis, ein Personensymbol ein Mitglied, das von seiner Gruppe abweicht. Ein Name öffnet dort das Bewerten. **Einstellungen** enthält Kategorie, Gewicht, Halbjahr und Notenschlüssel der Spalte und löscht die ganze Präsentation.
+
+Der Reiter **Bogen** zeigt den Bogen wie gedruckt. **Im Bogen-Editor bearbeiten** öffnet ihn in der Bibliothek; solange nichts bewertet ist, übernimmt die Präsentation die Änderungen sofort, und **Anderen Bogen wählen** tauscht ihn aus. Nach der ersten Bewertung warten Änderungen auf **Änderungen übernehmen**, das die berechneten Ergebnisse neu berechnet (selbst festgelegte bleiben).
+
+## Gruppen {#teams}
+
+Gruppen legen Sie im Reiter **Plan** an; sie gelten für alle Noten des Bogens. Jede Schülerin und jeder Schüler ist in höchstens einer Gruppe. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Jedes Kriterium, oder ein ganzer Abschnitt, hat eine Gruppenart:
+
+- **Gemeinsam, einzeln änderbar** (Standard): Der Wert der Gruppe gilt für alle Mitglieder, und Sie können ihn für Einzelne ändern; die Zeile zeigt dann, dass sie abweicht, und **Wert der Gruppe übernehmen** stellt ihn wieder her.
+- **Gemeinsam**: ein Wert für die ganze Gruppe. Sie können ihn auch bei einem Mitglied ändern; die Änderung gilt dann für die ganze Gruppe.
+- **Einzeln**: Jede Schülerin und jeder Schüler wird für sich bewertet. Diese Zeilen erscheinen nicht bei der Gruppe; wählen Sie dafür einen Schüler.
+
+### Artemis-Teamdateien {#artemis}
+
+**Artemis-Teamdatei** im Reiter Plan übernimmt die Gruppen aus einem Artemis-Teamexport (eine JSON-Liste mit `teamName`, `username`, `firstName`, `lastName`). Jeder Eintrag wird über den Artemis-Benutzernamen einem Schüler des Kurses zugeordnet, sonst über den Namen; eine Vorschau zeigt die Gruppen, Einträge ohne oder mit mehreren passenden Schülern und Schüler ohne Gruppe. **Übernehmen** ersetzt alle Gruppen. **Für Artemis exportieren** (auch unter **Drucken / Exportieren**) schreibt dasselbe Format. Benutzernamen kommen aus einer importierten Teamdatei oder beim Laden der Klassenliste aus Artemis; wer keinen hat, bekommt ein leeres `username`, und Examance fragt vor dem Export nach.
+
+## Teilen {#sharing}
+
+Erlaubt Ihre Administration das Teilen, macht **Teilen** einen Bogen für Kolleginnen und Kollegen unter **Von anderen geteilt** sichtbar. Sie übernehmen ihn mit **In meine Bögen übernehmen** und arbeiten mit ihrer Kopie. Ändern Sie Ihren Bogen, zeigt deren Kopie eine neue Fassung an; **Neue Fassung übernehmen** aktualisiert sie. Wurde die Kopie inzwischen geändert, fragt Examance vorher, weil diese Änderungen ersetzt würden. Eine Kopie lässt sich nicht als eigener Bogen weiter teilen.
+
+Gelöschte Bögen landen im [Papierkorb](trash.md).
