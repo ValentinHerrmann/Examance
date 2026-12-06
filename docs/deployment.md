@@ -194,6 +194,8 @@ sequenceDiagram
 
 There is exactly **one** preview instance, shared by all open PRs — the newest non-draft push wins. `concurrency: cancel-in-progress: false`: a newer push queues behind the running deploy (GitHub keeps only the newest pending run), so a deploy is never cancelled mid-freeze or mid-migration; production uses the same so a release deploy is never interrupted.
 
+**Migrations of another PR (preview only).** Two open PRs can each add a migration on the same parent (say both a `0083_…`). When the preview database sits at a revision the new image does not know, the deploy step rewinds it after the maintenance backup and before `migrate`: the image still running, which has those migration files, runs `alembic downgrade` to the newest revision both chains share, and the new image then upgrades as usual. The other PR's tables and their preview data are dropped; its next deploy rewinds the other way. Production never rewinds: there, migrations run forward only. Every migration's `downgrade()` therefore has to work (a no-op is fine where Postgres cannot undo, such as an enum value).
+
 **Selective deploys (pull requests only).** The `version` job's *Decide which sides to deploy* step skips a side when the stack already runs it from the same `<VERSION>-PR#<n>` and none of its inputs changed:
 
 | Side | Baseline (what is deployed) | Inputs compared | Also required |
