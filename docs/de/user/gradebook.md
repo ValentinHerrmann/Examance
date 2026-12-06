@@ -26,6 +26,8 @@ Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlag
 
 **Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
 
+**Mündliche Mitarbeit** ist ein Sonderfall: Sie sammelt über einen Zeitraum viele kleine Einträge statt einer Note und schlägt daraus die Note vor. Siehe [Mitarbeit](participation.md).
+
 **Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, ein Klick auf die Spaltenüberschrift einer Bewertung öffnet es später. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
 
 - in der Skala des Kurses (Noten oder Punkte),

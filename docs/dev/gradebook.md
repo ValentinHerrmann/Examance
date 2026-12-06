@@ -1,17 +1,17 @@
 # Gradebook
 
-Issue #375. User guide: [Gradebook](../user/gradebook.md). Builds on [courses and persistent students](courses.md) (issue #374): every grade is keyed on a persistent student and a course. This issue lays the structure and one shared entry flow; each grade type (oral participation, presentation, project, oral quiz, practical work). Written tests (a test, a Stegreifaufgabe) are exams: they are created under Exams, linked to the course and appear as exam items, so there is no typed quiz type gets its own entry flow in a follow-up issue.
+Issue #375. User guide: [Gradebook](../user/gradebook.md). Builds on [courses and persistent students](courses.md) (issue #374): every grade is keyed on a persistent student and a course. This issue lays the structure and one shared entry flow (`GradeEntry`); a grade type that needs more gets its own entry flow in a follow-up issue (oral participation did, issue #389: [participation](participation.md)). Written tests (a test, a Stegreifaufgabe) are exams: they are created under Exams, linked to the course and appear as exam items, so there is no typed written-test type.
 
 ## Model
 
 | Entity | Server | Hybrid home | Plain | Sealed |
 |---|---|---|---|---|
-| Grading scheme | inside `courses.details_*` | `db.courseDetails` | | `CourseRecord.gradingScheme`: scale (`grades` 1–6 or `points15`), tendencies, symbols with values, categories with weights and the exam default, terms (start `MM-DD`), year average |
+| Grading scheme | inside `courses.details_*` | `db.courseDetails` | | `CourseRecord.gradingScheme`: scale (`grades` 1–6 or `points15`), tendencies, symbols (the course's own list: name, `value` on the scale or `null`, optional `points`), participation calculation, categories with weights and the exam default, terms (start `MM-DD`), year average |
 | Grade item | `grade_items` | `db.gradeItems` | `id`, `course_id` | title, type, custom type, category, date, term, scale, max points and grading key (raw points), weight, teams, `examId`, excluded |
 | Grade | `grade_entries` (unique per item and student) | `db.gradeEntries` | `id`, `item_id`, `student_id` | value, symbol, tendency, note, `fromTeam`, `convertedTo` |
 
 - Codecs in `crypto/recordCodec.ts`: the scheme rides in `COURSE_CODEC`; `GRADE_ITEM_CODEC` (`gradeItem:v1:<id>:<course>`) and `GRADE_ENTRY_CODEC` (`gradeEntry:v1:<id>:<item>:<student>`), so a payload copied onto another row fails to open.
-- Item types: `oral`, `presentation`, `project`, `quiz`, `abfrage`, `practical`, `other` (custom name) are typed by the teacher; `exam` and `final` are generated:
+- Item types: `oral`, `presentation`, `project`, `abfrage`, `practical`, `other` (custom name) are typed by the teacher; `exam` and `final` are generated:
   - **Exam items** hold only the gradebook settings of a linked exam (category, weight, term, excluded). Their id is `examItemId(course, exam)` (`gradebook/itemIds.ts`, a SHA-256-derived UUID), so it is the same in every tab and stays generated until the settings change. Grades are never copied: `loadExamGrades` computes them live from the exam's results and grading key (`loadResults`, `examGrades.ts`), keyed by the exam rows' sealed `rosterStudentId`; provisional results show but do not count; graded rows without a link are counted as `unlinked`. An exam key with a grade above 6 is read as points (`keyScale`).
   - **Final items** (`finalItemId(course, term)`) hold the teacher's own report grade per term; they never enter an average.
 - Teams (`GradeTeam`, sealed on the item): a team grade is copied to members by `teams.ts` `teamEntries` with `fromTeam`; a member's own grade (no `fromTeam`) is never overwritten. GDPR erasure removes the student from every team: live items in both places (an old copy can outlive a move, `eraseTeamMember`) and trashed items in this browser. A server trash entry is sealed, so its team list keeps the erased student's pseudonymous id until the entry expires; their grades are stripped from it.
@@ -32,7 +32,7 @@ Issue #375. User guide: [Gradebook](../user/gradebook.md). Builds on [courses an
 
 ## Adding a grade type's own entry flow
 
-A type issue adds a component under `components/gradebook/` opened from the item (for example a rubric for presentations). It writes only through `saveMark` or the repositories and keeps the result a `GradeEntryRecord` on the item's scale; extra structure (rubric scores, quiz parts) goes into new sealed fields on the item or the entry, added to the codec's `sealed` list. `entryValue` stays the only conversion into averages.
+A type that needs more than the class list gets its own page, table and sealed data, and hands its result back as an ordinary grade. Oral participation (issue #389, [participation](participation.md)) is the first: its own route tab with its own table (`participation_notes`, bound to course and student), a suggestion computed from the notes, and a take-over in `GradeEntry` (a row snippet and "take over all") that stores a normal `GradeEntryRecord` through `saveMark`/`importMarks` with `takenFrom`. The recipe: write only through the repositories or `saveMark`, keep the result a grade on the item's scale, put extra structure in new sealed fields on the item or entry (added to the codec's `sealed` list) or in a new table of its own, and leave `entryValue` the only conversion into averages. Symbols are the scheme's one list (`GradeSymbol`: name, `value` or `null`, optional `points`); symbol items, `GradeValuePicker`, `parseGradeInput` and participation all read it.
 
 ## Storage modes, trash, backup, GDPR
 

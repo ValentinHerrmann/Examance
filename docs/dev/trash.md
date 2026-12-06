@@ -34,8 +34,8 @@ Columns: `id`, `teacher_id` (FK, cascade), `group_id`, `kind`, `exam_id` (no FK,
 | `teacher_logo` | `PUT`/`DELETE /user/logo` dropping an own logo | fill/insert of the logo row |
 | `exam_logo` | `PUT /exams/{id}/logo` (mode account or none dropping an own file) | fill/insert of the logo row |
 | `contribution` | reject or withdraw a proposal | fill: LaTeX body, answers, status and decision cleared by the close, plus its resource files |
-| `course` | `DELETE /courses/{id}` | the course with its enrolments; fill: each exam's `course_id` (issue #374) |
-| `roster_student` | `DELETE /roster/students/{id}` | the persistent student with every enrolment |
+| `course` | `DELETE /courses/{id}` | the course with its enrolments, grades and participation notes; fill: each exam's `course_id` (issue #374) |
+| `roster_student` | `DELETE /roster/students/{id}` | the persistent student with every enrolment, grade and participation note |
 | `enrolment` | `DELETE /roster/enrolments/{id}` | the enrolment |
 
 Snapshot builders are `snapshot_*` in the service. They only read; the router then deletes through `snap.delete(db)`, which removes exactly the copied rows (children first, chunked), so the capture and the delete can never differ. An empty snapshot stores nothing.
@@ -74,6 +74,7 @@ The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the pa
 ## What bypasses the trash
 
 - `?permanent=true` on `DELETE /exams/{e}/students/{hmac}`, `DELETE .../submissions/{id}` and `DELETE .../scores`: the GDPR Art. 17 erasure (`frontend/src/lib/gdpr/erasure.ts`). It stays immediate and is audited as `DELETE`. Never route an erasure through the trash.
+- `DELETE /participation/notes/{id}?permanent=true` (issue #389, [participation](participation.md)): participation notes have no trash kind. The delete is permanent-only (`422 ERR_PERMANENT_REQUIRED` without the flag) and serves the fresh-erase (a note deleted within 100 minutes and never edited) and GDPR Art. 16/17; every other delete is a tombstone write. A course or student delete still carries its notes inside its entry.
 - Account deletion and the storage-mode move (`POST /user/purge-server-student-data`, a soft delete erased by retention after the grace period): data leaves the account on purpose.
 - Exam expiry through retention.
 - Backups still hold erased data until their own retention ends (`docs/backup_and_restore.md`).
