@@ -157,3 +157,9 @@ export function newTermId(scheme: Pick<GradingScheme, 'terms'>): string {
   while (scheme.terms.some((t) => t.id === `t${n}`)) n++;
   return `t${n}`;
 }
+
+/** Whether a scheme draft cannot be saved; `participation` checks only what the participation focus of the scheme dialog shows (symbols and suggestion), never the hidden categories and terms. */
+export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms'>, focus?: 'participation'): boolean {
+  if (focus) return false;
+  return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
+}

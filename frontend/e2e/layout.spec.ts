@@ -4,8 +4,8 @@ import { PDFDocument } from 'pdf-lib';
 import { test, expect } from './helpers/guards';
 import { label, text } from './helpers/i18n';
 import { chooseTheme, header, openHelp, openWorkspaceMenu, settleLayout } from './helpers/nav';
-import { exerciseEditor, signInFirstTime, unfoldEditorDetails } from './helpers/flows';
-import { THEMES, mainRoutes, pinTheme, seedWorkspace, visit } from './helpers/seed';
+import { exerciseEditor, signInFirstTime, t, unfoldEditorDetails } from './helpers/flows';
+import { THEMES, mainRoutes, pinTheme, seedCourse, seedWorkspace, visit } from './helpers/seed';
 
 const projectName = () => test.info().project.name;
 /** Desktop heights with the browser bar subtracted, where a page must fit or scroll by at least `SLIVER_MIN` px. */
@@ -616,6 +616,37 @@ test('[layout] main dialogs are as wide as their size token and have no nested s
   const library = page.getByRole('dialog', { name: label('exam.libraryModal.header', undefined, 'en') });
   await expect(library).toBeVisible();
   await expectDialogFits(page, library, 'large', 'exam library');
+});
+
+test('[layout] the seating editor and the seating plan fit without clipping (issue #389)', async ({ page }) => {
+  await signInFirstTime(page);
+  const courseId = await seedCourse(page);
+  await visit(page, `/courses/${courseId}/participation`);
+  await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
+  const editor = page.getByRole('dialog', { name: await t(page, 'participation.editor.title') });
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.add') }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.cell', { row: 1, col: 1 }) }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.seats') }).click();
+  await settleLayout(page);
+
+  // The grid once got squashed to a sliver by a clipping (overflow-y hidden) scroller on phones.
+  const grid = editor.getByRole('region');
+  const clip = await grid.evaluate((el) => (getComputedStyle(el).overflowY === 'hidden' ? el.scrollHeight - el.clientHeight : 0));
+  expect(clip, 'seating grid clipped vertically').toBeLessThanOrEqual(1);
+  const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
+  const [g, l] = [await grid.boundingBox(), await list.boundingBox()];
+  expect(g && l, 'grid and student list rendered').toBeTruthy();
+  const overlaps = !!g && !!l && g.x < l.x + l.width && l.x < g.x + g.width && g.y < l.y + l.height && l.y < g.y + g.height;
+  expect(overlaps, 'student list overlaps the grid').toBe(false);
+
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await settleLayout(page);
+  // The default 6-column plan fits the narrowest phone without sideways scrolling.
+  const view = page.getByRole('region');
+  const overflow = await view.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow, 'seating plan scrolls sideways').toBeLessThanOrEqual(1);
 });
 
 test.describe('German labels', () => {

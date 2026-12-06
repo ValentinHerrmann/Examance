@@ -70,7 +70,8 @@
   }
 
   async function save() {
-    if (!target || !hasContent || !date) return;
+    cancelPending();
+    if (!target || busy || !hasContent || !date) return;
     const { student, note } = target;
     const fields = { symbol: mark.symbol, value: mark.symbol ? undefined : mark.value, tendency: mark.symbol ? undefined : mark.tendency, comment: comment.trim() || undefined };
     busy = true;

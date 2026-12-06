@@ -5,7 +5,7 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
+import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, schemeInvalid, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
@@ -219,5 +219,15 @@ describe('exam grades', () => {
     const key = { preset: 'custom' as const, cutoffs: [{ grade: '15', label: '15', minPercentage: 95 }, { grade: '0', label: '0', minPercentage: 0 }] };
     expect(keyScale(key)).toBe('points15');
     expect(examGradeValues([row({ grade: '11', state: 'partial' })], students, key, 'grades').byStudent.get('s1')).toEqual({ value: 2, label: '11', provisional: true });
+  });
+});
+
+describe('scheme validity', () => {
+  it('blocks a blank term in the full dialog but not in the participation focus, which hides terms (regression)', () => {
+    const blank = { ...sek1, terms: sek1.terms.map((term, i) => (i === 0 ? { ...term, name: ' ' } : term)) };
+    expect(schemeInvalid(sek1)).toBe(false);
+    expect(schemeInvalid(blank)).toBe(true);
+    expect(schemeInvalid({ ...sek1, categories: [] })).toBe(true);
+    expect(schemeInvalid(blank, 'participation')).toBe(false);
   });
 });

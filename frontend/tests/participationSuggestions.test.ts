@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord, GradingScheme, ParticipationNoteRecord } from '../src/lib/db/schema';
-import { changedCells, formatSuggestion, isChanged, suggestionsFor, takeOverMarks, takeOverValue } from '../src/lib/participation/suggestions';
+import { changedCells, formatSuggestion, isChanged, suggestionsFor, takeOverMark, takeOverMarks, takeOverValue } from '../src/lib/participation/suggestions';
 
 const scheme = {
   scale: 'grades',
@@ -88,5 +88,13 @@ describe('takeOverMarks', () => {
     const { marks, skipped } = takeOverMarks({}, scheme, suggestions, ['manual', 'taken'], (id) => entries[id]);
     expect(marks).toEqual([{ studentId: 'taken', mark: { value: 3, takenFrom: 3 } }]);
     expect(skipped).toBe(1);
+  });
+
+  it('offers no single take-over below the minimum, like take over all (regression)', () => {
+    const base = { count: 2, belowMin: false, points: null };
+    expect(takeOverMark({ ...base, value: 2.333 }, {}, scheme)).toEqual({ value: 2.33, takenFrom: 2.333 });
+    expect(takeOverMark({ ...base, value: 2, belowMin: true }, {}, scheme)).toBeNull();
+    expect(takeOverMark({ ...base, value: null }, {}, scheme)).toBeNull();
+    expect(takeOverMark({ ...base, value: 2 }, { scale: 'symbols' }, scheme)).toBeNull();
   });
 });

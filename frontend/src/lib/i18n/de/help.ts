@@ -338,7 +338,7 @@ export const help = {
         participation: {
             title: 'Mitarbeit',
             summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',
-            stamp: {
+            notes: {
                 h: 'Mitarbeit eintragen',
                 p1: 'Im Kurs unter „Mitarbeit“ tippen Sie einen Schüler in der Liste oder im Sitzplan an und dann ein Symbol Ihres Schemas oder eine Note: Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jeder Schüler zeigt seine Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
             },

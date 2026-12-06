@@ -33,6 +33,13 @@ export function takeOverValue(value: number, item: Pick<GradeItemRecord, 'scale'
   return scale === 'points15' ? Math.min(15, Math.max(0, Math.round(converted))) : Math.round(converted * 100) / 100;
 }
 
+/** The mark one take-over stores, or null when there is nothing to take: no value, too few entries, or a scale a suggestion cannot fill. */
+export function takeOverMark(suggestion: Suggestion | null | undefined, item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'>): { value: number; takenFrom: number } | null {
+  if (!suggestion || suggestion.belowMin || suggestion.value === null) return null;
+  const value = takeOverValue(suggestion.value, item, scheme);
+  return value === null ? null : { value, takenFrom: suggestion.value };
+}
+
 /** A grade taken over whose suggestion has moved on (or vanished) since. */
 export function isChanged(entry: Pick<GradeEntryRecord, 'takenFrom'> | undefined, current: Suggestion | undefined): boolean {
   return entry?.takenFrom !== undefined && !!current && entry.takenFrom !== current.value;
@@ -61,10 +68,8 @@ export function takeOverMarks(
   const marks: { studentId: string; mark: { value: number; takenFrom: number } }[] = [];
   for (const studentId of studentIds) {
     if (isOverride(entryOf(studentId))) continue;
-    const s = suggestions.get(studentId);
-    if (!s || s.belowMin || s.value === null) continue;
-    const value = takeOverValue(s.value, item, scheme);
-    if (value !== null) marks.push({ studentId, mark: { value, takenFrom: s.value } });
+    const mark = takeOverMark(suggestions.get(studentId), item, scheme);
+    if (mark) marks.push({ studentId, mark });
   }
   return { marks, skipped: studentIds.length - marks.length };
 }

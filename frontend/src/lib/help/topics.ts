@@ -222,7 +222,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summaryKey: "help.topics.participation.summary",
     docs: "participation",
     sections: [
-      { headingKey: "help.topics.participation.stamp.h", bodyKeys: ["help.topics.participation.stamp.p1"], docs: "participation#stamp" },
+      { headingKey: "help.topics.participation.notes.h", bodyKeys: ["help.topics.participation.notes.p1"], docs: "participation#notes" },
       { headingKey: "help.topics.participation.seating.h", bodyKeys: ["help.topics.participation.seating.p1"], docs: "participation#seating" },
       { headingKey: "help.topics.participation.log.h", bodyKeys: ["help.topics.participation.log.p1"], docs: "participation#log" },
       { headingKey: "help.topics.participation.grade.h", bodyKeys: ["help.topics.participation.grade.p1"], docs: "participation#grade" },

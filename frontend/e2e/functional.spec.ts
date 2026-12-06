@@ -37,6 +37,7 @@ import {
   openStorageSettings,
   switchLocale,
 } from './helpers/nav';
+import { seedCourse, visit } from './helpers/seed';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Authentication                                                           */
@@ -618,6 +619,55 @@ test.describe('legal', () => {
     await page.goto(`/exam/${currentExamId(page)}/grade?view=full`);
     await expect(page.getByText(await t(page, 'grading.page.empty'))).toBeVisible();
     await expectLegalPages();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Participation                                                               */
+/* -------------------------------------------------------------------------- */
+
+test.describe('participation', () => {
+  test('[participation] Save during the wait for + or - logs the note once (regression)', async ({ page }) => {
+    await signInFirstTime(page);
+    const courseId = await seedCourse(page);
+    // Hold each note write long enough that the 1.5 s auto-save fires while the Save press is still in flight.
+    let writes = 0;
+    await page.route('**/api/v1/participation/notes/**', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      writes += 1;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return route.fallback();
+    });
+    await visit(page, `/courses/${courseId}/participation`);
+    await page.getByRole('button', { name: /^Berg, Anna/ }).click();
+    const sheet = page.getByRole('dialog', { name: await t(page, 'participation.note.newTitle', { name: 'Berg, Anna' }) });
+    await sheet.getByRole('group', { name: await t(page, 'participation.mark.grade') }).getByRole('button', { name: '2', exact: true }).click();
+    await sheet.getByRole('button', { name: await t(page, 'common.save') }).click();
+    await expect(sheet).toBeHidden({ timeout: 10_000 });
+    await page.waitForLoadState('networkidle');
+    expect(writes).toBe(1);
+    await expect(page.getByRole('button', { name: /^Berg, Anna/ })).toHaveAccessibleName(await t(page, 'participation.count', { count: 1 }));
+  });
+
+  test('[participation] the grade dropdown shows the stored grade after a refused write (regression)', async ({ page }) => {
+    await signInFirstTime(page);
+    const courseId = await seedCourse(page);
+    await visit(page, `/courses/${courseId}/participation`);
+    await page.getByRole('button', { name: await t(page, 'participation.period.new') }).click();
+    const select = page.getByRole('combobox', { name: await t(page, 'participation.final.label', { name: 'Berg, Anna' }) });
+    await expect(select).toHaveValue('');
+    // A refused write (a 400 answers with the HTTP error dialog, which the test closes).
+    await page.route('**/api/v1/gradebook/entries/**', (route) =>
+      route.request().method() === 'PUT' ? route.fulfill({ status: 400, json: { detail: 'refused' } }) : route.fallback()
+    );
+    await page.route('https://http.cat/**', (route) => route.fulfill({ status: 204 }));
+    await select.selectOption('1');
+    await expect(page.getByRole('dialog').filter({ hasText: '400' })).toBeVisible();
+    await expect(select).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await page.unroute('**/api/v1/gradebook/entries/**');
+    await select.selectOption('2');
+    await expect(select).toHaveValue('2');
   });
 });
 

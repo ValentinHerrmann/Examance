@@ -339,7 +339,7 @@ export const help: Translations['help'] = {
         participation: {
             title: 'Participation',
             summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',
-            stamp: {
+            notes: {
                 h: 'Logging participation',
                 p1: 'In a course, under “Participation”, tap a student in the list or the seating plan, then a symbol of your structure or a grade: the note is saved at once with the lesson date and can be undone from the notice at the bottom. For a comment, type it first, then save. Every student shows their notes as small chips; a speech bubble stands for a comment. Another date holds only until the next load and is highlighted.',
             },

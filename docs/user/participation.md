@@ -12,7 +12,7 @@ A **period** collects the notes whose lesson date falls inside it. It is an oral
 
 The period's settings also hold an optional **minimum number of entries**. Deleting a period keeps all notes: they belong to the course and the student, not to the period.
 
-## Log notes {#stamp}
+## Log notes {#notes}
 
 Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols and the grades: **one tap** on a symbol or a grade saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
 

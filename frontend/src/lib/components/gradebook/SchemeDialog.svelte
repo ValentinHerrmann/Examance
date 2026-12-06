@@ -4,7 +4,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, newCategoryId, newTermId, schemeFromTemplate, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, newCategoryId, newTermId, schemeFromTemplate, schemeInvalid, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, saveScheme, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
@@ -68,12 +68,7 @@
     setThresholds(thresholds.map((th, j) => (j === i ? { ...th, [field]: n } : th)));
   }
 
-  let invalid = $derived(
-    draft.categories.length === 0 ||
-      draft.terms.length === 0 ||
-      draft.categories.some((c) => !c.name.trim() || c.weight <= 0) ||
-      draft.terms.some((term) => !term.name.trim())
-  );
+  let invalid = $derived(schemeInvalid(draft, focus));
 
   let confirmConvert = $state(0);
 

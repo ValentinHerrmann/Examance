@@ -12,7 +12,7 @@ Ein **Zeitraum** sammelt die Einträge, deren Unterrichtsdatum in ihm liegt. Er 
 
 In den Einstellungen des Zeitraums legen Sie auch eine **Mindestzahl an Einträgen** fest (optional). Löschen Sie einen Zeitraum, bleiben alle Einträge erhalten: Sie gehören zu Kurs und Schüler:in, nicht zum Zeitraum.
 
-## Einträge festhalten {#stamp}
+## Einträge festhalten {#notes}
 
 Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen und den Noten: **Ein Tipp** auf ein Symbol oder eine Note speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
 

@@ -6,7 +6,7 @@
   import type { Mark } from "#lib/gradebook/scales";
   import type { Suggestion } from "#lib/participation/notes";
   import { gradeOptions, markKey, withStored } from "#lib/participation/finalGrade";
-  import { formatSuggestion, isChanged, takeOverValue } from "#lib/participation/suggestions";
+  import { formatSuggestion, isChanged, takeOverMark } from "#lib/participation/suggestions";
 
   interface Props {
     scheme: GradingScheme;
@@ -24,13 +24,15 @@
   const TAKE = "take";
 
   let options = $derived(withStored(gradeOptions(item, scheme), entry));
-  let from = $derived(suggestion?.value ?? null);
-  let target = $derived(from === null ? null : takeOverValue(from, item, scheme));
+  let take = $derived(takeOverMark(suggestion, item, scheme));
   let changed = $derived(isChanged(entry, suggestion ?? undefined));
+  /** The shown option: the stored grade; a pick snaps it back and the stored grade moves it once the write lands, so a refused or no-op write never shows a grade that is not stored. */
+  let selected = $derived(markKey(entry ?? {}));
 
   function choose(key: string) {
+    selected = markKey(entry ?? {});
     if (key === TAKE) {
-      if (target !== null && from !== null) onPick({ value: target, takenFrom: from });
+      if (take) onPick({ ...take });
       return;
     }
     const option = options.find((o) => o.key === key);
@@ -40,9 +42,9 @@
 
 <span class="flex shrink-0 items-center gap-1">
   {#if changed}<Badge severity="warning" size="xs" title={$t("gradebook.takeOver.changedTitle", { value: formatSuggestion(entry?.takenFrom ?? 0, scheme) })}>{$t("gradebook.takeOver.changed")}</Badge>{/if}
-  <span class="w-20 shrink-0"><Select size="sm" aria-label={$t("participation.final.label", { name: label })} {disabled} value={markKey(entry ?? {})} onchange={(e) => choose(e.currentTarget.value)}>
+  <span class="w-20 shrink-0"><Select size="sm" aria-label={$t("participation.final.label", { name: label })} {disabled} bind:value={() => selected, choose} onchange={(e) => (e.currentTarget.value = selected)}>
     <option value="">{$t("participation.final.none")}</option>
-    {#if target !== null && from !== null}<option value={TAKE}>{$t("participation.final.take", { value: formatSuggestion(from, scheme) })}</option>{/if}
+    {#if take}<option value={TAKE}>{$t("participation.final.take", { value: formatSuggestion(take.takenFrom, scheme) })}</option>{/if}
     {#each options as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
   </Select></span>
 </span>

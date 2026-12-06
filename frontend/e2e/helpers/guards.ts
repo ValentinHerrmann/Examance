@@ -28,6 +28,11 @@ export const ALLOWED_CONSOLE_ERRORS: AllowedConsoleError[] = [
     url: /\/api\/v1\/exercises$/,
     why: 'exerciseRepository.save creates with POST and, on 409 (the id exists), updates with PATCH instead.',
   },
+  {
+    message: /status of 400/,
+    url: /\/api\/v1\/gradebook\/entries\/[0-9a-f-]{36}$/,
+    why: 'functional.spec refuses a participation grade write on purpose to check the dropdown keeps the stored grade.',
+  },
 ];
 
 /** A native browser dialog the app raised, as recorded by the `dialogs` fixture. */
