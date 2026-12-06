@@ -41,7 +41,9 @@ export const agents: Translations['agents'] = {
         'exercises:write': { title: 'Write exercises', text: 'Create and change exercises, multiple-choice questions included. Deleted ones go to the trash.' },
         'exams:read': { title: 'Read exams', text: 'Your exams with their exercises and order.' },
         'exams:write': { title: 'Write exams', text: 'Create and change exams and assign exercises. Deleting is not possible.' },
-        'library:shared': { title: 'Shared exercises', text: 'Search shared exercises and copy them into your own library.' },
+        'rubrics:read': { title: 'Read criterion sheets', text: 'Your criterion sheets for presentations and projects, without grades.' },
+        'rubrics:write': { title: 'Write criterion sheets', text: 'Create and change criterion sheets. Deleted ones go to the trash; grades already given never change.' },
+        'library:shared': { title: 'Shared material', text: 'Search shared exercises and criterion sheets and copy them into your own library.' },
         'compile:server': { title: 'Compile on the server', text: 'Only as a fallback when compiling on your computer is not possible.' },
         'results:read': { title: 'Read results', text: 'Points, totals, grades and statistics, plus your exams with their exercise texts and answer keys.' },
         'students:read': { title: 'Read names', text: 'Names, class-list numbers and exam versions, never e-mail addresses or ids. Without this permission the agent only sees submission numbers.' },
@@ -50,7 +52,7 @@ export const agents: Translations['agents'] = {
         'annotations:write': { title: 'Mark scans', text: 'The agent sets ticks, f, missing and the other stamps, writes and draws on the scans. Its marks are orange until you confirm the exercise; it never changes your own.' },
     },
     groups: {
-        content: 'Exercises and exams',
+        content: 'Exercises, exams and criterion sheets',
         students: 'Student data',
     },
     reasons: {

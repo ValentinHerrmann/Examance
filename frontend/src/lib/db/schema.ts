@@ -487,6 +487,67 @@ export interface GradeTeam {
   memberIds: string[];
 }
 
+/** How a criterion is scored in a team (issue #387): once for the team and locked, per student only, or once for the team with per-student changes. */
+export type RubricTeamMode = 'common' | 'individual' | 'commonDeviation';
+
+/** One row of a criterion sheet: a criterion, or a comment row with free text and an optional score. */
+export interface RubricRow {
+  id: string;
+  kind: 'criterion' | 'comment';
+  title: string;
+  description?: string;
+  /** Points mode: what each level means (index = level index). */
+  levelTexts?: string[];
+  /** Points mode: multiplies the level; negative = a deduction. Absent = 1. */
+  factor?: number;
+  /** Grades mode: weight in the average. Absent = 1. */
+  weight?: number;
+  /** Comment rows: whether they carry a score that counts like a criterion. */
+  scored?: boolean;
+  teamMode?: RubricTeamMode;
+}
+
+export interface RubricSection {
+  id: string;
+  title: string;
+  /** Overrides the team mode of every row in it. */
+  teamMode?: RubricTeamMode;
+  rows: RubricRow[];
+}
+
+/** One grade a sheet produces ("1. Note"); each becomes its own gradebook item. */
+export interface RubricGrade {
+  id: string;
+  title: string;
+  sections: RubricSection[];
+}
+
+/** A criterion sheet's content (issue #387, docs/dev/criterion_sheets.md): plaintext in the account library, sealed as a snapshot on the grade items that use it. */
+export interface RubricContent {
+  /** points: Σ level × factor through the item's grading key; grades: weighted mean of criterion grades. */
+  mode: 'points' | 'grades';
+  /** Points mode: the levels a criterion can get, ascending (e.g. 0–3). */
+  levels?: number[];
+  intro?: string;
+  grades: RubricGrade[];
+}
+
+/** The sheet snapshot on a grade item and which of its grades the item is. */
+export interface GradeItemRubric {
+  sheetId: string;
+  sheetName: string;
+  content: RubricContent;
+  gradeId: string;
+}
+
+/** One student's value on one row of a criterion sheet. */
+export interface RubricCell {
+  value?: number;
+  text?: string;
+  /** Set while the value is the copy of this team's. */
+  fromTeam?: string;
+}
+
 /** Something graded in a course (issue #375): everything but the ids is sealed. Exam items hold only the settings of a linked exam (grades come live from its results); final items hold manual term grades. */
 export interface GradeItemRecord extends MaybeUndecryptable {
   id: string;
@@ -512,6 +573,10 @@ export interface GradeItemRecord extends MaybeUndecryptable {
   excluded?: boolean;
   /** Set while a course-scale change is still converting this item's grades: they are still on this scale. */
   convertFrom?: CourseScale;
+  /** A criterion sheet's snapshot (issue #387); grades come from `RubricEntry`. */
+  rubric?: GradeItemRubric;
+  /** Shared by the items made from one use of a sheet, so they open in one entry screen. */
+  rubricGroup?: string;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -533,6 +598,10 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   fromTeam?: string;
   /** The scale a scale change already converted this grade to, so a resumed change never converts it twice. */
   convertedTo?: CourseScale;
+  /** Criterion sheet values per row id (issue #387); `value` holds their result unless `override`. */
+  criteria?: Record<string, RubricCell>;
+  /** The result was typed by hand and is kept when criteria change. */
+  override?: boolean;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
