@@ -164,7 +164,7 @@ async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): 
   // Gradebook (issue #375): an item needs its course, a grade its item and its student, and stays one per pair.
   const itemRows = items.flatMap((i) => i.rows.gradeItems ?? []);
   const courses = itemRows.length ? await liveCourseIds() : null;
-  await put(db.gradeItems, 'grade_items', itemRows, async (row) => !courses || courses.has(row.courseId));
+  await put(db.gradeItems, 'grade_items', itemRows, (row) => Promise.resolve(!courses || courses.has(row.courseId)));
   const entries = items.flatMap((i) => i.rows.gradeEntries ?? []);
   await put(db.gradeEntries, 'grade_entries', entries, async (row) => {
     if (!(await db.gradeItems.get(row.itemId)) || !(await db.rosterStudents.get(row.studentId))) return false;
