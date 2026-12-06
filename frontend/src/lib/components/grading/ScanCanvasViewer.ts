@@ -1,6 +1,7 @@
 import type { GradingState, VectorStroke } from '#lib/grading/gradingStore';
 import type { Point } from './pointerInput';
 import { releaseCanvas } from '#lib/utils/canvas';
+import { markBox } from '#lib/grading/strokeGeometry';
 
 export interface AutoCropBounds {
   x: number;
@@ -114,8 +115,15 @@ function strokeHit(points: Point[], from: Point, to: Point, radius: number): boo
   return false;
 }
 
+/** How far the eraser reaches, in canvas pixels; its hover circle shows it. */
+export const ERASER_RADIUS = 25;
+
+/** Side of the hover shadow's canvas in canvas pixels, centred on the pointer: room for the widest stamp and the eraser circle. */
+export const GHOST_SIZE = 240;
+
 /** Strokes left after the eraser swept from `from` to `to` on `page`; null when nothing was hit. */
-export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = 25): VectorStroke[] | null {
+
+export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = ERASER_RADIUS): VectorStroke[] | null {
   const remaining = strokes.filter((s) => (s.pageNumber ?? 1) !== page || !strokeHit(s.points, from, to, radius));
   return remaining.length === strokes.length ? null : remaining;
 }
@@ -278,6 +286,20 @@ export function newStroke(
     partLabel: target?.id === state.activeExerciseId ? state.activePartLabel || undefined : undefined,
     pageNumber: page,
   };
+}
+
+/** Stamps and text marks: placed at one point, so they can be moved later (issue #394). */
+export const isPlacedMark = (tool: string): boolean => tool !== 'pen' && tool !== 'line' && tool !== 'eraser';
+
+/** Index of the topmost stamp or text mark under `point` on `page`, or null; the closing remark stays where it is placed. */
+export function markAt(strokes: VectorStroke[], page: number, point: Point): number | null {
+  for (let i = strokes.length - 1; i >= 0; i--) {
+    const st = strokes[i];
+    if ((st.pageNumber ?? 1) !== page || !isPlacedMark(st.tool) || st.remark) continue;
+    const box = markBox(st);
+    if (box && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom) return i;
+  }
+  return null;
 }
 
 /** The 1-based page a pointer event landed on (its `[data-page]` ancestor), or null outside the stack. */

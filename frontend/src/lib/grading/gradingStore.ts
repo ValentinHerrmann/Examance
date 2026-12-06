@@ -20,6 +20,7 @@ export type ToolType =
   | 'missing'
   | 'wf'
   | 'ff'
+  | 'question'
   | 'cross'
   | 'check'
   | 'text';
