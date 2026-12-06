@@ -70,7 +70,7 @@ export class StrokeInput {
   private scratchOut = true;
   /** Pen or line stroke in progress: committed to the store only when the pointer lifts, so a move never notifies every grading subscriber and autosave never sees half a stroke. */
   live: VectorStroke | null = null;
-  /** The active stamp's shadow under a hovering pen or mouse (issue #394); drawn, never stored. */
+  /** The active tool's shadow under a hovering pen or mouse (issue #394): stamp, text caret, pen dot or eraser circle; drawn, never stored. */
   hover: VectorStroke | null = null;
   /** A placed mark being dragged: its index in the strokes and where it is now; committed on pointer up. */
   moving: { index: number; stroke: VectorStroke } | null = null;
@@ -151,10 +151,10 @@ export class StrokeInput {
 
   private hoverAt(e: PointerEvent) {
     const state = get(gradingStore);
-    const page = isPlacedMark(state.drawTool) ? this.view.pageFromEvent(e) : null;
+    const page = this.view.pageFromEvent(e);
     const point = page === null ? null : this.view.mapper(page)?.(e);
-    // Over a placed mark the press drags it, so no shadow of a new one.
-    if (page === null || !point || markAt(this.view.strokes(), page, point) !== null) {
+    // Over a placed mark a stamp or text press drags it, so no shadow of a new one.
+    if (page === null || !point || (isPlacedMark(state.drawTool) && markAt(this.view.strokes(), page, point) !== null)) {
       this.clearHover();
       return;
     }

@@ -70,6 +70,7 @@ Die Werkzeugleiste enthält nur Zeichenwerkzeuge und Stempel und scrollt nie: Is
 | **-1.0**, **-0.5**, **-0.25** | Abzüge |
 | **Falsch**, **Fehlt** | Markierungen ohne Punkte |
 | **WF**, **FF** | Wiederholungsfehler, Folgefehler |
+| **?** | Unklar oder fraglich; zählt keine Punkte |
 | **Rückgängig**, **Wiederholen** (untere Leiste) | Gehen Ihre Änderungen an den Anmerkungen schrittweise zurück und wieder vor (jeder Strich, Stempel, Radiervorgang, jedes Gekritzel und Löschen ist ein Schritt), auch mit Strg+Z und Strg+Umschalt+Z (am Mac Cmd); die berechneten Punkte folgen. Für jeden Schüler beginnt der Verlauf neu. |
 | **Löschen** | Entfernt sofort jede Zeichnung und jeden Stempel der Abgabe und setzt die berechneten Punkte zurück; ein Hinweis bietet **Rückgängig** an |
 

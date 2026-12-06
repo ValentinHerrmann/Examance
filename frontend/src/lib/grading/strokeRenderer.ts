@@ -112,13 +112,24 @@ export function drawGlow(ctx: CanvasRenderingContext2D, strokes: VectorStroke[],
   ctx.restore();
 }
 
-/** The active stamp as a faint shadow under the hovering pen or mouse (issue #394); for text, a caret where the first character would start. */
-export function drawMarkGhost(ctx: CanvasRenderingContext2D, stroke: VectorStroke, page: number): void {
+/** The active tool as a faint shadow under the hovering pen or mouse (issue #394): the stamp, a caret where text starts, a dot for pen and line, the eraser's reach as a circle. */
+export function drawMarkGhost(ctx: CanvasRenderingContext2D, stroke: VectorStroke, page: number, eraserRadius: number): void {
   const p = stroke.points[0];
   if (!p) return;
   ctx.save();
   ctx.globalAlpha = 0.35;
-  if (stroke.tool === 'text') {
+  if (stroke.tool === 'pen' || stroke.tool === 'line') {
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = stroke.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI);
+    ctx.fill();
+  } else if (stroke.tool === 'eraser') {
+    inkStyle(ctx, '#64748b', 2);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, eraserRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+  } else if (stroke.tool === 'text') {
     const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
     inkStyle(ctx, INK, 2);
     line(ctx, p.x, p.y - 0.78 * px, p.x, p.y + 0.22 * px);

@@ -17,7 +17,7 @@
   import { TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
+  import { ERASER_RADIUS, isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
   import { releaseCanvas } from "#lib/utils/canvas";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
@@ -462,7 +462,7 @@
       liveDrawnFor = live;
       liveDrawn = live.points.length;
     }
-    if (input.hover?.pageNumber === page) drawMarkGhost(ctx, input.hover, page);
+    if (input.hover?.pageNumber === page) drawMarkGhost(ctx, input.hover, page, ERASER_RADIUS);
   }
 
   // At most one redraw per frame: pointer events (above all a pen's) arrive faster than the screen refreshes.

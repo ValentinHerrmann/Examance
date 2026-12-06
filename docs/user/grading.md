@@ -70,6 +70,7 @@ The toolbox holds only drawing tools and stamps and never scrolls: when the scre
 | **−1.0**, **−0.5**, **−0.25** | Deductions |
 | **Wrong**, **Missing** | Marks without points |
 | **WF**, **FF** | Repeated error, follow-on error |
+| **?** | Unclear or questionable; counts no points |
 | **Undo**, **Redo** (bottom bar) | Step back and forward through your annotation changes (each stroke, stamp, eraser sweep, scribble or Clear is one step), also with Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac); the computed points follow. The history starts afresh for each student. |
 | **Clear** | Removes every drawing and stamp of the submission at once and resets the computed points; a notice offers **Undo** |
 

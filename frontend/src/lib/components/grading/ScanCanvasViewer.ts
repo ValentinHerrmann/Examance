@@ -116,7 +116,10 @@ function strokeHit(points: Point[], from: Point, to: Point, radius: number): boo
 }
 
 /** Strokes left after the eraser swept from `from` to `to` on `page`; null when nothing was hit. */
-export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = 25): VectorStroke[] | null {
+/** How far the eraser reaches, in canvas pixels; its hover circle shows it. */
+export const ERASER_RADIUS = 25;
+
+export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = ERASER_RADIUS): VectorStroke[] | null {
   const remaining = strokes.filter((s) => (s.pageNumber ?? 1) !== page || !strokeHit(s.points, from, to, radius));
   return remaining.length === strokes.length ? null : remaining;
 }

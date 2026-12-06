@@ -50,6 +50,6 @@
   <div class="relative" style={band ? `transform: translateY(-${(band.top / height) * 100}%)` : undefined}>
     <canvas bind:this={scan} {width} {height} class="block h-auto w-full rounded-sm bg-surface-raised {band ? '' : 'shadow-md'}"></canvas>
     <canvas bind:this={focus} {width} {height} class="pointer-events-none absolute top-0 left-0 h-full w-full rounded-sm" aria-hidden="true"></canvas>
-    <canvas bind:this={overlay} {width} {height} class="absolute top-0 left-0 h-full w-full cursor-crosshair touch-none"></canvas>
+    <canvas bind:this={overlay} {width} {height} class="absolute top-0 left-0 h-full w-full cursor-none touch-none"></canvas>
   </div>
 </div>
