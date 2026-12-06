@@ -4,7 +4,7 @@ import type { GradeEntryRecord, GradeItemRecord, StudentRecord } from '../src/li
 import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
-import { entryValue, formatEntry, formatGrade, gradeToPoints, pointsToGrade, valueChoices } from '../src/lib/gradebook/scales';
+import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, pointsToGrade, valueChoices } from '../src/lib/gradebook/scales';
 import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, termOf, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries } from '../src/lib/gradebook/teams';
 
@@ -22,15 +22,21 @@ describe('scales', () => {
     expect(gradeToPoints(6)).toBe(0);
   });
 
-  it('reads tendencies', () => {
-    expect(formatGrade(1.7, sek1)).toBe('2+');
-    expect(formatGrade(2.3, sek1)).toBe('2-');
-    expect(formatGrade(2.5, sek1)).toBe('2.5');
-    expect(formatGrade(3, sek1)).toBe('3');
+  it('shows tendencies only on whole grades', () => {
+    expect(formatGrade(2, '+')).toBe('2+');
+    expect(formatGrade(2, '-')).toBe('2-');
+    expect(formatGrade(2.5, '+')).toBe('2.5');
+    expect(formatGrade(3)).toBe('3');
+    expect(formatEntry({ value: 2, tendency: '-' }, item({}), sek1)).toBe('2-');
+    expect(formatEntry({ value: 2, tendency: '-' }, item({}), { ...sek1, tendencies: false })).toBe('2');
   });
 
-  it('offers 16 tendency choices for grades and 16 point choices', () => {
-    expect(valueChoices('grades', sek1).map((c) => c.label)).toContain('1+');
+  it('offers 2+ to 6+ and 1- to 5-, but no 1+ or 6-', () => {
+    const labels = valueChoices('grades', sek1).map((c) => c.label);
+    expect(labels).toContain('6+');
+    expect(labels).not.toContain('1+');
+    expect(labels).not.toContain('6-');
+    expect(valueChoices('grades', sek1).find((c) => c.label === '2+')).toEqual({ label: '2+', value: 2, tendency: '+' });
     expect(valueChoices('grades', sek1)).toHaveLength(16);
     expect(valueChoices('points15', sek1)).toHaveLength(16);
     expect(valueChoices('raw', sek1)).toEqual([]);
@@ -38,6 +44,9 @@ describe('scales', () => {
 
   it('counts each scale in the course scale', () => {
     expect(entryValue({ value: 2 }, item({}), sek1)).toBe(2);
+    // Tendencies only show: 2+ and 2- count as 2.
+    expect(entryValue({ value: 2, tendency: '+' }, item({}), sek1)).toBe(2);
+    expect(entryValue({ value: 2, tendency: '-' }, item({}), sek1)).toBe(2);
     expect(entryValue({ value: 11 }, item({ scale: 'points15' }), sek1)).toBe(2);
     expect(entryValue({ symbol: '+' }, item({ scale: 'symbols' }), sek1)).toBe(2);
     expect(entryValue({ symbol: '?' }, item({ scale: 'symbols' }), sek1)).toBeNull();
@@ -47,6 +56,25 @@ describe('scales', () => {
     expect(entryValue({ value: 18 }, item({ scale: 'raw', maxPoints: 20 }), oberstufe)).toBe(14);
     expect(entryValue({ value: 5 }, item({ scale: 'raw' }), sek1)).toBeNull();
     expect(formatEntry({ value: 17 }, item({ scale: 'raw', maxPoints: 20 }), sek1)).toBe('17/20');
+  });
+
+  it('converts marks between the course scales by the official table', () => {
+    expect(convertMark({ value: 2, tendency: '+' }, 'grades', 'points15', true)).toEqual({ value: 12, tendency: undefined });
+    expect(convertMark({ value: 2 }, 'grades', 'points15', true)).toEqual({ value: 11, tendency: undefined });
+    expect(convertMark({ value: 1, tendency: '-' }, 'grades', 'points15', true)).toEqual({ value: 13, tendency: undefined });
+    expect(convertMark({ value: 6, tendency: '+' }, 'grades', 'points15', true)).toEqual({ value: 0, tendency: undefined });
+    expect(convertMark({ value: 12 }, 'points15', 'grades', true)).toEqual({ value: 2, tendency: '+' });
+    expect(convertMark({ value: 10 }, 'points15', 'grades', true)).toEqual({ value: 2, tendency: '-' });
+    expect(convertMark({ value: 15 }, 'points15', 'grades', true)).toEqual({ value: 1, tendency: undefined });
+    expect(convertMark({ value: 0 }, 'points15', 'grades', true)).toEqual({ value: 6, tendency: undefined });
+    expect(convertMark({ value: 12 }, 'points15', 'grades', false)).toEqual({ value: 2, tendency: undefined });
+  });
+
+  it('reads an item still being converted on its old scale', () => {
+    // Regression: switching the course scale reinterpreted every stored grade.
+    expect(itemScale({ convertFrom: 'grades' }, oberstufe)).toBe('grades');
+    expect(entryValue({ value: 2 }, item({ convertFrom: 'grades' }), oberstufe)).toBe(11);
+    expect(itemScale({ scale: 'symbols', convertFrom: 'grades' }, oberstufe)).toBe('symbols');
   });
 
   it('swaps default symbols with the scale but keeps edited ones', () => {

@@ -466,15 +466,17 @@ export interface GradingScheme {
   /** The built-in template it started from (`custom` once nothing matches). */
   templateId: string;
   scale: CourseScale;
-  /** Grades 1–6 may carry tendencies (1+, 2-), worth ± `tendencyStep`. */
+  /** Grades 1–6 may carry tendencies (2+, 2-); they only show and count as the whole grade. */
   tendencies: boolean;
-  tendencyStep: number;
   symbols: GradeSymbol[];
   categories: GradeCategory[];
   terms: GradeTerm[];
   /** Also show the whole-year average (Sek I: Jahreszeugnis). */
   yearAverage: boolean;
 }
+
+/** The visual tendency of a grade 1–6 (2+, 2-); averages ignore it. */
+export type GradeTendency = '+' | '-';
 
 export type GradeItemType = 'oral' | 'presentation' | 'project' | 'quiz' | 'abfrage' | 'practical' | 'other' | 'exam' | 'final';
 
@@ -508,6 +510,8 @@ export interface GradeItemRecord extends MaybeUndecryptable {
   examId?: string;
   /** Kept in the list but left out of every average. */
   excluded?: boolean;
+  /** Set while a course-scale change is still converting this item's grades: they are still on this scale. */
+  convertFrom?: CourseScale;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -522,6 +526,8 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   value?: number;
   /** Symbol of a symbol item. */
   symbol?: string;
+  /** Visual tendency of a grade 1–6; never counted. */
+  tendency?: GradeTendency;
   note?: string;
   /** Set while the grade is the copy of this team's grade. */
   fromTeam?: string;

@@ -26,7 +26,7 @@ const category = (id: string, name: string, weight: number, examDefault = false)
 
 /** A fresh scheme from a template. */
 export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): GradingScheme {
-  const base = { templateId: id, tendencies: true, tendencyStep: 0.3, terms: halfYears(label) };
+  const base = { templateId: id, tendencies: true, terms: halfYears(label) };
   switch (id) {
     case 'bavaria_sek1':
       return {

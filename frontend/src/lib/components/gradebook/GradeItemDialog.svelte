@@ -102,8 +102,9 @@
         type: d.type,
         customType: d.type === "other" ? d.customType.trim() || undefined : undefined,
         categoryId: d.categoryId || undefined,
-        date: d.date || undefined,
-        termId: d.termId || undefined,
+        // An exam's date comes from the exam; its term only once chosen here, so moving the exam moves it.
+        date: isExam ? undefined : d.date || undefined,
+        termId: (isExam && !termTouched ? start.termId : d.termId) || undefined,
         scale: isExam ? undefined : d.scale,
         maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
         gradingKey: d.scale === "raw" && scheme.scale === "grades" ? { preset: d.keyPreset, cutoffs: getPresetCutoffs(d.keyPreset) } : undefined,
@@ -166,9 +167,11 @@
     <Field label={$t("gradebook.item.weight")} info={$t("gradebook.item.weightInfo")}>
       {#snippet children({ id })}<TextInput {id} bind:value={draft.weight} inputmode="decimal" invalid={weight === null || weight < 0} />{/snippet}
     </Field>
-    <Field label={$t("gradebook.item.date")}>
-      {#snippet children({ id })}<TextInput {id} type="date" value={draft.date} onchange={(e: Event) => setDate((e.currentTarget as HTMLInputElement).value)} />{/snippet}
-    </Field>
+    {#if !isExam}
+      <Field label={$t("gradebook.item.date")}>
+        {#snippet children({ id })}<TextInput {id} type="date" value={draft.date} onchange={(e: Event) => setDate((e.currentTarget as HTMLInputElement).value)} />{/snippet}
+      </Field>
+    {/if}
     <Field label={$t("gradebook.item.term")}>
       {#snippet children({ id })}
         <Select {id} bind:value={draft.termId} onchange={() => (termTouched = true)}>

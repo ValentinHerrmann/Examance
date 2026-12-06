@@ -316,7 +316,7 @@ export const help = {
             summary: 'Mündliche Noten, Referate, Projekte und Tests je Kurs, mit Gewichtung und Durchschnitten.',
             s1: {
                 h: 'Bewertungsschema wählen',
-                p1: 'Im Kurs unter „Noten“ wählen Sie zuerst ein Schema: Bayern Sek I (große zu kleinen Leistungsnachweisen), Bayern Oberstufe (0–15 Punkte), schriftlich zu mündlich oder einfacher Durchschnitt. Kategorien, Gewichte, Halbjahre und Symbole passen Sie danach frei an.',
+                p1: 'Im Kurs unter „Noten“ wählen Sie zuerst ein Schema: Bayern Sek I (große zu kleinen Leistungsnachweisen), Bayern Oberstufe (0–15 Punkte), schriftlich zu mündlich oder einfacher Durchschnitt. Kategorien, Gewichte, Halbjahre und Symbole passen Sie danach frei an. Tendenzen (2+, 2-) sind nur Anzeige und zählen wie die ganze Note; eine neue Skala rechnet eingetragene Noten nach der amtlichen Tabelle um.',
             },
             s2: {
                 h: 'Bewertungen anlegen',

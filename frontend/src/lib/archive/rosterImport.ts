@@ -94,19 +94,49 @@ async function importEnrolments(payload: Record<string, any>, key: CryptoKey, co
   }
 }
 
+/** An exam's gradebook settings, written once the exams exist (their ids may change on import). */
+export interface PendingExamItem {
+  item: GradeItemRecord;
+  courseId: string;
+}
+
 /** The id an archived item gets: generated items are derived from their course again, others keep theirs unless the course changed or the id is taken. */
 async function itemIdFor(item: GradeItemRecord, courseId: string, taken: Set<string>): Promise<string> {
-  if (item.type === 'exam' && item.examId) return examItemId(courseId, item.examId);
   if (item.type === 'final' && item.termId) return finalItemId(courseId, item.termId);
   return courseId !== item.courseId || taken.has(item.id) ? crypto.randomUUID() : item.id;
 }
 
 /** Grade items and grades (issue #375) onto the courses and students written; an item or grade already present is never overwritten. */
-async function importGradebook(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
-  const items = asList<GradeItemRecord>(payload.gradeItems).filter((i) => i.id && !i.decryptFailed);
-  if (!items.length) return;
-  const itemMap = await importGradeItems(items, key, courses, errors);
-  await importGradeEntries(payload, key, itemMap, students, report, errors);
+async function importGradebook(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
+  const all = asList<GradeItemRecord>(payload.gradeItems).filter((i) => i.id && !i.decryptFailed);
+  // Exam items carry no grades (those come from the exam), only settings keyed by the exam's id.
+  const pending = all.flatMap((item) => {
+    const courseId = courses.get(item.courseId);
+    return item.type === 'exam' && item.examId && courseId ? [{ item, courseId }] : [];
+  });
+  const items = all.filter((i) => i.type !== 'exam');
+  if (items.length) {
+    const itemMap = await importGradeItems(items, key, courses, errors);
+    await importGradeEntries(payload, key, itemMap, students, report, errors);
+  }
+  return pending;
+}
+
+/** Writes the exams' gradebook settings under the exam ids the import gave them; settings already present stay. */
+export async function importExamGradeItems(pending: readonly PendingExamItem[], key: CryptoKey, examIdOf: (archived: string) => string, errors: string[]): Promise<void> {
+  if (!pending.length) return;
+  const ids = new Set((await gradeItemRepository.getAll(key)).map((i) => i.id));
+  for (const { item, courseId } of pending) {
+    const examId = examIdOf(item.examId ?? '');
+    const id = await examItemId(courseId, examId); // NOSONAR: one at a time, in archive order
+    if (ids.has(id)) continue;
+    try {
+      await gradeItemRepository.save({ ...item, id, courseId, examId, payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
+      ids.add(id);
+    } catch (err) {
+      errors.push(`Grade item: ${(err as Error).message}`);
+    }
+  }
 }
 
 /** Writes the grade items and returns the archive's item ids mapped to the ones written. */
@@ -137,7 +167,12 @@ async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, 
   for (const entry of asList<GradeEntryRecord>(payload.gradeEntries).filter((e) => e.id && !e.decryptFailed)) {
     const itemId = itemMap.get(entry.itemId);
     const studentId = students.get(entry.studentId);
-    if (!itemId || !studentId || pairs.has(`${itemId}|${studentId}`)) {
+    if (!itemId || !studentId) {
+      // Its item or student did not arrive, so the grade is lost: say so.
+      bump(report, 'grades', 'failed');
+      continue;
+    }
+    if (pairs.has(`${itemId}|${studentId}`)) {
       bump(report, 'grades', 'alreadyPresent');
       continue;
     }
@@ -153,12 +188,12 @@ async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, 
   }
 }
 
-/** Writes the roster under the live key and points the payload's exams and exam students at what was written; links to courses or students that did not arrive are dropped. */
-export async function importRoster(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<void> {
+/** Writes the roster under the live key and points the payload's exams and exam students at what was written; links to courses or students that did not arrive are dropped. Returns the exams' gradebook settings for `importExamGradeItems`. */
+export async function importRoster(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
   const courses = await importCourses(payload, key, report, errors);
   const students = await importStudents(payload, key, report, errors);
   await importEnrolments(payload, key, courses, students, errors);
-  await importGradebook(payload, key, courses, students, report, errors);
+  const pendingExamItems = await importGradebook(payload, key, courses, students, report, errors);
   for (const exam of asList<Record<string, any>>(payload.exams)) {
     const link = exam.courseId ?? exam.course_id;
     delete exam.course_id;
@@ -167,4 +202,5 @@ export async function importRoster(payload: Record<string, any>, key: CryptoKey,
   for (const student of asList<Record<string, any>>(payload.students)) {
     if (student.rosterStudentId) student.rosterStudentId = students.get(student.rosterStudentId);
   }
+  return pendingExamItems;
 }

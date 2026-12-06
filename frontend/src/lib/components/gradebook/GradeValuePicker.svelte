@@ -1,8 +1,8 @@
 <script lang="ts">
-  /** Tap grid for one mark (issue #375): grades 1–6 (with tendencies), 15–0 points or the scheme's symbols; raw points take a number field. Big targets for phones in the classroom. */
+  /** Tap grid for one mark (issue #375): grades 1–6 (with visual tendencies), 15–0 points or the scheme's symbols; raw points take a number field. Big targets for phones in the classroom. */
   import { t } from "#lib/i18n";
   import { TextInput } from "#lib/components/ui";
-  import type { GradeItemScale, GradingScheme } from "#lib/db/schema";
+  import type { GradeItemScale, GradeTendency, GradingScheme } from "#lib/db/schema";
   import { valueChoices, type ValueChoice } from "#lib/gradebook/scales";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
@@ -16,22 +16,23 @@
     size?: "sm" | "lg";
     disabled?: boolean;
     label: string;
-    onPick: (mark: { value?: number; symbol?: string }) => void;
+    tendency?: GradeTendency;
+    onPick: (mark: { value?: number; symbol?: string; tendency?: GradeTendency }) => void;
   }
 
-  let { scale, scheme, value = undefined, symbol = undefined, maxPoints = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
+  let { scale, scheme, value = undefined, symbol = undefined, maxPoints = undefined, tendency = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
 
   let choices = $derived(valueChoices(scale, scheme));
   let typed = $state("");
   let typedFor = $state<number | undefined>(undefined);
   let invalid = $state(false);
 
-  const selected = (c: ValueChoice) => (c.symbol !== undefined ? c.symbol === symbol : c.value === value);
+  const selected = (c: ValueChoice) => (c.symbol !== undefined ? c.symbol === symbol : c.value === value && c.tendency === tendency);
 
   function pick(c: ValueChoice) {
     // A second tap on the chosen mark clears it.
     if (selected(c)) onPick({});
-    else onPick(c.symbol !== undefined ? { symbol: c.symbol } : { value: c.value });
+    else onPick(c.symbol !== undefined ? { symbol: c.symbol } : { value: c.value, tendency: c.tendency });
   }
 
   function commitTyped() {

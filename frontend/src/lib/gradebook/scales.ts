@@ -1,6 +1,6 @@
 /** Gradebook scales (issue #375, docs/dev/gradebook.md): what a mark is worth in the course's scale, and how it reads. Pure: no stores, Dexie or API. */
 import { calculateGradeFromPercentage, getPresetCutoffs } from '#lib/analytics/gradingKey';
-import type { CourseScale, GradeCutoff, GradeEntryRecord, GradeItemRecord, GradeItemScale, GradingKeyConfig, GradingScheme } from '#lib/db/schema';
+import type { CourseScale, GradeCutoff, GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeTendency, GradingKeyConfig, GradingScheme } from '#lib/db/schema';
 
 /** The usual Oberstufe key from percent to points (15 from 95 %, 0 below 20 %). */
 export const POINTS15_CUTOFFS: GradeCutoff[] = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 33, 27, 20, 0].map((min, i) => ({
@@ -19,9 +19,34 @@ export function gradeToPoints(grade: number): number {
   return Math.min(15, Math.max(0, 17 - 3 * grade));
 }
 
-/** The scale an item's marks are typed in: `course` resolves to the course's. */
-export function itemScale(item: Pick<GradeItemRecord, 'scale'>, scheme: Pick<GradingScheme, 'scale'>): Exclude<GradeItemScale, 'course'> {
-  return !item.scale || item.scale === 'course' ? scheme.scale : item.scale;
+/** The scale an item's marks are typed in: `course` resolves to the course's, or to the old one while a scale change still converts the item. */
+export function itemScale(item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'>): Exclude<GradeItemScale, 'course'> {
+  if (item.scale && item.scale !== 'course') return item.scale;
+  return item.convertFrom ?? scheme.scale;
+}
+
+/** Whether an item's marks follow the course scale (and so are converted when it changes). */
+export const followsCourseScale = (item: Pick<GradeItemRecord, 'scale' | 'type'>): boolean => item.type !== 'exam' && (!item.scale || item.scale === 'course');
+
+/** A tendency is one point on the 15-point scale. */
+const TENDENCY_POINTS: Record<GradeTendency, number> = { '+': 1, '-': -1 };
+const POINTS_TENDENCY = new Map<number, GradeTendency>([[1, '+'], [-1, '-']]);
+
+/** A course-scale mark on the other course scale by the official table (12 points = 2+, 2- = 10 points); symbols and empty marks stay as they are. */
+export function convertMark(mark: Pick<GradeEntryRecord, 'value' | 'tendency'>, from: CourseScale, to: CourseScale, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency'> {
+  if (from === to || typeof mark.value !== 'number') return { value: mark.value, tendency: mark.tendency };
+  if (to === 'points15') {
+    if (!Number.isInteger(mark.value)) return { value: Math.round(gradeToPoints(mark.value)), tendency: undefined };
+    const shift = mark.tendency ? TENDENCY_POINTS[mark.tendency] : 0;
+    return { value: Math.min(15, Math.max(0, gradeToPoints(mark.value) + shift)), tendency: undefined };
+  }
+  const points = Math.min(15, Math.max(0, Math.round(mark.value)));
+  if (points === 0) return { value: 6, tendency: undefined };
+  const grade = Math.round(pointsToGrade(points));
+  const diff = points - gradeToPoints(grade);
+  const tendency = POINTS_TENDENCY.get(Math.sign(diff));
+  // No 1+ (15 points) and no 6-.
+  return { value: grade, tendency: tendencies && !(grade === 1 && tendency === '+') ? tendency : undefined };
 }
 
 /** The key that turns percent into the course scale: the item's own for grades, the Oberstufe key for points. */
@@ -42,8 +67,8 @@ export function percentToScale(percentage: number, key: GradingKeyConfig, keySca
   return Number.isFinite(grade) ? convert(grade, keyScale, to) : null;
 }
 
-/** What an entry counts in the course's scale; null when it does not count (empty, a note-only symbol, no maximum). */
-export function entryValue(entry: Pick<GradeEntryRecord, 'value' | 'symbol'>, item: GradeItemRecord, scheme: GradingScheme): number | null {
+/** What an entry counts in the course's scale (a tendency never counts); null when it does not count (empty, a note-only symbol, no maximum). */
+export function entryValue(entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>, item: GradeItemRecord, scheme: GradingScheme): number | null {
   const scale = itemScale(item, scheme);
   if (scale === 'symbols') {
     const mapped = scheme.symbols.find((s) => s.symbol === entry.symbol)?.value;
@@ -57,25 +82,22 @@ export function entryValue(entry: Pick<GradeEntryRecord, 'value' | 'symbol'>, it
   return convert(entry.value, scale, scheme.scale);
 }
 
-/** A grade with its tendency: 1.7 reads "2+", 2.3 "2-", 2.5 "2.5"; plain numbers when there are no tendencies. */
-export function formatGrade(value: number, scheme: Pick<GradingScheme, 'tendencies' | 'tendencyStep'>): string {
-  const whole = Math.round(value);
-  const diff = Math.round((value - whole) * 100) / 100;
-  if (diff === 0) return String(whole);
-  if (scheme.tendencies && Math.abs(Math.abs(diff) - scheme.tendencyStep) < 0.01) return `${whole}${diff < 0 ? '+' : '-'}`;
-  return String(Math.round(value * 100) / 100);
+/** A grade as typed: "2", "2+" with its tendency, "2.5" with up to two decimals. */
+export function formatGrade(value: number, tendency?: GradeTendency): string {
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) && tendency ? `${rounded}${tendency}` : String(rounded);
 }
 
 /** An average with two decimals (never rounded to a final grade). */
 export const formatAverage = (value: number): string => (Math.round(value * 100) / 100).toFixed(2);
 
 /** How an entry reads in its own scale: "2-", "11", "++", "17/20". */
-export function formatEntry(entry: Pick<GradeEntryRecord, 'value' | 'symbol'>, item: GradeItemRecord, scheme: GradingScheme): string {
+export function formatEntry(entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>, item: GradeItemRecord, scheme: GradingScheme): string {
   const scale = itemScale(item, scheme);
   if (scale === 'symbols') return entry.symbol ?? '';
   if (typeof entry.value !== 'number') return '';
   if (scale === 'raw') return `${entry.value}/${item.maxPoints ?? '?'}`;
-  if (scale === 'grades') return formatGrade(entry.value, scheme);
+  if (scale === 'grades') return formatGrade(entry.value, scheme.tendencies ? entry.tendency : undefined);
   return String(entry.value);
 }
 
@@ -84,18 +106,19 @@ export interface ValueChoice {
   label: string;
   value?: number;
   symbol?: string;
+  tendency?: GradeTendency;
 }
 
-/** The tap choices of a scale: grades 1–6 (with tendencies when the scheme allows them), 15–0 points or the scheme's symbols; raw points take a number field (empty list). */
+/** The tap choices of a scale: grades 1–6 (with 2+ … 6+ and 1- … 5- when the scheme allows tendencies, which count as the whole grade), 15–0 points or the scheme's symbols; raw points take a number field (empty list). */
 export function valueChoices(scale: Exclude<GradeItemScale, 'course'>, scheme: GradingScheme): ValueChoice[] {
   if (scale === 'symbols') return scheme.symbols.map((s) => ({ label: s.symbol, symbol: s.symbol }));
   if (scale === 'points15') return Array.from({ length: 16 }, (_, i) => ({ label: String(15 - i), value: 15 - i }));
   if (scale === 'raw') return [];
   const choices: ValueChoice[] = [];
   for (let g = 1; g <= 6; g++) {
-    if (scheme.tendencies && g > 1) choices.push({ label: `${g}+`, value: Math.round((g - scheme.tendencyStep) * 100) / 100 });
+    if (scheme.tendencies && g > 1) choices.push({ label: `${g}+`, value: g, tendency: '+' });
     choices.push({ label: String(g), value: g });
-    if (scheme.tendencies && g < 6) choices.push({ label: `${g}-`, value: Math.round((g + scheme.tendencyStep) * 100) / 100 });
+    if (scheme.tendencies && g < 6) choices.push({ label: `${g}-`, value: g, tendency: '-' });
   }
   return choices;
 }

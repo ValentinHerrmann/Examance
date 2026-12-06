@@ -800,17 +800,69 @@ async def purge_student(
     await _purge_matching(db, teacher, exam_id, matches)
 
 
+# Kinds whose snapshot also holds other students' rows: erasure strips one student out and keeps the entry.
+_SHARED_STUDENT_KINDS = ("course", "grade_item")
+_STUDENT_ROW_TABLES = ("grade_entries", "course_enrolments")
+_ROSTER_KINDS = ("roster_student", "enrolment", "grade_entry", *_SHARED_STUDENT_KINDS)
+
+
+async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str) -> None:
+    """Remove one student's enrolment and grade rows from a kept trash entry; it stays restorable without them."""
+    payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
+    if payload is None:
+        return
+    doc = _decode_doc(payload)
+    rows: dict[str, list[dict[str, Any]]] = doc.get("rows", {})
+    changed = False
+    for table in _STUDENT_ROW_TABLES:
+        kept = [r for r in rows.get(table, []) if str(r.get("student_id")) != student_id]
+        if len(kept) != len(rows.get(table, [])):
+            rows[table] = kept
+            changed = True
+    if not changed:
+        return
+    item.payload = zlib.compress(json.dumps(doc, separators=(",", ":")).encode())
+    counts = {name: len(table_rows) for name, table_rows in rows.items()}
+    item.label = {**(item.label or {}), "counts": counts}
+
+
 async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID) -> None:
-    """GDPR erasure: erase the teacher's trash entries about this persistent student (issue #374)."""
+    """GDPR erasure: erase the teacher's trash entries about this persistent student and strip their rows from course and grade-item entries (issues #374, #375)."""
+    items = list(
+        await db.scalars(
+            select(TrashItem)
+            .where(
+                TrashItem.teacher_id == teacher.id,
+                TrashItem.kind.in_(_ROSTER_KINDS),
+            )
+            .options(defer(TrashItem.payload))
+        )
+    )
+    sid = str(student_id)
+    for item in items:
+        if item.kind in _SHARED_STUDENT_KINDS:
+            await _strip_student_rows(db, item, sid)
+    await purge(
+        db,
+        [
+            i
+            for i in items
+            if i.kind not in _SHARED_STUDENT_KINDS and (i.label or {}).get("student_id") == sid
+        ],
+    )
+
+
+async def purge_roster_trash(db: AsyncSession, teacher: Teacher) -> None:
+    """Erase every trash entry of the teacher that holds pupil data outside exams (the server-student-data purge)."""
     items = await db.scalars(
         select(TrashItem)
         .where(
             TrashItem.teacher_id == teacher.id,
-            TrashItem.kind.in_(("roster_student", "enrolment", "grade_entry")),
+            TrashItem.kind.in_(_ROSTER_KINDS),
         )
         .options(defer(TrashItem.payload))
     )
-    await purge(db, [i for i in items if (i.label or {}).get("student_id") == str(student_id)])
+    await purge(db, list(items))
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:

@@ -115,3 +115,47 @@ async def test_purge_server_student_data_erases_the_gradebook(
     assert resp.status_code == 200, resp.text
     assert (await client.get("/api/v1/gradebook/items")).json() == []
     assert (await client.get("/api/v1/gradebook/entries")).json() == []
+
+
+async def test_erasing_a_student_strips_their_grades_from_trashed_items(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    # Regression: a trashed grade item kept an erased student's sealed grade until it expired.
+    await sign_in(client, db, unique_email("grades-erase"))
+    course_id = await _course(client)
+    anna = await _student(client)
+    ben = await _student(client)
+    item_id = await _item(client, course_id)
+    for sid in (anna, ben):
+        body = {**SEALED, "item_id": item_id, "student_id": sid}
+        assert (await client.put(f"/api/v1/gradebook/entries/{uuid.uuid4()}", json=body)).status_code == 200
+    group = str(uuid.uuid4())
+    resp = await client.delete(
+        f"/api/v1/gradebook/items/{item_id}", headers={"X-Trash-Group": group}
+    )
+    assert resp.status_code == 204
+    erased = await client.delete(f"/api/v1/roster/students/{anna}?permanent=true")
+    assert erased.status_code == 204, erased.text
+    restored = await client.post(f"/api/v1/trash/{group}/restore")
+    assert restored.status_code == 200, restored.text
+    assert [e["student_id"] for e in (await client.get("/api/v1/gradebook/entries")).json()] == [ben]
+
+
+async def test_purge_server_student_data_empties_the_gradebook_trash(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    # Regression: the purge left trashed grade items with their grades on the server.
+    await sign_in(client, db, unique_email("grades-purge-trash"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    item_id = await _item(client, course_id)
+    body = {**SEALED, "item_id": item_id, "student_id": student_id}
+    assert (await client.put(f"/api/v1/gradebook/entries/{uuid.uuid4()}", json=body)).status_code == 200
+    group = str(uuid.uuid4())
+    resp = await client.delete(
+        f"/api/v1/gradebook/items/{item_id}", headers={"X-Trash-Group": group}
+    )
+    assert resp.status_code == 204
+    assert (await client.post("/api/v1/user/purge-server-student-data")).status_code == 200
+    restored = await client.post(f"/api/v1/trash/{group}/restore")
+    assert restored.status_code == 404

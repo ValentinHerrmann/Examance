@@ -317,7 +317,7 @@ export const help: Translations['help'] = {
             summary: 'Oral grades, presentations, projects and quizzes per course, with weights and averages.',
             s1: {
                 h: 'Choose a grading structure',
-                p1: 'In a course, under “Grades”, first choose a structure: Bavaria lower secondary (major to minor assessments), Bavaria upper secondary (0–15 points), written to oral or a simple average. Adjust categories, weights, terms and symbols freely afterwards.',
+                p1: 'In a course, under “Grades”, first choose a structure: Bavaria lower secondary (major to minor assessments), Bavaria upper secondary (0–15 points), written to oral or a simple average. Adjust categories, weights, terms and symbols freely afterwards. Tendencies (2+, 2-) only show and count as the whole grade; a new scale converts entered grades by the official table.',
             },
             s2: {
                 h: 'Add graded work',

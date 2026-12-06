@@ -5,17 +5,14 @@ import { itemCategory, itemTerm } from './schemes';
 /** A student's value on an item in the course's scale, or null when there is none that counts. */
 export type ValueOf = (itemId: string, studentId: string) => number | null;
 
-/** `year` takes every term together. */
-export type TermScope = string | 'year';
-
 export interface StudentAverages {
   /** Per category id; null when the category has no counting grade. */
   categories: Map<string, number | null>;
   overall: number | null;
 }
 
-/** The items that count in *scope*: not excluded, no final grades. */
-export function countingItems(items: readonly GradeItemRecord[], scheme: GradingScheme, scope: TermScope): GradeItemRecord[] {
+/** The items that count in *scope* (a term id, or "year" for every term): not excluded, no final grades. */
+export function countingItems(items: readonly GradeItemRecord[], scheme: GradingScheme, scope: string): GradeItemRecord[] {
   return items.filter((i) => !i.excluded && i.type !== 'final' && (scope === 'year' || itemTerm(i, scheme) === scope));
 }
 
@@ -27,7 +24,7 @@ function weighted(pairs: readonly [number, number][]): number | null {
 const positive = (w: number | undefined) => (typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : 0);
 
 /** One student's averages in *scope*; a category without grades is left out of the overall average. */
-export function studentAverages(scheme: GradingScheme, items: readonly GradeItemRecord[], studentId: string, valueOf: ValueOf, scope: TermScope): StudentAverages {
+export function studentAverages(scheme: GradingScheme, items: readonly GradeItemRecord[], studentId: string, valueOf: ValueOf, scope: string): StudentAverages {
   const byCategory = new Map<string, [number, number][]>();
   for (const item of countingItems(items, scheme, scope)) {
     const value = valueOf(item.id, studentId);

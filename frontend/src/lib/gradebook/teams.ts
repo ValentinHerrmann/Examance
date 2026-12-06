@@ -5,7 +5,7 @@ import type { GradeEntryRecord, GradeTeam } from '#lib/db/schema';
 export function teamEntries(
   team: GradeTeam,
   itemId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>,
   existing: readonly GradeEntryRecord[],
   newId: () => string = () => crypto.randomUUID()
 ): GradeEntryRecord[] {
@@ -13,7 +13,7 @@ export function teamEntries(
   return team.memberIds.flatMap((studentId) => {
     const current = byStudent.get(studentId);
     if (current && current.fromTeam !== team.id) return [];
-    return [{ ...(current ?? { id: newId(), itemId, studentId }), value: mark.value, symbol: mark.symbol, fromTeam: team.id }];
+    return [{ ...(current ?? { id: newId(), itemId, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, fromTeam: team.id }];
   });
 }
 

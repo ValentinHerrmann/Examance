@@ -9,7 +9,7 @@ import { courseRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
-import { entryValue } from './scales';
+import { convertMark, entryValue, followsCourseScale } from './scales';
 import type { ValueOf } from './averages';
 
 export interface GradebookData {
@@ -30,7 +30,7 @@ export function isoFromDatum(datum: string | undefined): string | null {
   return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
 }
 
-/** The item of a linked exam: its stored settings, else defaults; title and date always come from the exam. */
+/** The item of a linked exam: its stored settings, else defaults; title and date always come from the exam, so moving the exam moves it between terms. */
 async function examItem(courseId: string, exam: ExamRecord, stored: Map<string, GradeItemRecord>): Promise<GradeItemRecord> {
   const id = await examItemId(courseId, exam.id);
   const own = stored.get(id);
@@ -39,7 +39,7 @@ async function examItem(courseId: string, exam: ExamRecord, stored: Map<string, 
     type: 'exam',
     examId: exam.id,
     title: exam.title,
-    date: own?.date ?? isoFromDatum(exam.datum) ?? exam.createdAt?.slice(0, 10),
+    date: isoFromDatum(exam.datum) ?? exam.createdAt?.slice(0, 10),
   };
 }
 
@@ -53,6 +53,11 @@ export async function loadGradebook(courseId: string, key: CryptoKey | null): Pr
   ]);
   const course = roster.courses.find((c) => c.id === courseId);
   if (!course) return null;
+  if (course.gradingScheme && storedItems.some((i) => i.convertFrom)) {
+    // A scale change stopped half-way: finish it, then read again.
+    await finishScaleConversion(storedItems, entries, course.gradingScheme, key);
+    return loadGradebook(courseId, key);
+  }
   const exams = allExams.filter((e) => e.courseId === courseId);
   const byId = new Map(storedItems.map((i) => [i.id, i]));
   const examItems = await Promise.all(exams.map((exam) => examItem(courseId, exam, byId)));
@@ -99,11 +104,39 @@ export function valueLookup(data: Pick<GradebookData, 'items' | 'entries'>, sche
   };
 }
 
-/** Saves the course's scheme onto its stored details (a course save replaces the whole sealed record). */
-export async function saveScheme(course: CourseRecord, scheme: GradingScheme, key: CryptoKey | null): Promise<CourseRecord> {
+/** The stored grades a course-scale change would convert. */
+export function gradesToConvert(data: Pick<GradebookData, 'items' | 'stored' | 'entries'>): number {
+  const converted = new Set(data.items.filter((i) => data.stored.has(i.id) && followsCourseScale(i)).map((i) => i.id));
+  return data.entries.filter((e) => converted.has(e.itemId) && typeof e.value === 'number').length;
+}
+
+/** Saves the course's scheme onto its stored details (a course save replaces the whole sealed record); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
+export async function saveScheme(course: CourseRecord, scheme: GradingScheme, key: CryptoKey | null, data?: Pick<GradebookData, 'items' | 'stored' | 'entries'>): Promise<CourseRecord> {
+  const from = course.gradingScheme?.scale;
+  const pinned: GradeItemRecord[] = [];
+  if (data && from && from !== scheme.scale) {
+    for (const item of data.items.filter((i) => data.stored.has(i.id) && followsCourseScale(i) && !i.convertFrom)) {
+      const marked = { ...item, convertFrom: from };
+      await gradeItemRepository.save(marked, key); // NOSONAR: one at a time, before the scheme changes
+      pinned.push(marked);
+    }
+  }
   const next = { ...course, gradingScheme: scheme };
   await courseRepository.save(next, key);
+  if (data) await finishScaleConversion([...pinned, ...data.items.filter((i) => i.convertFrom)], data.entries, scheme, key);
   return next;
+}
+
+/** Converts the grades of items still marked with an old scale to the course scale, then clears the mark; item by item. */
+async function finishScaleConversion(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], scheme: GradingScheme, key: CryptoKey | null): Promise<void> {
+  for (const item of items) {
+    const from = item.convertFrom;
+    if (!from) continue;
+    for (const entry of entries.filter((e) => e.itemId === item.id && typeof e.value === 'number')) {
+      await gradeEntryRepository.save({ ...entry, ...convertMark(entry, from, scheme.scale, scheme.tendencies) }, key); // NOSONAR: one at a time, so a stop leaves whole items
+    }
+    await gradeItemRepository.save({ ...item, convertFrom: undefined }, key); // NOSONAR: as above
+  }
 }
 
 /** The final-grade item of a term, generated until its first grade. */
@@ -117,7 +150,7 @@ export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'note'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
@@ -127,7 +160,7 @@ export async function saveMark(
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, note: mark.note, fromTeam: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, fromTeam: undefined };
   await gradeEntryRepository.save(entry, key);
   return entry;
 }

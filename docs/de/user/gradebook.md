@@ -10,14 +10,14 @@ Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten**. Dort 
 
 Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlagen:
 
-- **Bayern Sek I**: Noten 1–6 mit Tendenzen (1+, 2-), große zu kleinen Leistungsnachweisen 2 : 1, dazu ein Durchschnitt für das ganze Schuljahr.
+- **Bayern Sek I**: Noten 1–6 mit Tendenzen (2+, 2-), große zu kleinen Leistungsnachweisen 2 : 1, dazu ein Durchschnitt für das ganze Schuljahr.
 - **Bayern Oberstufe**: 0–15 Punkte, Klausuren zu kleinen Leistungsnachweisen 1 : 1, je Halbjahr.
 - **Schriftlich : mündlich**: Noten 1–6, zwei Kategorien im Verhältnis 50 : 50.
 - **Einfacher Durchschnitt**: alle Noten zählen gleich.
 
 **Bewertungsschema** ändert es jederzeit:
 
-- **Notenskala**: Noten 1–6 oder Punkte 0–15, mit oder ohne Tendenzen.
+- **Notenskala**: Noten 1–6 oder Punkte 0–15, mit oder ohne Tendenzen. Tendenzen (2+ … 6+, 1- … 5-; es gibt kein 1+ und kein 6-) sind nur Anzeige: 2+ und 2- zählen in jedem Durchschnitt als 2. Ändern Sie die Skala, wenn schon Noten eingetragen sind, fragt Examance nach und rechnet sie nach der amtlichen Tabelle um (z. B. 2+ = 12 Punkte, 10 Punkte = 2-); Prüfungsnoten werden ohnehin neu berechnet.
 - **Kategorien** mit ihren Gewichten (2 : 1, 50 : 50, 3 : 2 …). Jede Bewertung zählt in einer Kategorie; die mit **Prüfungen** markierte Kategorie nimmt die Prüfungen des Kurses auf.
 - **Halbjahre**: Jeder Zeitraum beginnt an einem Tag (etwa 15.02. für das 2. Halbjahr) und läuft bis zum Beginn des nächsten. Bewertungen ordnen sich nach ihrem Datum ein.
 - **Symbole** wie ++, +, o, -, --: was jedes in der Notenskala zählt. Ein Symbol ohne Wert ist nur eine Notiz und zählt nie.

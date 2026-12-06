@@ -10,14 +10,14 @@ Every [course](courses.md) has a **Grades** tab beside its class list. There you
 
 The first time you open **Grades**, choose how the course is graded. Templates:
 
-- **Bavaria lower secondary**: grades 1–6 with tendencies (1+, 2-), major to minor assessments 2 : 1, plus an average for the whole year.
+- **Bavaria lower secondary**: grades 1–6 with tendencies (2+, 2-), major to minor assessments 2 : 1, plus an average for the whole year.
 - **Bavaria upper secondary**: 0–15 points, exams to minor assessments 1 : 1, per term.
 - **Written : oral**: grades 1–6, two categories weighted 50 : 50.
 - **Simple average**: every grade counts the same.
 
 **Grading structure** changes it at any time:
 
-- **Grade scale**: grades 1–6 or points 0–15, with or without tendencies.
+- **Grade scale**: grades 1–6 or points 0–15, with or without tendencies. Tendencies (2+ … 6+, 1- … 5-; there is no 1+ and no 6-) only show: 2+ and 2- count as 2 in every average. If you change the scale once grades are entered, Examance asks and then converts them by the official table (for example 2+ = 12 points, 10 points = 2-); exam grades are recalculated anyway.
 - **Categories** with their weights (2 : 1, 50 : 50, 3 : 2 …). Each graded work counts in one category; the category marked **Exams** receives the course's exams.
 - **Terms**: each starts on a day (for example 15.02. for the second term) and runs until the next starts. Graded work is placed by its date.
 - **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts.

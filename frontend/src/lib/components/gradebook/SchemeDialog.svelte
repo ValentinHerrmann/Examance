@@ -2,20 +2,22 @@
   /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. A multi-row form, so it keeps a Save button. */
   import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
-  import { Button, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
+  import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme } from "#lib/db/schema";
   import { SCHEME_TEMPLATES, newCategoryId, newTermId, schemeFromTemplate, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
-  import { saveScheme } from "#lib/gradebook/gradebookData";
+  import { gradesToConvert, saveScheme, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
   interface Props {
     course: CourseRecord;
     key: CryptoKey | null;
+    /** The course's grades, converted when the scale changes. */
+    gradebook?: Pick<GradebookData, "items" | "stored" | "entries">;
     onSaved: (course: CourseRecord) => void;
     onClose: () => void;
   }
 
-  let { course, key, onSaved, onClose }: Props = $props();
+  let { course, key, gradebook = undefined, onSaved, onClose }: Props = $props();
 
   const label: SchemeLabel = (k) => translate(`gradebook.scheme.defaults.${k}`);
   const initial = (): GradingScheme => structuredClone(course.gradingScheme ?? schemeFromTemplate("bavaria_sek1", label));
@@ -49,11 +51,21 @@
       draft.terms.some((term) => !term.name.trim())
   );
 
+  let confirmConvert = $state(0);
+
+  /** A new scale converts the entered grades, so it asks first. */
+  function requestSave() {
+    const count = gradebook && course.gradingScheme && course.gradingScheme.scale !== draft.scale ? gradesToConvert(gradebook) : 0;
+    if (count > 0) confirmConvert = count;
+    else void save();
+  }
+
   async function save() {
+    confirmConvert = 0;
     busy = true;
     error = "";
     try {
-      onSaved(await saveScheme(course, $state.snapshot(draft) as GradingScheme, key));
+      onSaved(await saveScheme(course, $state.snapshot(draft) as GradingScheme, key, gradebook));
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -197,6 +209,16 @@
   </div>
   {#snippet footer()}
     <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
-    <Button loading={busy} disabled={invalid || busy} onClick={save}>{$t("common.save")}</Button>
+    <Button loading={busy} disabled={invalid || busy} onClick={requestSave}>{$t("common.save")}</Button>
   {/snippet}
 </Modal>
+
+<ConfirmDialog
+  open={confirmConvert > 0}
+  title={$t("gradebook.scheme.convertTitle")}
+  message={$t("gradebook.scheme.convertBody", { count: confirmConvert })}
+  confirmText={$t("gradebook.scheme.convertConfirm")}
+  cancelText={$t("common.cancel")}
+  onConfirm={save}
+  onCancel={() => (confirmConvert = 0)}
+/>

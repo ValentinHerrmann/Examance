@@ -6,7 +6,7 @@
   import { Button, Field, Modal, SaveStatus, Select, Switch, Textarea } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import { today } from "#lib/courses/courseRoster";
-  import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
+  import type { GradeEntryRecord, GradeItemRecord, GradeTendency, GradingScheme } from "#lib/db/schema";
   import { saveMark } from "#lib/gradebook/gradebookData";
   import { itemScale } from "#lib/gradebook/scales";
   import { defaultCategory, termOf } from "#lib/gradebook/schemes";
@@ -75,14 +75,20 @@
     index = 0;
   }
 
-  async function run(work: () => Promise<void>) {
-    saveState = { state: "saving", error: "" };
-    try {
-      await work();
-      saveState = { state: "saved", error: "" };
-    } catch (err) {
-      saveState = { state: "error", error: err instanceof Error ? err.message : String(err) };
-    }
+  let queue: Promise<void> = Promise.resolve();
+
+  /** Writes run one after another, so each reads the grades the previous one left (two quick taps never make two grades). */
+  function run(work: () => Promise<void>): Promise<void> {
+    queue = queue.then(async () => {
+      saveState = { state: "saving", error: "" };
+      try {
+        await work();
+        saveState = { state: "saved", error: "" };
+      } catch (err) {
+        saveState = { state: "error", error: err instanceof Error ? err.message : String(err) };
+      }
+    });
+    return queue;
   }
 
   function remember(saved: GradeItemRecord, next: GradeEntryRecord[]) {
@@ -91,18 +97,26 @@
     onChange(saved, next);
   }
 
-  const mark = (sid: string, m: { value?: number; symbol?: string; note?: string }, advance = false) =>
+  type Mark = { value?: number; symbol?: string; tendency?: GradeTendency };
+
+  /** Writes one student's grade, built from the grade stored when the write runs. */
+  const write = (sid: string, next: (current: GradeEntryRecord | undefined) => Mark & { note?: string }) =>
     run(async () => {
       const target = item;
       if (!target) return;
       const current = entryOf(sid);
-      const saved = await saveMark(target, localStored, sid, { value: m.value, symbol: m.symbol, note: m.note ?? current?.note }, current, key);
+      const saved = await saveMark(target, localStored, sid, next(current), current, key);
       const rest = localEntries.filter((e) => e !== current);
       remember(target, saved ? [...rest, saved] : rest);
-      if (advance && autoNext && mode === "cards" && (m.value !== undefined || m.symbol)) index = Math.min(members.length - 1, index + 1);
     });
 
-  const markTeam = (teamId: string, m: { value?: number; symbol?: string }) =>
+  /** A tapped mark replaces the grade and keeps its note. */
+  const mark = (sid: string, m: Mark, advance = false) => {
+    if (advance && autoNext && mode === "cards" && (m.value !== undefined || m.symbol)) index = Math.min(members.length - 1, index + 1);
+    return write(sid, (current) => ({ value: m.value, symbol: m.symbol, tendency: m.tendency, note: current?.note }));
+  };
+
+  const markTeam = (teamId: string, m: Mark) =>
     run(async () => {
       const target = item;
       const team = target?.teams?.find((x) => x.id === teamId);
@@ -114,16 +128,14 @@
       remember(target, [...localEntries.filter((e) => !ids.has(e.id)), ...written]);
     });
 
-  const saveNote = (sid: string, note: string) => {
-    const current = entryOf(sid);
-    if ((current?.note ?? "") === note) return;
-    return mark(sid, { value: current?.value, symbol: current?.symbol, note: note || undefined });
-  };
+  /** A note keeps the grade; an emptied note is removed. */
+  const saveNote = (sid: string, note: string) =>
+    write(sid, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, note: note || undefined }));
 
   const teamMark = (teamId: string) => {
     const team = item?.teams?.find((x) => x.id === teamId);
     const copy = localEntries.find((e) => e.itemId === currentId && e.fromTeam === teamId && team?.memberIds.includes(e.studentId));
-    return copy ? { value: copy.value, symbol: copy.symbol } : {};
+    return copy ? { value: copy.value, symbol: copy.symbol, tendency: copy.tendency } : {};
   };
 </script>
 
@@ -158,7 +170,7 @@
               {@const tm = teamMark(team.id)}
               <li class="flex flex-col gap-1">
                 <span class="text-sm font-semibold">{team.name} <span class="font-normal text-muted">({team.memberIds.length})</span></span>
-                <GradeValuePicker {scale} {scheme} size="sm" value={tm.value} symbol={tm.symbol} maxPoints={item.maxPoints} label={team.name} onPick={(m) => markTeam(team.id, m)} />
+                <GradeValuePicker {scale} {scheme} size="sm" value={tm.value} symbol={tm.symbol} tendency={tm.tendency} maxPoints={item.maxPoints} label={team.name} onPick={(m) => markTeam(team.id, m)} />
               </li>
             {/each}
           </ul>
@@ -175,7 +187,7 @@
                 {m.student.studentName}
                 {#if entry?.fromTeam}<span class="ms-1 text-xs text-muted">{$t("gradebook.entry.fromTeam", { team: teamOf(item.teams, m.student.id)?.name ?? "" })}</span>{/if}
               </span>
-              <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} maxPoints={item.maxPoints} label={m.student.studentName ?? ""} onPick={(v) => mark(m.student.id, v)} />
+              <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={m.student.studentName ?? ""} onPick={(v) => mark(m.student.id, v)} />
             </li>
           {/each}
         </ul>
@@ -186,7 +198,7 @@
           <div class="text-2xl font-semibold">{member.student.studentName}</div>
           {#if entry?.fromTeam}<div class="text-sm text-muted">{$t("gradebook.entry.fromTeam", { team: teamOf(item.teams, member.student.id)?.name ?? "" })}</div>{/if}
           <div class="flex justify-center">
-            <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v) => mark(member.student.id, v, true)} />
+            <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v) => mark(member.student.id, v, true)} />
           </div>
           {#key `${currentId}|${member.student.id}`}
             <Textarea

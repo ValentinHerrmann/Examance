@@ -13,7 +13,6 @@
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import { isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
-  import type { TermScope } from "#lib/gradebook/averages";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { termOf } from "#lib/gradebook/schemes";
@@ -29,7 +28,7 @@
   let loadError = $state("");
   let examGrades = $state.raw<Map<string, ExamGrades>>(new Map());
   let failedExams = $state.raw<string[]>([]);
-  let scope = $state<TermScope>("");
+  let scope = $state("");
   let finalForScope = $state.raw<GradeItemRecord | undefined>(undefined);
   let schemeOpen = $state(false);
   let itemDialog = $state<{ item?: GradeItemRecord } | null>(null);
@@ -55,7 +54,7 @@
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
-  function keptScope(current: TermScope, terms: readonly GradeTerm[]): TermScope {
+  function keptScope(current: string, terms: readonly GradeTerm[]): string {
     if (current === "year" || terms.some((x) => x.id === current)) return current;
     return termOf(today(), terms) ?? "year";
   }
@@ -78,9 +77,13 @@
       }
       data = loaded;
       const s = loaded.course.gradingScheme;
-      if (!s) return;
-      scope = keptScope(scope, s.terms);
-      if (!loaded.exams.length) return;
+      if (s) scope = keptScope(scope, s.terms);
+      if (!s || !loaded.exams.length) {
+        // A reload keeps the old exam grades until new ones arrive; with none to load they go.
+        examGrades = new Map();
+        failedExams = [];
+        return;
+      }
       const result = await loadExamGrades(loaded.exams, s, key());
       if (isStale()) return;
       examGrades = result.grades;
@@ -221,7 +224,7 @@
 </PageShell>
 
 {#if schemeOpen && course}
-  <SchemeDialog {course} key={key()} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
+  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if itemDialog && course && scheme}
   <GradeItemDialog

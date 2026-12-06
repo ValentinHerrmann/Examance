@@ -5,7 +5,7 @@
   import type { CourseMember } from "#lib/courses/courseRoster";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
-  import { itemAverage, studentAverages, type TermScope, type ValueOf } from "#lib/gradebook/averages";
+  import { itemAverage, studentAverages, type ValueOf } from "#lib/gradebook/averages";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { formatAverage, formatEntry, formatGrade, gradeStep } from "#lib/gradebook/scales";
   import { itemCategory, itemTerm } from "#lib/gradebook/schemes";
@@ -18,7 +18,8 @@
     entries: readonly GradeEntryRecord[];
     examGrades: ReadonlyMap<string, ExamGrades>;
     valueOf: ValueOf;
-    scope: TermScope;
+    /** A term id, or "year" for every term together. */
+    scope: string;
     /** The final-grade item of the shown term, when one is shown. */
     finalItem?: GradeItemRecord;
     readonly?: boolean;
@@ -39,7 +40,7 @@
   );
   let ids = $derived(members.filter((m) => isActive(m.enrolment)).map((m) => m.student.id));
   let entryMap = $derived(new Map(entries.map((e) => [`${e.itemId}|${e.studentId}`, e])));
-  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v, scheme) : String(Math.round(v * 100) / 100));
+  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
 
   function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string } {
     if (item.type === "exam" && item.examId) {
