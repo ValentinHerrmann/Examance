@@ -6,8 +6,8 @@
   import { page } from "$app/state";
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, PageHeader, actionIcons, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
-  import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
+  import { Alert, Button, EmptyState, Field, FloatingNotice, actionIcons, Panel, Select } from "#lib/components/ui";
+  import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
@@ -16,7 +16,7 @@
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
-  import { isActive } from "#lib/courses/courseRoster";
+  import { classOrder, isActive, today } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
@@ -29,7 +29,6 @@
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { courseHref, courseParticipationHref, examHref } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
-  import { today } from "#lib/courses/courseRoster";
 
   let courseId = $derived(page.params.id ?? "");
   let data = $state.raw<GradebookData | null>(null);
@@ -58,11 +57,7 @@
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
   let readonly = $derived(!!course?.archivedAt);
-  let members = $derived(
-    [...(data?.members ?? [])].sort(
-      (a, b) => (a.enrolment.classPosition ?? 1e9) - (b.enrolment.classPosition ?? 1e9) || compareText(a.student.studentName ?? "", b.student.studentName ?? "")
-    )
-  );
+  let members = $derived(classOrder(data?.members ?? []));
   let activeMembers = $derived(members.filter((m) => isActive(m.enrolment)));
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
@@ -262,36 +257,15 @@
   });
 </script>
 
-<svelte:head>
-  <title>{course?.title ?? $t("gradebook.title")} — Examance</title>
-</svelte:head>
-
-<PageShell width="fluid">
-  {#if loadError}
-    <Alert severity="danger" title={$t("gradebook.loadFailed")}>
-      <p class="m-0">{loadError}</p>
-      {#snippet actions()}<Button size="sm" variant="outlined" onClick={reload}>{$t("common.retry")}</Button>{/snippet}
-    </Alert>
-  {:else if missing}
-    <Alert severity="warning" title={$t("courses.detail.notFound")}>
-      <a href="/courses" class="text-accent">{$t("courses.detail.back")}</a>
-    </Alert>
-  {:else if !data || !course}
-    <div class="flex justify-center py-8"><Spinner /></div>
-  {:else}
-    <PageHeader level="h1" title={course.title} subtitle={course.schoolYear} back={{ href: "/courses", label: $t("courses.detail.back") }} helpTopic="gradebook">
-      {#snippet actions()}
-        {#if scheme && !readonly}
-          <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
-          <Button variant="outlined" icon={actionIcons.import} onClick={() => openImport()} disabled={!members.length}>{$t("gradebook.import.open")}</Button>
-          <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
-        {/if}
-      {/snippet}
-    </PageHeader>
-    <CourseTabs {courseId} active="grades" />
-
-    {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
-
+<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" subtitle={course?.schoolYear} helpTopic="gradebook" onRetry={reload}>
+  {#snippet actions()}
+    {#if scheme && !readonly}
+      <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
+      <Button variant="outlined" icon={actionIcons.import} onClick={() => openImport()} disabled={!members.length}>{$t("gradebook.import.open")}</Button>
+      <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
+    {/if}
+  {/snippet}
+  {#if data}
     {#if !scheme}
       <EmptyState title={$t("gradebook.empty.title")} description={$t("gradebook.empty.body")}>
         {#snippet actions()}
@@ -346,7 +320,7 @@
       <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
     {/if}
   {/if}
-</PageShell>
+</CoursePageFrame>
 
 {#if schemeOpen && course}
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />

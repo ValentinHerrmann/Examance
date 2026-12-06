@@ -148,14 +148,21 @@ async function eraseSeats(studentId: string, key: CryptoKey): Promise<void> {
     if (course.decryptFailed || !plansWithout(course.seatingPlans, studentId)) continue;
     await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: plansWithout(stored.seatingPlans, studentId) ?? stored.seatingPlans }), key); // NOSONAR: one course at a time
   }
-  if (resultsAreLocal()) {
-    for (const row of (await rosterServerReads.courses()).filter((c) => c.payloadCt)) {
-      const course = await decryptCourse(row, key); // NOSONAR: one course at a time
-      const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
-      if (plans) await rosterServerWriters.courseDetails(await encryptCourse({ ...course, seatingPlans: plans }, key)); // NOSONAR: as above
-    }
-    return;
+  if (resultsAreLocal()) await eraseServerCopySeats(studentId, key);
+  else await eraseBrowserCopySeats(studentId, key);
+}
+
+/** The server's copy of the course details, left behind by a move to hybrid. */
+async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<void> {
+  for (const row of (await rosterServerReads.courses()).filter((c) => c.payloadCt)) {
+    const course = await decryptCourse(row, key); // NOSONAR: one course at a time
+    const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
+    if (plans) await rosterServerWriters.courseDetails(await encryptCourse({ ...course, seatingPlans: plans }, key)); // NOSONAR: as above
   }
+}
+
+/** This browser's copy of the course details, left behind by a move to the server. */
+async function eraseBrowserCopySeats(studentId: string, key: CryptoKey): Promise<void> {
   for (const row of await db.courseDetails.toArray()) {
     const course = await decryptCourse(row, key); // NOSONAR: one course at a time
     const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);

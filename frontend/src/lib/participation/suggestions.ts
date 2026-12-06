@@ -1,7 +1,7 @@
 /** Participation suggestions for the gradebook (issue #389): per item and student, the take-over value and the "changed since" test. Pure: no stores, i18n or repositories. */
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, ParticipationNoteRecord } from '#lib/db/schema';
 import { convert, formatGrade, itemScale } from '#lib/gradebook/scales';
-import { suggestion, type Suggestion } from './notes';
+import { notesByStudent, suggestion, type Suggestion } from './notes';
 
 /** Suggestions of every participation item for each of *studentIds*: item id, then student id. Items without a range are left out. */
 export function suggestionsFor(
@@ -11,12 +11,7 @@ export function suggestionsFor(
   studentIds: readonly string[]
 ): Map<string, Map<string, Suggestion>> {
   const result = new Map<string, Map<string, Suggestion>>();
-  const byStudent = new Map<string, ParticipationNoteRecord[]>();
-  for (const note of notes) {
-    const list = byStudent.get(note.studentId);
-    if (list) list.push(note);
-    else byStudent.set(note.studentId, [note]);
-  }
+  const byStudent = notesByStudent(notes);
   for (const item of items) {
     const range = item.participation;
     if (!range) continue;

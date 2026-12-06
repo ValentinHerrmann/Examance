@@ -8,7 +8,7 @@ Oral participation is made of many small observations over weeks. On a [course](
 
 ## Create a period {#periods}
 
-A **period** collects the notes whose lesson date falls inside it. It is an oral grade in the gradebook with a start and an end, by default the current term. Create it with **New grade → Oral participation** (or **New period** on the Participation page). Several periods per term are possible, for example one per quarter. An existing oral grade without a period is switched over with **Collect from notes** in its settings.
+A **period** collects the notes whose lesson date falls inside it. It is an oral grade in the gradebook with a start and an end, by default the current term. Create it with **New grade → Oral participation** (or **New period** on the Participation page). Several periods per term are possible, for example one per quarter. An existing oral grade without a period is switched over with **Collect from participation entries** in its settings.
 
 The period's settings also hold an optional **minimum number of entries**. Deleting a period keeps all notes: they belong to the course and the student, not to the period.
 
@@ -26,7 +26,7 @@ Pick a **stamp** at the top: one of your own symbols, a grade or **Comment**. Th
 Open a person's log to see all their notes: date, stamp, comment and when the note was recorded.
 
 - **Edit**: change stamp, comment and lesson date. The recording time stays, and every earlier version stays in the log with its edit time (under "Earlier versions").
-- **Delete**: a note you delete **within 100 minutes of recording it**, and never edited, is erased completely, without a trace. That covers a slip right after stamping. Any later deletion stays in the log **struck through** and no longer counts. The confirmation says which of the two applies. You can restore a struck-through note.
+- **Delete**: a note you delete **within 100 minutes of recording it**, and never edited, is erased completely, without a trace. That covers a slip right after stamping. Any later deletion stays in the log **struck through** and no longer counts. The confirmation says which of the two applies.
 - **Trash**: notes do not go to the [trash](trash.md); they are either erased completely or stay struck through.
 - **CSV export**: download one person's log or the whole course's as a CSV file, with every version and deleted note. It is the evidence of how a grade came about.
 
@@ -56,7 +56,7 @@ Changes are saved automatically. The plan is stored encrypted like all student d
 
 The suggestion shows in the person's row (Participation page and gradebook). It is **only a suggestion**: nothing counts in any average until you take it over.
 
-- **Take over suggested grade** stores it as an ordinary grade for that person. **Take over all** does so for the whole class in one step (with **Undo**) but skips people with **too few entries**.
+- **Take over** stores it as an ordinary grade for that person. **Take over all** does so for the whole class in one step (with **Undo**) but skips people with **too few entries**.
 - If the suggestion changes later (you add notes), **changed** appears on the grade. Take it over again or leave the grade as it is.
 - Type a grade yourself, or change the course's grade scale, and it is your own grade: the "changed" mark disappears.
 
