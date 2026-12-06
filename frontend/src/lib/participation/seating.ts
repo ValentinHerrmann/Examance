@@ -74,15 +74,20 @@ export function toggleCell(plan: SeatingPlan, cell: string): SeatingPlan {
   return { ...plan, cells: [...plan.cells, cell] };
 }
 
-/** Seats *studentId* at *cell* (replacing whoever sat there); only on a toggled cell. */
-export function assign(plan: SeatingPlan, cell: string, studentId: string): SeatingPlan {
-  if (!plan.cells.includes(cell)) return plan;
-  return { ...plan, seats: { ...plan.seats, [cell]: studentId } };
+/** A student picked up in the editor: from a seat (`from` = its cell) or from the list (`from` null). */
+export interface SeatPick {
+  id: string;
+  from: string | null;
 }
 
-/** Empties *cell*. */
-export function unassign(plan: SeatingPlan, cell: string): SeatingPlan {
-  return { ...plan, seats: without(plan.seats, cell) };
+/** Drops *pick* onto *cell*: a pick from a seat moves there and swaps with the occupant; a pick from the list takes the seat and its occupant becomes the next pick. Tapping the pick's own seat cancels. */
+export function dropPick(seats: Seats, cell: string, pick: SeatPick): { seats: Seats; pick: SeatPick | null } {
+  if (cell === pick.from) return { seats, pick: null };
+  const occupant = seats[cell];
+  const next: Seats = { ...seats, [cell]: pick.id };
+  if (pick.from === null) return { seats: next, pick: occupant && occupant !== pick.id ? { id: occupant, from: null } : null };
+  const moved = occupant ? { ...next, [pick.from]: occupant } : without(next, pick.from);
+  return { seats: moved, pick: null };
 }
 
 /** Students seated at two or more cells (allowed, e.g. computer rooms; the editor warns). */

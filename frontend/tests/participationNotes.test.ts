@@ -102,6 +102,8 @@ describe('edits', () => {
     expect(isFresh(fresh, '2026-10-01T09:40:01.000Z')).toBe(false);
     expect(isFresh(editNote(fresh, { symbol: '+' }, now), now)).toBe(false);
     expect(isFresh(note({ recordedAt: undefined }), now)).toBe(false);
+    // A clock running ahead must not keep a note erasable.
+    expect(isFresh(fresh, '2026-10-01T07:59:00.000Z')).toBe(false);
   });
 });
 

@@ -34,6 +34,6 @@ Issue #374. User guide: [Courses and students](../user/courses.md). The gradeboo
 ## Storage modes, trash, backup, GDPR
 
 - The mover (`services/resultsMover.ts` `moveRoster`) moves course details, students and enrolments as stored rows before the exams; `deleteOldCopy` clears the browser tables, and `POST /user/purge-server-student-data` also erases the server roster (`purge_server_roster`, course titles stay).
-- Hybrid deletes go to the local trash (`LocalTrashRecord` kinds `course`, `roster_student`, `enrolment`, without `examId`); `restoreRoster` puts back missing rows, an enrolment only with its student.
+- Hybrid deletes go to the local trash (`LocalTrashRecord` kinds `course`, `roster_student`, `enrolment`, without `examId`); `restoreRoster` puts back missing rows, an enrolment only with its student. Deleting a student frees their seats in the seating plans (`courseRepository.dropFromSeats`); a restore does not seat them again ([participation](participation.md)).
 - The workspace backup (`archive/packer.ts`) carries `courses`, `rosterStudents` and `courseEnrolments`; `archive/rosterImport.ts` writes them before the exams, keeps ids the account owns, mints new ids for foreign ones and rewrites `exam.courseId` and `rosterStudentId`. A single-exam backup carries only the link (kept when the importing account owns the course). The readable ZIP export holds no students and is unchanged.
 - GDPR: `gdpr/rosterSubject.ts` (`exportRosterStudent`, `eraseRosterStudent`); exam rows are exported and erased per exam as before.

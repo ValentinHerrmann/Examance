@@ -6033,7 +6033,7 @@
           "participation"
         ],
         "summary": "Delete Participation Note",
-        "description": "Erase a note for good (fresh-erase, GDPR Art. 16/17); without `permanent=true` it answers 422 `ERR_PERMANENT_REQUIRED`, as ordinary deletes are tombstone writes.",
+        "description": "Erase a fresh note for good; without `permanent=true` 422 `ERR_PERMANENT_REQUIRED` (deletes are tombstone writes), and a note received longer ago than `FRESH_WINDOW` 422 `ERR_NOTE_NOT_FRESH`, so the legal log never depends on the client's clock.",
         "operationId": "delete_participation_note_api_v1_participation_notes__note_id__delete",
         "parameters": [
           {

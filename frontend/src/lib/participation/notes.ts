@@ -146,7 +146,9 @@ export function restoreNote(note: ParticipationNoteRecord, now: string): Partici
 /** Within `FRESH_MINUTES` of `recordedAt` and never edited: a delete erases it for good. */
 export function isFresh(note: ParticipationNoteRecord, now: string): boolean {
   if (note.editedAt || note.history?.length || !note.recordedAt) return false;
-  return Date.parse(now) - Date.parse(note.recordedAt) <= FRESH_MS;
+  // A recordedAt in the future (a clock running ahead) never counts as fresh, or it would stay erasable for too long.
+  const age = Date.parse(now) - Date.parse(note.recordedAt);
+  return age >= 0 && age <= FRESH_MS;
 }
 
 /** English like the grades CSV (a machine-readable interchange format); pass translated labels as *header* to `notesCsvRows`. */

@@ -183,7 +183,7 @@ export const gradebook = {
         removed: 'entfernt',
         undo: 'Rückgängig',
         settings: 'Einstellungen dieser Bewertung',
-        takeOverAllDone: 'Für {count} übernommen, {skipped} übersprungen (zu wenige Einträge oder ohne Wert).',
+        takeOverAllDone: 'Für {count} übernommen, {skipped} übersprungen (zu wenige Einträge, ohne Wert oder eine von Hand gesetzte Note).',
     },
     import: {
         open: 'Noten importieren',

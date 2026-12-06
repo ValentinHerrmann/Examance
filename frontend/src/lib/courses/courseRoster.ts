@@ -168,8 +168,9 @@ export async function removeFromCourse(members: readonly CourseMember[]): Promis
   for (const { enrolment } of members) await enrolmentRepository.delete(enrolment.id, { group }); // NOSONAR: one row at a time, one trash group
 }
 
-/** Deletes persistent students entirely (to the trash), with every enrolment; their exam rows stay. */
-export async function deleteStudents(students: readonly RosterStudentRecord[]): Promise<void> {
+/** Deletes persistent students entirely (to the trash), with every enrolment, and frees their seats (a restore does not seat them again); their exam rows stay. */
+export async function deleteStudents(students: readonly RosterStudentRecord[], key: CryptoKey | null): Promise<void> {
   const group = newTrashGroup();
   for (const student of students) await rosterStudentRepository.delete(student.id, { group }); // NOSONAR: as above
+  await courseRepository.dropFromSeats(students.map((s) => s.id), key);
 }

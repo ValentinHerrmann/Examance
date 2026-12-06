@@ -109,7 +109,7 @@ export const participation = {
         dayOnlyNote: 'Diese Plätze gelten nur heute; ab morgen gilt wieder der gewohnte Plan.',
         usualSeats: 'Gewohnte Plätze',
         tablesHint: 'Tippen Sie Felder an, um Tische zu setzen oder zu entfernen. Aneinanderliegende Felder bilden einen Tisch.',
-        pickHint: 'Tippen Sie einen Schüler in der Liste an (oder einen besetzten Platz), dann den Platz.',
+        pickHint: 'Tippen Sie einen Schüler in der Liste an (oder einen besetzten Platz), dann den Platz. Auf einem besetzten Platz tauschen die beiden.',
         placeHint: 'Jetzt den Platz für {name} antippen.',
         twice: 'Mehrfach gesetzt: {names}. Das ist erlaubt, etwa im Computerraum.',
         cell: 'Reihe {row}, Spalte {col}',

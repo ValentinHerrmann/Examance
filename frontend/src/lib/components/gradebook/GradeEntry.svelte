@@ -97,7 +97,7 @@
   /** Every counting suggestion becomes a grade on the item's scale (grades keep two decimals, 0-15 points are whole), `takenFrom` remembering it; one Undo for all. */
   async function takeOverAll() {
     if (!item || !itemSuggestions) return;
-    const { marks, skipped } = takeOverMarks(item, scheme, itemSuggestions, members.map((m) => m.student.id));
+    const { marks, skipped } = takeOverMarks(item, scheme, itemSuggestions, members.map((m) => m.student.id), entryOf);
     const undo = marks.length ? await writer.importMarks(item, marks) : null;
     const message = $t("gradebook.entry.takeOverAllDone", { count: marks.length, skipped });
     notice?.show({ message, action: undo ? { label: $t("gradebook.entry.undo"), onClick: () => void undo() } : undefined, timeoutMs: 6000, progress: true });

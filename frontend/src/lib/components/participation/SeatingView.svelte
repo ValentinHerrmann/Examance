@@ -26,12 +26,16 @@
 
   let { plan, members, statsOf, readonly, padded = false, onStamp, onComment, onEdit }: Props = $props();
 
-  let seats = $derived(plan ? effectiveSeats(plan, today()) : {});
+  /** Re-read when the page comes back, so a one-day change left open overnight reverts. */
+  let day = $state(today());
+  let seats = $derived(plan ? effectiveSeats(plan, day) : {});
   let tableOf = $derived(tableIndex(plan?.cells ?? []));
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   let classmates = $derived([...names.values()]);
   let cells = $derived(gridCells(plan));
 </script>
+
+<svelte:document onvisibilitychange={() => (day = today())} />
 
 {#if !plan}
   <EmptyState title={$t("participation.seating.emptyTitle")} description={$t("participation.seating.emptyBody")}>

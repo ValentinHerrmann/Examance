@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatingPlan } from '../src/lib/db/schema';
 import {
-  assign,
   cellKey,
   doubleSeated,
+  dropPick,
   effectiveSeats,
   emptySeats,
   MAX_GRID,
@@ -16,7 +16,6 @@ import {
   stripStudent,
   tablesOf,
   toggleCell,
-  unassign,
   withDayChange,
 } from '../src/lib/participation/seating';
 
@@ -41,7 +40,7 @@ describe('cells and tables', () => {
     let p = toggleCell(plan(), '1,1');
     expect(p.cells).toEqual(['1,1']);
     expect(toggleCell(p, '9,9')).toBe(p);
-    p = withDayChange(assign(p, '1,1', 's1'), '2026-12-06', { '1,1': 's2' });
+    p = withDayChange({ ...p, seats: { ...p.seats, '1,1': 's1' } }, '2026-12-06', { '1,1': 's2' });
     p = toggleCell(p, '1,1');
     expect(p.cells).toEqual([]);
     expect(p.seats).toEqual({});
@@ -50,12 +49,16 @@ describe('cells and tables', () => {
 });
 
 describe('seats', () => {
-  it('seats one student per cell, only on toggled cells, and empties a cell', () => {
-    const p = plan({ cells: ['0,0', '1,0'] });
-    expect(assign(p, '5,3', 's1')).toBe(p);
-    const seated = assign(assign(p, '0,0', 's1'), '0,0', 's2');
-    expect(seated.seats).toEqual({ '0,0': 's2' });
-    expect(unassign(seated, '0,0').seats).toEqual({});
+  it('swaps a student picked from a seat with the occupant, and moves onto an empty seat', () => {
+    const seats = { '0,0': 's1', '1,0': 's2' };
+    expect(dropPick(seats, '1,0', { id: 's1', from: '0,0' })).toEqual({ seats: { '0,0': 's2', '1,0': 's1' }, pick: null });
+    expect(dropPick(seats, '2,0', { id: 's1', from: '0,0' })).toEqual({ seats: { '1,0': 's2', '2,0': 's1' }, pick: null });
+    expect(dropPick(seats, '0,0', { id: 's1', from: '0,0' })).toEqual({ seats, pick: null });
+  });
+
+  it('makes the occupant the next pick when a student from the list takes a taken seat', () => {
+    expect(dropPick({ '0,0': 's1' }, '0,0', { id: 's3', from: null })).toEqual({ seats: { '0,0': 's3' }, pick: { id: 's1', from: null } });
+    expect(dropPick({}, '0,0', { id: 's3', from: null })).toEqual({ seats: { '0,0': 's3' }, pick: null });
   });
 
   it('finds students seated at two places', () => {

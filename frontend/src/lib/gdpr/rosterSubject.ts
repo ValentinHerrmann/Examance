@@ -144,10 +144,7 @@ function plansWithout(plans: SeatingPlan[] | undefined, studentId: string): Seat
 
 /** Drops the student from the seating plans of every course in the results' home, and from the other place's copy, which can outlive a move (like `eraseTeamMember`). */
 async function eraseSeats(studentId: string, key: CryptoKey): Promise<void> {
-  for (const course of await courseRepository.getAll(key)) {
-    if (course.decryptFailed || !plansWithout(course.seatingPlans, studentId)) continue;
-    await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: plansWithout(stored.seatingPlans, studentId) ?? stored.seatingPlans }), key); // NOSONAR: one course at a time
-  }
+  await courseRepository.dropFromSeats([studentId], key);
   if (resultsAreLocal()) await eraseServerCopySeats(studentId, key);
   else await eraseBrowserCopySeats(studentId, key);
 }

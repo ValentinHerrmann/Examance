@@ -17,6 +17,7 @@ import type { DeleteOptions } from '#lib/trash/group';
 import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { isTransientError } from '#lib/services/offlineQueue';
 import { captureLocal } from '#lib/trash/localTrash';
+import { stripStudent } from '#lib/participation/seating';
 
 /** A sealed payload as the API carries it (roster and gradebook rows). */
 export interface SealedApi {
@@ -129,6 +130,15 @@ export const courseRepository = {
     };
     run.then(settle, settle);
     return run;
+  },
+
+  /** Removes *studentIds* from every seat and day change of the account's live courses (student delete and erasure), so no seat outlives the student. */
+  async dropFromSeats(studentIds: readonly string[], key: CryptoKey | null): Promise<void> {
+    const ids = new Set(studentIds);
+    const holds = (c: CourseRecord) => (c.seatingPlans ?? []).some((p) => [...Object.values(p.seats), ...Object.values(p.dayChange?.seats ?? {})].some((id) => ids.has(id)));
+    for (const course of (await courseRepository.getAll(key)).filter((c) => !c.decryptFailed && holds(c))) {
+      await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: studentIds.reduce((plans, id) => stripStudent(plans, id), stored.seatingPlans ?? []) }), key); // NOSONAR: one course at a time
+    }
   },
 
   /** Creates (`isNew`) or replaces a course as given; edits of an existing course go through `update`. */

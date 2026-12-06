@@ -1,7 +1,7 @@
 /** The one write path for participation notes (issue #389, docs/dev/participation.md): page-owned, writes run one after another on a `WriteQueue`, every write hands back an undo, and a stale write (412) is re-read and applied once more onto the stored copy so no version is lost. */
 import type { ParticipationNoteRecord } from '#lib/db/schema';
 import type { Undo } from '#lib/gradebook/markWriter.svelte';
-import { NoteConflictError, participationNoteRepository } from '#lib/repositories/participationRepository';
+import { NoteConflictError, NoteNotFreshError, participationNoteRepository } from '#lib/repositories/participationRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
 import { editNote, isFresh, restoreNote, tombstone, type NoteFields } from './notes';
@@ -97,13 +97,21 @@ export class NoteWriter {
     const stored = await this.#reread(note);
     if (!stored) return 'gone';
     if (stored.deletedAt) return { erased: false, note: stored };
-    if (isFresh(stored, nowIso())) {
-      await participationNoteRepository.erase(stored.id);
-      this.#drop(stored.id);
-      return { erased: true, note: stored };
-    }
+    if (isFresh(stored, nowIso()) && (await this.#erase(stored))) return { erased: true, note: stored };
     const saved = await this.#update(stored, (n) => tombstone(n, nowIso()));
     return saved === 'gone' ? 'gone' : { erased: false, note: saved };
+  }
+
+  /** Erases a fresh note; false when the server finds it no longer fresh (its clock decides), so the caller tombstones it instead. */
+  async #erase(note: ParticipationNoteRecord): Promise<boolean> {
+    try {
+      await participationNoteRepository.erase(note.id);
+    } catch (err) {
+      if (err instanceof NoteNotFreshError) return false;
+      throw err;
+    }
+    this.#drop(note.id);
+    return true;
   }
 
   /** Writes *change* of *note* with compare-and-set; on a conflict reads the note again and applies *change* once more onto that copy. */

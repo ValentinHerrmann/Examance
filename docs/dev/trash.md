@@ -74,7 +74,7 @@ The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the pa
 ## What bypasses the trash
 
 - `?permanent=true` on `DELETE /exams/{e}/students/{hmac}`, `DELETE .../submissions/{id}` and `DELETE .../scores`: the GDPR Art. 17 erasure (`frontend/src/lib/gdpr/erasure.ts`). It stays immediate and is audited as `DELETE`. Never route an erasure through the trash.
-- `DELETE /participation/notes/{id}?permanent=true` (issue #389, [participation](participation.md)): participation notes have no trash kind. The delete is permanent-only (`422 ERR_PERMANENT_REQUIRED` without the flag) and serves the fresh-erase (a note deleted within 100 minutes and never edited) and GDPR Art. 16/17; every other delete is a tombstone write. A course or student delete still carries its notes inside its entry.
+- `DELETE /participation/notes/{id}?permanent=true` (issue #389, [participation](participation.md)): participation notes have no trash kind. The delete is permanent-only (`422 ERR_PERMANENT_REQUIRED` without the flag) and serves only the fresh-erase (a note deleted within 100 minutes and never edited; the server refuses one older than 105 minutes from its `created_at` with `422 ERR_NOTE_NOT_FRESH`); every other delete is a tombstone write, and a student's GDPR erasure removes the notes with the student. A course or student delete still carries its notes inside its entry.
 - Account deletion and the storage-mode move (`POST /user/purge-server-student-data`, a soft delete erased by retention after the grace period): data leaves the account on purpose.
 - Exam expiry through retention.
 - Backups still hold erased data until their own retention ends (`docs/backup_and_restore.md`).

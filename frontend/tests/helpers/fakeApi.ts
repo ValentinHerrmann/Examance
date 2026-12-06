@@ -1768,6 +1768,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (verb !== 'DELETE') return undefined;
     if (searchParams.get('permanent') !== 'true') return fail(422, 'Participation notes are erased permanently only.', 'ERR_PERMANENT_REQUIRED');
     if (!stored) return notFound('Participation note not found.');
+    if (Date.now() - Date.parse(stored.created_at) > 105 * 60_000) return fail(422, 'Only a fresh participation note can be erased.', 'ERR_NOTE_NOT_FRESH');
     state.participationNotes.delete(id);
     return noContent();
   }

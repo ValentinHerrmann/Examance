@@ -78,4 +78,15 @@ describe('takeOverMarks', () => {
     expect(marks).toEqual([{ studentId: 's1', mark: { value: 2, takenFrom: 2 } }]);
     expect(skipped).toBe(3);
   });
+
+  it('never replaces a hand-set grade, but refreshes a taken-over one', () => {
+    const suggestions = new Map([
+      ['manual', { value: 2, count: 3, belowMin: false, points: null }],
+      ['taken', { value: 3, count: 3, belowMin: false, points: null }],
+    ]);
+    const entries: Record<string, { value?: number; takenFrom?: number }> = { manual: { value: 1 }, taken: { value: 2, takenFrom: 2 } };
+    const { marks, skipped } = takeOverMarks({}, scheme, suggestions, ['manual', 'taken'], (id) => entries[id]);
+    expect(marks).toEqual([{ studentId: 'taken', mark: { value: 3, takenFrom: 3 } }]);
+    expect(skipped).toBe(1);
+  });
 });

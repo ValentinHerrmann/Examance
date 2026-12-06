@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.participation import ParticipationNote
 
 from .factors import sign_in, unique_email
 from .test_courses import SEALED, _course, _student
@@ -202,3 +205,19 @@ async def test_erasing_a_student_strips_their_notes_from_trashed_courses(
     restored = await client.post(f"/api/v1/trash/{group}/restore")
     assert restored.status_code == 200, restored.text
     assert [n["id"] for n in (await client.get(NOTES)).json()] == [keep["id"]]
+
+
+async def test_only_a_fresh_note_can_be_erased(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, unique_email("part-fresh"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    note = await _note(client, course_id, student_id)
+    row = await db.get(ParticipationNote, uuid.UUID(note["id"]))
+    assert row is not None
+    # The server's receipt time decides, never the client's clock.
+    row.created_at = datetime.now(UTC) - timedelta(minutes=106)
+    await db.commit()
+    refused = await client.delete(f"{NOTES}/{note['id']}?permanent=true")
+    assert refused.status_code == 422
+    assert refused.headers["code"] == "ERR_NOTE_NOT_FRESH"
+    assert len((await client.get(NOTES)).json()) == 1

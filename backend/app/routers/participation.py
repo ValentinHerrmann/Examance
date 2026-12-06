@@ -1,7 +1,8 @@
-"""Participation notes — /api/v1/participation (issue #389, docs/dev/gradebook.md): sealed results, so writes carry the `server_results` gate; reads and deletes never do."""
+"""Participation notes — /api/v1/participation (issue #389, docs/dev/participation.md): sealed results, so writes carry the `server_results` gate; reads and deletes never do."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -24,6 +25,8 @@ _Permanent = Annotated[bool, Query(description="Must be true: notes are erased, 
 _CourseFilter = Annotated[uuid.UUID | None, Query(description="Only this course's notes.")]
 _StudentFilter = Annotated[uuid.UUID | None, Query(description="Only this student's notes.")]
 _NOTE_MISSING = ("Participation note", "ERR_PARTICIPATION_NOTE_NOT_FOUND")
+# The client erases a note only within 100 minutes of recording it; five minutes of slack absorb clock drift.
+FRESH_WINDOW = timedelta(minutes=105)
 
 
 def _out(row: ParticipationNote) -> ParticipationNoteResponse:
@@ -79,7 +82,7 @@ async def delete_participation_note(
     teacher: TeachingTeacher,
     permanent: _Permanent = False,
 ) -> None:
-    """Erase a note for good (fresh-erase, GDPR Art. 16/17); without `permanent=true` it answers 422 `ERR_PERMANENT_REQUIRED`, as ordinary deletes are tombstone writes."""
+    """Erase a fresh note for good; without `permanent=true` 422 `ERR_PERMANENT_REQUIRED` (deletes are tombstone writes), and a note received longer ago than `FRESH_WINDOW` 422 `ERR_NOTE_NOT_FRESH`, so the legal log never depends on the client's clock."""
     if not permanent:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -93,5 +96,12 @@ async def delete_participation_note(
     )
     if row is None:
         raise sealed_rows.not_found(*_NOTE_MISSING)
+    created = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=UTC)
+    if datetime.now(UTC) - created > FRESH_WINDOW:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Only a note recorded in the last 100 minutes can be erased; delete it as a struck-through entry instead.",
+            headers={"code": "ERR_NOTE_NOT_FRESH"},
+        )
     await audit_svc.log(db, request, teacher, "DELETE", row.id)
     await db.delete(row)

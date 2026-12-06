@@ -5,7 +5,6 @@ import { decryptParticipationNote, encryptParticipationNote } from '#lib/db/dbEn
 import type { ParticipationNoteRecord } from '#lib/db/schema';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { serverDelete } from '#lib/repositories/serverWrite';
 import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
 
 interface NoteApi extends SealedApi {
@@ -56,6 +55,15 @@ async function storedParticipationNotes(courseId?: string): Promise<Participatio
 }
 
 const isStale = (err: unknown) => (err as { status?: unknown } | null)?.status === 412;
+const isNotFresh = (err: unknown) => (err as { code?: unknown } | null)?.code === 'ERR_NOTE_NOT_FRESH';
+
+/** The server refused to erase a note older than the fresh window: delete it as a tombstone instead. */
+export class NoteNotFreshError extends Error {
+  constructor(public readonly noteId: string) {
+    super('The participation note is no longer fresh.');
+    this.name = 'NoteNotFreshError';
+  }
+}
 
 /** Compare-and-set on the server; a transient failure queues the write without the precondition, since queued writes of one note replay in order. */
 async function saveOnServer(sealed: ParticipationNoteRecord, note: ParticipationNoteRecord, expectedUpdatedAt?: string): Promise<ParticipationNoteRecord> {
@@ -112,10 +120,19 @@ export const participationNoteRepository = {
     return resultsAreLocal() ? saveLocally(sealed, note, opts.expectedUpdatedAt) : saveOnServer(sealed, note, opts.expectedUpdatedAt);
   },
 
-  /** Erases a note for good (fresh-erase, GDPR Art. 16/17): no trash, no tombstone. */
+  /** Erases a fresh note for good: no trash, no tombstone. The server decides freshness by its own receipt time and answers `NoteNotFreshError` past the window. */
   async erase(noteId: string): Promise<void> {
-    if (resultsAreLocal()) await db.participationNotes.delete(noteId);
-    else await serverDelete(notePath(noteId), { permanent: true });
+    if (resultsAreLocal()) {
+      await db.participationNotes.delete(noteId);
+      return;
+    }
+    const url = `${notePath(noteId)}?permanent=true`;
+    try {
+      await api.delete(url, { silentError: true });
+    } catch (err) {
+      if (isNotFresh(err)) throw new NoteNotFreshError(noteId);
+      enqueueOrThrow(err, url, 'DELETE');
+    }
   },
 };
 

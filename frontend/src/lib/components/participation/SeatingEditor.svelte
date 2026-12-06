@@ -5,7 +5,7 @@
   import { Alert, Badge, Button, ConfirmDialog, Field, Icon, Modal, SaveStatus, Select, Switch, TableScroller, TextInput, actionIcons, controlCompactClass } from "#lib/components/ui";
   import { today, type CourseMember } from "#lib/courses/courseRoster";
   import type { CourseRecord, SeatingPlan } from "#lib/db/schema";
-  import { MAX_GRID, MAX_PLANS, assign, cellKey, doubleSeated, effectiveSeats, gridCells, newPlan, pruneDayChange, resize, tableIndex, toggleCell, unassign, withDayChange, type Seats } from "#lib/participation/seating";
+  import { MAX_GRID, MAX_PLANS, cellKey, doubleSeated, dropPick, effectiveSeats, gridCells, newPlan, pruneDayChange, resize, tableIndex, toggleCell, withDayChange, type SeatPick, type Seats } from "#lib/participation/seating";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { createAutosave } from "#lib/utils/autosave";
   import { seatLabel } from "#lib/utils/studentQr";
@@ -22,14 +22,16 @@
 
   let { course, members, key, onSaved }: Props = $props();
 
-  const day = today();
+  /** The day the editor was opened on; the one-day change is edited for it. */
+  let day = $state(today());
   let isOpen = $state(false);
   let closing = $state(false);
   let plans = $state<SeatingPlan[]>([]);
   let activeId = $state<string | undefined>(undefined);
   let editId = $state("");
   let mode = $state<"tables" | "seats">("tables");
-  let picked = $state<string | null>(null);
+  /** The picked student stays in their seat until placed, so closing with a pick loses nothing. */
+  let picked = $state<SeatPick | null>(null);
   let dayOnly = $state(false);
   let deleting = $state(false);
 
@@ -52,6 +54,7 @@
     if (!plans.length) plans = [newPlan($t("participation.editor.planName", { n: 1 }), 6, 5)];
     activeId = course.activeSeatingPlanId ?? plans[0].id;
     editId = plans.some((p) => p.id === activeId) ? (activeId ?? "") : plans[0].id;
+    day = today();
     mode = "tables";
     picked = null;
     dayOnly = false;
@@ -59,7 +62,9 @@
   }
 
   async function save() {
-    const snapshot = $state.snapshot(plans).map((p) => pruneDayChange(p, day));
+    const now = today();
+    day = now;
+    const snapshot = $state.snapshot(plans).map((p) => pruneDayChange(p, now));
     const active = snapshot.some((p) => p.id === activeId) ? activeId : snapshot[0]?.id;
     onSaved(await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: snapshot, activeSeatingPlanId: active }), key));
   }
@@ -121,7 +126,7 @@
     replace(usual);
   }
 
-  /** Tables mode toggles the cell; seats mode places the picked student, or picks up whoever sits there. */
+  /** Tables mode toggles the cell; seats mode drops the pick there (`dropPick`), or picks up whoever sits there. */
   function tapCell(c: number, r: number) {
     if (!plan) return;
     const cell = cellKey(c, r);
@@ -130,13 +135,13 @@
       return;
     }
     if (!plan.cells.includes(cell)) return;
-    const current = { ...plan, seats: seatsOf(plan) };
+    const current = seatsOf(plan);
     if (picked) {
-      setSeats(plan, assign(current, cell, picked).seats);
-      picked = null;
-    } else if (current.seats[cell]) {
-      picked = current.seats[cell];
-      setSeats(plan, unassign(current, cell).seats);
+      const result = dropPick(current, cell, picked);
+      if (result.seats !== current) setSeats(plan, result.seats);
+      picked = result.pick;
+    } else if (current[cell]) {
+      picked = { id: current[cell], from: cell };
     }
   }
 
@@ -200,7 +205,7 @@
         </div>
         <p class="m-0 text-sm text-muted" aria-live="polite">
           {#if mode === "tables"}{$t("participation.editor.tablesHint")}
-          {:else if picked}{$t("participation.editor.placeHint", { name: names.get(picked) ?? "" })}
+          {:else if picked}{$t("participation.editor.placeHint", { name: names.get(picked.id) ?? "" })}
           {:else}{$t("participation.editor.pickHint")}{/if}
         </p>
         {#if mode === "seats" && dayOnly}<Alert severity="info">{$t("participation.editor.dayOnlyNote")}</Alert>{/if}
@@ -217,7 +222,7 @@
                   {@const sid = isTable ? seats[cell] : undefined}
                   <button
                     type="button"
-                    class="flex min-h-14 min-w-0 cursor-pointer items-center justify-center p-1 text-xs select-none {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : 'border border-dashed border-line bg-transparent hover:bg-surface-inset'} {sid && sid === picked ? 'ring-2 ring-focus' : ''}"
+                    class="flex min-h-14 min-w-0 cursor-pointer items-center justify-center p-1 text-xs select-none {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : 'border border-dashed border-line bg-transparent hover:bg-surface-inset'} {sid && cell === picked?.from ? 'ring-2 ring-focus' : ''}"
                     aria-label={cellLabel(c, r)}
                     aria-pressed={mode === "tables" ? isTable : undefined}
                     disabled={mode === "seats" && !isTable}
@@ -236,7 +241,7 @@
               {#each pickList as m (m.student.id)}
                 {@const id = m.student.id}
                 <li>
-                  <Button size="sm" block variant="outlined" severity="secondary" pressed={picked === id} onClick={() => (picked = picked === id ? null : id)}>
+                  <Button size="sm" block variant="outlined" severity="secondary" pressed={picked?.id === id && picked.from === null} onClick={() => (picked = picked?.id === id && picked.from === null ? null : { id, from: null })}>
                     <span class="min-w-0 flex-1 truncate text-start">{m.student.studentName}</span>
                     {#if seated.has(id)}<span class="text-xs text-muted">{$t("participation.editor.seated")}</span>{/if}
                   </Button>

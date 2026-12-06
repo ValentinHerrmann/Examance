@@ -184,7 +184,7 @@ export const gradebook: Translations['gradebook'] = {
         removed: 'removed',
         undo: 'Undo',
         settings: 'Settings of this graded work',
-        takeOverAllDone: 'Taken over for {count}, {skipped} skipped (too few entries or no value).',
+        takeOverAllDone: 'Taken over for {count}, {skipped} skipped (too few entries, no value or a grade set by hand).',
         invalidPoints: 'Invalid points',
     },
     import: {

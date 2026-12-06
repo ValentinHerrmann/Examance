@@ -47,15 +47,20 @@ export function changedCells(entries: readonly GradeEntryRecord[], suggestions: 
   return changed;
 }
 
-/** The marks "take over all" writes: every student whose suggestion counts and reaches the minimum; the rest are only counted as skipped. */
+/** A grade the teacher typed or picked by hand (not taken over): "take over all" never replaces it. */
+const isOverride = (entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'takenFrom'> | undefined): boolean => !!entry && (entry.value !== undefined || !!entry.symbol) && entry.takenFrom === undefined;
+
+/** The marks "take over all" writes: every student whose suggestion counts and reaches the minimum, unless their grade is a hand-set override; the rest are only counted as skipped. */
 export function takeOverMarks(
   item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>,
   scheme: Pick<GradingScheme, 'scale'>,
   suggestions: ReadonlyMap<string, Suggestion>,
-  studentIds: readonly string[]
+  studentIds: readonly string[],
+  entryOf: (studentId: string) => Pick<GradeEntryRecord, 'value' | 'symbol' | 'takenFrom'> | undefined = () => undefined
 ): { marks: { studentId: string; mark: { value: number; takenFrom: number } }[]; skipped: number } {
   const marks: { studentId: string; mark: { value: number; takenFrom: number } }[] = [];
   for (const studentId of studentIds) {
+    if (isOverride(entryOf(studentId))) continue;
     const s = suggestions.get(studentId);
     const value = s && !s.belowMin && s.value !== null ? takeOverValue(s.value, item, scheme) : null;
     if (s && s.value !== null && value !== null) marks.push({ studentId, mark: { value, takenFrom: s.value } });

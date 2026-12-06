@@ -111,7 +111,7 @@ export const participation: Translations['participation'] = {
         dayOnlyNote: 'These seats hold today only; from tomorrow the usual plan holds again.',
         usualSeats: 'Usual seats',
         tablesHint: 'Tap cells to place or remove tables. Touching cells form one table.',
-        pickHint: 'Tap a student in the list (or a taken seat), then the seat.',
+        pickHint: 'Tap a student in the list (or a taken seat), then the seat. On a taken seat, the two swap.',
         placeHint: 'Now tap the seat for {name}.',
         twice: 'Seated more than once: {names}. That is allowed, e.g. in a computer room.',
         cell: 'Row {row}, column {col}',
