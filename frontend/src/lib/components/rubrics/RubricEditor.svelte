@@ -21,7 +21,7 @@
   // Local edit buffer: deep state, passed on as a snapshot.
   const start = untrack(() => sheet);
   let name = $state(start.name);
-  let content = $state<RubricContent>(structuredClone(start.content));
+  let content = $state<RubricContent>($state.snapshot(start.content));
   let levelsText = $state(levelsOf(start.content).join(", "));
 
   let problem = $derived(validateRubric(content));

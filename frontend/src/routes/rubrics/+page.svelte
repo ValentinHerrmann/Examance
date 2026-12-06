@@ -83,7 +83,7 @@
 
   const duplicate = (sheet: { name: string; content: RubricContent }) =>
     act(async () => {
-      put(await createCriterionSheet($t("rubrics.copyName", { name: sheet.name }), structuredClone(sheet.content)));
+      put(await createCriterionSheet($t("rubrics.copyName", { name: sheet.name }), $state.snapshot(sheet.content)));
     });
 
   const share = (sheet: CriterionSheet, on: boolean) =>

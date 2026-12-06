@@ -16,7 +16,7 @@
 
   let { teams, members, onSave, onClose }: Props = $props();
 
-  let draft = $state.raw<GradeTeam[]>(untrack(() => structuredClone([...teams])));
+  let draft = $state.raw<GradeTeam[]>(untrack(() => $state.snapshot(teams) as GradeTeam[]));
   let busy = $state(false);
   let error = $state("");
 

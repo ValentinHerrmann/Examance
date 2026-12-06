@@ -38,9 +38,9 @@
   let scope = $state("");
   let finalForScope = $state.raw<GradeItemRecord | undefined>(undefined);
   let schemeOpen = $state(false);
-  let itemDialog = $state<{ item?: GradeItemRecord } | null>(null);
+  let itemDialog = $state.raw<{ item?: GradeItemRecord } | null>(null);
   let entry = $state<{ itemId?: string; studentId?: string } | null>(null);
-  let cell = $state<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
+  let cell = $state.raw<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
   let newGradeOpen = $state(false);
   /** The criterion-sheet entry (issue #387): the items of one use of a sheet, optionally at a student. */
   let rubric = $state<{ group: string; studentId?: string } | null>(null);

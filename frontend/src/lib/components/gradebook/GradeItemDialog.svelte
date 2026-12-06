@@ -36,8 +36,8 @@
   type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
   const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
 
-  // Local edit buffer, snapshotted on save.
-  const start: GradeItemRecord = untrack(() => item ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
+  // Local edit buffer, snapshotted on save; a snapshot, since structuredClone (and IndexedDB) refuse Svelte proxies.
+  const start: GradeItemRecord = untrack(() => $state.snapshot(item) ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
   const initialScheme = untrack(() => scheme);
   let draft = $state({
     title: start.title ?? "",
@@ -52,7 +52,7 @@
     weight: String(start.weight ?? 1),
     excluded: !!start.excluded,
   });
-  let teams = $state.raw<GradeTeam[]>(structuredClone(start.teams ?? []));
+  let teams = $state.raw<GradeTeam[]>(start.teams ?? []);
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
   let error = $state("");

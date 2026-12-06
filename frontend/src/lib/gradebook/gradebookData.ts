@@ -182,10 +182,13 @@ export async function finalItem(courseId: string, termId: string, name: string, 
   return items.find((i) => i.id === id) ?? { id, courseId, type: 'final', termId, title: name };
 }
 
+/** A deep copy of plain JSON data; unlike structuredClone it also takes a Svelte state proxy. */
+const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
 /** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
 export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string, teams: readonly GradeTeam[] = []): GradeItemRecord[] {
   const group = crypto.randomUUID();
-  const content = structuredClone(sheet.content);
+  const content = plainCopy(sheet.content);
   return content.grades.map((grade) => {
     const title = content.grades.length > 1 ? `${sheet.name}: ${grade.title}` : sheet.name;
     const base = newGradeItem(courseId, type, title, scheme, date);
@@ -197,7 +200,7 @@ export function newRubricItems(courseId: string, type: GradeItemType, sheet: { i
       gradingKey: points && scheme.scale === 'grades' ? { preset: 'linear_50', cutoffs: getPresetCutoffs('linear_50') } : undefined,
       rubric: { sheetId: sheet.id, sheetName: sheet.name, content, gradeId: grade.id },
       rubricGroup: group,
-      teams: teams.length ? structuredClone([...teams]) : undefined,
+      teams: teams.length ? plainCopy([...teams]) : undefined,
     };
   });
 }
@@ -212,7 +215,7 @@ export async function saveRubricTeams(items: readonly GradeItemRecord[], teams: 
       out.push(item);
       continue;
     }
-    const next = { ...item, teams: kept.length ? structuredClone(kept) : undefined };
+    const next = { ...item, teams: kept.length ? plainCopy(kept) : undefined };
     await gradeItemRepository.save(next, key); // NOSONAR: one item at a time
     out.push(next);
   }
