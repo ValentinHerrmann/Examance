@@ -16,10 +16,14 @@
   // The size stays for the next mark, like a pen's colour.
   let size = $state<Size>("normal");
   let resolve: ((entry: Entry | null) => void) | null = null;
+  // Editing a placed mark borrows its size; the next new mark gets the teacher's own choice again.
+  let ownSize: Size | null = null;
 
   function settle(entry: Entry | null) {
     resolve?.(entry);
     resolve = null;
+    if (ownSize) size = ownSize;
+    ownSize = null;
     open = false;
   }
 
@@ -29,7 +33,10 @@
     at = { x: point.clientX, y: point.clientY };
     text = initial?.text ?? "";
     const initialSize = SIZES.find((s) => TEXT_MARK_SIZES[s] === initial?.fontPx);
-    if (initialSize) size = initialSize;
+    if (initialSize) {
+      ownSize = size;
+      size = initialSize;
+    }
     // After the opening pointerdown has passed the popover's outside-click listener, or it would close at once.
     setTimeout(() => (open = true));
     return new Promise((r) => (resolve = r));

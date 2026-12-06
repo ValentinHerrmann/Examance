@@ -17,7 +17,7 @@
   import { TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { ERASER_RADIUS, isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
+  import { ERASER_RADIUS, GHOST_SIZE, isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
   import { releaseCanvas } from "#lib/utils/canvas";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
@@ -80,7 +80,8 @@
   let pageEls: HTMLDivElement[] = $state([]);
   let scanCanvases: HTMLCanvasElement[] = $state([]);
   let overlayCanvases: HTMLCanvasElement[] = $state([]);
-  let focusCanvases: HTMLCanvasElement[] = $state([]); // the focus dimming (issue #235), between scan and annotations
+  let focusCanvases: HTMLCanvasElement[] = $state([]);
+  let ghostCanvases: HTMLCanvasElement[] = $state([]); // the small hover shadow per page (issue #394) // the focus dimming (issue #235), between scan and annotations
 
   // Points of the live stroke `liveDrawnFor` already on its canvas (drawn segment by segment).
   let liveDrawn = 0;
@@ -152,8 +153,17 @@
     askTarget: (page, point) => focus.askTarget(page, point),
     askText: (at, initial) => textInput?.ask(at, initial) ?? Promise.resolve(null),
     textFontPx: () => textInput?.fontPx() ?? TEXT_MARK_SIZES.normal,
+    pageSize: (page) => {
+      const c = overlayCanvases[page - 1];
+      return c ? { w: c.width, h: c.height } : null;
+    },
+    hoverChanged: scheduleGhost,
+    setCursor: (next) => (cursor = next),
   });
   let textInput: ReturnType<typeof TextMarkInput> | undefined = $state();
+  let cursor = $state<"" | "none" | "move" | "grabbing">("");
+  // The tool's shadow follows a tool, colour or size switch without a pointer move.
+  onDestroy(gradingStore.subscribe(() => input.refreshHover()));
   // A reset in Settings (also from another tab) lets fingers draw again.
   onDestroy(penSeenStore.subscribe((seen) => input.setPenSeen(seen)));
   onDestroy(capabilitiesStore.subscribe((caps) => input.setScratchOut(caps?.gradingScratchOut !== false)));
@@ -239,6 +249,7 @@
     scanCanvases = [];
     overlayCanvases = [];
     focusCanvases = [];
+    ghostCanvases = [];
     pageSizes = sizes;
     docKey += 1;
     await tick();
@@ -433,6 +444,7 @@
       window.removeEventListener("blur", input.reset);
       document.removeEventListener("visibilitychange", onHidden);
       if (redrawFrame) cancelAnimationFrame(redrawFrame);
+      if (ghostFrame) cancelAnimationFrame(ghostFrame);
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       stopResize();
       pages.destroy();
@@ -451,7 +463,7 @@
     ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
     const moving = input.moving;
-    drawStrokes(ctx, moving ? strokes.map((st, i) => (i === moving.index ? moving.stroke : st)) : strokes, page);
+    drawStrokes(ctx, moving ? strokes.map((st) => (st === moving.origin ? moving.stroke : st)) : strokes, page);
     undoer.drawGlow(ctx, page);
     // A pass shows nothing of the other exercises: no MC stamps, only its own boxes (issue #236).
     if (!unit) drawOmrDetections(ctx, overlayCanvas, page);
@@ -462,7 +474,37 @@
       liveDrawnFor = live;
       liveDrawn = live.points.length;
     }
-    if (input.hover?.pageNumber === page) drawMarkGhost(ctx, input.hover, page, ERASER_RADIUS);
+  }
+
+  // The shadow lives on its own small canvas, so a hover never repaints the page's overlay.
+  let ghostFrame = 0;
+  let ghostShown: HTMLCanvasElement | null = null;
+  function scheduleGhost() {
+    if (!ghostFrame) ghostFrame = requestAnimationFrame(drawGhost);
+  }
+
+  function drawGhost() {
+    ghostFrame = 0;
+    const hover = input.hover;
+    const page = hover?.pageNumber ?? 1;
+    const ghost = hover ? ghostCanvases[page - 1] : null;
+    const size = pageSizes[page - 1];
+    if (ghostShown && ghostShown !== ghost) ghostShown.style.display = "";
+    ghostShown = ghost ?? null;
+    if (!hover || !ghost || !size) return;
+    const p = hover.points[0];
+    const ctx = ghost.getContext("2d")!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, GHOST_SIZE, GHOST_SIZE);
+    ctx.translate(GHOST_SIZE / 2 - p.x, GHOST_SIZE / 2 - p.y);
+    drawMarkGhost(ctx, hover, page, ERASER_RADIUS);
+    Object.assign(ghost.style, {
+      display: "block",
+      left: `${((p.x - GHOST_SIZE / 2) / size.w) * 100}%`,
+      top: `${((p.y - GHOST_SIZE / 2) / size.h) * 100}%`,
+      width: `${(GHOST_SIZE / size.w) * 100}%`,
+      height: `${(GHOST_SIZE / size.h) * 100}%`,
+    });
   }
 
   // At most one redraw per frame: pointer events (above all a pen's) arrive faster than the screen refreshes.
@@ -577,7 +619,7 @@
   <!-- touch-none and select-none on the whole stack: fingers pan and pinch through our handlers (also between pages), and a long press never selects or opens a menu that cancels the pen. Safari ignores both for the Apple Pencil, so `ownTouches` cancels the touch events too (issue #321). -->
   <div
     class="relative mx-auto flex touch-none flex-col gap-2 select-none"
-    style="width: {zoomScaleNow * 100}%;"
+    style="width: {zoomScaleNow * 100}%; cursor: {cursor || 'auto'};"
     role="presentation"
     data-palm-guard-skip
     use:ownTouches
@@ -591,7 +633,7 @@
   >
     {#key docKey}
       {#each pageSizes as size, i (i)}
-        <ScanPage page={i + 1} width={size.w} height={size.h} crop={crops?.[i]} bind:el={pageEls[i]} bind:scan={scanCanvases[i]} bind:focus={focusCanvases[i]} bind:overlay={overlayCanvases[i]} onToggleWriting={() => (focus.toggleWriting(), updateCrop())} />
+        <ScanPage page={i + 1} width={size.w} height={size.h} crop={crops?.[i]} bind:el={pageEls[i]} bind:scan={scanCanvases[i]} bind:focus={focusCanvases[i]} bind:overlay={overlayCanvases[i]} bind:ghost={ghostCanvases[i]} onToggleWriting={() => (focus.toggleWriting(), updateCrop())} />
       {/each}
     {/key}
   </div>

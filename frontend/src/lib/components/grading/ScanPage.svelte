@@ -4,6 +4,7 @@
   import { t } from "#lib/i18n";
   import { Icon } from "#lib/components/ui";
   import type { PageCrop } from "./exerciseFocus";
+  import { GHOST_SIZE } from "./ScanCanvasViewer";
 
   interface Props {
     page: number;
@@ -14,11 +15,13 @@
     scan?: HTMLCanvasElement;
     focus?: HTMLCanvasElement;
     overlay?: HTMLCanvasElement;
+    /** The tool's small hover shadow (issue #394), moved under the pointer by the viewer; never a full-size canvas, for the iPad canvas cap. */
+    ghost?: HTMLCanvasElement;
     /** Opens or closes the pass's writing space (the bar above its first page). */
     onToggleWriting?: () => void;
   }
 
-  let { page, width, height, crop, el = $bindable(), scan = $bindable(), focus = $bindable(), overlay = $bindable(), onToggleWriting }: Props = $props();
+  let { page, width, height, crop, el = $bindable(), scan = $bindable(), focus = $bindable(), overlay = $bindable(), ghost = $bindable(), onToggleWriting }: Props = $props();
 
   let band = $derived(crop?.kind === "band" ? crop : null);
   let writing = $derived(crop?.kind === "writing" ? crop : null);
@@ -50,6 +53,7 @@
   <div class="relative" style={band ? `transform: translateY(-${(band.top / height) * 100}%)` : undefined}>
     <canvas bind:this={scan} {width} {height} class="block h-auto w-full rounded-sm bg-surface-raised {band ? '' : 'shadow-md'}"></canvas>
     <canvas bind:this={focus} {width} {height} class="pointer-events-none absolute top-0 left-0 h-full w-full rounded-sm" aria-hidden="true"></canvas>
-    <canvas bind:this={overlay} {width} {height} class="absolute top-0 left-0 h-full w-full cursor-none touch-none"></canvas>
+    <canvas bind:this={overlay} {width} {height} class="absolute top-0 left-0 h-full w-full touch-none"></canvas>
+    <canvas bind:this={ghost} width={GHOST_SIZE} height={GHOST_SIZE} class="pointer-events-none absolute hidden" aria-hidden="true"></canvas>
   </div>
 </div>

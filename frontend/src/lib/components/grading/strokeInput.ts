@@ -2,6 +2,7 @@
 
 import { get } from 'svelte/store';
 import { gradingStore, type VectorStroke } from '#lib/grading/gradingStore';
+import { adoptStroke } from '#lib/grading/agentSuggestions';
 import { eraseStrokesAt, isPlacedMark, isScratchOut, markAt, newStroke, scratchOutStrokes } from './ScanCanvasViewer';
 import { PointerRouter, type Point, type PointerSample } from './pointerInput';
 import { markPenSeen } from '#lib/stores/penInput';
@@ -34,13 +35,19 @@ export interface StrokeInputView {
   askText(at: ClientPoint, initial?: { text: string; fontPx: number }): Promise<{ text: string; fontPx: number } | null>;
   /** The size the next text mark gets, for the hover caret. */
   textFontPx(): number;
+  /** Canvas size of `page`, so a dragged mark stays on it. */
+  pageSize(page: number): { w: number; h: number } | null;
+  /** `hover` changed: draw the shadow in the next frame. */
+  hoverChanged(): void;
+  /** The pointer over the pages: '' default, 'none' while a shadow stands in for it, 'move'/'grabbing' over a draggable mark. */
+  setCursor(cursor: '' | 'none' | 'move' | 'grabbing'): void;
 }
 
 const ACCIDENTAL_MS = 300;
 // Canvas pixels a placed mark must travel before a press counts as a drag, not a tap (issue #394).
 const DRAG_SLOP = 6;
 
-type Drag = { index: number; origin: VectorStroke; start: Point; at: ClientPoint; moved: boolean };
+type Drag = { origin: VectorStroke; page: number; start: Point; at: ClientPoint; moved: boolean };
 
 function sample(e: PointerEvent): PointerSample {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY, button: e.button };
@@ -72,9 +79,11 @@ export class StrokeInput {
   live: VectorStroke | null = null;
   /** The active tool's shadow under a hovering pen or mouse (issue #394): stamp, text caret, pen dot or eraser circle; drawn, never stored. */
   hover: VectorStroke | null = null;
-  /** A placed mark being dragged: its index in the strokes and where it is now; committed on pointer up. */
-  moving: { index: number; stroke: VectorStroke } | null = null;
+  /** A placed mark being dragged: the stored stroke and where it is now; committed on pointer up. */
+  moving: { origin: VectorStroke; stroke: VectorStroke } | null = null;
   private drag: Drag | null = null;
+  // Where the shadow was last shown, so a tool switch can redraw it without a move.
+  private hoverPoint: { page: number; point: Point } | null = null;
 
   constructor(private readonly view: StrokeInputView) {}
 
@@ -89,7 +98,7 @@ export class StrokeInput {
   }
 
   down = (e: PointerEvent) => {
-    this.clearHover();
+    if (e.pointerType === 'touch') this.clearHover();
     const action = this.pointers.down(sample(e));
     if (e.pointerType === 'pen' && markPenSeen()) this.view.onPenDetected();
     if (action.kind === 'ignore') return;
@@ -143,26 +152,39 @@ export class StrokeInput {
   /** The pointer left the pages: no shadow stays behind. */
   leave = () => this.clearHover();
 
+  /** The tool, pen colour or text size changed: the shadow follows without waiting for a move. */
+  refreshHover() {
+    if (this.hoverPoint && !this.drag) this.showHover(this.hoverPoint.page, this.hoverPoint.point);
+  }
+
   private clearHover() {
-    const page = this.hover?.pageNumber;
+    this.hoverPoint = null;
+    this.view.setCursor('');
+    if (!this.hover) return;
     this.hover = null;
-    if (page) this.view.redraw(page);
+    this.view.hoverChanged();
   }
 
   private hoverAt(e: PointerEvent) {
-    const state = get(gradingStore);
     const page = this.view.pageFromEvent(e);
     const point = page === null ? null : this.view.mapper(page)?.(e);
+    if (page === null || !point) this.clearHover();
+    else this.showHover(page, point);
+  }
+
+  private showHover(page: number, point: Point) {
+    this.hoverPoint = { page, point };
+    const state = get(gradingStore);
     // Over a placed mark a stamp or text press drags it, so no shadow of a new one.
-    if (page === null || !point || (isPlacedMark(state.drawTool) && markAt(this.view.strokes(), page, point) !== null)) {
-      this.clearHover();
-      return;
+    if (isPlacedMark(state.drawTool) && markAt(this.view.strokes(), page, point) !== null) {
+      this.hover = null;
+      this.view.setCursor('move');
+    } else {
+      const ghost = newStroke(state, this.view.exercises(), point, page);
+      this.hover = state.drawTool === 'text' ? { ...ghost, fontPx: this.view.textFontPx() } : ghost;
+      this.view.setCursor('none');
     }
-    const previous = this.hover?.pageNumber;
-    const ghost = newStroke(state, this.view.exercises(), point, page);
-    this.hover = state.drawTool === 'text' ? { ...ghost, fontPx: this.view.textFontPx() } : ghost;
-    if (previous && previous !== page) this.view.redraw(previous);
-    this.view.redraw(page);
+    this.view.hoverChanged();
   }
 
   /** Forgets every pointer (window blur, hidden tab), so none stays stuck as a pinch. */
@@ -237,8 +259,13 @@ export class StrokeInput {
     if (hit !== null) {
       capture(e);
       this.page = page;
+      this.stampIndex = null;
+      this.startedAt = performance.now();
       this.before = this.view.strokes();
-      this.drag = { index: hit, origin: this.before[hit], start: point, at: { clientX: e.clientX, clientY: e.clientY }, moved: false };
+      this.drag = { origin: this.before[hit], page, start: point, at: { clientX: e.clientX, clientY: e.clientY }, moved: false };
+      this.hover = null;
+      this.view.hoverChanged();
+      this.view.setCursor('grabbing');
       return;
     }
     if (state.drawTool !== 'eraser') {
@@ -270,6 +297,7 @@ export class StrokeInput {
 
     if (state.drawTool === 'eraser') {
       this.erasing = true;
+      if (e.pointerType !== 'touch') this.showHover(page, point);
       this.eraseAt(point);
       return;
     }
@@ -318,6 +346,8 @@ export class StrokeInput {
       this.dragTo(toCanvas(e));
       return;
     }
+    // The pen dot and the eraser circle stay under a pressed mouse or pen.
+    if (e.pointerType !== 'touch') this.showHover(this.page, toCanvas(e));
     if (this.erasing) {
       this.eraseAt(toCanvas(e));
       return;
@@ -341,27 +371,62 @@ export class StrokeInput {
     const dy = point.y - drag.start.y;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_SLOP) return;
     drag.moved = true;
-    const stroke = { ...drag.origin, points: drag.origin.points.map((q) => ({ x: q.x + dx, y: q.y + dy })) };
-    this.moving = { index: drag.index, stroke };
-    this.view.redraw(this.page);
+    // The mark's anchor stays on its page: dropped beyond the edge it would vanish but still count.
+    const anchor = drag.origin.points[0];
+    const size = this.view.pageSize(drag.page);
+    const ax = size ? Math.min(Math.max(anchor.x + dx, 0), size.w) - anchor.x : dx;
+    const ay = size ? Math.min(Math.max(anchor.y + dy, 0), size.h) - anchor.y : dy;
+    const stroke = { ...drag.origin, points: drag.origin.points.map((q) => ({ x: q.x + ax, y: q.y + ay })) };
+    this.moving = { origin: drag.origin, stroke };
+    this.view.redraw(drag.page);
   }
 
-  /** Commits a drag in one store update; a text mark tapped with the text tool opens its words for editing. */
+  /** Ends a drag: a moved stamp landing in another exercise's area asks like a new one; a text mark tapped with the text tool opens its words. */
   private endDrag() {
     const drag = this.drag!;
     const moving = this.moving;
+    const before = this.before;
     this.drag = null;
-    this.moving = null;
-    if (moving) {
-      const strokes = this.view.strokes();
-      this.view.persist(strokes.map((st, i) => (i === moving.index ? moving.stroke : st)));
-      gradingStore.markDirty();
-      this.view.redraw(this.page);
-      this.endGesture();
+    this.before = null;
+    this.view.setCursor('move');
+    if (!moving) {
+      if (drag.origin.tool === 'text' && get(gradingStore).drawTool === 'text') this.editText(drag.origin, drag.at);
       return;
     }
-    this.before = null;
-    if (drag.origin.tool === 'text' && get(gradingStore).drawTool === 'text') this.editText(drag.origin, drag.at);
+    const at = moving.stroke.points[0];
+    const asking = moving.stroke.tool === 'text' ? null : this.view.askTarget(drag.page, at);
+    if (!asking) {
+      this.commitMove(moving, moving.stroke, before);
+      return;
+    }
+    void asking.then((go) => {
+      if (!go) {
+        this.dropMoving(moving, drag.page);
+        return;
+      }
+      // The question made the chosen exercise (or part) the active target; the stamp now counts there.
+      const target = newStroke(get(gradingStore), this.view.exercises(), at, drag.page);
+      this.commitMove(moving, { ...moving.stroke, exerciseId: target.exerciseId, partLabel: target.partLabel }, before);
+    });
+  }
+
+  private dropMoving(moving: NonNullable<StrokeInput['moving']>, page: number) {
+    if (this.moving === moving) this.moving = null;
+    this.view.redraw(page);
+  }
+
+  /** Swaps the dragged stroke for its moved copy, found by identity: the list may have changed during the drag (undo, a merge). */
+  private commitMove(moving: NonNullable<StrokeInput['moving']>, stroke: VectorStroke, before: VectorStroke[] | null) {
+    const page = stroke.pageNumber ?? this.page;
+    this.dropMoving(moving, page);
+    const strokes = this.view.strokes();
+    const index = strokes.indexOf(moving.origin);
+    if (index < 0) return;
+    this.view.persist(strokes.map((st, i) => (i === index ? adoptStroke(stroke) : st)));
+    this.view.recalcScores();
+    gradingStore.markDirty();
+    this.before = before ?? strokes;
+    this.endGesture();
   }
 
   private editText(origin: VectorStroke, at: ClientPoint) {
@@ -371,7 +436,7 @@ export class StrokeInput {
       const index = strokes.indexOf(origin);
       if (!entry || index < 0 || (entry.text === origin.text && entry.fontPx === origin.fontPx)) return;
       this.before = strokes;
-      this.view.persist(strokes.map((st, i) => (i === index ? { ...st, ...entry } : st)));
+      this.view.persist(strokes.map((st, i) => (i === index ? adoptStroke({ ...st, ...entry }) : st)));
       gradingStore.markDirty();
       this.view.redraw(origin.pageNumber ?? this.page);
       this.endGesture();

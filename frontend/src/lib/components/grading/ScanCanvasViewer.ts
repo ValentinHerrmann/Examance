@@ -115,9 +115,13 @@ function strokeHit(points: Point[], from: Point, to: Point, radius: number): boo
   return false;
 }
 
-/** Strokes left after the eraser swept from `from` to `to` on `page`; null when nothing was hit. */
 /** How far the eraser reaches, in canvas pixels; its hover circle shows it. */
 export const ERASER_RADIUS = 25;
+
+/** Side of the hover shadow's canvas in canvas pixels, centred on the pointer: room for the widest stamp and the eraser circle. */
+export const GHOST_SIZE = 240;
+
+/** Strokes left after the eraser swept from `from` to `to` on `page`; null when nothing was hit. */
 
 export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = ERASER_RADIUS): VectorStroke[] | null {
   const remaining = strokes.filter((s) => (s.pageNumber ?? 1) !== page || !strokeHit(s.points, from, to, radius));
