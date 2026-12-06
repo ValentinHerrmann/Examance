@@ -27,7 +27,7 @@
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { courseHref, courseParticipationHref, examHref } from "#lib/utils/links";
+  import { courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
 
   let courseId = $derived(page.params.id ?? "");
@@ -39,9 +39,9 @@
   let scope = $state("");
   let finalForScope = $state.raw<GradeItemRecord | undefined>(undefined);
   let schemeOpen = $state(false);
-  let itemDialog = $state<{ item?: GradeItemRecord } | null>(null);
+  let itemDialog = $state.raw<{ item?: GradeItemRecord } | null>(null);
   let entry = $state<{ itemId?: string; studentId?: string } | null>(null);
-  let cell = $state<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
+  let cell = $state.raw<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
   let newGradeOpen = $state(false);
   /** A New-grade item not stored yet: it joins the items with its first grade. */
   let draft = $state.raw<GradeItemRecord | null>(null);
@@ -62,7 +62,7 @@
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
   let entryItems = $derived([
-    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final") ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
+    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final" && !i.rubric) ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
     ...(finalForScope ? [finalForScope] : []),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
@@ -70,6 +70,9 @@
   let suggestions = $derived(scheme && data ? suggestionsFor(data.items, noteWriter.notes, scheme, members.map((m) => m.student.id)) : new Map());
   let changed = $derived(changedCells(data?.entries ?? [], suggestions));
   let logMembers = $derived(members.map((m) => ({ id: m.student.id, name: m.student.studentName ?? "" })));
+  const groupOf = (item: GradeItemRecord) => item.rubricGroup ?? item.id;
+  /** A criterion sheet's columns live on their presentation's page (issue #387). */
+  const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
@@ -132,6 +135,10 @@
   const reload = () => load(courseId, false);
 
   function openCell(item: GradeItemRecord, studentId: string, el: HTMLElement) {
+    if (item.rubric) {
+      void openSheetUse(item, { tab: "grade", student: studentId });
+      return;
+    }
     const r = el.getBoundingClientRect();
     cell = { item, studentId, anchor: { x: r.left, y: r.bottom } };
   }
@@ -177,6 +184,20 @@
     entry = { itemId: item.id };
   }
 
+  /** A sheet's items are stored at once (they are columns before the first grade), then their page opens on the plan. */
+  async function startRubric(items: GradeItemRecord[]) {
+    newGradeOpen = false;
+    if (!data || !items.length) return;
+    try {
+      for (const item of items) await gradeItemRepository.save(item, key()); // NOSONAR: one item at a time
+      data = { ...data, items: [...data.items, ...items], stored: new Set([...data.stored, ...items.map((i) => i.id)]) };
+      writer.reset(data.entries, data.stored);
+      await openSheetUse(items[0], { tab: "plan" });
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   /** Every entry point opens the one import dialog; from an item's class list it fills that item. */
   function openImport(into?: GradeItemRecord) {
     newGradeOpen = false;
@@ -193,7 +214,7 @@
     itemDialog = {};
   }
 
-  function openItem(item: GradeItemRecord) {
+  function editItem(item: GradeItemRecord) {
     if (!readonly) itemDialog = { item };
   }
 
@@ -213,7 +234,7 @@
     writer.reset(data.entries, data.stored);
     if (item.participation && !noteWriter.notes.length) void loadNotes(courseId, data.items);
     // A new graded work goes straight to its class list.
-    if (!known && item.type !== "exam" && item.type !== "final") entry = { itemId: item.id };
+    if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric) entry = { itemId: item.id };
   }
 
   function itemDeleted(itemId: string) {
@@ -242,6 +263,24 @@
       newGradeOpen = true;
       const url = new URL(page.url.href);
       url.searchParams.delete("new");
+      void goto(url, { replace: true });
+    });
+  });
+
+  // A home task's link lands here with ?grade=<item>: open its grading once, then drop the parameter.
+  $effect.pre(() => {
+    const id = page.url.searchParams.get("grade");
+    const d = data;
+    if (!id || !d || !scheme) return;
+    untrack(() => {
+      const item = d.items.find((i) => i.id === id);
+      if (item?.rubric) {
+        void openSheetUse(item);
+        return;
+      }
+      if (item) entry = { itemId: item.id };
+      const url = new URL(page.url.href);
+      url.searchParams.delete("grade");
       void goto(url, { replace: true });
     });
   });
@@ -313,7 +352,8 @@
             {readonly}
             {changed}
             onCell={openCell}
-            onItem={openItem}
+            {courseId}
+            onEditItem={editItem}
           />
         {/if}
       </Panel>
@@ -340,7 +380,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}

@@ -1,7 +1,7 @@
 """Participation notes (issue #389): participation_notes
 
-Revision ID: 0083_participation_notes
-Revises: 0082_gradebook
+Revision ID: 0085_participation_notes
+Revises: 0084_criterion_sheet_audit
 Create Date: 2026-12-06
 """
 from __future__ import annotations
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0083_participation_notes"
-down_revision = "0082_gradebook"
+revision = "0085_participation_notes"
+down_revision = "0084_criterion_sheet_audit"
 branch_labels = None
 depends_on = None
 

@@ -1,9 +1,10 @@
 /** The one write path for typed grades (issue #375, docs/dev/gradebook.md): writes run one after another, so each builds on the grade the previous one left, and every write hands back an undo. Used by the class list and the table's cell popover. */
-import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
+import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
-import { saveMark } from './gradebookData';
+import { rubricEntryValue, saveMark } from './gradebookData';
+import { compactCells, teamCells, teamModes } from './rubrics';
 import type { Mark } from './scales';
 import { teamEntries } from './teams';
 
@@ -13,6 +14,30 @@ export type { Mark } from './scales';
 export type Undo = () => Promise<void>;
 
 type Before = { studentId: string; entry: GradeEntryRecord | undefined };
+
+/** What one write stores: a mark plus its note and, on a criterion sheet, the rows and whether the result was typed. */
+type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override'>;
+
+/** Row changes of a criterion sheet: a cell to set, or null to clear the row. */
+export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
+
+/** A typed mark on an item: on a criterion sheet it overrides the result (and an empty one gives it back to the rows); the rows always stay. */
+function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined): Written {
+  if (!item.rubric) return { ...mark, note };
+  const override = mark.value !== undefined;
+  const value = rubricEntryValue(item, current?.criteria, override ? mark.value : undefined);
+  return { value, tendency: override ? mark.tendency : undefined, note, criteria: current?.criteria, override };
+}
+
+/** The rows after *patch*; a cell without `fromTeam` is the student's own. */
+function patched(current: Readonly<Record<string, RubricCell>> | undefined, patch: RubricPatch): Record<string, RubricCell> {
+  const next: Record<string, RubricCell> = { ...current };
+  for (const [rowId, cell] of Object.entries(patch)) {
+    if (cell) next[rowId] = { value: cell.value, text: cell.text, ...(cell.fromTeam ? { fromTeam: cell.fromTeam } : {}) };
+    else delete next[rowId];
+  }
+  return compactCells(next);
+}
 
 export class MarkWriter {
   entries = $state.raw<GradeEntryRecord[]>([]);
@@ -44,12 +69,12 @@ export class MarkWriter {
 
   /** A tapped or typed mark replaces the grade and keeps its note; an empty mark without a note removes it. Only a take-over passes `takenFrom`; a typed mark clears it. */
   mark(item: GradeItemRecord, studentId: string, mark: Mark): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => ({ ...mark, note: current?.note }));
+    return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note));
   }
 
   /** A note keeps the grade (and where it was taken from); an emptied note is removed. */
   saveNote(item: GradeItemRecord, studentId: string, note: string): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined }));
+    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined, criteria: current?.criteria, override: current?.override }));
   }
 
   /** Removes the grade and its note. */
@@ -63,7 +88,7 @@ export class MarkWriter {
       const before = marks.map((m) => ({ studentId: m.studentId, entry: this.entryOf(item.id, m.studentId) }));
       for (const m of marks) {
         const current = this.entryOf(item.id, m.studentId);
-        await this.#apply(item, m.studentId, { ...m.mark, note: m.note ?? current?.note }, current); // NOSONAR: one grade at a time, each on the one before
+        await this.#apply(item, m.studentId, typed(item, m.mark, current, m.note ?? current?.note), current); // NOSONAR: one grade at a time, each on the one before
       }
       return this.#undo(item, before);
     });
@@ -84,7 +109,44 @@ export class MarkWriter {
     });
   }
 
-  #write(item: GradeItemRecord, studentId: string, build: (current: GradeEntryRecord | undefined) => Mark & { note?: string }): Promise<Undo | null> {
+  /** Rows of a criterion sheet for one student (issue #387); the result follows unless it was typed. */
+  rubric(item: GradeItemRecord, studentId: string, patch: RubricPatch): Promise<Undo | null> {
+    return this.#write(item, studentId, (current) => {
+      const criteria = patched(current?.criteria, patch);
+      const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+      return { value, tendency: current?.override ? current.tendency : undefined, note: current?.note, criteria, override: current?.override };
+    });
+  }
+
+  /** Rows of a criterion sheet for a whole team: common rows reach every member, shared-but-changeable rows only members still on the team's value, individual rows nobody. */
+  rubricTeam(item: GradeItemRecord, teamId: string, patch: RubricPatch): Promise<Undo | null> {
+    return this.#writes.run(async () => {
+      const team = item.teams?.find((x) => x.id === teamId);
+      if (!team || !item.rubric) return null;
+      const modes = teamModes(item.rubric.content.grades.find((g) => g.id === item.rubric?.gradeId));
+      const cells = Object.fromEntries(Object.entries(patch).map(([rowId, cell]) => [rowId, cell ?? {}]));
+      const before: Before[] = [];
+      for (const studentId of team.memberIds) {
+        const current = this.entryOf(item.id, studentId);
+        const criteria = teamCells(team.id, modes, cells, current?.criteria);
+        if (!criteria) continue;
+        before.push({ studentId, entry: current });
+        const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
+        await this.#apply(item, studentId, { value, tendency: current?.override ? current.tendency : undefined, note: current?.note, criteria, override: current?.override }, current); // NOSONAR: one member at a time
+      }
+      return before.length ? this.#undo(item, before) : null;
+    });
+  }
+
+  /** A team copy stays marked as one, so a later team grade still reaches it. */
+  async #keepTeamMark(item: GradeItemRecord, studentId: string, teamId: string): Promise<void> {
+    const restored = this.entryOf(item.id, studentId);
+    if (!restored) return;
+    await gradeEntryRepository.save({ ...restored, fromTeam: teamId }, this.#key());
+    this.#remember(item, this.entries.map((e) => (e === restored ? { ...restored, fromTeam: teamId } : e)));
+  }
+
+  #write(item: GradeItemRecord, studentId: string, build: (current: GradeEntryRecord | undefined) => Written): Promise<Undo | null> {
     return this.#writes.run(async () => {
       const current = this.entryOf(item.id, studentId);
       await this.#apply(item, studentId, build(current), current);
@@ -92,7 +154,7 @@ export class MarkWriter {
     });
   }
 
-  async #apply(item: GradeItemRecord, studentId: string, next: Mark & { note?: string }, current: GradeEntryRecord | undefined): Promise<void> {
+  async #apply(item: GradeItemRecord, studentId: string, next: Written, current: GradeEntryRecord | undefined): Promise<void> {
     const saved = await saveMark(item, this.stored, studentId, next, current, this.#key());
     const rest = this.entries.filter((e) => e !== current);
     this.#remember(item, saved ? [...rest, saved] : rest);
@@ -104,16 +166,9 @@ export class MarkWriter {
       await this.#writes.run(async () => {
         for (const { studentId, entry } of before) {
           const now = this.entryOf(item.id, studentId);
-          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, note: entry.note } : {};
+          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, note: entry.note, criteria: entry.criteria, override: entry.override } : {};
           await this.#apply(item, studentId, back, now); // NOSONAR: one grade at a time
-          if (entry?.fromTeam) {
-            // A team copy stays marked as one, so a later team grade still reaches it.
-            const restored = this.entryOf(item.id, studentId);
-            if (restored) {
-              await gradeEntryRepository.save({ ...restored, fromTeam: entry.fromTeam }, this.#key()); // NOSONAR: as above
-              this.#remember(item, this.entries.map((e) => (e === restored ? { ...restored, fromTeam: entry.fromTeam } : e)));
-            }
-          }
+          if (entry?.fromTeam) await this.#keepTeamMark(item, studentId, entry.fromTeam); // NOSONAR: as above
         }
       });
     };

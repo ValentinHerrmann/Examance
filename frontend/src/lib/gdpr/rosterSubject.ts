@@ -10,6 +10,8 @@ import { participationNoteRepository } from '#lib/repositories/participationRepo
 import { stripStudent } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
+import type { GradeItemRecord, RubricCell } from '#lib/db/schema';
+import { gradeOf, rowsOf } from '#lib/gradebook/rubrics';
 import { requireSessionKey, sealAuditEntry } from './audit';
 
 export interface RosterSubjectExport {
@@ -27,7 +29,7 @@ export interface RosterSubjectExport {
   };
   courses: { title: string; schoolYear: string | null; joinedOn: string | null; leftOn: string | null; leftNote: string | null }[];
   /** Gradebook grades (issue #375); grades of linked exams are part of the exam's export. */
-  grades: { course: string; item: string; type: string | null; date: string | null; value: number | null; symbol: string | null; note: string | null }[];
+  grades: { course: string; item: string; type: string | null; date: string | null; value: number | null; symbol: string | null; note: string | null; criteria?: { criterion: string; value: number | null; comment: string | null }[] }[];
   /** Participation notes (issue #389) with every earlier version, deleted ones included; `unreadable` marks a note that did not decrypt. */
   participation: ParticipationExport[];
   /** The cells the student sits at in each seating plan, the one-day change included. */
@@ -78,6 +80,14 @@ function seatsOf(courses: readonly CourseRecord[], studentId: string): RosterSub
 }
 
 const sessionKey = () => requireSessionKey('Unlock the workspace before exporting or erasing student data.');
+/** A criterion sheet's rows as the student's export reads them (issue #387). */
+function criteriaOf(item: GradeItemRecord, cells: Record<string, RubricCell>) {
+  const grade = item.rubric ? gradeOf(item.rubric.content, item.rubric.gradeId) : undefined;
+  return rowsOf(grade)
+    .filter((row) => cells[row.id])
+    .map((row) => ({ criterion: row.title, value: cells[row.id].value ?? null, comment: cells[row.id].text ?? null }));
+}
+
 const audit = async (action: 'EXPORT' | 'DELETE', targetId: string, note: string, key: CryptoKey) => db.auditLog.add(await sealAuditEntry(action, targetId, note, key));
 
 /** A readable copy of everything the course management holds about one student. @throws when locked or unknown. */
@@ -127,6 +137,7 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
         value: g.value ?? null,
         symbol: g.symbol ?? null,
         note: g.note ?? null,
+        ...(item?.rubric && g.criteria ? { criteria: criteriaOf(item, g.criteria) } : {}),
       };
     }),
     participation: participation.map((n) => participationRow(n, byId.get(n.courseId)?.title ?? '')),

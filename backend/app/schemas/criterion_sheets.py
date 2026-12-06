@@ -1,0 +1,110 @@
+"""Criterion sheets (issue #387): the plaintext sheet content and the library's requests and responses. Content keys are camelCase, as the frontend's `RubricContent` (`lib/db/schema.ts`)."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.alias_generators import to_camel
+
+TeamMode = Literal["common", "individual", "commonDeviation"]
+_ID = Field(min_length=1, max_length=64)
+_TITLE = Field(max_length=300)
+_TEXT = Field(default=None, max_length=4000)
+
+
+class _Content(BaseModel):
+    model_config = ConfigDict(extra="forbid", alias_generator=to_camel, populate_by_name=True)
+
+
+class RubricRow(_Content):
+    id: str = _ID
+    kind: Literal["criterion", "comment"]
+    title: str = _TITLE
+    description: str | None = _TEXT
+    level_texts: list[str] | None = Field(default=None, max_length=12)
+    factor: float | None = Field(default=None, ge=-100, le=100)
+    weight: float | None = Field(default=None, ge=0, le=100)
+    scored: bool | None = None
+    team_mode: TeamMode | None = None
+
+
+class RubricSection(_Content):
+    id: str = _ID
+    title: str = _TITLE
+    team_mode: TeamMode | None = None
+    rows: list[RubricRow] = Field(max_length=100)
+
+
+class RubricGrade(_Content):
+    id: str = _ID
+    title: str = _TITLE
+    sections: list[RubricSection] = Field(max_length=50)
+
+
+class RubricContent(_Content):
+    mode: Literal["points", "grades"]
+    levels: list[float] | None = Field(default=None, max_length=12)
+    intro: str | None = _TEXT
+    grades: list[RubricGrade] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> RubricContent:
+        ids = [g.id for g in self.grades]
+        ids += [s.id for g in self.grades for s in g.sections]
+        ids += [r.id for g in self.grades for s in g.sections for r in s.rows]
+        if len(ids) != len(set(ids)):
+            raise ValueError("ids must be unique within a sheet")
+        if self.levels and any(b <= a for a, b in zip(self.levels, self.levels[1:], strict=False)):
+            raise ValueError("levels must ascend")
+        return self
+
+
+class CriterionSheetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=200)
+    content: RubricContent
+
+
+class CriterionSheetPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    content: RubricContent | None = None
+
+
+class CriterionSheetSharing(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shared: bool
+
+
+class CriterionSheetResync(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Take the source's content even though the copy was changed since the last sync.
+    force: bool = False
+
+
+class CriterionSheetResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    content: RubricContent
+    is_public: bool
+    copied_from_id: uuid.UUID | None
+    # Own copies only: the source changed since the last sync (None = no reachable source).
+    update_available: bool | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SharedCriterionSheet(BaseModel):
+    """A sheet another account shared: read-only, only ever copied; never names its owner."""
+
+    id: uuid.UUID
+    name: str
+    content: RubricContent
+    updated_at: datetime

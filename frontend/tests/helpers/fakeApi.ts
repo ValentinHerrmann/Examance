@@ -84,6 +84,8 @@ export interface FakeApiState {
   gradeEntries: Map<string, any>;
   /** Participation notes by id (issue #389). */
   participationNotes: Map<string, any>;
+  /** Own criterion sheets by id (issue #387); nobody else shares any. */
+  criterionSheets: Map<string, any>;
   rosterReminderMonths: number | null;
 }
 
@@ -423,6 +425,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     gradeItems: new Map(),
     gradeEntries: new Map(),
     participationNotes: new Map(),
+    criterionSheets: new Map(),
     rosterReminderMonths: null,
   };
 
@@ -461,6 +464,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.gradeItems.clear();
     state.gradeEntries.clear();
     state.participationNotes.clear();
+    state.criterionSheets.clear();
     state.rosterReminderMonths = null;
   }
 
@@ -1774,6 +1778,34 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   }
 
   /** Gradebook items and grades (issue #375): sealed rows upserted by id, listed per course. */
+  /** Criterion sheets (issue #387): own library only; the shared list is empty. */
+  function criterionSheetsRoute(verb: string, parts: string[], payload: any): Handled {
+    if (verb === 'GET' && parts.length === 1) return ok([...state.criterionSheets.values()]);
+    if (verb === 'GET' && parts[1] === 'shared') return ok([]);
+    if (verb === 'POST' && parts.length === 1) {
+      const now = new Date().toISOString();
+      const row = { id: payload?.id ?? uuid(), name: payload?.name, content: payload?.content, is_public: false, copied_from_id: null, update_available: null, created_at: now, updated_at: now };
+      state.criterionSheets.set(row.id, row);
+      return created(row);
+    }
+    const row = state.criterionSheets.get(parts[1]);
+    if (!row) return notFound('Criterion sheet not found.');
+    if (verb === 'GET' && parts.length === 2) return ok(row);
+    if (verb === 'PATCH' && parts.length === 2) {
+      Object.assign(row, payload, { updated_at: new Date().toISOString() });
+      return ok(row);
+    }
+    if (verb === 'PUT' && parts[2] === 'sharing') {
+      row.is_public = !!payload?.shared;
+      return ok(row);
+    }
+    if (verb === 'DELETE' && parts.length === 2) {
+      state.criterionSheets.delete(row.id);
+      return noContent();
+    }
+    return undefined;
+  }
+
   function gradebookRoute(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     const tables: Record<string, Map<string, any>> = { items: state.gradeItems, entries: state.gradeEntries };
     const table = tables[parts[1]];
@@ -1847,6 +1879,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return gradebookRoute(verb, parts, searchParams, payload);
       case 'participation':
         return participationRoute(verb, parts, searchParams, payload);
+      case 'criterion-sheets':
+        return criterionSheetsRoute(verb, parts, payload);
       case 'trash':
         // The fake deletes for good, so its trash is always empty (issue #125).
         return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;

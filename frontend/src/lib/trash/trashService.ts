@@ -64,7 +64,7 @@ async function serverItem(entry: ServerTrashEntry, key: CryptoKey | null): Promi
     local: false,
     examId: label.exam_id ?? undefined,
     examTitle: label.exam_title ?? label.course_title ?? undefined,
-    exerciseName: label.exercise_name ?? undefined,
+    exerciseName: label.exercise_name ?? label.sheet_name ?? undefined,
     filename: label.filename ?? undefined,
     student:
       (await studentName(identity, key)) ??

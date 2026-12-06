@@ -1,0 +1,42 @@
+# Criterion sheets (issue #387)
+
+Criterion sheets (Bewertungsbögen) grade presentations and projects criterion by criterion. User guide: [criterion-sheets](../user/criterion-sheets.md).
+
+## Model
+
+- **Library** (`criterion_sheets`, plaintext: a sheet holds no student data): `name`, `content` (`RubricContent`), `is_public`, `copied_from_id` (no FK), `synced_fingerprint`. Model `backend/app/models/criterion_sheet.py`, schema `backend/app/schemas/criterion_sheets.py` (camelCase content, unique ids, ascending levels), service `backend/app/services/criterion_sheets.py`, router `/criterion-sheets`.
+- **Content**: `mode` `points` (a level per row from `levels`, row × `factor`; negative factors deduct) or `grades` (a grade per row on the course scale, `weight`); `grades[]` → `sections[]` → `rows[]`. A row is a `criterion` or a `comment` (free text per student, a score only with `scored`). Each sheet grade becomes its own gradebook column.
+- **Grade items** carry a sealed snapshot `rubric: { sheetId, sheetName, content, gradeId }` and a shared `rubricGroup` per use of the sheet (`gradebookData.ts` `newRubricItems`). Library edits never change grades given. Points items are `scale: 'raw'` with `maxPoints = rubricMax` (top level × positive factors) and the grading key; grades items use the course scale. So `entryValue` needs no change.
+- **Grade entries** carry sealed `criteria: Record<rowId, { value?, text?, fromTeam? }>` and `override`. `value` is `rubricValue` (points: Σ level × factor, at least 0; grades: weighted mean) unless `override` is set (a typed final grade).
+
+## Code
+
+- Pure core `frontend/src/lib/gradebook/rubrics.ts` (also used by the connector): structure, `rubricMax`, `rubricValue`, team copies (`teamCells`, `teamValues`), grading progress (`rubricProgress`), `validateRubric`.
+- Writes only through `MarkWriter.rubric` / `rubricTeam` (queue + Undo); a typed mark on a rubric item sets the override, an empty one recomputes.
+- UI: library page `routes/rubrics` with `components/rubrics/RubricEditor` (autosave; sections are `RubricSectionTable`, icon-only menus so the table fits from `@3xl`). New grade (`NewGradeSheet`) picks a sheet (`rubrics/SheetPicker`, also the Sheet tab's "other sheet"), saves the items and opens the use's Plan tab.
+- **A sheet use has its own page** `routes/courses/[id]/grades/sheets/[group]` (hrefs only through `utils/links.ts` `sheetUseHref`, `?tab=sheet|plan|grade|results|settings`, `slot`, `student`). The grades page never opens a sheet dialog: a header, a cell (`tab=grade&student`) and `?grade=` of a sheet item navigate there. Tabs live in `components/sheetUse/`:
+  - `SheetTab`: the snapshot read-only (`RubricSectionTable readonly`), a quick link into `RubricEditor`, another sheet only while nothing is graded. Library edits reach the use only through `gradebookData.ts` `resheetItems` (keeps ids, weights, key, plan); once graded the owner confirms, and every entry without an override is recomputed through `MarkWriter.rubric`.
+  - `PlanTab`: `gradebook/PlanBoard` (one row per slot: handle, order, name, member chips, date, topic; HTML5 drag & drop plus a pick-then-place path for touch and keyboard; "groups of n", Artemis import and export), autosaved through `saveSheetPlan`.
+  - `GradeTab` (was `RubricEntry`): `RubricTargetList` in schedule order with date headings, opening on today's first open slot; `RubricRowInput`, `RubricResult`.
+  - `ResultsTab`: per slot and member, the values, overrides and members that differ from their group.
+  - `SettingsTab`: the column form `GradeItemDialog inline` (frame `InlineFrame` instead of `Modal`) and deleting the whole use in one trash group.
+  - `SheetOutputs`: the one Print / export menu in the header.
+- **The plan** of a use: `teams` plus `schedule: SheetSlot[]` (`{ id, teamId?, studentId?, date?, topic? }`, sealed on the grade item; array order is the order). Every column of a `rubricGroup` holds the same plan, written only through `saveSheetPlan`, which also sets each column's `date` to the first slot date (`columnDate`). The pure `gradebook/sheetPlan.ts` normalises it (`planRows`: one slot per team, one per active student without a group, stale ones dropped) and holds every edit (`moveStudent`, `moveSlot`, `addGroup`, `removeGroup`, `setSlot`, `makeGroups`, `withTeams`) and reader (`scheduleOrder`, `slotOf`). Entries carry no date of their own. `PlanBoard` without `schedule` is also the group editor of a plain item's settings.
+- Print: `gradebook/rubricPdf.ts` (pure, pdf-lib through `pdf/labelKit.ts`; prints the slot's date and topic under the student line), `rubricPrint.ts` adds the labels (`filledSheets` for one group or all), the schedule through `gradebook/schedulePdf.ts`. Artemis team files only through `gradebook/artemisTeams.ts` + `gradebook/ArtemisExport`; logins (`artemisLogin`) come from an Artemis class-list load or the team import.
+- Home: `home/homeData.ts` `sheetUseTasks` lists a use once: talks today, else partly graded, else talks later this week.
+
+## Team modes
+
+Per row, overridden by its section's `teamMode`; absent = `DEFAULT_TEAM_MODE` (`commonDeviation`), so a stored sheet stores only the other two. `common`: one value for the group; changing it at a member writes through `rubricTeam`, so it reaches the whole group. `individual`: never copied, hidden in the group view. `commonDeviation`: copied to members whose cell still has `fromTeam`; a member's own value differs and can be reset to the group's.
+
+The item PUT answers a racing first insert of one item id with `409 ERR_GRADE_ITEM_EXISTS` (`serverWrite` `retryCode` sends it again as an update); an entry write whose student already has a grade on the item (`ERR_GRADE_ENTRY_EXISTS`, a stale view) is moved onto the stored entry's id by `saveMark`.
+
+## Sharing
+
+Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is never shared as one's own), `GET /shared` (never names the owner), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. No contributions.
+
+## Agent scopes, trash, GDPR
+
+- `rubrics:read`, `rubrics:write` (needs read); shared/copy/resync need `library:shared` (`services/agent_scopes.py`). Connector tools `bridge/tools/rubrics.ts`.
+- Delete goes to the trash, kind `criterion_sheet`.
+- The student's GDPR export (`gdpr/rosterSubject.ts`) lists the criterion rows of each rubric grade; backup, mover and archive import carry the sealed fields as part of the records.

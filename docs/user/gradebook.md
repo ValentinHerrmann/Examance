@@ -4,11 +4,11 @@ editLink: false
 
 # Gradebook {#gradebook}
 
-Every [course](courses.md) has a **Grades** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
+Every [course](courses.md) has a **Grades and assessments** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
 
 ## Choose a grading structure {#scheme}
 
-The first time you open **Grades**, choose how the course is graded. Templates:
+The first time you open **Grades and assessments**, choose how the course is graded. Templates:
 
 - **Bavaria lower secondary**: grades 1–6 with tendencies (2+, 2-), major to minor assessments 2 : 1, plus an average for the whole year.
 - **Bavaria upper secondary**: 0–15 points, exams to minor assessments 1 : 1, per term.
@@ -28,20 +28,20 @@ The first time you open **Grades**, choose how the course is graded. Templates:
 
 **Oral participation** is different: it collects many small notes over a period instead of one grade, and suggests the grade from them. See [Classroom participation](participation.md).
 
-**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
+**More settings…** in the same window opens the full form instead, and the pen in an item's column header opens it later. The column title itself opens the details: a criterion sheet's presentation page, an exam's overview, or the participation log of oral grades. Plain grades have no page of their own; the title only explains that you change them right in the table. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
 - the course's scale (grades or points),
 - the other scale (points in a grades course or the other way round),
 - **raw points** with a maximum and a grading key (for example 17 of 20 points),
 - **symbols** from the grading structure.
 
-For the averages everything is converted to the course's scale: points and grades by the official table (15 points = 0.7, 14 = 1, 11 = 2 … 0 = 6), raw points through the grading key, symbols through their values.
+For the averages everything is converted to the course's scale: points and grades by the official table (15 points = 0.7, 14 = 1, 11 = 2 … 0 = 6), raw points through the grading key, symbols through their values. A raw-points column shows the grade in the table with the points small beneath it.
 
 **Leave out of the averages** keeps an item in the table without counting it.
 
-**Teams.** Presentations and projects can have teams. In the class list a team gets one grade that every member takes over; change single members afterwards, and their own grade stays.
+**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
 
-**Exams** linked to the course appear on their own, with the grade from each exam's grading key. A click on the exam's column header sets its category, weight and term. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
+**Exams** linked to the course appear on their own, with the grade from each exam's grading key. The pen in the exam's column header sets its category, weight and term; its title opens the exam. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
 
 ## Entering grades {#entry}
 
@@ -103,4 +103,4 @@ The **Report** column takes the grade you decide yourself for the term; it does 
 
 ## Privacy {#privacy}
 
-Grades, notes, titles and teams are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.
+Grades, notes, titles and groups are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.

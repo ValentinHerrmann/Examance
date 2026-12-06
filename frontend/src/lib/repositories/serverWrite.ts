@@ -3,15 +3,24 @@ import { api } from '#lib/api/client';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 
-/** One write; *noQueue* throws instead of queueing. */
-export async function serverWrite(method: 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, opts: { headers?: Record<string, string>; noQueue?: boolean } = {}): Promise<void> {
-  const { headers, noQueue = false } = opts;
+/** Error codes the caller handles itself: rethrown without the error dialog. */
+const handledCode = (err: unknown, codes: readonly string[] | undefined) => !!codes?.length && codes.includes((err as { code?: unknown })?.code as string);
+
+/** One write; *noQueue* throws instead of queueing; a *retryCode* answer is sent once more (a racing first insert), *quietCodes* go back to the caller without the dialog. */
+export async function serverWrite(
+  method: 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+  opts: { headers?: Record<string, string>; noQueue?: boolean; retryCode?: string; quietCodes?: readonly string[] } = {}
+): Promise<void> {
+  const { headers, noQueue = false, retryCode, quietCodes } = opts;
   try {
     if (method === 'PUT') await api.put(path, body, { silentError: true });
     else if (method === 'PATCH') await api.patch(path, body, { silentError: true });
     else await api.delete(path, { silentError: true, headers });
   } catch (err) {
-    if (noQueue) throw err;
+    if (retryCode && handledCode(err, [retryCode])) return serverWrite(method, path, body, { headers, noQueue, quietCodes });
+    if (noQueue || handledCode(err, quietCodes)) throw err;
     enqueueOrThrow(err, path, method, body, headers);
   }
 }

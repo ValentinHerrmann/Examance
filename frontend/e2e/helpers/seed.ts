@@ -91,6 +91,7 @@ export function mainRoutes(examId: string): RouteSpec[] {
     { name: 'trash', path: '/trash' },
     { name: 'courses', path: '/courses' },
     ...(courseId ? courseRoutes(courseId) : []),
+    { name: 'rubrics', path: '/rubrics' },
     { name: 'help', path: '/help' },
     { name: 'impressum', path: '/legal/impressum' },
     { name: 'exam-new', path: '/exam/new' },

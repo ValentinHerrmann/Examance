@@ -33,6 +33,7 @@ from app.config import settings
 from app.database import Base
 from app.dependencies import get_teaching_teacher
 from app.models.course import Course, CourseEnrolment, RosterStudent
+from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -79,6 +80,7 @@ TABLE_ORDER: tuple[str, ...] = (
     "grade_items",
     "grade_entries",
     "participation_notes",
+    "criterion_sheets",
 )
 # Grading results: restoring them is a result write (server_results gate).
 RESULT_TABLES = frozenset(
@@ -442,6 +444,14 @@ async def snapshot_grade_item(db: AsyncSession, item_id: uuid.UUID) -> Snapshot:
     snap = Snapshot()
     await snap.add(db, GradeItem, GradeItem.id == item_id)
     await snap.add(db, GradeEntry, GradeEntry.item_id == item_id)
+    return snap
+
+
+async def snapshot_criterion_sheet(db: AsyncSession, sheet_id: uuid.UUID) -> Snapshot:
+    """One criterion sheet of the library (issue #387); grade items keep their own sealed copy."""
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, CriterionSheet, CriterionSheet.id == sheet_id)
     return snap
 
 

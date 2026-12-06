@@ -7,6 +7,15 @@ export const courseHref = (courseId: string) => `/courses/${q(courseId)}`;
 export const courseGradesHref = (courseId: string) => `/courses/${q(courseId)}/grades`;
 /** Where a course opens: its grades once it has students, else its class list to fill (issue #375). */
 export const courseStartHref = (courseId: string, activeStudents: number) => (activeStudents > 0 ? courseGradesHref(courseId) : courseHref(courseId));
+/** Tabs of a presentation or project page (issue #387). */
+export type SheetUseTab = 'sheet' | 'plan' | 'grade' | 'results' | 'settings';
+/** The page of one use of a criterion sheet (a presentation or project), optionally on a tab and a slot or student. */
+export function sheetUseHref(courseId: string, group: string, at: { tab?: SheetUseTab; slot?: string; student?: string } = {}): string {
+  const params = new URLSearchParams(Object.entries(at).filter((e): e is [string, string] => !!e[1]));
+  const query = params.toString();
+  const base = `${courseGradesHref(courseId)}/sheets/${q(group)}`;
+  return query ? `${base}?${query}` : base;
+}
 /** A course's participation tab (issue #389); `item` opens that period, `student` that student's log. */
 export function courseParticipationHref(courseId: string, opts: { item?: string; student?: string } = {}): string {
   const params = new URLSearchParams();

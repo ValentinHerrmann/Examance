@@ -25,6 +25,7 @@ from app.routers import (
     auth,
     compile,
     courses,
+    criterion_sheets,
     exam_statistics,
     exams,
     exercise_contributions,
@@ -288,6 +289,7 @@ def create_app() -> FastAPI:
     app.include_router(courses.router, prefix=API_PREFIX)
     app.include_router(gradebook.router, prefix=API_PREFIX)
     app.include_router(participation.router, prefix=API_PREFIX)
+    app.include_router(criterion_sheets.router, prefix=API_PREFIX)
     app.include_router(submissions.router, prefix=API_PREFIX)
     app.include_router(exercise_scores.router, prefix=API_PREFIX)
     app.include_router(exercise_scores.exam_router, prefix=API_PREFIX)

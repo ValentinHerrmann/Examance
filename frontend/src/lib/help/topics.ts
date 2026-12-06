@@ -4,6 +4,7 @@ import {
   faCamera,
   faChalkboardUser,
   faChartColumn,
+  faClipboardList,
   faChartLine,
   faDatabase,
   faFilePen,
@@ -32,6 +33,7 @@ export type HelpTopicId =
   | "analytics"
   | "courses"
   | "gradebook"
+  | "rubrics"
   | "participation"
   | "trash"
   | "settings"
@@ -213,6 +215,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.gradebook.s2.h", bodyKeys: ["help.topics.gradebook.s2.p1"], docs: "gradebook#items" },
       { headingKey: "help.topics.gradebook.s3.h", bodyKeys: ["help.topics.gradebook.s3.p1"], docs: "gradebook#entry" },
       { headingKey: "help.topics.gradebook.s4.h", bodyKeys: ["help.topics.gradebook.s4.p1"], docs: "gradebook#averages" },
+    ],
+  },
+  {
+    id: "rubrics",
+    icon: faClipboardList,
+    titleKey: "help.topics.rubrics.title",
+    summaryKey: "help.topics.rubrics.summary",
+    docs: "criterion-sheets",
+    sections: [
+      { headingKey: "help.topics.rubrics.s1.h", bodyKeys: ["help.topics.rubrics.s1.p1"], docs: "criterion-sheets#create" },
+      { headingKey: "help.topics.rubrics.s2.h", bodyKeys: ["help.topics.rubrics.s2.p1"], docs: "criterion-sheets#grading" },
+      { headingKey: "help.topics.rubrics.s3.h", bodyKeys: ["help.topics.rubrics.s3.p1"], docs: "criterion-sheets#teams" },
+      { headingKey: "help.topics.rubrics.s4.h", bodyKeys: ["help.topics.rubrics.s4.p1"], docs: "criterion-sheets#sharing" },
     ],
   },
   {

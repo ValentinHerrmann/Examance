@@ -6,7 +6,7 @@ Issue #389. User guide: [Classroom participation](../user/participation.md). Bui
 
 | Entity | Server | Hybrid home | Plain | Sealed |
 |---|---|---|---|---|
-| Participation note | `participation_notes` (migration `0083_participation_notes`) | `db.participationNotes` (Dexie version 20) | `id`, `course_id`, `student_id`, `created_at`, `updated_at` | lesson `date`, `symbol`, `value`, `tendency`, `comment`, `recordedAt`, `editedAt`, `history`, `deletedAt` |
+| Participation note | `participation_notes` (migration `0085_participation_notes`) | `db.participationNotes` (Dexie version 20) | `id`, `course_id`, `student_id`, `created_at`, `updated_at` | lesson `date`, `symbol`, `value`, `tendency`, `comment`, `recordedAt`, `editedAt`, `history`, `deletedAt` |
 | Participation period | `grade_items` row of type `oral` | `db.gradeItems` | | `GradeItemRecord.participation`: `from`, `to` (ISO dates, inclusive), optional `minEntries` |
 | Calculation | inside `courses.details_*` | `db.courseDetails` | | `GradingScheme.participation`: `calc` (`mean` or `points`), `thresholds` (`{minPoints, value}[]`) |
 | Symbols | inside the scheme | | | `GradingScheme.symbols`: `{symbol, value \| null, points?}` |
