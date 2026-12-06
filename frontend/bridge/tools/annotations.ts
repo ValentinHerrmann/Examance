@@ -20,7 +20,7 @@ import { blockedBy, blockedPart, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
-const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (Wiederholungsfehler: the same error again), ff (Folgefehler: a follow-up error from an earlier mistake) count nothing.';
+const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (Wiederholungsfehler: the same error again), ff (Folgefehler: a follow-up error from an earlier mistake), question ("?": unclear or questionable, for the teacher to look at) count nothing.';
 
 const fraction = z.number().min(0).max(1);
 const point = z.object({ x: fraction, y: fraction });
