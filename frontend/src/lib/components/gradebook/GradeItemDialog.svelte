@@ -59,6 +59,8 @@
   let confirmDelete = $state(false);
 
   let isExam = $derived(start.type === "exam");
+  /** A column made from a criterion sheet: scale and maximum come from the sheet. */
+  let fromSheet = $derived(!!start.rubric);
   let modalTitle = $derived.by(() => {
     if (!item) return $t("gradebook.item.newTitle");
     return isExam ? $t("gradebook.item.examTitle", { title: start.title ?? "" }) : $t("gradebook.item.editTitle");
@@ -183,7 +185,10 @@
         </Select>
       {/snippet}
     </Field>
-    {#if !isExam}
+    {#if fromSheet}
+      <p class="m-0 text-sm text-muted @md:col-span-2">{$t("gradebook.rubric.sheetNote", { name: start.rubric?.sheetName ?? "" })}</p>
+    {/if}
+    {#if !isExam && !fromSheet}
       <Field label={$t("gradebook.item.scale")} info={$t("gradebook.item.scaleInfo")}>
         {#snippet children({ id })}
           <Select {id} bind:value={draft.scale}>
@@ -196,9 +201,11 @@
       {#if scaleBlocked}<p class="m-0 text-sm text-danger-fg" role="alert">{$t("gradebook.item.scaleBlocked")}</p>{/if}
     {/if}
     {#if !isExam && resolvedScale === "raw"}
-      <Field label={$t("gradebook.item.maxPoints")}>
-        {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
-      </Field>
+      {#if !fromSheet}
+        <Field label={$t("gradebook.item.maxPoints")}>
+          {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
+        </Field>
+      {/if}
       {#if scheme.scale === "grades"}
         <Field label={$t("gradebook.item.gradingKey")} info={$t("gradebook.item.gradingKeyInfo")}>
           {#snippet children({ id })}
