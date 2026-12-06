@@ -1,12 +1,14 @@
-/** Straightening tilted scan pages (docs/dev/omr.md "Straightening"): the tilt read from the corner markers without a template (extra sheets included) and the page turned back for the upload's QR and OMR passes. The stored page is turned only by `straightenPage` (`scan/scanPdf.ts`). Angles are clockwise on screen (image y points down). */
+/** Tilted scan pages (docs/dev/omr.md "Tilted pages"): the tilt read from the corner markers without a template (extra sheets included). Nothing is turned unasked: the upload notes tilted pages, the teacher confirms each in `scanning/StraightenPagesDialog`, and only `straightenPage` (`scan/scanPdf.ts`) turns the stored page. Angles are clockwise on screen (image y points down). */
 import { binarize, squareBlobs } from '#lib/grading/omrRegistration';
 
-/** Below this a tilt is invisible and the page is left as scanned. */
+/** Below this a tilt is invisible: the straighten dialog does not offer the page. */
 export const STRAIGHTEN_MIN_DEG = 0.3;
+/** From this tilt the upload names the scan and the dialog ticks the page. */
+export const TILT_NOTICE_DEG = 1;
 /** Above this the reading is not trusted: no scanner turns a page that far by accident. */
 export const STRAIGHTEN_MAX_DEG = 10;
 
-/** True for a tilt worth turning back. */
+/** True for a tilt the dialog offers to turn back. */
 export function shouldStraighten(deg: number | null | undefined): deg is number {
   return typeof deg === 'number' && Math.abs(deg) >= STRAIGHTEN_MIN_DEG && Math.abs(deg) <= STRAIGHTEN_MAX_DEG;
 }
@@ -90,35 +92,4 @@ export function estimateSkew(imageData: ImageData, scanScale: number): SkewEstim
   const { width, height } = imageData;
   const blobs = squareBlobs(binarize(imageData).dark, width, height, (MARKER_MM * pxPerMm) ** 2);
   return skewFromMarkers(blobs.filter((p) => p[1] > height * 0.6), blobs.filter((p) => p[1] < height * 0.4), pxPerMm);
-}
-
-/** The page turned back by *tiltDeg* about its centre (bilinear), white where nothing was scanned; same size as *img*. */
-export function untiltImage(img: ImageData, tiltDeg: number): ImageData {
-  const { width: w, height: h, data } = img;
-  const out = new Uint8ClampedArray(data.length).fill(255);
-  const r = (tiltDeg * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(r), Math.sin(r)];
-  const [cx, cy] = [(w - 1) / 2, (h - 1) / 2];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      // The straight page at (x, y) is the scan at the same point turned by the tilt.
-      const sx = cos * (x - cx) - sin * (y - cy) + cx;
-      const sy = sin * (x - cx) + cos * (y - cy) + cy;
-      const x0 = Math.floor(sx);
-      const y0 = Math.floor(sy);
-      if (x0 < 0 || y0 < 0 || x0 + 1 >= w || y0 + 1 >= h) continue;
-      const [fx, fy] = [sx - x0, sy - y0];
-      const i00 = (y0 * w + x0) * 4;
-      const i10 = i00 + 4;
-      const i01 = i00 + w * 4;
-      const i11 = i01 + 4;
-      const o = (y * w + x) * 4;
-      for (let c = 0; c < 4; c++) {
-        const top = data[i00 + c] * (1 - fx) + data[i10 + c] * fx;
-        const bottom = data[i01 + c] * (1 - fx) + data[i11 + c] * fx;
-        out[o + c] = top * (1 - fy) + bottom * fy;
-      }
-    }
-  }
-  return { width: w, height: h, data: out, colorSpace: img.colorSpace } as ImageData;
 }

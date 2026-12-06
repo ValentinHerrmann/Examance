@@ -3,7 +3,7 @@
 import type { OmrPageTemplate } from '#lib/db/schema';
 import { buildAffine3, bubbleBBoxInImage, registerPage, transformPoint, type Homography } from '#lib/grading/omrRegistration';
 import { computeMcScore, type McQuestionType } from '#lib/grading/mcScore';
-import { estimateSkew, shouldStraighten, untiltImage } from '#lib/scan/straighten';
+import { estimateSkew } from '#lib/scan/straighten';
 import {
   normalizeOmrParams,
   type OmrDetectionParams,
@@ -118,31 +118,27 @@ function handleRegister(req: OmrRegisterRequest) {
   self.postMessage({ type: 'REGISTER_RESULT', id: req.id, homography } satisfies OmrRegisterResponse);
 }
 
-/** Upload only: the page's tilt from its corner markers and, when worth turning back, the straight page for the QR and OMR passes (docs/dev/omr.md "Straightening"). */
-export interface OmrStraightenRequest {
-  type: 'STRAIGHTEN_PAGE';
+/** Upload only: the page's tilt from its corner markers, so the upload can name tilted pages (docs/dev/omr.md "Tilted pages"); the page itself is never turned here. */
+export interface OmrTiltRequest {
+  type: 'MEASURE_TILT';
   imageData: ImageData;
   scanScale: number;
 }
 
-export interface OmrStraightenResponse {
-  type: 'STRAIGHTEN_RESULT';
+export interface OmrTiltResponse {
+  type: 'TILT_RESULT';
   /** Clockwise on screen; null when no consistent set of markers was found. */
   tiltDeg: number | null;
-  /** The straight page; null when the page stays as scanned. */
-  imageData: ImageData | null;
 }
 
-function handleStraighten(req: OmrStraightenRequest) {
+function handleTilt(req: OmrTiltRequest) {
   let tiltDeg: number | null = null;
-  let imageData: ImageData | null = null;
   try {
     tiltDeg = estimateSkew(req.imageData, req.scanScale)?.deg ?? null;
-    if (shouldStraighten(tiltDeg)) imageData = untiltImage(req.imageData, tiltDeg);
   } catch (err) {
     console.warn('[omrWorker] tilt estimate failed:', err);
   }
-  self.postMessage({ type: 'STRAIGHTEN_RESULT', tiltDeg, imageData } satisfies OmrStraightenResponse);
+  self.postMessage({ type: 'TILT_RESULT', tiltDeg } satisfies OmrTiltResponse);
 }
 
 // Every threshold below comes from `OmrDetectionParams` (lib/grading/omrSettings.ts), whose defaults are the constants this file used to hardcode.
@@ -427,13 +423,13 @@ function processPage(req: OmrWorkerRequest): OmrWorkerResponse {
   };
 }
 
-self.onmessage = (event: MessageEvent<OmrWorkerRequest | OmrRegisterRequest | OmrStraightenRequest>) => {
+self.onmessage = (event: MessageEvent<OmrWorkerRequest | OmrRegisterRequest | OmrTiltRequest>) => {
   if (event.data.type === 'REGISTER_PAGE') {
     handleRegister(event.data);
     return;
   }
-  if (event.data.type === 'STRAIGHTEN_PAGE') {
-    handleStraighten(event.data);
+  if (event.data.type === 'MEASURE_TILT') {
+    handleTilt(event.data);
     return;
   }
   try {

@@ -215,41 +215,64 @@ export async function rearrangeScan(
   return { missing: missingPagesOf(arr), reread };
 }
 
-/** The tilt of each scanned page of *bytes* worth turning back, by 0-based page index; placeholders and pages straightened before are skipped. */
-async function tiltsOf(bytes: Uint8Array, skip: ReadonlySet<number>): Promise<Map<number, number>> {
+/** A page the straighten dialog offers: 0-based index in the stored scan and its tilt (clockwise on screen). */
+export interface TiltedPage {
+  index: number;
+  deg: number;
+}
+
+/** The tilted scanned pages of *bytes* (placeholders and pages straightened before skipped), measured at the upload's scale. */
+async function tiltedPagesOf(bytes: Uint8Array, skip: ReadonlySet<number>): Promise<TiltedPage[]> {
   const scanScale = createOmrRun('rerun', get(omrSettingsStore)).params.scanScale;
   const pdfjs = await loadPdfjs();
   const task = pdfjs.getDocument({ data: bytes.slice() });
   const pdf = await task.promise;
-  const tilts = new Map<number, number>();
+  const tilted: TiltedPage[] = [];
   try {
     for (let i = 0; i < pdf.numPages; i++) {
       if (skip.has(i)) continue;
       const image = await renderScanPage(pdf, i + 1, scanScale); // NOSONAR: one page at a time keeps memory bounded
       const deg = image ? estimateSkew(image, scanScale)?.deg : null;
-      if (shouldStraighten(deg)) tilts.set(i, deg);
+      if (shouldStraighten(deg)) tilted.push({ index: i, deg });
     }
   } finally {
     await task.destroy();
   }
-  return tilts;
+  return tilted;
 }
 
-/** Turns the tilted pages of a stored scan straight (docs/dev/omr.md "Straightening"): every page kept, the scanned content embedded unchanged, the A3 original carried; then its MC answers are read again. Refuses a scan with hand grading, whose marks would no longer sit on the writing. Returns how many pages were turned. */
-export async function straightenScanPages(
+/** What the straighten dialog shows: the scan bytes (for previews) and its tilted pages. Refuses a scan with hand grading, whose marks would no longer sit on the writing. */
+export async function loadScanTilts(
   examId: string,
   id: string,
   keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
-): Promise<{ straightened: number; reread: boolean }> {
+): Promise<{ bytes: Uint8Array; pages: TiltedPage[] }> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const { ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
+  const bytes = await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null);
+  const lib = await import('pdf-lib');
+  const doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  const skip = new Set(doc.getPages().flatMap((page, i) => (placeholderOf(lib, page) !== null || straightenedOf(lib, page) !== null ? [i] : [])));
+  return { bytes, pages: await tiltedPagesOf(bytes, skip) };
+}
+
+/** Turns the pages the teacher confirmed (docs/dev/omr.md "Tilted pages"): every page kept, the scanned content embedded unchanged, the A3 original carried; then its MC answers are read again. Refuses a scan with hand grading and a scan whose pages changed since the dialog loaded it. */
+export async function straightenScanPages(
+  examId: string,
+  id: string,
+  pages: readonly TiltedPage[],
+  keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
+): Promise<{ reread: boolean }> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
   const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
-  const bytes = await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null);
   const lib = await import('pdf-lib');
-  const src = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
-  const skip = new Set(src.getPages().flatMap((page, i) => (placeholderOf(lib, page) !== null || straightenedOf(lib, page) !== null ? [i] : [])));
-  const tilts = await tiltsOf(bytes, skip);
-  if (!tilts.size) return { straightened: 0, reread: false };
+  const src = await lib.PDFDocument.load(await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
+  const tilts = new Map(pages.map((p) => [p.index, p.deg]));
+  // Never turn a page twice, nor a placeholder or a page that moved since the dialog measured it.
+  const stale = pages.some((p) => p.index >= src.getPageCount() || placeholderOf(lib, src.getPage(p.index)) !== null || straightenedOf(lib, src.getPage(p.index)) !== null);
+  if (stale) throw new SplitRefused('scanning.straighten.stale');
 
   const out = await lib.PDFDocument.create();
   for (let i = 0; i < src.getPageCount(); i++) {
@@ -263,6 +286,5 @@ export async function straightenScanPages(
 
   // Detections were made on the tilted pages: read the MC answers again on the straight ones.
   const saved = await submissionRepository.getById(examId, id, activeKey);
-  const reread = saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false;
-  return { straightened: tilts.size, reread };
+  return { reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
 }

@@ -39,14 +39,14 @@
     QrWorkerResponse,
   } from "#lib/workers/qrWorker";
   import type {
-    OmrStraightenRequest,
-    OmrStraightenResponse,
+    OmrTiltRequest,
+    OmrTiltResponse,
     OmrWorkerRequest,
     OmrWorkerResponse,
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, splitScan, SplitRefused, straightenScanPages } from "#lib/scan/scanActions";
+  import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -58,6 +58,8 @@
   import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
+  import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
+  import TiltNotes from "#lib/components/scanning/TiltNotes.svelte";
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
@@ -127,7 +129,7 @@
   /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
   let previewSeq = 0;
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
-  let omrPool: WorkerPool<OmrWorkerRequest | OmrStraightenRequest, OmrWorkerResponse | OmrStraightenResponse> | null = null;
+  let omrPool: WorkerPool<OmrWorkerRequest | OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null = null;
 
   /** Per exam version label: the templates a page may have been printed with, pins newest first, then the current layout (issues #239, #339, #348). */
   let omrContextFor: ((label?: string) => Promise<OmrContext | null>) | null = null;
@@ -137,6 +139,9 @@
   /** Upload notes; a missing-pages note links to its scan for "Arrange pages" (issue #381). */
   let pageNotes = $state.raw<{ text: string; rearrange?: { id: string; label: string } }[]>([]);
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
+  let straightenDialog: StraightenPagesDialog | undefined = $state();
+  /** Students whose upload holds tilted pages (stored as scanned); each links to the straighten dialog. */
+  let tiltNotes = $state.raw<{ id: string; label: string; count: number }[]>([]);
   /** Loose or twice-scanned pages kept after the exam's pages: expected with extra paper (issue #228), so a note, not a warning. */
   let paperNotes = $state.raw<string[]>([]);
   /** Null until `loadOmrContext` knows; without MC the template only serves the score boxes in grading. */
@@ -537,13 +542,14 @@
     isProcessing = true;
     pageNotes = [];
     paperNotes = [];
+    tiltNotes = [];
     try {
       const result = await ingestScans(files, {
         examId,
         getSessionKey: () => get(sessionStore).sessionKey,
         qrPool,
         omrPool,
-        straightenPool: omrPool,
+        tiltPool: omrPool,
         getOmrContext: (label) => (omrAvailable && omrContextFor ? omrContextFor(label) : null),
         exam: get(examNavContext)?.exam ?? undefined,
         omrSettings: get(omrSettingsStore),
@@ -565,6 +571,7 @@
         return text === null ? [] : [{ text, rearrange: w.kind === "missingPages" ? { id: w.submissionId, label: w.student } : undefined }];
       });
       pageNotes = notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
+      tiltNotes = result.warnings.flatMap((w) => (w.kind === "tiltedPages" ? [{ id: w.submissionId, label: w.student, count: w.count }] : []));
       paperNotes = result.warnings.flatMap((w) => (w.kind === "extraPages" ? [translate("scanning.pageNotes.extra", { student: w.student, count: w.count })] : []));
     } catch (err) {
       console.error("[scan] ingest failed:", err);
@@ -602,25 +609,14 @@
     }
   }
 
+  async function afterStraighten(message: string, id: string) {
+    tiltNotes = tiltNotes.filter((n) => n.id !== id);
+    await afterRearrange(message);
+  }
+
   async function afterRearrange(message: string) {
     await loadScannedSubmissions();
     alert(message);
-  }
-
-  async function handleStraighten(item: ScannedSubmissionItem) {
-    const session = get(sessionStore);
-    try {
-      const { straightened } = await straightenScanPages(examId, item.id, { key: session.sessionKey, fallbackKey: session.fallbackSessionKey });
-      if (straightened) await loadScannedSubmissions();
-      alert(straightened ? translate("scanning.straighten.done", { count: straightened }) : translate("scanning.straighten.none"));
-    } catch (err: any) {
-      if (err instanceof SplitRefused) {
-        alert(translate(err.key, err.params));
-        return;
-      }
-      console.error("Straightening failed:", err);
-      alert(translate("scanning.straighten.error", { message: err?.message || err }));
-    }
   }
 
   async function handleSplitSubmission(item: ScannedSubmissionItem) {
@@ -659,6 +655,7 @@
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
+  <TiltNotes notes={tiltNotes} onOpen={(id, label) => straightenDialog?.open(id, label)} />
   {#if pageNotes.length}
     <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
       <ul class="m-0 ps-5">
@@ -707,7 +704,7 @@
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
-      onStraighten={handleStraighten}
+      onStraighten={(item) => straightenDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onDeleteGrading={handleDeleteGrading}
       onDelete={handleDeleteScan}
@@ -717,6 +714,7 @@
 </PageShell>
 
 <RearrangePagesDialog bind:this={rearrangeDialog} {examId} onDone={afterRearrange} />
+<StraightenPagesDialog bind:this={straightenDialog} {examId} onDone={afterStraighten} />
 
 {#if reviewAsk}
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />

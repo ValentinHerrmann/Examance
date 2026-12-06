@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { chooseFiducialSet, registerPage, transformPoint, pdfPointToExpectedPixel } from "../src/lib/grading/omrRegistration";
-import { estimateSkew, untiltImage } from "../src/lib/scan/straighten";
+import { estimateSkew, shouldStraighten } from "../src/lib/scan/straighten";
 import { DEFAULT_OMR_PARAMS } from "../src/lib/grading/omrSettings";
 import type { OmrFiducialRect, OmrPageTemplate } from "../src/lib/db/schema";
 
@@ -193,7 +193,7 @@ describe("choosing the set of corner markers", () => {
   });
 });
 
-describe("straightening tilted pages", () => {
+describe("tilted pages", () => {
   it("reads a page's tilt from its corner markers", () => {
     expect(Math.abs(estimateSkew(new Scan().newMarkers().image(), SCALE)!.deg)).toBeLessThan(0.1);
     const tilted = estimateSkew(new Scan().newMarkers().rotate(4).image(), SCALE)!;
@@ -211,8 +211,7 @@ describe("straightening tilted pages", () => {
     expect(estimateSkew(new Scan().image(), SCALE)).toBeNull();
   });
 
-  it("turns a tilted page straight", () => {
-    const straight = untiltImage(new Scan().newMarkers().rotate(4).image(), 4);
-    expect(Math.abs(estimateSkew(straight, SCALE)!.deg)).toBeLessThan(0.3);
+  it("offers only tilts between 0.3° and 10°", () => {
+    expect([0.1, 0.3, -4, 10, 12, null].map(shouldStraighten)).toEqual([false, true, true, true, false, false]);
   });
 });

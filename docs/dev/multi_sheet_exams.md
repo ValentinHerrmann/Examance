@@ -116,7 +116,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
 - **Large-print copies** (issue #265, [time_extensions.md](time_extensions.md)): an upright A3 page is an A4 sheet enlarged for one student. It is kept as scanned and rendered at A4 geometry everywhere (`scanViewport`), so codes, fiducials and boxes are found as usual.
 - **Uncut booklet sheets**: a page that looks like A3 (after its `/Rotate`) is split straight away. Any other landscape page is split when both halves of its render carry a page code, so rotated, scaled or cropped scanner output works too (`isLandscape`, `ScanPass.halvesCoded`).
 - **A3 sheets** are split into lossless A4 halves, right half first. The front-right page carries the sticker spot, so the left half follows the right student. The A3 originals are attached to the student's scan as `original-scan.pdf`. Every rebuild copies the attachment: the manual split, and `renderGradedPdf`.
-- **Tilted pages** (single pages, not A3 spreads) are turned straight before the QR pass, their scanned content embedded unchanged (`/ExamanceStraightened <deg>`; [omr.md](omr.md) "Straightening").
+- **Tilted pages** (single pages, not A3 spreads) are measured and stored as scanned; the upload names them, and only the teacher's confirmation turns them (`/ExamanceStraightened <deg>`; [omr.md](omr.md) "Tilted pages").
 - **Order** (`bookletLayout`):
   - pages go to slot `page`;
   - a missing slot gets a placeholder (`/ExamanceMissing <n>`) and a warning;
