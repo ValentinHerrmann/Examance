@@ -1,9 +1,13 @@
-/** GDPR for persistent students (issues #374, #375): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships, gradebook grades). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
+/** GDPR for persistent students (issues #374, #375, #389): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships, gradebook grades, participation notes, seats). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
 
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
-import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
+import { decryptCourse, encryptCourse } from '#lib/db/dbEncryption';
+import type { CourseRecord, ParticipationNoteRecord, ParticipationNoteVersion, SeatingPlan } from '#lib/db/schema';
+import { courseRepository, enrolmentRepository, rosterServerReads, rosterServerWriters, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { eraseTeamMember, gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { participationNoteRepository } from '#lib/repositories/participationRepository';
+import { stripStudent } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
 import { requireSessionKey, sealAuditEntry } from './audit';
@@ -24,7 +28,53 @@ export interface RosterSubjectExport {
   courses: { title: string; schoolYear: string | null; joinedOn: string | null; leftOn: string | null; leftNote: string | null }[];
   /** Gradebook grades (issue #375); grades of linked exams are part of the exam's export. */
   grades: { course: string; item: string; type: string | null; date: string | null; value: number | null; symbol: string | null; note: string | null }[];
+  /** Participation notes (issue #389) with every earlier version, deleted ones included; `unreadable` marks a note that did not decrypt. */
+  participation: ParticipationExport[];
+  /** The cells the student sits at in each seating plan, the one-day change included. */
+  seats: { course: string; plan: string; cells: string[]; dayChange: { date: string; cells: string[] } | null }[];
   notes: string[];
+}
+
+export interface ParticipationExport {
+  course: string;
+  date: string | null;
+  symbol: string | null;
+  value: number | null;
+  tendency: string | null;
+  comment: string | null;
+  recordedAt: string | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+  history: ParticipationNoteVersion[];
+  unreadable?: true;
+}
+
+const participationRow = (n: ParticipationNoteRecord, courseTitle: string): ParticipationExport => ({
+  course: courseTitle,
+  date: n.date ?? null,
+  symbol: n.symbol ?? null,
+  value: n.value ?? null,
+  tendency: n.tendency ?? null,
+  comment: n.comment ?? null,
+  recordedAt: n.recordedAt ?? null,
+  editedAt: n.editedAt ?? null,
+  deletedAt: n.deletedAt ?? null,
+  history: n.history ?? [],
+  ...(n.decryptFailed ? { unreadable: true as const } : {}),
+});
+
+const cellsOf = (seats: Record<string, string>, studentId: string) => Object.keys(seats).filter((cell) => seats[cell] === studentId);
+
+/** The student's seats in every plan of every course. */
+function seatsOf(courses: readonly CourseRecord[], studentId: string): RosterSubjectExport['seats'] {
+  return courses.flatMap((course) =>
+    (course.seatingPlans ?? []).flatMap((plan) => {
+      const cells = cellsOf(plan.seats, studentId);
+      const dayCells = plan.dayChange ? cellsOf(plan.dayChange.seats, studentId) : [];
+      if (!cells.length && !dayCells.length) return [];
+      return [{ course: course.title, plan: plan.name, cells, dayChange: plan.dayChange && dayCells.length ? { date: plan.dayChange.date, cells: dayCells } : null }];
+    })
+  );
 }
 
 const sessionKey = () => requireSessionKey('Unlock the workspace before exporting or erasing student data.');
@@ -35,11 +85,12 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
   const key = sessionKey();
   const student = (await rosterStudentRepository.getAll(key)).find((s) => s.id === studentId);
   if (!student || student.decryptFailed) throw new Error('Student not found or not readable.');
-  const [enrolments, courses, items, grades] = await Promise.all([
+  const [enrolments, courses, items, grades, participation] = await Promise.all([
     enrolmentRepository.getAll(key),
     courseRepository.getAll(key),
     gradeItemRepository.getAll(key),
     gradeEntryRepository.getByStudent(studentId, key),
+    participationNoteRepository.getByStudent(studentId, key),
   ]);
   const byId = new Map(courses.map((c) => [c.id, c]));
   const itemById = new Map(items.map((i) => [i.id, i]));
@@ -78,11 +129,45 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
         note: g.note ?? null,
       };
     }),
+    participation: participation.map((n) => participationRow(n, byId.get(n.courseId)?.title ?? '')),
+    seats: seatsOf(courses, studentId),
     notes: ['Exam results are exported per exam from the exam\'s Students page.'],
   };
 }
 
-/** Erases a persistent student, their course memberships and grades in both places, trash included; exam rows stay and are erased per exam. */
+/** Plans that still seat the student, stripped; null when no seat held them. */
+function plansWithout(plans: SeatingPlan[] | undefined, studentId: string): SeatingPlan[] | null {
+  if (!plans?.length) return null;
+  const next = stripStudent(plans, studentId);
+  return JSON.stringify(next) === JSON.stringify(plans) ? null : next;
+}
+
+/** Drops the student from the seating plans of every course in the results' home, and from the other place's copy, which can outlive a move (like `eraseTeamMember`). */
+async function eraseSeats(studentId: string, key: CryptoKey): Promise<void> {
+  await courseRepository.dropFromSeats([studentId], key);
+  if (resultsAreLocal()) await eraseServerCopySeats(studentId, key);
+  else await eraseBrowserCopySeats(studentId, key);
+}
+
+/** The server's copy of the course details, left behind by a move to hybrid. */
+async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<void> {
+  for (const row of (await rosterServerReads.courses()).filter((c) => c.payloadCt)) {
+    const course = await decryptCourse(row, key); // NOSONAR: one course at a time
+    const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
+    if (plans) await rosterServerWriters.courseDetails(await encryptCourse({ ...course, seatingPlans: plans }, key)); // NOSONAR: as above
+  }
+}
+
+/** This browser's copy of the course details, left behind by a move to the server. */
+async function eraseBrowserCopySeats(studentId: string, key: CryptoKey): Promise<void> {
+  for (const row of await db.courseDetails.toArray()) {
+    const course = await decryptCourse(row, key); // NOSONAR: one course at a time
+    const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
+    if (plans) await db.courseDetails.put(await encryptCourse({ ...course, seatingPlans: plans }, key)); // NOSONAR: as above
+  }
+}
+
+/** Erases a persistent student, their course memberships, grades, participation notes and seats in both places, trash included; exam rows stay and are erased per exam. */
 export async function eraseRosterStudent(studentId: string): Promise<void> {
   const key = sessionKey();
   // A server copy can outlive a move to hybrid (the old copy may be kept); 404 means there is none.
@@ -93,8 +178,11 @@ export async function eraseRosterStudent(studentId: string): Promise<void> {
       if ((err as { status?: unknown })?.status !== 404) throw err;
     }
   }
+  // The server drops the student's notes with the student; this browser's (also an old copy) go here.
   await rosterStudentRepository.delete(studentId, { permanent: true });
+  await db.participationNotes.where('studentId').equals(studentId).delete();
   await eraseTeamMember(studentId, key);
+  await eraseSeats(studentId, key);
   await purgeLocalRosterStudent(studentId, key);
   await audit('DELETE', studentId, 'GDPR Art. 17 student erasure (courses)', key);
 }

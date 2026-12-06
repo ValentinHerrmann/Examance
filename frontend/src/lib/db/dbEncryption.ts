@@ -9,6 +9,7 @@ import {
   EXAM_CODEC,
   EXERCISE_CODEC,
   GRADE_ENTRY_CODEC,
+  PARTICIPATION_NOTE_CODEC,
   GRADE_ITEM_CODEC,
   REVIEW_CODEC,
   ROSTER_STUDENT_CODEC,
@@ -37,6 +38,7 @@ import type {
   ExerciseResourceRecord,
   ExerciseScoreRecord,
   GradeEntryRecord,
+  ParticipationNoteRecord,
   GradeItemRecord,
   GradingReviewRecord,
   StudentRecord,
@@ -139,6 +141,8 @@ export const encryptGradeItem = (r: GradeItemRecord, k: Key) => sealRecord(r, k,
 export const decryptGradeItem = (r: GradeItemRecord, k: Key) => openRecord(r, k, GRADE_ITEM_CODEC);
 export const encryptGradeEntry = (r: GradeEntryRecord, k: Key) => sealRecord(r, k, GRADE_ENTRY_CODEC);
 export const decryptGradeEntry = (r: GradeEntryRecord, k: Key) => openRecord(r, k, GRADE_ENTRY_CODEC);
+export const encryptParticipationNote = (r: ParticipationNoteRecord, k: Key) => sealRecord(r, k, PARTICIPATION_NOTE_CODEC);
+export const decryptParticipationNote = (r: ParticipationNoteRecord, k: Key) => openRecord(r, k, PARTICIPATION_NOTE_CODEC);
 export const encryptAuditEntry = (r: AuditEntry, k: Key) => sealRecord(r, k, AUDIT_CODEC);
 export const decryptAuditEntry = (r: AuditEntry, k: Key) => openRecord(r, k, AUDIT_CODEC);
 

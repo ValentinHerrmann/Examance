@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
-from app.models.course import Course, RosterStudent
+from app.models.course import RosterStudent
 from app.models.gradebook import GradeEntry, GradeItem
 from app.models.teacher import Teacher
 from app.schemas.gradebook import (
@@ -48,14 +48,6 @@ async def _own_item(db: DB, teacher: Teacher, item_id: uuid.UUID) -> GradeItem:
     if row is None:
         raise sealed_rows.not_found(*_ITEM_MISSING)
     return row
-
-
-async def _course_label(db: DB, course_id: uuid.UUID) -> dict[str, Any]:
-    course = await db.get(Course, course_id)
-    label: dict[str, Any] = {"course_id": str(course_id)}
-    if course is not None:
-        label["course_title"] = course.title
-    return label
 
 
 # --- items -------------------------------------------------------------------------------------
@@ -99,7 +91,7 @@ async def delete_grade_item(
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
-        label = await _course_label(db, row.course_id)
+        label = await sealed_rows.course_label(db, row.course_id)
         await trash_scope.capture(
             db, "grade_item", snap, label={**label, "item_id": str(row.id)}
         )
@@ -162,7 +154,7 @@ async def delete_grade_entry(
     else:
         item = await db.get(GradeItem, row.item_id)
         student = await db.get(RosterStudent, row.student_id)
-        label = await _course_label(db, item.course_id) if item is not None else {}
+        label = await sealed_rows.course_label(db, item.course_id) if item is not None else {}
         label["item_id"] = str(row.item_id)
         label.update(sealed_rows.student_label(student))
         await trash_scope.capture(db, "grade_entry", snap, label=label)

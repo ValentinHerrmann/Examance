@@ -26,6 +26,8 @@ The first time you open **Grades**, choose how the course is graded. Templates:
 
 **New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
 
+**Oral participation** is different: it collects many small notes over a period instead of one grade, and suggests the grade from them. See [Classroom participation](participation.md).
+
 **More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
 - the course's scale (grades or points),

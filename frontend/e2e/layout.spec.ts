@@ -21,7 +21,7 @@ const viewportWidth = (page: Page) => page.viewportSize()!.width;
 for (const theme of THEMES) {
   test(`[layout] routes do not scroll the document or overflow (${theme})`, async ({ page }) => {
     await pinTheme(page, theme);
-    const examId = await seedWorkspace(page);
+    const examId = await seedWorkspace(page, { course: true });
 
     for (const route of mainRoutes(examId)) {
       await visit(page, route.path);

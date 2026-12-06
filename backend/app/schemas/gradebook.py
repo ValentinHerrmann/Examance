@@ -1,4 +1,4 @@
-"""Gradebook (issue #375): grade items and grade entries. Every field but the ids is client-sealed."""
+"""Gradebook (issue #375) and participation notes (issue #389): grade items, grade entries and notes. Every field but the ids is client-sealed."""
 from __future__ import annotations
 
 import uuid
@@ -32,4 +32,21 @@ class GradeEntryResponse(SealedOut):
     id: uuid.UUID
     item_id: uuid.UUID
     student_id: uuid.UUID
+    updated_at: datetime
+
+
+class ParticipationNoteIn(SealedIn):
+    model_config = ConfigDict(extra="forbid")
+
+    course_id: uuid.UUID
+    student_id: uuid.UUID
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE`.
+    expected_updated_at: datetime | None = None
+
+
+class ParticipationNoteResponse(SealedOut):
+    id: uuid.UUID
+    course_id: uuid.UUID
+    student_id: uuid.UUID
+    created_at: datetime
     updated_at: datetime

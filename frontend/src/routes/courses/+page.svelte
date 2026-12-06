@@ -60,7 +60,7 @@
     busy = true;
     actionError = "";
     try {
-      await deleteStudents(former);
+      await deleteStudents(former, get(sessionStore).sessionKey);
       reviewFormer = false;
       await refresh();
     } catch (err) {

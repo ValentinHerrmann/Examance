@@ -61,6 +61,7 @@ export const workspace: Translations['workspace'] = {
             courses: 'Courses',
             rosterStudents: 'Course students',
             grades: 'Grades',
+            participationNotes: 'Participation entries',
         },
         outcome: {
             included: 'Included',

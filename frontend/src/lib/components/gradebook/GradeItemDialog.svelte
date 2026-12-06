@@ -7,7 +7,7 @@
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
-  import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf } from "#lib/gradebook/schemes";
+  import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf, termRange } from "#lib/gradebook/schemes";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { saveGradeItem, scaleChangeAllowed } from "#lib/gradebook/gradebookData";
   import { newTrashGroup } from "#lib/trash/group";
@@ -52,6 +52,10 @@
     weight: String(start.weight ?? 1),
     excluded: !!start.excluded,
     teams: structuredClone(start.teams ?? []),
+    collect: !!start.participation,
+    from: start.participation?.from ?? "",
+    to: start.participation?.to ?? "",
+    minEntries: start.participation?.minEntries ? String(start.participation.minEntries) : "",
   });
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
@@ -67,8 +71,13 @@
   let weight = $derived(parseDecimal(draft.weight));
   let maxPoints = $derived(parseDecimal(draft.maxPoints));
   let scaleBlocked = $derived(!!item && !isExam && !scaleChangeAllowed(item, { scale: draft.scale }, scheme, entries));
+  /** Only an oral item collects from the participation notes. */
+  let collecting = $derived(!isExam && draft.type === "oral" && draft.collect);
+  /** An empty field means no minimum; anything else must be a whole number from 1. */
+  let minEntries = $derived(/^\d+$/.test(draft.minEntries.trim()) ? Number(draft.minEntries.trim()) : null);
+  let rangeInvalid = $derived(collecting && (!draft.from || !draft.to || draft.from > draft.to || (draft.minEntries.trim() !== "" && !minEntries)));
   let invalid = $derived(
-    scaleBlocked || (!isExam && !draft.title.trim()) || weight === null || weight < 0 || (draft.scale === "raw" && !(maxPoints && maxPoints > 0))
+    scaleBlocked || rangeInvalid || (!isExam && !draft.title.trim()) || weight === null || weight < 0 || (draft.scale === "raw" && !(maxPoints && maxPoints > 0))
   );
   let scales = $derived<GradeItemScale[]>(["course", scheme.scale === "grades" ? "points15" : "grades", "raw", "symbols"]);
 
@@ -81,6 +90,12 @@
   function setDate(date: string) {
     draft.date = date;
     if (!termTouched) draft.termId = termOf(date, scheme.terms) ?? draft.termId;
+  }
+
+  /** Turning collection on starts with the term of the item's date (or today). */
+  function setCollect(on: boolean) {
+    draft.collect = on;
+    if (on && !draft.from) Object.assign(draft, termRange(draft.date || today(), scheme.terms));
   }
 
   function addTeam() {
@@ -96,11 +111,18 @@
     });
   }
 
+  /** A collecting item sits in the term of its start; an exam's term stays derived from its date until one is chosen here. */
+  function termToSave(chosen: string, from: string | undefined): string | undefined {
+    if (from) return termOf(from, scheme.terms) || undefined;
+    return (isExam && !termTouched ? start.termId : chosen) || undefined;
+  }
+
   async function save() {
     busy = true;
     error = "";
     try {
       const d = $state.snapshot(draft);
+      const range = collecting ? { from: d.from, to: d.to, minEntries: minEntries ?? undefined } : undefined;
       const next: GradeItemRecord = {
         ...start,
         title: isExam ? start.title : d.title.trim(),
@@ -108,8 +130,9 @@
         customType: d.type === "other" ? d.customType.trim() || undefined : undefined,
         categoryId: d.categoryId || undefined,
         // An exam's date comes from the exam; its term only once chosen here, so moving the exam moves it.
-        date: isExam ? undefined : d.date || undefined,
-        termId: (isExam && !termTouched ? start.termId : d.termId) || undefined,
+        date: isExam ? undefined : (range?.from ?? d.date) || undefined,
+        termId: termToSave(d.termId, range?.from),
+        participation: range,
         scale: isExam ? undefined : d.scale,
         maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
         gradingKey: d.scale === "raw" && scheme.scale === "grades" ? { preset: d.keyPreset, cutoffs: getPresetCutoffs(d.keyPreset) } : undefined,
@@ -171,18 +194,36 @@
     <Field label={$t("gradebook.item.weight")} info={$t("gradebook.item.weightInfo")}>
       {#snippet children({ id })}<TextInput {id} bind:value={draft.weight} inputmode="decimal" invalid={weight === null || weight < 0} />{/snippet}
     </Field>
-    {#if !isExam}
-      <Field label={$t("gradebook.item.date")}>
-        {#snippet children({ id })}<TextInput {id} type="date" value={draft.date} onchange={(e: Event) => setDate((e.currentTarget as HTMLInputElement).value)} />{/snippet}
+    {#if !isExam && draft.type === "oral"}
+      <div class="@md:col-span-2">
+        <Checkbox checked={draft.collect} label={$t("gradebook.item.collect")} onChange={setCollect} />
+        <p class="mt-1 mb-0 text-sm text-muted">{$t("gradebook.item.collectHint")}</p>
+      </div>
+    {/if}
+    {#if collecting}
+      <Field label={$t("gradebook.item.from")} required>
+        {#snippet children({ id })}<TextInput {id} type="date" bind:value={draft.from} invalid={!draft.from || draft.from > draft.to} />{/snippet}
+      </Field>
+      <Field label={$t("gradebook.item.to")} required>
+        {#snippet children({ id })}<TextInput {id} type="date" bind:value={draft.to} invalid={!draft.to || draft.from > draft.to} />{/snippet}
+      </Field>
+      <Field label={$t("gradebook.item.minEntries")} info={$t("gradebook.item.minEntriesInfo")}>
+        {#snippet children({ id })}<TextInput {id} bind:value={draft.minEntries} inputmode="numeric" invalid={draft.minEntries.trim() !== "" && !minEntries} />{/snippet}
+      </Field>
+    {:else}
+      {#if !isExam}
+        <Field label={$t("gradebook.item.date")}>
+          {#snippet children({ id })}<TextInput {id} type="date" value={draft.date} onchange={(e: Event) => setDate((e.currentTarget as HTMLInputElement).value)} />{/snippet}
+        </Field>
+      {/if}
+      <Field label={$t("gradebook.item.term")}>
+        {#snippet children({ id })}
+          <Select {id} bind:value={draft.termId} onchange={() => (termTouched = true)}>
+            {#each scheme.terms as term (term.id)}<option value={term.id}>{term.name}</option>{/each}
+          </Select>
+        {/snippet}
       </Field>
     {/if}
-    <Field label={$t("gradebook.item.term")}>
-      {#snippet children({ id })}
-        <Select {id} bind:value={draft.termId} onchange={() => (termTouched = true)}>
-          {#each scheme.terms as term (term.id)}<option value={term.id}>{term.name}</option>{/each}
-        </Select>
-      {/snippet}
-    </Field>
     {#if !isExam}
       <Field label={$t("gradebook.item.scale")} info={$t("gradebook.item.scaleInfo")}>
         {#snippet children({ id })}

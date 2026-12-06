@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { abbreviateGivenNames, formatStudentName, formatStudentQr, parseStudentQr, stickerRawOf } from '#lib/utils/studentQr';
+import { abbreviateGivenNames, formatStudentName, formatStudentQr, parseStudentQr, seatLabel, stickerRawOf } from '#lib/utils/studentQr';
 
 describe('parseStudentQr', () => {
   describe('standard format: "Lastname, Firstname_NumericID"', () => {
@@ -136,5 +136,21 @@ describe('abbreviateGivenNames', () => {
   it('leaves names without given names unchanged', () => {
     expect(abbreviateGivenNames('Mustermann')).toBe('Mustermann');
     expect(abbreviateGivenNames('Mustermann,')).toBe('Mustermann');
+  });
+});
+
+describe('seatLabel (issue #389)', () => {
+  const classmates = ['Maier, Anna', 'Berg, Anna', 'Kim Lee', 'Huber, Ben'];
+
+  it('shows the given name, with the surname initial only when a classmate shares it', () => {
+    expect(seatLabel('Maier, Anna', classmates)).toBe('Anna M.');
+    expect(seatLabel('Berg, Anna', classmates)).toBe('Anna B.');
+    expect(seatLabel('Huber, Ben', classmates)).toBe('Ben');
+    expect(seatLabel('Kim Lee', classmates)).toBe('Kim');
+  });
+
+  it('works when the list leaves the student out and for single names', () => {
+    expect(seatLabel('Anna Zorn', ['Maier, Anna'])).toBe('Anna Z.');
+    expect(seatLabel('Anna', ['Maier, Anna'])).toBe('Anna');
   });
 });

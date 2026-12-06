@@ -35,6 +35,7 @@ import { agents } from './agents';
 import { versions } from './versions';
 import { courses } from './courses';
 import { gradebook } from './gradebook';
+import { participation } from './participation';
 import { home } from './home';
 
 export const de = {
@@ -74,5 +75,6 @@ export const de = {
     versions,
     courses,
     gradebook,
+    participation,
     home,
 } as const;
