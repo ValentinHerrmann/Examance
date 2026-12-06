@@ -7,7 +7,7 @@
   /** A stamp's glyph over its short label, as on every toolbox button and in the drawers (issue #330). */
   let { stamp, label = true }: { stamp: StampDef; label?: boolean } = $props();
   const big = "text-base leading-none font-bold";
-  const text: Partial<Record<StampDef["key"], string>> = { checkHalf: "½", checkQuarter: "¼", minusFull: "-1", minusHalf: "-½", minusQuarter: "-¼", wf: "WF", ff: "FF" };
+  const text: Partial<Record<StampDef["key"], string>> = { checkHalf: "½", checkQuarter: "¼", minusFull: "-1", minusHalf: "-½", minusQuarter: "-¼", wf: "WF", ff: "FF", question: "?" };
 </script>
 
 {#if stamp.key === "checkFull"}

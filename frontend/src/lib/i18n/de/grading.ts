@@ -63,6 +63,8 @@ export const grading = {
         wfTitle: 'Wiederholungsfehler',
         ff: 'FF',
         ffTitle: 'Folgefehler',
+        question: '?',
+        questionTitle: 'Unklar, Rückfrage',
         text: 'Text',
         textTitle: 'Kurze Korrektur auf den Scan schreiben (0 Pkt.)',
         textPlaceholder: 'Korrektur, z. B. 0,47',

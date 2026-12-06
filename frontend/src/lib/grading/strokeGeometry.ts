@@ -17,6 +17,7 @@ export const LABEL_STAMPS: Partial<Record<ToolType, { style: string; px: number;
   cross: { style: 'bold italic', px: 30, family: 'serif', text: 'f' },
   wf: { style: 'bold', px: 24, family: 'sans-serif', text: 'WF' },
   ff: { style: 'bold', px: 24, family: 'sans-serif', text: 'FF' },
+  question: { style: 'bold', px: 30, family: 'sans-serif', text: '?' },
 };
 
 /** A text mark's font: handwriting (Patrick Hand, `markFont.ts`), so a written correction reads as the teacher's, not as a machine's output. */
