@@ -10,9 +10,6 @@ export type NoteFields = Pick<ParticipationNoteRecord, 'date' | 'symbol' | 'valu
 /** A note's mark: a symbol, or a direct grade with an optional tendency. */
 export type NoteMark = Pick<NoteFields, 'symbol' | 'value' | 'tendency'>;
 
-/** What a tap on a student logs: a mark, or `'comment'`, which opens the comment sheet instead. */
-export type Stamp = NoteMark | 'comment';
-
 /** A note deleted this long after it was typed, and never edited, is erased for good instead of leaving a tombstone. */
 export const FRESH_MINUTES = 100;
 const FRESH_MS = FRESH_MINUTES * 60_000;
@@ -91,16 +88,28 @@ export function suggestion(notes: readonly ParticipationNoteRecord[], scheme: Pi
   return { value, count, belowMin, points: null };
 }
 
-/** One student's figures for a list or seat: live notes, unreadable ones and, with a period, its suggestion. */
+/** One student's figures for a list or seat: live notes, unreadable ones, the marks as read (lesson date order, comment-only notes left out), whether a note carries a comment and, with a period, its suggestion. */
 export interface StudentStats {
   count: number;
   unreadable: number;
+  marks: string[];
+  commented: boolean;
   suggestion: Suggestion | null;
 }
 
+type StatsScheme = Pick<GradingScheme, 'symbols' | 'participation' | 'scale' | 'tendencies'>;
+
+const byLessonDate = (a: ParticipationNoteRecord, b: ParticipationNoteRecord) => compareCodeUnits(a.date ?? '', b.date ?? '') || compareCodeUnits(a.recordedAt ?? '', b.recordedAt ?? '');
+
 /** Figures of one student's notes (already inside *range* when given). */
-export function studentStats(own: readonly ParticipationNoteRecord[], scheme: Pick<GradingScheme, 'symbols' | 'participation'>, range?: ParticipationRange): StudentStats {
-  return { ...entryCount(own), suggestion: range ? suggestion(own, scheme, range) : null };
+export function studentStats(own: readonly ParticipationNoteRecord[], scheme: StatsScheme, range?: ParticipationRange): StudentStats {
+  const live = own.filter(isLive).sort(byLessonDate);
+  return {
+    ...entryCount(own),
+    marks: live.map((n) => markText(n, scheme)).filter(Boolean),
+    commented: live.some((n) => !!n.comment?.trim()),
+    suggestion: range ? suggestion(own, scheme, range) : null,
+  };
 }
 
 /** Notes grouped by student id, in their given order. */
@@ -115,7 +124,7 @@ export function notesByStudent<T extends ParticipationNoteRecord>(notes: readonl
 }
 
 /** Figures per student id: notes inside *range* when given (with its suggestion), else every note; students without notes are absent (use `studentStats([])`). */
-export function statsByStudent(notes: readonly ParticipationNoteRecord[], scheme: Pick<GradingScheme, 'symbols' | 'participation'>, range?: ParticipationRange): Map<string, StudentStats> {
+export function statsByStudent(notes: readonly ParticipationNoteRecord[], scheme: StatsScheme, range?: ParticipationRange): Map<string, StudentStats> {
   const byStudent = notesByStudent(range ? notesInRange(notes, range) : notes);
   return new Map([...byStudent].map(([id, own]) => [id, studentStats(own, scheme, range)]));
 }

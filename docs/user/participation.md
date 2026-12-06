@@ -12,21 +12,22 @@ A **period** collects the notes whose lesson date falls inside it. It is an oral
 
 The period's settings also hold an optional **minimum number of entries**. Deleting a period keeps all notes: they belong to the course and the student, not to the period.
 
-## Stamp notes {#stamp}
+## Log notes {#stamp}
 
-Pick a **stamp** at the top: one of your own symbols, a grade or **Comment**. Then one tap on a student saves the note. A notice at the bottom shows it for a moment with **Undo**.
+Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols and the grades: **one tap** on a symbol or a grade saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
 
-- **List or seating plan**: switch between the class list and the [seating plan](#seating) at the top. On the plan you tap the seat.
-- **Comment**: press and hold a row or a seat (right-click on a computer) to write a note with a comment. The list also has a comment button on every row.
-- **Lesson date**: the date beside the stamp is today by default. Change it for observations you enter later; it is highlighted while it is not today and jumps back to today the next time you open the page.
+- **Comment**: type the comment first, then choose a symbol or grade (or none) and **Save**.
+- **List or seating plan**: switch between the class list and the [seating plan](#seating) at the top.
+- **Lesson date**: the date above the list is today by default. Change it for observations you enter later; it is highlighted while it is not today (the sheet says so too) and jumps back to today the next time you open the page.
+- **What is logged**: every row and seat shows the person's notes as small chips (the newest few on a seat), with a speech bubble when a note has a comment.
 - **Entry count**: every row shows how many notes the person has in the period. Every note counts, including ones that mean nothing for the grade (a plain comment, say). Below the minimum the count is highlighted.
 
 ## Edit and delete notes {#log}
 
-Open a person's log to see all their notes: date, stamp, comment and when the note was recorded.
+Open a person's log (clock icon) to see all their notes: date, mark, comment and when the note was recorded.
 
-- **Edit**: change stamp, comment and lesson date. The recording time stays, and every earlier version stays in the log with its edit time (under "Earlier versions").
-- **Delete**: a note you delete **within 100 minutes of recording it**, and never edited, is erased completely, without a trace. That covers a slip right after stamping. Any later deletion stays in the log **struck through** and no longer counts. The confirmation says which of the two applies.
+- **Edit**: change mark, comment and lesson date. The recording time stays, and every earlier version stays in the log with its edit time (under "Earlier versions").
+- **Delete**: a note you delete **within 100 minutes of recording it**, and never edited, is erased completely, without a trace. That covers a slip right after a tap. Any later deletion stays in the log **struck through** and no longer counts. The confirmation says which of the two applies.
 - **Trash**: notes do not go to the [trash](trash.md); they are either erased completely or stay struck through.
 - **CSV export**: download one person's log or the whole course's as a CSV file, with every version and deleted note. It is the evidence of how a grade came about.
 
@@ -34,10 +35,10 @@ If a note is changed on another device at the same time, Examance reads it again
 
 ## Seating plan {#seating}
 
-In the seating plan editor (button on the plan) you rebuild the classroom.
+In the seating plan editor (chair icon beside the view switch) you rebuild the classroom.
 
 - **Grid**: every cell you tap is a table with one seat. Cells that touch form one **table** with several seats. Choose the grid size (up to 20 × 20) and the **front** side where the board is.
-- **Seating**: tap a person in the list, then the seat. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
+- **Seating**: tap a person in the list, then the seat. Tap a seated person to move them: tapping a taken seat swaps the two. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
 - **Several plans**: up to ten plans per course (for example classroom and computer room); name them and pick the active one.
 - **Today only**: "Change for today only" swaps seats for this day. Tomorrow the normal plan applies again.
 - Equal given names are told apart on the seat by the surname's initial ("Anna M.").
@@ -46,19 +47,20 @@ Changes are saved automatically. The plan is stored encrypted like all student d
 
 ## Own symbols and calculation {#symbols}
 
-**Grading structure** (page header on Participation, or in the gradebook) holds your symbols.
+The **sliders icon** on the Participation page opens **Symbols and suggested grade**: which grade each symbol counts as (for example `+` = 1, `o` = 3, `-` = 5) and how the suggestion is calculated. The same settings are part of the course's grading structure in the gradebook.
 
 - **Symbols** have free names (`++`, `+`, `o`, `-`, `--` or your own). Each counts as a **grade** on the course scale or as **nothing** ("only a note"), and in points calculation it also has **points**.
-- **Calculation by mean**: the suggestion is the mean of the grades of all notes that have a value. A grade stamped directly counts too.
-- **Calculation by points**: the symbols' points are added, and the sum gives the grade through your **thresholds** ("from 12 points: 2"). Directly stamped grades do not count in this calculation.
+- **Calculation by mean**: the suggestion is the mean of the grades of all notes that have a value. A grade picked directly counts too. This is the default.
+- **Calculation by points**: the symbols' points are added, and the sum gives the grade through your **thresholds** ("from 12 points: 2"). Directly picked grades do not count in this calculation.
 
-## Take over the suggested grade {#grade}
+## Set the participation grade {#grade}
 
-The suggestion shows in the person's row (Participation page and gradebook). It is **only a suggestion**: nothing counts in any average until you take it over.
+With a period chosen, every row of the list ends in a dropdown with the person's **participation grade**. The suggestion beside the count is **only a suggestion**: nothing counts in any average until you set the grade.
 
-- **Take over** stores it as an ordinary grade for that person. **Take over all** does so for the whole class in one step (with **Undo**) but skips people with **too few entries**.
-- If the suggestion changes later (you add notes), **changed** appears on the grade. Take it over again or leave the grade as it is.
-- Type a grade yourself, or change the course's grade scale, and it is your own grade: the "changed" mark disappears.
+- Pick **Suggestion …** at the top of the dropdown to take it over, or pick any other grade. The grade is stored as an ordinary grade of the period, also in the [gradebook](gradebook.md), with **Undo**.
+- **Take over all** (above the list) does so for the whole class in one step (with **Undo**). It skips people with **too few entries** and keeps grades you set yourself.
+- If the suggestion changes later (you add notes), **changed** appears beside the grade. Take it over again or leave the grade as it is.
+- Pick another grade, or change the course's grade scale, and it is your own grade: the "changed" mark disappears.
 
 ## Privacy {#privacy}
 

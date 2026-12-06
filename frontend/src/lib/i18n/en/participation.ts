@@ -13,6 +13,7 @@ export const participation: Translations['participation'] = {
     unreadable: 'unreadable: {count}',
     gone: 'This note was deleted elsewhere in the meantime.',
     undo: 'Undo',
+    commented: 'with comment',
     noScheme: {
         title: 'No grading structure yet',
         body: 'Symbols and grades for participation come from the course’s grading structure. Choose it in the gradebook first.',
@@ -36,18 +37,24 @@ export const participation: Translations['participation'] = {
         symbols: 'Symbol',
         grade: 'Grade',
     },
-    stamp: {
-        label: 'Stamp',
-        choose: 'Choose stamp, current: {stamp}',
-        comment: 'Comment',
-        hint: 'Every tap on a student logs the stamp. A long press opens the comment field.',
+    lesson: {
         date: 'Lesson date',
         notToday: 'not today',
         today: 'Today',
     },
     list: {
-        comment: 'Comment on {name}',
         log: 'Log of {name}',
+    },
+    final: {
+        label: 'Participation grade of {name}',
+        none: '–',
+        take: 'Suggestion {value}',
+        removed: 'Grade removed',
+    },
+    symbols: {
+        open: 'Symbols and suggested grade',
+        title: 'Symbols and suggested grade',
+        hint: 'Which grade a symbol counts as, e.g. + = 1, o = 3, − = 5. The suggestion is the mean of these grades. A symbol without a grade is only a note and counts nothing.',
     },
     seating: {
         front: 'Board',
@@ -58,9 +65,10 @@ export const participation: Translations['participation'] = {
     note: {
         newTitle: 'Note for {name}',
         editTitle: 'Change note of {name}',
-        mark: 'Mark (optional)',
         comment: 'Comment',
-        empty: 'Choose a mark or write a comment.',
+        commentOnly: 'Comment',
+        lessonOn: 'Lesson on {date}',
+        quickHint: 'One tap saves at once. For a comment: type it first, then save.',
         failed: 'The note could not be saved.',
         discardTitle: 'Discard note?',
         discardMessage: 'What you typed in this note will be lost.',

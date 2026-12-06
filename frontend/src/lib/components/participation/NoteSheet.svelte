@@ -1,21 +1,21 @@
 <script module lang="ts">
   import type { ParticipationNoteRecord } from "#lib/db/schema";
-  import type { Stamp } from "#lib/participation/notes";
 
   export interface NoteTarget {
     student: { id: string; name: string };
     /** The note to change; absent for a new one. */
     note?: ParticipationNoteRecord;
-    /** A new note's preset mark (the current stamp). */
-    stamp?: Stamp;
-    /** A new note's lesson date (ISO). */
+    /** A new note's lesson date (ISO), the page's lesson date. */
     date: string;
   }
 </script>
 
 <script lang="ts">
-  /** One participation note typed or changed by hand (issue #389): mark, comment and lesson date; a new note goes through `NoteWriter.log`, a change through `edit`, which keeps the old version in the log. Opened through `open`. */
+  /** One participation note (issue #389), opened by a tap on a student or from the log: a new note logs at once when a symbol or grade is tapped with no comment typed (the quick path), else on Save; a change keeps the old version in the log through `NoteWriter.edit` and may move the lesson date. Opened through `open`. */
+  import { onDestroy } from "svelte";
   import { t } from "#lib/i18n";
+  import { fmt } from "#lib/utils/format";
+  import { today } from "#lib/courses/courseRoster";
   import { Button, ConfirmDialog, Field, Modal, TextInput, Textarea } from "#lib/components/ui";
   import type { GradingScheme } from "#lib/db/schema";
   import { markText, type NoteMark } from "#lib/participation/notes";
@@ -46,9 +46,21 @@
 
   let hasContent = $derived(!!mark.symbol || mark.value !== undefined || !!comment.trim());
 
+  /** After a bare digit on a new note the sheet waits this long for + or − before it saves. */
+  const TENDENCY_WAIT_MS = 1500;
+  let pendingSave: ReturnType<typeof setTimeout> | undefined;
+  const cancelPending = () => clearTimeout(pendingSave);
+  onDestroy(cancelPending);
+
+  function close() {
+    cancelPending();
+    dirty.request();
+  }
+
   /** Opens the sheet for a new note of *student* or a change of *note*. */
   export function open(next: NoteTarget): void {
-    const from = next.note ?? (next.stamp && next.stamp !== "comment" ? next.stamp : {});
+    cancelPending();
+    const from: NoteMark = next.note ?? {};
     mark = { symbol: from.symbol, value: from.value, tendency: from.tendency };
     comment = next.note?.comment ?? "";
     date = next.note?.date ?? next.date;
@@ -68,13 +80,22 @@
       error = writer.status.error || $t("participation.note.failed");
       return;
     }
-    onSaved?.(outcome, `${student.name}: ${markText(fields, scheme) || $t("participation.stamp.comment")}`);
+    onSaved?.(outcome, `${student.name}: ${markText(fields, scheme) || $t("participation.note.commentOnly")}`);
     dirty.force();
+  }
+
+  /** A complete mark on a new note without a comment saves at once, a bare digit after a short wait for + or −; a typed comment waits for Save. */
+  function pick(next: NoteMark, tendencyMayFollow?: boolean) {
+    cancelPending();
+    mark = next;
+    if (!target || target.note || comment.trim() || (!next.symbol && next.value === undefined)) return;
+    if (tendencyMayFollow) pendingSave = setTimeout(() => void save(), TENDENCY_WAIT_MS);
+    else void save();
   }
 </script>
 
 {#if target}
-  <Modal open size="small" title={target.note ? $t("participation.note.editTitle", { name: target.student.name }) : $t("participation.note.newTitle", { name: target.student.name })} {error} onClose={dirty.request}>
+  <Modal open size="small" title={target.note ? $t("participation.note.editTitle", { name: target.student.name }) : $t("participation.note.newTitle", { name: target.student.name })} {error} focusField={!!target.note} onClose={close}>
     <form
       id="participation-note"
       class="flex flex-col gap-4"
@@ -83,20 +104,23 @@
         void save();
       }}
     >
-      <div class="flex flex-col gap-1">
-        <span class="text-sm font-semibold text-content">{$t("participation.note.mark")}</span>
-        <MarkPicker {scheme} {mark} onPick={(m) => (mark = m)} disabled={busy} />
-      </div>
+      {#if !target.note}
+        <p class="m-0 text-sm {date === today() ? 'text-muted' : 'font-semibold text-warning-fg'}">
+          {$t("participation.note.lessonOn", { date: $fmt.date(`${date}T00:00`) })} · {$t("participation.note.quickHint")}
+        </p>
+      {/if}
+      <MarkPicker {scheme} {mark} size="lg" onPick={pick} disabled={busy} />
       <Field label={$t("participation.note.comment")}>
-        {#snippet children({ id })}<Textarea {id} rows={3} bind:value={comment} disabled={busy} />{/snippet}
+        {#snippet children({ id })}<Textarea {id} rows={2} bind:value={comment} disabled={busy} oninput={cancelPending} />{/snippet}
       </Field>
-      <Field label={$t("participation.stamp.date")} class="max-w-48">
-        {#snippet children({ id })}<TextInput {id} type="date" bind:value={date} required disabled={busy} />{/snippet}
-      </Field>
-      {#if !hasContent}<p class="m-0 text-sm text-muted">{$t("participation.note.empty")}</p>{/if}
+      {#if target.note}
+        <Field label={$t("participation.lesson.date")} class="max-w-48">
+          {#snippet children({ id })}<TextInput {id} type="date" bind:value={date} required disabled={busy} />{/snippet}
+        </Field>
+      {/if}
     </form>
     {#snippet footer()}
-      <Button variant="outlined" severity="secondary" onClick={dirty.request}>{$t("common.cancel")}</Button>
+      <Button variant="outlined" severity="secondary" onClick={close}>{$t("common.cancel")}</Button>
       <Button type="submit" form="participation-note" loading={busy} disabled={!hasContent || !date || busy}>{$t("common.save")}</Button>
     {/snippet}
   </Modal>

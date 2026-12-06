@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GradingScheme, ParticipationNoteRecord } from '../src/lib/db/schema';
 import { schemeFromTemplate } from '../src/lib/gradebook/schemes';
-import { editNote, entryCount, FRESH_MINUTES, isFresh, isLive, notesCsvRows, notesInRange, noteValue, restoreNote, suggestion, tombstone } from '../src/lib/participation/notes';
+import { editNote, entryCount, FRESH_MINUTES, isFresh, isLive, notesCsvRows, notesInRange, noteValue, restoreNote, studentStats, suggestion, tombstone } from '../src/lib/participation/notes';
 
 const sek1 = schemeFromTemplate('bavaria_sek1', (k) => k);
 const points: GradingScheme = {
@@ -122,5 +122,21 @@ describe('notesCsvRows', () => {
       ['Anna', '', '', '', '', '', 'unreadable', ''],
       ['Ben', '2026-10-01', '2-', '=SUM(A1)', '2026-09-01T08:00:00.000Z', '2026-09-01T08:00:00.000Z', 'deleted', '2026-09-02T00:00:00.000Z'],
     ]);
+  });
+});
+
+describe('student stats for the list and the seats', () => {
+  it('lists the live marks in lesson date order, leaves comment-only notes out and flags a comment', () => {
+    const own = [
+      note({ date: '2026-10-03', symbol: '-' }),
+      note({ date: '2026-10-01', value: 2, tendency: '+' }),
+      note({ date: '2026-10-02', comment: 'good question' }),
+      note({ date: '2026-10-01', symbol: '+', deletedAt: '2026-10-01T09:00:00.000Z', comment: 'gone' }),
+    ];
+    const stats = studentStats(own, { ...sek1, tendencies: true });
+    expect(stats.marks).toEqual(['2+', '-']);
+    expect(stats.commented).toBe(true);
+    expect(stats.count).toBe(3);
+    expect(studentStats([note({ symbol: '+', comment: '  ' })], sek1).commented).toBe(false);
   });
 });

@@ -1,24 +1,29 @@
 <script lang="ts">
-  /** A course's participation (issue #389, docs/dev/participation.md): stamp notes from the class list or the seating plan, the period's entry counts and suggested grades, each student's log and the seating plans. Notes write through one page-owned `NoteWriter` with Undo. */
+  /** A course's participation (issue #389, docs/dev/participation.md): a tap on a student in the class list or the seating plan opens the quick sheet, the rows show the logged marks, counts and suggestions, the list sets the period's final grade, and symbols, periods, each student's log and the seating plans are edited here. Notes write through one page-owned `NoteWriter`, grades through a `MarkWriter`, both with Undo. */
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { faChair, faList, faPlus, faTableCells } from "@fortawesome/free-solid-svg-icons";
+  import { faChair, faList, faPlus, faSliders, faTableCells } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Button, EmptyState, Field, FloatingNotice, SaveStatus, Select, type Notice } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
+  import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
+  import FinalGradeSelect from "#lib/components/participation/FinalGradeSelect.svelte";
+  import LessonDateBar from "#lib/components/participation/LessonDateBar.svelte";
   import NoteSheet from "#lib/components/participation/NoteSheet.svelte";
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
   import SeatingView from "#lib/components/participation/SeatingView.svelte";
-  import StampBar from "#lib/components/participation/StampBar.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
-  import type { CourseRecord } from "#lib/db/schema";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import { loadGradebook, newGradeItem, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { MarkWriter, type Mark, type Undo } from "#lib/gradebook/markWriter.svelte";
+  import { formatEntry } from "#lib/gradebook/scales";
   import { termOf, termRange } from "#lib/gradebook/schemes";
-  import { markText, statsByStudent, studentStats, type Stamp, type StudentStats } from "#lib/participation/notes";
+  import { statsByStudent, studentStats, type StudentStats } from "#lib/participation/notes";
+  import { takeOverMarks } from "#lib/participation/suggestions";
   import { NoteWriter, type NoteOutcome } from "#lib/participation/noteWriter.svelte";
   import { currentPeriod, periodsOf } from "#lib/participation/periods";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -39,7 +44,7 @@
   let actionError = $state("");
   let creating = $state(false);
   let view = $state<"list" | "seating">(safeLocalStorage.getItem(VIEW_KEY) === "seating" ? "seating" : "list");
-  let stamp = $state.raw<Stamp>("comment");
+  let schemeOpen = $state(false);
   let lessonDate = $state(today());
   let chosenPlanId = $state<string | undefined>(undefined);
   let noticeShown = $state(false);
@@ -51,6 +56,7 @@
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new NoteWriter(key);
+  const marks = new MarkWriter(key, entriesChanged);
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
@@ -64,7 +70,7 @@
   let plans = $derived(course?.seatingPlans ?? []);
   let plan = $derived(plans.find((p) => p.id === (chosenPlanId ?? course?.activeSeatingPlanId)) ?? plans[0]);
 
-  const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [] }, period?.participation);
+  const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [], scale: "grades", tendencies: false }, period?.participation);
   const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "";
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   const day = (iso: string) => $fmt.date(`${iso}T00:00`);
@@ -86,9 +92,7 @@
         missing = true;
         return;
       }
-      // A course opens on its scheme's first symbol, the quickest stamp.
-      const first = loaded.course.gradingScheme?.symbols[0]?.symbol;
-      if (clear) stamp = first ? { symbol: first } : "comment";
+      marks.reset(loaded.entries, loaded.stored);
       data = loaded;
     } catch (err) {
       if (!isStale()) loadError = errorText(err);
@@ -157,18 +161,40 @@
     else if (outcome) showNotice({ message, action: { label: $t("participation.undo"), onClick: () => void outcome() }, progress: true });
   }
 
-  function comment(studentId: string) {
-    if (!readonly) sheet?.open({ student: { id: studentId, name: nameOf(studentId) }, stamp, date: lessonDate || today() });
+  function openSheet(studentId: string) {
+    if (!readonly) sheet?.open({ student: { id: studentId, name: nameOf(studentId) }, date: lessonDate || today() });
   }
 
-  async function stampStudent(studentId: string) {
-    if (readonly || !course || !scheme) return;
-    const mark = stamp;
-    if (mark === "comment") {
-      comment(studentId);
-      return;
-    }
-    offer(await writer.log(course.id, studentId, { ...mark }, lessonDate || today()), `${nameOf(studentId)}: ${markText(mark, scheme)}`);
+  function entriesChanged(item: GradeItemRecord, entries: GradeEntryRecord[]) {
+    if (!data) return;
+    const items = data.items.some((i) => i.id === item.id) ? data.items : [...data.items, item];
+    data = { ...data, items, entries, stored: new Set([...data.stored, item.id]) };
+  }
+
+  function offerGradeUndo(undo: Undo | null, message: string) {
+    if (undo) showNotice({ message, action: { label: $t("participation.undo"), onClick: () => void undo() }, progress: true });
+  }
+
+  /** The period's final grade from the row's dropdown; an empty mark removes it. */
+  async function setFinal(studentId: string, mark: Mark) {
+    if (!period || !scheme || readonly) return;
+    const text = mark.value !== undefined ? formatEntry(mark, period, scheme) : $t("participation.final.removed");
+    offerGradeUndo(await marks.mark(period, studentId, mark), `${nameOf(studentId)}: ${text}`);
+  }
+
+  /** Every counting suggestion becomes the final grade, except grades set by hand; one Undo for all. */
+  async function takeOverAll() {
+    if (!period || !scheme || readonly) return;
+    const suggestions = new Map(activeMembers.flatMap((m) => {
+      const s = statsOf(m.student.id).suggestion;
+      return s ? [[m.student.id, s] as const] : [];
+    }));
+    const item = period;
+    const { marks: taken, skipped } = takeOverMarks(item, scheme, suggestions, activeMembers.map((m) => m.student.id), (sid) => marks.entryOf(item.id, sid));
+    const undo = taken.length ? await marks.importMarks(item, taken) : null;
+    const message = $t("gradebook.entry.takeOverAllDone", { count: taken.length, skipped });
+    if (undo) offerGradeUndo(undo, message);
+    else showNotice({ message });
   }
 
   onDestroy(() => clearTimeout(noticeTimer));
@@ -205,9 +231,9 @@
 >
   {#snippet actions()}
     <SaveStatus status={writer.status} />
+    {#if period}<SaveStatus status={marks.status} />{/if}
     {#if scheme && !readonly}
       <Button variant="outlined" icon={faPlus} loading={creating} disabled={creating} onClick={newPeriod}>{$t("participation.period.new")}</Button>
-      <Button variant="outlined" icon={faChair} onClick={() => editor?.open()}>{$t("participation.seatingPlans")}</Button>
     {/if}
   {/snippet}
   {#snippet children(current)}
@@ -242,6 +268,12 @@
             {/snippet}
           </Field>
         {/if}
+        {#if !readonly}
+          <div class="flex gap-1">
+            <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
+            <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={() => (schemeOpen = true)} />
+          </div>
+        {/if}
       </div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
@@ -251,11 +283,21 @@
           {$t("participation.period.none")}
         {/if}
       </p>
-      <StampBar {scheme} bind:stamp bind:date={lessonDate} disabled={readonly} />
+      <LessonDateBar bind:date={lessonDate}>
+        {#if view === "list" && period && !readonly}
+          <Button variant="outlined" size="sm" class="ms-auto" onClick={() => void takeOverAll()}>{$t("gradebook.takeOver.takeAll")}</Button>
+        {/if}
+      </LessonDateBar>
       {#if view === "list"}
-        <ParticipationList {scheme} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onStamp={stampStudent} onComment={comment} onLog={(id) => log?.open(id)} />
+        <ParticipationList {scheme} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onOpen={openSheet} onLog={(id) => log?.open(id)}>
+          {#snippet final(studentId, name)}
+            {#if period}
+              <FinalGradeSelect {scheme} item={period} entry={marks.entryOf(period.id, studentId)} suggestion={statsOf(studentId).suggestion} label={name} disabled={readonly} onPick={(m) => void setFinal(studentId, m)} />
+            {/if}
+          {/snippet}
+        </ParticipationList>
       {:else}
-        <SeatingView {plan} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onStamp={stampStudent} onComment={comment} onEdit={() => editor?.open()} />
+        <SeatingView {plan} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onOpen={openSheet} onEdit={() => editor?.open()} />
       {/if}
     {/if}
   {/snippet}
@@ -264,6 +306,9 @@
 {#if course && scheme}
   <NoteSheet bind:this={sheet} courseId={course.id} {scheme} {writer} onSaved={offer} />
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} {writer} {readonly} />
+{/if}
+{#if course && schemeOpen}
+  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={(next) => ((schemeOpen = false), courseSaved(next))} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} />

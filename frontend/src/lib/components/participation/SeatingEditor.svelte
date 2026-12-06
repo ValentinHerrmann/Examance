@@ -155,7 +155,7 @@
 {#if isOpen}
   <Modal open size="full" tall title={$t("participation.editor.title")} {closing} onClose={close}>
     {#snippet status()}<SaveStatus status={$autosave} />{/snippet}
-    <div class="flex h-full min-h-0 flex-col gap-3">
+    <div class="flex flex-col gap-3 @md:h-full @md:min-h-0">
       <div class="flex flex-wrap items-end gap-2">
         <Field compact label={$t("participation.editor.plan")} class="w-48">
           {#snippet children({ id })}
@@ -211,8 +211,8 @@
         {#if mode === "seats" && dayOnly}<Alert severity="info">{$t("participation.editor.dayOnlyNote")}</Alert>{/if}
         {#if twice.length}<Alert severity="warning">{$t("participation.editor.twice", { names: twice.join(", ") })}</Alert>{/if}
 
-        <div class="grid min-h-0 flex-1 grid-cols-1 gap-3 @md:grid-cols-[minmax(0,1fr)_14rem]">
-          <TableScroller label={plan.name} class="min-h-0">
+        <div class="grid grid-cols-1 gap-3 @md:min-h-0 @md:flex-1 @md:grid-cols-[minmax(0,1fr)_14rem]">
+          <TableScroller label={plan.name} class="@md:min-h-0 @md:overflow-y-auto">
             <div class="flex w-max min-w-full flex-col gap-2 p-1">
               {#if plan.front === "top"}<FrontMarker />{/if}
               <div class="grid" style={gridStyle(plan.cols, "3.5rem")}>
@@ -237,7 +237,7 @@
             </div>
           </TableScroller>
           {#if mode === "seats"}
-            <ul class="m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto p-0" aria-label={$t("participation.editor.students")}>
+            <ul class="order-first m-0 flex max-h-44 list-none flex-col gap-1 overflow-y-auto p-0 @md:order-none @md:max-h-none @md:min-h-0" aria-label={$t("participation.editor.students")}>
               {#each pickList as m (m.student.id)}
                 {@const id = m.student.id}
                 <li>

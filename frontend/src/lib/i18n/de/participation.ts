@@ -11,6 +11,7 @@ export const participation = {
     unreadable: 'nicht lesbar: {count}',
     gone: 'Dieser Eintrag wurde inzwischen an anderer Stelle gelöscht.',
     undo: 'Rückgängig',
+    commented: 'mit Kommentar',
     noScheme: {
         title: 'Noch kein Bewertungsschema',
         body: 'Symbole und Noten für die Mitarbeit kommen aus dem Bewertungsschema des Kurses. Wählen Sie es zuerst im Notenbuch.',
@@ -34,18 +35,24 @@ export const participation = {
         symbols: 'Symbol',
         grade: 'Note',
     },
-    stamp: {
-        label: 'Stempel',
-        choose: 'Stempel wählen, aktuell: {stamp}',
-        comment: 'Kommentar',
-        hint: 'Jeder Tipp auf einen Schüler trägt den Stempel ein. Langes Drücken öffnet das Kommentarfeld.',
+    lesson: {
         date: 'Unterrichtsdatum',
         notToday: 'nicht heute',
         today: 'Heute',
     },
     list: {
-        comment: 'Kommentar zu {name}',
         log: 'Protokoll von {name}',
+    },
+    final: {
+        label: 'Mitarbeitsnote von {name}',
+        none: '–',
+        take: 'Vorschlag {value}',
+        removed: 'Note entfernt',
+    },
+    symbols: {
+        open: 'Symbole und Notenvorschlag',
+        title: 'Symbole und Notenvorschlag',
+        hint: 'Welche Note ein Symbol zählt, etwa + = 1, o = 3, − = 5. Der Vorschlag ist der Mittelwert dieser Noten. Ohne Note ist ein Symbol nur eine Notiz und zählt nicht.',
     },
     seating: {
         front: 'Tafel',
@@ -56,9 +63,10 @@ export const participation = {
     note: {
         newTitle: 'Eintrag für {name}',
         editTitle: 'Eintrag von {name} ändern',
-        mark: 'Bewertung (optional)',
         comment: 'Kommentar',
-        empty: 'Wählen Sie eine Bewertung oder schreiben Sie einen Kommentar.',
+        commentOnly: 'Kommentar',
+        lessonOn: 'Unterricht am {date}',
+        quickHint: 'Ein Tipp speichert sofort. Für einen Kommentar: erst schreiben, dann speichern.',
         failed: 'Der Eintrag konnte nicht gespeichert werden.',
         discardTitle: 'Eintrag verwerfen?',
         discardMessage: 'Ihre Eingaben in diesem Eintrag gehen verloren.',

@@ -28,6 +28,8 @@
     bare?: boolean;
     /** Fixed 90dvh height, so `h-full` children (editors, viewers) can fill it. */
     tall?: boolean;
+    /** Focus the first field on open; false focuses the panel, so a phone keyboard stays closed (a dialog of buttons with an optional field). */
+    focusField?: boolean;
     role?: "dialog" | "alertdialog";
     /** Shown as a danger alert at the top of the body; `errorActions` sits next to it (e.g. a retry). */
     error?: string;
@@ -51,6 +53,7 @@
     onClose = undefined,
     bare = false,
     tall = false,
+    focusField = true,
     role = "dialog",
     error = "",
     errorActions,
@@ -83,9 +86,9 @@
     // First field inside the body; the panel itself as a fallback so screen readers announce the dialog.
     const target =
       panel?.querySelector<HTMLElement>("[autofocus]") ??
-      panel?.querySelector<HTMLElement>(
-        'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
-      ) ??
+      (focusField
+        ? panel?.querySelector<HTMLElement>('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]')
+        : null) ??
       panel;
     target?.focus({ preventScroll: true });
   }

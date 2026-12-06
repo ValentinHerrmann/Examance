@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. A multi-row form, so it keeps a Save button. */
+  /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. `focus="participation"` shows only the symbols (sign → grade) and how participation suggests a grade, for the participation tab (issue #389). A multi-row form, so it keeps a Save button. */
   import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
@@ -13,11 +13,13 @@
     key: CryptoKey | null;
     /** The course's grades, converted when the scale changes. */
     gradebook?: Pick<GradebookData, "items" | "stored" | "entries">;
+    /** Only the participation part: symbols and the suggestion. */
+    focus?: "participation";
     onSaved: (course: CourseRecord) => void;
     onClose: () => void;
   }
 
-  let { course, key, gradebook = undefined, onSaved, onClose }: Props = $props();
+  let { course, key, gradebook = undefined, focus = undefined, onSaved, onClose }: Props = $props();
 
   const label: SchemeLabel = (k) => translate(`gradebook.scheme.defaults.${k}`);
   const initial = (): GradingScheme => structuredClone(course.gradingScheme ?? schemeFromTemplate("bavaria_sek1", label));
@@ -96,119 +98,121 @@
   }
 </script>
 
-<Modal open title={$t("gradebook.scheme.title")} size="large" {onClose} {error}>
+<Modal open title={focus ? $t("participation.symbols.title") : $t("gradebook.scheme.title")} size={focus ? "medium" : "large"} {onClose} {error}>
   <div class="flex flex-col gap-6">
-    <section>
-      <h3 class="mt-0 mb-2 text-base font-semibold">{$t("gradebook.scheme.template")}</h3>
-      <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-        {#each SCHEME_TEMPLATES as id (id)}
-          <OptionTile
-            name="scheme-template"
-            value={id}
-            compact
-            checked={draft.templateId === id}
-            title={$t(`gradebook.scheme.templates.${id}.title`)}
-            text={$t(`gradebook.scheme.templates.${id}.text`)}
-            onToggle={() => useTemplate(id)}
-          />
-        {/each}
-      </div>
-      {#if draft.templateId === "custom"}<p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.scheme.custom")}</p>{/if}
-    </section>
+    {#if !focus}
+      <section>
+        <h3 class="mt-0 mb-2 text-base font-semibold">{$t("gradebook.scheme.template")}</h3>
+        <div class="grid grid-cols-1 gap-2 @md:grid-cols-2">
+          {#each SCHEME_TEMPLATES as id (id)}
+            <OptionTile
+              name="scheme-template"
+              value={id}
+              compact
+              checked={draft.templateId === id}
+              title={$t(`gradebook.scheme.templates.${id}.title`)}
+              text={$t(`gradebook.scheme.templates.${id}.text`)}
+              onToggle={() => useTemplate(id)}
+            />
+          {/each}
+        </div>
+        {#if draft.templateId === "custom"}<p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.scheme.custom")}</p>{/if}
+      </section>
 
-    <section class="grid grid-cols-1 gap-4 @md:grid-cols-2">
-      <Field label={$t("gradebook.scheme.scale")}>
-        {#snippet children({ id })}
-          <Select {id} value={draft.scale} onchange={(e: Event) => setScale((e.currentTarget as HTMLSelectElement).value as CourseScale)}>
-            <option value="grades">{$t("gradebook.scale.grades")}</option>
-            <option value="points15">{$t("gradebook.scale.points15")}</option>
-          </Select>
-        {/snippet}
-      </Field>
-      <div class="flex flex-col gap-3 pt-6">
-        {#if draft.scale === "grades"}
-          <Switch bind:checked={draft.tendencies} label={$t("gradebook.scheme.tendencies")} onChange={() => (draft.templateId = "custom")} />
-        {/if}
-        <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
-      </div>
-    </section>
+      <section class="grid grid-cols-1 gap-4 @md:grid-cols-2">
+        <Field label={$t("gradebook.scheme.scale")}>
+          {#snippet children({ id })}
+            <Select {id} value={draft.scale} onchange={(e: Event) => setScale((e.currentTarget as HTMLSelectElement).value as CourseScale)}>
+              <option value="grades">{$t("gradebook.scale.grades")}</option>
+              <option value="points15">{$t("gradebook.scale.points15")}</option>
+            </Select>
+          {/snippet}
+        </Field>
+        <div class="flex flex-col gap-3 pt-6">
+          {#if draft.scale === "grades"}
+            <Switch bind:checked={draft.tendencies} label={$t("gradebook.scheme.tendencies")} onChange={() => (draft.templateId = "custom")} />
+          {/if}
+          <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
+        </div>
+      </section>
 
-    <section>
-      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.categories")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.categoriesHint")}</p>
-      <ul class="m-0 flex list-none flex-col gap-2 p-0">
-        {#each draft.categories as cat, i (cat.id)}
-          <li class="flex flex-wrap items-center gap-2">
-            <TextInput bind:value={cat.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.categoryName")} oninput={() => (draft.templateId = "custom")} />
-            <TextInput
-              value={String(cat.weight)}
-              size="sm"
-              inputmode="decimal"
-              class="w-20"
-              aria-label={$t("gradebook.scheme.weight")}
-              invalid={cat.weight <= 0}
-              oninput={(e: Event) => ((draft.categories[i].weight = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? 0), (draft.templateId = "custom"))}
-            />
-            <Radio name="exam-category" value={cat.id} group={draft.categories.find((c) => c.examDefault)?.id} label={$t("gradebook.scheme.examDefault")} onchange={() => ((draft.categories = draft.categories.map((c) => ({ ...c, examDefault: c.id === cat.id }))), (draft.templateId = "custom"))} />
-            <Button
-              iconOnly
-              size="sm"
-              variant="text"
-              severity="secondary"
-              icon={faXmark}
-              ariaLabel={$t("gradebook.scheme.removeCategory")}
-              disabled={draft.categories.length < 2}
-              onClick={() => ((draft.categories = draft.categories.filter((c) => c.id !== cat.id)), (draft.templateId = "custom"))}
-            />
-          </li>
-        {/each}
-      </ul>
-      <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.categories = [...draft.categories, { id: newCategoryId(draft), name: "", weight: 1 }]), (draft.templateId = "custom"))}>
-        {$t("gradebook.scheme.addCategory")}
-      </Button>
-    </section>
+      <section>
+        <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.categories")}</h3>
+        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.categoriesHint")}</p>
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          {#each draft.categories as cat, i (cat.id)}
+            <li class="flex flex-wrap items-center gap-2">
+              <TextInput bind:value={cat.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.categoryName")} oninput={() => (draft.templateId = "custom")} />
+              <TextInput
+                value={String(cat.weight)}
+                size="sm"
+                inputmode="decimal"
+                class="w-20"
+                aria-label={$t("gradebook.scheme.weight")}
+                invalid={cat.weight <= 0}
+                oninput={(e: Event) => ((draft.categories[i].weight = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? 0), (draft.templateId = "custom"))}
+              />
+              <Radio name="exam-category" value={cat.id} group={draft.categories.find((c) => c.examDefault)?.id} label={$t("gradebook.scheme.examDefault")} onchange={() => ((draft.categories = draft.categories.map((c) => ({ ...c, examDefault: c.id === cat.id }))), (draft.templateId = "custom"))} />
+              <Button
+                iconOnly
+                size="sm"
+                variant="text"
+                severity="secondary"
+                icon={faXmark}
+                ariaLabel={$t("gradebook.scheme.removeCategory")}
+                disabled={draft.categories.length < 2}
+                onClick={() => ((draft.categories = draft.categories.filter((c) => c.id !== cat.id)), (draft.templateId = "custom"))}
+              />
+            </li>
+          {/each}
+        </ul>
+        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.categories = [...draft.categories, { id: newCategoryId(draft), name: "", weight: 1 }]), (draft.templateId = "custom"))}>
+          {$t("gradebook.scheme.addCategory")}
+        </Button>
+      </section>
 
-    <section>
-      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.terms")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.termsHint")}</p>
-      <ul class="m-0 flex list-none flex-col gap-2 p-0">
-        {#each draft.terms as term, i (term.id)}
-          <li class="flex flex-wrap items-center gap-2">
-            <TextInput bind:value={term.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.termName")} oninput={() => (draft.templateId = "custom")} />
-            <TextInput
-              value={dayMonth(term.start)}
-              size="sm"
-              class="w-24"
-              placeholder="15.02."
-              aria-label={$t("gradebook.scheme.termStart")}
-              onchange={(e: Event) => {
-                const start = parseDayMonth((e.currentTarget as HTMLInputElement).value);
-                if (!start) return;
-                draft.terms[i].start = start;
-                draft.templateId = "custom";
-              }}
-            />
-            <Button
-              iconOnly
-              size="sm"
-              variant="text"
-              severity="secondary"
-              icon={faXmark}
-              ariaLabel={$t("gradebook.scheme.removeTerm")}
-              disabled={draft.terms.length < 2}
-              onClick={() => ((draft.terms = draft.terms.filter((x) => x.id !== term.id)), (draft.templateId = "custom"))}
-            />
-          </li>
-        {/each}
-      </ul>
-      <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(draft), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
-        {$t("gradebook.scheme.addTerm")}
-      </Button>
-    </section>
+      <section>
+        <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.terms")}</h3>
+        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.termsHint")}</p>
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          {#each draft.terms as term, i (term.id)}
+            <li class="flex flex-wrap items-center gap-2">
+              <TextInput bind:value={term.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.scheme.termName")} oninput={() => (draft.templateId = "custom")} />
+              <TextInput
+                value={dayMonth(term.start)}
+                size="sm"
+                class="w-24"
+                placeholder="15.02."
+                aria-label={$t("gradebook.scheme.termStart")}
+                onchange={(e: Event) => {
+                  const start = parseDayMonth((e.currentTarget as HTMLInputElement).value);
+                  if (!start) return;
+                  draft.terms[i].start = start;
+                  draft.templateId = "custom";
+                }}
+              />
+              <Button
+                iconOnly
+                size="sm"
+                variant="text"
+                severity="secondary"
+                icon={faXmark}
+                ariaLabel={$t("gradebook.scheme.removeTerm")}
+                disabled={draft.terms.length < 2}
+                onClick={() => ((draft.terms = draft.terms.filter((x) => x.id !== term.id)), (draft.templateId = "custom"))}
+              />
+            </li>
+          {/each}
+        </ul>
+        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(draft), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
+          {$t("gradebook.scheme.addTerm")}
+        </Button>
+      </section>
+    {/if}
 
     <section>
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.symbols")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.symbolsHint")}</p>
+      <p class="mt-0 mb-2 text-sm text-muted">{focus ? $t("participation.symbols.hint") : $t("gradebook.scheme.symbolsHint")}</p>
       <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 @md:grid-cols-2">
         {#each draft.symbols as sym, i (i)}
           <li class="flex items-center gap-2">

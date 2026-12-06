@@ -340,8 +340,8 @@ export const help: Translations['help'] = {
             title: 'Participation',
             summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',
             stamp: {
-                h: 'Stamping participation',
-                p1: 'In a course, under “Participation”, choose a stamp at the top: a symbol of your structure, a grade or “Comment”. Every tap on a student logs it with the lesson date and can be undone from the notice at the bottom. A long press (or right-click) and the speech-bubble icon open a field for a comment. Another date holds only until the next load and is highlighted.',
+                h: 'Logging participation',
+                p1: 'In a course, under “Participation”, tap a student in the list or the seating plan, then a symbol of your structure or a grade: the note is saved at once with the lesson date and can be undone from the notice at the bottom. For a comment, type it first, then save. Every student shows their notes as small chips; a speech bubble stands for a comment. Another date holds only until the next load and is highlighted.',
             },
             seating: {
                 h: 'Seating plan',
@@ -353,7 +353,7 @@ export const help: Translations['help'] = {
             },
             grade: {
                 h: 'Period and suggested grade',
-                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries and a suggested grade; it counts as a grade only once you take it over in the gradebook. Set a minimum number of entries in the graded work’s settings.',
+                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries, a suggested grade and, on the right, the participation grade: choose the suggestion or another grade there; only then does it count. “Take over all” sets every suggestion at once and keeps grades set by hand. The sliders icon sets which grade a symbol counts as (e.g. + = 1, o = 3, − = 5); the suggestion is their mean. Set a minimum number of entries in the graded work’s settings in the gradebook.',
             },
         },
         courses: {
