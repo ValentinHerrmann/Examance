@@ -76,6 +76,13 @@ export const isAgentStroke = (stroke: StrokeMeta): boolean => stroke.source === 
 /** An AI mark whose exercise the teacher has not confirmed yet: drawn orange, kept out of every PDF and link. */
 export const isUnconfirmedAgentStroke = (stroke: StrokeMeta): boolean => isAgentStroke(stroke) && !stroke.confirmedAt;
 
+/** A mark the teacher moved or rewrote is the teacher's own from then on: no longer an AI mark (issue #394). */
+export function adoptStroke<T extends VectorStroke>(stroke: T): T {
+  if (!isAgentStroke(stroke)) return stroke;
+  const { source: _source, id: _id, confirmedAt: _confirmedAt, ...own } = stroke;
+  return own as T;
+}
+
 /** Confirming an exercise confirms every AI mark still on it; with *part* only that part's marks (marks without a part go with `REST_KEY` or the row's last part, `withUnparted`). Other marks stay as they are (same array when nothing changes). */
 export function confirmAgentStrokes<T extends VectorStroke>(strokes: T[], exerciseId: string, at: string, part?: { label: string; withUnparted: boolean }): T[] {
   const hit = (s: T) =>

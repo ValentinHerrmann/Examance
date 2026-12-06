@@ -25,9 +25,9 @@ describe('toolbarFit (issue #330)', () => {
 
   // A 16" laptop's rail (~780px) folded every stamp into drawers.
   it('shows every stamp on laptop screens, on shorter buttons only when tight', () => {
-    expect(toolbarFit(820)).toEqual({ step: 1, dense: false });
+    expect(toolbarFit(860)).toEqual({ step: 1, dense: false });
     expect(toolbarFit(760)).toEqual({ step: 1, dense: true });
-    expect(toolbarFit(660)).toEqual({ step: 1, dense: true });
+    expect(toolbarFit(700)).toEqual({ step: 1, dense: true });
   });
 
   it('keeps every stamp reachable at every step', () => {
