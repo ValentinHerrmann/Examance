@@ -65,6 +65,8 @@ export const grading: Translations['grading'] = {
         wfTitle: 'Repeated error',
         ff: 'FF',
         ffTitle: 'Follow-on error',
+        question: '?',
+        questionTitle: 'Unclear, query',
         text: 'Text',
         textTitle: 'Write a short correction on the scan (0 pts)',
         textPlaceholder: 'Correction, e.g. 0.47',

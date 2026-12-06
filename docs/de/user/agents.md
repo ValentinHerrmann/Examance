@@ -87,7 +87,7 @@ Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rec
 | Namen lesen | Namen, Nummern in der Klassenliste und Prüfungsversionen, damit Sie mit dem Agenten über eine Schülerin oder einen Schüler beim Namen sprechen können. E-Mail-Adressen, Schülernummern sowie Mebis- und Artemis-Kennungen erhält der Agent nie. |
 | Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung der Markierungen je Aufgabe und Seite (Ihre, offene und bestätigte KI-Markierungen). Die Datei landet in einem privaten temporären Ordner, der beim Beenden des Connectors gelöscht wird, außer Sie lassen den Agenten sie in Ihrem Arbeitsordner speichern; eine solche Kopie bleibt, bis Sie sie löschen. |
 | Punkte vorschlagen | Punkte für Freitextaufgaben vorschlagen (siehe unten); setzt **Ergebnisse lesen** voraus |
-| Scans markieren | Freitextaufgaben auf dem Scan markieren wie Sie: alle Stempel (Haken, halbe und viertel Haken, Abzüge, f, Fehlt, WF, FF), Stift und Linie (siehe unten); setzt **Scans lesen** und **Punkte vorschlagen** voraus |
+| Scans markieren | Freitextaufgaben auf dem Scan markieren wie Sie: alle Stempel (Haken, halbe und viertel Haken, Abzüge, f, Fehlt, WF, FF, ?), Stift und Linie (siehe unten); setzt **Scans lesen** und **Punkte vorschlagen** voraus |
 
 Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.
 
