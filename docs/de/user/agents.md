@@ -60,6 +60,8 @@ Dateien auf Ihrem Rechner lesen und schreiben Agenten nur **im Ordner, in dem Si
 
 Der Zugang wird **nur einmal** angezeigt. Kopieren Sie ihn direkt in die Konfiguration Ihres KI-Clients und bewahren Sie ihn wie ein Passwort auf.
 
+![Einen Zugang mit seinen Berechtigungen erstellen](../../screenshots/pitch/29-agent-access.jpg)
+
 ## Berechtigungen {#permissions}
 
 | Berechtigung | Was der Agent darf |
@@ -121,3 +123,5 @@ Korrigieren Sie dieselbe Abgabe, während der Agent markiert, führt Examance be
 ## Für Administratoren {#admin}
 
 Zwei Schalter je Konto und je freigegebener Domain steuern Agenten: **KI-Agenten (MCP) mit Prüfungen und Aufgaben arbeiten lassen** und **KI-Agenten Zugriff auf Schülerdaten erlauben (nur lokale KI)**. Beide sind standardmäßig **aus**. Wer KI-Agenten ausschaltet, widerruft sofort alle Zugänge des Kontos; wer Schülerdaten ausschaltet, entfernt die Schlüsselkopien der Zugänge, sodass deren Schülerdaten-Berechtigungen nicht mehr wirken.
+
+![KI-Agenten in den Einstellungen](../../screenshots/pitch/28-settings-agents.jpg)

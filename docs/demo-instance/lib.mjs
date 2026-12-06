@@ -136,12 +136,78 @@ export async function setCodeMirror(page, scope, value, index = 0) {
   await page.keyboard.insertText(value);
 }
 
-/** Open a booklet on the grade page by its printed fallback code: the scan list shows it, the grade page only the exam-keyed pseudonym (issue #177). */
-export async function openBooklet(page, examId, code, wait = 9000) {
+/** The course student whose booklet carries fallback code *code* (plan written by mkscans.py); the scan list shows the student, not the code. */
+export function bookletName(key, code) {
+  const plan = readState(`plan-${key}.json`, {});
+  const entry = Object.values(plan).find((p) => p.code === code);
+  if (!entry) throw new Error(`booklet ${code} not in plan-${key}.json`);
+  return entry.name;
+}
+
+/** Open a booklet on the grade page by its printed fallback code (plan key *key*) or its student's name: the grade page shows only the exam-keyed pseudonym (issue #177). */
+export async function openBooklet(page, examId, code, wait = 9000, key = '10b') {
   await page.goto(`${BASE}/exam/${examId}/scan`);
   await page.waitForTimeout(8000);
-  const row = page.locator('tr').filter({ has: page.getByRole('cell', { name: code, exact: true }) });
+  const name = code.includes(',') ? code : bookletName(key, code);
+  const row = page.locator('tr').filter({ has: page.getByRole('cell', { name, exact: true }) });
   const id = (await row.locator('td[title^="Abgabe-ID: "]').getAttribute('title')).replace('Abgabe-ID: ', '');
   await page.goto(`${BASE}/exam/${examId}/grade?submissionId=${id}`);
   await page.waitForTimeout(wait);
+}
+
+/** A score row of the grading view by its label: an exercise number ("3") or a part ("Teilaufgabe a)"); rows read e.g. "3 /5". */
+export async function scoreRow(page, label) {
+  const rows = page.locator('div[role=button]').filter({ has: page.locator('input[type=number]') });
+  await rows.first().waitFor({ timeout: 30000 });
+  const texts = await rows.evaluateAll((els) => els.map((e) => e.innerText.trim().split(/\s+/)));
+  const want = label.split(/\s+/);
+  const i = texts.findIndex((t) => want.every((w, k) => t[k] === w));
+  if (i < 0) throw new Error(`no score row "${label}"`);
+  return rows.nth(i);
+}
+
+/** Type a score into a row; the grade page saves itself (autosave, 3 s). */
+export async function enterScore(page, label, value) {
+  const inp = (await scoreRow(page, label)).locator('input[type=number]');
+  await inp.click();
+  await inp.fill(String(value));
+  await inp.press('Tab');
+}
+
+/** Make a row the stamp target: the label itself opens the exercise editor, so click the row's padding. */
+export async function pickRow(page, label) {
+  await (await scoreRow(page, label)).click({ position: { x: 3, y: 3 } });
+}
+
+/** Wait until the grade page's autosave has written (it runs 3 s after the last edit). */
+export async function settleSave(page) {
+  await page.waitForTimeout(4500);
+}
+
+/** Paper grading: names, IDs and points pasted from a spreadsheet (Excel import of step B). */
+export async function pastePoints(page, examId, tsvFile) {
+  await page.goto(`${BASE}/exam/${examId}/manual`);
+  await page.waitForTimeout(5000);
+  await page.getByRole('button', { name: /Aus Excel importieren/ }).click();
+  const modal = page.getByRole('dialog').last();
+  await modal.locator('textarea').fill(fs.readFileSync(tsvFile, 'utf8'));
+  await page.waitForTimeout(500);
+  await modal.getByRole('button', { name: /Weiter: Vorschau/ }).click();
+  await page.waitForTimeout(1500);
+  const auto = modal.getByLabel(/Fehlende Schüler automatisch/);
+  if ((await auto.count()) && !(await auto.isChecked())) await auto.check();
+  await modal.getByRole('button', { name: /Weiter: Bestätigen/ }).click();
+  await page.waitForTimeout(1000);
+  await modal.getByRole('button', { name: /Import ausführen/ }).click();
+  await page.waitForTimeout(5000);
+}
+
+/** Turn the grading view's sample-solution panel on or off (the choice persists in the profile). */
+export async function solution(page, on) {
+  const sw = page.getByRole('switch', { name: /Lösung/ }).or(page.getByLabel(/^Lösung$/)).first();
+  await sw.waitFor({ timeout: 30000 });
+  if ((await sw.isChecked()) !== on) {
+    await sw.click();
+    await page.waitForTimeout(on ? 20000 : 1500);
+  }
 }

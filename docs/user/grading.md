@@ -33,9 +33,13 @@ Both buttons open a pass through one exercise that goes through **every** exam w
 - **Moving on:** **←** and **→** (outside a text field) go to the previous and next exam, graded or not; **Next ungraded** in the header row jumps past graded exams to the next one that still needs points (it is greyed out when none follows; it does not start over at the beginning), **Enter** confirms an open AI suggestion and moves on, like in the MC check (graded part by part, only the current part; for the whole exercise, all its parts); **Enter** in a score field moves on too. After the last exam, Examance offers the next exercise with open exams, the exams skipped in this one, or the overview.
 - Marks on writing pages count for this exercise without asking.
 
+![Grading start page: one pass per exercise](../screenshots/pitch/06b-grading-by-exercise.jpg)
+
 ## Objections by exercise {#objections-by-exercise}
 
 For scanned exams, the **Objections** tab of the **Review** step lists every exercise with unanswered objections; **Answer n objections** opens the exams with an unanswered objection to it, oldest first, with the same cropped scan. Answer in the review dialog as usual. Your reply texts are saved at once and kept until every objected exercise of that student has a reply text; only then can you **Send reply**, so each student gets one updated result and one e-mail. To send a partial reply right away, open the exam in **Whole exams**.
+
+![Answering an objection on the booklet](../screenshots/pitch/08f-objection-reply.jpg)
 
 ## The grading view {#workspace}
 
@@ -53,6 +57,8 @@ The **Scoring** panel lists the exercises with their points. Click a row to make
 The **Solution** switch in the header row (beside **Part by part** and **Focus**) shows the sample solution of the current exercise beside the scan: the stamp target in a whole exam, the exercise of the pass when grading by exercise. Solution and scan then sit side by side in two columns, the solution on the same side as the other controls, so your writing hand stays free: 40 % for the solution and 60 % for the scan at first; drag the edge between them to change the split. In a whole exam the **Scoring** card meanwhile becomes a slim row at the top of the solution column (points so far and the current score field); its arrow opens the full list there. Nothing covers the scan. The solution is cut down to its content, long empty answer spaces are shortened; click it to see it larger, and close it with **×** or the switch. This browser remembers whether it is open and how wide.
 
 The solution is compiled from the exercise's LaTeX the first time you open it, which can take a moment; after that it appears at once. Exercises whose code is not available (for example shared without code) have no solution to show.
+
+![Grading one exercise with the sample solution beside the scan](../screenshots/pitch/06c-grading-pass.jpg)
 
 ## Pen and stamps {#tools}
 
@@ -116,6 +122,8 @@ For single and multiple choice questions the detected ticks are applied automati
 ## Suggestions and marks of an AI agent {#ai-suggestions}
 
 When an [AI agent](./agents#suggestions) suggested points, the exercise's row carries an **AI** badge with its reason. Its marks on the scan are **orange** (pen and line dashed). Check the suggestion and the marks on the sheet, change what does not fit and click **Confirm**: the suggestion then counts like your own grading, and every AI mark of the exercise turns red. Until then they stay out of every graded PDF, and results cannot be shared, sent or exported. A closing remark the agent wrote is orange too, with **AI · Confirm** above the field: confirm it or change its text (it then counts as yours). Until then no graded PDF of that student can be created. If the agent marks while you grade the same submission, Examance merges both, see [AI marks on the scan](./agents#marks).
+
+![An AI agent's marks and point suggestion, waiting for confirmation](../screenshots/pitch/06d-ai-review.jpg)
 
 ## Classes graded on paper {#paper}
 

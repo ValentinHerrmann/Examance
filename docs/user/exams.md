@@ -46,6 +46,8 @@ Each exam has a sidebar (on a phone: the menu) with numbered steps. Every step h
 
 **Overview** (the first entry of the sidebar, unnumbered) shows the exam's details, a few key figures (points, average, grading key) and, at the bottom, the **Workflow**: every step in order with its badge, each one a link; the step you most likely need next is highlighted. **Continue: …** (followed by the step's name) opens that step. The **Details** card edits the header data in place, **Back up / transfer** packs the exam as a readable ZIP or a password-protected backup that Examance can import again, for moving or sharing it (see [Export](#export)); to keep the results for your records, use the **Export** step instead. The **⋯** menu (**More actions**) holds **Duplicate**, **Delete Submissions** and **Delete** (the exam).
 
+![Overview of an exam](../screenshots/pitch/04e-exam-overview.jpg)
+
 ## Assemble the exercises {#assemble}
 
 On the **Exercises** step, the **Exercises** tab lists the exam's exercises. **Add exercises** picks exercises from the library, with the variant you want for each. **New exercise** writes a new one right there; it is saved to your library and selected immediately.
@@ -111,6 +113,8 @@ Below them the options are grouped:
 - **Cover**: the [name choice](#name-line), info text and the [logo](#logo-packages).
 - **Every page**: the [multiple choice correction hint](#mc-hint).
 - **Writing space**: paper, [extra notes and extra pages](#extra-paper).
+
+![Layout step with templates and the preview](../screenshots/pitch/04c-exam-layout.jpg)
 
 ### Grading outside Examance {#digital-grading}
 
@@ -233,6 +237,8 @@ The print form (**Plain copies and a QR sticker sheet**, or **Personalised copie
 Below it are exactly the print jobs of your plan (exam copies and sticker sheet, or the personalised copies; plus the solution). Every job works the same way: its header has the download, its options sit below (for stickers: how many per student, labels already used and **What to print?**, see [QR stickers](./students#qr-stickers)), and a **printed** tick closes it. **Single students …** in the header of the sticker and copies jobs prints stickers or personalised copies for chosen students only, for example a lost sticker or a spoiled copy; it downloads straight away and leaves the job's own file and tick as they are. A sticker sheet or set of personalised copies you create appears as a further pane next to task sheet and solution. Only you set the ticks, and only once the job's PDF exists for the current state: for the task sheet and solution the current preview, for stickers and personalised copies a PDF made here. A tick goes away only when what it was set for changes: content or layout for the exam and solution, the student list for the stickers, both for personalised copies. The step's badge in the sidebar shows how many jobs are ticked.
 
 Print the sheets **exactly as typeset**: no "fit to page", no scaling, no cropping. The QR sticker and the corner marks must stay readable, otherwise the scan cannot be assigned automatically and ticked boxes cannot be detected.
+
+![Print step: print files and the printed tick](../screenshots/pitch/04d-exam-print.jpg)
 
 ### Remembered layouts {#pinned-layout}
 

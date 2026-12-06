@@ -22,6 +22,8 @@ Two things belong together here: **QR codes**, as stickers that students put on 
 
 The list is stored **encrypted** with the exam, like the results (in hybrid mode only in this browser). When the scans come in, every page is matched to its student by the QR code; a student's address and name stay as entered. Deleting a scan keeps the student on the list.
 
+![Students of an exam, taken over from the course](../screenshots/pitch/25-exam-students.jpg)
+
 ## Extra time, large print and the room timer {#special-needs}
 
 Some students are granted more working time or need larger paper. Both are set per student in the **Edit** dialog on the Students page and are stored encrypted with the student, like the name. Enter them once in the [course](courses.md#create) and they apply to every exam you take the students into.
@@ -31,6 +33,8 @@ Some students are granted more working time or need larger paper. Both are set p
 - **On paper.** Only the extension is printed, right after the name and class-list number, wherever the name is printed: on QR stickers, key strips and slips and in the corner of personalised copies, as `+10 Min` or `+25 % (+7,5 Min)`. The corner with the name is cut off before grading, so the extension is not visible on the graded paper of a personalised copy. Change an extension and the print files are marked as outdated.
 - **Large print (A3).** Tick **Large print (A3)** for a student. When you create [personalised copies](#printed-copies), these students' copies are enlarged from A4 to A3 and are a print file of their own on the Print step, **Personalised copies in large print (A3)**, with its own preview, download and "printed" tick; the other copies do not contain them. Print the A3 file double-sided on A3 paper. A3 copies are always loose sheets, also when the rest of the class gets booklets. Page breaks, codes and answer boxes are those of the A4 sheet, so the scan is read like any other: scan the A3 sheets **upright** (portrait), together with the rest or separately.
 - **Timer for the exam room.** **Timer** (on the exam's Overview and on the Students page) hands class, subject, exam, working time, reading time and the extensions to [Examtimer](https://examtimer.valentin-herrmann.com/), which shows the remaining time on the projector. **Open in Examtimer** opens it in a new tab; **Download timer file** saves a file you import there, for example on the classroom computer. Each distinct extension appears once, in minutes exactly as printed on the paper (a share already converted). A subject Examtimer does not know is shown there as *Sonstige*. More than 20 different extensions cannot be opened as a link; use the file then. Names are left out; with **Show first names** an extension that exactly one student has is labelled with that student's first name, which is then visible in Examtimer. The data travels inside the link itself and is not sent to a server. Your own Examtimer address can be set under **Settings → Examtimer** (kept in this browser).
+
+![Export for the room timer with each student's working time](../screenshots/pitch/26-examtimer.jpg)
 
 ## QR stickers {#qr-stickers}
 
@@ -92,6 +96,8 @@ Sharing a student **again** keeps their link, also when you choose another way o
 ::: tip Hybrid mode
 If your results are kept only in this browser, sharing is the one exception: the graded PDFs are uploaded to the server, **encrypted**, so that students can fetch them. The page tells you so. Only people who hold the link can open them.
 :::
+
+![Sharing graded exams with the students](../screenshots/pitch/08c-share-results.jpg)
 
 ## Link protection {#link-protection}
 
@@ -172,6 +178,8 @@ Students scan the QR code or type the link (an address beginning with `/result#`
 
 No sign-in and no account are needed. The PDF is decrypted only in the student's browser.
 
+![What a student sees behind the result link](../screenshots/pitch/08d-student-result.jpg)
+
 ## Grading review / objections {#grading-review}
 
 Students can object to the grading of single exercises through their result link, and you answer them in the app.
@@ -185,6 +193,10 @@ Students can object to the grading of single exercises through their result link
 - **Older links.** Links created before this feature cannot carry objections or be updated; share the result again (the old link then stops working).
 - **Sharing again or revoking.** An objection you have not answered yet is not lost: before you share again (or revoke the link), the objection is saved in the grading, and when you share again it also stays on the student's link, and the dialog names the students concerned. On the grading page it is marked "from a replaced link" and you can still answer it; the reply is saved and put into the student's current link. If an objection cannot be read, that link is left unchanged and a warning says so.
 - **Keep the thread.** The thread is saved with the exam's results (where your results live, following your storage mode). Wherever you download graded PDFs (the export dialog, the Archive tab's ZIP list and combined print PDF, the download of a single paper on the Scan page), a **Print grading review** choice appears as soon as there is an objection; otherwise a short line says there is none. Tick any combination: **Short note** (a small red line "review: 3 -> 4 P." under the score box; preselected), **Side strip** or **Bottom strip** (a margin strip with objection, reply and points; the scan is not covered; only one of the two). The added strip is grey, labelled as an addition and separated from the scanned paper by a dashed line with scissors, so you can cut it off a printout to get the original paper back, **Summary page** (one page at the end) and **Attach the full text** (the complete thread as a text file inside the PDF, so a shortened text is never lost). Your choice is remembered in this browser. The combined print PDF cannot carry an attachment (it is greyed out there; the ZIP has it). The copy students see on their link uses the same choices, remembered separately, without the attachment because students view the PDF only.
+
+![A student objects to one exercise through the result link](../screenshots/pitch/08g-student-objection.jpg)
+
+![Objections from students, filtered by status](../screenshots/pitch/08e-objections.jpg)
 
 ## Revoke links and expiry {#revoke}
 

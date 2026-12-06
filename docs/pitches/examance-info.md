@@ -4,7 +4,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· Funktionsweise, Datenschutz und Sicherheit</em>'
-footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfläche mit Demodaten · Diagramme: vereinfacht, Details in docs/data_flow_and_security.md'
+footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfläche mit Demodaten · Diagramme: vereinfacht, Details in docs/data_flow_and_security.md'
 ---
 
 <!-- _class: title -->
@@ -32,7 +32,7 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 <div class="card">
 <h3>Ein Werkzeug für Prüfungen auf Papier</h3>
 <dl class="facts">
-<dt>Version</dt><dd>0.5, Beta – für einen begrenzten, begleiteten Einsatz</dd>
+<dt>Version</dt><dd>0.9, Beta – für einen begrenzten, begleiteten Einsatz</dd>
 <dt>Lizenz</dt><dd>MIT, Quellcode vollständig einsehbar, selbst betreibbar</dd>
 <dt>Frontend</dt><dd>SvelteKit / Svelte 5, läuft komplett im Browser</dd>
 <dt>Backend</dt><dd>FastAPI, PostgreSQL, Redis, Docker</dd>
@@ -41,8 +41,8 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 </dl>
 </div>
 <div class="stack">
-<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Klausursatz, Scan-Import mit QR-Zuordnung, anonyme Korrektur, MC-Erkennung mit Prüfansicht, Auswertung, Export.</p></div>
-<div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine KI-Korrektur. Bewertet wird immer durch die Lehrkraft.</p></div>
+<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export.</p></div>
+<div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine automatische Bewertung. Ein lokaler KI-Agent darf Punkte höchstens vorschlagen; jeden Vorschlag bestätigt die Lehrkraft.</p></div>
 </div>
 </div>
 
@@ -81,11 +81,11 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 
 <div class="cols" style="gap: 24px">
 <figure class="shot"><img src="../screenshots/pitch/tour/t-mc-editor.jpg"><figcaption>Strukturierter MC-Editor, ohne LaTeX-Kenntnisse</figcaption></figure>
-<figure class="shot"><img src="../screenshots/pitch/tour/t-exam-builder.jpg"><figcaption>Aufgaben und Varianten anhaken</figcaption></figure>
+<figure class="shot"><img src="../screenshots/pitch/04c-exam-layout.jpg"><figcaption>Layout-Schritt: Vorlage, Scanhilfen, Druckform, mit Skizze</figcaption></figure>
 </div>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
 <li>MC: eine oder mehrere richtige Optionen, Punktabzug für falsche Kreuze, nie unter null; auf Wunsch zeigt eine Zeile an jeder Aufgabe, wie man ein Kreuz zurücknimmt und neu setzt.</li>
-<li>Klausur: Kopf mit Fach, Klasse, Datum, Schullogo; Notenschlüssel linear, Oberstufe oder eigene Grenzen.</li>
+<li>Klausur: Kurs, Arbeitszeit und Datum; der Titel ergibt sich daraus. Layout per Vorlage (anonymes Heft, personalisierte Hefte, Papierkorrektur), Notenschlüssel linear, Oberstufe oder eigene Grenzen.</li>
 <li>Prüfung und Lösungsblatt werden gemeinsam gesetzt, mit QR-Code und Passmarken.</li>
 <li>Satz standardmäßig <strong>auf dem Server</strong> (TeX Live), wenn die Administration es für das Konto erlaubt, sonst im Browser (XeLaTeX als WebAssembly).</li>
 </ul>
@@ -175,6 +175,59 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 
 ---
 
+<span class="kicker">Kurse und Schüler</span>
+
+<div class="cols" style="grid-template-columns: 7fr 5fr">
+<figure class="shot"><img src="../screenshots/pitch/23-course-roster.jpg"><figcaption>Kurs mit Mebis-IDs, Zeitzuschlägen und einem Austritt</figcaption></figure>
+<div class="stack">
+
+## Einmal eintragen, über Jahre nutzen
+
+<ul class="small">
+<li>Klassenlisten aus Mebis (CSV), Excel oder Artemis; Schüler werden über ihre ID wiedererkannt.</li>
+<li>Zeitzuschlag und A3-Großdruck gehören zum Schüler und gehen in jede Prüfung des Kurses; der Examtimer bekommt die Zeiten in Minuten.</li>
+<li>„Ins nächste Schuljahr“ legt den Folgekurs an; Austritte bleiben mit Datum sichtbar, die Ergebnisse in der Prüfung.</li>
+<li>Namen, Kennungen und Zuschläge sind verschlüsselt wie alle Schülerdaten; lesbar ist nur der Kursname.</li>
+</ul>
+</div>
+</div>
+
+---
+
+<span class="kicker">Korrigieren · Nach Aufgaben und mit KI-Vorschlägen</span>
+
+## Eine Aufgabe nach der anderen, die KI schlägt nur vor
+
+<div class="cols" style="gap: 24px">
+<figure class="shot"><img src="../screenshots/pitch/06c-grading-pass.jpg"><figcaption>Eine Aufgabe bei allen Schülern, daneben die Musterlösung</figcaption></figure>
+<figure class="shot"><img src="../screenshots/pitch/06d-ai-review.jpg"><figcaption>Orange Haken und Punktvorschlag eines lokalen KI-Agenten, mit Begründung</figcaption></figure>
+</div>
+<ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
+<li>Korrektur nach Aufgaben zeigt nur den Ausschnitt der Antwort; „Nächste unkorrigierte“ springt weiter, Einsprüche bekommen eigene Durchgänge.</li>
+<li>KI-Vorschläge bleiben orange und zählen erst, wenn die Lehrkraft sie bestätigt; vorher lassen sich Ergebnisse weder teilen noch exportieren.</li>
+</ul>
+
+---
+
+<span class="kicker">Zurückgeben</span>
+
+<div class="cols" style="grid-template-columns: 5fr 7fr">
+<div class="stack">
+
+## Ein Link je Schüler, ein Schlüssel im Link
+
+<ul class="small">
+<li>Die korrigierte Arbeit und auf Wunsch die Musterlösung werden im Browser der Lehrkraft verschlüsselt; der Schlüssel steht nur im Link-Teil nach <code>#</code>, den der Server nie sieht.</li>
+<li>Wege: Zettel zum Austeilen, E-Mail, Artemis, Mebis-Rückmeldedateien; wahlweise zusätzlich der persönliche Schlüssel vom QR-Aufkleber.</li>
+<li>Einsprüche je Aufgabe, anonym in der Korrekturansicht beantwortet; die Arbeit aktualisiert sich unter demselben Link.</li>
+<li>Jeder Link läuft ab und lässt sich widerrufen.</li>
+</ul>
+</div>
+<figure class="shot"><img src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Schüleransicht: korrigierte Arbeit neben der Musterlösung, darunter der Einspruch</figcaption></figure>
+</div>
+
+---
+
 <!-- _class: statement -->
 
 <span class="kicker">Teil 2</span>
@@ -259,6 +312,25 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 
 ---
 
+<span class="kicker">KI-Agenten</span>
+
+<div class="cols l">
+<div class="stack">
+
+## Ein Agent bekommt nur, was der Zugang erlaubt
+
+<ul class="small">
+<li>Ein kleiner Connector (MCP) läuft auf dem Rechner der Lehrkraft und verbindet Claude Code, LM Studio & Co. mit dem Konto; er aktualisiert sich nur mit vom eigenen Server signierten Versionen.</li>
+<li>Jeder Zugang hat eigene Rechte (Aufgaben, Prüfungen, Ergebnisse, Namen, Scans, Punktvorschläge, Markierungen), läuft nach höchstens 90 Tagen ab und ist jederzeit widerrufbar. Anlegen nur mit erneuter Passwortbestätigung.</li>
+<li>Schülerdaten nur, wenn die Administration es für das Konto freischaltet, Ergebnisse auf dem Server liegen, die Lehrkraft einen lokalen oder selbst betriebenen KI-Client bestätigt und der Connector mit <code>--allow-student-data</code> startet.</li>
+<li>Anmeldung, Schlüssel, Administration, Teilen mit Schülern und Löschen sind für Agenten gesperrt.</li>
+</ul>
+</div>
+<figure class="shot"><img style="height:470px; object-fit:cover; object-position:top" src="../screenshots/pitch/29-agent-access.jpg"><figcaption>Neuer Zugang: Rechte einzeln wählbar, Schülerdaten gesondert</figcaption></figure>
+</div>
+
+---
+
 <span class="kicker">Rollen</span>
 
 # Was die Administration kann – und was nicht
@@ -281,7 +353,7 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 <li><strong>Registrierung</strong>: E-Mail bestätigen, Passwort wählen, dann Freigabe durch die Administration.</li>
 <li>Adressen von hinterlegten Schul-Domains werden nach der E-Mail-Bestätigung automatisch freigeschaltet.</li>
 <li>Unbestätigte und nicht freigegebene Anträge werden nach einer Frist automatisch gelöscht.</li>
-<li>Pro Konto schaltbar: Ergebnisse auf dem Server, LaTeX-Satz auf dem Server, Aufgaben teilen.</li>
+<li>Pro Konto schaltbar: Ergebnisse auf dem Server, LaTeX-Satz auf dem Server, Aufgaben teilen, Ergebnisse per E-Mail/Artemis versenden, KI-Agenten (mit oder ohne Schülerdaten).</li>
 </ul>
 </div>
 <figure class="shot"><img src="../screenshots/pitch/15-admin-approvals.jpg"><figcaption>Freigaben: zwei Registrierungen warten, Funktionen vorab wählbar</figcaption></figure>
@@ -322,7 +394,7 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 <div class="stack">
 <div class="card"><h3>Schlüssel im Tab</h3><p>Damit F5 nicht neu fragt, liegt der Sitzungsschlüssel in <code>sessionStorage</code>, versiegelt mit einem nicht exportierbaren Schlüssel je Tab; Skript auf derselben Origin kann ihn trotzdem nutzen, solange der Tab entsperrt ist.</p></div>
 <div class="card"><h3>Klartext auf dem Server</h3><p>LaTeX-Quelltexte samt Aufgabendateien (der Server-Satz braucht sie), Klausurmetadaten und die Gesamtpunktzahl je Abgabe.</p></div>
-<div class="card"><h3>Löschen mit Frist</h3><p>Vom Server gelöschte Ergebnisse bleiben 7 Tage (einstellbar) verschlüsselt wiederherstellbar, bevor der Server sie endgültig entfernt.</p></div>
+<div class="card"><h3>Löschen mit Frist</h3><p>Gelöschtes liegt 7 Tage (einstellbar) verschlüsselt im Papierkorb, bevor der Server es endgültig entfernt. Eine anonyme Statistik je Prüfung bleibt auf Wunsch über die Löschung hinaus.</p></div>
 </div>
 <div class="stack">
 <div class="card"><h3>Passwort und TOTP nicht Zero-Knowledge</h3><p>Das Passwort erreicht beim Anmelden den Server (gespeichert nur als Argon2id-Hash); für TOTP liegt das Geheimnis mit einem Serverschlüssel verschlüsselt.</p></div>
@@ -368,7 +440,7 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Screenshots: echte Oberfl
 <div class="card">
 <ul class="small">
 <li>Regel für private Endgeräte, besonders für den Hybrid-Modus</li>
-<li>Welche Funktionen freigeschaltet werden (Server-Ergebnisse, Teilen)</li>
+<li>Welche Funktionen freigeschaltet werden (Server-Ergebnisse, Teilen, Versand, KI-Agenten)</li>
 <li>Ansprechperson und Supportweg für Lehrkräfte</li>
 <li>Information der Schülerinnen, Schüler und Eltern</li>
 </ul>

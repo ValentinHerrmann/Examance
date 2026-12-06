@@ -1,4 +1,4 @@
-"""Writes the UI poster (examance-ui.md, 2 pages) and the UI deck (../pitches/examance-ui.md) from one caption list.
+"""Writes the UI poster (examance-ui.md, 3 pages) and the UI deck (../pitches/examance-ui.md) from one caption list.
 Poster images sit in justified rows or two columns; the split and order per page are searched so they fill the page."""
 import functools
 import itertools
@@ -13,7 +13,8 @@ S = {
     "library": ("02-library.jpg", "Aufgabenbibliothek", "Nach Klasse, Fach und Thema filtern; Varianten und Versionen je Aufgabe", "einmal schreiben, immer wieder nutzen"),
     "editor": ("tour/t-exercise-editor.jpg", "LaTeX-Aufgabeneditor", "Bausteine per Klick, PDF-Vorschau; \\BE ist ein Punkt, \\hBE ein halber, \\qBE ein viertel", "Punktzahl rechnet sich selbst"),
     "mc": ("tour/t-mc-editor.jpg", "Multiple Choice", "Optionen eintippen, richtige anhaken, Punktabzug wählen", "Kreuze werden später automatisch gelesen"),
-    "builder": ("tour/t-exam-builder.jpg", "Klausur zusammenstellen", "Aufgaben und Varianten anhaken", "in Minuten statt Stunden"),
+    "builder": ("tour/t-exam-builder.jpg", "Prüfung anlegen", "Kurs wählen, Arbeitszeit eintragen – Titel, Klasse und Fach ergeben sich, die Aufgaben folgen im nächsten Schritt", "in Minuten statt Stunden"),
+    "layout": ("tour/t-layout.jpg", "Layout", "Vorlage wählen, Scanhilfen, Aufkleber oder personalisierte Hefte; die Skizze zeigt, was wo steht", "eine Seite für alles, was gedruckt wird"),
     "setup": ("tour/t-exam-setup.jpg", "Fertige Klausur", "Prüfung und Erwartungshorizont; jeder Haken zeigt, welcher Teil welchen Punkt bringt", "sofort druckbar, auch für Papierkorrektur"),
     "variantdiff": ("tour/t-variant-diff.jpg", "Varianten vergleichen", "Gruppe A und B nebeneinander, Unterschiede markiert", "nur die Zahlen ändern sich, der Aufbau bleibt"),
     "proposal": ("tour/t-proposal.jpg", "Teilen & Vorschläge", "Kollegium schlägt Änderungen vor, die Autorin entscheidet", "gemeinsamer Aufgabenpool der Fachschaft"),
@@ -24,6 +25,15 @@ S = {
     "paper": ("tour/t-paper-entry.jpg", "Papierkorrektur", "Punkte tippen oder aus Excel einfügen", "Auswertung auch ohne Scanner"),
     "results": ("tour/t-results.jpg", "Ergebnisse", "Notenspiegel, Schnitt, Grenzfälle", "fertig, sobald die Punkte da sind"),
     "variant": ("09b-variant-comparison.jpg", "Variantenvergleich", "Gruppe B 24 Prozentpunkte schwächer", "unfaire Varianten fallen auf"),
+    "pass": ("06c-grading-pass.jpg", "Nach Aufgaben korrigieren", "Eine Aufgabe bei allen Schülern nacheinander, nur der Ausschnitt der Antwort, daneben die Musterlösung", "gleicher Maßstab für alle"),
+    "ai": ("tour/t-ai-review.jpg", "KI-Vorschläge prüfen", "Ein lokaler KI-Agent setzt orange Haken und schlägt Punkte mit Begründung vor; Sie bestätigen oder ändern", "die Bewertung bleibt Ihre"),
+    "print": ("04d-exam-print.jpg", "Drucken", "Druckplan mit Prüfungsexemplaren, QR-Aufklebern und Vorschau", "abhaken, was schon gedruckt ist"),
+    "courses": ("tour/t-courses.jpg", "Kurse", "Mebis-Liste importieren, Zeitzuschlag und A3-Großdruck je Schüler; die Prüfung übernimmt alles aus dem Kurs", "einmal eintragen, über Jahre nutzen"),
+    "rollover": ("24-course-rollover.jpg", "Ins nächste Schuljahr", "Aus der 10a wird die 11a: Schüler, Reihenfolge und Zuschläge wandern mit", "keine neue Liste im September"),
+    "timer": ("26-examtimer.jpg", "Examtimer", "Arbeitszeit und Zeitzuschläge in Minuten an den Examtimer für den Beamer", "jeder sieht seine eigene Restzeit"),
+    "share": ("tour/t-share.jpg", "An die Schüler senden", "Zettel zum Austeilen, E-Mail, Artemis oder Mebis-Rückmeldedateien; Gültigkeit und Schutz wählen Sie", "niemand sieht eine fremde Arbeit"),
+    "student": ("08d-student-result.jpg", "Was der Schüler sieht", "Die korrigierte Arbeit neben der Musterlösung, im Browser entschlüsselt", "ohne Konto, ohne App"),
+    "objection": ("08f-objection-reply.jpg", "Einsprüche", "Der Schüler schreibt zu einer Aufgabe, Sie antworten in der Korrekturansicht und passen die Punkte an", "die Arbeit aktualisiert sich unter demselben Link"),
 }
 
 
@@ -185,12 +195,12 @@ def fig(k, col=False):
 
 
 PRIVACY = [
-    ("Ende-zu-Ende verschlüsselt", "Namen, Scans, Einzelpunkte und Anmerkungen werden im Browser mit AES-256-GCM verschlüsselt, bevor sie gespeichert werden."),
-    ("Schlüssel bleibt bei Ihnen", "Ein 256-Bit-Schlüssel, freigeschaltet durch Ihr Passwort (Argon2id), Ihren Passkey oder den Wiederherstellungscode. Unverpackt verlässt er Ihr Gerät nie."),
-    ("Server sieht keine Schülerdaten", "Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl. Die Administration verwaltet nur Konten."),
-    ("Anonym korrigieren", "Ein QR-Aufkleber ersetzt den Namen; Ihr Browser macht daraus ein Pseudonym je Klausur. Namen sehen Sie erst in Notenliste und Export."),
+    ("Ende-zu-Ende verschlüsselt", "Namen, Scans, Punkte und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden."),
+    ("Schlüssel bleibt bei Ihnen", "Anmeldung mit Passkey oder zwei Faktoren; unverpackt verlässt der Schlüssel Ihr Gerät nie."),
+    ("Server sieht keine Schülerdaten", "Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl."),
+    ("Anonym korrigieren", "Ein QR-Aufkleber ersetzt den Namen, Ihr Browser macht daraus ein Pseudonym je Klausur."),
     ("Sie wählen den Speicherort", "Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser."),
-    ("Zwei Faktoren", "Passkey allein oder zwei von drei: Passwort, Authenticator-App, Passkey."),
+    ("KI nur lokal", "Schülerdaten erhält ein Agent nur mit eigenem Zugang, in einem lokalen KI-Client."),
 ]
 
 
@@ -224,15 +234,19 @@ theme: examance-poster
 size: a3
 paginate: false
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· {URL}</em>'
-footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 """
-PART1 = ["library", "editor", "mc", "builder", "setup", "variantdiff", "proposal", "shared"]
+PART1 = ["library", "editor", "mc", "setup", "layout", "variantdiff", "proposal", "shared"]
+PART2 = ["grading", "boxes", "mcreview", "ai", "results", "variant"]
+PART3 = ["courses", "rollover", "timer", "print", "paper", "share", "student", "objection"]
 KICKED = 1538 - 180       # content bottom minus where the first row starts (measured in the PDF)
 poster = (FM + '\n<!-- _class: tour -->\n\n<span class="kicker">Teil 1 · Erstellen</span>\n\n# Von der Aufgabe zur druckfertigen Klausur.\n\n'
           + page_md(PART1, KICKED - 16)  # the caption estimate runs short over eight captions in a column
           + '\n---\n\n<!-- _class: tour -->\n\n<span class="kicker">Teil 2 · Korrigieren und auswerten</span>\n\n# Anonym bewerten, fair vergleichen.\n\n'
-          + rows_md(layout(["grading", "boxes", "mcreview", "paper", "results", "variant", "crypto"], KICKED, "crypto")))
+          + rows_md(layout([*PART2, "crypto"], KICKED, "crypto"))
+          + '\n---\n\n<!-- _class: tour -->\n\n<span class="kicker">Teil 3 · Kurse, Druck und Rückgabe</span>\n\n# Einmal eintragen, korrigiert zurückgeben.\n\n'
+          + page_md(PART3, KICKED - 16))
 (HERE / "examance-ui.md").write_text(poster)
 
 DECK_FM = f"""---
@@ -241,7 +255,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· {URL}</em>'
-footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 """
 
@@ -253,7 +267,8 @@ def shot_slide(k, part):
 
 
 def divider(n, title, lead):
-    return (f'\n---\n\n<!-- _class: statement -->\n\n<span class="kicker">Teil {n}</span>\n\n# {title}\n\n'
+    kicker = f"Teil {n}" if isinstance(n, int) else n
+    return (f'\n---\n\n<!-- _class: statement -->\n\n<span class="kicker">{kicker}</span>\n\n# {title}\n\n'
             f'<p class="lead">{lead}</p>\n')
 
 
@@ -269,15 +284,19 @@ deck = (DECK_FM + f"""
 
 # Klausuren schreiben, setzen, fair bewerten.
 
-<p class="lead">Aufgabenbibliothek, Klausursatz und anonyme Korrektur in einem – im Browser, mit verschlüsselten Schülerdaten.</p>
+<p class="lead">Aufgabenbibliothek, Kurse, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – im Browser, mit verschlüsselten Schülerdaten.</p>
 </div>
 <figure class="shot"><img src="{P}{S['setup'][0]}"><figcaption>Fertige Klausur mit Erwartungshorizont</figcaption></figure>
 </div>
 """
         + divider(1, "Von der Aufgabe zur druckfertigen Klausur.", "Aufgaben einmal schreiben, in Minuten zur Klausur zusammenstellen, mit dem Kollegium teilen.")
-        + "".join(shot_slide(k, "Teil 1 · Erstellen") for k in PART1)
+        + "".join(shot_slide(k, "Teil 1 · Erstellen") for k in ["library", "editor", "mc", "builder", "setup", "layout", "variantdiff", "proposal", "shared"])
+        + divider("Kurse", "Einmal eintragen, jedes Jahr weiterverwenden.", "Klassenlisten aus Mebis oder Excel, Zeitzuschläge und Großdruck bleiben beim Schüler – über alle Prüfungen und Schuljahre.")
+        + "".join(shot_slide(k, "Kurse") for k in ["courses", "rollover", "timer"])
         + divider(2, "Anonym bewerten, fair vergleichen.", "Auf Papier oder am Bildschirm korrigieren – beide Wege enden in derselben Auswertung.")
-        + "".join(shot_slide(k, "Teil 2 · Korrigieren und auswerten") for k in ["paper", "grading", "boxes", "mcreview", "results", "variant"])
+        + "".join(shot_slide(k, "Teil 2 · Korrigieren und auswerten") for k in ["print", "paper", "grading", "boxes", "pass", "ai", "mcreview", "results", "variant"])
+        + divider(3, "Korrigierte Arbeiten zurückgeben.", "Jeder Schüler bekommt seine Arbeit über einen eigenen verschlüsselten Link – mit Musterlösung und, wenn Sie wollen, mit Einspruch.")
+        + "".join(shot_slide(k, "Teil 3 · Zurückgeben") for k in ["share", "student", "objection"])
         + f"""
 ---
 

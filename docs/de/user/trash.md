@@ -28,6 +28,8 @@ Für jeden Eintrag können Sie:
 - **Wiederherstellen**. Examance legt zurück, was fehlt. Es überschreibt nie etwas, das Sie jetzt haben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Kann ein Teil nicht zurückkommen, nennt die Seite was und warum.
 - **Endgültig löschen**, um den Eintrag sofort zu entfernen, einschließlich der gescannten Bögen. Ohne das verschwindet ein Eintrag nach 7 Tagen von selbst.
 
+![Der Papierkorb mit einer gelöschten Prüfung](../../screenshots/pitch/27-trash.jpg)
+
 ## Was nicht immer zurückkommt {#limits}
 
 - **Teile, deren Prüfung fehlt.** Ein gescannter Bogen kann nicht in eine Prüfung zurück, die es nicht mehr gibt. Liegt die Prüfung noch im Papierkorb, stellen Sie zuerst sie wieder her: Sie bringt ihre Bögen mit.

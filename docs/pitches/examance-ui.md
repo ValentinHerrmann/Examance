@@ -4,7 +4,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· examance.de</em>'
-footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 
 <!-- _class: title -->
@@ -17,7 +17,7 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 
 # Klausuren schreiben, setzen, fair bewerten.
 
-<p class="lead">Aufgabenbibliothek, Klausursatz und anonyme Korrektur in einem – im Browser, mit verschlüsselten Schülerdaten.</p>
+<p class="lead">Aufgabenbibliothek, Kurse, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – im Browser, mit verschlüsselten Schülerdaten.</p>
 </div>
 <figure class="shot"><img src="../screenshots/pitch/tour/t-exam-setup.jpg"><figcaption>Fertige Klausur mit Erwartungshorizont</figcaption></figure>
 </div>
@@ -68,9 +68,9 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 
 <span class="kicker">Teil 1 · Erstellen</span>
 
-## Klausur zusammenstellen
+## Prüfung anlegen
 
-<figure><img src="../screenshots/pitch/tour/t-exam-builder.jpg"><figcaption>Aufgaben und Varianten anhaken – <em>in Minuten statt Stunden</em></figcaption></figure>
+<figure><img src="../screenshots/pitch/tour/t-exam-builder.jpg"><figcaption>Kurs wählen, Arbeitszeit eintragen – Titel, Klasse und Fach ergeben sich, die Aufgaben folgen im nächsten Schritt – <em>in Minuten statt Stunden</em></figcaption></figure>
 
 ---
 
@@ -81,6 +81,16 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 ## Fertige Klausur
 
 <figure><img src="../screenshots/pitch/tour/t-exam-setup.jpg"><figcaption>Prüfung und Erwartungshorizont; jeder Haken zeigt, welcher Teil welchen Punkt bringt – <em>sofort druckbar, auch für Papierkorrektur</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 1 · Erstellen</span>
+
+## Layout
+
+<figure><img src="../screenshots/pitch/tour/t-layout.jpg"><figcaption>Vorlage wählen, Scanhilfen, Aufkleber oder personalisierte Hefte; die Skizze zeigt, was wo steht – <em>eine Seite für alles, was gedruckt wird</em></figcaption></figure>
 
 ---
 
@@ -116,11 +126,61 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 
 <!-- _class: statement -->
 
+<span class="kicker">Kurse</span>
+
+# Einmal eintragen, jedes Jahr weiterverwenden.
+
+<p class="lead">Klassenlisten aus Mebis oder Excel, Zeitzuschläge und Großdruck bleiben beim Schüler – über alle Prüfungen und Schuljahre.</p>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Kurse</span>
+
+## Kurse
+
+<figure><img src="../screenshots/pitch/tour/t-courses.jpg"><figcaption>Mebis-Liste importieren, Zeitzuschlag und A3-Großdruck je Schüler; die Prüfung übernimmt alles aus dem Kurs – <em>einmal eintragen, über Jahre nutzen</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Kurse</span>
+
+## Ins nächste Schuljahr
+
+<figure><img src="../screenshots/pitch/24-course-rollover.jpg"><figcaption>Aus der 10a wird die 11a: Schüler, Reihenfolge und Zuschläge wandern mit – <em>keine neue Liste im September</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Kurse</span>
+
+## Examtimer
+
+<figure><img src="../screenshots/pitch/26-examtimer.jpg"><figcaption>Arbeitszeit und Zeitzuschläge in Minuten an den Examtimer für den Beamer – <em>jeder sieht seine eigene Restzeit</em></figcaption></figure>
+
+---
+
+<!-- _class: statement -->
+
 <span class="kicker">Teil 2</span>
 
 # Anonym bewerten, fair vergleichen.
 
 <p class="lead">Auf Papier oder am Bildschirm korrigieren – beide Wege enden in derselben Auswertung.</p>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 2 · Korrigieren und auswerten</span>
+
+## Drucken
+
+<figure><img src="../screenshots/pitch/04d-exam-print.jpg"><figcaption>Druckplan mit Prüfungsexemplaren, QR-Aufklebern und Vorschau – <em>abhaken, was schon gedruckt ist</em></figcaption></figure>
 
 ---
 
@@ -158,6 +218,26 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 
 <span class="kicker">Teil 2 · Korrigieren und auswerten</span>
 
+## Nach Aufgaben korrigieren
+
+<figure><img src="../screenshots/pitch/06c-grading-pass.jpg"><figcaption>Eine Aufgabe bei allen Schülern nacheinander, nur der Ausschnitt der Antwort, daneben die Musterlösung – <em>gleicher Maßstab für alle</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 2 · Korrigieren und auswerten</span>
+
+## KI-Vorschläge prüfen
+
+<figure><img src="../screenshots/pitch/tour/t-ai-review.jpg"><figcaption>Ein lokaler KI-Agent setzt orange Haken und schlägt Punkte mit Begründung vor; Sie bestätigen oder ändern – <em>die Bewertung bleibt Ihre</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 2 · Korrigieren und auswerten</span>
+
 ## MC-Erkennung
 
 <figure><img src="../screenshots/pitch/tour/t-mc-review.jpg"><figcaption>A richtig, D zurückgenommen und neu gekreuzt: 0,5 von 2 Punkten – <em>Sie entscheiden im Zweifel</em></figcaption></figure>
@@ -184,12 +264,52 @@ footer: 'Examance 0.5 (Beta) · Stand November 2026 · Echte Oberfläche mit Dem
 
 ---
 
+<!-- _class: statement -->
+
+<span class="kicker">Teil 3</span>
+
+# Korrigierte Arbeiten zurückgeben.
+
+<p class="lead">Jeder Schüler bekommt seine Arbeit über einen eigenen verschlüsselten Link – mit Musterlösung und, wenn Sie wollen, mit Einspruch.</p>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 3 · Zurückgeben</span>
+
+## An die Schüler senden
+
+<figure><img src="../screenshots/pitch/tour/t-share.jpg"><figcaption>Zettel zum Austeilen, E-Mail, Artemis oder Mebis-Rückmeldedateien; Gültigkeit und Schutz wählen Sie – <em>niemand sieht eine fremde Arbeit</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 3 · Zurückgeben</span>
+
+## Was der Schüler sieht
+
+<figure><img src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Die korrigierte Arbeit neben der Musterlösung, im Browser entschlüsselt – <em>ohne Konto, ohne App</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 3 · Zurückgeben</span>
+
+## Einsprüche
+
+<figure><img src="../screenshots/pitch/08f-objection-reply.jpg"><figcaption>Der Schüler schreibt zu einer Aufgabe, Sie antworten in der Korrekturansicht und passen die Punkte an – <em>die Arbeit aktualisiert sich unter demselben Link</em></figcaption></figure>
+
+---
+
 <!-- _class: center -->
 
 <span class="kicker">Datenschutz</span>
 
 # Schülerdaten sind nur mit Ihrem Schlüssel lesbar.
 
-<div class="cols3" style="margin-top:10px"><div class="card ok"><h3>Ende-zu-Ende verschlüsselt</h3><p class="small" style="margin:0">Namen, Scans, Einzelpunkte und Anmerkungen werden im Browser mit AES-256-GCM verschlüsselt, bevor sie gespeichert werden.</p></div><div class="card ok"><h3>Schlüssel bleibt bei Ihnen</h3><p class="small" style="margin:0">Ein 256-Bit-Schlüssel, freigeschaltet durch Ihr Passwort (Argon2id), Ihren Passkey oder den Wiederherstellungscode. Unverpackt verlässt er Ihr Gerät nie.</p></div><div class="card ok"><h3>Server sieht keine Schülerdaten</h3><p class="small" style="margin:0">Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl. Die Administration verwaltet nur Konten.</p></div><div class="card ok"><h3>Anonym korrigieren</h3><p class="small" style="margin:0">Ein QR-Aufkleber ersetzt den Namen; Ihr Browser macht daraus ein Pseudonym je Klausur. Namen sehen Sie erst in Notenliste und Export.</p></div><div class="card ok"><h3>Sie wählen den Speicherort</h3><p class="small" style="margin:0">Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser.</p></div><div class="card ok"><h3>Zwei Faktoren</h3><p class="small" style="margin:0">Passkey allein oder zwei von drei: Passwort, Authenticator-App, Passkey.</p></div></div>
+<div class="cols3" style="margin-top:10px"><div class="card ok"><h3>Ende-zu-Ende verschlüsselt</h3><p class="small" style="margin:0">Namen, Scans, Punkte und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden.</p></div><div class="card ok"><h3>Schlüssel bleibt bei Ihnen</h3><p class="small" style="margin:0">Anmeldung mit Passkey oder zwei Faktoren; unverpackt verlässt der Schlüssel Ihr Gerät nie.</p></div><div class="card ok"><h3>Server sieht keine Schülerdaten</h3><p class="small" style="margin:0">Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl.</p></div><div class="card ok"><h3>Anonym korrigieren</h3><p class="small" style="margin:0">Ein QR-Aufkleber ersetzt den Namen, Ihr Browser macht daraus ein Pseudonym je Klausur.</p></div><div class="card ok"><h3>Sie wählen den Speicherort</h3><p class="small" style="margin:0">Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser.</p></div><div class="card ok"><h3>KI nur lokal</h3><p class="small" style="margin:0">Schülerdaten erhält ein Agent nur mit eigenem Zugang, in einem lokalen KI-Client.</p></div></div>
 
 <p class="lead" style="margin-top:18px">Ausprobieren: <strong>examance.de</strong> · Details zu Technik und Datenschutz in der Informationspräsentation.</p>
