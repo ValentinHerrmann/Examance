@@ -625,39 +625,49 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
   const editor = page.getByRole('dialog', { name: await t(page, 'participation.editor.title') });
   await editor.getByRole('button', { name: await t(page, 'participation.editor.add') }).click();
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.cell', { row: 1, col: 1 }) }).click();
+  const cell = (col: number) => editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 1, col }).source}(,|$)`, 'i') });
+  // Tables at both edges and in the middle of the default 6 columns, with everyone seated (one has a long given name).
+  for (const col of [1, 3, 4, 6]) await cell(col).click(); // NOSONAR: UI steps run in order in one browser
   await editor.getByRole('button', { name: await t(page, 'participation.editor.seats') }).click();
+  const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
+  for (const [who, col] of [['Berg', 1], ['Muster', 4], ['Sample', 6]] as const) {
+    await list.getByRole('button', { name: new RegExp(`^${who},`) }).click(); // NOSONAR: UI steps run in order in one browser
+    await cell(col).click();
+  }
   await settleLayout(page);
 
   // The grid once got squashed to a sliver by a clipping (overflow-y hidden) scroller on phones.
   const grid = editor.getByRole('region');
   const clip = await grid.evaluate((el) => (getComputedStyle(el).overflowY === 'hidden' ? el.scrollHeight - el.clientHeight : 0));
   expect(clip, 'seating grid clipped vertically').toBeLessThanOrEqual(1);
-  const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
   const [g, l] = [await grid.boundingBox(), await list.boundingBox()];
   expect(g && l, 'grid and student list rendered').toBeTruthy();
   const overlaps = !!g && !!l && g.x < l.x + l.width && l.x < g.x + g.width && g.y < l.y + l.height && l.y < g.y + g.height;
   expect(overlaps, 'student list overlaps the grid').toBe(false);
-  // Mobile first: the default 6-column grid fits the narrowest phone, and the pick list never scrolls inside the scrolling dialog.
+  // Mobile first: the default 6-column grid fits the narrowest phone even with seated names, and the pick list never scrolls inside the scrolling dialog.
   expect(await grid.evaluate((el) => el.scrollWidth - el.clientWidth), 'seating editor grid scrolls sideways').toBeLessThanOrEqual(1);
   const narrow = (page.viewportSize()?.width ?? 0) < 768;
   if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
-  // A wide room (12 columns, tables at both edges) must still fit the view's width: it scales instead of scrolling.
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.cell', { row: 1, col: 12 }) }).click();
-  // The view shows the active plan and leaves a plan without tables to its empty state.
+  // The view shows the active plan; seated names once widened its seats past the screen when the plan "fit" without scaling.
   await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
   await settleLayout(page);
-  // Even a 12-column plan fits the narrowest phone without sideways scrolling.
   const view = page.getByRole('region');
-  const overflow = await view.evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(overflow, 'seating plan scrolls sideways').toBeLessThanOrEqual(1);
+  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seated 6-column plan scrolls sideways').toBeLessThanOrEqual(1);
+
+  // A wide room (12 columns, tables at both edges) must still fit the view's width: it scales instead of scrolling.
+  await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
+  await cell(12).click();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await settleLayout(page);
+  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seating plan scrolls sideways').toBeLessThanOrEqual(1);
 });
 
 test.describe('German labels', () => {

@@ -213,7 +213,8 @@
 
         <div class="grid grid-cols-1 gap-3 @md:min-h-0 @md:flex-1 @md:grid-cols-[minmax(0,1fr)_14rem]">
           <TableScroller label={plan.name} class="@md:min-h-0 @md:overflow-y-auto">
-            <div class="flex w-max min-w-full flex-col gap-2 p-1">
+            <!-- A definite width: seated names truncate instead of widening the grid past the screen. -->
+            <div class="flex flex-col gap-2 p-1" style="width: max(100%, {plan.cols * 2.75 + 0.5}rem)">
               {#if plan.front === "top"}<FrontMarker />{/if}
               <div class="grid" style={gridStyle(plan.cols, "2.75rem")}>
                 {#each cells as { c, r } (cellKey(c, r))}

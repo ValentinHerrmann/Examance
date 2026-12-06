@@ -29,7 +29,7 @@ export async function seedWorkspace(page: Page, opts: { course?: boolean } = {})
   return examId;
 }
 
-const COURSE_STUDENTS = ['Berg, Anna', 'Muster, Max', 'Sample, Karin'];
+const COURSE_STUDENTS = ['Berg, Anna', 'Muster, Max', 'Sample, Karin-Maximiliane']; // a long given name: seats must truncate it, not widen the seating plan
 
 /** The course id from the current `/courses/<id>...` URL. */
 function currentCourseId(page: Page): string {

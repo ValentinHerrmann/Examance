@@ -32,8 +32,8 @@
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   let classmates = $derived([...names.values()]);
   let used = $derived(usedCells(plan));
-  /** Seat width in rem before scaling; the plan shrinks as a whole (CSS zoom keeps taps on the right seat) instead of scrolling sideways. */
-  const SEAT_REM = 3.25;
+  /** Seat width in rem before scaling; the plan shrinks as a whole (CSS zoom keeps taps on the right seat) instead of scrolling sideways. The plan always gets a definite width, so long names or many marks never widen a seat past it. */
+  const SEAT_REM = 4;
   let width = $state(0);
   const rootRem = (): number => (typeof document === "undefined" ? 16 : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
   let natural = $derived(used.cols * SEAT_REM * rootRem() + 8);
@@ -51,7 +51,7 @@
 {:else}
   <div bind:clientWidth={width}>
     <TableScroller label={plan.name} class={padded ? "pb-24" : ""}>
-      <div class="flex flex-col gap-2 p-1 {scale < 1 ? '' : 'w-max min-w-full'}" style={scale < 1 ? `zoom: ${scale}; width: ${natural}px` : undefined}>
+      <div class="flex flex-col gap-2 p-1 {scale < 1 ? '' : 'w-full'}" style={scale < 1 ? `zoom: ${scale}; width: ${natural}px` : undefined}>
         {#if plan.front === "top"}<FrontMarker />{/if}
         <div class="grid" style={gridStyle(used.cols, `${SEAT_REM}rem`)}>
           {#each used.cells as { c, r } (cellKey(c, r))}
@@ -62,7 +62,7 @@
               <div class="min-h-14"></div>
             {:else if studentId && name !== undefined}
               {@const stats = statsOf(studentId)}
-              <div class="min-h-14 border-line-strong bg-surface-raised p-0.5 {edgeClass(tableOf, c, r)}">
+              <div class="min-h-14 min-w-0 overflow-hidden border-line-strong bg-surface-raised p-0.5 {edgeClass(tableOf, c, r)}">
                 <button
                   type="button"
                   class="flex h-full w-full min-w-0 cursor-pointer touch-manipulation flex-col items-center justify-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1 text-content select-none hover:bg-surface-inset disabled:cursor-default disabled:hover:bg-transparent"
