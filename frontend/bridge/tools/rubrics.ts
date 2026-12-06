@@ -5,7 +5,7 @@ import { validateRubric } from '#lib/gradebook/rubrics';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, has, idPart, READ_TOOL, type ToolContext } from './common';
 
-const teamMode = z.enum(['common', 'individual', 'commonDeviation']).optional().describe('Groups: common = one score for the whole group, individual = per student, commonDeviation = the group score, changeable per student.');
+const teamMode = z.enum(['common', 'individual', 'commonDeviation']).optional().describe('Groups: common = one score for the whole group, individual = per student, commonDeviation (the default) = the group score, changeable per student.');
 const row = z.object({
   id: z.string().min(1),
   kind: z.enum(['criterion', 'comment']).describe('A comment row holds free text per student and, with scored, a score.'),

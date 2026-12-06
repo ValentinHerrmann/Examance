@@ -186,6 +186,8 @@ async def test_a_racing_first_item_write_answers_409_not_500(
     client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Issue #387: a grade and the item's settings may both create a new item; the loser's insert clash must not be a 500."""
+    from unittest.mock import AsyncMock
+
     from sqlalchemy.exc import IntegrityError
 
     from app.services import sealed_rows
@@ -195,9 +197,7 @@ async def test_a_racing_first_item_write_answers_409_not_500(
     real = sealed_rows.flush_or_conflict
 
     async def clash(session: AsyncSession, detail: str, code: str) -> None:
-        async def fail() -> None:
-            raise IntegrityError("INSERT", {}, Exception("duplicate key"))
-
+        fail = AsyncMock(side_effect=IntegrityError("INSERT", {}, Exception("duplicate key")))
         monkeypatch.setattr(session, "flush", fail)
         await real(session, detail, code)
 

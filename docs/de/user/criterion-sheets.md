@@ -19,17 +19,19 @@ Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Spalte 
 
 ## Mit einem Bogen bewerten {#grading}
 
-Wählen Sie im Reiter **Noten** eines Kurses **Neue Note** → **Referat / Präsentation** oder **Projektarbeit** und dann einen Bogen (oder **Ohne Bogen**). Der Bogen öffnet sich für die Klasse: Wählen Sie eine Schülerin, einen Schüler oder eine Gruppe, tippen Sie für jedes Kriterium eine Stufe oder Note an und schreiben Sie die Kommentare. Das Ergebnis steht unter dem Bogen. **Note selbst festlegen** ersetzt die berechnete Note; leeren Sie das Feld, gilt wieder die berechnete. Ein Klick auf eine Zelle einer solchen Spalte öffnet den Bogen bei dieser Person.
+Wählen Sie im Reiter **Noten** eines Kurses **Neue Note** → **Referat / Präsentation** oder **Projektarbeit**. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt), oder wählen Sie **Ohne Bogen** für eine einfache Note je Schüler. Nach einem Bogen folgt der freiwillige Schritt Gruppen (siehe unten); **Bewerten** öffnet den Bogen.
+
+Links stehen die Gruppen mit ihren Mitgliedern, darunter die Schüler ohne Gruppe, jeweils mit ihrem Stand (fertig bewertet, teilweise, noch offen) und dem Ergebnis. Wählen Sie links jemanden (oder mit ↑/↓), tippen Sie für jedes Kriterium eine Stufe oder Note an und schreiben Sie die Kommentare; **Weiter** führt zum Nächsten. Auf dem Handy ist die Liste ein Auswahlfeld mit Pfeilen. Das Ergebnis steht unter jeder Note. **Note selbst festlegen** (bei Punkten: **Punkte selbst festlegen**) ersetzt das berechnete Ergebnis; leeren Sie das Feld, gilt wieder das berechnete. Ein Klick auf eine Zelle einer solchen Spalte öffnet den Bogen bei dieser Person.
 
 **Ausgefüllte Bögen drucken** erzeugt ein PDF mit dem Bogen jeder Schülerin und jedes Schülers; **Leeren Bogen drucken** auf der Seite Bewertungsbögen druckt einen leeren.
 
 ## Gruppen {#teams}
 
-Gruppen legen Sie in den Einstellungen der Spalte fest (Zahnrad). Jedes Kriterium, oder ein ganzer Abschnitt, hat eine Gruppenart:
+Gruppen legen Sie bei **Neue Note** gleich nach der Wahl des Bogens an oder jederzeit später mit **Gruppen** beim Bewerten; sie gelten für alle Noten des Bogens. Jede Schülerin und jeder Schüler ist in höchstens einer Gruppe. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Jedes Kriterium, oder ein ganzer Abschnitt, hat eine Gruppenart:
 
-- **Gemeinsam**: Sie bewerten die Gruppe einmal; alle Mitglieder erhalten denselben Wert, der sich einzeln nicht ändern lässt.
-- **Einzeln**: Jede Schülerin und jeder Schüler wird für sich bewertet.
-- **Gemeinsam, einzeln änderbar**: Der Wert der Gruppe wird für alle übernommen, und Sie können ihn für Einzelne ändern; **Wert der Gruppe übernehmen** stellt ihn wieder her.
+- **Gemeinsam, einzeln änderbar** (Standard): Der Wert der Gruppe gilt für alle Mitglieder, und Sie können ihn für Einzelne ändern; die Zeile zeigt dann, dass sie abweicht, und **Wert der Gruppe übernehmen** stellt ihn wieder her.
+- **Gemeinsam**: ein Wert für die ganze Gruppe. Sie können ihn auch bei einem Mitglied ändern; die Änderung gilt dann für die ganze Gruppe.
+- **Einzeln**: Jede Schülerin und jeder Schüler wird für sich bewertet. Diese Zeilen erscheinen nicht bei der Gruppe; wählen Sie dafür einen Schüler.
 
 ## Teilen {#sharing}
 

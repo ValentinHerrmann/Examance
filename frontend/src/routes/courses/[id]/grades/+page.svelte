@@ -17,9 +17,9 @@
   import RubricEntry from "#lib/components/gradebook/RubricEntry.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import { isActive } from "#lib/courses/courseRoster";
-  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTeam, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
-  import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { finalItem, loadExamGrades, loadGradebook, saveRubricTeams, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { termOf } from "#lib/gradebook/schemes";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -208,16 +208,18 @@
     if (item.rubricGroup) void shareTeams(item);
   }
 
-  /** The grades of one sheet use grade the same groups: teams follow the edited item, then the sheet's entry opens again. */
+  /** Groups belong to one use of a sheet: every column of it gets them (issue #387). Throws, so the groups dialog shows the error. */
+  async function saveTeams(items: readonly GradeItemRecord[], teams: GradeTeam[]) {
+    const saved = await saveRubricTeams(items, teams, key());
+    const byId = new Map(saved.map((i) => [i.id, i]));
+    if (data) data = { ...data, items: data.items.map((i) => byId.get(i.id) ?? i) };
+  }
+
+  /** The item dialog changed one column's groups: the other columns of the sheet follow, then the sheet's entry opens again. */
   async function shareTeams(item: GradeItemRecord) {
     if (!data) return;
-    const teams = JSON.stringify(item.teams ?? []);
-    const siblings = data.items.filter((i) => i.id !== item.id && i.rubricGroup === item.rubricGroup && JSON.stringify(i.teams ?? []) !== teams);
     try {
-      const updated = siblings.map((i) => ({ ...i, teams: structuredClone(item.teams) }));
-      for (const i of updated) await gradeItemRepository.save(i, key()); // NOSONAR: one item at a time
-      const byId = new Map(updated.map((i) => [i.id, i]));
-      if (data) data = { ...data, items: data.items.map((i) => byId.get(i.id) ?? i) };
+      await saveTeams(data.items.filter((i) => i.id !== item.id && i.rubricGroup === item.rubricGroup), item.teams ?? []);
       rubric = { group: groupOf(item) };
     } catch (err) {
       loadError = err instanceof Error ? err.message : String(err);
@@ -365,7 +367,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} members={activeMembers} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -413,6 +415,7 @@
     members={rubric.studentId ? members : activeMembers}
     studentId={rubric.studentId}
     {writer}
+    onTeams={readonly ? undefined : (teams) => saveTeams(rubricItems, teams)}
     onSettings={readonly ? undefined : (item) => {
       rubric = null;
       itemDialog = { item };

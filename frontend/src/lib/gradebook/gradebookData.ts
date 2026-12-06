@@ -1,5 +1,5 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradeTeam, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { ApiError } from '#lib/api/client';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
@@ -183,7 +183,7 @@ export async function finalItem(courseId: string, termId: string, name: string, 
 }
 
 /** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
-export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string): GradeItemRecord[] {
+export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string, teams: readonly GradeTeam[] = []): GradeItemRecord[] {
   const group = crypto.randomUUID();
   const content = structuredClone(sheet.content);
   return content.grades.map((grade) => {
@@ -197,8 +197,26 @@ export function newRubricItems(courseId: string, type: GradeItemType, sheet: { i
       gradingKey: points && scheme.scale === 'grades' ? { preset: 'linear_50', cutoffs: getPresetCutoffs('linear_50') } : undefined,
       rubric: { sheetId: sheet.id, sheetName: sheet.name, content, gradeId: grade.id },
       rubricGroup: group,
+      teams: teams.length ? structuredClone([...teams]) : undefined,
     };
   });
+}
+
+/** Groups belong to one use of a sheet: every column of it gets *teams* (empty groups dropped); only changed items are written. Returns the items as they are now. */
+export async function saveRubricTeams(items: readonly GradeItemRecord[], teams: readonly GradeTeam[], key: CryptoKey | null): Promise<GradeItemRecord[]> {
+  const kept = teams.filter((team) => team.memberIds.length > 0);
+  const wanted = JSON.stringify(kept);
+  const out: GradeItemRecord[] = [];
+  for (const item of items) {
+    if (JSON.stringify(item.teams ?? []) === wanted) {
+      out.push(item);
+      continue;
+    }
+    const next = { ...item, teams: kept.length ? structuredClone(kept) : undefined };
+    await gradeItemRepository.save(next, key); // NOSONAR: one item at a time
+    out.push(next);
+  }
+  return out;
 }
 
 /** The result a rubric entry stores in `value`: the typed override, or what its rows give. */

@@ -37,7 +37,7 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 
 **Nicht in die Durchschnitte einrechnen** lässt eine Bewertung in der Tabelle stehen, ohne dass sie zählt.
 
-**Teams.** Referate und Projekte können Teams haben. In der Klassenliste bekommt ein Team eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten.
+**Gruppen.** Referate und Projekte können Gruppen haben. In der Klassenliste bekommt eine Gruppe eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten. Mit einem [Bewertungsbogen](criterion-sheets.md#teams) bewerten Sie Gruppen direkt im Bogen.
 
 **Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Ein Klick auf die Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
 
@@ -101,4 +101,4 @@ In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr sel
 
 ## Datenschutz {#privacy}
 
-Noten, Notizen, Titel und Teams werden verschlüsselt und dort gespeichert, wo Ihre Ergebnisse liegen: auf dem Server im Modus „alles auf dem Server“, nur in diesem Browser im Hybrid-Modus. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um, sie sind Teil einer [Sicherung](backup.md) des ganzen Arbeitsbereichs, kommen beim Löschen in den [Papierkorb](trash.md) und gehören zum Datenexport und zur Löschung eines Schülers unter **Verlauf**.
+Noten, Notizen, Titel und Gruppen werden verschlüsselt und dort gespeichert, wo Ihre Ergebnisse liegen: auf dem Server im Modus „alles auf dem Server“, nur in diesem Browser im Hybrid-Modus. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um, sie sind Teil einer [Sicherung](backup.md) des ganzen Arbeitsbereichs, kommen beim Löschen in den [Papierkorb](trash.md) und gehören zum Datenexport und zur Löschung eines Schülers unter **Verlauf**.

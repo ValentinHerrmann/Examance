@@ -11,14 +11,17 @@ Criterion sheets (Bewertungsbögen) grade presentations and projects criterion b
 
 ## Code
 
-- Pure core `frontend/src/lib/gradebook/rubrics.ts` (also used by the connector): structure, `rubricMax`, `rubricValue`, team copies (`teamCells`, `teamValues`, `memberMayEdit`), `validateRubric`.
+- Pure core `frontend/src/lib/gradebook/rubrics.ts` (also used by the connector): structure, `rubricMax`, `rubricValue`, team copies (`teamCells`, `teamValues`), grading progress (`rubricProgress`), `validateRubric`.
 - Writes only through `MarkWriter.rubric` / `rubricTeam` (queue + Undo); a typed mark on a rubric item sets the override, an empty one recomputes.
-- UI: library page `routes/rubrics` with `components/rubrics/RubricEditor` (autosave); entry `components/gradebook/RubricEntry` + `RubricRowInput`, opened by the grades page for any rubric item's cell. A sheet use's columns share their teams (the page copies an edited item's teams to its siblings).
+- UI: library page `routes/rubrics` with `components/rubrics/RubricEditor` (autosave). New grade (`NewGradeSheet`) has a second step for presentations and projects: sheet tiles, an inline new sheet (`createCriterionSheet` + `RubricEditor`), "without a sheet", then optional groups. Entry `components/gradebook/RubricEntry`: `RubricTargetList` (groups with members, then students without one; progress from `rubricProgress`; a list from the dialog's `@3xl`, a dropdown below), `RubricRowInput` per row, `RubricResult` (result and override) per grade; opened by the grades page for any rubric item's cell.
+- Groups belong to one sheet use: every column of a `rubricGroup` holds the same `teams`, written only through `saveRubricTeams` (`gradebookData.ts`). They are edited in `TeamEditor` (also the item dialog's group editor), from New grade, the grading screen (`TeamsDialog`) or a column's settings.
 - Print: `gradebook/rubricPdf.ts` (pure, pdf-lib through `pdf/labelKit.ts`), `rubricPrint.ts` adds the labels. Blank from the library, filled for the class from `RubricEntry`.
 
 ## Team modes
 
-Per row, overridden by its section's `teamMode`: `common` (set for the team, locked for members), `individual` (never copied), `commonDeviation` (copied to members whose cell still has `fromTeam`; a member may differ and reset to the team value).
+Per row, overridden by its section's `teamMode`; absent = `DEFAULT_TEAM_MODE` (`commonDeviation`), so a stored sheet stores only the other two. `common`: one value for the group; changing it at a member writes through `rubricTeam`, so it reaches the whole group. `individual`: never copied, hidden in the group view. `commonDeviation`: copied to members whose cell still has `fromTeam`; a member's own value differs and can be reset to the group's.
+
+The item PUT answers a racing first insert of one item id with `409 ERR_GRADE_ITEM_EXISTS` (`serverWrite` `retryCode` sends it again as an update); an entry write whose student already has a grade on the item (`ERR_GRADE_ENTRY_EXISTS`, a stale view) is moved onto the stored entry's id by `saveMark`.
 
 ## Sharing
 

@@ -19,17 +19,19 @@ Changing a sheet later never changes grades you already gave: a column keeps the
 
 ## Grading with a sheet {#grading}
 
-In a course's **Grades** tab, choose **New grade** → **Presentation** or **Project work**, then pick a sheet (or **Without a sheet**). The sheet opens for the class: choose a student (or a group), tap a level or a grade for each criterion and write the comments. The result is shown below the sheet. **Set the grade yourself** replaces the computed grade; clear the field to use the computed one again. A click on such a column's cell opens the sheet at that student.
+In a course's **Grades** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. After a sheet comes the optional groups step (see below); **Start grading** opens the sheet.
+
+The grading screen lists the groups with their members, then the students without a group. Each entry shows its progress (fully graded, partly, not yet) and the result. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** moves on. On a phone the list is a dropdown with arrows. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again. A click on such a column's cell opens the sheet at that student.
 
 **Print filled-in sheets** makes one PDF with every student's sheet; **Print blank sheet** on the Criterion sheets page prints an empty one.
 
 ## Groups {#teams}
 
-Groups are set in the column's settings (gear icon). Each criterion, or a whole section, has a group mode:
+Add groups in New grade right after choosing the sheet, or any time later with **Groups** on the grading screen; they apply to every grade of the sheet. A student is in at most one group. Choose a group in the list and every mark you give applies to all its members. Each criterion, or a whole section, has a group mode:
 
-- **Together**: you grade the group once; its members get the same value and cannot change it alone.
-- **Individual**: every student is graded alone.
-- **Together, changeable per student**: the group's value is copied to every member, and you may change it for a single student; **Use the group's value** puts it back.
+- **Together, changeable per student** (the default): the group's value goes to every member, and you may change it for a single student; the row then says it differs, and **Use the group's value** puts it back.
+- **Together**: one value for the whole group. You can also change it at a member; the change applies to the whole group.
+- **Individual**: every student is graded alone. These rows are not shown for the group; choose a student for them.
 
 ## Sharing {#sharing}
 

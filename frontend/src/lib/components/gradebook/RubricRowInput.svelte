@@ -11,16 +11,14 @@
     levels: readonly number[];
     scheme: GradingScheme;
     cell: RubricCell | undefined;
-    /** Set by the team for everyone: shown, never changed here. */
-    locked?: boolean;
-    /** A line under the title: from the team, or differs from it. */
+    /** A line beside the title: applies to the group, from the group, or differs from it. */
     status?: string;
-    /** Puts the team's value back (rows that differ from it). */
+    /** Puts the group's value back (rows that differ from it). */
     onReset?: () => void;
     onSet: (cell: RubricCell | null) => void;
   }
 
-  let { row, mode, levels, scheme, cell, locked = false, status = undefined, onReset = undefined, onSet }: Props = $props();
+  let { row, mode, levels, scheme, cell, status = undefined, onReset = undefined, onSet }: Props = $props();
 
   let isComment = $derived(row.kind === "comment");
   let scored = $derived(!isComment || !!row.scored);
@@ -49,9 +47,8 @@
       {#each levels as level, i (i)}
         <button
           type="button"
-          disabled={locked}
           aria-pressed={cell?.value === level}
-          class="flex min-h-11 cursor-pointer flex-col items-center gap-0.5 rounded-md border p-1 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 {tone(cell?.value === level)}"
+          class="flex min-h-11 cursor-pointer flex-col items-center gap-0.5 rounded-md border p-1 text-center transition-colors {tone(cell?.value === level)}"
           onclick={() => pickLevel(level)}
         >
           <span class="font-semibold tabular-nums">{level}</span>
@@ -60,11 +57,11 @@
       {/each}
     </div>
   {:else if scored}
-    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" value={cell?.value} disabled={locked} label={row.title} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
+    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" value={cell?.value} label={row.title} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
   {/if}
   {#if isComment}
     {#key cell?.text}
-      <Textarea value={cell?.text ?? ""} rows={2} disabled={locked} aria-label={row.title} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
+      <Textarea value={cell?.text ?? ""} rows={2} aria-label={row.title} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
     {/key}
   {/if}
 </div>

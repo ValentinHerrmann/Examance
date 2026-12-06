@@ -4,7 +4,7 @@
   import { t } from "#lib/i18n";
   import { Badge, Button, Field, Select, Switch, TextInput, Textarea, actionIcons } from "#lib/components/ui";
   import type { RubricContent, RubricRow, RubricTeamMode } from "#lib/db/schema";
-  import { RUBRIC_TEAM_MODES } from "#lib/gradebook/rubrics";
+  import { DEFAULT_TEAM_MODE, RUBRIC_TEAM_MODES } from "#lib/gradebook/rubrics";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
   interface Props {
@@ -72,7 +72,7 @@
     {/if}
     <Field label={$t("rubrics.editor.teamMode")} compact class="min-w-48">
       {#snippet children({ id })}
-        <Select {id} size="sm" value={sectionMode ?? row.teamMode ?? "individual"} disabled={!!sectionMode} onchange={(e: Event) => { const v = (e.currentTarget as HTMLSelectElement).value as RubricTeamMode; row.teamMode = v === "individual" ? undefined : v; onChange(); }}>
+        <Select {id} size="sm" value={sectionMode ?? row.teamMode ?? DEFAULT_TEAM_MODE} disabled={!!sectionMode} onchange={(e: Event) => { const v = (e.currentTarget as HTMLSelectElement).value as RubricTeamMode; row.teamMode = v === DEFAULT_TEAM_MODE ? undefined : v; onChange(); }}>
           {#each RUBRIC_TEAM_MODES as m (m)}<option value={m}>{$t(`rubrics.editor.teamModes.${m}`)}</option>{/each}
         </Select>
       {/snippet}

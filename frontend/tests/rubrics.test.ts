@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RubricContent } from '#lib/db/schema';
-import { rubricMax, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
+import { effectiveTeamMode, rubricMax, rubricProgress, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
 
 const points: RubricContent = {
   mode: 'points',
@@ -52,5 +52,21 @@ describe('criterion sheets', () => {
     expect(teamCells('t', modes, patch, { dev: { value: 1 } })).toEqual({ common: { value: 2, fromTeam: 't' }, dev: { value: 1 } });
     expect(teamCells('t', modes, patch, { dev: { value: 1, fromTeam: 't' } })).toEqual({ common: { value: 2, fromTeam: 't' }, dev: { value: 2, fromTeam: 't' } });
     expect(teamCells('t', modes, { ind: { value: 3 } }, undefined)).toBeNull();
+  });
+
+  it('grades rows of a group together unless the sheet says otherwise', () => {
+    expect(effectiveTeamMode({}, {})).toBe('commonDeviation');
+    expect(effectiveTeamMode({}, { teamMode: 'individual' })).toBe('individual');
+    expect(effectiveTeamMode({ teamMode: 'common' }, { teamMode: 'individual' })).toBe('common');
+  });
+
+  it('reports progress over the counting rows, a typed result as done', () => {
+    const items = [{ id: 'i', rubric: { content: points, gradeId: 'g' } }];
+    expect(rubricProgress(items, () => undefined)).toBe('open');
+    expect(rubricProgress(items, () => ({ a: { value: 1 }, c: { text: 'gut' } }))).toBe('partly');
+    expect(rubricProgress(items, () => ({ a: { value: 1 }, b: { value: 0 }, late: { value: 0 } }))).toBe('done');
+    expect(rubricProgress(items, () => null)).toBe('done');
+    // A group counts only its shared rows: here none, so nothing to report.
+    expect(rubricProgress(items, () => undefined, (mode) => mode === 'common')).toBeNull();
   });
 });

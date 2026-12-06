@@ -1,7 +1,8 @@
 /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): structure, results and team copies. Pure: no stores, Dexie or API, so the agent connector imports it too. */
 import type { GradeEntryRecord, GradeTeam, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection, RubricTeamMode } from '#lib/db/schema';
 
-export const RUBRIC_TEAM_MODES: readonly RubricTeamMode[] = ['common', 'individual', 'commonDeviation'];
+/** The default first, as the editor lists them. */
+export const RUBRIC_TEAM_MODES: readonly RubricTeamMode[] = ['commonDeviation', 'common', 'individual'];
 
 /** The levels of a points sheet when none are set. */
 export const DEFAULT_LEVELS: readonly number[] = [0, 1, 2, 3];
@@ -16,8 +17,11 @@ export const rowsOf = (grade: RubricGrade | undefined): RubricRow[] => grade?.se
 /** Rows that count towards the result: criteria and scored comment rows. */
 export const countsRow = (row: RubricRow): boolean => row.kind === 'criterion' || !!row.scored;
 
-/** A section's mode wins over its rows'; absent everywhere = individual. */
-export const effectiveTeamMode = (section: Pick<RubricSection, 'teamMode'>, row: Pick<RubricRow, 'teamMode'>): RubricTeamMode => section.teamMode ?? row.teamMode ?? 'individual';
+/** A row without a mode (and outside a section with one): given once for the group, changeable per student. */
+export const DEFAULT_TEAM_MODE: RubricTeamMode = 'commonDeviation';
+
+/** A section's mode wins over its rows'; absent everywhere = `DEFAULT_TEAM_MODE`. */
+export const effectiveTeamMode = (section: Pick<RubricSection, 'teamMode'>, row: Pick<RubricRow, 'teamMode'>): RubricTeamMode => section.teamMode ?? row.teamMode ?? DEFAULT_TEAM_MODE;
 
 /** The team mode of every row of a grade, by row id. */
 export function teamModes(grade: RubricGrade | undefined): Map<string, RubricTeamMode> {
@@ -69,7 +73,7 @@ export function teamCells(
   const next: Record<string, RubricCell> = { ...current };
   let changed = false;
   for (const [rowId, cell] of Object.entries(patch)) {
-    const mode = modes.get(rowId) ?? 'individual';
+    const mode = modes.get(rowId) ?? DEFAULT_TEAM_MODE;
     const mine = current?.[rowId];
     if (mode === 'individual') continue;
     if (mode === 'commonDeviation' && mine && (mine.value !== undefined || mine.text) && mine.fromTeam !== teamId) continue;
@@ -78,9 +82,6 @@ export function teamCells(
   }
   return changed ? compactCells(next) : null;
 }
-
-/** Whether a member may change this row themselves: not on common rows of a team they belong to. */
-export const memberMayEdit = (mode: RubricTeamMode, inTeam: boolean): boolean => !inTeam || mode !== 'common';
 
 /** The team's own values on an item: the copy any member still holds, per row. */
 export function teamValues(team: GradeTeam, itemId: string, entries: readonly GradeEntryRecord[]): Record<string, RubricCell> {
@@ -92,6 +93,31 @@ export function teamValues(team: GradeTeam, itemId: string, entries: readonly Gr
     }
   }
   return out;
+}
+
+/** How far grading got: every counting row of every grade filled (or the result typed) = done, some = partly, none = open; null when no row counts. */
+export type RubricProgress = 'done' | 'partly' | 'open';
+
+/** *cellsOf* gives the rows of one item (null: the result was typed, so the item is done); *include* narrows the rows, e.g. a group's shared ones. */
+export function rubricProgress(
+  items: readonly { id: string; rubric?: { content: RubricContent; gradeId: string } }[],
+  cellsOf: (itemId: string) => Readonly<Record<string, RubricCell>> | null | undefined,
+  include: (mode: RubricTeamMode) => boolean = () => true
+): RubricProgress | null {
+  let filled = 0;
+  let total = 0;
+  for (const item of items) {
+    if (!item.rubric) continue;
+    const grade = gradeOf(item.rubric.content, item.rubric.gradeId);
+    const modes = teamModes(grade);
+    const rows = rowsOf(grade).filter((r) => countsRow(r) && include(modes.get(r.id) ?? DEFAULT_TEAM_MODE));
+    const cells = cellsOf(item.id);
+    total += rows.length;
+    filled += cells === null ? rows.length : rows.filter((r) => typeof cells?.[r.id]?.value === 'number').length;
+  }
+  if (total === 0) return null;
+  if (filled === 0) return 'open';
+  return filled >= total ? 'done' : 'partly';
 }
 
 /** Why a sheet's content is not usable, as a stable code; null when it is. */
