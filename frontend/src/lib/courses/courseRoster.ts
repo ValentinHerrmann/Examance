@@ -5,6 +5,7 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 import type { Contact } from '#lib/lms/contacts';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/students/classList';
+import { compareText } from '#lib/utils/listSort';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
 
@@ -43,6 +44,11 @@ export function membersOf(courseId: string, data: Pick<RosterData, 'students' | 
     const student = enrolment.courseId === courseId ? byId.get(enrolment.studentId) : undefined;
     return student ? [{ enrolment, student }] : [];
   });
+}
+
+/** Members in class-list order: by course number, then by name (unnumbered last); the order of every course page. */
+export function classOrder(members: readonly CourseMember[]): CourseMember[] {
+  return [...members].sort((a, b) => (a.enrolment.classPosition ?? 1e9) - (b.enrolment.classPosition ?? 1e9) || compareText(a.student.studentName ?? '', b.student.studentName ?? ''));
 }
 
 /** A member as a class-list row: keyed by the student id (`pseudonymHmac`), the sticker payload as `pseudonymRaw`, the course number as `classPosition`. Never stored as an exam row. */

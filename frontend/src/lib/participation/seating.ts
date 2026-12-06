@@ -148,3 +148,24 @@ export function stripStudent(plans: readonly SeatingPlan[] | undefined, studentI
 export function emptySeats(plans: readonly SeatingPlan[] | undefined): SeatingPlan[] {
   return (plans ?? []).map(({ dayChange: _day, ...plan }) => ({ ...plan, seats: {} }));
 }
+
+/** Every cell of the grid, row by row. */
+export function gridCells(plan: Pick<SeatingPlan, 'cols' | 'rows'> | undefined): { c: number; r: number }[] {
+  if (!plan) return [];
+  return Array.from({ length: plan.rows * plan.cols }, (_, i) => ({ c: i % plan.cols, r: Math.floor(i / plan.cols) }));
+}
+
+/** The table index (`tablesOf` order) of every toggled cell. */
+export function tableIndex(cells: readonly string[]): Map<string, number> {
+  return new Map(tablesOf(cells).flatMap((table, i) => table.map((cell) => [cell, i] as const)));
+}
+
+export type Edge = 'top' | 'bottom' | 'start' | 'end';
+
+/** The sides of a table cell that are its table's outer edge: where the neighbour belongs to no or another table. */
+export function outerEdges(tables: ReadonlyMap<string, number>, c: number, r: number): Edge[] {
+  const own = tables.get(cellKey(c, r));
+  const open = (cc: number, rr: number) => tables.get(cellKey(cc, rr)) !== own;
+  const sides: [Edge, boolean][] = [['top', open(c, r - 1)], ['bottom', open(c, r + 1)], ['start', open(c - 1, r)], ['end', open(c + 1, r)]];
+  return sides.filter(([, isOpen]) => isOpen).map(([edge]) => edge);
+}

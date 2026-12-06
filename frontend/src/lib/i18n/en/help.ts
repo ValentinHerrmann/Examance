@@ -336,6 +336,26 @@ export const help: Translations['help'] = {
                 p1: 'The table shows per term (and, if you like, for the whole year) the weighted averages of each category and overall, to two decimals. Enter the report grade yourself in the last column.',
             },
         },
+        participation: {
+            title: 'Participation',
+            summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',
+            stamp: {
+                h: 'Stamping participation',
+                p1: 'In a course, under “Participation”, choose a stamp at the top: a symbol of your structure, a grade or “Comment”. Every tap on a student logs it with the lesson date and can be undone from the notice at the bottom. A long press (or right-click) and the speech-bubble icon open a field for a comment. Another date holds only until the next load and is highlighted.',
+            },
+            seating: {
+                h: 'Seating plan',
+                p1: 'Under “Seating plans”, create up to ten plans: tap cells of the grid to place tables (touching cells form one table), then seat the students: tap the student first, then the seat. “For today only” changes the seats for one day; the next day the usual plan holds again.',
+            },
+            log: {
+                h: 'Log',
+                p1: 'The clock icon opens a student’s log with every note, earlier periods included: lesson date, when it was typed and every earlier version. Deleted notes stay visible struck through; only a note typed at most 100 minutes ago and never changed is erased for good when deleted. The log can be exported as CSV.',
+            },
+            grade: {
+                h: 'Period and suggested grade',
+                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries and a suggested grade; it counts as a grade only once you take it over in the gradebook. Set a minimum number of entries in the graded work’s settings.',
+            },
+        },
         courses: {
             title: 'Courses and students',
             summary: 'Create classes once, keep time extensions, take them into the next school year.',

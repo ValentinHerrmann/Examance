@@ -8,9 +8,12 @@
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { Mark, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry, itemScale } from "#lib/gradebook/scales";
+  import type { Suggestion } from "#lib/participation/notes";
+  import { takeOverMarks } from "#lib/participation/suggestions";
   import { teamOf } from "#lib/gradebook/teams";
   import { safeLocalStorage } from "#lib/utils/storage";
   import GradeValuePicker from "./GradeValuePicker.svelte";
+  import ParticipationTakeOver from "./ParticipationTakeOver.svelte";
 
   interface Props {
     scheme: GradingScheme;
@@ -20,6 +23,8 @@
     writer: MarkWriter;
     itemId?: string;
     studentId?: string;
+    /** Participation suggestions per item and student (issue #389); the rows of an item with a range offer "Take over". */
+    suggestions?: ReadonlyMap<string, ReadonlyMap<string, Suggestion>>;
     /** The gear: the current item's settings. */
     onSettings?: (item: GradeItemRecord) => void;
     /** Grades for the current item from a list. */
@@ -27,7 +32,7 @@
     onClose: () => void;
   }
 
-  let { scheme, items, members, writer, itemId = undefined, studentId = undefined, onSettings, onImport, onClose }: Props = $props();
+  let { scheme, items, members, writer, itemId = undefined, studentId = undefined, suggestions = undefined, onSettings, onImport, onClose }: Props = $props();
 
   const MODE_KEY = "gradebook_entry_mode";
   const init = untrack(() => ({ itemId: itemId ?? items[0]?.id ?? "", index: Math.max(0, members.findIndex((m) => m.student.id === studentId)), cards: !!studentId }));
@@ -41,6 +46,8 @@
   let item = $derived(items.find((i) => i.id === currentId));
   let scale = $derived(item ? itemScale(item, scheme) : scheme.scale);
   let member = $derived(members[index]);
+  let itemSuggestions = $derived(item?.participation ? suggestions?.get(item.id) : undefined);
+  let memberSuggestion = $derived(member ? itemSuggestions?.get(member.student.id) : undefined);
   const entryOf = (sid: string) => writer.entryOf(currentId, sid);
   const nameOf = (sid: string) => members.find((m) => m.student.id === sid)?.student.studentName ?? "";
 
@@ -87,6 +94,15 @@
     offerUndo(await writer.mark(item, sid, m), nameOf(sid), m);
   }
 
+  /** Every counting suggestion becomes a grade on the item's scale (grades keep two decimals, 0-15 points are whole), `takenFrom` remembering it; one Undo for all. */
+  async function takeOverAll() {
+    if (!item || !itemSuggestions) return;
+    const { marks, skipped } = takeOverMarks(item, scheme, itemSuggestions, members.map((m) => m.student.id));
+    const undo = marks.length ? await writer.importMarks(item, marks) : null;
+    const message = $t("gradebook.entry.takeOverAllDone", { count: marks.length, skipped });
+    notice?.show({ message, action: undo ? { label: $t("gradebook.entry.undo"), onClick: () => void undo() } : undefined, timeoutMs: 6000, progress: true });
+  }
+
   async function markTeam(teamId: string, m: Mark) {
     if (!item) return;
     offerUndo(await writer.markTeam(item, teamId, m), item.teams?.find((x) => x.id === teamId)?.name ?? "", m);
@@ -114,6 +130,7 @@
           </Select>
         {/snippet}
       </Field>
+      {#if itemSuggestions}<Button variant="outlined" onClick={() => void takeOverAll()}>{$t("gradebook.takeOver.takeAll")}</Button>{/if}
       {#if item && onImport}<Button iconOnly variant="outlined" severity="secondary" icon={actionIcons.import} ariaLabel={$t("gradebook.import.open")} title={$t("gradebook.import.open")} onClick={() => item && onImport(item)} />{/if}
       {#if item && onSettings}<Button iconOnly variant="outlined" severity="secondary" icon={faGear} ariaLabel={$t("gradebook.entry.settings")} title={$t("gradebook.entry.settings")} onClick={() => item && onSettings(item)} />{/if}
       <div class="flex gap-1" role="group" aria-label={$t("gradebook.entry.mode")}>
@@ -147,12 +164,14 @@
         <ul class="m-0 flex min-h-0 list-none flex-col divide-y divide-line overflow-y-auto p-0">
           {#each members as m (m.student.id)}
             {@const entry = entryOf(m.student.id)}
+            {@const sugg = itemSuggestions?.get(m.student.id)}
             <li class="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:gap-4">
               <span class="min-w-0 font-medium sm:w-48 sm:shrink-0">
                 {m.student.studentName}
                 {#if entry?.fromTeam}<span class="ms-1 text-xs text-muted">{$t("gradebook.entry.fromTeam", { team: teamOf(item.teams, m.student.id)?.name ?? "" })}</span>{/if}
               </span>
               <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={m.student.studentName ?? ""} onPick={(v) => mark(m.student.id, v)} />
+              {#if sugg}<ParticipationTakeOver {scheme} {item} suggestion={sugg} {entry} onTake={(v, from) => mark(m.student.id, { value: v, takenFrom: from })} />{/if}
             </li>
           {/each}
         </ul>
@@ -165,6 +184,7 @@
           <div class="flex justify-center">
             <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v, more) => mark(member.student.id, v, true, more)} />
           </div>
+          {#if memberSuggestion}<ParticipationTakeOver {scheme} {item} suggestion={memberSuggestion} {entry} onTake={(v, from) => mark(member.student.id, { value: v, takenFrom: from })} />{/if}
           {#if waitingAt === index}<p class="m-0 text-sm text-muted" aria-live="polite">{$t("gradebook.entry.tendencyWait")}</p>{/if}
           {#key `${currentId}|${member.student.id}`}
             <Textarea

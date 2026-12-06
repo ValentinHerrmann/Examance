@@ -7,6 +7,12 @@ import { compareText } from '#lib/utils/listSort';
 /** The fields a teacher types; everything else of a note is bookkeeping. */
 export type NoteFields = Pick<ParticipationNoteRecord, 'date' | 'symbol' | 'value' | 'tendency' | 'comment'>;
 
+/** A note's mark: a symbol, or a direct grade with an optional tendency. */
+export type NoteMark = Pick<NoteFields, 'symbol' | 'value' | 'tendency'>;
+
+/** What a tap on a student logs: a mark, or `'comment'`, which opens the comment sheet instead. */
+export type Stamp = NoteMark | 'comment';
+
 /** A note deleted this long after it was typed, and never edited, is erased for good instead of leaving a tombstone. */
 export const FRESH_MINUTES = 100;
 const FRESH_MS = FRESH_MINUTES * 60_000;
@@ -85,6 +91,35 @@ export function suggestion(notes: readonly ParticipationNoteRecord[], scheme: Pi
   return { value, count, belowMin, points: null };
 }
 
+/** One student's figures for a list or seat: live notes, unreadable ones and, with a period, its suggestion. */
+export interface StudentStats {
+  count: number;
+  unreadable: number;
+  suggestion: Suggestion | null;
+}
+
+/** Figures of one student's notes (already inside *range* when given). */
+export function studentStats(own: readonly ParticipationNoteRecord[], scheme: Pick<GradingScheme, 'symbols' | 'participation'>, range?: ParticipationRange): StudentStats {
+  return { ...entryCount(own), suggestion: range ? suggestion(own, scheme, range) : null };
+}
+
+/** Notes grouped by student id, in their given order. */
+export function notesByStudent<T extends ParticipationNoteRecord>(notes: readonly T[]): Map<string, T[]> {
+  const byStudent = new Map<string, T[]>();
+  for (const note of notes) {
+    const own = byStudent.get(note.studentId);
+    if (own) own.push(note);
+    else byStudent.set(note.studentId, [note]);
+  }
+  return byStudent;
+}
+
+/** Figures per student id: notes inside *range* when given (with its suggestion), else every note; students without notes are absent (use `studentStats([])`). */
+export function statsByStudent(notes: readonly ParticipationNoteRecord[], scheme: Pick<GradingScheme, 'symbols' | 'participation'>, range?: ParticipationRange): Map<string, StudentStats> {
+  const byStudent = notesByStudent(range ? notesInRange(notes, range) : notes);
+  return new Map([...byStudent].map(([id, own]) => [id, studentStats(own, scheme, range)]));
+}
+
 /** The note's typed fields as one history version replaced at *at*. */
 function versionOf(note: ParticipationNoteRecord, at: string): ParticipationNoteVersion {
   return { at, date: note.date ?? '', symbol: note.symbol, value: note.value, tendency: note.tendency, comment: note.comment, deletedAt: note.deletedAt };
@@ -120,7 +155,8 @@ export const NOTES_CSV_HEADER: readonly string[] = ['Student', 'Lesson date', 'M
 /** Status cell of a CSV row. */
 export type NoteCsvStatus = 'current' | 'superseded' | 'deleted' | 'unreadable';
 
-function markText(v: Pick<ParticipationNoteRecord, 'symbol' | 'value' | 'tendency'>, scheme?: Pick<GradingScheme, 'scale' | 'tendencies'>): string {
+/** How a note's mark reads: its symbol, else its direct grade (tendency only where the scheme shows tendencies); empty for a comment-only note. */
+export function markText(v: Pick<ParticipationNoteRecord, 'symbol' | 'value' | 'tendency'>, scheme?: Pick<GradingScheme, 'scale' | 'tendencies'>): string {
   if (v.symbol) return v.symbol;
   if (typeof v.value !== 'number') return '';
   const tendency = scheme?.scale === 'grades' && !scheme.tendencies ? undefined : v.tendency;

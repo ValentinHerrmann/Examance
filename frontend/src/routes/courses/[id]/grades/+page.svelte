@@ -15,15 +15,19 @@
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
+  import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { termOf } from "#lib/gradebook/schemes";
+  import { NoteWriter } from "#lib/participation/noteWriter.svelte";
+  import { changedCells, suggestionsFor } from "#lib/participation/suggestions";
+  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { courseHref, examHref } from "#lib/utils/links";
+  import { courseHref, courseParticipationHref, examHref } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
   import { today } from "#lib/courses/courseRoster";
 
@@ -44,9 +48,12 @@
   let draft = $state.raw<GradeItemRecord | null>(null);
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   let importer: ReturnType<typeof GradeImportDialog> | undefined = $state();
+  let log: ReturnType<typeof StudentLog> | undefined = $state();
+  let notesFailed = $state(false);
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new MarkWriter(key, entriesChanged);
+  const noteWriter = new NoteWriter(key);
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
@@ -64,12 +71,30 @@
     ...(finalForScope ? [finalForScope] : []),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
+  /** Participation suggestions per item and student, and the taken-over grades they have moved away from. */
+  let suggestions = $derived(scheme && data ? suggestionsFor(data.items, noteWriter.notes, scheme, members.map((m) => m.student.id)) : new Map());
+  let changed = $derived(changedCells(data?.entries ?? [], suggestions));
+  let logMembers = $derived(members.map((m) => ({ id: m.student.id, name: m.student.studentName ?? "" })));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
   function keptScope(current: string, terms: readonly GradeTerm[]): string {
     if (current === "year" || terms.some((x) => x.id === current)) return current;
     return termOf(today(), terms) ?? "year";
+  }
+
+  /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
+  async function loadNotes(id: string, items: readonly GradeItemRecord[]) {
+    notesFailed = false;
+    if (!items.some((i) => i.participation)) {
+      noteWriter.reset(id, []);
+      return;
+    }
+    try {
+      await noteWriter.load(id);
+    } catch {
+      notesFailed = true;
+    }
   }
 
   async function load(id: string, clear = true) {
@@ -90,6 +115,8 @@
       }
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
+      await loadNotes(id, loaded.items);
+      if (isStale()) return;
       const s = loaded.course.gradingScheme;
       if (s) scope = keptScope(scope, s.terms);
       if (!s || !loaded.exams.length) {
@@ -132,6 +159,23 @@
     notice?.show({ message, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
   }
 
+  /** An oral item collects participation notes: stored at once (the page needs it), then the participation page opens on it. */
+  async function startParticipation(item: GradeItemRecord) {
+    newGradeOpen = false;
+    try {
+      await gradeItemRepository.save(item, key());
+      await goto(courseParticipationHref(courseId, { item: item.id }));
+    } catch {
+      notice?.show({ message: $t("gradebook.takeOver.createFailed"), timeoutMs: 6000 });
+    }
+  }
+
+  function openLog(studentId: string) {
+    cell = null;
+    entry = null;
+    log?.open(studentId);
+  }
+
   function startGrade(item: GradeItemRecord) {
     newGradeOpen = false;
     draft = item;
@@ -172,6 +216,7 @@
     data = { ...data, items: known ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item], stored: new Set([...data.stored, item.id]), entries };
     if (draft?.id === item.id) draft = null;
     writer.reset(data.entries, data.stored);
+    if (item.participation && !noteWriter.notes.length) void loadNotes(courseId, data.items);
     // A new graded work goes straight to its class list.
     if (!known && item.type !== "exam" && item.type !== "final") entry = { itemId: item.id };
   }
@@ -261,6 +306,9 @@
           </ul>
         </Alert>
       {/if}
+      {#if notesFailed}
+        <Alert severity="warning" class="mb-4">{$t("gradebook.takeOver.notesFailed")}</Alert>
+      {/if}
       {#if unlinked > 0}
         <Alert severity="info" class="mb-4">{$t("gradebook.unlinked", { count: unlinked })}</Alert>
       {/if}
@@ -289,6 +337,7 @@
             {scope}
             finalItem={scope === "year" ? undefined : finalForScope}
             {readonly}
+            {changed}
             onCell={openCell}
             onItem={openItem}
           />
@@ -317,7 +366,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -328,6 +377,8 @@
       studentId={c.studentId}
       studentName={members.find((m) => m.student.id === c.studentId)?.student.studentName ?? ""}
       {writer}
+      suggestion={suggestions.get(c.item.id)?.get(c.studentId)}
+      onOpenLog={openLog}
       anchor={c.anchor}
       onSaved={offerUndo}
       onMove={moveCell}
@@ -346,6 +397,7 @@
     members={entry.studentId ? members : activeMembers}
     itemId={entry.itemId}
     studentId={entry.studentId}
+    {suggestions}
     {writer}
     onImport={openImport}
     onSettings={(item) => {
@@ -359,6 +411,7 @@
   />
 {/if}
 {#if course && scheme}
+  <StudentLog bind:this={log} {course} {scheme} members={logMembers} writer={noteWriter} {readonly} />
   <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {members} {writer} onDone={imported} />
 {/if}
 <FloatingNotice bind:this={notice} placement="bottom" />

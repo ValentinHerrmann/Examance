@@ -6,20 +6,22 @@
   import { today } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
   import { newGradeItem } from "#lib/gradebook/gradebookData";
-  import { ITEM_TYPES } from "#lib/gradebook/schemes";
+  import { ITEM_TYPES, termOf, termRange } from "#lib/gradebook/schemes";
 
   interface Props {
     courseId: string;
     scheme: GradingScheme;
     /** The item to grade now (not stored until its first grade). */
     onCreate: (item: GradeItemRecord) => void;
+    /** "Oral" collects participation notes: the item (with its range) is stored at once and the participation page opens. */
+    onParticipation: (item: GradeItemRecord) => void;
     onMore: () => void;
     /** "Import from list…": grades from a pasted list or file. */
     onImport: () => void;
     onClose: () => void;
   }
 
-  let { courseId, scheme, onCreate, onMore, onImport, onClose }: Props = $props();
+  let { courseId, scheme, onCreate, onParticipation, onMore, onImport, onClose }: Props = $props();
 
   const ICONS: Record<string, IconDefinition> = {
     oral: faComments,
@@ -38,8 +40,16 @@
     onCreate(newGradeItem(courseId, type, name, scheme, today()));
   }
 
+  /** The term of today as the period; the date is its start, so the item sorts and counts in that term. */
+  function createParticipation() {
+    const range = termRange(today(), scheme.terms);
+    const item = newGradeItem(courseId, "oral", translate("gradebook.types.oral"), scheme, range.from);
+    onParticipation({ ...item, termId: termOf(range.from, scheme.terms), participation: range });
+  }
+
   function pick(type: GradeItemType) {
     if (type === "other") askingName = true;
+    else if (type === "oral") createParticipation();
     else create(type);
   }
 </script>

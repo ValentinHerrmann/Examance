@@ -23,12 +23,14 @@
     /** The final-grade item of the shown term, when one is shown. */
     finalItem?: GradeItemRecord;
     readonly?: boolean;
+    /** `itemId|studentId` of taken-over participation grades whose suggestion has moved on (issue #389). */
+    changed?: ReadonlySet<string>;
     /** A tap on a grade cell, with the cell to anchor the popover at. */
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
     onItem: (item: GradeItemRecord) => void;
   }
 
-  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onItem }: Props = $props();
+  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, changed = new Set<string>(), onCell, onItem }: Props = $props();
 
   /** Items of the scope per category, by date. */
   let columns = $derived(
@@ -43,15 +45,16 @@
   let entryMap = $derived(new Map(entries.map((e) => [`${e.itemId}|${e.studentId}`, e])));
   const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string } {
+  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string; changed?: boolean } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
-    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note } : { text: "" };
+    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note, changed: changed.has(`${item.id}|${sid}`) } : { text: "" };
   }
 
+  const cellLabel = (student: string, item: string, isChanged?: boolean) => $t("gradebook.table.cellLabel", { student, item }) + (isChanged ? `, ${$t("gradebook.table.changedLabel")}` : "");
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
   const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
   const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
@@ -96,15 +99,15 @@
               {@const cell = cellText(item, sid)}
               <td class="text-center tabular-nums">
                 {#if item.type === "exam" || readonly}
-                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : undefined}>{cell.text}</span>
+                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : undefined}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}
                 {:else}
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
                     title={cell.note}
-                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" })}
+                    aria-label={cellLabel(m.student.studentName ?? "", item.title ?? "", cell.changed)}
                     data-cell="{item.id}|{sid}"
-                    onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button
+                    onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}{#if cell.changed}<span aria-hidden="true" class="text-warning-fg"> ≠</span>{/if}</button
                   >
                 {/if}
               </td>

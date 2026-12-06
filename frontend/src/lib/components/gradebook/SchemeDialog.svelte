@@ -3,7 +3,7 @@
   import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
-  import type { CourseRecord, CourseScale, GradingScheme } from "#lib/db/schema";
+  import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
   import { SCHEME_TEMPLATES, newCategoryId, newTermId, schemeFromTemplate, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, saveScheme, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
@@ -42,6 +42,28 @@
     if (!m) return null;
     const [d, mo] = [Number(m[1]), Number(m[2])];
     return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
+  }
+
+  let calc = $derived(draft.participation?.calc ?? "mean");
+  let thresholds = $derived(draft.participation?.thresholds ?? []);
+
+  function setCalc(next: "mean" | "points") {
+    draft.participation = { calc: next, thresholds: draft.participation?.thresholds };
+  }
+
+  /** Steps stay ordered by points (numeric compare), so the list reads like the table it is. */
+  function setThresholds(next: ParticipationThreshold[]) {
+    draft.participation = { calc: "points", thresholds: [...next].sort((a, b) => a.minPoints - b.minPoints) };
+  }
+
+  /** A typed step cell commits on change; text that is no number goes back to the stored one. */
+  function setThreshold(i: number, field: keyof ParticipationThreshold, input: HTMLInputElement) {
+    const n = parseDecimal(input.value);
+    if (n === null) {
+      input.value = String(thresholds[i][field]);
+      return;
+    }
+    setThresholds(thresholds.map((th, j) => (j === i ? { ...th, [field]: n } : th)));
   }
 
   let invalid = $derived(
@@ -195,16 +217,50 @@
               value={sym.value === null ? "" : String(sym.value)}
               size="sm"
               inputmode="decimal"
-              class="w-24"
+              class="w-32"
               placeholder={$t("gradebook.scheme.noteOnly")}
               aria-label={$t("gradebook.scheme.symbolValue")}
               oninput={(e: Event) => (draft.symbols[i].value = parseDecimal((e.currentTarget as HTMLInputElement).value))}
             />
+            {#if calc === "points"}
+              <TextInput
+                value={sym.points === undefined ? "" : String(sym.points)}
+                size="sm"
+                inputmode="decimal"
+                class="w-20"
+                placeholder={$t("gradebook.scheme.symbolPoints")}
+                aria-label={$t("gradebook.scheme.symbolPoints")}
+                oninput={(e: Event) => (draft.symbols[i].points = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? undefined)}
+              />
+            {/if}
             <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.scheme.removeSymbol")} onClick={() => (draft.symbols = draft.symbols.filter((_, j) => j !== i))} />
           </li>
         {/each}
       </ul>
       <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => (draft.symbols = [...draft.symbols, { symbol: "", value: null }])}>{$t("gradebook.scheme.addSymbol")}</Button>
+    </section>
+
+    <section>
+      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.scheme.participationTitle")}</h3>
+      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.participationHint")}</p>
+      <div class="flex flex-wrap gap-4" role="radiogroup" aria-label={$t("gradebook.scheme.calc")}>
+        <Radio name="participation-calc" value="mean" group={calc} label={$t("gradebook.scheme.calcMean")} onchange={() => setCalc("mean")} />
+        <Radio name="participation-calc" value="points" group={calc} label={$t("gradebook.scheme.calcPoints")} onchange={() => setCalc("points")} />
+      </div>
+      {#if calc === "points"}
+        <h4 class="mt-4 mb-1 text-sm font-semibold">{$t("gradebook.scheme.thresholdsTitle")}</h4>
+        <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.scheme.thresholdsHint")}</p>
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          {#each thresholds as th, i (i)}
+            <li class="flex items-center gap-2">
+              <TextInput value={String(th.minPoints)} size="sm" inputmode="decimal" class="w-24" aria-label={$t("gradebook.scheme.thresholdMin")} onchange={(e: Event) => setThreshold(i, "minPoints", e.currentTarget as HTMLInputElement)} />
+              <TextInput value={String(th.value)} size="sm" inputmode="decimal" class="w-24" aria-label={$t("gradebook.scheme.thresholdValue")} onchange={(e: Event) => setThreshold(i, "value", e.currentTarget as HTMLInputElement)} />
+              <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.scheme.removeThreshold")} onClick={() => setThresholds(thresholds.filter((_, j) => j !== i))} />
+            </li>
+          {/each}
+        </ul>
+        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => setThresholds([...thresholds, { minPoints: 0, value: draft.scale === "grades" ? 3 : 8 }])}>{$t("gradebook.scheme.addThreshold")}</Button>
+      {/if}
     </section>
   </div>
   {#snippet footer()}

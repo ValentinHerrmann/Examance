@@ -335,6 +335,26 @@ export const help = {
                 p1: 'Die Tabelle zeigt je Halbjahr (und auf Wunsch für das ganze Jahr) die gewichteten Durchschnitte jeder Kategorie und insgesamt, auf zwei Stellen. Die Zeugnisnote tragen Sie selbst in der letzten Spalte ein.',
             },
         },
+        participation: {
+            title: 'Mitarbeit',
+            summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',
+            stamp: {
+                h: 'Mitarbeit stempeln',
+                p1: 'Im Kurs unter „Mitarbeit“ wählen Sie oben einen Stempel: ein Symbol Ihres Schemas, eine Note oder „Kommentar“. Jeder Tipp auf einen Schüler trägt ihn mit dem Unterrichtsdatum ein und lässt sich in der Meldung unten rückgängig machen. Langes Drücken (oder Rechtsklick) und das Sprechblasen-Symbol öffnen ein Feld für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
+            },
+            seating: {
+                h: 'Sitzplan',
+                p1: 'Unter „Sitzpläne“ legen Sie bis zu zehn Pläne an: Tippen Sie Felder des Rasters an, um Tische zu setzen (aneinanderliegende Felder bilden einen Tisch), und setzen Sie dann Schüler: erst den Schüler antippen, dann den Platz. „Nur für heute“ ändert die Plätze für einen Tag; am nächsten Tag gilt wieder der gewohnte Plan.',
+            },
+            log: {
+                h: 'Protokoll',
+                p1: 'Das Uhr-Symbol öffnet das Protokoll eines Schülers mit allen Einträgen, auch aus früheren Zeiträumen: Unterrichtsdatum, Zeitpunkt der Eingabe und jede frühere Fassung. Gelöschte Einträge bleiben durchgestrichen sichtbar; nur ein Eintrag, der vor höchstens 100 Minuten getippt und nie geändert wurde, wird beim Löschen ganz entfernt. Das Protokoll lässt sich als CSV exportieren.',
+            },
+            grade: {
+                h: 'Zeitraum und Notenvorschlag',
+                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler die Zahl der Einträge und einen Notenvorschlag; erst wenn Sie ihn im Notenbuch übernehmen, zählt er als Note. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung ein.',
+            },
+        },
         courses: {
             title: 'Kurse und Schüler',
             summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',
