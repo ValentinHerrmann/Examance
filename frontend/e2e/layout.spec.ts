@@ -643,13 +643,18 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   const narrow = (page.viewportSize()?.width ?? 0) < 768;
   if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
+  // A wide room (12 columns, tables at both edges) must still fit the view's width: it scales instead of scrolling.
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.cell', { row: 1, col: 12 }) }).click();
   // The view shows the active plan and leaves a plan without tables to its empty state.
   await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
   await settleLayout(page);
-  // The default 6-column plan fits the narrowest phone without sideways scrolling.
+  // Even a 12-column plan fits the narrowest phone without sideways scrolling.
   const view = page.getByRole('region');
   const overflow = await view.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow, 'seating plan scrolls sideways').toBeLessThanOrEqual(1);
