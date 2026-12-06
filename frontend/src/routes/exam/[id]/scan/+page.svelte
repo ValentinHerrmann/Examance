@@ -39,12 +39,14 @@
     QrWorkerResponse,
   } from "#lib/workers/qrWorker";
   import type {
+    OmrStraightenRequest,
+    OmrStraightenResponse,
     OmrWorkerRequest,
     OmrWorkerResponse,
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
+  import { deleteScans, splitScan, SplitRefused, straightenScanPages } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -125,7 +127,7 @@
   /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
   let previewSeq = 0;
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
-  let omrPool: WorkerPool<OmrWorkerRequest, OmrWorkerResponse> | null = null;
+  let omrPool: WorkerPool<OmrWorkerRequest | OmrStraightenRequest, OmrWorkerResponse | OmrStraightenResponse> | null = null;
 
   /** Per exam version label: the templates a page may have been printed with, pins newest first, then the current layout (issues #239, #339, #348). */
   let omrContextFor: ((label?: string) => Promise<OmrContext | null>) | null = null;
@@ -541,6 +543,7 @@
         getSessionKey: () => get(sessionStore).sessionKey,
         qrPool,
         omrPool,
+        straightenPool: omrPool,
         getOmrContext: (label) => (omrAvailable && omrContextFor ? omrContextFor(label) : null),
         exam: get(examNavContext)?.exam ?? undefined,
         omrSettings: get(omrSettingsStore),
@@ -602,6 +605,22 @@
   async function afterRearrange(message: string) {
     await loadScannedSubmissions();
     alert(message);
+  }
+
+  async function handleStraighten(item: ScannedSubmissionItem) {
+    const session = get(sessionStore);
+    try {
+      const { straightened } = await straightenScanPages(examId, item.id, { key: session.sessionKey, fallbackKey: session.fallbackSessionKey });
+      if (straightened) await loadScannedSubmissions();
+      alert(straightened ? translate("scanning.straighten.done", { count: straightened }) : translate("scanning.straighten.none"));
+    } catch (err: any) {
+      if (err instanceof SplitRefused) {
+        alert(translate(err.key, err.params));
+        return;
+      }
+      console.error("Straightening failed:", err);
+      alert(translate("scanning.straighten.error", { message: err?.message || err }));
+    }
   }
 
   async function handleSplitSubmission(item: ScannedSubmissionItem) {
@@ -688,6 +707,7 @@
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
+      onStraighten={handleStraighten}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onDeleteGrading={handleDeleteGrading}
       onDelete={handleDeleteScan}

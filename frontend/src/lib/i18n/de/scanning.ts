@@ -40,6 +40,7 @@ export const scanning = {
         exportPdf: 'PDF exportieren',
         split: 'Aufteilen',
         rearrange: 'Seiten ordnen',
+        straighten: 'Seiten gerade ausrichten',
         more: 'Weitere Aktionen',
         deleteGrading: 'Bewertung löschen',
         delete: 'Löschen',
@@ -58,6 +59,12 @@ export const scanning = {
         savingBooklet: 'Speichere Schülerheft {current} von {total} ({pages} Seite(n))…',
         failed: 'Import abgebrochen: {message}. Prüfen Sie die Liste unten und laden Sie fehlende Dateien erneut hoch.',
         complete: 'Fertig! {fileCount} Datei(en) ({pageCount} Seite(n)) in {bookletCount} Schülerabgabe(n) eingelesen.',
+    },
+    straighten: {
+        graded: 'Dieser Scan ist schon korrigiert (Anmerkungen oder eingetragene Punkte). Entfernen Sie die Korrektur zuerst, dann lassen sich seine Seiten gerade ausrichten.',
+        done: '{count} schief gescannte Seite(n) gerade ausgerichtet.',
+        none: 'Keine schiefe Seite gefunden: Alle Seiten liegen gerade oder ihre Eckmarken sind nicht lesbar.',
+        error: 'Seiten konnten nicht gerade ausgerichtet werden: {message}',
     },
     rearrange: {
         title: 'Seiten ordnen — {label}',

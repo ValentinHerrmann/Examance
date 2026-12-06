@@ -1,4 +1,4 @@
-/** Delete and split of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
+/** Delete, split, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
 import { openScan, sealScan } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, PseudonymVersion } from '#lib/db/schema';
 import { joinKey } from '#lib/crypto/pseudonymKey';
@@ -7,9 +7,14 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
-import { addPlaceholderPage, carryAttachments, placeholderOf } from '#lib/scan/scanPdf';
+import { addPlaceholderPage, carryAttachments, placeholderOf, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
+import { estimateSkew, shouldStraighten } from '#lib/scan/straighten';
 import { missingPagesOf, orderOf, scannedSources, type Arrangement } from '#lib/scan/pageArrangement';
-import { rereadWithVersionTemplates } from '#lib/grading/mcRerun';
+import { renderScanPage, rereadWithVersionTemplates } from '#lib/grading/mcRerun';
+import { createOmrRun } from '#lib/grading/omrSettings';
+import { omrSettingsStore } from '#lib/stores/omrSettings';
+import { loadPdfjs } from '#lib/pdf/pdfjs';
+import { get } from 'svelte/store';
 import { newTrashGroup } from '#lib/trash/group';
 import type { TranslationKey } from '#lib/i18n/types';
 
@@ -208,4 +213,56 @@ export async function rearrangeScan(
   const saved = await submissionRepository.getById(examId, id, activeKey);
   const reread = saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false;
   return { missing: missingPagesOf(arr), reread };
+}
+
+/** The tilt of each scanned page of *bytes* worth turning back, by 0-based page index; placeholders and pages straightened before are skipped. */
+async function tiltsOf(bytes: Uint8Array, skip: ReadonlySet<number>): Promise<Map<number, number>> {
+  const scanScale = createOmrRun('rerun', get(omrSettingsStore)).params.scanScale;
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({ data: bytes.slice() });
+  const pdf = await task.promise;
+  const tilts = new Map<number, number>();
+  try {
+    for (let i = 0; i < pdf.numPages; i++) {
+      if (skip.has(i)) continue;
+      const image = await renderScanPage(pdf, i + 1, scanScale); // NOSONAR: one page at a time keeps memory bounded
+      const deg = image ? estimateSkew(image, scanScale)?.deg : null;
+      if (shouldStraighten(deg)) tilts.set(i, deg);
+    }
+  } finally {
+    await task.destroy();
+  }
+  return tilts;
+}
+
+/** Turns the tilted pages of a stored scan straight (docs/dev/omr.md "Straightening"): every page kept, the scanned content embedded unchanged, the A3 original carried; then its MC answers are read again. Refuses a scan with hand grading, whose marks would no longer sit on the writing. Returns how many pages were turned. */
+export async function straightenScanPages(
+  examId: string,
+  id: string,
+  keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
+): Promise<{ straightened: number; reread: boolean }> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
+  const bytes = await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null);
+  const lib = await import('pdf-lib');
+  const src = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  const skip = new Set(src.getPages().flatMap((page, i) => (placeholderOf(lib, page) !== null || straightenedOf(lib, page) !== null ? [i] : [])));
+  const tilts = await tiltsOf(bytes, skip);
+  if (!tilts.size) return { straightened: 0, reread: false };
+
+  const out = await lib.PDFDocument.create();
+  for (let i = 0; i < src.getPageCount(); i++) {
+    const deg = tilts.get(i);
+    if (deg === undefined) out.addPage((await out.copyPages(src, [i]))[0]); // NOSONAR: page order matters
+    else await straightenPage(lib, out, src.getPage(i), deg); // NOSONAR: page order matters
+  }
+  await carryAttachments(lib, src, out);
+  const sealed = await sealScan(id, await out.save(), activeKey);
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey);
+
+  // Detections were made on the tilted pages: read the MC answers again on the straight ones.
+  const saved = await submissionRepository.getById(examId, id, activeKey);
+  const reread = saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false;
+  return { straightened: tilts.size, reread };
 }

@@ -42,6 +42,7 @@ export const scanning: Translations['scanning'] = {
         exportPdf: 'Export PDF',
         split: 'Split',
         rearrange: 'Arrange pages',
+        straighten: 'Straighten pages',
         more: 'More actions',
         deleteGrading: 'Delete Grading',
         delete: 'Delete',
@@ -60,6 +61,12 @@ export const scanning: Translations['scanning'] = {
         savingBooklet: 'Saving student booklet {current} of {total} ({pages} page(s))...',
         failed: 'Import stopped: {message}. Check the list below and upload the missing files again.',
         complete: 'Complete! Ingested {fileCount} file(s) ({pageCount} page(s)) into {bookletCount} student submission booklet(s).',
+    },
+    straighten: {
+        graded: 'This scan is already graded (annotations or entered scores). Remove the grading first, then its pages can be straightened.',
+        done: '{count} tilted page(s) straightened.',
+        none: 'No tilted page found: every page is straight or its corner markers cannot be read.',
+        error: 'Pages could not be straightened: {message}',
     },
     rearrange: {
         title: 'Arrange pages — {label}',

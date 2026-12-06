@@ -80,7 +80,8 @@ const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =
     return p && (p.bubbles.length > 0 || p.fiducials.length > 0);
   });
 
-async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
+/** One stored scan page rendered at *scanScale* (as the upload read it); null without a 2D context. */
+export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
   const pdfPage = await pdfDoc.getPage(pageNum);
   const viewport = scanViewport(pdfPage, scanScale);
   const canvas = document.createElement("canvas");
