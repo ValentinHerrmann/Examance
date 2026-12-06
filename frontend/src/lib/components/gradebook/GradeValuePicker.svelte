@@ -19,8 +19,8 @@
     size?: "sm" | "lg";
     disabled?: boolean;
     label: string;
-    /** An empty mark removes the grade. */
-    onPick: (mark: Mark) => void;
+    /** An empty mark removes the grade; *tendencyMayFollow* is set for a bare digit while + and − are offered. */
+    onPick: (mark: Mark, tendencyMayFollow?: boolean) => void;
   }
 
   let { scale, scheme, value = undefined, symbol = undefined, tendency = undefined, maxPoints = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
@@ -38,7 +38,7 @@
   const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
   function pickDigit(digit: number) {
-    if (digit !== value) onPick({ value: digit });
+    if (digit !== value) onPick({ value: digit }, model.kind === "grades" && model.tendencies && (tendencyAllowed(digit, "+") || tendencyAllowed(digit, "-")));
   }
 
   function toggleTendency(next: GradeTendency) {

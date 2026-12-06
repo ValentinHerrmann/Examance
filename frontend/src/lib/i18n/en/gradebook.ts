@@ -139,6 +139,7 @@ export const gradebook: Translations['gradebook'] = {
         previous: 'Back',
         next: 'Next',
         autoNext: 'Move on after a grade',
+        tendencyWait: 'Tendency? Tap + or − now, otherwise it moves on shortly.',
         tendency: 'Tendency',
         tendencyPlus: 'Tendency plus',
         tendencyMinus: 'Tendency minus',

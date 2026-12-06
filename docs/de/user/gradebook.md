@@ -53,7 +53,7 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 **Die Klassenliste** ist für Handy oder Tablet im Unterricht gemacht:
 
 - **Liste**: die ganze Klasse mit je einer Reihe von Notenknöpfen; ein Tippen speichert.
-- **Schüler für Schüler**: eine große Karte je Schüler mit großen Notenknöpfen und einer Notiz auf Wunsch. Nach jeder Note geht es von selbst weiter (abschaltbar mit **Nach der Note weiter**).
+- **Schüler für Schüler**: eine große Karte je Schüler mit großen Notenknöpfen und einer Notiz auf Wunsch. Nach jeder Note geht es von selbst weiter (abschaltbar mit **Nach der Note weiter**); nach einer bloßen Ziffer wartet es kurz, damit Sie noch **+** oder **−** tippen können, was sofort weitergeht.
 - Das Zahnrad oben öffnet die Einstellungen der angezeigten Bewertung.
 
 Jede Note wird sofort gespeichert. Eine Meldung unten zeigt, was gespeichert wurde, mit **Rückgängig** für einige Sekunden. Ein erneutes Tippen auf die gewählte Note ändert nichts; **✕** entfernt die Note (sie kommt in den [Papierkorb](trash.md)).

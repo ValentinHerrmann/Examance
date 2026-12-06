@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Entering grades for one item (issue #375), made for phones in the classroom: a list of the class with a value picker per row, or one student at a time as a card that moves on after each mark. Every mark saves at once through the page's `MarkWriter` and offers Undo. Shared by every item type until a type gets its own flow. */
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { faChevronLeft, faChevronRight, faGear, faList, faTableCellsLarge } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Field, FloatingNotice, Modal, SaveStatus, Select, Switch, Textarea, actionIcons } from "#lib/components/ui";
@@ -56,9 +56,34 @@
     notice?.show({ message: `${who}: ${text}`, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
   }
 
-  async function mark(sid: string, m: Mark, advance = false) {
+  /** After a bare digit the card waits this long for + or − before moving on. */
+  const TENDENCY_WAIT_MS = 1500;
+  let pendingNext: ReturnType<typeof setTimeout> | undefined;
+  /** The card that waits for + or −; the hint shows only there. */
+  let waitingAt = $state<number | null>(null);
+
+  /** Moves to the next student, now or after the tendency wait; a manual move in between wins. */
+  function moveOn(waitMs: number) {
+    clearTimeout(pendingNext);
+    const from = index;
+    waitingAt = waitMs > 0 ? from : null;
+    const go = () => {
+      waitingAt = null;
+      if (index === from) index = Math.min(members.length - 1, index + 1);
+    };
+    if (waitMs > 0) pendingNext = setTimeout(go, waitMs);
+    else go();
+  }
+
+  onDestroy(() => clearTimeout(pendingNext));
+
+  async function mark(sid: string, m: Mark, advance = false, tendencyMayFollow = false) {
     if (!item) return;
-    if (advance && autoNext && mode === "cards" && (m.value !== undefined || m.symbol)) index = Math.min(members.length - 1, index + 1);
+    if (advance && autoNext && mode === "cards" && (m.value !== undefined || m.symbol)) moveOn(tendencyMayFollow ? TENDENCY_WAIT_MS : 0);
+    else if (waitingAt === index) {
+      clearTimeout(pendingNext);
+      waitingAt = null;
+    }
     offerUndo(await writer.mark(item, sid, m), nameOf(sid), m);
   }
 
@@ -138,8 +163,9 @@
           <div class="text-2xl font-semibold">{member.student.studentName}</div>
           {#if entry?.fromTeam}<div class="text-sm text-muted">{$t("gradebook.entry.fromTeam", { team: teamOf(item.teams, member.student.id)?.name ?? "" })}</div>{/if}
           <div class="flex justify-center">
-            <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v) => mark(member.student.id, v, true)} />
+            <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v, more) => mark(member.student.id, v, true, more)} />
           </div>
+          {#if waitingAt === index}<p class="m-0 text-sm text-muted" aria-live="polite">{$t("gradebook.entry.tendencyWait")}</p>{/if}
           {#key `${currentId}|${member.student.id}`}
             <Textarea
               value={entry?.note ?? ""}

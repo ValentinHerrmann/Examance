@@ -137,6 +137,7 @@ export const gradebook = {
         previous: 'Zurück',
         next: 'Weiter',
         autoNext: 'Nach der Note weiter',
+        tendencyWait: 'Tendenz? Jetzt + oder − tippen, sonst geht es gleich weiter.',
         invalidPoints: 'Ungültige Punktzahl',
         tendency: 'Tendenz',
         tendencyPlus: 'Tendenz plus',

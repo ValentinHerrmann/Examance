@@ -53,7 +53,7 @@ For the averages everything is converted to the course's scale: points and grade
 **The class list** is made for the phone or tablet in class:
 
 - **List**: the whole class with a row of grade buttons each; one tap saves.
-- **One student at a time**: a large card per student with big grade buttons and an optional note. After each grade it moves on by itself (switch off with **Move on after a grade**).
+- **One student at a time**: a large card per student with big grade buttons and an optional note. After each grade it moves on by itself (switch off with **Move on after a grade**); after a bare digit it waits a moment, so you can still tap **+** or **−**, which moves on at once.
 - The gear at the top opens the settings of the shown item.
 
 Every grade is saved at once. A notice at the bottom shows what was saved, with **Undo** for a few seconds. Tapping the chosen grade again changes nothing; **✕** removes the grade (it goes to the [trash](trash.md)).
