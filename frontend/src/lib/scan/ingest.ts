@@ -23,9 +23,12 @@ import { versionIdOf } from "#lib/exam/versions";
 import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
 import { addPlaceholderPage, attachOriginals, carryAttachments, halfImage, isA3Landscape, isLandscape, placeholderOf, splitA3 } from "#lib/scan/scanPdf";
+import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
 import type {
   OmrExerciseAnswerKey,
   OmrExerciseResult,
+  OmrTiltRequest,
+  OmrTiltResponse,
   OmrWorkerRequest,
   OmrWorkerResponse,
 } from "#lib/workers/omrWorker";
@@ -39,6 +42,8 @@ export interface PdfPageRef {
   original?: { doc: PDFDocument; index: number };
   /** A side of an extra sheet (code `EXM1:X`, issue #228): kept after the exam's pages, never read by OMR. */
   extra?: boolean;
+  /** The page's tilt from its corner markers (clockwise on screen), when measured; the page is stored as scanned. */
+  tiltDeg?: number;
 }
 
 export interface StudentBooklet {
@@ -74,6 +79,8 @@ export type IngestWarning =
   | { kind: "unknownId"; fileName: string; id: string }
   /** A student's scan lacks printed pages: placeholders stand in until they are scanned. */
   | { kind: "missingPages"; student: string; pages: number[]; submissionId: string }
+  /** Pages of this upload look tilted (`TILT_NOTICE_DEG` or more): stored as scanned; the teacher may straighten them in `StraightenPagesDialog`. */
+  | { kind: "tiltedPages"; student: string; count: number; submissionId: string }
   /** Pages without a readable page code (loose paper with a sticker, issue #228): kept after the exam's pages; a note, not a fault. */
   | { kind: "extraPages"; student: string; count: number }
   /** Printed pages this student's scan already holds (scanned again, or a second student whose sticker was not read): kept at the end, their MC answers not read (issue #283). */
@@ -124,7 +131,9 @@ export interface IngestDeps {
   /** Read at each use, never cached: the key can change while a long upload runs. */
   getSessionKey: () => CryptoKey | null;
   qrPool: Dispatcher<QrWorkerRequest, QrWorkerResponse> | null;
-  omrPool: Dispatcher<OmrWorkerRequest, OmrWorkerResponse> | null;
+  omrPool: Dispatcher<OmrWorkerRequest, OmrWorkerResponse | OmrTiltResponse> | null;
+  /** Measures each page's tilt so tilted pages can be named after the upload (docs/dev/omr.md "Tilted pages"); absent measures nothing. Pages are never turned at upload. */
+  tiltPool?: Dispatcher<OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null;
   /** Read per page with the booklet's version label (absent: no page code read, the default version): null while that version has no usable OMR template (it may finish loading mid-upload); a promise while another version's templates load. */
   getOmrContext: (versionLabel?: string) => OmrContext | null | Promise<OmrContext | null>;
   /** The exam's versions: a page code's label picks the booklet's version; absent reads every page as the default version. */
@@ -419,7 +428,10 @@ class ScanPass {
           await this.processPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
         } else {
           // Scan and group immediately, dropping imageData after use
-          await this.processPage(fileName, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+          const ref: PdfPageRef = { doc: pdfLibDoc, index: pIdx - 1 };
+          const tiltDeg = await this.measureTilt(imageData); // NOSONAR: one page at a time keeps only one page's pixels alive
+          if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
+          await this.processPage(fileName, imageData, ref, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
         }
       } finally {
         page.cleanup();
@@ -427,6 +439,19 @@ class ScanPass {
     }
 
     await source.loadingTask.destroy();
+  }
+
+  /** The page's tilt from its corner markers, or null when unknown; a failed estimate never stops the upload. */
+  private async measureTilt(image: ImageData): Promise<number | null> {
+    const pool = this.deps.tiltPool;
+    if (!pool) return null;
+    try {
+      const res = await pool.dispatch({ type: "MEASURE_TILT", imageData: image, scanScale: this.omrRun.params.scanScale });
+      return res.type === "TILT_RESULT" ? res.tiltDeg : null;
+    } catch (err) {
+      console.warn("Tilt estimate failed:", err);
+      return null;
+    }
   }
 
   /** Both halves of a landscape scan hold a page code of any exam. */
@@ -678,6 +703,8 @@ async function assembleBooklet(
   if (originals.length) await attachOriginals(lib, out, originals, earlier?.doc ?? null);
   else if (earlier) await carryAttachments(lib, earlier.doc, out);
   if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing, submissionId });
+  const tilted = booklet.pageRefs.filter((r) => r.tiltDeg !== undefined && Math.abs(r.tiltDeg) >= TILT_NOTICE_DEG).length;
+  if (tilted) warnings.push({ kind: "tiltedPages", student: label, count: tilted, submissionId });
   // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
   const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
   if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });

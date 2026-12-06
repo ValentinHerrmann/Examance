@@ -1,4 +1,4 @@
-/** Stored scan PDFs (issue #220, docs/dev/multi_sheet_exams.md): placeholders for pages not scanned yet, the original A3 scan kept as an attachment, and A3 booklet sheets split into A4 halves. Nothing here ever drops a scanned page. */
+/** Stored scan PDFs (issue #220, docs/dev/multi_sheet_exams.md): placeholders for pages not scanned yet, the original A3 scan kept as an attachment, A3 booklet sheets split into A4 halves and tilted pages turned straight. Nothing here ever drops a scanned page. */
 
 import type { PDFDocument, PDFPage, PDFRawStream } from 'pdf-lib';
 
@@ -6,6 +6,8 @@ type PdfLib = typeof import('pdf-lib');
 
 /** Page-dictionary key of a placeholder page; its value is the printed page number it stands for. */
 const MISSING_KEY = 'ExamanceMissing';
+/** Page-dictionary key of a straightened page; its value is the tilt in degrees it was turned back by. */
+const STRAIGHTENED_KEY = 'ExamanceStraightened';
 /** File name of the original A3 scan pages attached to a booklet's scan PDF. */
 export const ORIGINAL_SCAN_NAME = 'original-scan.pdf';
 const A4: [number, number] = [595.28, 841.89];
@@ -27,6 +29,29 @@ export async function addPlaceholderPage(lib: PdfLib, doc: PDFDocument, page: nu
 /** Printed page number of a placeholder page, or null for a scanned page. */
 export function placeholderOf(lib: PdfLib, page: PDFPage): number | null {
   const value = page.node.lookupMaybe(lib.PDFName.of(MISSING_KEY), lib.PDFNumber);
+  return value ? value.asNumber() : null;
+}
+
+/** Appends *page* turned back by *tiltDeg* (clockwise on screen) about its centre and returns its index: same size and /Rotate, the scanned content embedded unchanged (never painted over), white where the turn leaves a gap. */
+export async function straightenPage(lib: PdfLib, into: PDFDocument, page: PDFPage, tiltDeg: number): Promise<number> {
+  const { x, y, width, height } = page.getMediaBox();
+  const embedded = await into.embedPage(page, { left: x, bottom: y, right: x + width, top: y + height });
+  const out = into.addPage([width, height]);
+  out.drawRectangle({ x: 0, y: 0, width, height, color: lib.rgb(1, 1, 1) });
+  // PDF space points up, so a clockwise tilt on screen is undone by a counter-clockwise (positive) turn; /Rotate is a turn too, so the order does not matter.
+  const r = (tiltDeg * Math.PI) / 180;
+  const [cx, cy] = [width / 2, height / 2];
+  const anchor = { x: cx - (cx * Math.cos(r) - cy * Math.sin(r)), y: cy - (cx * Math.sin(r) + cy * Math.cos(r)) };
+  out.drawPage(embedded, { ...anchor, width, height, rotate: lib.degrees(tiltDeg) });
+  const angle = page.getRotation().angle;
+  if (angle) out.setRotation(lib.degrees(angle));
+  out.node.set(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber.of(Math.round(tiltDeg * 100) / 100));
+  return into.getPageCount() - 1;
+}
+
+/** The tilt a page was straightened by, or null for a page stored as scanned. */
+export function straightenedOf(lib: PdfLib, page: PDFPage): number | null {
+  const value = page.node.lookupMaybe(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber);
   return value ? value.asNumber() : null;
 }
 
