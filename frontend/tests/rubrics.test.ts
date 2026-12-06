@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import type { RubricContent } from '#lib/db/schema';
+import { effectiveTeamMode, rubricMax, rubricProgress, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
+
+const points: RubricContent = {
+  mode: 'points',
+  levels: [0, 1, 2, 3],
+  grades: [
+    {
+      id: 'g',
+      title: 'Note',
+      sections: [
+        {
+          id: 's',
+          title: 'Inhalt',
+          rows: [
+            { id: 'a', kind: 'criterion', title: 'Struktur' },
+            { id: 'b', kind: 'criterion', title: 'Fachwissen', factor: 2 },
+            { id: 'late', kind: 'criterion', title: 'Pünktlichkeit', factor: -5 },
+            { id: 'c', kind: 'comment', title: 'Kommentar' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+describe('criterion sheets', () => {
+  it('counts only positive factors in the maximum and deducts negative ones', () => {
+    expect(rubricMax(points, 'g')).toBe(9);
+    expect(rubricValue(points, 'g', { a: { value: 3 }, b: { value: 2 }, late: { value: 1 } })).toBe(2);
+    expect(rubricValue(points, 'g', { a: { value: 0 }, late: { value: 1 } })).toBe(0);
+    expect(rubricValue(points, 'g', { c: { text: 'gut' } })).toBeNull();
+  });
+
+  it('takes the weighted mean on a grades sheet', () => {
+    const grades: RubricContent = { mode: 'grades', grades: [{ id: 'g', title: 'N', sections: [{ id: 's', title: '', rows: [{ id: 'x', kind: 'criterion', title: 'X', weight: 2 }, { id: 'y', kind: 'criterion', title: 'Y' }] }] }] };
+    expect(rubricValue(grades, 'g', { x: { value: 1 }, y: { value: 4 } })).toBe(2);
+  });
+
+  it('refuses duplicate ids and levels that do not ascend', () => {
+    expect(validateRubric(points)).toBeNull();
+    expect(validateRubric({ ...points, levels: [0, 2, 1] })).toBe('levels');
+    const dup = structuredClone(points);
+    dup.grades[0].sections[0].rows[1].id = 'a';
+    expect(validateRubric(dup)).toBe('duplicateId');
+  });
+
+  it('copies team values to members by mode', () => {
+    const modes = new Map([['common', 'common'], ['dev', 'commonDeviation'], ['ind', 'individual']] as const);
+    const patch = { common: { value: 2 }, dev: { value: 2 }, ind: { value: 2 } };
+    expect(teamCells('t', modes, patch, { dev: { value: 1 } })).toEqual({ common: { value: 2, fromTeam: 't' }, dev: { value: 1 } });
+    expect(teamCells('t', modes, patch, { dev: { value: 1, fromTeam: 't' } })).toEqual({ common: { value: 2, fromTeam: 't' }, dev: { value: 2, fromTeam: 't' } });
+    expect(teamCells('t', modes, { ind: { value: 3 } }, undefined)).toBeNull();
+  });
+
+  it('grades rows of a group together unless the sheet says otherwise', () => {
+    expect(effectiveTeamMode({}, {})).toBe('commonDeviation');
+    expect(effectiveTeamMode({}, { teamMode: 'individual' })).toBe('individual');
+    expect(effectiveTeamMode({ teamMode: 'common' }, { teamMode: 'individual' })).toBe('common');
+  });
+
+  it('reports progress over the counting rows, a typed result as done', () => {
+    const items = [{ id: 'i', rubric: { content: points, gradeId: 'g' } }];
+    expect(rubricProgress(items, () => undefined)).toBe('open');
+    expect(rubricProgress(items, () => ({ a: { value: 1 }, c: { text: 'gut' } }))).toBe('partly');
+    expect(rubricProgress(items, () => ({ a: { value: 1 }, b: { value: 0 }, late: { value: 0 } }))).toBe('done');
+    expect(rubricProgress(items, () => null)).toBe('done');
+    // A group counts only its shared rows: here none, so nothing to report.
+    expect(rubricProgress(items, () => undefined, (mode) => mode === 'common')).toBeNull();
+  });
+});

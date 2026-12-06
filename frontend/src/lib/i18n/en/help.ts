@@ -325,15 +325,35 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'New grade',
-                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, teams or another category; tapping the column header changes it later. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
+                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; tapping the column header changes it later. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
             },
             s3: {
                 h: 'Entering grades',
-                p1: 'Tap a cell of the table: grades are 1 to 6 with an optional + or −, points go through the groups 15–13 down to 0. With a mouse and keyboard, type “2-” and Enter to move on to the next student. Every grade is saved at once and can be undone from the notice at the bottom; ✕ removes it. The class list (as a list or one student at a time) is made for the phone in class; teams get one grade that you can change for single members.',
+                p1: 'Tap a cell of the table: grades are 1 to 6 with an optional + or −, points go through the groups 15–13 down to 0. With a mouse and keyboard, type “2-” and Enter to move on to the next student. Every grade is saved at once and can be undone from the notice at the bottom; ✕ removes it. The class list (as a list or one student at a time) is made for the phone in class; groups get one grade that you can change for single members.',
             },
             s4: {
                 h: 'Averages',
                 p1: 'The table shows per term (and, if you like, for the whole year) the weighted averages of each category and overall, to two decimals. Enter the report grade yourself in the last column.',
+            },
+        },
+        rubrics: {
+            title: 'Criterion sheets',
+            summary: 'Criteria for presentations and projects: points with a factor or a grade per criterion, for groups too.',
+            s1: {
+                h: 'Create a sheet',
+                p1: 'Under “Criterion sheets” you create a sheet. With “Points per criterion” every criterion gets levels such as 0–3 points with a description per level and a factor; a negative factor is a deduction (for example −5 for being late). With “Grade per criterion” every criterion gets a grade with a weight. Comment rows take free text and, if you like, a score that counts like a criterion. One sheet can give several grades, each from its own sections.',
+            },
+            s2: {
+                h: 'Grade with the sheet',
+                p1: 'In a course gradebook, choose presentation or project in “New grade”; the next step lets you pick a sheet, create a new one or grade without a sheet. Each grade of the sheet becomes its own column. On the left you see groups and students with their progress (done, partly, open), on the right the sheet: tap levels or grades and write comments; “Next” moves on. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. The sheet is copied when you start: later changes to the sheet never change grades given.',
+            },
+            s3: {
+                h: 'Groups',
+                p1: 'Add groups right after choosing the sheet, or later while grading with “Groups”; they apply to every grade of the sheet. Choose a group on the left and every mark applies to all its members. Per criterion or section the sheet decides: together, changeable per student (the default), together (a change at one member applies to the whole group) or individual (only per student).',
+            },
+            s4: {
+                h: 'Print and share',
+                p1: 'Print a blank sheet, or the filled-in sheets of the class from the gradebook. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
             },
         },
         courses: {

@@ -8,6 +8,8 @@ export type AgentScope =
   | 'exercises:write'
   | 'exams:read'
   | 'exams:write'
+  | 'rubrics:read'
+  | 'rubrics:write'
   | 'library:shared'
   | 'compile:server'
   | 'results:read'

@@ -37,7 +37,7 @@ For the averages everything is converted to the course's scale: points and grade
 
 **Leave out of the averages** keeps an item in the table without counting it.
 
-**Teams.** Presentations and projects can have teams. In the class list a team gets one grade that every member takes over; change single members afterwards, and their own grade stays.
+**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
 
 **Exams** linked to the course appear on their own, with the grade from each exam's grading key. A click on the exam's column header sets its category, weight and term. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
 
@@ -101,4 +101,4 @@ The **Report** column takes the grade you decide yourself for the term; it does 
 
 ## Privacy {#privacy}
 
-Grades, notes, titles and teams are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.
+Grades, notes, titles and groups are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.

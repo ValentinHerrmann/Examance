@@ -324,15 +324,35 @@ export const help = {
             },
             s2: {
                 h: 'Neue Note',
-                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Teams oder einer anderen Kategorie; ein Tipp auf die Spaltenüberschrift ändert sie später. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
+                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; ein Tipp auf die Spaltenüberschrift ändert sie später. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
             },
             s3: {
                 h: 'Noten eintragen',
-                p1: 'Tippen Sie auf eine Zelle der Tabelle: Noten wählen Sie mit 1 bis 6 und auf Wunsch + oder −, Punkte über die Gruppen 15–13 bis 0. Mit Maus und Tastatur tippen Sie „2-“ und Enter, und es geht zum nächsten Schüler. Jede Note wird sofort gespeichert und lässt sich in der Meldung unten rückgängig machen; ✕ entfernt sie. Die Klassenliste (als Liste oder Schüler für Schüler) ist für das Handy im Unterricht gemacht; Teams erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
+                p1: 'Tippen Sie auf eine Zelle der Tabelle: Noten wählen Sie mit 1 bis 6 und auf Wunsch + oder −, Punkte über die Gruppen 15–13 bis 0. Mit Maus und Tastatur tippen Sie „2-“ und Enter, und es geht zum nächsten Schüler. Jede Note wird sofort gespeichert und lässt sich in der Meldung unten rückgängig machen; ✕ entfernt sie. Die Klassenliste (als Liste oder Schüler für Schüler) ist für das Handy im Unterricht gemacht; Gruppen erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
             },
             s4: {
                 h: 'Durchschnitte',
                 p1: 'Die Tabelle zeigt je Halbjahr (und auf Wunsch für das ganze Jahr) die gewichteten Durchschnitte jeder Kategorie und insgesamt, auf zwei Stellen. Die Zeugnisnote tragen Sie selbst in der letzten Spalte ein.',
+            },
+        },
+        rubrics: {
+            title: 'Bewertungsbögen',
+            summary: 'Kriterien für Referate und Projekte: Punkte mit Faktor oder eine Note je Kriterium, auch für Gruppen.',
+            s1: {
+                h: 'Bogen anlegen',
+                p1: 'Unter „Bewertungsbögen“ legen Sie einen Bogen an. Bei „Punkte pro Kriterium“ bekommt jedes Kriterium Stufen wie 0–3 BE mit einer Beschreibung je Stufe und einen Faktor; ein negativer Faktor ist ein Abzug (etwa −5 für Unpünktlichkeit). Bei „Note pro Kriterium“ bekommt jedes Kriterium eine Note mit Gewicht. Kommentarzeilen nehmen freien Text auf und auf Wunsch eine Bewertung, die wie ein Kriterium zählt. Ein Bogen kann mehrere Noten ergeben, jede aus eigenen Abschnitten.',
+            },
+            s2: {
+                h: 'Mit dem Bogen bewerten',
+                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ Referat oder Projekt; im nächsten Schritt wählen Sie einen Bogen, legen einen neuen an oder bewerten ohne Bogen. Jede Note des Bogens wird eine eigene Spalte. Links sehen Sie Gruppen und Schüler mit ihrem Stand (fertig, teilweise, offen), rechts den Bogen: Tippen Sie Stufen oder Noten an und schreiben Sie Kommentare; „Weiter“ führt zum Nächsten. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. Der Bogen wird beim Anlegen kopiert: spätere Änderungen am Bogen ändern keine vergebenen Noten.',
+            },
+            s3: {
+                h: 'Gruppen',
+                p1: 'Gruppen legen Sie gleich nach der Wahl des Bogens an oder später beim Bewerten über „Gruppen“; sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
+            },
+            s4: {
+                h: 'Drucken und teilen',
+                p1: 'Drucken Sie einen leeren Bogen oder im Notenbuch die ausgefüllten Bögen der Klasse. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
             },
         },
         courses: {

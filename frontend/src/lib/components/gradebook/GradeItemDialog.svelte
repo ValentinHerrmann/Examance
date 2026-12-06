@@ -1,11 +1,10 @@
 <script lang="ts">
-  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and teams. An exam's item only takes the gradebook settings; its title and grades come from the exam. */
+  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. */
   import { untrack } from "svelte";
-  import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Checkbox, ConfirmDialog, Field, Modal, Select, Switch, TextInput, actionIcons } from "#lib/components/ui";
+  import { Button, ConfirmDialog, Field, Modal, Select, Switch, TextInput, actionIcons } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
-  import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
+  import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradeTeam, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf } from "#lib/gradebook/schemes";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -14,6 +13,7 @@
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
+  import TeamEditor from "./TeamEditor.svelte";
 
   interface Props {
     courseId: string;
@@ -36,8 +36,8 @@
   type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
   const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
 
-  // Local edit buffer, snapshotted on save.
-  const start: GradeItemRecord = untrack(() => item ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
+  // Local edit buffer, snapshotted on save; a snapshot, since structuredClone (and IndexedDB) refuse Svelte proxies.
+  const start: GradeItemRecord = untrack(() => $state.snapshot(item) ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
   const initialScheme = untrack(() => scheme);
   let draft = $state({
     title: start.title ?? "",
@@ -51,14 +51,16 @@
     keyPreset: (start.gradingKey?.preset && start.gradingKey.preset !== "custom" ? start.gradingKey.preset : "linear_50") as KeyPreset,
     weight: String(start.weight ?? 1),
     excluded: !!start.excluded,
-    teams: structuredClone(start.teams ?? []),
   });
+  let teams = $state.raw<GradeTeam[]>(start.teams ?? []);
   let termTouched = $state(!!start.termId);
   let busy = $state(false);
   let error = $state("");
   let confirmDelete = $state(false);
 
   let isExam = $derived(start.type === "exam");
+  /** A column made from a criterion sheet: scale and maximum come from the sheet. */
+  let fromSheet = $derived(!!start.rubric);
   let modalTitle = $derived.by(() => {
     if (!item) return $t("gradebook.item.newTitle");
     return isExam ? $t("gradebook.item.examTitle", { title: start.title ?? "" }) : $t("gradebook.item.editTitle");
@@ -83,19 +85,6 @@
     if (!termTouched) draft.termId = termOf(date, scheme.terms) ?? draft.termId;
   }
 
-  function addTeam() {
-    draft.teams = [...draft.teams, { id: crypto.randomUUID(), name: $t("gradebook.item.teamName", { n: draft.teams.length + 1 }), memberIds: [] }];
-  }
-
-  function toggleMember(teamId: string, studentId: string, on: boolean) {
-    // A student is in at most one team of an item.
-    // A student belongs to one team at most, so ticking moves them.
-    draft.teams = draft.teams.map((team) => {
-      const others = team.memberIds.filter((id) => id !== studentId);
-      return { ...team, memberIds: team.id === teamId && on ? [...others, studentId] : others };
-    });
-  }
-
   async function save() {
     busy = true;
     error = "";
@@ -115,7 +104,7 @@
         gradingKey: d.scale === "raw" && scheme.scale === "grades" ? { preset: d.keyPreset, cutoffs: getPresetCutoffs(d.keyPreset) } : undefined,
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
-        teams: d.teams.filter((team) => team.memberIds.length > 0),
+        teams: teams.filter((team) => team.memberIds.length > 0),
       };
       onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
@@ -183,7 +172,10 @@
         </Select>
       {/snippet}
     </Field>
-    {#if !isExam}
+    {#if fromSheet}
+      <p class="m-0 text-sm text-muted @md:col-span-2">{$t("gradebook.rubric.sheetNote", { name: start.rubric?.sheetName ?? "" })}</p>
+    {/if}
+    {#if !isExam && !fromSheet}
       <Field label={$t("gradebook.item.scale")} info={$t("gradebook.item.scaleInfo")}>
         {#snippet children({ id })}
           <Select {id} bind:value={draft.scale}>
@@ -196,9 +188,11 @@
       {#if scaleBlocked}<p class="m-0 text-sm text-danger-fg" role="alert">{$t("gradebook.item.scaleBlocked")}</p>{/if}
     {/if}
     {#if !isExam && resolvedScale === "raw"}
-      <Field label={$t("gradebook.item.maxPoints")}>
-        {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
-      </Field>
+      {#if !fromSheet}
+        <Field label={$t("gradebook.item.maxPoints")}>
+          {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
+        </Field>
+      {/if}
       {#if scheme.scale === "grades"}
         <Field label={$t("gradebook.item.gradingKey")} info={$t("gradebook.item.gradingKeyInfo")}>
           {#snippet children({ id })}
@@ -216,24 +210,11 @@
     </div>
   </div>
 
-  {#if !isExam && (draft.type === "presentation" || draft.type === "project" || draft.teams.length > 0)}
+  {#if !isExam && (draft.type === "presentation" || draft.type === "project" || teams.length > 0)}
     <section class="mt-6">
-      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.item.teams")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.item.teamsHint")}</p>
-      {#each draft.teams as team (team.id)}
-        <div class="mb-3 rounded-md border border-line p-3">
-          <div class="mb-2 flex items-center gap-2">
-            <TextInput bind:value={team.name} size="sm" class="min-w-0 flex-1" aria-label={$t("gradebook.item.teamNameLabel")} />
-            <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.item.removeTeam")} onClick={() => (draft.teams = draft.teams.filter((x) => x.id !== team.id))} />
-          </div>
-          <div class="grid grid-cols-1 gap-1 @md:grid-cols-2">
-            {#each members as m (m.student.id)}
-              <Checkbox checked={team.memberIds.includes(m.student.id)} label={m.student.studentName ?? ""} onChange={(on) => toggleMember(team.id, m.student.id, on)} />
-            {/each}
-          </div>
-        </div>
-      {/each}
-      <Button size="sm" variant="text" icon={faPlus} onClick={addTeam}>{$t("gradebook.item.addTeam")}</Button>
+      <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.teams.title")}</h3>
+      <p class="mt-0 mb-2 text-sm text-muted">{fromSheet ? $t("gradebook.teams.sheetHint") : $t("gradebook.teams.hint")}</p>
+      <TeamEditor {teams} {members} onChange={(next) => (teams = next)} />
     </section>
   {/if}
 

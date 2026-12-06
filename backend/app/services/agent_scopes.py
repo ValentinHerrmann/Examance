@@ -10,6 +10,8 @@ EXERCISES_READ = "exercises:read"
 EXERCISES_WRITE = "exercises:write"
 EXAMS_READ = "exams:read"
 EXAMS_WRITE = "exams:write"
+RUBRICS_READ = "rubrics:read"
+RUBRICS_WRITE = "rubrics:write"
 LIBRARY_SHARED = "library:shared"
 COMPILE_SERVER = "compile:server"
 RESULTS_READ = "results:read"
@@ -24,6 +26,8 @@ CONTENT_SCOPES = (
     EXERCISES_WRITE,
     EXAMS_READ,
     EXAMS_WRITE,
+    RUBRICS_READ,
+    RUBRICS_WRITE,
     LIBRARY_SHARED,
     COMPILE_SERVER,
 )
@@ -33,6 +37,7 @@ ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
 SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
     EXERCISES_WRITE: (EXERCISES_READ,),
     EXAMS_WRITE: (EXAMS_READ, EXERCISES_READ),
+    RUBRICS_WRITE: (RUBRICS_READ,),
     SCORES_WRITE: (RESULTS_READ,),
     ANNOTATIONS_WRITE: (SCANS_READ, SCORES_WRITE),
 }
@@ -67,6 +72,15 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     # Shared library: browse and copy into the own library.
     ("GET", f"{_V1}/exercises/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/exercises/{{exercise_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    # Criterion sheets (issue #387): the own library, delete through the trash; sharing stays the teacher's consent.
+    ("GET", f"{_V1}/criterion-sheets"): frozenset({RUBRICS_READ}),
+    ("POST", f"{_V1}/criterion-sheets"): frozenset({RUBRICS_WRITE}),
+    ("GET", f"{_V1}/criterion-sheets/{{sheet_id}}"): frozenset({RUBRICS_READ}),
+    ("PATCH", f"{_V1}/criterion-sheets/{{sheet_id}}"): frozenset({RUBRICS_WRITE}),
+    ("DELETE", f"{_V1}/criterion-sheets/{{sheet_id}}"): frozenset({RUBRICS_WRITE}),
+    ("GET", f"{_V1}/criterion-sheets/shared"): frozenset({LIBRARY_SHARED}),
+    ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/resync"): frozenset({LIBRARY_SHARED}),
     # Exams; exercise assignment and order travel in the exam PATCH. No exam DELETE: it takes results with it.
     # `results:read` reads exams too: results mean nothing without their exercises, maxima and grading key.
     ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ, RESULTS_READ}),

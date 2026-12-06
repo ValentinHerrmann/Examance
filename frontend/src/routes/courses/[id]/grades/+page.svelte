@@ -14,13 +14,15 @@
   import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
+  import RubricEntry from "#lib/components/gradebook/RubricEntry.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import { isActive } from "#lib/courses/courseRoster";
-  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTeam, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
-  import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { finalItem, loadExamGrades, loadGradebook, saveRubricTeams, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { termOf } from "#lib/gradebook/schemes";
+  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { courseHref, examHref } from "#lib/utils/links";
@@ -36,10 +38,12 @@
   let scope = $state("");
   let finalForScope = $state.raw<GradeItemRecord | undefined>(undefined);
   let schemeOpen = $state(false);
-  let itemDialog = $state<{ item?: GradeItemRecord } | null>(null);
+  let itemDialog = $state.raw<{ item?: GradeItemRecord } | null>(null);
   let entry = $state<{ itemId?: string; studentId?: string } | null>(null);
-  let cell = $state<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
+  let cell = $state.raw<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
   let newGradeOpen = $state(false);
+  /** The criterion-sheet entry (issue #387): the items of one use of a sheet, optionally at a student. */
+  let rubric = $state<{ group: string; studentId?: string } | null>(null);
   /** A New-grade item not stored yet: it joins the items with its first grade. */
   let draft = $state.raw<GradeItemRecord | null>(null);
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
@@ -60,10 +64,19 @@
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
   let entryItems = $derived([
-    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final") ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
+    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final" && !i.rubric) ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
     ...(finalForScope ? [finalForScope] : []),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
+  const groupOf = (item: GradeItemRecord) => item.rubricGroup ?? item.id;
+  /** The open sheet's items in the sheet's order of grades. */
+  let rubricItems = $derived.by(() => {
+    if (!rubric || !data) return [];
+    const group = rubric.group;
+    const items = data.items.filter((i) => i.rubric && groupOf(i) === group);
+    const order = (i: GradeItemRecord) => i.rubric?.content.grades.findIndex((g) => g.id === i.rubric?.gradeId) ?? 0;
+    return items.sort((a, b) => order(a) - order(b));
+  });
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
@@ -110,6 +123,10 @@
   const reload = () => load(courseId, false);
 
   function openCell(item: GradeItemRecord, studentId: string, el: HTMLElement) {
+    if (item.rubric) {
+      rubric = { group: groupOf(item), studentId };
+      return;
+    }
     const r = el.getBoundingClientRect();
     cell = { item, studentId, anchor: { x: r.left, y: r.bottom } };
   }
@@ -136,6 +153,20 @@
     newGradeOpen = false;
     draft = item;
     entry = { itemId: item.id };
+  }
+
+  /** A sheet's items are stored at once (they are columns before the first grade), then its entry opens. */
+  async function startRubric(items: GradeItemRecord[]) {
+    newGradeOpen = false;
+    if (!data || !items.length) return;
+    try {
+      for (const item of items) await gradeItemRepository.save(item, key()); // NOSONAR: one item at a time
+      data = { ...data, items: [...data.items, ...items], stored: new Set([...data.stored, ...items.map((i) => i.id)]) };
+      writer.reset(data.entries, data.stored);
+      rubric = { group: groupOf(items[0]) };
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : String(err);
+    }
   }
 
   /** Every entry point opens the one import dialog; from an item's class list it fills that item. */
@@ -173,7 +204,26 @@
     if (draft?.id === item.id) draft = null;
     writer.reset(data.entries, data.stored);
     // A new graded work goes straight to its class list.
-    if (!known && item.type !== "exam" && item.type !== "final") entry = { itemId: item.id };
+    if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric) entry = { itemId: item.id };
+    if (item.rubricGroup) void shareTeams(item);
+  }
+
+  /** Groups belong to one use of a sheet: every column of it gets them (issue #387). Throws, so the groups dialog shows the error. */
+  async function saveTeams(items: readonly GradeItemRecord[], teams: GradeTeam[]) {
+    const saved = await saveRubricTeams(items, teams, key());
+    const byId = new Map(saved.map((i) => [i.id, i]));
+    if (data) data = { ...data, items: data.items.map((i) => byId.get(i.id) ?? i) };
+  }
+
+  /** The item dialog changed one column's groups: the other columns of the sheet follow, then the sheet's entry opens again. */
+  async function shareTeams(item: GradeItemRecord) {
+    if (!data) return;
+    try {
+      await saveTeams(data.items.filter((i) => i.id !== item.id && i.rubricGroup === item.rubricGroup), item.teams ?? []);
+      rubric = { group: groupOf(item) };
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : String(err);
+    }
   }
 
   function itemDeleted(itemId: string) {
@@ -317,7 +367,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} members={activeMembers} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -356,6 +406,21 @@
       entry = null;
       draft = null;
     }}
+  />
+{/if}
+{#if rubric && scheme && rubricItems.length}
+  <RubricEntry
+    {scheme}
+    items={rubricItems}
+    members={rubric.studentId ? members : activeMembers}
+    studentId={rubric.studentId}
+    {writer}
+    onTeams={readonly ? undefined : (teams) => saveTeams(rubricItems, teams)}
+    onSettings={readonly ? undefined : (item) => {
+      rubric = null;
+      itemDialog = { item };
+    }}
+    onClose={() => (rubric = null)}
   />
 {/if}
 {#if course && scheme}
