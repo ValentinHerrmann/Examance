@@ -59,7 +59,7 @@
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
   import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
-  import TiltNotes from "#lib/components/scanning/TiltNotes.svelte";
+  import UploadNotes from "#lib/components/scanning/UploadNotes.svelte";
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
@@ -135,15 +135,10 @@
   let omrContextFor: ((label?: string) => Promise<OmrContext | null>) | null = null;
   let omrAvailable = false;
   let omrBanner = $state("");
-  // Pages the last upload could not place (issue #220): missing, extra or of another exam. Every page was kept.
-  /** Upload notes; a missing-pages note links to its scan for "Arrange pages" (issue #381). */
-  let pageNotes = $state.raw<{ text: string; rearrange?: { id: string; label: string } }[]>([]);
+  /** The last upload's notes, shown by `UploadNotes`. */
+  let uploadWarnings = $state.raw<IngestWarning[]>([]);
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
   let straightenDialog: StraightenPagesDialog | undefined = $state();
-  /** Students whose upload holds tilted pages (stored as scanned); each links to the straighten dialog. */
-  let tiltNotes = $state.raw<{ id: string; label: string; count: number }[]>([]);
-  /** Loose or twice-scanned pages kept after the exam's pages: expected with extra paper (issue #228), so a note, not a warning. */
-  let paperNotes = $state.raw<string[]>([]);
   /** Null until `loadOmrContext` knows; without MC the template only serves the score boxes in grading. */
   let examHasMc: boolean | null = null;
   /** The exam's fields for download names (issue #337); empty until read. */
@@ -513,16 +508,6 @@
     }
   }
 
-  function pageNote(w: IngestWarning): string | null {
-    if (w.kind === "missingPages") return translate("scanning.pageNotes.missing", { student: w.student, pages: w.pages.join(", ") });
-    if (w.kind === "foreignPage") return translate("scanning.pageNotes.foreign", { fileName: w.fileName });
-    if (w.kind === "repeatedPages") return translate(w.graded ? "scanning.pageNotes.repeatedGraded" : "scanning.pageNotes.repeated", { student: w.student, pages: w.pages.join(", ") });
-    if (w.kind === "studentUnreadable") return translate("scanning.pageNotes.studentUnreadable", { student: w.student });
-    if (w.kind === "versionMismatch") return translate("versions.scan.mismatch", { student: w.student, scanned: w.scanned, planned: w.planned });
-    if (w.kind === "mixedVersions") return translate("versions.scan.mixed", { student: w.student, kept: w.kept, other: w.other });
-    return null;
-  }
-
   function alignmentBanner(omr: OmrSummary): string {
     const fiducialDetail =
       omr.minFiducialsFound !== null
@@ -540,9 +525,7 @@
   async function handleFiles(files: File[]) {
     if (files.length === 0) return;
     isProcessing = true;
-    pageNotes = [];
-    paperNotes = [];
-    tiltNotes = [];
+    uploadWarnings = [];
     try {
       const result = await ingestScans(files, {
         examId,
@@ -566,13 +549,7 @@
         bookletCount: result.bookletCount,
       });
       if (omrAvailable && result.omr.alignmentFailures > 0) omrBanner = alignmentBanner(result.omr);
-      const notes = result.warnings.flatMap((w) => {
-        const text = pageNote(w);
-        return text === null ? [] : [{ text, rearrange: w.kind === "missingPages" ? { id: w.submissionId, label: w.student } : undefined }];
-      });
-      pageNotes = notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
-      tiltNotes = result.warnings.flatMap((w) => (w.kind === "tiltedPages" ? [{ id: w.submissionId, label: w.student, count: w.count }] : []));
-      paperNotes = result.warnings.flatMap((w) => (w.kind === "extraPages" ? [translate("scanning.pageNotes.extra", { student: w.student, count: w.count })] : []));
+      uploadWarnings = result.warnings;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
       statusText = translate("scanning.status.failed", { message: err instanceof Error ? err.message : String(err) });
@@ -610,7 +587,7 @@
   }
 
   async function afterStraighten(message: string, id: string) {
-    tiltNotes = tiltNotes.filter((n) => n.id !== id);
+    uploadWarnings = uploadWarnings.filter((w) => w.kind !== "tiltedPages" || w.submissionId !== id);
     await afterRearrange(message);
   }
 
@@ -655,27 +632,7 @@
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
-  <TiltNotes notes={tiltNotes} onOpen={(id, label) => straightenDialog?.open(id, label)} />
-  {#if pageNotes.length}
-    <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
-      <ul class="m-0 ps-5">
-        {#each pageNotes as note (note.text)}
-          <li>
-            {note.text}
-            {#if note.rearrange}
-              {@const target = note.rearrange}
-              <Button variant="text" size="sm" onClick={() => rearrangeDialog?.open(target.id, target.label)}>{$t("scanning.pageNotes.rearrangeLink")}</Button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </Alert>
-  {/if}
-  {#if paperNotes.length}
-    <Alert severity="info" class="my-2 xl:my-4" title={$t("scanning.pageNotes.paperTitle")}>
-      <ul class="m-0 ps-5">{#each paperNotes as note (note)}<li>{note}</li>{/each}</ul>
-    </Alert>
-  {/if}
+  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open(id, label)} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
     <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />

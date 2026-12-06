@@ -2,15 +2,16 @@
 import { openScan, sealScan } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, PseudonymVersion } from '#lib/db/schema';
 import { joinKey } from '#lib/crypto/pseudonymKey';
+import { bytesToHex } from '#lib/crypto/hex';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
 import { addPlaceholderPage, carryAttachments, placeholderOf, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
-import { estimateSkew, shouldStraighten } from '#lib/scan/straighten';
+import { shouldStraighten } from '#lib/scan/straighten';
 import { missingPagesOf, orderOf, scannedSources, type Arrangement } from '#lib/scan/pageArrangement';
-import { renderScanPage, rereadWithVersionTemplates } from '#lib/grading/mcRerun';
+import { renderScanPage, rereadWithVersionTemplates, spawnOmrRunner } from '#lib/grading/mcRerun';
 import { createOmrRun } from '#lib/grading/omrSettings';
 import { omrSettingsStore } from '#lib/stores/omrSettings';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
@@ -228,25 +229,28 @@ async function tiltedPagesOf(bytes: Uint8Array, skip: ReadonlySet<number>): Prom
   const task = pdfjs.getDocument({ data: bytes.slice() });
   const pdf = await task.promise;
   const tilted: TiltedPage[] = [];
+  // In a worker: the estimate scans the whole page, which would freeze the dialog on a long scan.
+  const runner = spawnOmrRunner();
   try {
     for (let i = 0; i < pdf.numPages; i++) {
       if (skip.has(i)) continue;
       const image = await renderScanPage(pdf, i + 1, scanScale); // NOSONAR: one page at a time keeps memory bounded
-      const deg = image ? estimateSkew(image, scanScale)?.deg : null;
+      const deg = image ? await runner.measureTilt(image, scanScale) : null; // NOSONAR: one page at a time keeps memory bounded
       if (shouldStraighten(deg)) tilted.push({ index: i, deg });
     }
   } finally {
+    runner.terminate();
     await task.destroy();
   }
   return tilted;
 }
 
-/** What the straighten dialog shows: the scan bytes (for previews) and its tilted pages. Refuses a scan with hand grading, whose marks would no longer sit on the writing. */
+/** What the straighten dialog shows: the scan bytes (for previews), its tilted pages and the stored scan's version (passed back to `straightenScanPages`). Refuses a scan with hand grading, whose marks would no longer sit on the writing. */
 export async function loadScanTilts(
   examId: string,
   id: string,
   keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
-): Promise<{ bytes: Uint8Array; pages: TiltedPage[] }> {
+): Promise<{ bytes: Uint8Array; pages: TiltedPage[]; version: string }> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
   const { ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
@@ -254,7 +258,7 @@ export async function loadScanTilts(
   const lib = await import('pdf-lib');
   const doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
   const skip = new Set(doc.getPages().flatMap((page, i) => (placeholderOf(lib, page) !== null || straightenedOf(lib, page) !== null ? [i] : [])));
-  return { bytes, pages: await tiltedPagesOf(bytes, skip) };
+  return { bytes, pages: await tiltedPagesOf(bytes, skip), version: bytesToHex(iv) };
 }
 
 /** Turns the pages the teacher confirmed (docs/dev/omr.md "Tilted pages"): every page kept, the scanned content embedded unchanged, the A3 original carried; then its MC answers are read again. Refuses a scan with hand grading and a scan whose pages changed since the dialog loaded it. */
@@ -262,15 +266,18 @@ export async function straightenScanPages(
   examId: string,
   id: string,
   pages: readonly TiltedPage[],
+  version: string,
   keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null },
 ): Promise<{ reread: boolean }> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
   const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
+  // Every save seals the scan under a fresh IV: a different one means the pages changed since the dialog measured them.
+  if (bytesToHex(iv) !== version) throw new SplitRefused('scanning.straighten.stale');
   const lib = await import('pdf-lib');
   const src = await lib.PDFDocument.load(await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
   const tilts = new Map(pages.map((p) => [p.index, p.deg]));
-  // Never turn a page twice, nor a placeholder or a page that moved since the dialog measured it.
+  // Never turn a page twice, nor a placeholder.
   const stale = pages.some((p) => p.index >= src.getPageCount() || placeholderOf(lib, src.getPage(p.index)) !== null || straightenedOf(lib, src.getPage(p.index)) !== null);
   if (stale) throw new SplitRefused('scanning.straighten.stale');
 

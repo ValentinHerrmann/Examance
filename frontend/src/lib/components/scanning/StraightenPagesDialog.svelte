@@ -24,6 +24,7 @@
   let pages = $state.raw<TiltedPage[]>([]);
   let thumbs = $state.raw<string[]>([]);
   let chosen = $state.raw<ReadonlySet<number>>(new Set());
+  let version = "";
   let loadSeq = 0;
 
   const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.error", { message: err instanceof Error ? err.message : String(err) }));
@@ -46,6 +47,7 @@
       const rendered = scan.pages.length ? await renderPdfPages(scan.bytes) : [];
       if (seq !== loadSeq) return;
       pages = scan.pages;
+      version = scan.version;
       thumbs = rendered.map((p) => p.url);
       chosen = new Set(scan.pages.filter((p) => Math.abs(p.deg) >= TILT_NOTICE_DEG).map((p) => p.index));
     } catch (err) {
@@ -74,7 +76,7 @@
     try {
       const picked = pages.filter((p) => chosen.has(p.index));
       const id = target.id;
-      const result = await straightenScanPages(examId, id, picked, keys());
+      const result = await straightenScanPages(examId, id, picked, version, keys());
       close();
       onDone(translate(result.reread ? "scanning.straighten.done" : "scanning.straighten.doneNoReread", { count: picked.length }), id);
     } catch (err) {

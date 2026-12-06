@@ -72,17 +72,21 @@ function onOtherRow(row: Row, p: Point, side: -1 | 1, pxPerMm: number): boolean 
 
 /** The best reading from marker candidates near the bottom and near the top: the most markers, then the widest set (a glued-on piece's markers sit inside the page's), then the most parallel rows. */
 export function skewFromMarkers(bottom: readonly Point[], top: readonly Point[], pxPerMm: number): SkewEstimate | null {
-  const options: { est: SkewEstimate; span: number; mismatch: number }[] = [];
+  type Option = { est: SkewEstimate; span: number; mismatch: number };
+  const options: Option[] = [];
+  // Spans in whole millimetres, so a pixel of noise never outranks parallel rows.
+  const consider = (est: SkewEstimate, spanPx: number, mismatch: number) => options.push({ est, span: Math.round(spanPx / pxPerMm), mismatch });
   for (const [rows, others, side] of [[bottom, top, -1], [top, bottom, 1]] as const) {
     for (const row of rowsOf(rows, pxPerMm)) {
       const matched = others.filter((p) => onOtherRow(row, p, side, pxPerMm));
       if (!matched.length) continue;
       const pairs = rowsOf(matched, pxPerMm).filter((o) => Math.abs(o.deg - row.deg) <= PARALLEL_DEG);
-      for (const other of pairs) options.push({ est: { deg: (row.deg + other.deg) / 2, markers: 4 }, span: row.length + other.length, mismatch: Math.abs(row.deg - other.deg) });
-      if (!pairs.length) options.push({ est: { deg: row.deg, markers: 3 }, span: row.length, mismatch: 0 });
+      for (const other of pairs) consider({ deg: (row.deg + other.deg) / 2, markers: 4 }, row.length + other.length, Math.abs(row.deg - other.deg));
+      if (!pairs.length) consider({ deg: row.deg, markers: 3 }, row.length, 0);
     }
   }
-  options.sort((x, y) => y.est.markers - x.est.markers || (Math.abs(x.span - y.span) > 1 ? y.span - x.span : x.mismatch - y.mismatch));
+  // Lexicographic on integers and one float: a total order, so the sort is well defined.
+  options.sort((x, y) => y.est.markers - x.est.markers || y.span - x.span || x.mismatch - y.mismatch);
   return options[0]?.est ?? null;
 }
 

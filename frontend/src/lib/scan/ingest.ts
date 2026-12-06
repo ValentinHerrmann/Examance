@@ -44,6 +44,8 @@ export interface PdfPageRef {
   extra?: boolean;
   /** The page's tilt from its corner markers (clockwise on screen), when measured; the page is stored as scanned. */
   tiltDeg?: number;
+  /** Upload only, while the page is read: its tilt is still to be measured. */
+  measureTilt?: boolean;
 }
 
 export interface StudentBooklet {
@@ -428,10 +430,12 @@ class ScanPass {
           await this.processPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
         } else {
           // Scan and group immediately, dropping imageData after use
-          const ref: PdfPageRef = { doc: pdfLibDoc, index: pIdx - 1 };
-          const tiltDeg = await this.measureTilt(imageData); // NOSONAR: one page at a time keeps only one page's pixels alive
-          if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
+          const ref: PdfPageRef = { doc: pdfLibDoc, index: pIdx - 1, measureTilt: true };
           await this.processPage(fileName, imageData, ref, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+          // OMR usually measured the tilt with its reading; pages it skipped (extra sheets, no template) are measured here.
+          const tiltDeg = ref.measureTilt ? await this.measureTilt(imageData) : null; // NOSONAR: one page at a time keeps only one page's pixels alive
+          if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
+          delete ref.measureTilt;
         }
       } finally {
         page.cleanup();
@@ -520,6 +524,7 @@ class ScanPass {
     try {
       // Pins newest first (issue #239): the first template whose boxes sit on the printed ones, else the best fit.
       const read = await readWithTemplates(ctx.templates, this.omr.fitted.get(booklet.pseudonymId), pageNo, async (pageTemplate) => {
+        const measureTilt = pageRef.measureTilt === true && !!this.deps.tiltPool;
         const res = await this.deps.omrPool!.dispatch({
           type: "OMR_PROCESS",
           imageData,
@@ -527,8 +532,14 @@ class ScanPass {
           scanScale: this.omrRun.params.scanScale,
           answerKeys: ctx.answerKeys,
           params: this.omrRun.params,
+          ...(measureTilt ? { measureTilt } : {}),
         });
-        return res.type === "OMR_RESULT" ? res : null;
+        if (res.type !== "OMR_RESULT") return null;
+        if (measureTilt && res.tiltDeg !== undefined) {
+          pageRef.measureTilt = false;
+          if (res.tiltDeg !== null) pageRef.tiltDeg = res.tiltDeg;
+        }
+        return res;
       });
       if (!read) return;
       if (read.fits) this.omr.fitted.set(booklet.pseudonymId, read.template.hash);
@@ -704,7 +715,8 @@ async function assembleBooklet(
   else if (earlier) await carryAttachments(lib, earlier.doc, out);
   if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing, submissionId });
   const tilted = booklet.pageRefs.filter((r) => r.tiltDeg !== undefined && Math.abs(r.tiltDeg) >= TILT_NOTICE_DEG).length;
-  if (tilted) warnings.push({ kind: "tiltedPages", student: label, count: tilted, submissionId });
+  // A graded scan cannot be straightened (its marks would move off the writing): no note that leads only to a refusal.
+  if (tilted && !earlier?.graded) warnings.push({ kind: "tiltedPages", student: label, count: tilted, submissionId });
   // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
   const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
   if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });

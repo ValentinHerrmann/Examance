@@ -20,7 +20,7 @@ import { offlineQueue } from '../src/lib/services/offlineQueue';
 import { uint8ArrayToBase64 } from '../src/lib/crypto/aesGcm';
 
 // The MC re-read needs a template and a worker; the rearrange tests check the pages and rows only.
-vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn(async () => false), renderScanPage: vi.fn(async () => null) }));
+vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn(async () => false), renderScanPage: vi.fn(async () => null), spawnOmrRunner: vi.fn(() => ({ run: vi.fn(), measureTilt: vi.fn(async () => null), terminate: vi.fn() })) }));
 
 vi.mock('../src/lib/api/client', () => ({
   api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },

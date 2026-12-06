@@ -45,6 +45,8 @@ export interface OmrWorkerRequest {
   answerKeys: OmrExerciseAnswerKey[];
   /** Detection thresholds for this run (`omrSettings.ts`). Absent → built-in defaults. The caller snapshots these once per run and stamps the same object into `omrMeta.run`. */
   params?: OmrDetectionParams;
+  /** Also measure the page's tilt (upload only): saves posting the page's pixels a second time. */
+  measureTilt?: boolean;
 }
 
 export interface OmrBubbleReading {
@@ -88,6 +90,8 @@ export type OmrWorkerResponse =
       fiducialCorners: number[];
       /** Registration diagnostics for this page — persisted with each score for future calibration. */
       pageStats: OmrPageStats;
+      /** With `measureTilt`: the page's tilt, clockwise on screen; null when no consistent markers were found. */
+      tiltDeg?: number | null;
     }
   | { type: 'ERROR'; message: string };
 
@@ -131,14 +135,18 @@ export interface OmrTiltResponse {
   tiltDeg: number | null;
 }
 
-function handleTilt(req: OmrTiltRequest) {
-  let tiltDeg: number | null = null;
+/** A failed estimate is no reading, never a failed page. */
+function tiltOf(imageData: ImageData, scanScale: number): number | null {
   try {
-    tiltDeg = estimateSkew(req.imageData, req.scanScale)?.deg ?? null;
+    return estimateSkew(imageData, scanScale)?.deg ?? null;
   } catch (err) {
     console.warn('[omrWorker] tilt estimate failed:', err);
+    return null;
   }
-  self.postMessage({ type: 'TILT_RESULT', tiltDeg } satisfies OmrTiltResponse);
+}
+
+function handleTilt(req: OmrTiltRequest) {
+  self.postMessage({ type: 'TILT_RESULT', tiltDeg: tiltOf(req.imageData, req.scanScale) } satisfies OmrTiltResponse);
 }
 
 // Every threshold below comes from `OmrDetectionParams` (lib/grading/omrSettings.ts), whose defaults are the constants this file used to hardcode.
@@ -420,6 +428,7 @@ function processPage(req: OmrWorkerRequest): OmrWorkerResponse {
       ...(quality.angleDeg !== undefined ? { angleDeg: quality.angleDeg } : {}),
       ...(fit !== undefined ? { templateFit: fit, templateFitBoxes: templateFitBoxes(bubbles) } : {}),
     },
+    ...(req.measureTilt ? { tiltDeg: tiltOf(imageData, scanScale) } : {}),
   };
 }
 
