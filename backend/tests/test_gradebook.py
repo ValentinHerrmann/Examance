@@ -180,3 +180,30 @@ async def test_purge_server_student_data_keeps_a_trashed_course_as_its_title(
     assert course_id in [c["id"] for c in (await client.get("/api/v1/courses")).json()]
     assert (await client.get("/api/v1/gradebook/items")).json() == []
     assert (await client.get("/api/v1/gradebook/entries")).json() == []
+
+
+async def test_a_racing_first_item_write_answers_409_not_500(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Issue #387: a grade and the item's settings may both create a new item; the loser's insert clash must not be a 500."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.services import sealed_rows
+
+    await sign_in(client, db, unique_email("grades-race"))
+    course_id = await _course(client)
+    real = sealed_rows.flush_or_conflict
+
+    async def clash(session: AsyncSession, detail: str, code: str) -> None:
+        async def fail() -> None:
+            raise IntegrityError("INSERT", {}, Exception("duplicate key"))
+
+        monkeypatch.setattr(session, "flush", fail)
+        await real(session, detail, code)
+
+    monkeypatch.setattr(sealed_rows, "flush_or_conflict", clash)
+    resp = await client.put(
+        f"/api/v1/gradebook/items/{uuid.uuid4()}", json={**SEALED, "course_id": course_id}
+    )
+    assert resp.status_code == 409
+    assert resp.headers.get("code") == "ERR_GRADE_ITEM_EXISTS"

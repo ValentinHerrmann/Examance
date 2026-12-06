@@ -1,6 +1,7 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
 import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
+import { ApiError } from '#lib/api/client';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
 import { loadResults } from '#lib/export/examExport';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
@@ -224,6 +225,16 @@ export async function saveMark(
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
   const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
-  await gradeEntryRepository.save(entry, key);
-  return entry;
+  try {
+    await gradeEntryRepository.save(entry, key);
+    return entry;
+  } catch (err) {
+    if (!(err instanceof ApiError && err.code === 'ERR_GRADE_ENTRY_EXISTS')) throw err;
+    // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
+    const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
+    if (!stored) throw err;
+    const moved = { ...entry, id: stored.id };
+    await gradeEntryRepository.save(moved, key);
+    return moved;
+  }
 }

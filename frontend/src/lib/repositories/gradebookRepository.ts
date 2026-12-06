@@ -78,7 +78,8 @@ export const gradeItemRepository = {
   async save(item: GradeItemRecord, key: CryptoKey | null): Promise<void> {
     const sealed = await encryptGradeItem({ ...item, updatedAt: new Date().toISOString() }, key);
     if (resultsAreLocal()) await db.gradeItems.put(sealed);
-    else await serverWrite('PUT', itemPath(item.id), itemBody(sealed));
+    // A grade and the item's settings may both write a new item first; the loser's 409 is sent again as an update.
+    else await serverWrite('PUT', itemPath(item.id), itemBody(sealed), { retryCode: 'ERR_GRADE_ITEM_EXISTS' });
   },
 
   /** Deletes an item with every grade on it (trash unless permanent); *courseTitle* labels the browser's trash entry. */
@@ -118,7 +119,8 @@ export const gradeEntryRepository = {
   async save(entry: GradeEntryRecord, key: CryptoKey | null): Promise<void> {
     const sealed = await encryptGradeEntry({ ...entry, updatedAt: new Date().toISOString() }, key);
     if (resultsAreLocal()) await db.gradeEntries.put(sealed);
-    else await serverWrite('PUT', entryPath(entry.id), entryBody(sealed));
+    // A stale view's second grade for the pair: `saveMark` moves onto the stored grade instead.
+    else await serverWrite('PUT', entryPath(entry.id), entryBody(sealed), { quietCodes: ['ERR_GRADE_ENTRY_EXISTS'] });
   },
 
   async delete(entryId: string, opts: DeleteOptions = {}, courseTitle?: string): Promise<void> {
