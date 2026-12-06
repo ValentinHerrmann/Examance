@@ -3,7 +3,7 @@
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
-import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { eraseTeamMember, gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
 import { requireSessionKey, sealAuditEntry } from './audit';
@@ -82,15 +82,6 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
   };
 }
 
-/** Drops the student from every gradebook team, so no item keeps their id. */
-async function removeFromTeams(studentId: string, key: CryptoKey): Promise<void> {
-  for (const item of await gradeItemRepository.getAll(key)) {
-    if (item.decryptFailed || !item.teams?.some((t) => t.memberIds.includes(studentId))) continue;
-    const teams = item.teams.map((t) => ({ ...t, memberIds: t.memberIds.filter((id) => id !== studentId) }));
-    await gradeItemRepository.save({ ...item, teams }, key); // NOSONAR: one item at a time
-  }
-}
-
 /** Erases a persistent student, their course memberships and grades in both places, trash included; exam rows stay and are erased per exam. */
 export async function eraseRosterStudent(studentId: string): Promise<void> {
   const key = sessionKey();
@@ -103,7 +94,7 @@ export async function eraseRosterStudent(studentId: string): Promise<void> {
     }
   }
   await rosterStudentRepository.delete(studentId, { permanent: true });
-  await removeFromTeams(studentId, key);
-  await purgeLocalRosterStudent(studentId);
+  await eraseTeamMember(studentId, key);
+  await purgeLocalRosterStudent(studentId, key);
   await audit('DELETE', studentId, 'GDPR Art. 17 student erasure (courses)', key);
 }

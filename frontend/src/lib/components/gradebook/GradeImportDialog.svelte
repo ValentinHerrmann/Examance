@@ -50,7 +50,8 @@
   }
 
   function received(text: string, from: string) {
-    const parsed = parseGradeTable(text, scheme.symbols.map((s) => s.symbol));
+    const maxNumber = target?.scale === "raw" ? Math.max(15, target.maxPoints ?? 0) : 15;
+    const parsed = parseGradeTable(text, { symbols: scheme.symbols.map((s) => s.symbol), maxNumber });
     if (!parsed.columns.length || !parsed.rows.length) {
       readError = $t("gradebook.import.noGrades");
       return;

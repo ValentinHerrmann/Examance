@@ -1,20 +1,14 @@
 /** Gradebook (issue #375, docs/dev/gradebook.md): grade items and grades follow the results mode like the roster: the server in `all-server`, this browser (`db.gradeItems`, `db.gradeEntries`) in `hybrid`. The only reader and writer of those rows. */
 import { api } from '#lib/api/client';
-import { base64ToUint8Array } from '#lib/crypto/aesGcm';
 import { db } from '#lib/db/db';
 import { decryptGradeEntry, decryptGradeItem, encryptGradeEntry, encryptGradeItem } from '#lib/db/dbEncryption';
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import type { DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
+import { withoutTeamMember } from '#lib/gradebook/teams';
 import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
-import { sealedApi } from '#lib/repositories/rosterRepository';
-
-interface SealedApi {
-  payload_ciphertext_b64: string;
-  payload_iv_b64: string;
-  key_id_b64: string;
-}
+import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
 
 interface ItemApi extends SealedApi {
   id: string;
@@ -28,11 +22,6 @@ interface EntryApi extends SealedApi {
   student_id: string;
   updated_at?: string;
 }
-
-const sealedFields = (row: SealedApi) => ({
-  payloadCt: base64ToUint8Array(row.payload_ciphertext_b64),
-  payloadIv: base64ToUint8Array(row.payload_iv_b64),
-});
 
 export const mapApiToGradeItem = (row: ItemApi): GradeItemRecord => ({ id: row.id, courseId: row.course_id, updatedAt: row.updated_at, ...sealedFields(row) });
 
@@ -152,3 +141,15 @@ export const gradebookServerWriters = {
     await api.put(entryPath(row.id), entryBody(row), { silentError: true });
   },
 };
+
+/** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. */
+export async function eraseTeamMember(studentId: string, key: CryptoKey): Promise<void> {
+  for (const row of await db.gradeItems.toArray()) {
+    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: one item at a time
+    if (next) await db.gradeItems.put(await encryptGradeItem(next, key)); // NOSONAR: as above
+  }
+  for (const row of await gradebookServerReads.items()) {
+    const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: as above
+    if (next) await gradebookServerWriters.item(await encryptGradeItem(next, key)); // NOSONAR: as above
+  }
+}

@@ -20,11 +20,19 @@ export function gradeToPoints(grade: number): number {
   return Math.min(15, Math.max(0, 17 - 3 * grade));
 }
 
-/** The scale an item's marks are typed in: `course` resolves to the course's, or to the old one while a scale change still converts the item. */
+/** The scale an item's marks are typed in: the old one while a change between grades and points still converts the item, else its own or the course's. */
 export function itemScale(item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'>): Exclude<GradeItemScale, 'course'> {
-  if (item.scale && item.scale !== 'course') return item.scale;
-  return item.convertFrom ?? scheme.scale;
+  const target = targetScale(item, scheme);
+  return item.convertFrom && isCourseScale(target) ? item.convertFrom : target;
 }
+
+/** The scale an item's marks end up in once any conversion is done: its own, or the course's. */
+export function targetScale(item: Pick<GradeItemRecord, 'scale'>, scheme: Pick<GradingScheme, 'scale'>): Exclude<GradeItemScale, 'course'> {
+  return item.scale && item.scale !== 'course' ? item.scale : scheme.scale;
+}
+
+/** Whether marks on one scale can be converted to the other: only between grades and 0–15 points (the official table). */
+export const isCourseScale = (scale: GradeItemScale): scale is CourseScale => scale === 'grades' || scale === 'points15';
 
 /** Whether an item's marks follow the course scale (and so are converted when it changes). */
 export const followsCourseScale = (item: Pick<GradeItemRecord, 'scale' | 'type'>): boolean => item.type !== 'exam' && (!item.scale || item.scale === 'course');

@@ -9,7 +9,7 @@ import { courseRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
-import { convertMark, entryValue, followsCourseScale } from './scales';
+import { convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
 import { defaultCategory, termOf } from './schemes';
 import type { ValueOf } from './averages';
 
@@ -128,16 +128,44 @@ export async function saveScheme(course: CourseRecord, scheme: GradingScheme, ke
   return next;
 }
 
-/** Converts the grades of items still marked with an old scale to the course scale, then clears the mark; item by item. */
-async function finishScaleConversion(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], scheme: GradingScheme, key: CryptoKey | null): Promise<void> {
+/** Converts the grades of items still marked with an old scale to their target scale, then clears the mark; each grade records its target, so a resumed run skips the ones already done. Returns all grades as they are now. */
+async function finishScaleConversion(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], scheme: GradingScheme, key: CryptoKey | null): Promise<GradeEntryRecord[]> {
+  let now = [...entries];
   for (const item of items) {
     const from = item.convertFrom;
     if (!from) continue;
-    for (const entry of entries.filter((e) => e.itemId === item.id && typeof e.value === 'number')) {
-      await gradeEntryRepository.save({ ...entry, ...convertMark(entry, from, scheme.scale, scheme.tendencies) }, key); // NOSONAR: one at a time, so a stop leaves whole items
+    const to = targetScale(item, scheme);
+    if (isCourseScale(to)) {
+      for (const entry of now.filter((e) => e.itemId === item.id && typeof e.value === 'number' && e.convertedTo !== to)) {
+        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to };
+        await gradeEntryRepository.save(converted, key); // NOSONAR: one at a time, each marked as done
+        now = now.map((e) => (e === entry ? converted : e));
+      }
     }
     await gradeItemRepository.save({ ...item, convertFrom: undefined }, key); // NOSONAR: as above
   }
+  return now;
+}
+
+/** Whether an item may move from one scale to another: freely without grades, with grades only between grades and 0–15 points, which are converted. */
+export function scaleChangeAllowed(before: GradeItemRecord, after: Pick<GradeItemRecord, 'scale'>, scheme: GradingScheme, entries: readonly GradeEntryRecord[]): boolean {
+  const from = targetScale(before, scheme);
+  const to = targetScale(after, scheme);
+  if (from === to || !entries.some((e) => e.itemId === before.id && (e.value !== undefined || e.symbol))) return true;
+  return isCourseScale(from) && isCourseScale(to);
+}
+
+/** Saves an item; a stored item whose scale moves between grades and 0–15 points has its grades converted (marked first, so an interrupted run resumes in `loadGradebook`). Returns all grades as they are now. */
+export async function saveGradeItem(next: GradeItemRecord, before: GradeItemRecord | undefined, scheme: GradingScheme, entries: readonly GradeEntryRecord[], key: CryptoKey | null): Promise<GradeEntryRecord[]> {
+  const from = before ? itemScale(before, scheme) : undefined;
+  const to = targetScale(next, scheme);
+  if (!before || !from || from === to || !isCourseScale(from) || !isCourseScale(to)) {
+    await gradeItemRepository.save(next, key);
+    return [...entries];
+  }
+  const marked = { ...next, convertFrom: from };
+  await gradeItemRepository.save(marked, key);
+  return finishScaleConversion([marked], entries, scheme, key);
 }
 
 /** A fresh item of *type* dated *date* with the scheme's defaults (category, term, course scale, weight 1); stored with its first grade. */
@@ -166,7 +194,7 @@ export async function saveMark(
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, fromTeam: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, fromTeam: undefined, convertedTo: undefined };
   await gradeEntryRepository.save(entry, key);
   return entry;
 }

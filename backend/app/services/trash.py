@@ -806,24 +806,53 @@ _STUDENT_ROW_TABLES = ("grade_entries", "course_enrolments")
 _ROSTER_KINDS = ("roster_student", "enrolment", "grade_entry", *_SHARED_STUDENT_KINDS)
 
 
-async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str) -> None:
-    """Remove one student's enrolment and grade rows from a kept trash entry; it stays restorable without them."""
+async def _rewrite_rows(db: AsyncSession, item: TrashItem, edit: Callable[[dict[str, list[dict[str, Any]]]], set[str]]) -> None:
+    """Rewrite a kept trash entry's rows; *edit* changes them in place and names the tables it changed, whose counts are updated (fills keep theirs)."""
     payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
     if payload is None:
         return
     doc = _decode_doc(payload)
-    rows: dict[str, list[dict[str, Any]]] = doc.get("rows", {})
-    changed = False
-    for table in _STUDENT_ROW_TABLES:
-        kept = [r for r in rows.get(table, []) if str(r.get("student_id")) != student_id]
-        if len(kept) != len(rows.get(table, [])):
-            rows[table] = kept
-            changed = True
+    rows: dict[str, list[dict[str, Any]]] = doc.setdefault("rows", {})
+    changed = edit(rows)
     if not changed:
         return
     item.payload = zlib.compress(json.dumps(doc, separators=(",", ":")).encode())
-    counts = {name: len(table_rows) for name, table_rows in rows.items()}
+    counts = dict((item.label or {}).get("counts") or {})
+    for table in changed:
+        counts[table] = len(rows.get(table, []))
     item.label = {**(item.label or {}), "counts": counts}
+
+
+async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str) -> None:
+    """Remove one student's enrolment and grade rows from a kept trash entry; it stays restorable without them."""
+
+    def edit(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
+        changed: set[str] = set()
+        for table in _STUDENT_ROW_TABLES:
+            kept = [r for r in rows.get(table, []) if str(r.get("student_id")) != student_id]
+            if len(kept) != len(rows.get(table, [])):
+                rows[table] = kept
+                changed.add(table)
+        return changed
+
+    await _rewrite_rows(db, item, edit)
+
+
+# A trashed course keeps its title row; its sealed details, enrolments and gradebook are pupil data.
+_COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries")
+_COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
+
+
+def _strip_course_pupil_data(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
+    changed = {table for table in _COURSE_PUPIL_TABLES if rows.get(table)}
+    for table in changed:
+        rows[table] = []
+    for course in rows.get("courses", []):
+        for column in _COURSE_DETAIL_COLUMNS:
+            if course.get(column) is not None:
+                course[column] = None
+                changed.add("courses")
+    return changed
 
 
 async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID) -> None:
@@ -853,16 +882,21 @@ async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: u
 
 
 async def purge_roster_trash(db: AsyncSession, teacher: Teacher) -> None:
-    """Erase every trash entry of the teacher that holds pupil data outside exams (the server-student-data purge)."""
-    items = await db.scalars(
-        select(TrashItem)
-        .where(
-            TrashItem.teacher_id == teacher.id,
-            TrashItem.kind.in_(_ROSTER_KINDS),
+    """The server-student-data purge for the teacher's trash: entries of students, enrolments, grade items and grades go; a trashed course stays restorable as its title, like the live course (issue #375)."""
+    items = list(
+        await db.scalars(
+            select(TrashItem)
+            .where(
+                TrashItem.teacher_id == teacher.id,
+                TrashItem.kind.in_(_ROSTER_KINDS),
+            )
+            .options(defer(TrashItem.payload))
         )
-        .options(defer(TrashItem.payload))
     )
-    await purge(db, list(items))
+    for item in items:
+        if item.kind == "course":
+            await _rewrite_rows(db, item, _strip_course_pupil_data)
+    await purge(db, [i for i in items if i.kind != "course"])
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:

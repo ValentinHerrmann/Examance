@@ -6,7 +6,7 @@ import { marksToWrite, matchRows, parseGradeTable, planColumn } from '../src/lib
 import { schemeFromTemplate } from '../src/lib/gradebook/schemes';
 
 const sek1 = schemeFromTemplate('bavaria_sek1', (k) => k);
-const symbols = sek1.symbols.map((s) => s.symbol);
+const symbols = { symbols: sek1.symbols.map((s) => s.symbol), maxNumber: 15 };
 const member = (id: string, name: string, position?: number): CourseMember => ({
   student: { id, studentName: name },
   enrolment: { id: `e-${id}`, courseId: 'c', studentId: id, classPosition: position },
@@ -68,5 +68,14 @@ describe('planColumn', () => {
     const table = parseGradeTable('Name;Abfrage\nMuster, Max;12', symbols);
     const cells = planColumn(table, 0, matchRows(table.rows, members), item, sek1, []);
     expect(cells[0].status).toBe('invalid');
+  });
+});
+
+describe('raw points', () => {
+  it('reads points above 15 when the target item counts raw points', () => {
+    const csv = 'Vollständiger Name;Bewertung\nMax Muster;17\nAnna Berg;18,5';
+    expect(parseGradeTable(csv, { symbols: [], maxNumber: 15 }).columns).toEqual([]);
+    expect(parseGradeTable(csv, { symbols: [], maxNumber: 20 }).rows.map((r) => r.cells[0])).toEqual(['17', '18,5']);
+    expect(parseGradeTable('Anna Müller 17', { symbols: [], maxNumber: 20 }).rows[0]).toMatchObject({ name: 'Anna Müller', cells: ['17'] });
   });
 });

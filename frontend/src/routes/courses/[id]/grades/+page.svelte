@@ -165,11 +165,11 @@
     void reload();
   }
 
-  function itemSaved(item: GradeItemRecord) {
+  function itemSaved(item: GradeItemRecord, entries: GradeEntryRecord[]) {
     itemDialog = null;
     if (!data) return;
     const known = data.items.some((i) => i.id === item.id);
-    data = { ...data, items: known ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item], stored: new Set([...data.stored, item.id]) };
+    data = { ...data, items: known ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item], stored: new Set([...data.stored, item.id]), entries };
     if (draft?.id === item.id) draft = null;
     writer.reset(data.entries, data.stored);
     // A new graded work goes straight to its class list.
@@ -179,7 +179,8 @@
   function itemDeleted(itemId: string) {
     itemDialog = null;
     if (!data) return;
-    data = { ...data, items: data.items.filter((i) => i.id !== itemId), entries: data.entries.filter((e) => e.itemId !== itemId) };
+    data = { ...data, items: data.items.filter((i) => i.id !== itemId), entries: data.entries.filter((e) => e.itemId !== itemId), stored: new Set([...data.stored].filter((id) => id !== itemId)) };
+    writer.reset(data.entries, data.stored);
   }
 
   function entriesChanged(item: GradeItemRecord, entries: GradeEntryRecord[]) {
@@ -309,6 +310,7 @@
     item={itemDialog.item}
     members={activeMembers}
     key={key()}
+    entries={data?.entries ?? []}
     onSaved={itemSaved}
     onDeleted={itemDeleted}
     onClose={() => (itemDialog = null)}

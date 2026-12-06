@@ -33,19 +33,27 @@ const SKIP_HEAD = /bestmögliche|maximum|max\.?$|^id$|teilnehmer|identifier|kenn
 const NUMBER_CELL = /^\d{1,3}\.?$/;
 const GRADE_CELL = /^[1-6]\s*[+\-−–]?$/;
 
-/** Whether a cell reads as a grade on some scale: 1–6 with a tendency, a number up to 15, or one of the scheme's symbols. */
-export function looksLikeGrade(cell: string, symbols: readonly string[]): boolean {
+/** What counts as a grade cell: the scheme's symbols and numbers up to *maxNumber* (15, or an item's raw maximum). */
+export interface GradeShape {
+  symbols: readonly string[];
+  maxNumber: number;
+}
+
+const DEFAULT_SHAPE: GradeShape = { symbols: [], maxNumber: 15 };
+
+/** Whether a cell reads as a grade on some scale: 1–6 with a tendency, a number up to the shape's maximum, or one of the scheme's symbols. */
+export function looksLikeGrade(cell: string, shape: GradeShape = DEFAULT_SHAPE): boolean {
   const text = cell.trim();
   if (!text) return false;
-  if (GRADE_CELL.test(text) || symbols.includes(text)) return true;
+  if (GRADE_CELL.test(text) || shape.symbols.includes(text)) return true;
   const n = parseDecimal(text);
-  return n !== null && n >= 0 && n <= 15;
+  return n !== null && n >= 0 && n <= shape.maxNumber;
 }
 
 type Roles = { number?: number; name?: number; last?: number; first?: number; grades: number[]; notes: Map<number, number> };
 
 /** Column roles from a header row; null when the row names no name column, so it is no header. */
-function headerRoles(header: string[], body: string[][], symbols: readonly string[]): Roles | null {
+function headerRoles(header: string[], body: string[][], shape: GradeShape): Roles | null {
   const find = (re: RegExp) => header.findIndex((h) => re.test(h.trim()));
   const roles: Roles = { grades: [], notes: new Map() };
   const name = find(NAME_HEAD);
@@ -65,7 +73,7 @@ function headerRoles(header: string[], body: string[][], symbols: readonly strin
       return;
     }
     const cells = body.map((row) => row[i] ?? '').filter((c) => c.trim());
-    if (!SKIP_HEAD.test(title) && cells.length > 0 && cells.every((c) => looksLikeGrade(c, symbols))) roles.grades.push(i);
+    if (!SKIP_HEAD.test(title) && cells.length > 0 && cells.every((c) => looksLikeGrade(c, shape))) roles.grades.push(i);
   });
   return roles;
 }
@@ -92,14 +100,14 @@ function tableWithoutHeader(cells: string[][]): GradeTable {
 }
 
 /** Free text, one student per line: an optional number, the name (commas allowed), then the grades at the end. */
-function freeText(text: string, symbols: readonly string[]): GradeTable {
+function freeText(text: string, shape: GradeShape): GradeTable {
   const lines = text.split(/\r?\n/);
   const rows = lines.flatMap((line, i): ImportRow[] => {
     const tokens = line.trim().split(/\s+/).filter(Boolean);
     if (!tokens.length) return [];
     const number = tokens.length > 1 && NUMBER_CELL.test(tokens[0]) ? Number.parseInt(tokens.shift()!, 10) : undefined;
     const grades: string[] = [];
-    while (tokens.length > 1 && looksLikeGrade(tokens.at(-1)!, symbols)) grades.unshift(tokens.pop()!);
+    while (tokens.length > 1 && looksLikeGrade(tokens.at(-1)!, shape)) grades.unshift(tokens.pop()!);
     const name = tokens.join(' ').replace(/[,;:]$/, '').trim();
     return name ? [{ line: i + 1, name, number, cells: grades, notes: grades.map(() => '') }] : [];
   });
@@ -116,16 +124,16 @@ function padded(rows: ImportRow[]): GradeTable {
 }
 
 /** Reads a pasted or uploaded list; a header row is recognised by its name column, tabs and `;` split a headerless table, anything else is free text. */
-export function parseGradeTable(text: string, symbols: readonly string[] = []): GradeTable {
+export function parseGradeTable(text: string, shape: GradeShape = DEFAULT_SHAPE): GradeTable {
   const clean = text.replace(/^\uFEFF/, '');
   if (!clean.trim()) return { columns: [], rows: [] };
   const firstLine = clean.split(/\r?\n/, 1)[0];
   const cells = firstLine.includes('\t') ? parseRosterLines(clean, /\t/) : parseCsv(clean);
   const [header, ...body] = cells;
-  const roles = header ? headerRoles(header, body, symbols) : null;
+  const roles = header ? headerRoles(header, body, shape) : null;
   if (roles) return tableFromRoles(header, body, roles, 2);
   if (firstLine.includes('\t') || firstLine.includes(';')) return tableWithoutHeader(firstLine.includes('\t') ? cells : parseRosterLines(clean, /;/));
-  return freeText(clean, symbols);
+  return freeText(clean, shape);
 }
 
 export interface RowMatch {

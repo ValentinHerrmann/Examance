@@ -104,6 +104,7 @@ export const gradebook = {
         date: 'Datum',
         term: 'Halbjahr',
         scale: 'Bewertung als',
+        scaleBlocked: 'Diese Bewertung hat schon Noten. Sie lassen sich nur zwischen Noten und Punkten 0–15 umrechnen; für Rohpunkte oder Symbole legen Sie eine neue Bewertung an.',
         scaleInfo: 'Anders als der Kurs bewertete Leistungen werden für die Durchschnitte in die Notenskala des Kurses umgerechnet: Punkte und Noten nach der amtlichen Tabelle, Rohpunkte über den Notenschlüssel, Symbole über ihre Werte im Schema.',
         maxPoints: 'Höchstpunktzahl',
         gradingKey: 'Notenschlüssel',

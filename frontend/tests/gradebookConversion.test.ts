@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  GradeEntryRecord,
+  GradeItemRecord,
+  GradingScheme,
+} from "../src/lib/db/schema";
+
+const saved = vi.hoisted(() => ({
+  items: [] as GradeItemRecord[],
+  entries: [] as GradeEntryRecord[],
+}));
+vi.mock("#lib/repositories/gradebookRepository", () => ({
+  gradeItemRepository: {
+    save: async (item: GradeItemRecord) => {
+      saved.items.push(item);
+    },
+  },
+  gradeEntryRepository: {
+    save: async (entry: GradeEntryRecord) => {
+      saved.entries.push(entry);
+    },
+  },
+}));
+vi.mock("#lib/repositories/rosterRepository", () => ({ courseRepository: {} }));
+vi.mock("#lib/repositories/examRepository", () => ({ examRepository: {} }));
+vi.mock("#lib/export/examExport", () => ({ loadResults: vi.fn() }));
+vi.mock("#lib/grading/omrTemplatePrep", () => ({
+  loadExamCompileContext: vi.fn(),
+}));
+vi.mock("#lib/courses/courseRoster", () => ({
+  loadRoster: vi.fn(),
+  membersOf: vi.fn(),
+}));
+
+const { saveGradeItem, scaleChangeAllowed } =
+  await import("../src/lib/gradebook/gradebookData");
+const { withoutTeamMember } = await import("../src/lib/gradebook/teams");
+
+const scheme: GradingScheme = {
+  templateId: "custom",
+  scale: "grades",
+  tendencies: true,
+  symbols: [],
+  categories: [],
+  terms: [],
+  yearAverage: false,
+};
+const item: GradeItemRecord = {
+  id: "i1",
+  courseId: "c1",
+  type: "oral",
+  title: "Oral",
+  scale: "course",
+};
+const entry = (
+  id: string,
+  value: number,
+  extra: Partial<GradeEntryRecord> = {},
+): GradeEntryRecord => ({ id, itemId: "i1", studentId: id, value, ...extra });
+
+beforeEach(() => {
+  saved.items = [];
+  saved.entries = [];
+});
+
+describe("item scale change", () => {
+  it("converts the item’s grades from grades to 0–15 points", async () => {
+    const result = await saveGradeItem(
+      { ...item, scale: "points15" },
+      item,
+      scheme,
+      [entry("a", 2)],
+      null,
+    );
+    expect(result.map((e) => e.value)).toEqual([11]);
+    expect(saved.items.at(-1)?.convertFrom).toBeUndefined();
+  });
+
+  it("never converts a grade twice when a stopped run resumes", async () => {
+    // Regression: a stop between two grades converted the first one again on resume (a 2 became 0 points).
+    const done = entry("a", 11, { convertedTo: "points15" });
+    const result = await saveGradeItem(
+      { ...item, scale: "points15" },
+      item,
+      scheme,
+      [done, entry("b", 2)],
+      null,
+    );
+    expect(result.map((e) => e.value)).toEqual([11, 11]);
+  });
+
+  it("refuses a change to raw points or symbols once the item has grades", () => {
+    expect(
+      scaleChangeAllowed(item, { scale: "raw" }, scheme, [entry("a", 2)]),
+    ).toBe(false);
+    expect(scaleChangeAllowed(item, { scale: "symbols" }, scheme, [])).toBe(
+      true,
+    );
+    expect(
+      scaleChangeAllowed(item, { scale: "points15" }, scheme, [entry("a", 2)]),
+    ).toBe(true);
+  });
+});
+
+describe("withoutTeamMember", () => {
+  it("drops an erased student from every team", () => {
+    const teamed = {
+      ...item,
+      teams: [{ id: "t", name: "A", memberIds: ["a", "b"] }],
+    };
+    expect(withoutTeamMember(teamed, "a")?.teams?.[0].memberIds).toEqual(["b"]);
+    expect(withoutTeamMember(teamed, "z")).toBeNull();
+  });
+});
+
+describe("remapTeams", () => {
+  it("points an imported item’s teams at the student ids written", async () => {
+    // Regression: imported teams kept the archive's ids although the students got fresh ones.
+    const { remapTeams } = await import("../src/lib/archive/rosterImport");
+    const teams = [
+      { id: "t1", name: "A", memberIds: ["old-a", "gone"] },
+      { id: "t2", name: "B", memberIds: ["gone"] },
+    ];
+    expect(remapTeams(teams, new Map([["old-a", "new-a"]]))).toEqual([
+      { id: "t1", name: "A", memberIds: ["new-a"] },
+    ]);
+  });
+});

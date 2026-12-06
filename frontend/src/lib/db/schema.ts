@@ -531,6 +531,8 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   note?: string;
   /** Set while the grade is the copy of this team's grade. */
   fromTeam?: string;
+  /** The scale a scale change already converted this grade to, so a resumed change never converts it twice. */
+  convertedTo?: CourseScale;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }

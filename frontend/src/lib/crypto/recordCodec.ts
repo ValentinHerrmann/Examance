@@ -235,7 +235,7 @@ export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
 export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
   kind: 'gradeEntry',
   plain: ['id', 'itemId', 'studentId', 'updatedAt'],
-  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam'],
+  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo'],
   aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
 };
 

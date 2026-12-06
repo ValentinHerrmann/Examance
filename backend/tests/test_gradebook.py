@@ -159,3 +159,24 @@ async def test_purge_server_student_data_empties_the_gradebook_trash(
     assert (await client.post("/api/v1/user/purge-server-student-data")).status_code == 200
     restored = await client.post(f"/api/v1/trash/{group}/restore")
     assert restored.status_code == 404
+
+
+async def test_purge_server_student_data_keeps_a_trashed_course_as_its_title(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    # Regression: the purge erased trashed courses for good, though course titles stay on the server.
+    await sign_in(client, db, unique_email("grades-purge-course"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    item_id = await _item(client, course_id)
+    body = {**SEALED, "item_id": item_id, "student_id": student_id}
+    assert (await client.put(f"/api/v1/gradebook/entries/{uuid.uuid4()}", json=body)).status_code == 200
+    group = str(uuid.uuid4())
+    resp = await client.delete(f"/api/v1/courses/{course_id}", headers={"X-Trash-Group": group})
+    assert resp.status_code == 204
+    assert (await client.post("/api/v1/user/purge-server-student-data")).status_code == 200
+    restored = await client.post(f"/api/v1/trash/{group}/restore")
+    assert restored.status_code == 200, restored.text
+    assert course_id in [c["id"] for c in (await client.get("/api/v1/courses")).json()]
+    assert (await client.get("/api/v1/gradebook/items")).json() == []
+    assert (await client.get("/api/v1/gradebook/entries")).json() == []

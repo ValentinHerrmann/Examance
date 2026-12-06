@@ -17,7 +17,8 @@ import type { DeleteOptions } from '#lib/trash/group';
 import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { captureLocal } from '#lib/trash/localTrash';
 
-interface SealedApi {
+/** A sealed payload as the API carries it (roster and gradebook rows). */
+export interface SealedApi {
   payload_ciphertext_b64: string;
   payload_iv_b64: string;
   key_id_b64: string;
@@ -53,7 +54,8 @@ export function sealedApi(record: { payloadCt?: Uint8Array; payloadIv?: Uint8Arr
   };
 }
 
-function sealedFields(row: SealedApi | null | undefined): { payloadCt?: Uint8Array; payloadIv?: Uint8Array } {
+/** A sealed payload from the API as a record's fields. */
+export function sealedFields(row: SealedApi | null | undefined): { payloadCt?: Uint8Array; payloadIv?: Uint8Array } {
   if (!row) return {};
   return { payloadCt: base64ToUint8Array(row.payload_ciphertext_b64), payloadIv: base64ToUint8Array(row.payload_iv_b64) };
 }

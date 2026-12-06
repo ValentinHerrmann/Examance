@@ -5,10 +5,11 @@
   import { t } from "#lib/i18n";
   import { Button, Checkbox, ConfirmDialog, Field, Modal, Select, Switch, TextInput, actionIcons } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
-  import type { GradeItemRecord, GradeItemScale, GradeItemType, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
+  import type { GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeItemType, GradingKeyConfig, GradingScheme } from "#lib/db/schema";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import { ITEM_TYPES, defaultCategory, itemCategory, itemTerm, termOf } from "#lib/gradebook/schemes";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
+  import { saveGradeItem, scaleChangeAllowed } from "#lib/gradebook/gradebookData";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
@@ -22,12 +23,15 @@
     item?: GradeItemRecord;
     members: readonly CourseMember[];
     key: CryptoKey | null;
-    onSaved: (item: GradeItemRecord) => void;
+    /** The course's grades: a scale change converts this item's, or is refused when it cannot. */
+    entries: readonly GradeEntryRecord[];
+    /** Saved, with all grades as they are now (converted when the scale changed). */
+    onSaved: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void;
     onDeleted?: (itemId: string) => void;
     onClose: () => void;
   }
 
-  let { courseId, courseTitle, scheme, item = undefined, members, key, onSaved, onDeleted = undefined, onClose }: Props = $props();
+  let { courseId, courseTitle, scheme, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose }: Props = $props();
 
   type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
   const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
@@ -62,8 +66,9 @@
   let resolvedScale = $derived(draft.scale === "course" ? scheme.scale : draft.scale);
   let weight = $derived(parseDecimal(draft.weight));
   let maxPoints = $derived(parseDecimal(draft.maxPoints));
+  let scaleBlocked = $derived(!!item && !isExam && !scaleChangeAllowed(item, { scale: draft.scale }, scheme, entries));
   let invalid = $derived(
-    (!isExam && !draft.title.trim()) || weight === null || weight < 0 || (draft.scale === "raw" && !(maxPoints && maxPoints > 0))
+    scaleBlocked || (!isExam && !draft.title.trim()) || weight === null || weight < 0 || (draft.scale === "raw" && !(maxPoints && maxPoints > 0))
   );
   let scales = $derived<GradeItemScale[]>(["course", scheme.scale === "grades" ? "points15" : "grades", "raw", "symbols"]);
 
@@ -112,8 +117,7 @@
         excluded: d.excluded || undefined,
         teams: d.teams.filter((team) => team.memberIds.length > 0),
       };
-      await gradeItemRepository.save(next, key);
-      onSaved(next);
+      onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -189,6 +193,7 @@
           </Select>
         {/snippet}
       </Field>
+      {#if scaleBlocked}<p class="m-0 text-sm text-danger-fg" role="alert">{$t("gradebook.item.scaleBlocked")}</p>{/if}
     {/if}
     {#if !isExam && resolvedScale === "raw"}
       <Field label={$t("gradebook.item.maxPoints")}>

@@ -106,6 +106,7 @@ export const gradebook: Translations['gradebook'] = {
         date: 'Date',
         term: 'Term',
         scale: 'Marked as',
+        scaleBlocked: 'This item already has grades. They can only be converted between grades and 0–15 points; for raw points or symbols, create a new item.',
         scaleInfo: 'Work marked differently from the course is converted to the course’s grade scale for the averages: points and grades by the official table, raw points through the grading key, symbols through their values in the structure.',
         maxPoints: 'Maximum points',
         gradingKey: 'Grading key',

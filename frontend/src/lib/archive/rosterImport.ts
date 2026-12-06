@@ -116,7 +116,7 @@ async function importGradebook(payload: Record<string, any>, key: CryptoKey, cou
   });
   const items = all.filter((i) => i.type !== 'exam');
   if (items.length) {
-    const itemMap = await importGradeItems(items, key, courses, errors);
+    const itemMap = await importGradeItems(items, key, courses, students, errors);
     await importGradeEntries(payload, key, itemMap, students, report, errors);
   }
   return pending;
@@ -139,8 +139,16 @@ export async function importExamGradeItems(pending: readonly PendingExamItem[], 
   }
 }
 
+/** An item's teams on the student ids written; members that did not arrive are dropped, and so are teams left empty. */
+export function remapTeams(teams: GradeItemRecord['teams'], students: ReadonlyMap<string, string>): GradeItemRecord['teams'] {
+  if (!teams) return teams;
+  return teams
+    .map((team) => ({ ...team, memberIds: team.memberIds.flatMap((id) => (students.has(id) ? [students.get(id)!] : [])) }))
+    .filter((team) => team.memberIds.length > 0);
+}
+
 /** Writes the grade items and returns the archive's item ids mapped to the ones written. */
-async function importGradeItems(items: GradeItemRecord[], key: CryptoKey, courses: Map<string, string>, errors: string[]): Promise<Map<string, string>> {
+async function importGradeItems(items: GradeItemRecord[], key: CryptoKey, courses: Map<string, string>, students: ReadonlyMap<string, string>, errors: string[]): Promise<Map<string, string>> {
   const existing = await gradeItemRepository.getAll(key);
   const ids = new Set(existing.map((i) => i.id));
   const itemMap = new Map<string, string>();
@@ -151,7 +159,7 @@ async function importGradeItems(items: GradeItemRecord[], key: CryptoKey, course
     itemMap.set(item.id, id);
     if (ids.has(id)) continue;
     try {
-      await gradeItemRepository.save({ ...item, id, courseId, payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
+      await gradeItemRepository.save({ ...item, id, courseId, teams: remapTeams(item.teams, students), payloadCt: undefined, payloadIv: undefined }, key); // NOSONAR: as above
       ids.add(id);
     } catch (err) {
       errors.push(`Grade item: ${(err as Error).message}`);
