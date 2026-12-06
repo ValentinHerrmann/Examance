@@ -409,6 +409,31 @@ jobs:
                 --revision "$MAINTENANCE_REVISION" --timeout 900 \
                 || $NEW_CLI maintenance wait-backup --revision "$MAINTENANCE_REVISION" --timeout 900
             fi
+            # One shared preview database: another PR's migrations may be applied that this image does not know.
+            # Rewind them with the running image, which has their files, to the newest revision both chains share (after the backup above).
+            REVS_PY='import sys
+            from alembic.config import Config
+            from alembic.script import ScriptDirectory
+            script = ScriptDirectory.from_config(Config("alembic.ini"))
+            print("\n".join(r.revision for r in script.walk_revisions("base", sys.argv[1] if len(sys.argv) > 1 else "heads")))'
+            OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$($COMPOSE ps -q backend)" 2>/dev/null || true)
+            if [ -n "$OLD_IMAGE" ] && [ "$OLD_IMAGE" != "$BACKEND_IMAGE" ]; then
+              OLD_RUN="env BACKEND_IMAGE=$OLD_IMAGE $COMPOSE --profile tools run --rm -T migrate"
+              CURRENT=$($OLD_RUN alembic current 2>/dev/null | awk 'NF {print $1}' | grep -E '^[0-9A-Za-z_]+$' | tail -n1 || true)
+              KNOWN=$($COMPOSE --profile tools run --rm --no-deps -T migrate python -c "$REVS_PY" | grep -E '^[0-9A-Za-z_]+$')
+              if [ -n "$CURRENT" ] && ! printf '%s\n' "$KNOWN" | grep -qxF "$CURRENT"; then
+                SHARED=""
+                for REV in $($OLD_RUN python -c "$REVS_PY" "$CURRENT" | grep -E '^[0-9A-Za-z_]+$'); do
+                  if printf '%s\n' "$KNOWN" | grep -qxF "$REV"; then SHARED="$REV"; break; fi
+                done
+                if [ -z "$SHARED" ]; then
+                  echo "ERROR: the preview database is at ${CURRENT}, and no revision below it is known to this image." >&2
+                  exit 1
+                fi
+                echo "Rewinding the preview database from ${CURRENT} to ${SHARED} (migrations of another PR)."
+                $OLD_RUN alembic downgrade "$SHARED"
+              fi
+            fi
             $COMPOSE --profile tools run --rm migrate
             $COMPOSE up -d --remove-orphans
 

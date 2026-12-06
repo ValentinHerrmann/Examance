@@ -64,6 +64,8 @@ The solution is compiled from the exercise's LaTeX the first time you open it, w
 
 Correction marks are drawn on a separate layer above the scan. The original stays untouched and can be shown without annotations at any time.
 
+With a stamp or the text tool, a faint shadow under the mouse or the hovering pen shows where the mark will land (for text, a cursor where the first letter starts). To move a stamp or text you already placed, drag it with a stamp or the text tool; with the text tool, tap a text to change its words or size.
+
 The toolbox holds only drawing tools and stamps and never scrolls: when the screen is too short for every button, they first get a little shorter, and only when that is not enough do the stamps fold into drawers (first **Plus**, **Minus** and **More**, then **Points** and **More**, at last one **Stamps** drawer). A drawer shows the stamp you picked from it; tap it to see the others.
 
 | Tool | Does |
@@ -74,6 +76,7 @@ The toolbox holds only drawing tools and stamps and never scrolls: when the scre
 | **−1.0**, **−0.5**, **−0.25** | Deductions |
 | **Wrong**, **Missing** | Marks without points |
 | **WF**, **FF** | Repeated error, follow-on error |
+| **?** | Unclear or questionable; counts no points |
 | **Undo**, **Redo** (bottom bar) | Step back and forward through your annotation changes (each stroke, stamp, eraser sweep, scribble or Clear is one step), also with Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac); the computed points follow. The history starts afresh for each student. |
 | **Clear** | Removes every drawing and stamp of the submission at once and resets the computed points; a notice offers **Undo** |
 

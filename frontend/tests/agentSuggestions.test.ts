@@ -131,3 +131,16 @@ describe('agent suggestions per part', () => {
     expect(confirmAgentStrokes(strokes, 'ex', 't').every((s) => s.confirmedAt)).toBe(true);
   });
 });
+
+describe('adoptStroke (issue #394)', () => {
+  it('makes a moved or rewritten AI mark the teacher\'s own', async () => {
+    const { adoptStroke } = await import('../src/lib/grading/agentSuggestions');
+    const ai = { tool: 'text' as const, points: [{ x: 1, y: 2 }], color: '#ef4444', text: 'x', id: 'a1', source: 'agent' as const };
+    const own = adoptStroke(ai);
+    expect(own.source).toBeUndefined();
+    expect(own.id).toBeUndefined();
+    expect(own.text).toBe('x');
+    const teacher = { tool: 'wf' as const, points: [{ x: 0, y: 0 }], color: '#ef4444' };
+    expect(adoptStroke(teacher)).toBe(teacher);
+  });
+});
