@@ -14,7 +14,7 @@ export const gradebook: Translations['gradebook'] = {
     tabs: {
         label: 'Course areas',
         students: 'Students',
-        grades: 'Grades',
+        grades: 'Grades and assessments',
     },
     empty: {
         title: 'No grading structure yet',
@@ -320,8 +320,12 @@ export const gradebook: Translations['gradebook'] = {
         left: '(left)',
         provisional: 'Provisional: not every exercise graded yet',
         cellLabel: 'Grade of {student} in {item}',
-        openUse: 'Open sheet, plan and grading: {item}',
-        openItem: 'Settings: {item}',
+        openPage: 'Open page: {item}',
+        openExam: 'Open exam: {item}',
+        openParticipation: 'Open participation: {item}',
+        aboutItem: 'About this grade: {item}',
+        edit: 'Edit: {item}',
+        plainInfo: 'A plain grade without further details. Enter and change the grades right in the table; the pen changes title, weight and date.',
         pointsOf: '{points} points',
         finalLabel: 'Report grade of {student}',
     },

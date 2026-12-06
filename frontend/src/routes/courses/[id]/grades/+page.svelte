@@ -176,9 +176,8 @@
     itemDialog = {};
   }
 
-  function openItem(item: GradeItemRecord) {
-    if (item.rubric) void openSheetUse(item);
-    else if (!readonly) itemDialog = { item };
+  function editItem(item: GradeItemRecord) {
+    if (!readonly) itemDialog = { item };
   }
 
   function schemeSaved(next: CourseRecord) {
@@ -331,7 +330,8 @@
             finalItem={scope === "year" ? undefined : finalForScope}
             {readonly}
             onCell={openCell}
-            onItem={openItem}
+            {courseId}
+            onEditItem={editItem}
           />
         {/if}
       </Panel>

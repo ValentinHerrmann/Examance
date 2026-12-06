@@ -19,7 +19,7 @@ Changing a sheet later never changes grades you already gave: a presentation kee
 
 ## Plan a presentation or project {#plan}
 
-In a course's **Grades** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. With a sheet, **On to the plan** opens the presentation's own page. A click on its column header or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
+In a course's **Grades and assessments** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. With a sheet, **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
 
 The page has five tabs: **Sheet**, **Plan**, **Grade**, **Results** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
 

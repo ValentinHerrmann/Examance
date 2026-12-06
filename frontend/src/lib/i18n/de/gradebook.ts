@@ -12,7 +12,7 @@ export const gradebook = {
     tabs: {
         label: 'Kursbereiche',
         students: 'Schüler',
-        grades: 'Noten',
+        grades: 'Noten und Leistungsnachweise',
     },
     empty: {
         title: 'Noch kein Bewertungsschema',
@@ -318,8 +318,12 @@ export const gradebook = {
         left: '(ausgetreten)',
         provisional: 'Vorläufig: noch nicht alle Aufgaben bewertet',
         cellLabel: 'Note von {student} in {item}',
-        openUse: 'Bogen, Plan und Bewertung öffnen: {item}',
-        openItem: 'Einstellungen: {item}',
+        openPage: 'Seite öffnen: {item}',
+        openExam: 'Prüfung öffnen: {item}',
+        openParticipation: 'Mitarbeit öffnen: {item}',
+        aboutItem: 'Über diese Note: {item}',
+        edit: 'Bearbeiten: {item}',
+        plainInfo: 'Eine einfache Note ohne weitere Details. Tragen Sie die Noten direkt in der Tabelle ein und ändern Sie sie dort; Titel, Gewicht und Datum ändert der Stift.',
         pointsOf: '{points} Punkte',
         finalLabel: 'Zeugnisnote von {student}',
     },

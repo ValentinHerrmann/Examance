@@ -16,6 +16,14 @@ export function sheetUseHref(courseId: string, group: string, at: { tab?: SheetU
   const base = `${courseGradesHref(courseId)}/sheets/${q(group)}`;
   return query ? `${base}?${query}` : base;
 }
+/** A course's participation tab (issue #389); `item` opens that period, `student` that student's log. */
+export function courseParticipationHref(courseId: string, opts: { item?: string; student?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (opts.item) params.set("item", opts.item);
+  if (opts.student) params.set("student", opts.student);
+  const s = params.toString();
+  return `/courses/${q(courseId)}/participation${s ? "?" + s : ""}`;
+}
 /** The gradebook with the New-grade flow open. */
 export const newGradeHref = (courseId: string) => `${courseGradesHref(courseId)}?new=1`;
 export const contentHref = (examId: string) => `/exam/${q(examId)}/content`;

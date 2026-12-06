@@ -1,8 +1,9 @@
 <script lang="ts">
-  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a tap on a header opens the item's settings, or a sheet use's page. Points columns show the grade with the points beneath. */
+  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a header's title opens the column's details (`gradeItemDetail`), its pen the quick settings. Points columns show the grade with the points beneath. */
   import { t } from "#lib/i18n";
-  import { faClipboardList, faGear } from "@fortawesome/free-solid-svg-icons";
-  import { Icon, TableScroller } from "#lib/components/ui";
+  import { faArrowRight, faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+  import { Button, Icon, Popover, TableScroller, actionIcons } from "#lib/components/ui";
+  import { gradeItemDetail } from "#lib/gradebook/itemDetail";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
@@ -28,10 +29,12 @@
     readonly?: boolean;
     /** A tap on a grade cell, with the cell to anchor the popover at. */
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
-    onItem: (item: GradeItemRecord) => void;
+    /** The pen: quick settings in a dialog. */
+    onEditItem: (item: GradeItemRecord) => void;
+    courseId: string;
   }
 
-  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onItem }: Props = $props();
+  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onEditItem, courseId }: Props = $props();
 
   /** Items of the scope per category, by date. */
   let columns = $derived(
@@ -73,6 +76,13 @@
   }
 
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
+  /** The plain grade whose info popover is open, with where it was clicked. */
+  let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
+  function showInfo(item: GradeItemRecord, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    info = { item, at: { x: r.left, y: r.bottom } };
+  }
+  const titleClass = "group inline-flex max-w-32 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm font-medium text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid";
   const metaOf = (item: GradeItemRecord) => shortDate(item.date) + (item.weight !== undefined && item.weight !== 1 ? " · ×" + String(item.weight) : "");
   const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
   const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
@@ -92,19 +102,25 @@
       <tr>
         {#each columns as col (col.cat.id)}
           {#each col.items as item (item.id)}
+            {@const detail = gradeItemDetail(item, courseId)}
             <th class="min-w-14 text-center font-normal">
-              {#if item.rubric || !readonly}
-                {@const tip = $t(item.rubric ? "gradebook.table.openUse" : "gradebook.table.openItem", { item: item.title ?? "" })}
-                <button type="button" class="group cursor-pointer border-0 bg-transparent p-0 text-start text-sm text-accent" title={tip} aria-label={tip} onclick={() => onItem(item)}>
-                  <span class="flex max-w-32 items-center gap-1 {item.excluded ? 'line-through' : ''}"
-                    ><Icon icon={item.rubric ? faClipboardList : faGear} class="shrink-0 text-xs" /><span class="truncate group-hover:underline">{item.title}</span></span
+              <div class="flex items-center justify-center gap-0.5">
+                {#if detail.kind === "page"}
+                  {@const tip = $t(`gradebook.table.${detail.label}`, { item: item.title ?? "" })}
+                  <a href={detail.href} class={titleClass} title={tip} aria-label={tip}
+                    ><span class="truncate {item.excluded ? 'line-through' : ''}">{item.title}</span><Icon icon={faArrowRight} class="shrink-0 text-xs" /></a
                   >
-                  <span class="block text-xs text-muted">{metaOf(item)}</span>
-                </button>
-              {:else}
-                <span class="block max-w-28 truncate text-sm {item.excluded ? 'line-through' : ''}" title={item.title}>{item.title}</span>
-                <span class="block text-xs text-muted">{metaOf(item)}</span>
-              {/if}
+                {:else}
+                  {@const tip = $t("gradebook.table.aboutItem", { item: item.title ?? "" })}
+                  <button type="button" class={titleClass} title={tip} aria-label={tip} onclick={(e) => showInfo(item, e.currentTarget)}
+                    ><span class="truncate {item.excluded ? 'line-through' : ''}">{item.title}</span><Icon icon={faCircleInfo} class="shrink-0 text-xs" /></button
+                  >
+                {/if}
+                {#if !readonly}
+                  <Button size="sm" variant="text" iconOnly icon={actionIcons.edit} ariaLabel={$t("gradebook.table.edit", { item: item.title ?? "" })} title={$t("gradebook.table.edit", { item: item.title ?? "" })} onClick={() => onEditItem(item)} />
+                {/if}
+              </div>
+              <span class="block text-xs text-muted">{metaOf(item)}</span>
             </th>
           {/each}
           <th class="text-center text-sm">{$t("gradebook.table.average")}</th>
@@ -175,3 +191,16 @@
     </tfoot>
   </table>
 </TableScroller>
+
+<Popover open={!!info} anchorPoint={info?.at ?? null} onClose={() => (info = null)} panelClass="w-max max-w-[min(22rem,calc(100vw-1rem))] p-3">
+  {#if info}
+    {@const item = info.item}
+    <p class="m-0 mb-1 text-sm font-semibold">{item.title}</p>
+    <p class="m-0 text-sm text-muted">{$t("gradebook.table.plainInfo")}</p>
+    {#if !readonly}
+      <div class="mt-2 flex justify-end">
+        <Button size="sm" variant="outlined" icon={actionIcons.edit} onClick={() => { info = null; onEditItem(item); }}>{$t("common.edit")}</Button>
+      </div>
+    {/if}
+  {/if}
+</Popover>
