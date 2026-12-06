@@ -26,14 +26,14 @@ The first time you open **Grades**, choose how the course is graded. Templates:
 
 **New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
 
-**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
+**More settings…** in the same window opens the full form instead, and a click on an item's column header (with the gear icon) opens it later; a column from a criterion sheet shows a clipboard icon and opens its presentation page instead. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
 - the course's scale (grades or points),
 - the other scale (points in a grades course or the other way round),
 - **raw points** with a maximum and a grading key (for example 17 of 20 points),
 - **symbols** from the grading structure.
 
-For the averages everything is converted to the course's scale: points and grades by the official table (15 points = 0.7, 14 = 1, 11 = 2 … 0 = 6), raw points through the grading key, symbols through their values.
+For the averages everything is converted to the course's scale: points and grades by the official table (15 points = 0.7, 14 = 1, 11 = 2 … 0 = 6), raw points through the grading key, symbols through their values. A raw-points column shows the grade in the table with the points small beneath it.
 
 **Leave out of the averages** keeps an item in the table without counting it.
 

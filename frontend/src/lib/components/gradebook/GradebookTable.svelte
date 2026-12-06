@@ -1,13 +1,14 @@
 <script lang="ts">
-  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a tap on a header opens the item's settings. */
+  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a tap on a header opens the item's settings, or a sheet use's page. Points columns show the grade with the points beneath. */
   import { t } from "#lib/i18n";
-  import { TableScroller } from "#lib/components/ui";
+  import { faClipboardList, faGear } from "@fortawesome/free-solid-svg-icons";
+  import { Icon, TableScroller } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { itemAverage, studentAverages, type ValueOf } from "#lib/gradebook/averages";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
-  import { formatAverage, formatEntry, formatGrade, gradeStep } from "#lib/gradebook/scales";
+  import { entryValue, formatAverage, formatEntry, formatGrade, gradeStep, itemScale } from "#lib/gradebook/scales";
   import { itemCategory, itemTerm } from "#lib/gradebook/schemes";
   import { compareText } from "#lib/utils/listSort";
   import { fmt } from "#lib/utils/format";
@@ -45,14 +46,22 @@
   let entryMap = $derived(new Map(entries.map((e) => [`${e.itemId}|${e.studentId}`, e])));
   const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string; tip?: string } {
+  /** A points column shows its grade, the points go beneath; without a grade (no maximum) only the points. */
+  function markText(entry: GradeEntryRecord, item: GradeItemRecord): { text: string; sub?: string } {
+    const shown = formatEntry(entry, item, scheme);
+    if (itemScale(item, scheme) !== "raw") return { text: shown };
+    const grade = entryValue(entry, item, scheme);
+    return grade === null ? { text: shown } : { text: formatValue(grade), sub: shown };
+  }
+
+  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
     const tip = [entry?.note, slotNote(item, sid)].filter(Boolean).join(" · ") || undefined;
-    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note, tip } : { text: "", tip };
+    return entry ? { ...markText(entry, item), note: entry.note, tip } : { text: "", tip };
   }
 
   /** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
@@ -64,6 +73,7 @@
   }
 
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
+  const metaOf = (item: GradeItemRecord) => shortDate(item.date) + (item.weight !== undefined && item.weight !== 1 ? " · ×" + String(item.weight) : "");
   const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
   const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
 </script>
@@ -83,10 +93,18 @@
         {#each columns as col (col.cat.id)}
           {#each col.items as item (item.id)}
             <th class="min-w-14 text-center font-normal">
-              <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-start text-sm text-accent {item.excluded ? 'line-through' : ''}" title={item.title} onclick={() => onItem(item)}>
-                <span class="block max-w-28 truncate">{item.title}</span>
-                <span class="block text-xs text-muted">{shortDate(item.date)}{item.weight !== undefined && item.weight !== 1 ? ` · ×${item.weight}` : ""}</span>
-              </button>
+              {#if item.rubric || !readonly}
+                {@const tip = $t(item.rubric ? "gradebook.table.openUse" : "gradebook.table.openItem", { item: item.title ?? "" })}
+                <button type="button" class="group cursor-pointer border-0 bg-transparent p-0 text-start text-sm text-accent" title={tip} aria-label={tip} onclick={() => onItem(item)}>
+                  <span class="flex max-w-32 items-center gap-1 {item.excluded ? 'line-through' : ''}"
+                    ><Icon icon={item.rubric ? faClipboardList : faGear} class="shrink-0 text-xs" /><span class="truncate group-hover:underline">{item.title}</span></span
+                  >
+                  <span class="block text-xs text-muted">{metaOf(item)}</span>
+                </button>
+              {:else}
+                <span class="block max-w-28 truncate text-sm {item.excluded ? 'line-through' : ''}" title={item.title}>{item.title}</span>
+                <span class="block text-xs text-muted">{metaOf(item)}</span>
+              {/if}
             </th>
           {/each}
           <th class="text-center text-sm">{$t("gradebook.table.average")}</th>
@@ -107,15 +125,16 @@
               {@const cell = cellText(item, sid)}
               <td class="text-center tabular-nums">
                 {#if item.type === "exam" || readonly}
-                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : undefined}>{cell.text}</span>
+                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}
                 {:else}
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
                     title={cell.tip}
-                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" })}
+                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" }) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
                     data-cell="{item.id}|{sid}"
-                    onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button
+                    onclick={(e) => onCell(item, sid, e.currentTarget)}
+                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
                   >
                 {/if}
               </td>

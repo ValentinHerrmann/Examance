@@ -320,6 +320,9 @@ export const gradebook: Translations['gradebook'] = {
         left: '(left)',
         provisional: 'Provisional: not every exercise graded yet',
         cellLabel: 'Grade of {student} in {item}',
+        openUse: 'Open sheet, plan and grading: {item}',
+        openItem: 'Settings: {item}',
+        pointsOf: '{points} points',
         finalLabel: 'Report grade of {student}',
     },
 };

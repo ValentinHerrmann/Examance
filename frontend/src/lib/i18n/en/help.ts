@@ -325,7 +325,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'New grade',
-                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; tapping the column header changes it later. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
+                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; tapping the column header (gear) changes it later; for a criterion sheet (clipboard) it opens the presentation’s page. Raw points show as a grade in the table, with the points small beneath. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
             },
             s3: {
                 h: 'Entering grades',

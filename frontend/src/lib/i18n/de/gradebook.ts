@@ -318,6 +318,9 @@ export const gradebook = {
         left: '(ausgetreten)',
         provisional: 'Vorläufig: noch nicht alle Aufgaben bewertet',
         cellLabel: 'Note von {student} in {item}',
+        openUse: 'Bogen, Plan und Bewertung öffnen: {item}',
+        openItem: 'Einstellungen: {item}',
+        pointsOf: '{points} Punkte',
         finalLabel: 'Zeugnisnote von {student}',
     },
 } as const;
