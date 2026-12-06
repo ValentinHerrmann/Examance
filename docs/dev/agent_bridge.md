@@ -63,7 +63,9 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `exercises:write` | needs `exercises:read` (issue #378) | create/update exercises and resources; delete goes through the trash |
 | `exams:read` | | list/get exams; also gives LaTeX tree/assets read |
 | `exams:write` | needs `exams:read`, `exercises:read` (issue #378) | create/update exams, assign and reorder exercises |
-| `library:shared` | `exercise_sharing` | search the shared library and copy exercises |
+| `rubrics:read` | | list/get criterion sheets (issue #387; no student data) |
+| `rubrics:write` | needs `rubrics:read` | create/update criterion sheets; delete goes through the trash |
+| `library:shared` | `exercise_sharing` | search the shared library and copy exercises and criterion sheets (also resync a copied sheet) |
 | `compile:server` | `server_latex` | server compile jobs (fallback only) |
 | `results:read` | `agent_student_data` + `all-server` | scores, totals, grades, statistics; also list/get exams, i.e. their exercises' LaTeX, MC options and answer keys (owner-visible content the agent needs to grade; results need the maxima and grading key) |
 | `students:read` | same | decrypt student identities; the connector passes on only name, fallback code, class position and version (without it, only `Submission <id>`) |

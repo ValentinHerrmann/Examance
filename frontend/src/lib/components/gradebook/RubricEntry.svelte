@@ -39,7 +39,10 @@
 
   const nameOf = (sid: string) => members.find((m) => m.student.id === sid)?.student.studentName ?? "";
   const teamName = (id: string) => teams.find((x) => x.id === id)?.name ?? "";
-  let targetName = $derived(target ? (target.kind === "team" ? $t("gradebook.rubric.teamLabel", { name: teamName(target.id) }) : nameOf(target.id)) : "");
+  let targetName = $derived.by(() => {
+    if (!target) return "";
+    return target.kind === "team" ? $t("gradebook.rubric.teamLabel", { name: teamName(target.id) }) : nameOf(target.id);
+  });
 
   function offerUndo(undo: Undo | null) {
     if (undo) notice?.show({ message: targetName, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });

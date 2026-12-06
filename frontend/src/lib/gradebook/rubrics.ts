@@ -97,31 +97,40 @@ export function teamValues(team: GradeTeam, itemId: string, entries: readonly Gr
 /** Why a sheet's content is not usable, as a stable code; null when it is. */
 export type RubricProblem = 'noGrades' | 'noRows' | 'duplicateId' | 'emptyTitle' | 'levels' | 'levelTexts';
 
+const levelsBroken = (levels: readonly number[]) => levels.some((l, i) => !Number.isFinite(l) || (i > 0 && l <= levels[i - 1]));
+
+function rowProblem(row: RubricRow, levelCount: number): RubricProblem | null {
+  if (!row.title.trim()) return 'emptyTitle';
+  return (row.levelTexts?.length ?? 0) > levelCount ? 'levelTexts' : null;
+}
+
+function gradeProblem(grade: RubricGrade, fresh: (id: string) => boolean, levelCount: number): RubricProblem | null {
+  if (!fresh(grade.id)) return 'duplicateId';
+  if (!grade.title.trim()) return 'emptyTitle';
+  if (rowsOf(grade).length === 0) return 'noRows';
+  for (const section of grade.sections) {
+    if (!fresh(section.id)) return 'duplicateId';
+    for (const row of section.rows) {
+      const problem = fresh(row.id) ? rowProblem(row, levelCount) : 'duplicateId';
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
 export function validateRubric(content: RubricContent): RubricProblem | null {
   if (content.grades.length === 0) return 'noGrades';
+  if (content.mode === 'points' && levelsBroken(levelsOf(content))) return 'levels';
   const ids = new Set<string>();
   const fresh = (id: string) => {
     if (!id || ids.has(id)) return false;
     ids.add(id);
     return true;
   };
-  if (content.mode === 'points') {
-    const levels = levelsOf(content);
-    if (levels.some((l, i) => !Number.isFinite(l) || (i > 0 && l <= levels[i - 1]))) return 'levels';
-  }
   const levelCount = levelsOf(content).length;
   for (const grade of content.grades) {
-    if (!fresh(grade.id)) return 'duplicateId';
-    if (!grade.title.trim()) return 'emptyTitle';
-    if (rowsOf(grade).length === 0) return 'noRows';
-    for (const section of grade.sections) {
-      if (!fresh(section.id)) return 'duplicateId';
-      for (const row of section.rows) {
-        if (!fresh(row.id)) return 'duplicateId';
-        if (!row.title.trim()) return 'emptyTitle';
-        if ((row.levelTexts?.length ?? 0) > levelCount) return 'levelTexts';
-      }
-    }
+    const problem = gradeProblem(grade, fresh, levelCount);
+    if (problem) return problem;
   }
   return null;
 }

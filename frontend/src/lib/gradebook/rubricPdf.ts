@@ -93,22 +93,25 @@ function columnsFor(content: RubricContent, labels: RubricPdfLabels): Column[] {
   ];
 }
 
-/** The texts of one row's cells and which cell is ticked (a level column). */
-function rowCells(content: RubricContent, row: RubricRow, cell: RubricCell | undefined): { texts: string[]; ticked: number | null } {
+function pointsCells(content: RubricContent, row: RubricRow, cell: RubricCell | undefined): { texts: string[]; ticked: number | null } {
   const factor = row.factor ?? 1;
   const value = cell?.value;
-  if (content.mode === 'points') {
-    const levels = levelsOf(content);
-    const counted = countsRow(row);
-    const points = counted && typeof value === 'number' ? fmt(value * factor) : '';
-    if (row.kind === 'comment') {
-      // A comment spans the level columns: its text, then its points.
-      return { texts: [row.title, [row.description, cell?.text].filter(Boolean).join(' – '), ...levels.slice(1).map(() => ''), counted ? fmt(factor) : '', points], ticked: null };
-    }
-    const ticked = typeof value === 'number' ? levels.indexOf(value) : -1;
-    const title = [row.title, row.description].filter(Boolean).join(': ');
-    return { texts: [title, ...levels.map((_, i) => row.levelTexts?.[i] ?? ''), fmt(factor), points], ticked: ticked >= 0 ? ticked + 1 : null };
+  const levels = levelsOf(content);
+  const counted = countsRow(row);
+  const points = counted && typeof value === 'number' ? fmt(value * factor) : '';
+  if (row.kind === 'comment') {
+    // A comment spans the level columns: its text, then its points.
+    return { texts: [row.title, [row.description, cell?.text].filter(Boolean).join(' – '), ...levels.slice(1).map(() => ''), counted ? fmt(factor) : '', points], ticked: null };
   }
+  const ticked = typeof value === 'number' ? levels.indexOf(value) : -1;
+  const title = [row.title, row.description].filter(Boolean).join(': ');
+  return { texts: [title, ...levels.map((_, i) => row.levelTexts?.[i] ?? ''), fmt(factor), points], ticked: ticked >= 0 ? ticked + 1 : null };
+}
+
+/** The texts of one row's cells and which cell is ticked (a level column). */
+function rowCells(content: RubricContent, row: RubricRow, cell: RubricCell | undefined): { texts: string[]; ticked: number | null } {
+  const value = cell?.value;
+  if (content.mode === 'points') return pointsCells(content, row, cell);
   const desc = [row.description, cell?.text].filter(Boolean).join(' – ');
   const counted = countsRow(row);
   return { texts: [row.title, desc, counted ? fmt(row.weight ?? 1) : '', counted && typeof value === 'number' ? fmt(value) : ''], ticked: null };
