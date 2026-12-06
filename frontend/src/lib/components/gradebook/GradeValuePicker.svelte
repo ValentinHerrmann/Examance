@@ -1,39 +1,67 @@
 <script lang="ts">
-  /** Tap grid for one mark (issue #375): grades 1–6 (with visual tendencies), 15–0 points or the scheme's symbols; raw points take a number field. Big targets for phones in the classroom. */
+  /** One mark (issue #375), made for phones in the classroom: digits 1–6 with an optional tendency, the official point groups (a group opens its exact values), the scheme's symbols, or a number field for raw points. Removing a mark is the explicit ✕; tapping the chosen value again changes nothing. */
   import { t } from "#lib/i18n";
-  import { TextInput } from "#lib/components/ui";
+  import { Button, TextInput } from "#lib/components/ui";
+  import { actionIcons } from "#lib/components/ui/actionIcons";
   import type { GradeItemScale, GradeTendency, GradingScheme } from "#lib/db/schema";
-  import { valueChoices, type ValueChoice } from "#lib/gradebook/scales";
+  import { pickerModel, tendencyAllowed } from "#lib/gradebook/scales";
   import { parseDecimal } from "#lib/utils/parseDecimal";
+
+  type Mark = { value?: number; symbol?: string; tendency?: GradeTendency };
 
   interface Props {
     scale: Exclude<GradeItemScale, "course">;
     scheme: GradingScheme;
     value?: number;
     symbol?: string;
+    tendency?: GradeTendency;
     maxPoints?: number;
-    /** `sm`: one dense row for the list view. */
+    /** `sm`: one dense row for lists and the cell popover. */
     size?: "sm" | "lg";
     disabled?: boolean;
     label: string;
-    tendency?: GradeTendency;
-    onPick: (mark: { value?: number; symbol?: string; tendency?: GradeTendency }) => void;
+    /** An empty mark removes the grade. */
+    onPick: (mark: Mark) => void;
   }
 
-  let { scale, scheme, value = undefined, symbol = undefined, maxPoints = undefined, tendency = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
+  let { scale, scheme, value = undefined, symbol = undefined, tendency = undefined, maxPoints = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
 
-  let choices = $derived(valueChoices(scale, scheme));
+  let model = $derived(pickerModel(scale, scheme));
+  let hasMark = $derived(value !== undefined || !!symbol);
+  let openGroup = $state<number | null>(null);
   let typed = $state("");
   let typedFor = $state<number | undefined>(undefined);
   let invalid = $state(false);
 
-  const selected = (c: ValueChoice) => (c.symbol !== undefined ? c.symbol === symbol : c.value === value && c.tendency === tendency);
+  const sm = $derived(size === "sm");
+  const base = "cursor-pointer rounded-md border font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  let dims = $derived(sm ? "min-h-9 min-w-9 px-2 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11" : "min-h-12 min-w-12 px-3 text-lg");
+  const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
-  function pick(c: ValueChoice) {
-    // A second tap on the chosen mark clears it.
-    if (selected(c)) onPick({});
-    else onPick(c.symbol !== undefined ? { symbol: c.symbol } : { value: c.value, tendency: c.tendency });
+  function pickDigit(digit: number) {
+    if (digit !== value) onPick({ value: digit });
   }
+
+  function toggleTendency(next: GradeTendency) {
+    if (value === undefined) return;
+    onPick({ value, tendency: tendency === next ? undefined : next });
+  }
+
+  function pickGroup(index: number, group: number[]) {
+    if (group.length === 1) {
+      openGroup = null;
+      if (group[0] !== value) onPick({ value: group[0] });
+      return;
+    }
+    openGroup = openGroup === index ? null : index;
+  }
+
+  function pickPoints(points: number) {
+    openGroup = null;
+    if (points !== value) onPick({ value: points });
+  }
+
+  const groupLabel = (group: number[]) => (value !== undefined && group.includes(value) ? String(value) : group.length === 1 ? String(group[0]) : `${group[0]}–${group.at(-1)}`);
 
   function commitTyped() {
     if (typed.trim() === "") {
@@ -55,13 +83,13 @@
   });
 </script>
 
-{#if scale === "raw"}
-  <div class="flex items-center gap-2">
+<div role="group" aria-label={label} class="flex flex-wrap items-center {sm ? 'gap-1' : 'gap-2'}">
+  {#if model.kind === "raw"}
     <TextInput
       bind:value={typed}
-      size={size === "sm" ? "sm" : "md"}
+      size={sm ? "sm" : "md"}
       inputmode="decimal"
-      class={size === "sm" ? "w-20" : "w-28 text-lg"}
+      class={sm ? "w-20" : "w-28 text-lg"}
       aria-label={label}
       {invalid}
       {disabled}
@@ -70,19 +98,43 @@
     />
     <span class="text-muted">/ {maxPoints ?? "?"}</span>
     {#if invalid}<span class="text-sm text-danger-fg">{$t("gradebook.entry.invalidPoints")}</span>{/if}
-  </div>
-{:else}
-  <div role="group" aria-label={label} class="flex flex-wrap {size === 'sm' ? 'gap-1' : 'gap-2'}">
-    {#each choices as c (c.label)}
-      <button
-        type="button"
-        class="cursor-pointer rounded-md border font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 {size === 'sm'
-          ? 'min-w-9 px-2 py-1 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-          : 'min-h-12 min-w-14 px-3 text-lg'} {selected(c) ? 'border-primary bg-primary text-primary-contrast' : 'border-line bg-surface-raised hover:bg-surface-inset text-content'}"
-        aria-pressed={selected(c)}
-        {disabled}
-        onclick={() => pick(c)}>{c.label}</button
-      >
+  {:else if model.kind === "grades"}
+    {#each model.digits as digit (digit)}
+      <button type="button" class="{base} {dims} {tone(digit === value)}" aria-pressed={digit === value} {disabled} onclick={() => pickDigit(digit)}>{digit}</button>
     {/each}
-  </div>
-{/if}
+    {#if model.tendencies}
+      <span class="ms-1 inline-flex" role="group" aria-label={$t("gradebook.entry.tendency")}>
+        {#each ["+", "-"] as const as tend (tend)}
+          {@const allowed = value !== undefined && tendencyAllowed(value, tend)}
+          <button
+            type="button"
+            class="{base} {dims} {tend === '+' ? 'rounded-e-none' : 'rounded-s-none border-s-0'} {tone(allowed && tendency === tend)}"
+            aria-pressed={allowed && tendency === tend}
+            aria-label={$t(tend === "+" ? "gradebook.entry.tendencyPlus" : "gradebook.entry.tendencyMinus")}
+            disabled={disabled || !allowed}
+            onclick={() => toggleTendency(tend)}>{tend === "+" ? "+" : "−"}</button
+          >
+        {/each}
+      </span>
+    {/if}
+  {:else if model.kind === "points"}
+    {#each model.groups as group, i (group[0])}
+      {@const chosen = value !== undefined && group.includes(value)}
+      <button type="button" class="{base} {dims} {tone(chosen)} {openGroup === i ? 'ring-2 ring-focus' : ''}" aria-pressed={chosen} aria-expanded={group.length > 1 ? openGroup === i : undefined} {disabled} onclick={() => pickGroup(i, group)}>{groupLabel(group)}</button>
+    {/each}
+    {#if openGroup !== null}
+      <span class="flex basis-full gap-1" role="group" aria-label={$t("gradebook.entry.exactPoints")}>
+        {#each model.groups[openGroup] as points (points)}
+          <button type="button" class="{base} {dims} {tone(points === value)}" aria-pressed={points === value} {disabled} onclick={() => pickPoints(points)}>{points}</button>
+        {/each}
+      </span>
+    {/if}
+  {:else}
+    {#each model.symbols as sym (sym)}
+      <button type="button" class="{base} {dims} {tone(sym === symbol)}" aria-pressed={sym === symbol} {disabled} onclick={() => sym !== symbol && onPick({ symbol: sym })}>{sym}</button>
+    {/each}
+  {/if}
+  {#if hasMark && model.kind !== "raw"}
+    <Button iconOnly size="sm" variant="text" severity="secondary" icon={actionIcons.remove} ariaLabel={$t("gradebook.entry.clear")} title={$t("gradebook.entry.clear")} {disabled} onClick={() => onPick({})} />
+  {/if}
+</div>

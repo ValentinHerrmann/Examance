@@ -1,5 +1,5 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme } from '#lib/db/schema';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
 import { loadResults } from '#lib/export/examExport';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
@@ -10,6 +10,7 @@ import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
 import { convertMark, entryValue, followsCourseScale } from './scales';
+import { defaultCategory, termOf } from './schemes';
 import type { ValueOf } from './averages';
 
 export interface GradebookData {
@@ -137,6 +138,11 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
     }
     await gradeItemRepository.save({ ...item, convertFrom: undefined }, key); // NOSONAR: as above
   }
+}
+
+/** A fresh item of *type* dated *date* with the scheme's defaults (category, term, course scale, weight 1); stored with its first grade. */
+export function newGradeItem(courseId: string, type: GradeItemType, title: string, scheme: GradingScheme, date: string): GradeItemRecord {
+  return { id: crypto.randomUUID(), courseId, type, title, date, termId: termOf(date, scheme.terms), categoryId: defaultCategory(type, scheme), weight: 1 };
 }
 
 /** The final-grade item of a term, generated until its first grade. */

@@ -1,5 +1,6 @@
 /** Gradebook scales (issue #375, docs/dev/gradebook.md): what a mark is worth in the course's scale, and how it reads. Pure: no stores, Dexie or API. */
 import { calculateGradeFromPercentage, getPresetCutoffs } from '#lib/analytics/gradingKey';
+import { parseDecimal } from '#lib/utils/parseDecimal';
 import type { CourseScale, GradeCutoff, GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeTendency, GradingKeyConfig, GradingScheme } from '#lib/db/schema';
 
 /** The usual Oberstufe key from percent to points (15 from 95 %, 0 below 20 %). */
@@ -102,26 +103,46 @@ export function formatEntry(entry: Pick<GradeEntryRecord, 'value' | 'symbol' | '
   return String(entry.value);
 }
 
-/** One choice of the value picker. */
-export interface ValueChoice {
-  label: string;
-  value?: number;
-  symbol?: string;
-  tendency?: GradeTendency;
+/** What the value picker offers for a scale: digits 1–6 (plus tendencies), point groups, the scheme's symbols, or a number field for raw points. */
+export type PickerModel =
+  | { kind: 'grades'; digits: number[]; tendencies: boolean }
+  | { kind: 'points'; groups: number[][] }
+  | { kind: 'symbols'; symbols: string[] }
+  | { kind: 'raw' };
+
+/** The official point groups of one grade each: 15–13 … 3–1, then 0. */
+const POINT_GROUPS = [[15, 14, 13], [12, 11, 10], [9, 8, 7], [6, 5, 4], [3, 2, 1], [0]];
+
+export function pickerModel(scale: Exclude<GradeItemScale, 'course'>, scheme: Pick<GradingScheme, 'tendencies' | 'symbols'>): PickerModel {
+  if (scale === 'symbols') return { kind: 'symbols', symbols: scheme.symbols.map((s) => s.symbol) };
+  if (scale === 'points15') return { kind: 'points', groups: POINT_GROUPS.map((g) => [...g]) };
+  if (scale === 'raw') return { kind: 'raw' };
+  return { kind: 'grades', digits: [1, 2, 3, 4, 5, 6], tendencies: scheme.tendencies };
 }
 
-/** The tap choices of a scale: grades 1–6 (with 2+ … 6+ and 1- … 5- when the scheme allows tendencies, which count as the whole grade), 15–0 points or the scheme's symbols; raw points take a number field (empty list). */
-export function valueChoices(scale: Exclude<GradeItemScale, 'course'>, scheme: GradingScheme): ValueChoice[] {
-  if (scale === 'symbols') return scheme.symbols.map((s) => ({ label: s.symbol, symbol: s.symbol }));
-  if (scale === 'points15') return Array.from({ length: 16 }, (_, i) => ({ label: String(15 - i), value: 15 - i }));
-  if (scale === 'raw') return [];
-  const choices: ValueChoice[] = [];
-  for (let g = 1; g <= 6; g++) {
-    if (scheme.tendencies && g > 1) choices.push({ label: `${g}+`, value: g, tendency: '+' });
-    choices.push({ label: String(g), value: g });
-    if (scheme.tendencies && g < 6) choices.push({ label: `${g}-`, value: g, tendency: '-' });
+/** Whether a whole grade takes this tendency: there is no 1+ and no 6-. */
+export const tendencyAllowed = (grade: number, tendency: GradeTendency): boolean => (tendency === '+' ? grade > 1 : grade < 6) && Number.isInteger(grade);
+
+/** A typed mark: "2-", "2+", "2,5", "11", "17,5" (raw points up to *maxPoints*) or a symbol; null when it is none on this scale. */
+export function parseGradeInput(text: string, scale: Exclude<GradeItemScale, 'course'>, scheme: Pick<GradingScheme, 'tendencies' | 'symbols'>, maxPoints?: number): Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'> | null {
+  const raw = text.trim().replaceAll(/[\u2212\u2013]/g, '-');
+  if (!raw) return null;
+  if (scale === 'symbols') return scheme.symbols.some((s) => s.symbol === raw) ? { symbol: raw } : null;
+  if (scale === 'grades') {
+    const m = /^([1-6])\s*([+-])?$/.exec(raw);
+    if (m) {
+      const value = Number(m[1]);
+      const tendency = m[2] as GradeTendency | undefined;
+      if (tendency && !tendencyAllowed(value, tendency)) return null;
+      return { value, tendency: scheme.tendencies ? tendency : undefined };
+    }
+    const decimal = parseDecimal(raw);
+    return decimal !== null && decimal >= 1 && decimal <= 6 ? { value: decimal } : null;
   }
-  return choices;
+  const n = parseDecimal(raw);
+  if (n === null || n < 0) return null;
+  if (scale === 'points15') return Number.isInteger(n) && n <= 15 ? { value: n } : null;
+  return maxPoints === undefined || n <= maxPoints ? { value: n } : null;
 }
 
 /** Colour step (1 best … 6 worst) of a course-scale value, for the `--color-grade-N` tokens. */

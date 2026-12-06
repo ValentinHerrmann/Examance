@@ -6,7 +6,7 @@ import { translate } from '#lib/i18n';
 import { drawGlow } from '#lib/grading/strokeRenderer';
 import { cssVar } from '#lib/utils/cssVar';
 import { penInputSettingsHref } from '#lib/utils/links';
-import type { Notice } from './CanvasNotice.svelte';
+import type { Notice } from '#lib/components/ui';
 
 export interface AnnotationUndoView {
   strokes(): VectorStroke[];

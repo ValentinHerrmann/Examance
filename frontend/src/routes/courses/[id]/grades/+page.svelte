@@ -1,20 +1,24 @@
 <script lang="ts">
-  /** A course's gradebook (issue #375, docs/dev/gradebook.md): the grading structure, graded items, quick entry on phones, the course's exams with their live grades and weighted averages per term. */
+  /** A course's gradebook (issue #375, docs/dev/gradebook.md): the grading structure, graded items, one-tap New grade, grades edited in place at the tapped cell with Undo, the course's exams with their live grades and weighted averages per term. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { faBolt, faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
+  import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, PageHeader, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, Field, FloatingNotice, PageHeader, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
   import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
+  import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
+  import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import { isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { termOf } from "#lib/gradebook/schemes";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
@@ -33,8 +37,14 @@
   let schemeOpen = $state(false);
   let itemDialog = $state<{ item?: GradeItemRecord } | null>(null);
   let entry = $state<{ itemId?: string; studentId?: string } | null>(null);
+  let cell = $state<{ item: GradeItemRecord; studentId: string; anchor: { x: number; y: number } } | null>(null);
+  let newGradeOpen = $state(false);
+  /** A New-grade item not stored yet: it joins the items with its first grade. */
+  let draft = $state.raw<GradeItemRecord | null>(null);
+  let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
+  const writer = new MarkWriter(key, entriesChanged);
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
@@ -50,6 +60,7 @@
   let entryItems = $derived([
     ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final") ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
     ...(finalForScope ? [finalForScope] : []),
+    ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
@@ -76,6 +87,7 @@
         return;
       }
       data = loaded;
+      writer.reset(loaded.entries, loaded.stored);
       const s = loaded.course.gradingScheme;
       if (s) scope = keptScope(scope, s.terms);
       if (!s || !loaded.exams.length) {
@@ -95,6 +107,40 @@
 
   const reload = () => load(courseId, false);
 
+  function openCell(item: GradeItemRecord, studentId: string, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    cell = { item, studentId, anchor: { x: r.left, y: r.bottom } };
+  }
+
+  /** Keyboard entry walks down the column; past the last student the popover closes. */
+  function moveCell(step: -1 | 1) {
+    if (!cell) return;
+    const { item, studentId } = cell;
+    const next = members[members.findIndex((m) => m.student.id === studentId) + step];
+    const el = next && document.querySelector<HTMLElement>(`[data-cell="${item.id}|${next.student.id}"]`);
+    if (!el) {
+      cell = null;
+      return;
+    }
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    openCell(item, next.student.id, el);
+  }
+
+  function offerUndo(undo: Undo, message: string) {
+    notice?.show({ message, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
+  }
+
+  function startGrade(item: GradeItemRecord) {
+    newGradeOpen = false;
+    draft = item;
+    entry = { itemId: item.id };
+  }
+
+  function moreSettings() {
+    newGradeOpen = false;
+    itemDialog = {};
+  }
+
   function openItem(item: GradeItemRecord) {
     if (!readonly) itemDialog = { item };
   }
@@ -111,6 +157,10 @@
     if (!data) return;
     const known = data.items.some((i) => i.id === item.id);
     data = { ...data, items: known ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item], stored: new Set([...data.stored, item.id]) };
+    if (draft?.id === item.id) draft = null;
+    writer.reset(data.entries, data.stored);
+    // A new graded work goes straight to its class list.
+    if (!known && item.type !== "exam" && item.type !== "final") entry = { itemId: item.id };
   }
 
   function itemDeleted(itemId: string) {
@@ -121,6 +171,7 @@
 
   function entriesChanged(item: GradeItemRecord, entries: GradeEntryRecord[]) {
     if (!data) return;
+    if (draft?.id === item.id) draft = null;
     const items = data.items.some((i) => i.id === item.id) ? data.items : [...data.items, item];
     data = { ...data, items, entries, stored: new Set([...data.stored, item.id]) };
   }
@@ -128,6 +179,17 @@
   $effect.pre(() => {
     const id = courseId;
     if (id) untrack(() => load(id));
+  });
+
+  // A course card's "Enter grade" lands here with ?new=1: open New grade once, then drop the parameter.
+  $effect.pre(() => {
+    if (!scheme || readonly || !page.url.searchParams.has("new")) return;
+    untrack(() => {
+      newGradeOpen = true;
+      const url = new URL(page.url.href);
+      url.searchParams.delete("new");
+      void goto(url, { replace: true });
+    });
   });
 
   // The term's final-grade item, generated until it gets its first grade.
@@ -161,8 +223,7 @@
     <PageHeader level="h1" title={course.title} subtitle={course.schoolYear} back={{ href: "/courses", label: $t("courses.detail.back") }} helpTopic="gradebook">
       {#snippet actions()}
         {#if scheme && !readonly}
-          <Button icon={faBolt} onClick={() => (entry = {})}>{$t("gradebook.quickEntry")}</Button>
-          <Button variant="outlined" icon={faPlus} onClick={() => (itemDialog = {})}>{$t("gradebook.newItem")}</Button>
+          <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
           <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
         {/if}
       {/snippet}
@@ -213,7 +274,7 @@
             {scope}
             finalItem={scope === "year" ? undefined : finalForScope}
             {readonly}
-            onCell={(item, studentId) => (entry = { itemId: item.id, studentId })}
+            onCell={openCell}
             onItem={openItem}
           />
         {/if}
@@ -239,18 +300,45 @@
     onClose={() => (itemDialog = null)}
   />
 {/if}
+{#if newGradeOpen && course && scheme}
+  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onMore={moreSettings} onClose={() => (newGradeOpen = false)} />
+{/if}
+{#if cell && scheme}
+  {@const c = cell}
+  {#key `${c.item.id}|${c.studentId}`}
+    <GradeCellEditor
+      {scheme}
+      item={c.item}
+      studentId={c.studentId}
+      studentName={members.find((m) => m.student.id === c.studentId)?.student.studentName ?? ""}
+      {writer}
+      anchor={c.anchor}
+      onSaved={offerUndo}
+      onMove={moveCell}
+      onAll={() => {
+        cell = null;
+        entry = { itemId: c.item.id };
+      }}
+      onClose={() => (cell = null)}
+    />
+  {/key}
+{/if}
 {#if entry && data && scheme}
   <GradeEntry
-    courseId={data.course.id}
     {scheme}
     items={entryItems}
-    stored={data.stored}
     members={entry.studentId ? members : activeMembers}
-    entries={data.entries}
     itemId={entry.itemId}
     studentId={entry.studentId}
-    key={key()}
-    onChange={entriesChanged}
-    onClose={() => (entry = null)}
+    {writer}
+    onSettings={(item) => {
+      entry = null;
+      itemDialog = { item };
+    }}
+    onClose={() => {
+      entry = null;
+      draft = null;
+    }}
   />
 {/if}
+<FloatingNotice bind:this={notice} placement="bottom" />

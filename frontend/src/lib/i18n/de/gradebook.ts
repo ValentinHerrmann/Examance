@@ -1,8 +1,6 @@
 export const gradebook = {
     title: 'Notenbuch',
     loadFailed: 'Das Notenbuch konnte nicht geladen werden.',
-    quickEntry: 'Schnelleingabe',
-    newItem: 'Neue Bewertung',
     scope: 'Zeitraum',
     wholeYear: 'Ganzes Schuljahr',
     examsFailed: 'Die Noten dieser Prüfungen konnten nicht geladen werden:',
@@ -10,6 +8,7 @@ export const gradebook = {
     noStudents: 'Dieser Kurs hat noch keine Schüler.',
     toStudents: 'Zur Schülerliste',
     legend: 'Durchschnitte auf zwei Stellen, nicht gerundet. Kursiv: vorläufige Prüfungsnoten (noch nicht alle Aufgaben bewertet), sie zählen noch nicht. * = mit Notiz.',
+    enterGrade: 'Note eintragen',
     tabs: {
         label: 'Kursbereiche',
         students: 'Schüler',
@@ -126,8 +125,6 @@ export const gradebook = {
     entry: {
         title: 'Schnelleingabe',
         item: 'Bewertung',
-        newOral: 'Mündliche Note heute',
-        oralTitle: 'Mündlich {date}',
         mode: 'Ansicht',
         list: 'Liste',
         cards: 'Schüler für Schüler',
@@ -142,6 +139,27 @@ export const gradebook = {
         next: 'Weiter',
         autoNext: 'Nach der Note weiter',
         invalidPoints: 'Ungültige Punktzahl',
+        tendency: 'Tendenz',
+        tendencyPlus: 'Tendenz plus',
+        tendencyMinus: 'Tendenz minus',
+        exactPoints: 'Genaue Punktzahl',
+        clear: 'Note entfernen',
+        removed: 'entfernt',
+        undo: 'Rückgängig',
+        settings: 'Einstellungen dieser Bewertung',
+    },
+    newGrade: {
+        title: 'Neue Note',
+        hint: 'Was bewerten Sie? Datum, Kategorie und Gewicht kommen aus dem Schema; Sie können sie später ändern.',
+        otherName: 'Bezeichnung, z. B. Heftführung',
+        start: 'Los',
+        more: 'Weitere Einstellungen…',
+    },
+    cell: {
+        type: 'Note eintippen',
+        typeHint: 'z. B. 2-',
+        addNote: 'Notiz',
+        allStudents: 'Ganze Klasse…',
     },
     table: {
         student: 'Schüler',

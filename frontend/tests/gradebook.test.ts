@@ -4,7 +4,7 @@ import type { GradeEntryRecord, GradeItemRecord, StudentRecord } from '../src/li
 import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
-import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, pointsToGrade, valueChoices } from '../src/lib/gradebook/scales';
+import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
 import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, termOf, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries } from '../src/lib/gradebook/teams';
 
@@ -31,15 +31,29 @@ describe('scales', () => {
     expect(formatEntry({ value: 2, tendency: '-' }, item({}), { ...sek1, tendencies: false })).toBe('2');
   });
 
-  it('offers 2+ to 6+ and 1- to 5-, but no 1+ or 6-', () => {
-    const labels = valueChoices('grades', sek1).map((c) => c.label);
-    expect(labels).toContain('6+');
-    expect(labels).not.toContain('1+');
-    expect(labels).not.toContain('6-');
-    expect(valueChoices('grades', sek1).find((c) => c.label === '2+')).toEqual({ label: '2+', value: 2, tendency: '+' });
-    expect(valueChoices('grades', sek1)).toHaveLength(16);
-    expect(valueChoices('points15', sek1)).toHaveLength(16);
-    expect(valueChoices('raw', sek1)).toEqual([]);
+  it('offers digits with tendencies, point groups, symbols and a field for raw points', () => {
+    expect(pickerModel('grades', sek1)).toEqual({ kind: 'grades', digits: [1, 2, 3, 4, 5, 6], tendencies: true });
+    expect(pickerModel('points15', sek1)).toEqual({ kind: 'points', groups: [[15, 14, 13], [12, 11, 10], [9, 8, 7], [6, 5, 4], [3, 2, 1], [0]] });
+    expect(pickerModel('raw', sek1)).toEqual({ kind: 'raw' });
+    expect(tendencyAllowed(1, '+')).toBe(false);
+    expect(tendencyAllowed(6, '-')).toBe(false);
+    expect(tendencyAllowed(6, '+')).toBe(true);
+  });
+
+  it('reads typed marks', () => {
+    expect(parseGradeInput('2-', 'grades', sek1)).toEqual({ value: 2, tendency: '-' });
+    expect(parseGradeInput(' 3 + ', 'grades', sek1)).toEqual({ value: 3, tendency: '+' });
+    expect(parseGradeInput('2\u2212', 'grades', sek1)).toEqual({ value: 2, tendency: '-' });
+    expect(parseGradeInput('2,5', 'grades', sek1)).toEqual({ value: 2.5 });
+    expect(parseGradeInput('1+', 'grades', sek1)).toBeNull();
+    expect(parseGradeInput('7', 'grades', sek1)).toBeNull();
+    expect(parseGradeInput('2-', 'grades', { ...sek1, tendencies: false })).toEqual({ value: 2, tendency: undefined });
+    expect(parseGradeInput('11', 'points15', sek1)).toEqual({ value: 11 });
+    expect(parseGradeInput('16', 'points15', sek1)).toBeNull();
+    expect(parseGradeInput('17,5', 'raw', sek1, 20)).toEqual({ value: 17.5 });
+    expect(parseGradeInput('21', 'raw', sek1, 20)).toBeNull();
+    expect(parseGradeInput(sek1.symbols[0].symbol, 'symbols', sek1)).toEqual({ symbol: sek1.symbols[0].symbol });
+    expect(parseGradeInput('', 'grades', sek1)).toBeNull();
   });
 
   it('counts each scale in the course scale', () => {

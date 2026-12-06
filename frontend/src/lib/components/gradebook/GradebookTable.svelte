@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. Values are read-only here; a click opens the entry or the item. */
+  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a tap on a header opens the item's settings. */
   import { t } from "#lib/i18n";
   import { TableScroller } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
@@ -23,7 +23,8 @@
     /** The final-grade item of the shown term, when one is shown. */
     finalItem?: GradeItemRecord;
     readonly?: boolean;
-    onCell: (item: GradeItemRecord, studentId: string) => void;
+    /** A tap on a grade cell, with the cell to anchor the popover at. */
+    onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
     onItem: (item: GradeItemRecord) => void;
   }
 
@@ -102,7 +103,8 @@
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
                     title={cell.note}
                     aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" })}
-                    onclick={() => onCell(item, sid)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button
+                    data-cell="{item.id}|{sid}"
+                    onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button
                   >
                 {/if}
               </td>
@@ -119,7 +121,8 @@
                 class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent font-bold tabular-nums hover:bg-surface-inset disabled:cursor-default pointer-coarse:min-h-11"
                 disabled={readonly}
                 aria-label={$t("gradebook.table.finalLabel", { student: m.student.studentName ?? "" })}
-                onclick={() => finalItem && onCell(finalItem, sid)}>{fin ? formatEntry(fin, finalItem, scheme) : ""}</button
+                data-cell="{finalItem.id}|{sid}"
+                onclick={(e) => finalItem && onCell(finalItem, sid, e.currentTarget)}>{fin ? formatEntry(fin, finalItem, scheme) : ""}</button
               >
             </td>
           {/if}
