@@ -6,7 +6,7 @@ import type { ToolType, VectorStroke } from '#lib/grading/gradingStore';
 /** Stroke pixels per A4 point: the grading viewer and the graded PDF render scans at pdf.js scale 2. */
 const RENDER_SCALE = 2;
 
-export const STAMP_TOOLS = ['check_full', 'check_half', 'check_quarter', 'minus_full', 'minus_half', 'minus_quarter', 'wrong', 'missing', 'wf', 'ff'] as const;
+export const STAMP_TOOLS = ['check_full', 'check_half', 'check_quarter', 'minus_full', 'minus_half', 'minus_quarter', 'wrong', 'missing', 'wf', 'ff', 'question'] as const;
 export const LINE_TOOLS = ['pen', 'line'] as const;
 
 /** A text mark's height as a page fraction: bounds and default. */
