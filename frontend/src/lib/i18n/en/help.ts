@@ -61,7 +61,7 @@ export const help: Translations['help'] = {
             },
             home: {
                 h: 'The home page',
-                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
+                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with this term’s unfinished grades to continue and “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
             },
             s3: {
                 h: 'Help and documentation',
@@ -325,7 +325,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'New grade',
-                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; the pen in the column header changes it later; the title opens the details: a criterion sheet’s presentation page, an exam’s overview, or the participation log. Plain grades have no page of their own: change them right in the table. Raw points show as a grade in the table, with the points small beneath. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
+                p1: 'The course card lists up to three unfinished grades of the term (with “18/25 graded”); tap one to continue it. “New grade” (in the course, or on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; the pen in the column header changes it later; the title opens the details: a criterion sheet’s presentation page, an exam’s overview, or the participation log. Plain grades have no page of their own: change them right in the table. Raw points show as a grade in the table, with the points small beneath. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
             },
             s3: {
                 h: 'Entering grades',

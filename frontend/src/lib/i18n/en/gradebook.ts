@@ -11,6 +11,11 @@ export const gradebook: Translations['gradebook'] = {
     toStudents: 'To the class list',
     legend: 'Averages to two decimals, not rounded. Italic: provisional exam grades (not every exercise graded yet), which do not count yet. * = with a note.',
     enterGrade: 'Enter grade',
+    openSets: {
+        label: 'Unfinished grades this term',
+        graded: '{done}/{total} graded',
+        showAll: 'Show all ({count})',
+    },
     tabs: {
         label: 'Course areas',
         students: 'Students',

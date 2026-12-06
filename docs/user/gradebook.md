@@ -24,7 +24,9 @@ The first time you open **Grades and assessments**, choose how the course is gra
 
 ## Graded work {#items}
 
-**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+A course card (on the home page and under Courses) lists the grades of the current term that are not finished yet, newest first, each with how many students are graded (for example "18/25 graded"): an oral quiz, a presentation with a criterion sheet, or an oral participation period. Tap one to continue it: the class list, the presentation's Grade tab or the participation period opens. Up to three are shown; **Show all** opens the course's grade table. When nothing is open, the card's button reads **Enter grade**, otherwise **New grade**.
+
+**New grade** (top right in the course, or on a course card) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
 
 **Oral participation** is different: it collects many small notes over a period instead of one grade, and suggests the grade from them. See [Classroom participation](participation.md).
 

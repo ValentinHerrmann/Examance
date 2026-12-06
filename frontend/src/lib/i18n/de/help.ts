@@ -60,7 +60,7 @@ export const help = {
             },
             home: {
                 h: 'Die Startseite',
-                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
+                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit ihren offenen Noten dieses Halbjahrs zum Weitermachen und „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
             },
             s3: {
                 h: 'Hilfe und Dokumentation',
@@ -324,7 +324,7 @@ export const help = {
             },
             s2: {
                 h: 'Neue Note',
-                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
+                p1: 'Die Kurskarte zeigt bis zu drei noch nicht fertige Noten des Halbjahrs (mit „18/25 bewertet“); antippen macht dort weiter. „Neue Note“ (im Kurs oder auf der Kurskarte) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
             },
             s3: {
                 h: 'Noten eintragen',

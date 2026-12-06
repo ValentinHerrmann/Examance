@@ -10,7 +10,9 @@
   import CourseCard from "#lib/components/courses/CourseCard.svelte";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import type { CourseRecord } from "#lib/db/schema";
-  import { deleteStudents, isActive, loadRoster, type RosterData } from "#lib/courses/courseRoster";
+  import { deleteStudents, isActive, loadRoster, today, type RosterData } from "#lib/courses/courseRoster";
+  import { courseOpenSets, type OpenSet } from "#lib/gradebook/openSets";
+  import { gradeEntryRepository, gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { formerStudents } from "#lib/courses/retentionReminder";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
@@ -20,6 +22,7 @@
   import { goto } from "$app/navigation";
 
   let data = $state.raw<RosterData | null>(null);
+  let openSets = $state.raw<Map<string, OpenSet[]>>(new Map());
   let loadError = $state("");
   let creating = $state(false);
   let reviewFormer = $state(false);
@@ -28,10 +31,23 @@
 
   async function refresh() {
     loadError = "";
+    const key = get(sessionStore).sessionKey;
     try {
-      data = await loadRoster(get(sessionStore).sessionKey);
+      data = await loadRoster(key);
     } catch (err) {
       loadError = err instanceof Error ? err.message : String(err);
+      return;
+    }
+    void loadOpenSets(data, key);
+  }
+
+  /** The cards' unfinished grade sets; a failed read only leaves the lists out. */
+  async function loadOpenSets(roster: RosterData, key: CryptoKey | null) {
+    try {
+      const [items, entries] = await Promise.all([gradeItemRepository.getAll(key), gradeEntryRepository.getAll(key)]);
+      if (data === roster) openSets = courseOpenSets(roster, items, entries, today());
+    } catch (err) {
+      console.warn("Courses: grades could not be read", err);
     }
   }
 
@@ -106,7 +122,7 @@
         {#each sections as section (section.key)}
           <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
             <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-              {#each section.items as course (course.id)}<CourseCard {course} {...counts(course)} />{/each}
+              {#each section.items as course (course.id)}<CourseCard {course} {...counts(course)} open={openSets.get(course.id)} />{/each}
             </div>
           </CollapsibleSection>
         {/each}

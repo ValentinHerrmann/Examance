@@ -9,6 +9,11 @@ export const gradebook = {
     toStudents: 'Zur Schülerliste',
     legend: 'Durchschnitte auf zwei Stellen, nicht gerundet. Kursiv: vorläufige Prüfungsnoten (noch nicht alle Aufgaben bewertet), sie zählen noch nicht. * = mit Notiz.',
     enterGrade: 'Note eintragen',
+    openSets: {
+        label: 'Offene Noten in diesem Halbjahr',
+        graded: '{done}/{total} bewertet',
+        showAll: 'Alle anzeigen ({count})',
+    },
     tabs: {
         label: 'Kursbereiche',
         students: 'Schüler',

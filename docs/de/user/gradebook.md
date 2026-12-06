@@ -24,7 +24,9 @@ Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kur
 
 ## Bewertungen {#items}
 
-**Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
+Eine Kurskarte (auf der Startseite und unter Kurse) zeigt die noch nicht fertigen Noten des aktuellen Halbjahrs, die neuesten zuerst, jeweils mit der Zahl der bewerteten Schüler (etwa „18/25 bewertet“): eine Abfrage, ein Referat mit Bewertungsbogen oder einen Zeitraum der mündlichen Mitarbeit. Tippen Sie eine an, um weiterzumachen: Es öffnet sich die Klassenliste, der Reiter Bewerten des Referats oder der Mitarbeitszeitraum. Bis zu drei werden gezeigt; **Alle anzeigen** öffnet die Notentabelle des Kurses. Ist nichts offen, heißt die Schaltfläche der Karte **Note eintragen**, sonst **Neue Note**.
+
+**Neue Note** (oben rechts im Kurs oder auf einer Kurskarte) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
 
 **Mündliche Mitarbeit** ist ein Sonderfall: Sie sammelt über einen Zeitraum viele kleine Einträge statt einer Note und schlägt daraus die Note vor. Siehe [Mitarbeit](participation.md).
 
