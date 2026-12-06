@@ -2,6 +2,7 @@
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
+import { WriteQueue } from '#lib/utils/writeQueue.svelte';
 import { saveMark } from './gradebookData';
 import type { Mark } from './scales';
 import { teamEntries } from './teams';
@@ -16,8 +17,7 @@ type Before = { studentId: string; entry: GradeEntryRecord | undefined };
 export class MarkWriter {
   entries = $state.raw<GradeEntryRecord[]>([]);
   stored = $state.raw<ReadonlySet<string>>(new Set());
-  status = $state<AutosaveStatus>({ state: 'idle', error: '' });
-  #queue: Promise<void> = Promise.resolve();
+  readonly #writes = new WriteQueue();
   readonly #key: () => CryptoKey | null;
   readonly #onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void;
 
@@ -33,18 +33,23 @@ export class MarkWriter {
     this.stored = new Set(stored);
   }
 
+  /** The save status of the queue (`ui/SaveStatus`). */
+  get status(): AutosaveStatus {
+    return this.#writes.status;
+  }
+
   entryOf(itemId: string, studentId: string): GradeEntryRecord | undefined {
     return this.entries.find((e) => e.itemId === itemId && e.studentId === studentId);
   }
 
-  /** A tapped or typed mark replaces the grade and keeps its note; an empty mark without a note removes it. */
+  /** A tapped or typed mark replaces the grade and keeps its note; an empty mark without a note removes it. Only a take-over passes `takenFrom`; a typed mark clears it. */
   mark(item: GradeItemRecord, studentId: string, mark: Mark): Promise<Undo | null> {
     return this.#write(item, studentId, (current) => ({ ...mark, note: current?.note }));
   }
 
-  /** A note keeps the grade; an emptied note is removed. */
+  /** A note keeps the grade (and where it was taken from); an emptied note is removed. */
   saveNote(item: GradeItemRecord, studentId: string, note: string): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, note: note || undefined }));
+    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined }));
   }
 
   /** Removes the grade and its note. */
@@ -54,7 +59,7 @@ export class MarkWriter {
 
   /** Many marks for one item (a list import), with one undo for all of them; a mark without a note keeps the grade's note. */
   importMarks(item: GradeItemRecord, marks: readonly { studentId: string; mark: Mark; note?: string }[]): Promise<Undo | null> {
-    return this.#run(async () => {
+    return this.#writes.run(async () => {
       const before = marks.map((m) => ({ studentId: m.studentId, entry: this.entryOf(item.id, m.studentId) }));
       for (const m of marks) {
         const current = this.entryOf(item.id, m.studentId);
@@ -66,7 +71,7 @@ export class MarkWriter {
 
   /** The team's grade for every member who has none of their own. */
   markTeam(item: GradeItemRecord, teamId: string, mark: Mark): Promise<Undo | null> {
-    return this.#run(async () => {
+    return this.#writes.run(async () => {
       const team = item.teams?.find((x) => x.id === teamId);
       if (!team) return null;
       if (!this.stored.has(item.id)) await gradeItemRepository.save(item, this.#key());
@@ -79,24 +84,8 @@ export class MarkWriter {
     });
   }
 
-  #run<T>(work: () => Promise<T>): Promise<T | null> {
-    const next = this.#queue.then(async () => {
-      this.status = { state: 'saving', error: '' };
-      try {
-        const result = await work();
-        this.status = { state: 'saved', error: '' };
-        return result;
-      } catch (err) {
-        this.status = { state: 'error', error: err instanceof Error ? err.message : String(err) };
-        return null;
-      }
-    });
-    this.#queue = next.then(() => undefined);
-    return next;
-  }
-
   #write(item: GradeItemRecord, studentId: string, build: (current: GradeEntryRecord | undefined) => Mark & { note?: string }): Promise<Undo | null> {
-    return this.#run(async () => {
+    return this.#writes.run(async () => {
       const current = this.entryOf(item.id, studentId);
       await this.#apply(item, studentId, build(current), current);
       return this.#undo(item, [{ studentId, entry: current }]);
@@ -112,10 +101,10 @@ export class MarkWriter {
   /** Writes each student's grade back as it was before (or removes the new one). */
   #undo(item: GradeItemRecord, before: readonly Before[]): Undo {
     return async () => {
-      await this.#run(async () => {
+      await this.#writes.run(async () => {
         for (const { studentId, entry } of before) {
           const now = this.entryOf(item.id, studentId);
-          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, note: entry.note } : {};
+          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, note: entry.note } : {};
           await this.#apply(item, studentId, back, now); // NOSONAR: one grade at a time
           if (entry?.fromTeam) {
             // A team copy stays marked as one, so a later team grade still reaches it.

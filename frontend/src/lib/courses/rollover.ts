@@ -1,6 +1,7 @@
-/** Moving a course into the next school year (issue #374): a new course with the chosen students, the old one archived on request, both linked through `predecessorId`; the persistent students and their history stay the same. */
+/** Moving a course into the next school year (issue #374): a new course with the chosen students, the scheme and the empty seating plans, the old one archived on request, both linked through `predecessorId`; the persistent students and their history stay the same. */
 
 import type { CourseRecord } from '#lib/db/schema';
+import { emptySeats } from '#lib/participation/seating';
 import { courseRepository } from '#lib/repositories/rosterRepository';
 import { schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
 import { enrol, isActive, type CourseMember } from './courseRoster';
@@ -41,6 +42,10 @@ export async function applyRollover(course: CourseRecord, members: readonly Cour
     subject: course.subject,
     grade: course.grade ? nextTitle(course.grade) : undefined,
     predecessorId: course.id,
+    // The scheme (participation calculation and symbols included) and the seating plans without students (issue #389).
+    gradingScheme: course.gradingScheme ? structuredClone(course.gradingScheme) : undefined,
+    seatingPlans: course.seatingPlans ? emptySeats(course.seatingPlans) : undefined,
+    activeSeatingPlanId: course.activeSeatingPlanId,
   };
   await courseRepository.save(next, key, { isNew: true });
   const byStudent = new Map(members.map((m) => [m.student.id, m]));
@@ -50,7 +55,7 @@ export async function applyRollover(course: CourseRecord, members: readonly Cour
     if (!member) continue;
     await enrol(next.id, member.student, [], key, ++position); // NOSONAR: one row at a time keeps the order
   }
-  if (choice.archiveOld) await courseRepository.save({ ...course, archivedAt: new Date().toISOString() }, key);
+  if (choice.archiveOld) await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: new Date().toISOString() }), key);
   return next;
 }
 

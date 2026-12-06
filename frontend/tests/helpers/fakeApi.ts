@@ -82,6 +82,8 @@ export interface FakeApiState {
   /** Gradebook items and grades by id (issue #375). */
   gradeItems: Map<string, any>;
   gradeEntries: Map<string, any>;
+  /** Participation notes by id (issue #389). */
+  participationNotes: Map<string, any>;
   rosterReminderMonths: number | null;
 }
 
@@ -420,6 +422,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     enrolments: new Map(),
     gradeItems: new Map(),
     gradeEntries: new Map(),
+    participationNotes: new Map(),
     rosterReminderMonths: null,
   };
 
@@ -457,6 +460,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.enrolments.clear();
     state.gradeItems.clear();
     state.gradeEntries.clear();
+    state.participationNotes.clear();
     state.rosterReminderMonths = null;
   }
 
@@ -1696,12 +1700,17 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   function deleteCourse(row: any): FakeResponse {
     state.courses.delete(row.id);
     dropEnrolments((e) => e.course_id === row.id);
+    dropNotes((n) => n.course_id === row.id);
     for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
     return noContent();
   }
 
   function dropEnrolments(matches: (e: any) => boolean): void {
     for (const [id, e] of state.enrolments) if (matches(e)) state.enrolments.delete(id);
+  }
+
+  function dropNotes(matches: (n: any) => boolean): void {
+    for (const [id, n] of state.participationNotes) if (matches(n)) state.participationNotes.delete(id);
   }
 
   function coursesRoute(verb: string, parts: string[], payload: any): Handled {
@@ -1729,7 +1738,37 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     if (verb !== 'DELETE') return undefined;
     table.delete(id);
-    if (table === state.rosterStudents) dropEnrolments((e) => e.student_id === id);
+    if (table === state.rosterStudents) {
+      dropEnrolments((e) => e.student_id === id);
+      dropNotes((n) => n.student_id === id);
+    }
+    return noContent();
+  }
+
+  /** Participation notes (issue #389): compare-and-set upserts (412 on a stale or erased row), filtered lists, permanent-only deletes. */
+  function participationRoute(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
+    if (parts[1] !== 'notes') return undefined;
+    const id = parts[2];
+    if (verb === 'GET' && !id) {
+      const course = searchParams.get('course_id');
+      const student = searchParams.get('student_id');
+      return ok([...state.participationNotes.values()].filter((n) => (!course || n.course_id === course) && (!student || n.student_id === student)));
+    }
+    if (!id) return undefined;
+    const stored = state.participationNotes.get(id);
+    if (verb === 'PUT') {
+      if (stored && (stored.course_id !== payload.course_id || stored.student_id !== payload.student_id)) return notFound('Participation note not found.');
+      const { expected_updated_at: expected, ...fields } = payload;
+      if (expected && stored?.updated_at !== expected) return fail(412, 'The row changed since it was read.', 'ERR_SEALED_ROW_STALE');
+      const at = new Date().toISOString();
+      const row = { ...fields, id, created_at: stored?.created_at ?? at, updated_at: at };
+      state.participationNotes.set(id, row);
+      return ok(row);
+    }
+    if (verb !== 'DELETE') return undefined;
+    if (searchParams.get('permanent') !== 'true') return fail(422, 'Participation notes are erased permanently only.', 'ERR_PERMANENT_REQUIRED');
+    if (!stored) return notFound('Participation note not found.');
+    state.participationNotes.delete(id);
     return noContent();
   }
 
@@ -1805,6 +1844,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return rosterRoute(verb, parts, payload);
       case 'gradebook':
         return gradebookRoute(verb, parts, searchParams, payload);
+      case 'participation':
+        return participationRoute(verb, parts, searchParams, payload);
       case 'trash':
         // The fake deletes for good, so its trash is always empty (issue #125).
         return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;

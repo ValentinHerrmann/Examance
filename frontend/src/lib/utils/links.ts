@@ -7,6 +7,14 @@ export const courseHref = (courseId: string) => `/courses/${q(courseId)}`;
 export const courseGradesHref = (courseId: string) => `/courses/${q(courseId)}/grades`;
 /** Where a course opens: its grades once it has students, else its class list to fill (issue #375). */
 export const courseStartHref = (courseId: string, activeStudents: number) => (activeStudents > 0 ? courseGradesHref(courseId) : courseHref(courseId));
+/** A course's participation tab (issue #389); `item` opens that period, `student` that student's log. */
+export function courseParticipationHref(courseId: string, opts: { item?: string; student?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (opts.item) params.set("item", opts.item);
+  if (opts.student) params.set("student", opts.student);
+  const s = params.toString();
+  return `/courses/${q(courseId)}/participation${s ? "?" + s : ""}`;
+}
 /** The gradebook with the New-grade flow open. */
 export const newGradeHref = (courseId: string) => `${courseGradesHref(courseId)}?new=1`;
 export const contentHref = (examId: string) => `/exam/${q(examId)}/content`;

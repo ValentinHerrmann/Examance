@@ -29,13 +29,29 @@ function csvCell(value: number | string): string {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
+const csvLine = (cells: readonly (number | string)[]): string => cells.map(csvCell).join(',');
+
+/** CRLF lines as UTF-8 with a BOM, so Excel reads the umlauts. */
+function withBom(lines: readonly string[]): Uint8Array {
+  const text = new TextEncoder().encode(lines.join('\r\n') + '\r\n');
+  const bytes = new Uint8Array(3 + text.length);
+  bytes.set([0xef, 0xbb, 0xbf]);
+  bytes.set(text, 3);
+  return bytes;
+}
+
+/** Any table as RFC 4180 CSV bytes with a UTF-8 BOM; every cell, the header's too, is quoted and guarded against formulas. */
+export function csvBytes(header: readonly string[], rows: readonly (readonly (number | string)[])[]): Uint8Array {
+  return withBom([csvLine(header), ...rows.map(csvLine)]);
+}
+
 /** RFC 4180 CSV bytes with a UTF-8 BOM (Excel). The header stays English: it is a machine-readable interchange format, and German spreadsheets import it either way. */
 export function buildGradesCsv(rows: CsvExportRow[]): Uint8Array {
   const withVersion = rows.some((row) => row.version !== undefined);
-  const lines = [
+  return withBom([
     `Pseudonym ID,Fallback Code,Student Name,${withVersion ? 'Version,' : ''}Total Score,Max Points,Percentage,Grade,Status`,
     ...rows.map((row) =>
-      [
+      csvLine([
         row.studentPseudonymId,
         row.fallbackCode,
         row.studentName,
@@ -45,16 +61,9 @@ export function buildGradesCsv(rows: CsvExportRow[]): Uint8Array {
         row.percentage,
         row.grade,
         row.status,
-      ]
-        .map(csvCell)
-        .join(',')
+      ])
     ),
-  ];
-  const text = new TextEncoder().encode(lines.join('\r\n') + '\r\n');
-  const bytes = new Uint8Array(3 + text.length);
-  bytes.set([0xef, 0xbb, 0xbf]);
-  bytes.set(text, 3);
-  return bytes;
+  ]);
 }
 
 /** Audit-logs the export, then downloads the grades as CSV. */

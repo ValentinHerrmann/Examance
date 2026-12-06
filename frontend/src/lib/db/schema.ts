@@ -593,6 +593,8 @@ export interface ParticipationNoteVersion {
   value?: number;
   tendency?: GradeTendency;
   comment?: string;
+  /** Set when this version was a deleted note that a later edit restored. */
+  deletedAt?: string;
 }
 
 /** One participation observation of a student in a course (issue #389, docs/dev/participation.md); everything but the ids and server timestamps is sealed. */

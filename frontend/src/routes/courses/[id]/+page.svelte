@@ -77,7 +77,7 @@
 
   const setArchived = (on: boolean) => act(async () => {
     if (!course) return;
-    await courseRepository.save({ ...course, archivedAt: on ? new Date().toISOString() : null }, key());
+    await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: on ? new Date().toISOString() : null }), key());
     await reload();
   });
 

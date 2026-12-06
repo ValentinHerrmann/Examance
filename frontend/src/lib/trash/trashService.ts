@@ -86,6 +86,7 @@ async function localItem(entry: LocalTrashRecord, titles: Map<string, string>, k
   if (entry.rows.courseDetails?.length) counts.courses = entry.rows.courseDetails.length;
   if (entry.rows.gradeItems?.length) counts.grade_items = entry.rows.gradeItems.length;
   if (entry.rows.gradeEntries?.length) counts.grade_entries = entry.rows.gradeEntries.length;
+  if (entry.rows.participationNotes?.length) counts.participation_notes = entry.rows.participationNotes.length;
   const single = entry.kind === 'exam' ? undefined : entry.rows.examStudents?.[0];
   return {
     id: entry.id,
