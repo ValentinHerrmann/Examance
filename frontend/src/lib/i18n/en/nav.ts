@@ -5,6 +5,7 @@ export const nav: Translations['nav'] = {
     dashboard: 'Exams',
     exerciseLibrary: 'Exercise Library',
     courses: 'Courses',
+    rubrics: 'Criterion sheets',
     analytics: 'Analytics',
     userManagement: 'User Management',
     settings: 'Settings',

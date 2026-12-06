@@ -336,6 +336,26 @@ export const help: Translations['help'] = {
                 p1: 'The table shows per term (and, if you like, for the whole year) the weighted averages of each category and overall, to two decimals. Enter the report grade yourself in the last column.',
             },
         },
+        rubrics: {
+            title: 'Criterion sheets',
+            summary: 'Criteria for presentations and projects: points with a factor or a grade per criterion, for groups too.',
+            s1: {
+                h: 'Create a sheet',
+                p1: 'Under “Criterion sheets” you create a sheet. With “Points per criterion” every criterion gets levels such as 0–3 points with a description per level and a factor; a negative factor is a deduction (for example −5 for being late). With “Grade per criterion” every criterion gets a grade with a weight. Comment rows take free text and, if you like, a score that counts like a criterion. One sheet can give several grades, each from its own sections.',
+            },
+            s2: {
+                h: 'Grade with the sheet',
+                p1: 'In a course gradebook, choose a sheet under presentation or project in “New grade”; each grade of the sheet becomes its own column. Tap a cell to enter levels, grades and comments per student. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. The sheet is copied when you start: later changes to the sheet never change grades given.',
+            },
+            s3: {
+                h: 'Groups',
+                p1: 'With teams in the gradebook you mark criteria once for the group. Per criterion or section you decide: together (the same for everyone), individual (for each person) or together but changeable per person.',
+            },
+            s4: {
+                h: 'Print and share',
+                p1: 'Print a blank sheet, or the filled-in sheets of the class from the gradebook. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
+            },
+        },
         courses: {
             title: 'Courses and students',
             summary: 'Create classes once, keep time extensions, take them into the next school year.',

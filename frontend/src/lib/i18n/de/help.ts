@@ -335,6 +335,26 @@ export const help = {
                 p1: 'Die Tabelle zeigt je Halbjahr (und auf Wunsch für das ganze Jahr) die gewichteten Durchschnitte jeder Kategorie und insgesamt, auf zwei Stellen. Die Zeugnisnote tragen Sie selbst in der letzten Spalte ein.',
             },
         },
+        rubrics: {
+            title: 'Bewertungsbögen',
+            summary: 'Kriterien für Referate und Projekte: Punkte mit Faktor oder eine Note je Kriterium, auch für Gruppen.',
+            s1: {
+                h: 'Bogen anlegen',
+                p1: 'Unter „Bewertungsbögen“ legen Sie einen Bogen an. Bei „Punkte pro Kriterium“ bekommt jedes Kriterium Stufen wie 0–3 BE mit einer Beschreibung je Stufe und einen Faktor; ein negativer Faktor ist ein Abzug (etwa −5 für Unpünktlichkeit). Bei „Note pro Kriterium“ bekommt jedes Kriterium eine Note mit Gewicht. Kommentarzeilen nehmen freien Text auf und auf Wunsch eine Bewertung, die wie ein Kriterium zählt. Ein Bogen kann mehrere Noten ergeben, jede aus eigenen Abschnitten.',
+            },
+            s2: {
+                h: 'Mit dem Bogen bewerten',
+                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ unter Referat oder Projekt einen Bogen; jede Note des Bogens wird eine eigene Spalte. Tippen Sie auf eine Zelle, um Stufen, Noten und Kommentare je Schüler einzutragen. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. Der Bogen wird beim Anlegen kopiert: spätere Änderungen am Bogen ändern keine vergebenen Noten.',
+            },
+            s3: {
+                h: 'Gruppen',
+                p1: 'Mit Teams im Notenbuch vergeben Sie Kriterien einmal für die Gruppe. Je Kriterium oder Abschnitt legen Sie fest: gemeinsam (für alle gleich), einzeln (für jede Person) oder gemeinsam, aber einzeln änderbar.',
+            },
+            s4: {
+                h: 'Drucken und teilen',
+                p1: 'Drucken Sie einen leeren Bogen oder im Notenbuch die ausgefüllten Bögen der Klasse. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
+            },
+        },
         courses: {
             title: 'Kurse und Schüler',
             summary: 'Klassen einmal anlegen, Zeitzuschläge behalten, ins nächste Schuljahr mitnehmen.',
