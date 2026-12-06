@@ -161,6 +161,17 @@ export function gridCells(plan: Pick<SeatingPlan, 'cols' | 'rows'> | undefined):
   return Array.from({ length: plan.rows * plan.cols }, (_, i) => ({ c: i % plan.cols, r: Math.floor(i / plan.cols) }));
 }
 
+/** The cells inside the tables' bounding box, with its column count: the view leaves out empty outer rows and columns; empty without tables. */
+export function usedCells(plan: Pick<SeatingPlan, 'cols' | 'rows' | 'cells'> | undefined): { cols: number; cells: { c: number; r: number }[] } {
+  const all = gridCells(plan);
+  const toggled = new Set(plan?.cells ?? []);
+  const used = all.filter(({ c, r }) => toggled.has(cellKey(c, r)));
+  if (!used.length) return { cols: 0, cells: [] };
+  const [cs, rs] = [used.map((p) => p.c), used.map((p) => p.r)];
+  const [c0, c1, r0, r1] = [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
+  return { cols: c1 - c0 + 1, cells: all.filter(({ c, r }) => c >= c0 && c <= c1 && r >= r0 && r <= r1) };
+}
+
 /** The table index (`tablesOf` order) of every toggled cell. */
 export function tableIndex(cells: readonly string[]): Map<string, number> {
   return new Map(tablesOf(cells).flatMap((table, i) => table.map((cell) => [cell, i] as const)));

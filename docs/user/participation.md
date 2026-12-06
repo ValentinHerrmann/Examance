@@ -14,7 +14,7 @@ The period's settings also hold an optional **minimum number of entries**. Delet
 
 ## Log notes {#notes}
 
-Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols and the grades: **one tap** on a symbol or a grade saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
+Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols: **one tap** on a symbol saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
 
 - **Comment**: type the comment first, then choose a symbol or grade (or none) and **Save**.
 - **List or seating plan**: switch between the class list and the [seating plan](#seating) at the top.
@@ -52,12 +52,14 @@ The **sliders icon** on the Participation page opens **Symbols and suggested gra
 - **Symbols** have free names (`++`, `+`, `o`, `-`, `--` or your own). Each counts as a **grade** on the course scale or as **nothing** ("only a note"), and in points calculation it also has **points**.
 - **Calculation by mean**: the suggestion is the mean of the grades of all notes that have a value. A grade picked directly counts too. This is the default.
 - **Calculation by points**: the symbols' points are added, and the sum gives the grade through your **thresholds** ("from 12 points: 2"). Directly picked grades do not count in this calculation.
+- **Also log grades directly**: off by default, so the sheet offers only your symbols. Switch it on to pick grades as notes too (without symbols the sheet always offers grades).
 
 ## Set the participation grade {#grade}
 
 With a period chosen, every row of the list ends in a dropdown with the person's **participation grade**. The suggestion beside the count is **only a suggestion**: nothing counts in any average until you set the grade.
 
 - Pick **Suggestion …** at the top of the dropdown to take it over, or pick any other grade. The grade is stored as an ordinary grade of the period, also in the [gradebook](gradebook.md), with **Undo**.
+- The participation grade is always a **whole grade** (with a tendency such as 2- where your course uses them), never a decimal: a suggestion of 2.33 is taken over as 2- (or 2).
 - **Take over all** (above the list) does so for the whole class in one step (with **Undo**). It skips people with **too few entries** and keeps grades you set yourself.
 - If the suggestion changes later (you add notes), **changed** appears beside the grade. Take it over again or leave the grade as it is.
 - Pick another grade, or change the course's grade scale, and it is your own grade: the "changed" mark disappears.

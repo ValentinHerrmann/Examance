@@ -157,7 +157,7 @@
     {#snippet status()}<SaveStatus status={$autosave} />{/snippet}
     <div class="flex flex-col gap-3 @md:h-full @md:min-h-0">
       <div class="flex flex-wrap items-end gap-2">
-        <Field compact label={$t("participation.editor.plan")} class="w-48">
+        <Field compact label={$t("participation.editor.plan")} class="min-w-36 flex-1 @md:w-48 @md:flex-none">
           {#snippet children({ id })}
             <Select {id} size="sm" bind:value={editId} onchange={() => (picked = null)}>
               {#each plans as p (p.id)}<option value={p.id}>{p.name}{p.id === activeId ? ` (${$t("participation.editor.active")})` : ""}</option>{/each}
@@ -165,7 +165,7 @@
           {/snippet}
         </Field>
         {#if plan}
-          <Field compact label={$t("participation.editor.name")} class="w-48">
+          <Field compact label={$t("participation.editor.name")} class="min-w-36 flex-1 @md:w-48 @md:flex-none">
             {#snippet children({ id })}<TextInput {id} bind:value={plan.name} maxlength={60} class={controlCompactClass} oninput={() => autosave.schedule()} />{/snippet}
           </Field>
           {#if plan.id === activeId}
@@ -215,14 +215,14 @@
           <TableScroller label={plan.name} class="@md:min-h-0 @md:overflow-y-auto">
             <div class="flex w-max min-w-full flex-col gap-2 p-1">
               {#if plan.front === "top"}<FrontMarker />{/if}
-              <div class="grid" style={gridStyle(plan.cols, "3.5rem")}>
+              <div class="grid" style={gridStyle(plan.cols, "2.75rem")}>
                 {#each cells as { c, r } (cellKey(c, r))}
                   {@const cell = cellKey(c, r)}
                   {@const isTable = tables.has(cell)}
                   {@const sid = isTable ? seats[cell] : undefined}
                   <button
                     type="button"
-                    class="flex min-h-14 min-w-0 cursor-pointer items-center justify-center p-1 text-xs select-none {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : 'border border-dashed border-line bg-transparent hover:bg-surface-inset'} {sid && cell === picked?.from ? 'ring-2 ring-focus' : ''}"
+                    class="flex min-h-12 min-w-0 cursor-pointer items-center justify-center p-1 text-xs select-none {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : 'border border-dashed border-line bg-transparent hover:bg-surface-inset'} {sid && cell === picked?.from ? 'ring-2 ring-focus' : ''}"
                     aria-label={cellLabel(c, r)}
                     aria-pressed={mode === "tables" ? isTable : undefined}
                     disabled={mode === "seats" && !isTable}
@@ -237,11 +237,11 @@
             </div>
           </TableScroller>
           {#if mode === "seats"}
-            <ul class="order-first m-0 flex max-h-44 list-none flex-col gap-1 overflow-y-auto p-0 @md:order-none @md:max-h-none @md:min-h-0" aria-label={$t("participation.editor.students")}>
+            <ul class="order-first m-0 flex list-none flex-wrap gap-1 p-0 @md:order-none @md:min-h-0 @md:flex-col @md:flex-nowrap @md:overflow-y-auto" aria-label={$t("participation.editor.students")}>
               {#each pickList as m (m.student.id)}
                 {@const id = m.student.id}
-                <li>
-                  <Button size="sm" block variant="outlined" severity="secondary" pressed={picked?.id === id && picked.from === null} onClick={() => (picked = picked?.id === id && picked.from === null ? null : { id, from: null })}>
+                <li class="max-w-full @md:w-full">
+                  <Button size="sm" variant="outlined" class="max-w-full @md:w-full" severity="secondary" pressed={picked?.id === id && picked.from === null} onClick={() => (picked = picked?.id === id && picked.from === null ? null : { id, from: null })}>
                     <span class="min-w-0 flex-1 truncate text-start">{m.student.studentName}</span>
                     {#if seated.has(id)}<span class="text-xs text-muted">{$t("participation.editor.seated")}</span>{/if}
                   </Button>

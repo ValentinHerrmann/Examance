@@ -361,7 +361,7 @@ export const help: Translations['help'] = {
             summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',
             notes: {
                 h: 'Logging participation',
-                p1: 'In a course, under “Participation”, tap a student in the list or the seating plan, then a symbol of your structure or a grade: the note is saved at once with the lesson date and can be undone from the notice at the bottom. For a comment, type it first, then save. Every student shows their notes as small chips; a speech bubble stands for a comment. Another date holds only until the next load and is highlighted.',
+                p1: 'In a course, under “Participation”, tap a student in the list or the seating plan, then one of your symbols (grades too if “Also log grades directly” is on): the note is saved at once with the lesson date and can be undone from the notice at the bottom. For a comment, type it first, then save. Every student shows their notes as small chips; a speech bubble stands for a comment. Another date holds only until the next load and is highlighted.',
             },
             seating: {
                 h: 'Seating plan',
@@ -373,7 +373,7 @@ export const help: Translations['help'] = {
             },
             grade: {
                 h: 'Period and suggested grade',
-                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries, a suggested grade and, on the right, the participation grade: choose the suggestion or another grade there; only then does it count. “Take over all” sets every suggestion at once and keeps grades set by hand. The sliders icon sets which grade a symbol counts as (e.g. + = 1, o = 3, − = 5); the suggestion is their mean. Set a minimum number of entries in the graded work’s settings in the gradebook.',
+                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries, a suggested grade and, on the right, the participation grade: choose the suggestion or another grade there; only then does it count. It is always a whole grade, never a decimal. “Take over all” sets every suggestion at once and keeps grades set by hand. The sliders icon sets which grade a symbol counts as (e.g. + = 1, o = 3, − = 5); the suggestion is their mean. Set a minimum number of entries in the graded work’s settings in the gradebook.',
             },
         },
         courses: {

@@ -16,6 +16,7 @@ import {
   stripStudent,
   tablesOf,
   toggleCell,
+  usedCells,
   withDayChange,
 } from '../src/lib/participation/seating';
 
@@ -108,5 +109,18 @@ describe('plans', () => {
   it('empties seats and day changes for a rollover', () => {
     const [empty] = emptySeats([withDayChange(plan({ cells: ['0,0'], seats: { '0,0': 's1' } }), '2026-12-06', { '0,0': 's1' })]);
     expect(empty).toEqual(plan({ cells: ['0,0'] }));
+  });
+});
+
+describe('usedCells', () => {
+  // A plan without tables once left the page scrolling over invisible rows.
+  it('is empty without tables', () => {
+    expect(usedCells(plan({ cells: [] }))).toEqual({ cols: 0, cells: [] });
+  });
+
+  it('keeps only the bounding box of the tables, inner gaps included', () => {
+    const used = usedCells(plan({ cols: 6, rows: 5, cells: ['1,1', '3,2'] }));
+    expect(used.cols).toBe(3);
+    expect(used.cells.map(({ c, r }) => cellKey(c, r))).toEqual(['1,1', '2,1', '3,1', '1,2', '2,2', '3,2']);
   });
 });

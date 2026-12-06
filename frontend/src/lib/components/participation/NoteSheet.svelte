@@ -44,6 +44,9 @@
   const signature = () => JSON.stringify([mark.symbol, mark.value, mark.tendency, comment.trim(), date]);
   const dirty = createDirtyClose({ isDirty: () => signature() !== initial, onClose: () => (target = null) });
 
+  /** Direct grades only where the course allows them, with no symbols to tap, or to show a note that holds one. */
+  let offerGrades = $derived(!!scheme.participation?.grades || !scheme.symbols.length || (target?.note?.value !== undefined && !target.note.symbol));
+
   let hasContent = $derived(!!mark.symbol || mark.value !== undefined || !!comment.trim());
 
   /** After a bare digit on a new note the sheet waits this long for + or − before it saves. */
@@ -110,7 +113,7 @@
           {$t("participation.note.lessonOn", { date: $fmt.date(`${date}T00:00`) })} · {$t("participation.note.quickHint")}
         </p>
       {/if}
-      <MarkPicker {scheme} {mark} size="lg" onPick={pick} disabled={busy} />
+      <MarkPicker {scheme} {mark} size="lg" grades={offerGrades} onPick={pick} disabled={busy} />
       <Field label={$t("participation.note.comment")}>
         {#snippet children({ id })}<Textarea {id} rows={2} bind:value={comment} disabled={busy} oninput={cancelPending} />{/snippet}
       </Field>

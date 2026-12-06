@@ -1,6 +1,6 @@
 /** Participation suggestions for the gradebook (issue #389): per item and student, the take-over value and the "changed since" test. Pure: no stores, i18n or repositories. */
-import type { GradeEntryRecord, GradeItemRecord, GradingScheme, ParticipationNoteRecord } from '#lib/db/schema';
-import { convert, formatGrade, itemScale } from '#lib/gradebook/scales';
+import type { GradeEntryRecord, GradeItemRecord, GradeTendency, GradingScheme, ParticipationNoteRecord } from '#lib/db/schema';
+import { convert, convertMark, formatGrade, gradeToPoints, itemScale } from '#lib/gradebook/scales';
 import { notesByStudent, suggestion, type Suggestion } from './notes';
 
 /** Suggestions of every participation item for each of *studentIds*: item id, then student id. Items without a range are left out. */
@@ -25,19 +25,31 @@ export function formatSuggestion(value: number, scheme: Pick<GradingScheme, 'sca
   return scheme.scale === 'grades' ? formatGrade(value) : String(Math.round(value * 100) / 100);
 }
 
-/** What a take-over stores on the item's own scale: grades keep two decimals (a typed "2,5" is valid), 0–15 points are whole; null for raw points and symbols, which a suggestion cannot fill. */
-export function takeOverValue(value: number, item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'>): number | null {
-  const scale = itemScale(item, scheme);
-  if (scale !== 'grades' && scale !== 'points15') return null;
-  const converted = convert(value, scheme.scale, scale);
-  return scale === 'points15' ? Math.min(15, Math.max(0, Math.round(converted))) : Math.round(converted * 100) / 100;
+/** A participation grade as one of the scale's whole grades, never a decimal: through the 15-point table with a tendency ("2,33" is 2-), else rounded. */
+function wholeGrade(grade: number, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency'> {
+  if (!tendencies) return { value: Math.min(6, Math.max(1, Math.round(grade))) };
+  return convertMark({ value: Math.round(gradeToPoints(grade)) }, 'points15', 'grades', true);
 }
 
-/** The mark one take-over stores, or null when there is nothing to take: no value, too few entries, or a scale a suggestion cannot fill. */
-export function takeOverMark(suggestion: Suggestion | null | undefined, item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>, scheme: Pick<GradingScheme, 'scale'>): { value: number; takenFrom: number } | null {
+/** The take-over mark: a whole grade (with a tendency where the scheme uses them) or whole 0–15 points, plus the suggestion it came from; null without a value, below the minimum, or on raw points and symbols, which a suggestion cannot fill. */
+export function takeOverMark(
+  suggestion: Suggestion | null | undefined,
+  item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>,
+  scheme: Pick<GradingScheme, 'scale'> & Partial<Pick<GradingScheme, 'tendencies'>>
+): TakenMark | null {
   if (!suggestion || suggestion.belowMin || suggestion.value === null) return null;
-  const value = takeOverValue(suggestion.value, item, scheme);
-  return value === null ? null : { value, takenFrom: suggestion.value };
+  const scale = itemScale(item, scheme);
+  if (scale !== 'grades' && scale !== 'points15') return null;
+  const converted = convert(suggestion.value, scheme.scale, scale);
+  const whole = scale === 'points15' ? { value: Math.min(15, Math.max(0, Math.round(converted))) } : wholeGrade(converted, !!scheme.tendencies);
+  return { value: whole.value ?? 0, tendency: whole.tendency, takenFrom: suggestion.value };
+}
+
+/** What one take-over writes. */
+export interface TakenMark {
+  value: number;
+  tendency?: GradeTendency;
+  takenFrom: number;
 }
 
 /** A grade taken over whose suggestion has moved on (or vanished) since. */
@@ -60,12 +72,12 @@ const isOverride = (entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'takenFro
 /** The marks "take over all" writes: every student whose suggestion counts and reaches the minimum, unless their grade is a hand-set override; the rest are only counted as skipped. */
 export function takeOverMarks(
   item: Pick<GradeItemRecord, 'scale' | 'convertFrom'>,
-  scheme: Pick<GradingScheme, 'scale'>,
+  scheme: Pick<GradingScheme, 'scale'> & Partial<Pick<GradingScheme, 'tendencies'>>,
   suggestions: ReadonlyMap<string, Suggestion>,
   studentIds: readonly string[],
   entryOf: (studentId: string) => Pick<GradeEntryRecord, 'value' | 'symbol' | 'takenFrom'> | undefined = () => undefined
-): { marks: { studentId: string; mark: { value: number; takenFrom: number } }[]; skipped: number } {
-  const marks: { studentId: string; mark: { value: number; takenFrom: number } }[] = [];
+): { marks: { studentId: string; mark: TakenMark }[]; skipped: number } {
+  const marks: { studentId: string; mark: TakenMark }[] = [];
   for (const studentId of studentIds) {
     if (isOverride(entryOf(studentId))) continue;
     const mark = takeOverMark(suggestions.get(studentId), item, scheme);

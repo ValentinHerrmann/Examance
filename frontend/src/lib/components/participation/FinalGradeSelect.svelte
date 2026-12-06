@@ -3,7 +3,7 @@
   import { t } from "#lib/i18n";
   import { Badge, Select } from "#lib/components/ui";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
-  import type { Mark } from "#lib/gradebook/scales";
+  import { formatGrade, type Mark } from "#lib/gradebook/scales";
   import type { Suggestion } from "#lib/participation/notes";
   import { gradeOptions, markKey, withStored } from "#lib/participation/finalGrade";
   import { formatSuggestion, isChanged, takeOverMark } from "#lib/participation/suggestions";
@@ -44,7 +44,7 @@
   {#if changed}<Badge severity="warning" size="xs" title={$t("gradebook.takeOver.changedTitle", { value: formatSuggestion(entry?.takenFrom ?? 0, scheme) })}>{$t("gradebook.takeOver.changed")}</Badge>{/if}
   <span class="w-20 shrink-0"><Select size="sm" aria-label={$t("participation.final.label", { name: label })} {disabled} bind:value={() => selected, choose} onchange={(e) => (e.currentTarget.value = selected)}>
     <option value="">{$t("participation.final.none")}</option>
-    {#if take}<option value={TAKE}>{$t("participation.final.take", { value: formatSuggestion(take.takenFrom, scheme) })}</option>{/if}
+    {#if take}<option value={TAKE}>{$t("participation.final.take", { value: formatGrade(take.value, take.tendency) })}</option>{/if}
     {#each options as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
   </Select></span>
 </span>

@@ -55,6 +55,8 @@ export const gradebook = {
         calc: 'Berechnung',
         calcMean: 'Mittelwert der Symbole mit Wert',
         calcPoints: 'Punktesumme',
+        directGrades: 'Auch Noten direkt eintragen',
+        directGradesHint: 'Aus: Beim Antippen eines Schülers stehen nur Ihre Symbole zur Wahl.',
         thresholdsTitle: 'Punkte-Stufen',
         thresholdsHint: 'Ab dieser Punktesumme wird die Note vorgeschlagen; die höchste erreichte Stufe gilt.',
         thresholdMin: 'Ab Punkten',

@@ -171,7 +171,7 @@
                 {#if entry?.fromTeam}<span class="ms-1 text-xs text-muted">{$t("gradebook.entry.fromTeam", { team: teamOf(item.teams, m.student.id)?.name ?? "" })}</span>{/if}
               </span>
               <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={m.student.studentName ?? ""} onPick={(v) => mark(m.student.id, v)} />
-              {#if sugg}<ParticipationTakeOver {scheme} {item} suggestion={sugg} {entry} onTake={(v, from) => mark(m.student.id, { value: v, takenFrom: from })} />{/if}
+              {#if sugg}<ParticipationTakeOver {scheme} {item} suggestion={sugg} {entry} onTake={(taken) => mark(m.student.id, taken)} />{/if}
             </li>
           {/each}
         </ul>
@@ -184,7 +184,7 @@
           <div class="flex justify-center">
             <GradeValuePicker {scale} {scheme} value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={member.student.studentName ?? ""} onPick={(v, more) => mark(member.student.id, v, true, more)} />
           </div>
-          {#if memberSuggestion}<ParticipationTakeOver {scheme} {item} suggestion={memberSuggestion} {entry} onTake={(v, from) => mark(member.student.id, { value: v, takenFrom: from })} />{/if}
+          {#if memberSuggestion}<ParticipationTakeOver {scheme} {item} suggestion={memberSuggestion} {entry} onTake={(taken) => mark(member.student.id, taken)} />{/if}
           {#if waitingAt === index}<p class="m-0 text-sm text-muted" aria-live="polite">{$t("gradebook.entry.tendencyWait")}</p>{/if}
           {#key `${currentId}|${member.student.id}`}
             <Textarea

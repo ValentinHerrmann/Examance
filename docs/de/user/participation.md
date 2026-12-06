@@ -14,7 +14,7 @@ In den Einstellungen des Zeitraums legen Sie auch eine **Mindestzahl an Einträg
 
 ## Einträge festhalten {#notes}
 
-Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen und den Noten: **Ein Tipp** auf ein Symbol oder eine Note speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
+Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
 
 - **Kommentar**: Schreiben Sie zuerst den Kommentar, wählen Sie dann ein Symbol oder eine Note (oder keins) und **Speichern** Sie.
 - **Liste oder Sitzplan**: Oben wechseln Sie zwischen der Klassenliste und dem [Sitzplan](#seating).
@@ -52,12 +52,14 @@ Das **Regler-Symbol** auf der Seite Mitarbeit öffnet **Symbole und Notenvorschl
 - **Symbole** benennen Sie frei (`++`, `+`, `o`, `-`, `--` oder Ihre eigenen). Jedes zählt als **Note** der Kursskala oder als **nichts** („nur ein Vermerk“), und in der Berechnung nach Punkten hat es zusätzlich **Punkte**.
 - **Berechnung nach Durchschnitt**: Der Vorschlag ist der Durchschnitt der Noten aller Einträge mit Wert. Eine direkt gewählte Note zählt hier mit. Das ist die Voreinstellung.
 - **Berechnung nach Punkten**: Die Punkte der Symbole werden addiert, und die Summe ergibt über Ihre **Schwellen** („ab 12 Punkten: 2“) die Note. Direkt gewählte Noten zählen in dieser Berechnung nicht.
+- **Auch Noten direkt eintragen**: standardmäßig aus, dann bietet das Fenster nur Ihre Symbole an. Schalten Sie es ein, um auch Noten als Eintrag zu wählen (ohne Symbole bietet das Fenster immer Noten an).
 
 ## Mitarbeitsnote setzen {#grade}
 
 Ist ein Zeitraum gewählt, endet jede Zeile der Liste mit einem Auswahlfeld für die **Mitarbeitsnote** der Person. Der Vorschlag neben der Anzahl ist **nur ein Vorschlag**: In keinem Durchschnitt zählt etwas, bevor Sie die Note setzen.
 
 - Wählen Sie oben im Auswahlfeld **Vorschlag …**, um ihn zu übernehmen, oder eine andere Note. Die Note wird als normale Note des Zeitraums gespeichert, auch im [Notenbuch](gradebook.md), mit **Rückgängig**.
+- Die Mitarbeitsnote ist immer eine **ganze Note** (mit Tendenz wie 2-, wo Ihr Kurs Tendenzen nutzt), nie eine Dezimalzahl: Ein Vorschlag von 2,33 wird als 2- (bzw. 2) übernommen.
 - **Alle übernehmen** (über der Liste) tut das für die ganze Klasse in einem Schritt (mit **Rückgängig**). Es überspringt Personen mit **zu wenig Einträgen** und lässt Noten, die Sie selbst gesetzt haben, stehen.
 - Ändert sich der Vorschlag später (Sie tragen neue Einträge ein), erscheint **geändert** neben der Note. Übernehmen Sie dann neu oder lassen Sie die Note stehen.
 - Wählen Sie eine andere Note, oder ändern Sie die Notenskala des Kurses, ist es Ihre eigene Note, und die Markierung „geändert“ verschwindet.

@@ -50,12 +50,16 @@
   let thresholds = $derived(draft.participation?.thresholds ?? []);
 
   function setCalc(next: "mean" | "points") {
-    draft.participation = { calc: next, thresholds: draft.participation?.thresholds };
+    draft.participation = { ...draft.participation, calc: next };
   }
 
   /** Steps stay ordered by points (numeric compare), so the list reads like the table it is. */
   function setThresholds(next: ParticipationThreshold[]) {
-    draft.participation = { calc: "points", thresholds: [...next].sort((a, b) => a.minPoints - b.minPoints) };
+    draft.participation = { ...draft.participation, calc: "points", thresholds: [...next].sort((a, b) => a.minPoints - b.minPoints) };
+  }
+
+  function setDirectGrades(on: boolean) {
+    draft.participation = { ...draft.participation, calc, grades: on || undefined };
   }
 
   /** A typed step cell commits on change; text that is no number goes back to the stored one. */
@@ -245,6 +249,10 @@
       <div class="flex flex-wrap gap-4" role="radiogroup" aria-label={$t("gradebook.scheme.calc")}>
         <Radio name="participation-calc" value="mean" group={calc} label={$t("gradebook.scheme.calcMean")} onchange={() => setCalc("mean")} />
         <Radio name="participation-calc" value="points" group={calc} label={$t("gradebook.scheme.calcPoints")} onchange={() => setCalc("points")} />
+      </div>
+      <div class="mt-4">
+        <Switch checked={!!draft.participation?.grades} label={$t("gradebook.scheme.directGrades")} onChange={setDirectGrades} />
+        <p class="mt-1 mb-0 text-sm text-muted">{$t("gradebook.scheme.directGradesHint")}</p>
       </div>
       {#if calc === "points"}
         <h4 class="mt-4 mb-1 text-sm font-semibold">{$t("gradebook.scheme.thresholdsTitle")}</h4>

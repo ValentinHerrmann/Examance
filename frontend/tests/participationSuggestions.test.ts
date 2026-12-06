@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord, GradingScheme, ParticipationNoteRecord } from '../src/lib/db/schema';
-import { changedCells, formatSuggestion, isChanged, suggestionsFor, takeOverMark, takeOverMarks, takeOverValue } from '../src/lib/participation/suggestions';
+import { changedCells, formatSuggestion, isChanged, suggestionsFor, takeOverMark, takeOverMarks } from '../src/lib/participation/suggestions';
 
 const scheme = {
   scale: 'grades',
@@ -29,16 +29,27 @@ describe('suggestionsFor', () => {
   });
 });
 
-describe('takeOverValue', () => {
-  it('keeps two decimals on grades and rounds whole points', () => {
-    expect(takeOverValue(2.346, item('a'), scheme)).toBeCloseTo(2.35, 5);
-    expect(takeOverValue(2.4, item('a'), { scale: 'points15' })).toBe(2);
+describe('takeOverMark', () => {
+  const base = { count: 3, belowMin: false, points: null };
+  it('stores a whole grade, never a decimal (regression)', () => {
+    expect(takeOverMark({ ...base, value: 2.346 }, item('a'), scheme)).toEqual({ value: 2, tendency: undefined, takenFrom: 2.346 });
+    expect(takeOverMark({ ...base, value: 2.5 }, item('a'), scheme)?.value).toBe(3);
+    expect(takeOverMark({ ...base, value: 0.9 }, item('a'), scheme)?.value).toBe(1);
   });
 
-  it('converts to the item scale and refuses raw points and symbols', () => {
-    expect(takeOverValue(14, { scale: 'grades' }, { scale: 'points15' })).toBe(1);
-    expect(takeOverValue(2, { scale: 'raw' }, scheme)).toBeNull();
-    expect(takeOverValue(2, { scale: 'symbols' }, scheme)).toBeNull();
+  it('uses tendencies by the 15-point table where the scheme has them', () => {
+    const withTendencies = { ...scheme, tendencies: true };
+    expect(takeOverMark({ ...base, value: 2.33 }, item('a'), withTendencies)).toMatchObject({ value: 2, tendency: '-' });
+    expect(takeOverMark({ ...base, value: 1.7 }, item('a'), withTendencies)).toMatchObject({ value: 2, tendency: '+' });
+    expect(takeOverMark({ ...base, value: 2 }, item('a'), withTendencies)).toMatchObject({ value: 2, tendency: undefined });
+    expect(takeOverMark({ ...base, value: 0.8 }, item('a'), withTendencies)).toMatchObject({ value: 1, tendency: undefined });
+  });
+
+  it('rounds whole points, converts to the item scale and refuses raw points and symbols', () => {
+    expect(takeOverMark({ ...base, value: 2.4 }, item('a'), { scale: 'points15' })?.value).toBe(2);
+    expect(takeOverMark({ ...base, value: 14 }, { scale: 'grades' }, { scale: 'points15' })?.value).toBe(1);
+    expect(takeOverMark({ ...base, value: 2 }, { scale: 'raw' }, scheme)).toBeNull();
+    expect(takeOverMark({ ...base, value: 2 }, { scale: 'symbols' }, scheme)).toBeNull();
   });
 });
 
@@ -75,7 +86,7 @@ describe('takeOverMarks', () => {
       ['s3', { value: null, count: 0, belowMin: false, points: null }],
     ]);
     const { marks, skipped } = takeOverMarks({}, scheme, suggestions, ['s1', 's2', 's3', 's4']);
-    expect(marks).toEqual([{ studentId: 's1', mark: { value: 2, takenFrom: 2 } }]);
+    expect(marks).toEqual([{ studentId: 's1', mark: { value: 2, tendency: undefined, takenFrom: 2 } }]);
     expect(skipped).toBe(3);
   });
 
@@ -86,13 +97,13 @@ describe('takeOverMarks', () => {
     ]);
     const entries: Record<string, { value?: number; takenFrom?: number }> = { manual: { value: 1 }, taken: { value: 2, takenFrom: 2 } };
     const { marks, skipped } = takeOverMarks({}, scheme, suggestions, ['manual', 'taken'], (id) => entries[id]);
-    expect(marks).toEqual([{ studentId: 'taken', mark: { value: 3, takenFrom: 3 } }]);
+    expect(marks).toEqual([{ studentId: 'taken', mark: { value: 3, tendency: undefined, takenFrom: 3 } }]);
     expect(skipped).toBe(1);
   });
 
   it('offers no single take-over below the minimum, like take over all (regression)', () => {
     const base = { count: 2, belowMin: false, points: null };
-    expect(takeOverMark({ ...base, value: 2.333 }, {}, scheme)).toEqual({ value: 2.33, takenFrom: 2.333 });
+    expect(takeOverMark({ ...base, value: 2.333 }, {}, scheme)).toEqual({ value: 2, tendency: undefined, takenFrom: 2.333 });
     expect(takeOverMark({ ...base, value: 2, belowMin: true }, {}, scheme)).toBeNull();
     expect(takeOverMark({ ...base, value: null }, {}, scheme)).toBeNull();
     expect(takeOverMark({ ...base, value: 2 }, { scale: 'symbols' }, scheme)).toBeNull();

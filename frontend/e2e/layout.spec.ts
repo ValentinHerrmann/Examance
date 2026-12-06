@@ -638,7 +638,13 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   expect(g && l, 'grid and student list rendered').toBeTruthy();
   const overlaps = !!g && !!l && g.x < l.x + l.width && l.x < g.x + g.width && g.y < l.y + l.height && l.y < g.y + g.height;
   expect(overlaps, 'student list overlaps the grid').toBe(false);
+  // Mobile first: the default 6-column grid fits the narrowest phone, and the pick list never scrolls inside the scrolling dialog.
+  expect(await grid.evaluate((el) => el.scrollWidth - el.clientWidth), 'seating editor grid scrolls sideways').toBeLessThanOrEqual(1);
+  const narrow = (page.viewportSize()?.width ?? 0) < 768;
+  if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
+  // The view shows the active plan and leaves a plan without tables to its empty state.
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();

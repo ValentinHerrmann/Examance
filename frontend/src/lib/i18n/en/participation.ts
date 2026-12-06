@@ -60,6 +60,8 @@ export const participation: Translations['participation'] = {
         front: 'Board',
         emptyTitle: 'No seating plan yet',
         emptyBody: 'Create a seating plan to log participation right at the seat.',
+        noTablesTitle: 'No tables in this plan yet',
+        noTablesBody: 'Draw the tables in the seating editor, then seat the students.',
         edit: 'Create seating plan',
     },
     note: {

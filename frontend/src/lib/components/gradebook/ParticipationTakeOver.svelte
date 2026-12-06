@@ -4,24 +4,24 @@
   import { Badge, Button } from "#lib/components/ui";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { Suggestion } from "#lib/participation/notes";
-  import { formatSuggestion, isChanged, takeOverValue } from "#lib/participation/suggestions";
+  import { formatSuggestion, isChanged, takeOverMark, type TakenMark } from "#lib/participation/suggestions";
 
   interface Props {
     scheme: GradingScheme;
     item: GradeItemRecord;
     suggestion: Suggestion;
     entry?: GradeEntryRecord;
-    /** The suggestion on the item's scale, with the value it is taken from. */
-    onTake: (value: number, takenFrom: number) => void;
+    /** The suggestion as a whole grade on the item's scale, with the value it is taken from. */
+    onTake: (mark: TakenMark) => void;
   }
 
   let { scheme, item, suggestion, entry = undefined, onTake }: Props = $props();
 
-  let target = $derived(suggestion.value === null ? null : takeOverValue(suggestion.value, item, scheme));
+  let target = $derived(takeOverMark(suggestion, item, scheme));
   let changed = $derived(isChanged(entry, suggestion));
 
   function take() {
-    if (target !== null && suggestion.value !== null) onTake(target, suggestion.value);
+    if (target) onTake({ ...target });
   }
 </script>
 

@@ -510,6 +510,8 @@ export interface ParticipationCalc {
   calc: 'mean' | 'points';
   /** Points mode only. */
   thresholds?: ParticipationThreshold[];
+  /** Grades may also be logged directly as notes; off by default, so the quick sheet offers only the symbols. */
+  grades?: boolean;
 }
 
 /** A participation period of an `oral` item (issue #389): it collects the course's notes dated from `from` to `to` (ISO dates, inclusive). */

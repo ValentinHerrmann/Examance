@@ -57,6 +57,8 @@ export const gradebook: Translations['gradebook'] = {
         calc: 'Calculation',
         calcMean: 'Mean of the symbols with a value',
         calcPoints: 'Points sum',
+        directGrades: 'Also log grades directly',
+        directGradesHint: 'Off: tapping a student offers only your symbols.',
         thresholdsTitle: 'Point steps',
         thresholdsHint: 'From this points sum on the grade is suggested; the highest step reached applies.',
         thresholdMin: 'From points',

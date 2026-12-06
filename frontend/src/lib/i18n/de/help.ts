@@ -360,7 +360,7 @@ export const help = {
             summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',
             notes: {
                 h: 'Mitarbeit eintragen',
-                p1: 'Im Kurs unter „Mitarbeit“ tippen Sie einen Schüler in der Liste oder im Sitzplan an und dann ein Symbol Ihres Schemas oder eine Note: Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jeder Schüler zeigt seine Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
+                p1: 'Im Kurs unter „Mitarbeit“ tippen Sie einen Schüler in der Liste oder im Sitzplan an und dann eines Ihrer Symbole (auch Noten, wenn „Auch Noten direkt eintragen“ an ist): Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jeder Schüler zeigt seine Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
             },
             seating: {
                 h: 'Sitzplan',
@@ -372,7 +372,7 @@ export const help = {
             },
             grade: {
                 h: 'Zeitraum und Notenvorschlag',
-                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler die Zahl der Einträge, einen Notenvorschlag und rechts die Mitarbeitsnote: Wählen Sie dort den Vorschlag oder eine andere Note; erst dann zählt sie. „Alle übernehmen“ setzt alle Vorschläge auf einmal, von Hand gesetzte Noten bleiben. Unter dem Regler-Symbol legen Sie fest, welche Note ein Symbol zählt (etwa + = 1, o = 3, − = 5); der Vorschlag ist der Mittelwert. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung im Notenbuch ein.',
+                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler die Zahl der Einträge, einen Notenvorschlag und rechts die Mitarbeitsnote: Wählen Sie dort den Vorschlag oder eine andere Note; erst dann zählt sie. Sie ist immer eine ganze Note, nie eine Dezimalzahl. „Alle übernehmen“ setzt alle Vorschläge auf einmal, von Hand gesetzte Noten bleiben. Unter dem Regler-Symbol legen Sie fest, welche Note ein Symbol zählt (etwa + = 1, o = 3, − = 5); der Vorschlag ist der Mittelwert. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung im Notenbuch ein.',
             },
         },
         courses: {
