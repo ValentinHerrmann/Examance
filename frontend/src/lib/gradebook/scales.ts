@@ -38,7 +38,8 @@ export function convertMark(mark: Pick<GradeEntryRecord, 'value' | 'tendency'>, 
   if (to === 'points15') {
     if (!Number.isInteger(mark.value)) return { value: Math.round(gradeToPoints(mark.value)), tendency: undefined };
     const shift = mark.tendency ? TENDENCY_POINTS[mark.tendency] : 0;
-    return { value: Math.min(15, Math.max(0, gradeToPoints(mark.value) + shift)), tendency: undefined };
+    // Shift before clamping: 6+ is still 0 points (17 - 18 + 1).
+    return { value: Math.min(15, Math.max(0, 17 - 3 * mark.value + shift)), tendency: undefined };
   }
   const points = Math.min(15, Math.max(0, Math.round(mark.value)));
   if (points === 0) return { value: 6, tendency: undefined };
