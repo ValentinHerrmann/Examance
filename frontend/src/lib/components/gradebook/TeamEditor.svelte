@@ -1,18 +1,71 @@
 <script lang="ts">
-  /** The one group editor of the gradebook (issues #375, #387): groups with a name and their members; a student is in at most one group, so ticking moves them. Used by the item settings, New grade with a criterion sheet and the sheet's grading screen. */
-  import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
+  /** The one group editor of the gradebook (issues #375, #387): groups with a name and their members; a student is in at most one group, so ticking moves them. Groups also come from and go to Artemis team files. Used by the item settings, New grade with a criterion sheet and the sheet's grading screen. */
+  import { get } from "svelte/store";
+  import { faFileExport, faFileImport, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
-  import { Button, Checkbox, TextInput } from "#lib/components/ui";
+  import { Button, Checkbox, ConfirmDialog, TextInput } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeTeam } from "#lib/db/schema";
+  import { ArtemisTeamsError, artemisTeamsJson, matchArtemisTeams, parseArtemisTeams, type ArtemisTeamsMatch, type TeamStudent } from "#lib/gradebook/artemisTeams";
+  import { saveArtemisLogins } from "#lib/gradebook/gradebookData";
+  import { slug } from "#lib/export/zip";
+  import { sessionStore } from "#lib/stores/session";
+  import { downloadBlob } from "#lib/utils/download";
+  import TeamImportPreview from "./TeamImportPreview.svelte";
 
   interface Props {
     teams: readonly GradeTeam[];
     members: readonly CourseMember[];
     onChange: (teams: GradeTeam[]) => void;
+    /** Names the exported team file. */
+    exportName?: string;
   }
 
-  let { teams, members, onChange }: Props = $props();
+  let { teams, members, onChange, exportName = "" }: Props = $props();
+
+  let fileInput: HTMLInputElement | undefined = $state();
+  let preview = $state.raw<ArtemisTeamsMatch | null>(null);
+  let fileError = $state("");
+  let missingLogins = $state(0);
+  /** Logins learned by an import in this editor, before the members are loaded again. */
+  let learned = $state.raw<ReadonlyMap<string, string>>(new Map());
+  let students = $derived<TeamStudent[]>(members.map((m) => ({ id: m.student.id, name: m.student.studentName ?? "", login: learned.get(m.student.id) ?? m.student.artemisLogin })));
+  const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "";
+
+  async function picked(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    fileError = "";
+    try {
+      preview = matchArtemisTeams(parseArtemisTeams(await file.text()), students, teams);
+    } catch (err) {
+      fileError = err instanceof ArtemisTeamsError ? $t(`gradebook.teams.artemis.problems.${err.code}`) : String(err);
+    }
+  }
+
+  function applyImport() {
+    if (!preview) return;
+    const { teams: next, logins } = preview;
+    preview = null;
+    onChange(next);
+    if (logins.size === 0) return;
+    learned = new Map([...learned, ...logins]);
+    saveArtemisLogins(members, logins, get(sessionStore).sessionKey).catch((err: unknown) => (fileError = err instanceof Error ? err.message : String(err)));
+  }
+
+  function download() {
+    missingLogins = 0;
+    const { json } = artemisTeamsJson(teams, students);
+    downloadBlob(new Blob([json], { type: "application/json" }), `${slug(exportName || translate("gradebook.teams.title"))}-teams.json`);
+  }
+
+  function exportTeams() {
+    const { missingLogins: missing } = artemisTeamsJson(teams, students);
+    if (missing) missingLogins = missing;
+    else download();
+  }
 
   let ungrouped = $derived(members.filter((m) => !teams.some((team) => team.memberIds.includes(m.student.id))).length);
 
@@ -55,6 +108,24 @@
   {/each}
   <div class="flex flex-wrap items-center gap-3">
     <Button size="sm" variant="outlined" icon={faPlus} onClick={add}>{$t("gradebook.teams.add")}</Button>
+    <Button size="sm" variant="text" icon={faFileImport} onClick={() => fileInput?.click()}>{$t("gradebook.teams.artemis.import")}</Button>
+    {#if teams.length}<Button size="sm" variant="text" icon={faFileExport} onClick={exportTeams}>{$t("gradebook.teams.artemis.export")}</Button>{/if}
     {#if teams.length}<span class="text-sm text-muted">{$t("gradebook.teams.ungrouped", { count: ungrouped })}</span>{/if}
+    <input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={picked} />
   </div>
+  {#if fileError}<p class="m-0 text-sm text-danger-fg" role="alert">{fileError}</p>{/if}
 </div>
+
+{#if preview}
+  <TeamImportPreview match={preview} {nameOf} onApply={applyImport} onClose={() => (preview = null)} />
+{/if}
+
+<ConfirmDialog
+  open={missingLogins > 0}
+  title={$t("gradebook.teams.artemis.export")}
+  message={$t("gradebook.teams.artemis.missingLogins", { count: missingLogins })}
+  confirmText={$t("gradebook.teams.artemis.exportAnyway")}
+  cancelText={$t("common.cancel")}
+  onConfirm={download}
+  onCancel={() => (missingLogins = 0)}
+/>

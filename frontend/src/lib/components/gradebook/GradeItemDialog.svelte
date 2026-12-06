@@ -214,7 +214,7 @@
     <section class="mt-6">
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.teams.title")}</h3>
       <p class="mt-0 mb-2 text-sm text-muted">{fromSheet ? $t("gradebook.teams.sheetHint") : $t("gradebook.teams.hint")}</p>
-      <TeamEditor {teams} {members} onChange={(next) => (teams = next)} />
+      <TeamEditor {teams} {members} exportName={draft.title} onChange={(next) => (teams = next)} />
     </section>
   {/if}
 

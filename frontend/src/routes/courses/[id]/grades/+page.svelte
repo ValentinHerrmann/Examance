@@ -256,6 +256,21 @@
     });
   });
 
+  // A home task's link lands here with ?grade=<item>: open its grading once, then drop the parameter.
+  $effect.pre(() => {
+    const id = page.url.searchParams.get("grade");
+    const d = data;
+    if (!id || !d || !scheme) return;
+    untrack(() => {
+      const item = d.items.find((i) => i.id === id);
+      if (item?.rubric) rubric = { group: groupOf(item) };
+      else if (item) entry = { itemId: item.id };
+      const url = new URL(page.url.href);
+      url.searchParams.delete("grade");
+      void goto(url, { replace: true });
+    });
+  });
+
   // The term's final-grade item, generated until it gets its first grade.
   $effect.pre(() => {
     const s = scope;

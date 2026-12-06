@@ -23,6 +23,7 @@ export const home: Translations['home'] = {
         ungraded: '{count} scans not graded yet',
         objections: '{count} objections not answered yet',
         retention: '{count} exams are past their retention date',
+        partlyGraded: '{count} not fully graded yet',
         former: '{count} former students can be deleted',
     },
     loadFailed: 'Part of the home page could not be loaded.',

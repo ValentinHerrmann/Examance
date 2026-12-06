@@ -1,16 +1,17 @@
 /** The home page's figures (issue #375, docs/dev/ui_shell.md): courses by their last grade, the newest exams, and open tasks. Each read that fails leaves its part out instead of failing the page. */
 
-import type { CourseRecord, ExamRecord, GradeItemRecord } from '#lib/db/schema';
-import { isActive, loadRoster, type RosterData } from '#lib/courses/courseRoster';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
+import { rubricProgress } from '#lib/gradebook/rubrics';
+import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { isActive, loadRoster, membersOf, type RosterData } from '#lib/courses/courseRoster';
 import { formerStudents } from '#lib/courses/retentionReminder';
 import { checkRetention } from '#lib/gdpr/retention';
-import { gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { loadSyncedExams } from '#lib/services/examSync';
 import { loadReviewOverview } from '#lib/sharing/reviewOverview';
 import { computeExamStats, type ExamStats } from '#lib/utils/examStats';
-import { gradeHref, reviewsHref } from '#lib/utils/links';
+import { courseGradesHref, gradeHref, reviewsHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
 
 export const RECENT_EXAMS = 4;
@@ -24,7 +25,7 @@ export interface HomeCourse {
   lastGrade?: string;
 }
 
-export type HomeTaskKind = 'ungraded' | 'objections' | 'retention' | 'former';
+export type HomeTaskKind = 'ungraded' | 'objections' | 'retention' | 'former' | 'partlyGraded';
 
 export interface HomeTask {
   kind: HomeTaskKind;
@@ -89,10 +90,33 @@ export function baseTasks(exams: readonly ExamRecord[], stats: Map<string, ExamS
   return tasks;
 }
 
+/** Presentations and projects begun but not finished (issue #387): per sheet use or plain column of a live course, the active students still open, once someone has a grade. */
+export function partlyGradedTasks(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], roster: RosterData): HomeTask[] {
+  const live = new Map(roster.courses.filter((c) => !c.archivedAt).map((c) => [c.id, c]));
+  const units = new Map<string, GradeItemRecord[]>();
+  for (const item of items) {
+    if ((item.type !== 'presentation' && item.type !== 'project') || !live.has(item.courseId)) continue;
+    const key = item.rubricGroup ?? item.id;
+    units.set(key, [...(units.get(key) ?? []), item]);
+  }
+  const entryOf = (itemId: string, sid: string) => entries.find((e) => e.itemId === itemId && e.studentId === sid);
+  const tasks: HomeTask[] = [];
+  for (const unit of units.values()) {
+    const first = unit[0];
+    const active = membersOf(first.courseId, roster).filter((m) => isActive(m.enrolment)).map((m) => m.student.id);
+    const started = active.filter((sid) => unit.some((i) => { const e = entryOf(i.id, sid); return !!e && (e.value !== undefined || !!e.symbol || !!e.criteria); }));
+    const done = (sid: string) =>
+      first.rubric ? rubricProgress(unit, (itemId) => { const e = entryOf(itemId, sid); return e?.override ? null : e?.criteria; }) === 'done' : unit.every((i) => { const e = entryOf(i.id, sid); return e?.value !== undefined || !!e?.symbol; });
+    const open = active.filter((sid) => !done(sid)).length;
+    if (started.length && open) tasks.push({ kind: 'partlyGraded', count: open, href: `${courseGradesHref(first.courseId)}?grade=${encodeURIComponent(first.id)}`, title: `${first.rubric?.sheetName ?? first.title ?? ''} (${live.get(first.courseId)?.title ?? ''})` });
+  }
+  return tasks;
+}
+
 export async function loadHome(key: CryptoKey | null, reminderMonths: number | null | undefined): Promise<HomeData> {
   const [synced, roster, items] = await Promise.all([orNull(loadSyncedExams(key)), orNull(loadRoster(key)), orNull(gradeItemRepository.getAll(key))]);
   const exams = synced?.exams ?? [];
-  const [submissions, students] = await Promise.all([orNull(submissionRepository.getAll(key, exams)), orNull(studentRepository.getAll(key))]);
+  const [submissions, students, entries] = await Promise.all([orNull(submissionRepository.getAll(key, exams)), orNull(studentRepository.getAll(key)), orNull(gradeEntryRepository.getAll(key))]);
   const stats = submissions ? computeExamStats(submissions) : null;
   let studentCounts: Map<string, number> | null = null;
   if (students) {
@@ -107,7 +131,7 @@ export async function loadHome(key: CryptoKey | null, reminderMonths: number | n
     examCount: exams.length,
     stats,
     studentCounts,
-    tasks: baseTasks(exams, stats, roster, reminderMonths),
+    tasks: [...baseTasks(exams, stats, roster, reminderMonths), ...(roster && items && entries ? partlyGradedTasks(items, entries, roster) : [])],
     examsFailed: !synced || synced.failed,
   };
 }

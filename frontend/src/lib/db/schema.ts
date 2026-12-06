@@ -407,6 +407,8 @@ export interface RosterStudentRecord extends MaybeUndecryptable {
   email?: string;
   mebisId?: string;
   artemisId?: string;
+  /** Artemis login (user name), for team files (issue #387); never compared with `artemisId`. */
+  artemisLogin?: string;
   /** The sticker payload minted once (`formatStudentQr`), so every exam prints the same sticker and personal key, even after a rename. */
   stickerRaw?: string;
   timeExtension?: TimeExtension;
@@ -602,6 +604,8 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   criteria?: Record<string, RubricCell>;
   /** The result was typed by hand and is kept when criteria change. */
   override?: boolean;
+  /** ISO date this student was graded on when it differs per student, e.g. a presentation (issue #387); absent = the item's date. */
+  date?: string;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }

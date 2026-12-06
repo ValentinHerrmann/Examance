@@ -34,21 +34,21 @@
   }
 </script>
 
-<div class="flex flex-col gap-2 py-3">
+<div class="flex flex-col gap-1 py-1.5">
   <div class="flex flex-wrap items-baseline gap-x-2">
     <span class="font-semibold">{row.title}</span>
     {#if mode === "points" && scored && (row.factor ?? 1) !== 1}<span class="text-sm text-muted">× {row.factor}</span>{/if}
     {#if status}<span class="text-xs text-muted">{status}</span>{/if}
     {#if onReset}<Button size="sm" variant="text" onClick={onReset}>{$t("gradebook.rubric.reset")}</Button>{/if}
   </div>
-  {#if row.description}<p class="m-0 text-sm text-muted">{row.description}</p>{/if}
+  {#if row.description}<p class="m-0 text-xs text-muted">{row.description}</p>{/if}
   {#if scored && mode === "points"}
     <div class="grid gap-1" style="grid-template-columns: repeat({levels.length}, minmax(0, 1fr))" role="group" aria-label={row.title}>
       {#each levels as level, i (i)}
         <button
           type="button"
           aria-pressed={cell?.value === level}
-          class="flex min-h-11 cursor-pointer flex-col items-center gap-0.5 rounded-md border p-1 text-center transition-colors {tone(cell?.value === level)}"
+          class="flex min-h-9 cursor-pointer flex-col items-center rounded-md border px-1 py-0.5 pointer-coarse:min-h-11 text-center transition-colors {tone(cell?.value === level)}"
           onclick={() => pickLevel(level)}
         >
           <span class="font-semibold tabular-nums">{level}</span>
@@ -61,7 +61,7 @@
   {/if}
   {#if isComment}
     {#key cell?.text}
-      <Textarea value={cell?.text ?? ""} rows={2} aria-label={row.title} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
+      <Textarea size="sm" value={cell?.text ?? ""} rows={1} aria-label={row.title} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
     {/key}
   {/if}
 </div>

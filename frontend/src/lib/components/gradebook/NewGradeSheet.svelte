@@ -194,7 +194,7 @@
       {/if}
     {:else}
       <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.teams.stepHint")}</p>
-      <TeamEditor {teams} {members} onChange={(next) => (teams = next)} />
+      <TeamEditor {teams} {members} exportName={chosenSheet?.name} onChange={(next) => (teams = next)} />
     {/if}
   </Modal>
 {/if}

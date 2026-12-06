@@ -7,7 +7,7 @@ import { loadResults } from '#lib/export/examExport';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { examRepository } from '#lib/repositories/examRepository';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
-import { courseRepository } from '#lib/repositories/rosterRepository';
+import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
@@ -234,18 +234,20 @@ export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override' | 'date'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
   const criteria = mark.criteria && hasCells(mark.criteria) ? mark.criteria : undefined;
-  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria;
+  // An absent date keeps the stored one; an empty one clears it.
+  const date = mark.date === undefined ? current?.date : mark.date || undefined;
+  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria && !date;
   if (empty) {
     if (current) await gradeEntryRepository.delete(current.id, { group: newTrashGroup() });
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, date, fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;
@@ -257,5 +259,13 @@ export async function saveMark(
     const moved = { ...entry, id: stored.id };
     await gradeEntryRepository.save(moved, key);
     return moved;
+  }
+}
+
+/** Stores the Artemis logins a team import learned (student id → login), so the next import and export use them. */
+export async function saveArtemisLogins(members: readonly CourseMember[], logins: ReadonlyMap<string, string>, key: CryptoKey | null): Promise<void> {
+  for (const m of members) {
+    const login = logins.get(m.student.id);
+    if (login && m.student.artemisLogin !== login) await rosterStudentRepository.save({ ...m.student, artemisLogin: login }, key); // NOSONAR: one student at a time
   }
 }

@@ -11,10 +11,12 @@
     teams: readonly GradeTeam[];
     members: readonly CourseMember[];
     onSave: (teams: GradeTeam[]) => Promise<void>;
+    /** Names the exported team file. */
+    exportName?: string;
     onClose: () => void;
   }
 
-  let { teams, members, onSave, onClose }: Props = $props();
+  let { teams, members, onSave, onClose, exportName = "" }: Props = $props();
 
   let draft = $state.raw<GradeTeam[]>(untrack(() => $state.snapshot(teams) as GradeTeam[]));
   let busy = $state(false);
@@ -36,7 +38,7 @@
 
 <Modal open title={$t("gradebook.teams.editTitle")} size="medium" {onClose} {error}>
   <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.teams.sheetHint")}</p>
-  <TeamEditor teams={draft} {members} onChange={(next) => (draft = next)} />
+  <TeamEditor teams={draft} {members} {exportName} onChange={(next) => (draft = next)} />
   {#snippet footer()}
     <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
     <Button loading={busy} disabled={busy} onClick={save}>{$t("common.save")}</Button>

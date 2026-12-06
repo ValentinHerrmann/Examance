@@ -1,6 +1,6 @@
 <script lang="ts">
   /** The home page's open tasks (issue #375): one link per thing waiting, with its count; nothing shown is nothing open. */
-  import { faCircleCheck, faClock, faComments, faFileCircleCheck, faUserMinus, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  import { faCircleCheck, faClock, faComments, faFileCircleCheck, faUserMinus, type IconDefinition, faPersonChalkboard } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Card, Icon, Spinner } from "#lib/components/ui";
   import type { HomeTask, HomeTaskKind } from "#lib/home/homeData";
@@ -8,7 +8,7 @@
 
   let { tasks, loading = false }: { tasks: readonly HomeTask[]; loading?: boolean } = $props();
 
-  const ICONS: Record<HomeTaskKind, IconDefinition> = { ungraded: faFileCircleCheck, objections: faComments, retention: faClock, former: faUserMinus };
+  const ICONS: Record<HomeTaskKind, IconDefinition> = { ungraded: faFileCircleCheck, objections: faComments, retention: faClock, former: faUserMinus, partlyGraded: faPersonChalkboard };
 </script>
 
 <HomeSection title={$t("home.tasks.title")}>

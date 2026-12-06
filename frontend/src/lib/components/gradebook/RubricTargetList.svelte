@@ -9,6 +9,8 @@
     nested?: boolean;
     progress?: RubricProgress | null;
     result?: string;
+    /** A short line beside the name, e.g. the presentation date. */
+    note?: string;
   }
 </script>
 
@@ -51,7 +53,7 @@
         {#if row.kind === "heading"}
           <option disabled value="">{row.label}</option>
         {:else}
-          <option value={row.key}>{row.nested ? "\u00a0\u00a0\u00a0" : ""}{row.label}{row.progress ? " · " + $t(`gradebook.rubric.progress.${row.progress}`) : ""}</option>
+          <option value={row.key}>{row.nested ? "\u00a0\u00a0\u00a0" : ""}{row.label}{row.note ? " · " + row.note : ""}{row.progress ? " · " + $t(`gradebook.rubric.progress.${row.progress}`) : ""}</option>
         {/if}
       {/each}
     </Select>
@@ -72,6 +74,7 @@
             >
               {#if row.kind === "team"}<Icon icon={faUsers} class="shrink-0 text-accent" />{/if}
               <span class="min-w-0 flex-1 truncate {row.kind === 'team' ? 'font-semibold' : ''}">{row.label}</span>
+              {#if row.note}<span class="shrink-0 text-xs text-muted">{row.note}</span>{/if}
               {#if row.result}<span class="shrink-0 tabular-nums text-muted">{row.result}</span>{/if}
               {#if row.progress}<Icon icon={ICON[row.progress]} class="shrink-0 {TONE[row.progress]}" label={$t(`gradebook.rubric.progress.${row.progress}`)} />{/if}
             </button>
