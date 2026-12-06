@@ -4,7 +4,7 @@ export const dashboard: Translations['dashboard'] = {
     loadFailed: 'Your exams could not be loaded from the server. What is shown is what this device has locally, which may not be all of it. Sign in again, or try once more in a moment.',
     statsLoadFailed: 'The submissions could not be loaded from the server, so the figures for your exams (submissions, average) are missing. Reload the page or try again later.',
     header: {
-        title: 'Exams Dashboard',
+        title: 'Exams',
         subtitle: 'Manage, grade, and analyze your Schulaufgabe exams',
         importing: 'Importing…',
         importButton: 'Import (archive or ZIP)',

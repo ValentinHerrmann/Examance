@@ -38,7 +38,7 @@
   <div class="flex flex-col gap-2 border-b border-line px-2 py-3">
     <Tooltip text={$t("exam.sidebar.back")} placement="right" disabled={!collapsed} wrapperClass="flex w-full">
       <a
-        href="/"
+        href="/exams"
         class="flex min-h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted no-underline hover:bg-surface-inset hover:text-content pointer-coarse:min-h-11"
         aria-label={collapsed ? $t("exam.sidebar.back") : undefined}
       >

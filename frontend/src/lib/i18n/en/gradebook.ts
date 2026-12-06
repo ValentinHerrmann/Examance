@@ -114,7 +114,7 @@ export const gradebook: Translations['gradebook'] = {
         pointsKey: 'Percent becomes points by the usual upper-secondary key (15 from 95 %, 5 from 45 %, 0 below 20 %).',
         excluded: 'Leave out of the averages',
         teams: 'Teams',
-        teamsHint: 'In quick entry a team gets one shared grade that every member takes over. You can grade single members differently afterwards.',
+        teamsHint: 'In the class list a team gets one shared grade that every member takes over. You can grade single members differently afterwards.',
         teamName: 'Team {n}',
         teamNameLabel: 'Team name',
         removeTeam: 'Remove team',
@@ -125,7 +125,7 @@ export const gradebook: Translations['gradebook'] = {
         deleteMessage: '“{title}” and every grade in it go to the trash for {days} days.',
     },
     entry: {
-        title: 'Quick entry',
+        title: 'Enter grades',
         item: 'Graded work',
         mode: 'View',
         list: 'List',

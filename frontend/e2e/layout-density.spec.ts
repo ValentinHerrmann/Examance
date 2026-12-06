@@ -8,7 +8,7 @@ import { seedWorkspace, visit } from './helpers/seed';
 
 const MIN_COVERAGE = 0.8;
 const EXAM_PAGES = ['', '/content', '/layout', '/students', '/print', '/scan', '/grade/mc', '/grade', '/manual', '/results', '/review', '/export'];
-const OTHER_PAGES = ['/', '/exercises', '/settings'];
+const OTHER_PAGES = ['/', '/exams', '/exercises', '/settings'];
 
 /** Share of the viewport left to content: the box's visible width times the height from its top edge to the viewport bottom (so a short page is not penalised; navbar, header offset and gutters count as chrome). Box = topmost dialog body, else the PageShell box in `.app-main`, else `.app-main` itself (routes without PageShell, e.g. grading). */
 async function coverage(page: Page, scope: 'page' | 'modal'): Promise<{ ratio: number; source: string }> {

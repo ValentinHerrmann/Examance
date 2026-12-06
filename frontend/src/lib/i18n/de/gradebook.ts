@@ -112,7 +112,7 @@ export const gradebook = {
         pointsKey: 'Prozent werden nach dem üblichen Oberstufenschlüssel in Punkte umgerechnet (15 ab 95 %, 5 ab 45 %, 0 unter 20 %).',
         excluded: 'Nicht in die Durchschnitte einrechnen',
         teams: 'Teams',
-        teamsHint: 'Ein Team bekommt in der Schnelleingabe eine gemeinsame Note, die jedes Mitglied übernimmt. Einzelne Mitglieder können Sie danach anders bewerten.',
+        teamsHint: 'Ein Team bekommt in der Klassenliste eine gemeinsame Note, die jedes Mitglied übernimmt. Einzelne Mitglieder können Sie danach anders bewerten.',
         teamName: 'Team {n}',
         teamNameLabel: 'Name des Teams',
         removeTeam: 'Team entfernen',
@@ -123,7 +123,7 @@ export const gradebook = {
         deleteMessage: '„{title}“ und alle Noten darin kommen für {days} Tage in den Papierkorb.',
     },
     entry: {
-        title: 'Schnelleingabe',
+        title: 'Noten eintragen',
         item: 'Bewertung',
         mode: 'Ansicht',
         list: 'Liste',

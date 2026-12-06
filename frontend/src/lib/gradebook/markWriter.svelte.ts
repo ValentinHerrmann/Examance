@@ -3,9 +3,10 @@ import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { saveMark } from './gradebookData';
+import type { Mark } from './scales';
 import { teamEntries } from './teams';
 
-export type Mark = Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>;
+export type { Mark } from './scales';
 
 /** Puts back what a write changed; runs in the same queue. */
 export type Undo = () => Promise<void>;

@@ -11,6 +11,7 @@ import {
   exerciseGroupHeading,
   expandExerciseGroup,
   expectDashboard,
+  expectHome,
   groupEditButton,
   openExamFromDashboard,
   searchExerciseLibrary,
@@ -98,12 +99,12 @@ test.describe('auth, first storage choice', () => {
       await expect.poll(() => backend.state.storageMode).toBe(mode);
 
       await wizard.getByRole('button', { name: await t(page, 'storagePolicy.switch.finish') }).click();
-      await expectDashboard(page);
+      await expectHome(page);
       await expect(page.getByRole('dialog', { name: await t(page, 'storagePolicy.choice.title') })).toHaveCount(0);
 
       // The server remembers the choice: a reload does not ask again.
       await page.reload();
-      await expectDashboard(page);
+      await expectHome(page);
       await expect(page.getByRole('dialog', { name: await t(page, 'storagePolicy.choice.title') })).toHaveCount(0);
     });
   }
@@ -573,6 +574,7 @@ test.describe('workspace', () => {
     // --- import ---
     await importWorkspace(page, archivePath);
     await dialogs.expectSeen('prompt', label('workspace.archive.promptImportPassword'));
+    await gotoDashboard(page);
     await expect(page.getByRole('heading', { name: literal('Roundtrip exam') })).toBeVisible();
 
     await openExamFromDashboard(page, 'Roundtrip exam');

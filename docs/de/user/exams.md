@@ -8,7 +8,7 @@ Eine Prüfung besteht aus einer Auswahl von Aufgaben aus Ihrer Bibliothek, Kopfd
 
 ## Eine neue Prüfung anlegen {#new-exam}
 
-**Neue Prüfung** (auf der Startseite) fragt nur die Kopfdaten ab, legt die Prüfung an und öffnet sie im Schritt **Aufgaben** mit der Aufgabenbibliothek. Aufgaben, Reihenfolge, MC-Gruppen und Vorschau erledigen Sie dort; wie die gedruckte Prüfung aussieht, stellen Sie im nächsten Schritt ein, dem [Layout](#layout).
+**Neue Prüfung** (in der Prüfungsliste oder auf der Startseite) fragt nur die Kopfdaten ab, legt die Prüfung an und öffnet sie im Schritt **Aufgaben** mit der Aufgabenbibliothek. Aufgaben, Reihenfolge, MC-Gruppen und Vorschau erledigen Sie dort; wie die gedruckte Prüfung aussieht, stellen Sie im nächsten Schritt ein, dem [Layout](#layout).
 
 ### Kopfdaten {#header}
 
@@ -267,6 +267,6 @@ Jede Karte in der Prüfungsliste hat ein Kästchen. Haken Sie die gewünschten P
 
 ## Exportieren {#export}
 
-**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte auf der Startseite oder in der **Übersicht** der Prüfung) lädt sie entweder als lesbares ZIP oder als passwortgeschützte Sicherung herunter, siehe [Ergebnisse exportieren](./results#export) und [Sicherung und Übertragung](./backup#exam-backup).
+**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte in der Prüfungsliste oder in der **Übersicht** der Prüfung) lädt sie entweder als lesbares ZIP oder als passwortgeschützte Sicherung herunter, siehe [Ergebnisse exportieren](./results#export) und [Sicherung und Übertragung](./backup#exam-backup).
 
 ![Prüfung exportieren](../../screenshots/guide/exam-export.jpg)

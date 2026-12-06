@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** New grade in one tap (issue #375): pick what is graded; date, term, category, scale and weight take the scheme's defaults, and the class list opens. "More settings" opens the full item dialog instead. */
+  /** New grade in one tap (issue #375): pick what is graded; title (the type), date, term, category, scale and weight take defaults, and the class list opens. "More settings" opens the full item dialog instead. */
   import { faClipboardCheck, faComments, faEllipsis, faFlask, faPersonChalkboard, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, Icon, Modal, TextInput } from "#lib/components/ui";
@@ -33,8 +33,7 @@
   let askingName = $state(false);
 
   function create(type: GradeItemType, name = translate(`gradebook.types.${type}`)) {
-    const date = today();
-    onCreate(newGradeItem(courseId, type, `${name} ${new Date(date).toLocaleDateString()}`, scheme, date));
+    onCreate(newGradeItem(courseId, type, name, scheme, today()));
   }
 
   function pick(type: GradeItemType) {

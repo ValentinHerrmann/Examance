@@ -24,7 +24,9 @@ Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlag
 
 ## Bewertungen {#items}
 
-**Neue Bewertung** legt einen Eintrag mit Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Test, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
+**Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Test, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
+
+**Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, ein Klick auf die Spaltenüberschrift einer Bewertung öffnet es später. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Test, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
 
 - in der Skala des Kurses (Noten oder Punkte),
 - in der anderen Skala (Punkte in einem Notenkurs oder umgekehrt),
@@ -35,19 +37,26 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 
 **Nicht in die Durchschnitte einrechnen** lässt eine Bewertung in der Tabelle stehen, ohne dass sie zählt.
 
-**Teams.** Referate und Projekte können Teams haben. In der Schnelleingabe bekommt ein Team eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten.
+**Teams.** Referate und Projekte können Teams haben. In der Klassenliste bekommt ein Team eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten.
 
 **Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Ein Klick auf die Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
 
-## Schnelleingabe {#entry}
+## Noten eintragen {#entry}
 
-Die **Schnelleingabe** ist für Handy oder Tablet im Unterricht gemacht:
+**In der Tabelle.** Tippen Sie auf eine Zelle: Direkt dort öffnet sich ein kleines Fenster mit dem Namen, den Notenknöpfen, einer Notiz und **Alle Schüler…** für die Klassenliste dieser Bewertung.
 
-- **Liste**: die ganze Klasse mit je einer Reihe von Noten; ein Tippen speichert.
+- **Noten**: eine Reihe 1 bis 6. Ist eine Note gewählt, fügen **+** und **−** daneben eine Tendenz hinzu (es gibt kein 1+ und kein 6−). Tendenzen sind nur Anzeige und zählen wie die ganze Note.
+- **Punkte 0–15**: sechs Gruppen wie die Noten (15–13, 12–10, 9–7, 6–4, 3–1, 0). Ein Tippen auf eine Gruppe zeigt ihre genauen Punkte.
+- **Rohpunkte**: ein Zahlenfeld bis zur Höchstpunktzahl. **Symbole**: je ein Knopf.
+- **Mit Maus und Tastatur** ist ein Feld zum Tippen bereit: Geben Sie `2-`, `2+`, `11` oder ein Symbol ein und drücken Sie Enter. Die Note wird gespeichert, und das Fenster springt zum nächsten Schüler derselben Spalte. Die Pfeiltasten gehen nach oben und unten, Esc schließt.
+
+**Die Klassenliste** ist für Handy oder Tablet im Unterricht gemacht:
+
+- **Liste**: die ganze Klasse mit je einer Reihe von Notenknöpfen; ein Tippen speichert.
 - **Schüler für Schüler**: eine große Karte je Schüler mit großen Notenknöpfen und einer Notiz auf Wunsch. Nach jeder Note geht es von selbst weiter (abschaltbar mit **Nach der Note weiter**).
-- **Mündliche Note heute** legt mit einem Tippen eine neue mündliche Note mit dem heutigen Datum an.
+- Das Zahnrad oben öffnet die Einstellungen der angezeigten Bewertung.
 
-Jede Note wird sofort gespeichert. Ein erneutes Tippen auf die gewählte Note entfernt sie (sie kommt in den [Papierkorb](trash.md)). Ein Klick auf eine Zelle der Tabelle öffnet die Schnelleingabe bei diesem Schüler.
+Jede Note wird sofort gespeichert. Eine Meldung unten zeigt, was gespeichert wurde, mit **Rückgängig** für einige Sekunden. Ein erneutes Tippen auf die gewählte Note ändert nichts; **✕** entfernt die Note (sie kommt in den [Papierkorb](trash.md)).
 
 ## Durchschnitte und Zeugnisnoten {#averages}
 

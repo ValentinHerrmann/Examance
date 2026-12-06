@@ -4,10 +4,9 @@
   import { Button, TextInput } from "#lib/components/ui";
   import { actionIcons } from "#lib/components/ui/actionIcons";
   import type { GradeItemScale, GradeTendency, GradingScheme } from "#lib/db/schema";
-  import { pickerModel, tendencyAllowed } from "#lib/gradebook/scales";
+  import { pickerModel, tendencyAllowed, type Mark } from "#lib/gradebook/scales";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
-  type Mark = { value?: number; symbol?: string; tendency?: GradeTendency };
 
   interface Props {
     scale: Exclude<GradeItemScale, "course">;
@@ -61,7 +60,11 @@
     if (points !== value) onPick({ value: points });
   }
 
-  const groupLabel = (group: number[]) => (value !== undefined && group.includes(value) ? String(value) : group.length === 1 ? String(group[0]) : `${group[0]}–${group.at(-1)}`);
+  /** The chosen value on its group, else the group's range. */
+  function groupLabel(group: number[]): string {
+    if (value !== undefined && group.includes(value)) return String(value);
+    return group.length === 1 ? String(group[0]) : `${group[0]}–${group.at(-1)}`;
+  }
 
   function commitTyped() {
     if (typed.trim() === "") {

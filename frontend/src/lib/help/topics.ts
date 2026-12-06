@@ -67,6 +67,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     docs: "",
     sections: [
       { headingKey: "help.topics.gettingStarted.s1.h", bodyKeys: ["help.topics.gettingStarted.s1.p1", "help.topics.gettingStarted.s1.p2", "help.topics.gettingStarted.s1.p3"], docs: "" },
+      { headingKey: "help.topics.gettingStarted.home.h", bodyKeys: ["help.topics.gettingStarted.home.p1"], docs: "#navigation" },
       { headingKey: "help.topics.gettingStarted.s2.h", bodyKeys: [], bulletKeys: ["help.topics.gettingStarted.s2.l1", "help.topics.gettingStarted.s2.l2", "help.topics.gettingStarted.s2.l3", "help.topics.gettingStarted.s2.l4", "help.topics.gettingStarted.s2.l5"], docs: "workflow" },
       { headingKey: "help.topics.gettingStarted.s3.h", bodyKeys: ["help.topics.gettingStarted.s3.p1", "help.topics.gettingStarted.s3.p2"], docs: "#help-and-docs" },
       { headingKey: "help.topics.gettingStarted.s4.h", bodyKeys: ["help.topics.gettingStarted.s4.p1"], docs: "backup" },

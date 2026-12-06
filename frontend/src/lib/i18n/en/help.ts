@@ -59,6 +59,10 @@ export const help: Translations['help'] = {
                 l4: 'Import the scan — Examance splits and assigns the sheets by their QR codes.',
                 l5: 'Grade anonymously, then analyse or export the results.',
             },
+            home: {
+                h: 'The home page',
+                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
+            },
             s3: {
                 h: 'Help and documentation',
                 p1: 'This help gives a quick direction; the ? buttons and F1 open it for the current page. “More in the documentation” leads to the matching section of the user guide, with all details and screenshots.',
@@ -320,12 +324,12 @@ export const help: Translations['help'] = {
                 p1: 'In a course, under “Grades”, first choose a structure: Bavaria lower secondary (major to minor assessments), Bavaria upper secondary (0–15 points), written to oral or a simple average. Adjust categories, weights, terms and symbols freely afterwards. Tendencies (2+, 2-) only show and count as the whole grade; a new scale converts entered grades by the official table.',
             },
             s2: {
-                h: 'Add graded work',
-                p1: '“New graded work” adds an oral grade, a presentation, a project, a quiz or a type of your own, with category, date, weight and how it is marked (grades, points, raw points with a grading key or symbols). The course’s exams appear on their own with their grades.',
+                h: 'New grade',
+                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, quiz, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, teams or another category; tapping the column header changes it later. The course’s exams appear on their own with their grades.',
             },
             s3: {
-                h: 'Quick entry',
-                p1: 'Quick entry is made for the phone in class: as a list of the class, or one student at a time as a card that moves on after each grade. Every grade is saved at once. Teams get one grade that you can change for single members.',
+                h: 'Entering grades',
+                p1: 'Tap a cell of the table: grades are 1 to 6 with an optional + or −, points go through the groups 15–13 down to 0. With a mouse and keyboard, type “2-” and Enter to move on to the next student. Every grade is saved at once and can be undone from the notice at the bottom; ✕ removes it. The class list (as a list or one student at a time) is made for the phone in class; teams get one grade that you can change for single members.',
             },
             s4: {
                 h: 'Averages',

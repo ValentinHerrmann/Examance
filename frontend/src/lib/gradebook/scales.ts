@@ -69,8 +69,11 @@ export function percentToScale(percentage: number, key: GradingKeyConfig, keySca
   return Number.isFinite(grade) ? convert(grade, keyScale, to) : null;
 }
 
+/** One mark as picked or typed: a value with an optional tendency, or a symbol. */
+export type Mark = Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>;
+
 /** What an entry counts in the course's scale (a tendency never counts); null when it does not count (empty, a note-only symbol, no maximum). */
-export function entryValue(entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>, item: GradeItemRecord, scheme: GradingScheme): number | null {
+export function entryValue(entry: Mark, item: GradeItemRecord, scheme: GradingScheme): number | null {
   const scale = itemScale(item, scheme);
   if (scale === 'symbols') {
     const mapped = scheme.symbols.find((s) => s.symbol === entry.symbol)?.value;
@@ -94,7 +97,7 @@ export function formatGrade(value: number, tendency?: GradeTendency): string {
 export const formatAverage = (value: number): string => (Math.round(value * 100) / 100).toFixed(2);
 
 /** How an entry reads in its own scale: "2-", "11", "++", "17/20". */
-export function formatEntry(entry: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>, item: GradeItemRecord, scheme: GradingScheme): string {
+export function formatEntry(entry: Mark, item: GradeItemRecord, scheme: GradingScheme): string {
   const scale = itemScale(item, scheme);
   if (scale === 'symbols') return entry.symbol ?? '';
   if (typeof entry.value !== 'number') return '';
@@ -123,22 +126,25 @@ export function pickerModel(scale: Exclude<GradeItemScale, 'course'>, scheme: Pi
 /** Whether a whole grade takes this tendency: there is no 1+ and no 6-. */
 export const tendencyAllowed = (grade: number, tendency: GradeTendency): boolean => (tendency === '+' ? grade > 1 : grade < 6) && Number.isInteger(grade);
 
-/** A typed mark: "2-", "2+", "2,5", "11", "17,5" (raw points up to *maxPoints*) or a symbol; null when it is none on this scale. */
-export function parseGradeInput(text: string, scale: Exclude<GradeItemScale, 'course'>, scheme: Pick<GradingScheme, 'tendencies' | 'symbols'>, maxPoints?: number): Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'> | null {
-  const raw = text.trim().replaceAll(/[\u2212\u2013]/g, '-');
-  if (!raw) return null;
-  if (scale === 'symbols') return scheme.symbols.some((s) => s.symbol === raw) ? { symbol: raw } : null;
-  if (scale === 'grades') {
-    const m = /^([1-6])\s*([+-])?$/.exec(raw);
-    if (m) {
-      const value = Number(m[1]);
-      const tendency = m[2] as GradeTendency | undefined;
-      if (tendency && !tendencyAllowed(value, tendency)) return null;
-      return { value, tendency: scheme.tendencies ? tendency : undefined };
-    }
+/** A typed grade: a digit with an optional tendency ("2-") or a decimal between 1 and 6. */
+function parseGrade(raw: string, tendencies: boolean): Mark | null {
+  const m = /^([1-6])\s*([+-])?$/.exec(raw);
+  if (!m) {
     const decimal = parseDecimal(raw);
     return decimal !== null && decimal >= 1 && decimal <= 6 ? { value: decimal } : null;
   }
+  const value = Number(m[1]);
+  const tendency = m[2] as GradeTendency | undefined;
+  if (tendency && !tendencyAllowed(value, tendency)) return null;
+  return { value, tendency: tendencies ? tendency : undefined };
+}
+
+/** A typed mark: "2-", "2+", "2,5", "11", "17,5" (raw points up to *maxPoints*) or a symbol; null when it is none on this scale. */
+export function parseGradeInput(text: string, scale: Exclude<GradeItemScale, 'course'>, scheme: Pick<GradingScheme, 'tendencies' | 'symbols'>, maxPoints?: number): Mark | null {
+  const raw = text.trim().replaceAll(/[\u2212\u2013]/g, '-');
+  if (!raw) return null;
+  if (scale === 'symbols') return scheme.symbols.some((s) => s.symbol === raw) ? { symbol: raw } : null;
+  if (scale === 'grades') return parseGrade(raw, scheme.tendencies);
   const n = parseDecimal(raw);
   if (n === null || n < 0) return null;
   if (scale === 'points15') return Number.isInteger(n) && n <= 15 ? { value: n } : null;

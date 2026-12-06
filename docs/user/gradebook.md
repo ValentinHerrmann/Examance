@@ -24,7 +24,9 @@ The first time you open **Grades**, choose how the course is graded. Templates:
 
 ## Graded work {#items}
 
-**New graded work** adds an item with a title, type (oral participation, presentation, project work, quiz, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
+**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, quiz, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+
+**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, quiz, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
 - the course's scale (grades or points),
 - the other scale (points in a grades course or the other way round),
@@ -35,19 +37,26 @@ For the averages everything is converted to the course's scale: points and grade
 
 **Leave out of the averages** keeps an item in the table without counting it.
 
-**Teams.** Presentations and projects can have teams. In quick entry a team gets one grade that every member takes over; change single members afterwards, and their own grade stays.
+**Teams.** Presentations and projects can have teams. In the class list a team gets one grade that every member takes over; change single members afterwards, and their own grade stays.
 
 **Exams** linked to the course appear on their own, with the grade from each exam's grading key. A click on the exam's column header sets its category, weight and term. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
 
-## Quick entry {#entry}
+## Entering grades {#entry}
 
-**Quick entry** is made for the phone or tablet in class:
+**In the table.** Tap a cell: a small window opens right there with the student's name, the grade buttons, a note and **All students…** for the class list of that item.
 
-- **List**: the whole class with a row of grades each; one tap saves.
+- **Grades**: one row 1 to 6. Once a grade is chosen, **+** and **−** beside it add a tendency (there is no 1+ and no 6−). Tendencies only show; they count as the whole grade.
+- **Points 0–15**: six groups like the grades (15–13, 12–10, 9–7, 6–4, 3–1, 0). Tapping a group shows its exact points.
+- **Raw points**: a number field up to the maximum. **Symbols**: one button each.
+- **With a mouse and keyboard** a field is ready for typing: enter `2-`, `2+`, `11` or a symbol and press Enter. The grade is saved and the window moves on to the next student in the same column. The arrow keys move up and down, Esc closes.
+
+**The class list** is made for the phone or tablet in class:
+
+- **List**: the whole class with a row of grade buttons each; one tap saves.
 - **One student at a time**: a large card per student with big grade buttons and an optional note. After each grade it moves on by itself (switch off with **Move on after a grade**).
-- **Oral grade today** creates a new oral grade with today's date in one tap.
+- The gear at the top opens the settings of the shown item.
 
-Every grade is saved at once. Tapping the chosen grade again removes it (it goes to the [trash](trash.md)). A click on a cell in the table opens quick entry at that student.
+Every grade is saved at once. A notice at the bottom shows what was saved, with **Undo** for a few seconds. Tapping the chosen grade again changes nothing; **✕** removes the grade (it goes to the [trash](trash.md)).
 
 ## Averages and report grades {#averages}
 
