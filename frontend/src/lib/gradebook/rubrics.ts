@@ -1,0 +1,171 @@
+/** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): structure, results and team copies. Pure: no stores, Dexie or API, so the agent connector imports it too. */
+import type { GradeEntryRecord, GradeTeam, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection, RubricTeamMode } from '#lib/db/schema';
+
+/** The default first, as the editor lists them. */
+export const RUBRIC_TEAM_MODES: readonly RubricTeamMode[] = ['commonDeviation', 'common', 'individual'];
+
+/** The levels of a points sheet when none are set. */
+export const DEFAULT_LEVELS: readonly number[] = [0, 1, 2, 3];
+
+export const levelsOf = (content: Pick<RubricContent, 'levels'>): number[] => (content.levels?.length ? [...content.levels] : [...DEFAULT_LEVELS]);
+
+export const gradeOf = (content: RubricContent, gradeId: string): RubricGrade | undefined => content.grades.find((g) => g.id === gradeId);
+
+/** Every row of one grade, in print order. */
+export const rowsOf = (grade: RubricGrade | undefined): RubricRow[] => grade?.sections.flatMap((s) => s.rows) ?? [];
+
+/** Rows that count towards the result: criteria and scored comment rows. */
+export const countsRow = (row: RubricRow): boolean => row.kind === 'criterion' || !!row.scored;
+
+/** A row without a mode (and outside a section with one): given once for the group, changeable per student. */
+export const DEFAULT_TEAM_MODE: RubricTeamMode = 'commonDeviation';
+
+/** A section's mode wins over its rows'; absent everywhere = `DEFAULT_TEAM_MODE`. */
+export const effectiveTeamMode = (section: Pick<RubricSection, 'teamMode'>, row: Pick<RubricRow, 'teamMode'>): RubricTeamMode => section.teamMode ?? row.teamMode ?? DEFAULT_TEAM_MODE;
+
+/** The team mode of every row of a grade, by row id. */
+export function teamModes(grade: RubricGrade | undefined): Map<string, RubricTeamMode> {
+  return new Map(grade?.sections.flatMap((s) => s.rows.map((r) => [r.id, effectiveTeamMode(s, r)] as const)) ?? []);
+}
+
+const factorOf = (row: RubricRow): number => row.factor ?? 1;
+
+/** The most a student can get on a points grade: Σ top level × positive factor (deductions do not raise it). Scored comment rows count with the top level too. */
+export function rubricMax(content: RubricContent, gradeId: string): number {
+  const top = Math.max(0, ...levelsOf(content));
+  return rowsOf(gradeOf(content, gradeId))
+    .filter(countsRow)
+    .reduce((sum, row) => sum + Math.max(0, factorOf(row)) * top, 0);
+}
+
+/** The result of one grade from the row values: points = Σ value × factor, never below 0; grades = weighted mean of the rows given. Null while no counting row has a value. */
+export function rubricValue(content: RubricContent, gradeId: string, cells: Readonly<Record<string, RubricCell>> | undefined): number | null {
+  const scored = rowsOf(gradeOf(content, gradeId)).filter((row) => countsRow(row) && typeof cells?.[row.id]?.value === 'number');
+  if (scored.length === 0) return null;
+  const valueOf = (row: RubricRow) => cells?.[row.id]?.value as number;
+  if (content.mode === 'points') {
+    const total = scored.reduce((sum, row) => sum + valueOf(row) * factorOf(row), 0);
+    return Math.max(0, Math.round(total * 100) / 100);
+  }
+  const weights = scored.reduce((sum, row) => sum + (row.weight ?? 1), 0);
+  if (weights <= 0) return null;
+  return Math.round((scored.reduce((sum, row) => sum + valueOf(row) * (row.weight ?? 1), 0) / weights) * 100) / 100;
+}
+
+/** Whether any row holds a value or a text. */
+export const hasCells = (cells: Readonly<Record<string, RubricCell>> | undefined): boolean => Object.values(cells ?? {}).some((c) => c.value !== undefined || !!c.text);
+
+/** Cells without empty rows, so a cleared row leaves nothing behind. */
+export function compactCells(cells: Readonly<Record<string, RubricCell>>): Record<string, RubricCell> {
+  return Object.fromEntries(Object.entries(cells).filter(([, c]) => c.value !== undefined || !!c.text));
+}
+
+/**
+ * The criteria a member gets when the team scores *patch*: common rows always take the team's value, commonDeviation rows only while the member's row is still the team's copy (or empty), individual rows never.
+ * Returns null when nothing changes for the member.
+ */
+export function teamCells(
+  teamId: string,
+  modes: ReadonlyMap<string, RubricTeamMode>,
+  patch: Readonly<Record<string, RubricCell>>,
+  current: Readonly<Record<string, RubricCell>> | undefined
+): Record<string, RubricCell> | null {
+  const next: Record<string, RubricCell> = { ...current };
+  let changed = false;
+  for (const [rowId, cell] of Object.entries(patch)) {
+    const mode = modes.get(rowId) ?? DEFAULT_TEAM_MODE;
+    const mine = current?.[rowId];
+    if (mode === 'individual') continue;
+    if (mode === 'commonDeviation' && mine && (mine.value !== undefined || mine.text) && mine.fromTeam !== teamId) continue;
+    next[rowId] = { ...cell, fromTeam: teamId };
+    changed = true;
+  }
+  return changed ? compactCells(next) : null;
+}
+
+/** The team's own values on an item: the copy any member still holds, per row. */
+export function teamValues(team: GradeTeam, itemId: string, entries: readonly GradeEntryRecord[]): Record<string, RubricCell> {
+  const out: Record<string, RubricCell> = {};
+  for (const entry of entries) {
+    if (entry.itemId !== itemId || !team.memberIds.includes(entry.studentId)) continue;
+    for (const [rowId, cell] of Object.entries(entry.criteria ?? {})) {
+      if (cell.fromTeam === team.id && !out[rowId]) out[rowId] = cell;
+    }
+  }
+  return out;
+}
+
+/** How far grading got: every counting row of every grade filled (or the result typed) = done, some = partly, none = open; null when no row counts. */
+export type RubricProgress = 'done' | 'partly' | 'open';
+
+/** *cellsOf* gives the rows of one item (null: the result was typed, so the item is done); *include* narrows the rows, e.g. a group's shared ones. */
+export function rubricProgress(
+  items: readonly { id: string; rubric?: { content: RubricContent; gradeId: string } }[],
+  cellsOf: (itemId: string) => Readonly<Record<string, RubricCell>> | null | undefined,
+  include: (mode: RubricTeamMode) => boolean = () => true
+): RubricProgress | null {
+  let filled = 0;
+  let total = 0;
+  for (const item of items) {
+    if (!item.rubric) continue;
+    const grade = gradeOf(item.rubric.content, item.rubric.gradeId);
+    const modes = teamModes(grade);
+    const rows = rowsOf(grade).filter((r) => countsRow(r) && include(modes.get(r.id) ?? DEFAULT_TEAM_MODE));
+    const cells = cellsOf(item.id);
+    total += rows.length;
+    filled += cells === null ? rows.length : rows.filter((r) => typeof cells?.[r.id]?.value === 'number').length;
+  }
+  if (total === 0) return null;
+  if (filled === 0) return 'open';
+  return filled >= total ? 'done' : 'partly';
+}
+
+/** Why a sheet's content is not usable, as a stable code; null when it is. */
+export type RubricProblem = 'noGrades' | 'noRows' | 'duplicateId' | 'emptyTitle' | 'levels' | 'levelTexts';
+
+const levelsBroken = (levels: readonly number[]) => levels.some((l, i) => !Number.isFinite(l) || (i > 0 && l <= levels[i - 1]));
+
+function rowProblem(row: RubricRow, levelCount: number): RubricProblem | null {
+  if (!row.title.trim()) return 'emptyTitle';
+  return (row.levelTexts?.length ?? 0) > levelCount ? 'levelTexts' : null;
+}
+
+function gradeProblem(grade: RubricGrade, fresh: (id: string) => boolean, levelCount: number): RubricProblem | null {
+  if (!fresh(grade.id)) return 'duplicateId';
+  if (!grade.title.trim()) return 'emptyTitle';
+  if (rowsOf(grade).length === 0) return 'noRows';
+  for (const section of grade.sections) {
+    if (!fresh(section.id)) return 'duplicateId';
+    for (const row of section.rows) {
+      const problem = fresh(row.id) ? rowProblem(row, levelCount) : 'duplicateId';
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
+export function validateRubric(content: RubricContent): RubricProblem | null {
+  if (content.grades.length === 0) return 'noGrades';
+  if (content.mode === 'points' && levelsBroken(levelsOf(content))) return 'levels';
+  const ids = new Set<string>();
+  const fresh = (id: string) => {
+    if (!id || ids.has(id)) return false;
+    ids.add(id);
+    return true;
+  };
+  const levelCount = levelsOf(content).length;
+  for (const grade of content.grades) {
+    const problem = gradeProblem(grade, fresh, levelCount);
+    if (problem) return problem;
+  }
+  return null;
+}
+
+/** A fresh, empty sheet. */
+export function emptyRubric(mode: RubricContent['mode'], titles: { grade: string; section: string; row: string }, newId: () => string = () => crypto.randomUUID()): RubricContent {
+  return {
+    mode,
+    levels: mode === 'points' ? [...DEFAULT_LEVELS] : undefined,
+    grades: [{ id: newId(), title: titles.grade, sections: [{ id: newId(), title: titles.section, rows: [{ id: newId(), kind: 'criterion', title: titles.row }] }] }],
+  };
+}
