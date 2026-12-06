@@ -1,6 +1,6 @@
 <script lang="ts">
-  /** New grade in one tap (issue #375): pick what is graded; title (the type), date, term, category, scale and weight take defaults, and the class list opens. A presentation or project goes on to a second step (issue #387): a criterion sheet (or a new one, or none); with a sheet its own page opens on the plan. "More settings" opens the full item dialog instead. */
-  import { faComments, faEllipsis, faFlask, faPersonChalkboard, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
+  import { faClipboardList, faComments, faEllipsis, faFlask, faPersonChalkboard, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, Icon, Modal, TextInput, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
@@ -10,7 +10,7 @@
   import { newGradeItem, newRubricItems } from "#lib/gradebook/gradebookData";
   import { createCriterionSheet, listCriterionSheets, type CriterionSheet } from "#lib/api/criterionSheets";
   import { emptyRubric } from "#lib/gradebook/rubrics";
-  import { ITEM_TYPES, termOf, termRange } from "#lib/gradebook/schemes";
+  import { termOf, termRange } from "#lib/gradebook/schemes";
 
   interface Props {
     courseId: string;
@@ -29,21 +29,15 @@
 
   let { courseId, scheme, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose }: Props = $props();
 
-  /** Types that may start from a criterion sheet. */
-  const SHEET_TYPES: readonly GradeItemType[] = ["presentation", "project"];
-  /** The tile value of "without a sheet". */
-  const NONE = "";
-
-  let step = $state<"type" | "sheet">("type");
-  let sheetFor = $state<GradeItemType | null>(null);
-  let sheets = $state.raw<CriterionSheet[] | null>(null);
-  let sheetsError = $state("");
-  let chosen = $state(NONE);
-  let editing = $state.raw<CriterionSheet | null>(null);
-  let creating = $state(false);
-
-  const ICONS: Record<string, IconDefinition> = {
-    oral: faComments,
+  type Method = "direct" | "sheet" | "participation" | "import";
+  const METHODS: readonly Method[] = ["direct", "sheet", "participation", "import"];
+  /** Kinds of work per method, in the order shown; participation is always oral. */
+  const KINDS: Record<"direct" | "sheet", readonly GradeItemType[]> = {
+    direct: ["abfrage", "practical", "presentation", "project", "other"],
+    sheet: ["presentation", "project", "abfrage", "practical", "other"],
+  };
+  const METHOD_ICONS: Record<Method, IconDefinition> = { direct: actionIcons.edit, sheet: faClipboardList, participation: faComments, import: actionIcons.import };
+  const KIND_ICONS: Record<string, IconDefinition> = {
     presentation: faPersonChalkboard,
     project: faUsersGear,
     abfrage: faQuestion,
@@ -51,16 +45,33 @@
     other: faEllipsis,
   };
 
-  const tile = "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-line bg-surface-raised p-2 text-center text-sm font-semibold text-content hover:bg-surface-inset";
+  let step = $state<"method" | "kind" | "sheet">("method");
+  let kindFor = $state<"direct" | "sheet">("direct");
+  let sheetFor = $state<GradeItemType | null>(null);
+  let sheets = $state.raw<CriterionSheet[] | null>(null);
+  let sheetsError = $state("");
+  let chosen = $state("");
+  let editing = $state.raw<CriterionSheet | null>(null);
+  let creating = $state(false);
   let otherName = $state("");
+  /** "Other" with direct input asks its name first; a sheet use is named after its sheet. */
   let askingName = $state(false);
+
+  const tile = "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-line bg-surface-raised p-2 text-center text-sm font-semibold text-content hover:bg-surface-inset";
+  const kindLink = "cursor-pointer rounded px-1 py-0.5 text-sm text-muted hover:text-content hover:underline focus-visible:outline-2 pointer-coarse:min-h-11";
   let chosenSheet = $derived(sheets?.find((s) => s.id === chosen));
   let modalTitle = $derived.by(() => {
-    if (step === "type" || !sheetFor) return $t("gradebook.newGrade.title");
-    return $t("gradebook.newGrade.sheetTitle", { type: $t(`gradebook.types.${sheetFor}`) });
+    if (step === "kind") return $t("gradebook.newGrade.kindTitle", { method: $t(`gradebook.newGrade.methods.${kindFor}.title`) });
+    if (step === "sheet" && sheetFor) return $t("gradebook.newGrade.sheetTitle", { type: $t(`gradebook.types.${sheetFor}`) });
+    return $t("gradebook.newGrade.title");
   });
 
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  /** The muted shortcuts of a method; import lists file kinds as text instead. */
+  function kindsOf(method: Method): readonly GradeItemType[] {
+    if (method === "direct" || method === "sheet") return KINDS[method];
+    return method === "participation" ? ["oral"] : [];
+  }
 
   function create(type: GradeItemType, name = translate(`gradebook.types.${type}`)) {
     onCreate(newGradeItem(courseId, type, name, scheme, today()));
@@ -73,20 +84,28 @@
     onParticipation({ ...item, termId: termOf(range.from, scheme.terms), participation: range });
   }
 
-  function pick(type: GradeItemType) {
-    if (type === "other") {
-      askingName = true;
-      return;
-    }
-    if (type === "oral") {
+  /** A method, with or without its kind: participation and import need no kind, the others ask it when missing. */
+  function choose(method: Method, kind?: GradeItemType) {
+    askingName = false;
+    if (method === "participation") {
       createParticipation();
       return;
     }
-    if (!SHEET_TYPES.includes(type)) {
-      create(type);
+    if (method === "import") {
+      onImport();
       return;
     }
-    sheetFor = type;
+    kindFor = method;
+    if (!kind) {
+      step = "kind";
+      return;
+    }
+    if (method === "direct") {
+      if (kind === "other") askingName = true;
+      else create(kind);
+      return;
+    }
+    sheetFor = kind;
     step = "sheet";
     if (!sheets) void loadSheets();
   }
@@ -95,7 +114,7 @@
     sheetsError = "";
     try {
       sheets = await listCriterionSheets();
-      chosen = select ?? (sheets.some((s) => s.id === chosen) ? chosen : (sheets[0]?.id ?? NONE));
+      chosen = select ?? (sheets.some((s) => s.id === chosen) ? chosen : (sheets[0]?.id ?? ""));
     } catch (err) {
       sheetsError = errorText(err);
     }
@@ -130,48 +149,66 @@
   }
 
   function sheetNext() {
-    if (!sheetFor) return;
-    if (chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today()));
-    else create(sheetFor);
+    if (sheetFor && chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today()));
   }
 </script>
 
 {#snippet stepFooter()}
-  <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => (step = "type")}>{$t("gradebook.newGrade.back")}</Button>
-  <Button disabled={!sheets && !sheetsError} onClick={sheetNext}>{chosenSheet ? $t("gradebook.newGrade.toPlan") : $t("gradebook.newGrade.startPlain")}</Button>
+  <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => { step = "method"; askingName = false; }}>{$t("gradebook.newGrade.back")}</Button>
+  {#if step === "sheet"}<Button disabled={!chosenSheet} onClick={sheetNext}>{$t("gradebook.newGrade.toPlan")}</Button>{/if}
 {/snippet}
 
 {#if editing}
   <RubricEditor sheet={editing} onSaved={edited} onClose={closeEditor} />
 {:else}
-  <Modal open title={modalTitle} size="medium" {onClose} footer={step === "type" ? undefined : stepFooter}>
-    {#if step === "type"}
+  <Modal open title={modalTitle} size="medium" {onClose} footer={step === "method" ? undefined : stepFooter}>
+    {#if step === "method"}
       <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.newGrade.hint")}</p>
-      <div class="grid grid-cols-2 gap-2 @md:grid-cols-3">
-        {#each ITEM_TYPES as type (type)}
-          <button type="button" class="{tile} {askingName && type === 'other' ? 'border-primary' : ''}" onclick={() => pick(type)}>
-            <Icon icon={ICONS[type]} class="text-lg text-accent" />
-            {$t(`gradebook.types.${type}`)}
-          </button>
+      <div class="flex flex-col gap-2">
+        {#each METHODS as method (method)}
+          <div class="rounded-md border border-line bg-surface-raised">
+            <button type="button" class="flex w-full cursor-pointer items-center gap-3 rounded-md p-3 pb-1 text-start hover:bg-surface-inset focus-visible:outline-2" onclick={() => choose(method)}>
+              <Icon icon={METHOD_ICONS[method]} class="shrink-0 text-lg text-accent" />
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-content">{$t(`gradebook.newGrade.methods.${method}.title`)}</span>
+                <span class="block text-xs text-muted">{$t(`gradebook.newGrade.methods.${method}.hint`)}</span>
+              </span>
+            </button>
+            <div class="flex flex-wrap items-center gap-x-1 px-3 pb-2 ps-11">
+              {#if method === "import"}
+                <span class="text-sm text-muted">{$t("gradebook.newGrade.importKinds")}</span>
+              {:else}
+                {#each kindsOf(method) as kind, i (kind)}
+                  {#if i}<span class="text-sm text-muted" aria-hidden="true">·</span>{/if}
+                  <button type="button" class={kindLink} onclick={() => choose(method, kind)}>{$t(`gradebook.types.${kind}`)}{kind === "other" && method === "direct" ? "…" : ""}</button>
+                {/each}
+              {/if}
+            </div>
+          </div>
         {/each}
-        <button type="button" class="{tile} border-dashed" onclick={onImport}>
-          <Icon icon={actionIcons.import} class="text-lg text-accent" />
-          {$t("gradebook.import.fromList")}
-        </button>
       </div>
       <p class="mt-3 mb-0 text-sm text-muted">{$t("gradebook.newGrade.examsHint")} <a href="/exams" class="link">{$t("gradebook.newGrade.toExams")}</a></p>
-      {#if askingName}
-        <form class="mt-3 flex items-end gap-2" onsubmit={(e) => { e.preventDefault(); if (otherName.trim()) create("other", otherName.trim()); }}>
-          <TextInput bind:value={otherName} class="min-w-0 flex-1" placeholder={$t("gradebook.newGrade.otherName")} aria-label={$t("gradebook.newGrade.otherName")} autofocus />
-          <Button type="submit" disabled={!otherName.trim()}>{$t("gradebook.newGrade.start")}</Button>
-        </form>
-      {/if}
       <div class="mt-4 flex justify-end">
         <Button variant="text" onClick={onMore}>{$t("gradebook.newGrade.more")}</Button>
       </div>
+    {:else if step === "kind"}
+      <div class="grid grid-cols-2 gap-2 @md:grid-cols-3">
+        {#each KINDS[kindFor] as kind (kind)}
+          <button type="button" class="{tile} {askingName && kind === 'other' ? 'border-primary' : ''}" onclick={() => choose(kindFor, kind)}>
+            <Icon icon={KIND_ICONS[kind]} class="text-lg text-accent" />
+            {$t(`gradebook.types.${kind}`)}
+          </button>
+        {/each}
+      </div>
     {:else}
       <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.rubric.sheetHint")}</p>
-      <SheetPicker {sheets} error={sheetsError} {chosen} withNone {creating} onChoose={(id) => (chosen = id)} onNew={() => void newSheet()} onRetry={() => void loadSheets()} />
+      <SheetPicker {sheets} error={sheetsError} {chosen} {creating} onChoose={(id) => (chosen = id)} onNew={() => void newSheet()} onRetry={() => void loadSheets()} />
+    {/if}
+    {#if askingName}
+      <form class="mt-3 flex items-end gap-2" onsubmit={(e) => { e.preventDefault(); if (otherName.trim()) create("other", otherName.trim()); }}>
+        <TextInput bind:value={otherName} class="min-w-0 flex-1" placeholder={$t("gradebook.newGrade.otherName")} aria-label={$t("gradebook.newGrade.otherName")} autofocus />
+        <Button type="submit" disabled={!otherName.trim()}>{$t("gradebook.newGrade.start")}</Button>
+      </form>
     {/if}
   </Modal>
 {/if}

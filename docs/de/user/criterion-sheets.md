@@ -4,7 +4,7 @@ editLink: false
 
 # Bewertungsbögen {#criterion-sheets}
 
-Ein Bewertungsbogen bewertet ein Referat oder ein Projekt Kriterium für Kriterium, wie die Papierbögen vieler Schulen. Ihre Bögen verwalten Sie im Menü unter **Bewertungsbögen** und verwenden einen, wann immer Sie im [Notenbuch](gradebook.md) eine Note für ein Referat oder Projekt anlegen.
+Ein Bewertungsbogen bewertet ein Referat, ein Projekt oder jede andere Leistung Kriterium für Kriterium, wie die Papierbögen vieler Schulen. Ihre Bögen verwalten Sie im Menü unter **Bewertungsbögen** und verwenden einen, wann immer Sie im [Notenbuch](gradebook.md) eine Note **Mit Bewertungsbogen** anlegen.
 
 ## Bogen anlegen {#create}
 
@@ -19,7 +19,7 @@ Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Präsen
 
 ## Referat oder Projekt planen {#plan}
 
-Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note** → **Referat / Präsentation** oder **Projektarbeit**. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt), oder wählen Sie **Ohne Bogen** für eine einfache Note je Schüler. Mit einem Bogen öffnet **Weiter zum Plan** die eigene Seite der Präsentation. Ein Klick auf den Spaltentitel oder eine Zelle in der Notentabelle öffnet dieselbe Seite, und die Startseite zeigt die Vorträge von heute und dieser Woche.
+Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note** und unter **Mit Bewertungsbogen** **Referat / Präsentation**, **Projektarbeit** oder eine andere Art. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, oder legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt). Für eine einfache Note je Schüler wählen Sie stattdessen **Note direkt eintragen**. **Weiter zum Plan** öffnet die eigene Seite der Präsentation. Ein Klick auf den Spaltentitel oder eine Zelle in der Notentabelle öffnet dieselbe Seite, und die Startseite zeigt die Vorträge von heute und dieser Woche.
 
 Die Seite hat fünf Reiter: **Bogen**, **Plan**, **Bewerten**, **Ergebnisse** und **Einstellungen**. **Drucken / Exportieren** oben enthält alles zum Drucken: den Bogen der Gruppe oder Person, die Sie gerade bewerten, alle ausgefüllten Bögen, einen leeren Bogen, den Plan als PDF und die [Artemis-Teamdatei](#artemis).
 

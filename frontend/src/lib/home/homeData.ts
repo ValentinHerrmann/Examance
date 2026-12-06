@@ -103,10 +103,10 @@ function weekEnd(day: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Presentations and projects of live courses, one line each (issue #387): talks planned for *today*, else partly graded (started, not finished), else talks later this week. */
+/** Presentations, projects and every criterion sheet use of live courses, one line each (issue #387): talks planned for *today*, else partly graded (started, not finished), else talks later this week. */
 export function sheetUseTasks(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], roster: RosterData, today: string): HomeTask[] {
   const live = new Map(roster.courses.filter((c) => !c.archivedAt).map((c) => [c.id, c]));
-  const units = gradeUnits(items.filter((i) => (i.type === 'presentation' || i.type === 'project') && live.has(i.courseId)));
+  const units = gradeUnits(items.filter((i) => (!!i.rubric || i.type === 'presentation' || i.type === 'project') && live.has(i.courseId)));
   const entryOf = entryLookup(entries);
   const end = weekEnd(today);
   const tasks: HomeTask[] = [];

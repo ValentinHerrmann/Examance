@@ -10,16 +10,15 @@
     /** Null while loading. */
     sheets: readonly CriterionSheet[] | null;
     error?: string;
-    /** The chosen sheet's id; "" is "without a sheet" when `withNone`. */
+    /** The chosen sheet's id. */
     chosen: string;
     onChoose: (id: string) => void;
-    withNone?: boolean;
     creating?: boolean;
     onNew: () => void;
     onRetry: () => void;
   }
 
-  let { sheets, error = "", chosen, onChoose, withNone = false, creating = false, onNew, onRetry }: Props = $props();
+  let { sheets, error = "", chosen, onChoose, creating = false, onNew, onRetry }: Props = $props();
 
   const criteriaCount = (sheet: CriterionSheet) => sheet.content.grades.flatMap((g) => rowsOf(g)).filter(countsRow).length;
 </script>
@@ -37,9 +36,6 @@
     {#each sheets ?? [] as sheet (sheet.id)}
       <OptionTile compact name="sheet" value={sheet.id} checked={chosen === sheet.id} title={sheet.name} text={$t("gradebook.rubric.sheetMeta", { mode: sheet.content.mode === "points" ? $t("rubrics.modePoints") : $t("rubrics.modeGrades"), count: criteriaCount(sheet) })} onToggle={() => onChoose(sheet.id)} />
     {/each}
-    {#if withNone}
-      <OptionTile compact name="sheet" value="" checked={!sheets?.some((s) => s.id === chosen)} title={$t("gradebook.rubric.withoutSheet")} text={$t("gradebook.rubric.withoutSheetText")} onToggle={() => onChoose("")} />
-    {/if}
   </div>
   {#if sheets?.length === 0}<p class="mt-3 mb-0 text-sm text-muted">{$t("gradebook.rubric.noSheets")}</p>{/if}
   <div class="mt-3 flex flex-wrap items-center gap-3">
