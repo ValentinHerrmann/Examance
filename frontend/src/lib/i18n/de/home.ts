@@ -21,6 +21,8 @@ export const home = {
         ungraded: '{count} Scans noch nicht bewertet',
         objections: '{count} Einsprüche noch nicht beantwortet',
         retention: '{count} Prüfungen haben ihr Aufbewahrungsdatum überschritten',
+        today: 'Heute: {count} Vorträge',
+        week: 'Diese Woche: {count} Vorträge',
         partlyGraded: '{count} noch nicht fertig bewertet',
         former: '{count} ehemalige Schüler können gelöscht werden',
     },

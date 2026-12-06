@@ -1,0 +1,165 @@
+<script lang="ts">
+  /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. */
+  import { untrack } from "svelte";
+  import { get } from "svelte/store";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { faCalendarDays, faChartColumn, faClipboardCheck, faFileLines, faGear } from "@fortawesome/free-solid-svg-icons";
+  import { t } from "#lib/i18n";
+  import { Alert, Button, PageHeader, PageShell, SaveStatus, Spinner, Tabs } from "#lib/components/ui";
+  import type { CriterionSheet } from "#lib/api/criterionSheets";
+  import { isActive } from "#lib/courses/courseRoster";
+  import type { GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
+  import { loadGradebook, resheetItems, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
+  import { planRows } from "#lib/gradebook/sheetPlan";
+  import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
+  import { awaitSessionReady, sessionStore } from "#lib/stores/session";
+  import { newTrashGroup } from "#lib/trash/group";
+  import { createLoadGuard } from "#lib/utils/loadGuard";
+  import { courseGradesHref, sheetUseHref, type SheetUseTab } from "#lib/utils/links";
+  import { compareText } from "#lib/utils/listSort";
+  import GradeTab, { type GradeTarget } from "#lib/components/sheetUse/GradeTab.svelte";
+  import PlanTab from "#lib/components/sheetUse/PlanTab.svelte";
+  import ResultsTab from "#lib/components/sheetUse/ResultsTab.svelte";
+  import SettingsTab from "#lib/components/sheetUse/SettingsTab.svelte";
+  import SheetOutputs from "#lib/components/sheetUse/SheetOutputs.svelte";
+  import SheetTab from "#lib/components/sheetUse/SheetTab.svelte";
+
+  const TABS: readonly SheetUseTab[] = ["sheet", "plan", "grade", "results", "settings"];
+  const ICONS = { sheet: faFileLines, plan: faCalendarDays, grade: faClipboardCheck, results: faChartColumn, settings: faGear } as const;
+
+  let courseId = $derived(page.params.id ?? "");
+  let group = $derived(page.params.group ?? "");
+  let data = $state.raw<GradebookData | null>(null);
+  let loadError = $state("");
+  let target = $state.raw<GradeTarget | null>(null);
+  const guard = createLoadGuard();
+  const key = () => get(sessionStore).sessionKey;
+  const writer = new MarkWriter(key, entriesChanged);
+
+  let course = $derived(data?.course);
+  let scheme = $derived(course?.gradingScheme);
+  let readonly = $derived(!!course?.archivedAt);
+  let items = $derived.by(() => {
+    const order = (i: GradeItemRecord) => i.rubric?.content.grades.findIndex((g) => g.id === i.rubric?.gradeId) ?? 0;
+    return (data?.items ?? []).filter((i) => i.rubric && (i.rubricGroup ?? i.id) === group).sort((a, b) => order(a) - order(b));
+  });
+  let members = $derived(
+    (data?.members ?? [])
+      .filter((m) => isActive(m.enrolment))
+      .sort((a, b) => (a.enrolment.classPosition ?? 1e9) - (b.enrolment.classPosition ?? 1e9) || compareText(a.student.studentName ?? "", b.student.studentName ?? ""))
+  );
+  let rows = $derived(items[0] ? planRows({ teams: items[0].teams ?? [], schedule: items[0].schedule ?? [] }, members.map((m) => m.student.id)) : []);
+  let graded = $derived(writer.entries.some((e) => items.some((i) => i.id === e.itemId)));
+  let title = $derived(items[0]?.rubric?.sheetName ?? items[0]?.title ?? "");
+  let tab = $derived.by<SheetUseTab>(() => {
+    const asked = page.url.searchParams.get("tab") as SheetUseTab | null;
+    if (asked && TABS.includes(asked)) return asked;
+    return graded ? "grade" : "plan";
+  });
+
+  async function load(id: string) {
+    const isStale = guard.begin();
+    data = null;
+    loadError = "";
+    try {
+      await awaitSessionReady();
+      const loaded = await loadGradebook(id, key());
+      if (isStale()) return;
+      if (!loaded) {
+        loadError = $t("courses.detail.notFound");
+        return;
+      }
+      data = loaded;
+      writer.reset(loaded.entries, loaded.stored);
+    } catch (err) {
+      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function entriesChanged(_item: GradeItemRecord, entries: GradeEntryRecord[]) {
+    if (data) data = { ...data, entries };
+  }
+
+  function itemsSaved(next: readonly GradeItemRecord[]) {
+    if (!data) return;
+    const byId = new Map(next.map((i) => [i.id, i]));
+    data = { ...data, items: [...data.items.map((i) => byId.get(i.id) ?? i), ...next.filter((i) => !data?.items.some((x) => x.id === i.id))] };
+  }
+
+  /** Another sheet, or the newer version of this one: the columns follow and given results are recalculated. */
+  async function applySheet(sheet: CriterionSheet) {
+    if (!scheme || !data) return;
+    const { items: next, removed } = resheetItems(items, sheet, scheme);
+    for (const item of next) await gradeItemRepository.save(item, key()); // NOSONAR: one column at a time
+    const group = newTrashGroup();
+    for (const item of removed) await gradeItemRepository.delete(item.id, { group }, course?.title); // NOSONAR: as above
+    data = { ...data, items: [...data.items.filter((i) => !removed.some((r) => r.id === i.id) && !next.some((n) => n.id === i.id)), ...next], stored: new Set([...data.stored, ...next.map((i) => i.id)]) };
+    writer.reset(data.entries, data.stored);
+    for (const item of next) {
+      for (const entry of writer.entries.filter((e) => e.itemId === item.id && e.criteria && !e.override)) await writer.rubric(item, entry.studentId, {}); // NOSONAR: one grade at a time
+    }
+  }
+
+  /** A column's settings changed (a scale change may have converted its grades). */
+  function settingsSaved(item: GradeItemRecord, entries: GradeEntryRecord[]) {
+    itemsSaved([item]);
+    if (!data) return;
+    data = { ...data, entries };
+    writer.reset(entries, data.stored);
+  }
+
+  function setTab(next: string, at: { slot?: string; student?: string } = {}) {
+    void goto(sheetUseHref(courseId, group, { tab: next as SheetUseTab, ...at }), { replace: true });
+  }
+
+  $effect.pre(() => {
+    const id = courseId;
+    if (id) untrack(() => load(id));
+  });
+</script>
+
+<svelte:head>
+  <title>{title || $t("gradebook.sheetUse.title")} — Examance</title>
+</svelte:head>
+
+<PageShell width="fluid">
+  {#if loadError}
+    <Alert severity="danger" title={$t("gradebook.loadFailed")}>
+      <p class="m-0">{loadError}</p>
+      {#snippet actions()}<Button size="sm" variant="outlined" onClick={() => load(courseId)}>{$t("common.retry")}</Button>{/snippet}
+    </Alert>
+  {:else if !data || !course}
+    <div class="flex justify-center py-8"><Spinner /></div>
+  {:else if !scheme || !items.length}
+    <Alert severity="warning" title={$t("gradebook.sheetUse.missing")}>
+      <a href={courseGradesHref(courseId)} class="text-accent">{$t("gradebook.sheetUse.back")}</a>
+    </Alert>
+  {:else}
+    <PageHeader level="h1" {title} context={course.title} back={{ href: courseGradesHref(courseId), label: $t("gradebook.sheetUse.back") }} helpTopic="rubrics">
+      {#snippet actions()}
+        <SaveStatus status={writer.status} />
+        <SheetOutputs {title} {scheme} {items} {members} {rows} {writer} target={tab === "grade" ? target : null} />
+      {/snippet}
+    </PageHeader>
+    {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
+    <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={TABS.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id] }))} />
+
+    <div class="@container flex min-h-0 flex-1 flex-col">
+      {#if tab === "sheet"}
+        <SheetTab {items} {graded} {readonly} onApply={applySheet} />
+      {:else if tab === "plan"}
+        {#key group}<PlanTab {items} {members} {readonly} keyOf={key} onSaved={itemsSaved} />{/key}
+      {:else if tab === "grade"}
+        {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
+          <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />
+        {/key}
+      {:else if tab === "results"}
+        <ResultsTab {scheme} {items} {members} {rows} {writer} onOpen={(student) => setTab("grade", { student })} />
+      {:else}
+        <SettingsTab courseTitle={course.title} {scheme} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
+      {/if}
+    </div>
+  {/if}
+</PageShell>

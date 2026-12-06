@@ -40,7 +40,7 @@
     pending = { plan: planImport(students, contacts), source };
   }
 
-  const fromArtemis = (list: ArtemisStudent[]) => received(list.map((s) => ({ name: s.name, id: String(s.id), email: s.email, source: "artemis" as const })), "Artemis");
+  const fromArtemis = (list: ArtemisStudent[]) => received(list.map((s) => ({ name: s.name, id: String(s.id), email: s.email, login: s.login, source: "artemis" as const })), "Artemis");
 
   async function apply() {
     if (!pending) return;

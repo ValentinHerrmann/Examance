@@ -15,7 +15,7 @@ export type Undo = () => Promise<void>;
 type Before = { studentId: string; entry: GradeEntryRecord | undefined };
 
 /** What one write stores: a mark plus its note and, on a criterion sheet, the rows and whether the result was typed. */
-type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override' | 'date'>;
+type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override'>;
 
 /** Row changes of a criterion sheet: a cell to set, or null to clear the row. */
 export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
@@ -133,26 +133,6 @@ export class MarkWriter {
     });
   }
 
-  /** The date of every item of a sheet use for *studentIds* (a presentation day); null clears it, so the item's date counts again. */
-  dates(items: readonly GradeItemRecord[], studentIds: readonly string[], date: string | null): Promise<Undo | null> {
-    return this.#run(async () => {
-      const undos: Undo[] = [];
-      for (const item of items) {
-        const before: Before[] = [];
-        for (const studentId of studentIds) {
-          const current = this.entryOf(item.id, studentId);
-          if ((current?.date ?? '') === (date ?? '')) continue;
-          before.push({ studentId, entry: current });
-          const keep = current ? { value: current.value, symbol: current.symbol, tendency: current.tendency, note: current.note, criteria: current.criteria, override: current.override } : {};
-          await this.#apply(item, studentId, { ...keep, date: date ?? '' }, current); // NOSONAR: one grade at a time
-          if (current?.fromTeam) await this.#keepTeamMark(item, studentId, current.fromTeam); // NOSONAR: as above
-        }
-        if (before.length) undos.push(this.#undo(item, before));
-      }
-      return undos.length ? async () => { for (const undo of undos) await undo(); } : null; // NOSONAR: in order
-    });
-  }
-
   /** A team copy stays marked as one, so a later team grade still reaches it. */
   async #keepTeamMark(item: GradeItemRecord, studentId: string, teamId: string): Promise<void> {
     const restored = this.entryOf(item.id, studentId);
@@ -197,7 +177,7 @@ export class MarkWriter {
       await this.#run(async () => {
         for (const { studentId, entry } of before) {
           const now = this.entryOf(item.id, studentId);
-          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, note: entry.note, criteria: entry.criteria, override: entry.override, date: entry.date ?? '' } : { date: '' };
+          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, note: entry.note, criteria: entry.criteria, override: entry.override } : {};
           await this.#apply(item, studentId, back, now); // NOSONAR: one grade at a time
           if (entry?.fromTeam) await this.#keepTeamMark(item, studentId, entry.fromTeam); // NOSONAR: as above
         }

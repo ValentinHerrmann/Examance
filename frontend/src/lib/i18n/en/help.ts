@@ -345,15 +345,15 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Grade with the sheet',
-                p1: 'In a course gradebook, choose presentation or project in “New grade”; the next step lets you pick a sheet, create a new one or grade without a sheet. Each grade of the sheet becomes its own column. On the left you see groups and students with their progress (done, partly, open), on the right the sheet: tap levels or grades and write comments; “Next” moves on. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. The sheet is copied when you start: later changes to the sheet never change grades given.',
+                p1: 'In a course gradebook, choose presentation or project in “New grade”, then a sheet; the presentation gets its own page. In the “Plan” tab you set groups, order, days and topics beforehand; on the day, “Grade” opens at the first open talk. On the left is the plan with the progress (done, partly, open), on the right the sheet: tap levels or grades and write comments; “Next” follows the plan. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. “Results” shows all grades, “Settings” the weight and grading key. Later changes to the sheet only reach the presentation when you take them over in its “Sheet” tab.',
             },
             s3: {
                 h: 'Groups',
-                p1: 'Add groups right after choosing the sheet, or later while grading with “Groups”; they apply to every grade of the sheet. Choose a group on the left and every mark applies to all its members. Per criterion or section the sheet decides: together, changeable per student (the default), together (a change at one member applies to the whole group) or individual (only per student).',
+                p1: 'Groups are made in the “Plan” tab: “Make groups of n”, drag names between groups, or take them from an Artemis team file; anyone in no group presents alone. They apply to every grade of the sheet. Choose a group on the left and every mark applies to all its members. Per criterion or section the sheet decides: together, changeable per student (the default), together (a change at one member applies to the whole group) or individual (only per student).',
             },
             s4: {
                 h: 'Print and share',
-                p1: 'Print a blank sheet, or the filled-in sheets of the class from the gradebook. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
+                p1: 'Print a blank sheet; on the page of a presentation, “Print / export” holds the sheet of the chosen group, all filled-in sheets, the plan as a PDF and the Artemis team file. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
             },
         },
         courses: {

@@ -344,15 +344,15 @@ export const help = {
             },
             s2: {
                 h: 'Mit dem Bogen bewerten',
-                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ Referat oder Projekt; im nächsten Schritt wählen Sie einen Bogen, legen einen neuen an oder bewerten ohne Bogen. Jede Note des Bogens wird eine eigene Spalte. Links sehen Sie Gruppen und Schüler mit ihrem Stand (fertig, teilweise, offen), rechts den Bogen: Tippen Sie Stufen oder Noten an und schreiben Sie Kommentare; „Weiter“ führt zum Nächsten. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. Der Bogen wird beim Anlegen kopiert: spätere Änderungen am Bogen ändern keine vergebenen Noten.',
+                p1: 'Im Notenbuch eines Kurses wählen Sie bei „Neue Note“ Referat oder Projekt und dann einen Bogen; die Präsentation bekommt eine eigene Seite. Im Reiter „Plan“ legen Sie vorab Gruppen, Reihenfolge, Tage und Themen fest; „Bewerten“ öffnet am Tag beim ersten offenen Vortrag. Links steht der Plan mit dem Stand (fertig, teilweise, offen), rechts der Bogen: Tippen Sie Stufen oder Noten an und schreiben Sie Kommentare; „Weiter“ folgt dem Plan. Die Gesamtnote rechnet sich von selbst (Punkte über den Notenschlüssel, Noten als gewichteter Durchschnitt); Sie können sie überschreiben. „Ergebnisse“ zeigt alle Noten, „Einstellungen“ Gewicht und Notenschlüssel. Spätere Änderungen am Bogen übernimmt die Präsentation erst auf Wunsch im Reiter „Bogen“.',
             },
             s3: {
                 h: 'Gruppen',
-                p1: 'Gruppen legen Sie gleich nach der Wahl des Bogens an oder später beim Bewerten über „Gruppen“; sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
+                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen à n bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
             },
             s4: {
                 h: 'Drucken und teilen',
-                p1: 'Drucken Sie einen leeren Bogen oder im Notenbuch die ausgefüllten Bögen der Klasse. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
+                p1: 'Drucken Sie einen leeren Bogen; auf der Seite einer Präsentation enthält „Drucken / Exportieren“ den Bogen der gewählten Gruppe, alle ausgefüllten Bögen, den Plan als PDF und die Artemis-Teamdatei. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
             },
         },
         courses: {

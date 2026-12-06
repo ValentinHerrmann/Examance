@@ -1,5 +1,5 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradeTeam, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { ApiError } from '#lib/api/client';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
@@ -15,6 +15,7 @@ import { convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, 
 import { defaultCategory, termOf } from './schemes';
 import { hasCells, rubricMax, rubricValue } from './rubrics';
 import type { ValueOf } from './averages';
+import { columnDate, type SheetPlan } from './sheetPlan';
 
 export interface GradebookData {
   course: CourseRecord;
@@ -186,7 +187,7 @@ export async function finalItem(courseId: string, termId: string, name: string, 
 const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
-export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string, teams: readonly GradeTeam[] = []): GradeItemRecord[] {
+export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string): GradeItemRecord[] {
   const group = crypto.randomUUID();
   const content = plainCopy(sheet.content);
   return content.grades.map((grade) => {
@@ -200,22 +201,38 @@ export function newRubricItems(courseId: string, type: GradeItemType, sheet: { i
       gradingKey: points && scheme.scale === 'grades' ? { preset: 'linear_50', cutoffs: getPresetCutoffs('linear_50') } : undefined,
       rubric: { sheetId: sheet.id, sheetName: sheet.name, content, gradeId: grade.id },
       rubricGroup: group,
-      teams: teams.length ? plainCopy([...teams]) : undefined,
     };
   });
 }
 
-/** Groups belong to one use of a sheet: every column of it gets *teams* (empty groups dropped); only changed items are written. Returns the items as they are now. */
-export async function saveRubricTeams(items: readonly GradeItemRecord[], teams: readonly GradeTeam[], key: CryptoKey | null): Promise<GradeItemRecord[]> {
-  const kept = teams.filter((team) => team.memberIds.length > 0);
-  const wanted = JSON.stringify(kept);
+/** A use's columns for another sheet, or the newer version of its sheet (issue #387): one per grade, keeping ids, settings, a title set by hand and the plan by position; columns past the new sheet's grades come back as `removed`. */
+export function resheetItems(items: readonly GradeItemRecord[], sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme): { items: GradeItemRecord[]; removed: GradeItemRecord[] } {
+  const first = items[0];
+  if (!first) return { items: [], removed: [] };
+  const autoTitle = (item: GradeItemRecord) => {
+    const r = item.rubric;
+    const grade = r?.content.grades.find((g) => g.id === r.gradeId);
+    return r && r.content.grades.length > 1 ? `${r.sheetName}: ${grade?.title ?? ''}` : r?.sheetName;
+  };
+  const fresh = newRubricItems(first.courseId, first.type ?? 'presentation', sheet, scheme, first.date ?? '');
+  const next = fresh.map((template, i) => {
+    const old = items[i] ?? first;
+    const keep = items[i] ? { id: old.id, title: old.title === autoTitle(old) ? template.title : old.title, excluded: old.excluded, weight: old.weight, gradingKey: template.gradingKey && (old.gradingKey ?? template.gradingKey) } : {};
+    return { ...template, ...keep, categoryId: old.categoryId, termId: old.termId, date: old.date, rubricGroup: first.rubricGroup, teams: first.teams, schedule: first.schedule };
+  });
+  return { items: next, removed: items.slice(fresh.length) };
+}
+
+/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written. Returns the items as they are now. */
+export async function saveSheetPlan(items: readonly GradeItemRecord[], plan: SheetPlan, key: CryptoKey | null): Promise<GradeItemRecord[]> {
+  const date = columnDate(plan.schedule);
   const out: GradeItemRecord[] = [];
   for (const item of items) {
-    if (JSON.stringify(item.teams ?? []) === wanted) {
+    const next: GradeItemRecord = { ...item, teams: plan.teams.length ? plainCopy(plan.teams) : undefined, schedule: plan.schedule.length ? plainCopy(plan.schedule) : undefined, date: date ?? item.date };
+    if (JSON.stringify([next.teams, next.schedule, next.date]) === JSON.stringify([item.teams, item.schedule, item.date])) {
       out.push(item);
       continue;
     }
-    const next = { ...item, teams: kept.length ? plainCopy(kept) : undefined };
     await gradeItemRepository.save(next, key); // NOSONAR: one item at a time
     out.push(next);
   }
@@ -234,20 +251,18 @@ export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override' | 'date'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
   const criteria = mark.criteria && hasCells(mark.criteria) ? mark.criteria : undefined;
-  // An absent date keeps the stored one; an empty one clears it.
-  const date = mark.date === undefined ? current?.date : mark.date || undefined;
-  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria && !date;
+  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria;
   if (empty) {
     if (current) await gradeEntryRepository.delete(current.id, { group: newTrashGroup() });
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, date, fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;

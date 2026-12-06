@@ -15,23 +15,40 @@ A criterion sheet grades a presentation or a project criterion by criterion, lik
 - **Sections** group criteria under headings. **Comment rows** hold free text per student and, if you switch it on, a score that counts like a criterion.
 - A sheet can give **several grades** (for example a grade for the written part and one for the talk). Each grade becomes its own column in the gradebook, and you fill them all in on one screen.
 
-Changing a sheet later never changes grades you already gave: a column keeps the sheet as it was when you created it.
+Changing a sheet later never changes grades you already gave: a presentation keeps the sheet as it was, until you take the changes over on its **Sheet** tab.
+
+## Plan a presentation or project {#plan}
+
+In a course's **Grades** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. With a sheet, **On to the plan** opens the presentation's own page. A click on its column header or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
+
+The page has five tabs: **Sheet**, **Plan**, **Grade**, **Results** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
+
+The **Plan** tab sets everything up before the first talk. Each row is a group or a student presenting alone, with its number in the order, its date and its topic; rows are grouped by day.
+
+- **Make groups of 3** (or any size) splits the class by list order or at random. **+ Group** adds an empty one.
+- Drag a name onto another group, or drag a row by its handle into a new place. Without a mouse, tap a name, then **Here** at the target group, or **Present alone**.
+- **+ Student…** in a group adds someone who has no group yet. A student who misses their group's day is taken out of the group (×) and gets a row of their own, on the group's date; change it there.
+- Anyone in no group presents alone. For individual presentations simply make no groups: every student has a row.
 
 ## Grading with a sheet {#grading}
 
-In a course's **Grades** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. After a sheet comes the optional groups step (see below); **Start grading** opens the sheet.
+The **Grade** tab lists the plan by day, with each group's members below it and every entry's progress (fully graded, partly, not yet) and result. It opens on today's first talk that is not fully graded. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** follows the plan. On a phone the list is a dropdown with arrows. The heading shows the topic, the day and the position in the plan. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again.
 
-The grading screen lists the groups with their members, then the students without a group. Each entry shows its progress (fully graded, partly, not yet) and the result. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** moves on. On a phone the list is a dropdown with arrows. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again. A click on such a column's cell opens the sheet at that student.
+**Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation.
 
-**Print filled-in sheets** makes one PDF with every student's sheet; **Print blank sheet** on the Criterion sheets page prints an empty one.
+The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).
 
 ## Groups {#teams}
 
-Add groups in New grade right after choosing the sheet, or any time later with **Groups** on the grading screen; they apply to every grade of the sheet. A student is in at most one group. Choose a group in the list and every mark you give applies to all its members. Each criterion, or a whole section, has a group mode:
+Groups are made in the **Plan** tab; they apply to every grade of the sheet. A student is in at most one group. Choose a group in the list and every mark you give applies to all its members. Each criterion, or a whole section, has a group mode:
 
 - **Together, changeable per student** (the default): the group's value goes to every member, and you may change it for a single student; the row then says it differs, and **Use the group's value** puts it back.
 - **Together**: one value for the whole group. You can also change it at a member; the change applies to the whole group.
 - **Individual**: every student is graded alone. These rows are not shown for the group; choose a student for them.
+
+### Artemis team files {#artemis}
+
+**Artemis team file** in the Plan tab imports the groups from an Artemis team export (a JSON list with `teamName`, `username`, `firstName`, `lastName`). Each entry is matched to a course student by their Artemis username, else by name; a preview shows the groups, entries that fit no student or several, and students left without a group. **Apply** replaces all groups. **Export for Artemis** (also under **Print / export**) writes the same format. Usernames come from an imported team file or from loading the class list from Artemis; students without one get an empty `username`, and Examance asks before exporting.
 
 ## Sharing {#sharing}
 

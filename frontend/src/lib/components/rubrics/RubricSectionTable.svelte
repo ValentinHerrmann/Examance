@@ -19,14 +19,18 @@
     onMove: (by: -1 | 1) => void;
     onRemove: () => void;
     newRow: (kind: RubricRow["kind"]) => RubricRow;
+    /** The paper view only (a presentation's snapshot): no menus, no adding. */
+    readonly?: boolean;
   }
 
-  let { section = $bindable(), mode, levels, first, last, removable, onChange, onMove, onRemove, newRow }: Props = $props();
+  let { section = $bindable(), mode, levels, first, last, removable, onChange, onMove, onRemove, newRow, readonly = false }: Props = $props();
 
   const MODE_ICON: Record<RubricTeamMode, IconDefinition> = { common: faUsers, commonDeviation: faUserPen, individual: faUser };
   /** Cells look like the paper: no field chrome until focused. */
   const cell = "block w-full min-w-0 resize-none rounded-sm border border-transparent bg-transparent px-1.5 py-1 text-sm text-content placeholder:text-muted/70 hover:border-line focus:border-primary focus:bg-highlight focus:outline-none [field-sizing:content]";
   const points = $derived(mode === "points");
+  /** An icon-only menu trigger that fits a narrow table column. */
+  const iconMenu = (tone: string) => `inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-1 text-sm hover:bg-surface-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${tone}`;
 
   /** Grows a textarea with its text where `field-sizing` is not supported. */
   function grow(node: HTMLTextAreaElement) {
@@ -87,7 +91,7 @@
 </script>
 
 <div class="min-w-0 overflow-x-auto">
-  <table class="w-full min-w-[44rem] table-fixed border-collapse text-sm">
+  <table class="w-full min-w-[44rem] table-fixed border-collapse text-sm @3xl:min-w-0">
     <colgroup>
       <col class={points ? "w-[22%]" : "w-[28%]"} />
       {#if points}{#each levels as level (level)}<col />{/each}{:else}<col />{/if}
@@ -99,8 +103,9 @@
       <tr>
         <th colspan={middle + 4} class="border border-line bg-surface-inset p-1 text-start">
           <div class="flex items-center gap-1">
-            <input class="{cell} font-semibold" value={section.title} aria-label={$t("rubrics.editor.sectionTitle")} oninput={(e) => { section.title = valueOf(e); onChange(); }} />
-            <Menu label={section.teamMode ? `${$t("rubrics.editor.teamModeSection")}: ${modeLabel(section.teamMode)}` : `${$t("rubrics.editor.teamMode")}: ${$t("rubrics.editor.teamModeRows")}`} icon={section.teamMode ? MODE_ICON[section.teamMode] : faUsers} align="end" triggerClass={section.teamMode ? "text-accent" : "text-muted"}>
+            <input {readonly} class="{cell} font-semibold" value={section.title} aria-label={$t("rubrics.editor.sectionTitle")} oninput={(e) => { section.title = valueOf(e); onChange(); }} />
+            {#if !readonly}
+            <Menu label={section.teamMode ? `${$t("rubrics.editor.teamModeSection")}: ${modeLabel(section.teamMode)}` : `${$t("rubrics.editor.teamMode")}: ${$t("rubrics.editor.teamModeRows")}`} icon={section.teamMode ? MODE_ICON[section.teamMode] : faUsers} showLabel={false} chevron={false} align="end" triggerClass={iconMenu(section.teamMode ? "text-accent" : "text-muted")}>
               {#snippet children({ close })}
                 <MenuItem checked={!section.teamMode} onSelect={() => { close(); setSectionMode(undefined); }}>{$t("rubrics.editor.teamModeRows")}</MenuItem>
                 {#each RUBRIC_TEAM_MODES as m (m)}
@@ -108,13 +113,14 @@
                 {/each}
               {/snippet}
             </Menu>
-            <Menu label={$t("rubrics.editor.sectionActions")} icon={faEllipsisVertical} align="end">
+            <Menu label={$t("rubrics.editor.sectionActions")} icon={faEllipsisVertical} showLabel={false} chevron={false} align="end" triggerClass={iconMenu("text-muted")}>
               {#snippet children({ close })}
                 <MenuItem icon={faArrowUp} disabled={first} onSelect={() => { close(); onMove(-1); }}>{$t("rubrics.editor.moveUp")}</MenuItem>
                 <MenuItem icon={faArrowDown} disabled={last} onSelect={() => { close(); onMove(1); }}>{$t("rubrics.editor.moveDown")}</MenuItem>
                 <MenuItem icon={actionIcons.remove} danger disabled={!removable} onSelect={() => { close(); onRemove(); }}>{$t("rubrics.editor.removeSection")}</MenuItem>
               {/snippet}
             </Menu>
+            {/if}
           </div>
         </th>
       </tr>
@@ -136,35 +142,35 @@
         {@const rowMode = section.teamMode ?? row.teamMode ?? DEFAULT_TEAM_MODE}
         <tr class="align-top {isComment ? 'bg-surface-inset/50' : ''}">
           <td class="border border-line p-0.5">
-            <input class="{cell} font-semibold" value={row.title} placeholder={$t("rubrics.editor.rowTitle")} aria-label={$t("rubrics.editor.rowTitle")} oninput={(e) => { row.title = valueOf(e); onChange(); }} />
+            <input {readonly} class="{cell} font-semibold" value={row.title} placeholder={$t("rubrics.editor.rowTitle")} aria-label={$t("rubrics.editor.rowTitle")} oninput={(e) => { row.title = valueOf(e); onChange(); }} />
             {#if points && !isComment}
-              <textarea use:grow rows="1" class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              <textarea use:grow rows="1" {readonly} class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
             {/if}
           </td>
           {#if points && !isComment}
             {#each levels as level, i (level)}
               <td class="border border-line p-0.5">
-                <textarea use:grow rows="2" class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{row.title}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
+                <textarea use:grow rows="2" {readonly} class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{row.title}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
               </td>
             {/each}
           {:else}
             <td colspan={middle} class="border border-line p-0.5">
-              <textarea use:grow rows="2" class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{row.title}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              <textarea use:grow rows="2" {readonly} class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{row.title}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
             </td>
           {/if}
           <td class="border border-line p-0.5">
             {#if counts(row)}
               {@const value = points ? (row.factor ?? 1) : (row.weight ?? 1)}
-              <input class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''}" inputmode="decimal" value={String(value)} aria-label="{row.title}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={points ? $t("rubrics.editor.factorInfo") : undefined} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
+              <input {readonly} class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''}" inputmode="decimal" value={String(value)} aria-label="{row.title}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={points ? $t("rubrics.editor.factorInfo") : undefined} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
             {:else}
               <span class="block py-1 text-center text-muted">–</span>
             {/if}
           </td>
           <td class="border border-line p-0.5 text-center">
-            {#if section.teamMode}
+            {#if section.teamMode || readonly}
               <span class="inline-block py-1.5 text-muted" title={modeLabel(rowMode)}><Icon icon={MODE_ICON[rowMode]} label={modeLabel(rowMode)} /></span>
             {:else}
-              <Menu label="{$t('rubrics.editor.teamMode')}: {modeLabel(rowMode)}" icon={MODE_ICON[rowMode]} align="end" triggerClass={rowMode === DEFAULT_TEAM_MODE ? "text-muted" : "text-accent"}>
+              <Menu label="{$t('rubrics.editor.teamMode')}: {modeLabel(rowMode)}" icon={MODE_ICON[rowMode]} showLabel={false} chevron={false} align="end" triggerClass={iconMenu(rowMode === DEFAULT_TEAM_MODE ? "text-muted" : "text-accent")}>
                 {#snippet children({ close })}
                   {#each RUBRIC_TEAM_MODES as m (m)}
                     <MenuItem icon={MODE_ICON[m]} checked={rowMode === m} onSelect={() => { close(); setRowMode(row, m); }}>{modeLabel(m)}</MenuItem>
@@ -174,7 +180,8 @@
             {/if}
           </td>
           <td class="border border-line p-0.5 text-center">
-            <Menu label={$t("rubrics.editor.rowActions")} icon={faEllipsisVertical} align="end">
+            {#if !readonly}
+            <Menu label={$t("rubrics.editor.rowActions")} icon={faEllipsisVertical} showLabel={false} chevron={false} align="end" triggerClass={iconMenu("text-muted")}>
               {#snippet children({ close })}
                 <MenuItem icon={faArrowUp} disabled={ri === 0} onSelect={() => { close(); moveRow(ri, -1); }}>{$t("rubrics.editor.moveUp")}</MenuItem>
                 <MenuItem icon={faArrowDown} disabled={ri === section.rows.length - 1} onSelect={() => { close(); moveRow(ri, 1); }}>{$t("rubrics.editor.moveDown")}</MenuItem>
@@ -185,13 +192,14 @@
                 <MenuItem icon={actionIcons.remove} danger onSelect={() => { close(); section.rows.splice(ri, 1); onChange(); }}>{$t("rubrics.editor.removeRow")}</MenuItem>
               {/snippet}
             </Menu>
+            {/if}
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
-  <div class="flex flex-wrap gap-2 pt-1">
+  {#if !readonly}<div class="flex flex-wrap gap-2 pt-1">
     <Button size="sm" variant="text" icon={actionIcons.add} onClick={() => { section.rows.push(newRow("criterion")); onChange(); }}>{$t("rubrics.editor.addCriterion")}</Button>
     <Button size="sm" variant="text" icon={actionIcons.add} onClick={() => { section.rows.push(newRow("comment")); onChange(); }}>{$t("rubrics.editor.addComment")}</Button>
-  </div>
+  </div>{/if}
 </div>

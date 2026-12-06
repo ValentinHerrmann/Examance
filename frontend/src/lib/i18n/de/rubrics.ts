@@ -92,6 +92,8 @@ export const rubrics = {
         row: 'Kriterium',
     },
     pdf: {
+        date: 'Datum:',
+        topic: 'Thema:',
         criterion: 'Kriterium',
         description: 'Beschreibung',
         factor: 'Fakt.',

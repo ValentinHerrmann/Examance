@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. */
+  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. `inline` renders the form without a dialog (the settings tab of a presentation's page, issue #387). */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, Select, Switch, TextInput, actionIcons } from "#lib/components/ui";
@@ -13,7 +13,8 @@
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
-  import TeamEditor from "./TeamEditor.svelte";
+  import InlineFrame from "./InlineFrame.svelte";
+  import PlanBoard from "./PlanBoard.svelte";
 
   interface Props {
     courseId: string;
@@ -28,10 +29,12 @@
     /** Saved, with all grades as they are now (converted when the scale changed). */
     onSaved: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void;
     onDeleted?: (itemId: string) => void;
-    onClose: () => void;
+    onClose?: () => void;
+    /** The form in place, without the dialog and its Cancel button. */
+    inline?: boolean;
   }
 
-  let { courseId, courseTitle, scheme, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose }: Props = $props();
+  let { courseId, courseTitle, scheme, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose = undefined, inline = false }: Props = $props();
 
   type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
   const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
@@ -58,6 +61,8 @@
   let error = $state("");
   let confirmDelete = $state(false);
 
+  /** The dialog, or the same form in place. */
+  const Frame = untrack(() => (inline ? InlineFrame : Modal));
   let isExam = $derived(start.type === "exam");
   /** A column made from a criterion sheet: scale and maximum come from the sheet. */
   let fromSheet = $derived(!!start.rubric);
@@ -104,7 +109,8 @@
         gradingKey: d.scale === "raw" && scheme.scale === "grades" ? { preset: d.keyPreset, cutoffs: getPresetCutoffs(d.keyPreset) } : undefined,
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
-        teams: teams.filter((team) => team.memberIds.length > 0),
+        // A sheet use's groups belong to its plan, written by `saveSheetPlan`.
+        teams: start.rubric ? start.teams : teams.filter((team) => team.memberIds.length > 0),
       };
       onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
@@ -129,7 +135,15 @@
   }
 </script>
 
-<Modal open title={modalTitle} size="medium" {onClose} {error}>
+{#snippet buttons()}
+    {#if item && !isExam && onDeleted}
+      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" onClick={() => (confirmDelete = true)}>{$t("gradebook.item.delete")}</Button>
+    {/if}
+    {#if !inline}<Button variant="outlined" severity="secondary" onClick={() => onClose?.()}>{$t("common.cancel")}</Button>{/if}
+    <Button loading={busy} disabled={invalid || busy} onClick={save}>{item ? $t("common.save") : $t("gradebook.item.create")}</Button>
+{/snippet}
+
+<Frame open title={modalTitle} size="medium" onClose={() => onClose?.()} {error} footer={buttons}>
   <div class="grid grid-cols-1 gap-4 @md:grid-cols-2">
     {#if isExam}
       <p class="m-0 text-sm text-muted @md:col-span-2">{$t("gradebook.item.examNote")}</p>
@@ -210,22 +224,14 @@
     </div>
   </div>
 
-  {#if !isExam && (draft.type === "presentation" || draft.type === "project" || teams.length > 0)}
+  {#if !isExam && !fromSheet && (draft.type === "presentation" || draft.type === "project" || teams.length > 0)}
     <section class="mt-6">
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.teams.title")}</h3>
-      <p class="mt-0 mb-2 text-sm text-muted">{fromSheet ? $t("gradebook.teams.sheetHint") : $t("gradebook.teams.hint")}</p>
-      <TeamEditor {teams} {members} exportName={draft.title} onChange={(next) => (teams = next)} />
+      <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.teams.hint")}</p>
+      <PlanBoard plan={{ teams, schedule: [] }} {members} exportName={draft.title} onChange={(next) => (teams = next.teams)} />
     </section>
   {/if}
-
-  {#snippet footer()}
-    {#if item && !isExam && onDeleted}
-      <Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" onClick={() => (confirmDelete = true)}>{$t("gradebook.item.delete")}</Button>
-    {/if}
-    <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
-    <Button loading={busy} disabled={invalid || busy} onClick={save}>{item ? $t("common.save") : $t("gradebook.item.create")}</Button>
-  {/snippet}
-</Modal>
+</Frame>
 
 <ConfirmDialog
   open={confirmDelete}

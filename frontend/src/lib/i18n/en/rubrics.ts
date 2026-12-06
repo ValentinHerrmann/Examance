@@ -94,6 +94,8 @@ export const rubrics: Translations['rubrics'] = {
         row: 'Criterion',
     },
     pdf: {
+        date: 'Date:',
+        topic: 'Topic:',
         criterion: 'Criterion',
         description: 'Description',
         factor: 'Fact.',

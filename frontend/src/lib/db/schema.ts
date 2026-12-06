@@ -489,6 +489,16 @@ export interface GradeTeam {
   memberIds: string[];
 }
 
+/** One talk of a sheet use's plan (issue #387): a group, or a student presenting alone; the plan's order is the order of the day. */
+export interface SheetSlot {
+  id: string;
+  teamId?: string;
+  studentId?: string;
+  /** ISO date. */
+  date?: string;
+  topic?: string;
+}
+
 /** How a criterion is scored in a team (issue #387): once for the team and locked, per student only, or once for the team with per-student changes. */
 export type RubricTeamMode = 'common' | 'individual' | 'commonDeviation';
 
@@ -575,10 +585,12 @@ export interface GradeItemRecord extends MaybeUndecryptable {
   excluded?: boolean;
   /** Set while a course-scale change is still converting this item's grades: they are still on this scale. */
   convertFrom?: CourseScale;
-  /** A criterion sheet's snapshot (issue #387); grades come from `RubricEntry`. */
+  /** A criterion sheet's snapshot (issue #387); graded on the sheet use page (`components/sheetUse/GradeTab`). */
   rubric?: GradeItemRubric;
   /** Shared by the items made from one use of a sheet, so they open in one entry screen. */
   rubricGroup?: string;
+  /** The plan of a sheet use: every group and every student without one, in order; the same on every item of the use. */
+  schedule?: SheetSlot[];
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -604,8 +616,6 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   criteria?: Record<string, RubricCell>;
   /** The result was typed by hand and is kept when criteria change. */
   override?: boolean;
-  /** ISO date this student was graded on when it differs per student, e.g. a presentation (issue #387); absent = the item's date. */
-  date?: string;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }

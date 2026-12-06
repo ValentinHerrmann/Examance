@@ -1,25 +1,23 @@
 <script lang="ts">
-  /** New grade in one tap (issue #375): pick what is graded; title (the type), date, term, category, scale and weight take defaults, and the class list opens. A presentation or project goes on to a second step (issue #387): a criterion sheet (or a new one, or none), then optional groups. "More settings" opens the full item dialog instead. */
-  import { faComments, faEllipsis, faFlask, faPersonChalkboard, faPlus, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  /** New grade in one tap (issue #375): pick what is graded; title (the type), date, term, category, scale and weight take defaults, and the class list opens. A presentation or project goes on to a second step (issue #387): a criterion sheet (or a new one, or none); with a sheet its own page opens on the plan. "More settings" opens the full item dialog instead. */
+  import { faComments, faEllipsis, faFlask, faPersonChalkboard, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
-  import { Alert, Button, Icon, Modal, OptionTile, Spinner, TextInput, actionIcons } from "#lib/components/ui";
+  import { Button, Icon, Modal, TextInput, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
-  import { today, type CourseMember } from "#lib/courses/courseRoster";
-  import type { GradeItemRecord, GradeItemType, GradeTeam, GradingScheme } from "#lib/db/schema";
+  import SheetPicker from "#lib/components/rubrics/SheetPicker.svelte";
+  import { today } from "#lib/courses/courseRoster";
+  import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
   import { newGradeItem, newRubricItems } from "#lib/gradebook/gradebookData";
   import { createCriterionSheet, listCriterionSheets, type CriterionSheet } from "#lib/api/criterionSheets";
-  import { countsRow, emptyRubric, rowsOf } from "#lib/gradebook/rubrics";
+  import { emptyRubric } from "#lib/gradebook/rubrics";
   import { ITEM_TYPES } from "#lib/gradebook/schemes";
-  import TeamEditor from "./TeamEditor.svelte";
 
   interface Props {
     courseId: string;
     scheme: GradingScheme;
-    /** The course's active students, for the groups step. */
-    members: readonly CourseMember[];
     /** The item to grade now (not stored until its first grade). */
     onCreate: (item: GradeItemRecord) => void;
-    /** The items of one use of a criterion sheet, one per grade of the sheet, with the chosen groups. */
+    /** The items of one use of a criterion sheet, one per grade of the sheet; its page opens on the plan. */
     onCreateRubric: (items: GradeItemRecord[]) => void;
     onMore: () => void;
     /** "Import from list…": grades from a pasted list or file. */
@@ -27,21 +25,20 @@
     onClose: () => void;
   }
 
-  let { courseId, scheme, members, onCreate, onCreateRubric, onMore, onImport, onClose }: Props = $props();
+  let { courseId, scheme, onCreate, onCreateRubric, onMore, onImport, onClose }: Props = $props();
 
   /** Types that may start from a criterion sheet. */
   const SHEET_TYPES: readonly GradeItemType[] = ["presentation", "project"];
   /** The tile value of "without a sheet". */
   const NONE = "";
 
-  let step = $state<"type" | "sheet" | "groups">("type");
+  let step = $state<"type" | "sheet">("type");
   let sheetFor = $state<GradeItemType | null>(null);
   let sheets = $state.raw<CriterionSheet[] | null>(null);
   let sheetsError = $state("");
   let chosen = $state(NONE);
   let editing = $state.raw<CriterionSheet | null>(null);
   let creating = $state(false);
-  let teams = $state.raw<GradeTeam[]>([]);
 
   const ICONS: Record<string, IconDefinition> = {
     oral: faComments,
@@ -58,12 +55,10 @@
   let chosenSheet = $derived(sheets?.find((s) => s.id === chosen));
   let modalTitle = $derived.by(() => {
     if (step === "type" || !sheetFor) return $t("gradebook.newGrade.title");
-    const type = $t(`gradebook.types.${sheetFor}`);
-    return step === "sheet" ? $t("gradebook.newGrade.sheetTitle", { type }) : $t("gradebook.newGrade.groupsTitle", { type });
+    return $t("gradebook.newGrade.sheetTitle", { type: $t(`gradebook.types.${sheetFor}`) });
   });
 
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-  const criteriaCount = (sheet: CriterionSheet) => sheet.content.grades.flatMap((g) => rowsOf(g)).filter(countsRow).length;
 
   function create(type: GradeItemType, name = translate(`gradebook.types.${type}`)) {
     onCreate(newGradeItem(courseId, type, name, scheme, today()));
@@ -123,22 +118,14 @@
 
   function sheetNext() {
     if (!sheetFor) return;
-    if (chosenSheet) step = "groups";
+    if (chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today()));
     else create(sheetFor);
-  }
-
-  function start() {
-    if (sheetFor && chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today(), teams));
   }
 </script>
 
 {#snippet stepFooter()}
-  <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => (step = step === "groups" ? "sheet" : "type")}>{$t("gradebook.newGrade.back")}</Button>
-  {#if step === "sheet"}
-    <Button disabled={!sheets && !sheetsError} onClick={sheetNext}>{chosenSheet ? $t("gradebook.newGrade.next") : $t("gradebook.newGrade.startPlain")}</Button>
-  {:else}
-    <Button onClick={start}>{$t("gradebook.newGrade.startGrading")}</Button>
-  {/if}
+  <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => (step = "type")}>{$t("gradebook.newGrade.back")}</Button>
+  <Button disabled={!sheets && !sheetsError} onClick={sheetNext}>{chosenSheet ? $t("gradebook.newGrade.toPlan") : $t("gradebook.newGrade.startPlain")}</Button>
 {/snippet}
 
 {#if editing}
@@ -169,32 +156,9 @@
       <div class="mt-4 flex justify-end">
         <Button variant="text" onClick={onMore}>{$t("gradebook.newGrade.more")}</Button>
       </div>
-    {:else if step === "sheet"}
-      <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.rubric.sheetHint")}</p>
-      {#if sheetsError}
-        <Alert severity="danger" class="mb-3" title={$t("gradebook.rubric.sheetsFailed")}>
-          <p class="m-0">{sheetsError}</p>
-          {#snippet actions()}<Button size="sm" variant="outlined" onClick={() => void loadSheets()}>{$t("common.retry")}</Button>{/snippet}
-        </Alert>
-      {/if}
-      {#if !sheets && !sheetsError}
-        <div class="flex justify-center py-4"><Spinner /></div>
-      {:else}
-        <div class="grid grid-cols-1 gap-2 @md:grid-cols-2" role="radiogroup" aria-label={$t("gradebook.rubric.sheet")}>
-          {#each sheets ?? [] as sheet (sheet.id)}
-            <OptionTile compact name="sheet" value={sheet.id} checked={chosen === sheet.id} title={sheet.name} text={$t("gradebook.rubric.sheetMeta", { mode: sheet.content.mode === "points" ? $t("rubrics.modePoints") : $t("rubrics.modeGrades"), count: criteriaCount(sheet) })} onToggle={() => (chosen = sheet.id)} />
-          {/each}
-          <OptionTile compact name="sheet" value={NONE} checked={!chosenSheet} title={$t("gradebook.rubric.withoutSheet")} text={$t("gradebook.rubric.withoutSheetText")} onToggle={() => (chosen = NONE)} />
-        </div>
-        {#if sheets?.length === 0}<p class="mt-3 mb-0 text-sm text-muted">{$t("gradebook.rubric.noSheets")}</p>{/if}
-        <div class="mt-3 flex flex-wrap items-center gap-3">
-          <Button size="sm" variant="outlined" icon={faPlus} loading={creating} disabled={creating} onClick={() => void newSheet()}>{$t("gradebook.rubric.newSheet")}</Button>
-          <a href="/rubrics" class="text-sm text-accent">{$t("gradebook.rubric.manage")}</a>
-        </div>
-      {/if}
     {:else}
-      <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.teams.stepHint")}</p>
-      <TeamEditor {teams} {members} exportName={chosenSheet?.name} onChange={(next) => (teams = next)} />
+      <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.rubric.sheetHint")}</p>
+      <SheetPicker {sheets} error={sheetsError} {chosen} withNone {creating} onChoose={(id) => (chosen = id)} onNew={() => void newSheet()} onRetry={() => void loadSheets()} />
     {/if}
   </Modal>
 {/if}

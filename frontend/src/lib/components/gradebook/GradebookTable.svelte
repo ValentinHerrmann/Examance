@@ -10,6 +10,8 @@
   import { formatAverage, formatEntry, formatGrade, gradeStep } from "#lib/gradebook/scales";
   import { itemCategory, itemTerm } from "#lib/gradebook/schemes";
   import { compareText } from "#lib/utils/listSort";
+  import { fmt } from "#lib/utils/format";
+  import { planRows, slotOf } from "#lib/gradebook/sheetPlan";
 
   interface Props {
     scheme: GradingScheme;
@@ -43,13 +45,22 @@
   let entryMap = $derived(new Map(entries.map((e) => [`${e.itemId}|${e.studentId}`, e])));
   const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string } {
+  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string; tip?: string } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
-    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note } : { text: "" };
+    const tip = [entry?.note, slotNote(item, sid)].filter(Boolean).join(" · ") || undefined;
+    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note, tip } : { text: "", tip };
+  }
+
+  /** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
+  let plans = $derived(new Map(items.filter((i) => i.schedule).map((i) => [i.id, planRows({ teams: i.teams ?? [], schedule: i.schedule ?? [] }, ids)])));
+  function slotNote(item: GradeItemRecord, sid: string): string | undefined {
+    const slot = slotOf(plans.get(item.id) ?? [], sid)?.slot;
+    if (!slot) return undefined;
+    return [slot.date && $fmt.date(slot.date), slot.topic].filter(Boolean).join(", ") || undefined;
   }
 
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
@@ -101,7 +112,7 @@
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
-                    title={cell.note}
+                    title={cell.tip}
                     aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" })}
                     data-cell="{item.id}|{sid}"
                     onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button

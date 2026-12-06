@@ -15,6 +15,8 @@ export interface RubricPdfLabels {
   finalGrade: string;
   student: string;
   comment: string;
+  date: string;
+  topic: string;
   /** "{level} BE" for a level column head. */
   level: (level: number) => string;
 }
@@ -25,6 +27,9 @@ export interface RubricPdfSheet {
   content: RubricContent;
   gradeIds?: readonly string[];
   studentName?: string;
+  /** The presentation day as printed and the topic of the slot. */
+  date?: string;
+  topic?: string;
   /** Per grade id, per row id. */
   cells?: Readonly<Record<string, Readonly<Record<string, RubricCell>>>>;
   /** Per grade id: the total (points) and the grade as printed. */
@@ -180,6 +185,11 @@ export async function renderRubricPdf(sheets: readonly RubricPdfSheet[], labels:
     if (sheet.studentName !== undefined) {
       text(ctx, `${labels.student} ${sheet.studentName}`, MARGIN, 11);
       ctx.y -= 18;
+    }
+    const plan = [sheet.date && `${labels.date} ${sheet.date}`, sheet.topic && `${labels.topic} ${sheet.topic}`].filter(Boolean).join('      ');
+    if (plan) {
+      text(ctx, plan, MARGIN, 10);
+      ctx.y -= 16;
     }
     if (sheet.content.intro) {
       for (const line of wrapText(fonts.regular, fonts.safe(sheet.content.intro), SIZE, WIDTH)) {
