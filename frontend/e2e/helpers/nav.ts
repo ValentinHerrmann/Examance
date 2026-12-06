@@ -141,7 +141,7 @@ async function clickMainMenuLink(page: Page, key: string, fallbackPath: string):
 /* -------------------------------------------------------------------------- */
 
 export async function gotoDashboard(page: Page): Promise<void> {
-  await clickMainMenuLink(page, 'nav.dashboard', '/');
+  await clickMainMenuLink(page, 'nav.dashboard', '/exams');
 }
 
 export async function gotoExerciseLibrary(page: Page): Promise<void> {

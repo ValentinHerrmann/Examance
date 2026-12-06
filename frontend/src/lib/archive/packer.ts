@@ -1,6 +1,7 @@
 /** Export a .bgproj archive, encrypting records with a fresh Argon2id key from the export password. Freshness invariant: a new 16-byte salt and 12-byte nonce MUST be generated on every pack (ciphertext uniqueness, no key/nonce reuse or replay). */
 
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
+import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import type { StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
 import { get } from 'svelte/store';
@@ -193,11 +194,17 @@ async function loadArchivedStatistics(key: CryptoKey | null, scopeIds: Set<strin
   }
 }
 
-/** Courses, persistent students and enrolments for a whole-workspace archive; none for a single-exam one. */
+/** Courses, persistent students, enrolments and the gradebook for a whole-workspace archive; none for a single-exam one. */
 async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> | null) {
-  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [] };
-  const [courses, rosterStudents, courseEnrolments] = await Promise.all([courseRepository.getAll(key), rosterStudentRepository.getAll(key), enrolmentRepository.getAll(key)]);
-  return { courses, rosterStudents, courseEnrolments };
+  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [], gradeItems: [], gradeEntries: [] };
+  const [courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries] = await Promise.all([
+    courseRepository.getAll(key),
+    rosterStudentRepository.getAll(key),
+    enrolmentRepository.getAll(key),
+    gradeItemRepository.getAll(key),
+    gradeEntryRepository.getAll(key),
+  ]);
+  return { courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries };
 }
 
 export async function packProject(
@@ -366,6 +373,7 @@ export async function packProject(
   bump(report, 'auditLogs', 'included', auditLogs.length);
   bump(report, 'courses', 'included', roster.courses.length);
   bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
+  bump(report, 'grades', 'included', roster.gradeEntries.length);
   if (!includeExerciseCode) report.withheld.push('exerciseCode', 'resourceFiles');
   // Answer-sheet templates are rebuilt from the exercises when needed; they never travel.
   report.withheld.push('omrTemplates');

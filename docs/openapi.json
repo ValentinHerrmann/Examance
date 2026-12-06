@@ -5456,6 +5456,417 @@
         }
       }
     },
+    "/api/v1/gradebook/items": {
+      "get": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "List Grade Items",
+        "description": "The teacher's grade items, of one course or all.",
+        "operationId": "list_grade_items_api_v1_gradebook_items_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this course's rows.",
+              "title": "Course Id"
+            },
+            "description": "Only this course's rows."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GradeItemResponse"
+                  },
+                  "title": "Response List Grade Items Api V1 Gradebook Items Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gradebook/items/{item_id}": {
+      "put": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "Put Grade Item",
+        "description": "Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row.",
+        "operationId": "put_grade_item_api_v1_gradebook_items__item_id__put",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeItemIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeItemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "Delete Grade Item",
+        "description": "Delete a grade item with every grade on it.",
+        "operationId": "delete_grade_item_api_v1_gradebook_items__item_id__delete",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "permanent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "GDPR Art. 17 erasure: skip the trash.",
+              "default": false,
+              "title": "Permanent"
+            },
+            "description": "GDPR Art. 17 erasure: skip the trash."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gradebook/entries": {
+      "get": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "List Grade Entries",
+        "description": "The teacher's grades, of one course's items or all.",
+        "operationId": "list_grade_entries_api_v1_gradebook_entries_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this course's rows.",
+              "title": "Course Id"
+            },
+            "description": "Only this course's rows."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GradeEntryResponse"
+                  },
+                  "title": "Response List Grade Entries Api V1 Gradebook Entries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gradebook/entries/{entry_id}": {
+      "put": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "Put Grade Entry",
+        "description": "Upsert by id; item and student must both be the teacher's and never change on an existing row.",
+        "operationId": "put_grade_entry_api_v1_gradebook_entries__entry_id__put",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeEntryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeEntryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "gradebook"
+        ],
+        "summary": "Delete Grade Entry",
+        "operationId": "delete_grade_entry_api_v1_gradebook_entries__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "permanent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "GDPR Art. 17 erasure: skip the trash.",
+              "default": false,
+              "title": "Permanent"
+            },
+            "description": "GDPR Art. 17 erasure: skip the trash."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exams/{exam_id}/submissions": {
       "get": {
         "tags": [
@@ -16704,6 +17115,164 @@
           "email"
         ],
         "title": "ForgotPasswordRequest"
+      },
+      "GradeEntryIn": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "item_id",
+          "student_id"
+        ],
+        "title": "GradeEntryIn"
+      },
+      "GradeEntryResponse": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Item Id"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "id",
+          "item_id",
+          "student_id",
+          "updated_at"
+        ],
+        "title": "GradeEntryResponse"
+      },
+      "GradeItemIn": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "course_id"
+        ],
+        "title": "GradeItemIn"
+      },
+      "GradeItemResponse": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "id",
+          "course_id",
+          "updated_at"
+        ],
+        "title": "GradeItemResponse"
       },
       "GradingControlsSideUpdate": {
         "properties": {

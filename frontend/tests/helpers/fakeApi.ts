@@ -79,6 +79,9 @@ export interface FakeApiState {
   courses: Map<string, any>;
   rosterStudents: Map<string, any>;
   enrolments: Map<string, any>;
+  /** Gradebook items and grades by id (issue #375). */
+  gradeItems: Map<string, any>;
+  gradeEntries: Map<string, any>;
   rosterReminderMonths: number | null;
 }
 
@@ -415,6 +418,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     courses: new Map(),
     rosterStudents: new Map(),
     enrolments: new Map(),
+    gradeItems: new Map(),
+    gradeEntries: new Map(),
     rosterReminderMonths: null,
   };
 
@@ -450,6 +455,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.courses.clear();
     state.rosterStudents.clear();
     state.enrolments.clear();
+    state.gradeItems.clear();
+    state.gradeEntries.clear();
     state.rosterReminderMonths = null;
   }
 
@@ -1726,6 +1733,29 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return noContent();
   }
 
+  /** Gradebook items and grades (issue #375): sealed rows upserted by id, listed per course. */
+  function gradebookRoute(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
+    const tables: Record<string, Map<string, any>> = { items: state.gradeItems, entries: state.gradeEntries };
+    const table = tables[parts[1]];
+    const id = parts[2];
+    if (!table) return undefined;
+    if (verb === 'GET' && !id) {
+      const course = searchParams.get('course_id');
+      const inCourse = (row: any) => (table === state.gradeItems ? row.course_id : state.gradeItems.get(row.item_id)?.course_id) === course;
+      return ok([...table.values()].filter((row) => !course || inCourse(row)));
+    }
+    if (!id) return undefined;
+    if (verb === 'PUT') {
+      const row = { ...payload, id, updated_at: new Date().toISOString() };
+      table.set(id, row);
+      return ok(row);
+    }
+    if (verb !== 'DELETE') return undefined;
+    table.delete(id);
+    if (table === state.gradeItems) for (const [eid, e] of state.gradeEntries) if (e.item_id === id) state.gradeEntries.delete(eid);
+    return noContent();
+  }
+
   function dispatch(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     switch (parts[0]) {
       case 'auth':
@@ -1773,6 +1803,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return coursesRoute(verb, parts, payload);
       case 'roster':
         return rosterRoute(verb, parts, payload);
+      case 'gradebook':
+        return gradebookRoute(verb, parts, searchParams, payload);
       case 'trash':
         // The fake deletes for good, so its trash is always empty (issue #125).
         return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;

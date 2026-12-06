@@ -9,6 +9,7 @@
   import { Alert, Button, ConfirmDialog, Menu, MenuItem, PageHeader, PageShell, Panel, Spinner, actionIcons } from "#lib/components/ui";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import CourseRoster from "#lib/components/courses/CourseRoster.svelte";
+  import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
   import RolloverDialog from "#lib/components/courses/RolloverDialog.svelte";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
@@ -136,6 +137,7 @@
       {/snippet}
     </PageHeader>
 
+    <CourseTabs {courseId} active="students" />
     {#if actionError}<Alert severity="danger" class="mb-4" onDismiss={() => (actionError = "")}>{actionError}</Alert>{/if}
     {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
     {#if course.notes}<p class="mt-0 mb-4 text-sm whitespace-pre-line text-muted">{course.notes}</p>{/if}

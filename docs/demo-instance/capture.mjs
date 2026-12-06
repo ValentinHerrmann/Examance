@@ -98,7 +98,7 @@ async function teacher() {
   await login(page, 'berger');
 
   if (want('dashboard')) {
-    await go(page, '/');
+    await go(page, '/exams');
     await shot(page, 'dashboard');
   }
   if (want('library')) {

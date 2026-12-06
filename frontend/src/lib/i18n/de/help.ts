@@ -58,6 +58,10 @@ export const help = {
                 l4: 'Den Scan einlesen — Examance trennt und ordnet die Bögen anhand der QR-Codes zu.',
                 l5: 'Anonym korrigieren, dann auswerten oder exportieren.',
             },
+            home: {
+                h: 'Die Startseite',
+                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
+            },
             s3: {
                 h: 'Hilfe und Dokumentation',
                 p1: 'Diese Hilfe gibt eine schnelle Orientierung; die ?-Schaltflächen und F1 öffnen sie zur aktuellen Seite. „Mehr in der Dokumentation“ führt zum passenden Abschnitt des Benutzerhandbuchs mit allen Details und Bildschirmfotos.',
@@ -309,6 +313,26 @@ export const help = {
             s4: {
                 h: 'Persönliche Statistiken',
                 p1: 'Für jede korrigierte Prüfung führt Examance anonyme, verschlüsselte Statistiken ohne Namen und Scans, die nur Sie sehen. Sie bleiben erhalten, wenn die Ergebnisse nach der Aufbewahrungsfrist gelöscht werden, und auf Wunsch auch nach dem Löschen der Prüfung.',
+            },
+        },
+        gradebook: {
+            title: 'Notenbuch',
+            summary: 'Mündliche Noten, Referate und Projekte je Kurs, mit Gewichtung und Durchschnitten.',
+            s1: {
+                h: 'Bewertungsschema wählen',
+                p1: 'Im Kurs unter „Noten“ wählen Sie zuerst ein Schema: Bayern Sek I (große zu kleinen Leistungsnachweisen), Bayern Oberstufe (0–15 Punkte), schriftlich zu mündlich oder einfacher Durchschnitt. Kategorien, Gewichte, Halbjahre und Symbole passen Sie danach frei an. Tendenzen (2+, 2-) sind nur Anzeige und zählen wie die ganze Note; eine neue Skala rechnet eingetragene Noten nach der amtlichen Tabelle um.',
+            },
+            s2: {
+                h: 'Neue Note',
+                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Teams oder einer anderen Kategorie; ein Tipp auf die Spaltenüberschrift ändert sie später. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
+            },
+            s3: {
+                h: 'Noten eintragen',
+                p1: 'Tippen Sie auf eine Zelle der Tabelle: Noten wählen Sie mit 1 bis 6 und auf Wunsch + oder −, Punkte über die Gruppen 15–13 bis 0. Mit Maus und Tastatur tippen Sie „2-“ und Enter, und es geht zum nächsten Schüler. Jede Note wird sofort gespeichert und lässt sich in der Meldung unten rückgängig machen; ✕ entfernt sie. Die Klassenliste (als Liste oder Schüler für Schüler) ist für das Handy im Unterricht gemacht; Teams erhalten eine Note, die Sie für einzelne Mitglieder ändern können.',
+            },
+            s4: {
+                h: 'Durchschnitte',
+                p1: 'Die Tabelle zeigt je Halbjahr (und auf Wunsch für das ganze Jahr) die gewichteten Durchschnitte jeder Kategorie und insgesamt, auf zwei Stellen. Die Zeugnisnote tragen Sie selbst in der letzten Spalte ein.',
             },
         },
         courses: {

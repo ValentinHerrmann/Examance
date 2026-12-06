@@ -176,7 +176,7 @@ Ist das Problem gelöst, erhalten Sie eine E-Mail, gegebenenfalls mit einer Noti
 - **Exportieren (ZIP)** an einer Aufgabengruppe lädt ihre aktuellen Aufgaben als lesbares LaTeX herunter: je Aufgabe ein Ordner mit `exercise.tex` und ihren Dateien, ein Dokument mit allen Aufgaben der Gruppe und eine `manifest.json` mit den Metadaten. Optional kommen die mitgelieferten LaTeX-Dateien (`.sty`) und die kompilierten PDFs (Angabe und Lösung) dazu; das Kompilieren vieler Aufgaben kann einige Minuten dauern.
 - **Bibliothek exportieren** lädt alle Ihre eigenen Aufgabengruppen samt Dateien und den mitgelieferten LaTeX-Dateien als eine ZIP herunter, ohne PDFs. Den Ordner können Sie bei Overleaf hochladen oder lokal mit XeLaTeX kompilieren (siehe die enthaltene `README.txt`).
 
-Beide ZIPs lassen sich mit **Importieren** (Arbeitsbereich-Menü, Startseite oder Aufgabenbibliothek) wieder einlesen, auch in einer anderen Examance-Installation. Aufgaben, Varianten und Dateien werden angelegt; bereits vorhandene, unveränderte Aufgaben werden übersprungen, und die Varianten einer Gruppe bleiben zusammen.
+Beide ZIPs lassen sich mit **Importieren** (Arbeitsbereich-Menü, Prüfungsliste oder Aufgabenbibliothek) wieder einlesen, auch in einer anderen Examance-Installation. Aufgaben, Varianten und Dateien werden angelegt; bereits vorhandene, unveränderte Aufgaben werden übersprungen, und die Varianten einer Gruppe bleiben zusammen.
 
 Um auch Prüfungen und Ergebnisse zu sichern, nutzen Sie stattdessen eine [Arbeitsbereich-Sicherung](./backup).
 

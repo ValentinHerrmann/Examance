@@ -4,15 +4,44 @@
   import { openHelp } from "#lib/stores/helpStore";
   import HelpButton from "#lib/components/help/HelpButton.svelte";
   import { Alert, Button, Card, EmptyState, Icon } from "#lib/components/ui";
+  import { IMPORT_ACCEPT } from "#lib/archive/format";
+  import { translate } from "#lib/i18n";
+  import { importArchiveInteractively } from "#lib/services/archiveService";
+  import { addExampleData } from "#lib/services/exampleData";
+  import { showArchiveReport } from "#lib/stores/archiveReport";
 
   interface Props {
-    /** Adds the bundled example data (issue #120); the dashboard reloads afterwards. */
-    onAddExampleData: () => void;
-    addingExampleData?: boolean;
-    exampleDataError?: string;
+    /** Example data or an archive arrived: the page reloads its lists. */
+    onAdded: () => void;
   }
 
-  let { onAddExampleData, addingExampleData = false, exampleDataError = "" }: Props = $props();
+  let { onAdded }: Props = $props();
+  let addingExampleData = $state(false);
+  let exampleDataError = $state("");
+  let fileInput: HTMLInputElement | undefined = $state();
+
+  /** Imports the bundled example data (issue #120); the report opens only when something went wrong. */
+  async function onAddExampleData() {
+    addingExampleData = true;
+    exampleDataError = "";
+    try {
+      const result = await addExampleData();
+      if (result.errors.length > 0 || result.report.problems.length > 0) await showArchiveReport(result.report);
+      onAdded();
+    } catch (err) {
+      exampleDataError = translate("dashboard.exampleData.failed", { message: err instanceof Error ? err.message : "" });
+    } finally {
+      addingExampleData = false;
+    }
+  }
+
+  async function onImport(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    // The conflict dialog is the one mounted in the root layout.
+    if (file && (await importArchiveInteractively(file))) onAdded();
+  }
 
   const steps = [
     { n: 1, title: "dashboard.onboarding.step1Title", text: "dashboard.onboarding.step1Text", topic: "examCreation" },
@@ -70,9 +99,10 @@
 
     {#snippet actions()}
       <Button href="/exam/new">{$t("dashboard.onboarding.createFirst")}</Button>
-      <Button variant="outlined" severity="secondary" onClick={() => document.getElementById("importFile")?.click()}>
+      <Button variant="outlined" severity="secondary" onClick={() => fileInput?.click()}>
         {$t("dashboard.onboarding.importArchive")}
       </Button>
+      <input bind:this={fileInput} type="file" accept={IMPORT_ACCEPT} onchange={onImport} hidden />
     {/snippet}
   </EmptyState>
 

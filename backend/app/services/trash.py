@@ -42,6 +42,7 @@ from app.models.exercise_contribution import ExerciseContribution, ExerciseContr
 from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.exercise_score import ExerciseScore
+from app.models.gradebook import GradeEntry, GradeItem
 from app.models.grading_review import GradingReview
 from app.models.logo import ExamLogo, TeacherLogo
 from app.models.omr_template_pin import OmrTemplatePin
@@ -74,6 +75,8 @@ TABLE_ORDER: tuple[str, ...] = (
     "exercise_contribution_resources",
     "roster_students",
     "course_enrolments",
+    "grade_items",
+    "grade_entries",
 )
 # Grading results: restoring them is a result write (server_results gate).
 RESULT_TABLES = frozenset(
@@ -84,6 +87,8 @@ RESULT_TABLES = frozenset(
         "grading_reviews",
         "roster_students",
         "course_enrolments",
+        "grade_items",
+        "grade_entries",
     }
 )
 _CHUNK = 500
@@ -395,11 +400,14 @@ async def snapshot_contribution(db: AsyncSession, contribution_id: uuid.UUID, cl
 
 
 async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
-    """A course with its enrolments; its exams keep their link back through a fill (the FK clears it)."""
+    """A course with its enrolments and gradebook; its exams keep their link back through a fill (the FK clears it)."""
     await db.flush()
     snap = Snapshot()
     await snap.add(db, Course, Course.id == course.id)
     await snap.add(db, CourseEnrolment, CourseEnrolment.course_id == course.id)
+    items = select(GradeItem.id).where(GradeItem.course_id == course.id)
+    await snap.add(db, GradeItem, GradeItem.course_id == course.id)
+    await snap.add(db, GradeEntry, GradeEntry.item_id.in_(items))
     linked = await db.execute(select(Exam.id).where(Exam.course_id == course.id))
     for (exam_id,) in linked:
         snap.fill(Exam, {"id": exam_id, "course_id": course.id}, ["course_id"], null=["course_id"])
@@ -407,11 +415,12 @@ async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
 
 
 async def snapshot_roster_student(db: AsyncSession, student_id: uuid.UUID) -> Snapshot:
-    """A persistent student with every enrolment."""
+    """A persistent student with every enrolment and grade."""
     await db.flush()
     snap = Snapshot()
     await snap.add(db, RosterStudent, RosterStudent.id == student_id)
     await snap.add(db, CourseEnrolment, CourseEnrolment.student_id == student_id)
+    await snap.add(db, GradeEntry, GradeEntry.student_id == student_id)
     return snap
 
 
@@ -419,6 +428,22 @@ async def snapshot_enrolment(db: AsyncSession, enrolment_id: uuid.UUID) -> Snaps
     await db.flush()
     snap = Snapshot()
     await snap.add(db, CourseEnrolment, CourseEnrolment.id == enrolment_id)
+    return snap
+
+
+async def snapshot_grade_item(db: AsyncSession, item_id: uuid.UUID) -> Snapshot:
+    """A grade item with every grade on it (issue #375)."""
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, GradeItem, GradeItem.id == item_id)
+    await snap.add(db, GradeEntry, GradeEntry.item_id == item_id)
+    return snap
+
+
+async def snapshot_grade_entry(db: AsyncSession, entry_id: uuid.UUID) -> Snapshot:
+    await db.flush()
+    snap = Snapshot()
+    await snap.add(db, GradeEntry, GradeEntry.id == entry_id)
     return snap
 
 
@@ -775,17 +800,103 @@ async def purge_student(
     await _purge_matching(db, teacher, exam_id, matches)
 
 
+# Kinds whose snapshot also holds other students' rows: erasure strips one student out and keeps the entry.
+_SHARED_STUDENT_KINDS = ("course", "grade_item")
+_STUDENT_ROW_TABLES = ("grade_entries", "course_enrolments")
+_ROSTER_KINDS = ("roster_student", "enrolment", "grade_entry", *_SHARED_STUDENT_KINDS)
+
+
+async def _rewrite_rows(db: AsyncSession, item: TrashItem, edit: Callable[[dict[str, list[dict[str, Any]]]], set[str]]) -> None:
+    """Rewrite a kept trash entry's rows; *edit* changes them in place and names the tables it changed, whose counts are updated (fills keep theirs)."""
+    payload = await db.scalar(select(TrashItem.payload).where(TrashItem.id == item.id))
+    if payload is None:
+        return
+    doc = _decode_doc(payload)
+    rows: dict[str, list[dict[str, Any]]] = doc.setdefault("rows", {})
+    changed = edit(rows)
+    if not changed:
+        return
+    item.payload = zlib.compress(json.dumps(doc, separators=(",", ":")).encode())
+    counts = dict((item.label or {}).get("counts") or {})
+    for table in changed:
+        counts[table] = len(rows.get(table, []))
+    item.label = {**(item.label or {}), "counts": counts}
+
+
+async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str) -> None:
+    """Remove one student's enrolment and grade rows from a kept trash entry; it stays restorable without them."""
+
+    def edit(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
+        changed: set[str] = set()
+        for table in _STUDENT_ROW_TABLES:
+            kept = [r for r in rows.get(table, []) if str(r.get("student_id")) != student_id]
+            if len(kept) != len(rows.get(table, [])):
+                rows[table] = kept
+                changed.add(table)
+        return changed
+
+    await _rewrite_rows(db, item, edit)
+
+
+# A trashed course keeps its title row; its sealed details, enrolments and gradebook are pupil data.
+_COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries")
+_COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
+
+
+def _strip_course_pupil_data(rows: dict[str, list[dict[str, Any]]]) -> set[str]:
+    changed = {table for table in _COURSE_PUPIL_TABLES if rows.get(table)}
+    for table in changed:
+        rows[table] = []
+    for course in rows.get("courses", []):
+        for column in _COURSE_DETAIL_COLUMNS:
+            if course.get(column) is not None:
+                course[column] = None
+                changed.add("courses")
+    return changed
+
+
 async def purge_roster_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID) -> None:
-    """GDPR erasure: erase the teacher's trash entries about this persistent student (issue #374)."""
-    items = await db.scalars(
-        select(TrashItem)
-        .where(
-            TrashItem.teacher_id == teacher.id,
-            TrashItem.kind.in_(("roster_student", "enrolment")),
+    """GDPR erasure: erase the teacher's trash entries about this persistent student and strip their rows from course and grade-item entries (issues #374, #375)."""
+    items = list(
+        await db.scalars(
+            select(TrashItem)
+            .where(
+                TrashItem.teacher_id == teacher.id,
+                TrashItem.kind.in_(_ROSTER_KINDS),
+            )
+            .options(defer(TrashItem.payload))
         )
-        .options(defer(TrashItem.payload))
     )
-    await purge(db, [i for i in items if (i.label or {}).get("student_id") == str(student_id)])
+    sid = str(student_id)
+    for item in items:
+        if item.kind in _SHARED_STUDENT_KINDS:
+            await _strip_student_rows(db, item, sid)
+    await purge(
+        db,
+        [
+            i
+            for i in items
+            if i.kind not in _SHARED_STUDENT_KINDS and (i.label or {}).get("student_id") == sid
+        ],
+    )
+
+
+async def purge_roster_trash(db: AsyncSession, teacher: Teacher) -> None:
+    """The server-student-data purge for the teacher's trash: entries of students, enrolments, grade items and grades go; a trashed course stays restorable as its title, like the live course (issue #375)."""
+    items = list(
+        await db.scalars(
+            select(TrashItem)
+            .where(
+                TrashItem.teacher_id == teacher.id,
+                TrashItem.kind.in_(_ROSTER_KINDS),
+            )
+            .options(defer(TrashItem.payload))
+        )
+    )
+    for item in items:
+        if item.kind == "course":
+            await _rewrite_rows(db, item, _strip_course_pupil_data)
+    await purge(db, [i for i in items if i.kind != "course"])
 
 
 async def _holds_exercise(db: AsyncSession, item: TrashItem, exercise_id: str) -> bool:

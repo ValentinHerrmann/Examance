@@ -55,11 +55,17 @@ export async function dashboardHeading(page: Page): Promise<Locator> {
 }
 
 export async function expectDashboard(page: Page): Promise<void> {
-  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(page).toHaveURL((url) => url.pathname === '/exams');
   await expect(await dashboardHeading(page)).toBeVisible();
 }
 
-/** Sign in on `/unlock` with the e2e account; a first sign-in acknowledges the one-time setup codes dialog (`firstTime`). Ends on the dashboard, except for a `storageMode: null` account: the layout then asks for a mode first and the caller continues from that dialog (`waitForDashboard: false`). */
+/** The home page, where sign-in and reloads of `/` land. */
+export async function expectHome(page: Page): Promise<void> {
+  await expect(page).toHaveURL((url) => url.pathname === '/');
+  await expect(page.getByRole('heading', { name: await l(page, 'home.title') })).toBeVisible();
+}
+
+/** Sign in on `/unlock` with the e2e account; a first sign-in acknowledges the one-time setup codes dialog (`firstTime`). Ends on the home page, except for a `storageMode: null` account: the layout then asks for a mode first and the caller continues from that dialog (`waitForDashboard: false`). */
 export async function signIn(
   page: Page,
   { firstTime, waitForDashboard = true }: { firstTime: boolean; waitForDashboard?: boolean },
@@ -71,7 +77,7 @@ export async function signIn(
     await page.getByLabel(await l(page, 'security.setupCodes.confirmLabel')).check();
     await page.getByRole('button', { name: await lx(page, 'security.setupCodes.done') }).click();
   }
-  if (waitForDashboard) await expectDashboard(page);
+  if (waitForDashboard) await expectHome(page);
 }
 
 /** Open `/unlock` on a fresh browser profile and sign in for the first time. */

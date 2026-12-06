@@ -1,0 +1,105 @@
+<script lang="ts">
+  /** One grade edited in place (issue #375): a popover at the tapped table cell with the picker, a note and the way to the whole class. With a mouse and keyboard a field takes "2-" + Enter and moves on to the next student; arrows move between students. */
+  import { t } from "#lib/i18n";
+  import { Button, Popover, TextInput, Textarea } from "#lib/components/ui";
+  import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
+  import type { Mark, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
+  import { formatEntry, itemScale, parseGradeInput } from "#lib/gradebook/scales";
+  import { mediaQuery } from "#lib/stores/viewport";
+  import GradeValuePicker from "./GradeValuePicker.svelte";
+
+  interface Props {
+    scheme: GradingScheme;
+    item: GradeItemRecord;
+    studentId: string;
+    studentName: string;
+    writer: MarkWriter;
+    /** Bottom-left corner of the cell. */
+    anchor: { x: number; y: number };
+    /** A write went through: the page offers Undo. */
+    onSaved: (undo: Undo, message: string) => void;
+    /** Keyboard: the previous or next student in this column. */
+    onMove: (step: -1 | 1) => void;
+    /** The whole class for this item. */
+    onAll?: () => void;
+    onClose: () => void;
+  }
+
+  let { scheme, item, studentId, studentName, writer, anchor, onSaved, onMove, onAll, onClose }: Props = $props();
+
+  const finePointer = mediaQuery("(pointer: fine)");
+  let open = $state(true);
+  let typed = $state("");
+  let invalid = $state(false);
+  let noteOpen = $state(false);
+
+  let scale = $derived(itemScale(item, scheme));
+  let entry = $derived(writer.entryOf(item.id, studentId));
+  let showNote = $derived(noteOpen || !!entry?.note);
+
+  async function pick(m: Mark) {
+    const undo = await writer.mark(item, studentId, m);
+    if (undo) onSaved(undo, `${studentName}: ${m.value !== undefined || m.symbol ? formatEntry(m, item, scheme) : $t("gradebook.entry.removed")}`);
+  }
+
+  async function commitTyped() {
+    if (!typed.trim()) {
+      onMove(1);
+      return;
+    }
+    const m = parseGradeInput(typed, scale, scheme, item.maxPoints);
+    invalid = m === null;
+    if (!m) return;
+    await pick(m);
+    onMove(1);
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void commitTyped();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      onMove(e.key === "ArrowDown" ? 1 : -1);
+    }
+  }
+
+  function saveNote(note: string) {
+    if ((entry?.note ?? "") !== note) void writer.saveNote(item, studentId, note);
+  }
+
+  /** Focuses the typing field on mouse-and-keyboard devices only; a phone keeps its keyboard closed. */
+  function focusOnFine(node: HTMLElement) {
+    if ($finePointer) node.querySelector("input")?.focus();
+  }
+</script>
+
+<Popover bind:open anchorPoint={anchor} {onClose} panelClass="w-max max-w-[min(26rem,calc(100vw-1rem))] p-3">
+  <div class="flex flex-col gap-2">
+    <div class="min-w-0">
+      <div class="truncate font-semibold">{studentName}</div>
+      <div class="truncate text-sm text-muted">{item.title}</div>
+    </div>
+    {#if $finePointer && scale !== "raw"}
+      <div use:focusOnFine>
+        <TextInput
+          bind:value={typed}
+          size="sm"
+          class="w-28"
+          placeholder={entry ? formatEntry(entry, item, scheme) : $t("gradebook.cell.typeHint")}
+          aria-label={$t("gradebook.cell.type")}
+          {invalid}
+          onkeydown={onKey}
+        />
+      </div>
+    {/if}
+    <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={studentName} onPick={(m) => void pick(m)} />
+    {#if showNote}
+      <Textarea value={entry?.note ?? ""} rows={2} placeholder={$t("gradebook.entry.note")} aria-label={$t("gradebook.entry.note")} onchange={(e: Event) => saveNote((e.currentTarget as HTMLTextAreaElement).value.trim())} />
+    {/if}
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      {#if !showNote}<Button size="sm" variant="text" onClick={() => (noteOpen = true)}>{$t("gradebook.cell.addNote")}</Button>{:else}<span></span>{/if}
+      {#if onAll}<Button size="sm" variant="text" onClick={onAll}>{$t("gradebook.cell.allStudents")}</Button>{/if}
+    </div>
+  </div>
+</Popover>

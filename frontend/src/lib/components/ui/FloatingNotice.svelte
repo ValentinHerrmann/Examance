@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  /** One notice floating over the scan (pen detected, marks erased with Undo); a new one replaces the old. `show` returns an id, so its owner can later hide only its own notice. */
+  /** One notice floating over the content (pen detected over a scan, a grade saved with Undo); a new one replaces the old. `show` returns an id, so its owner can later hide only its own notice. */
   export interface Notice {
     message: string;
     link?: { href: string; label: string };
@@ -15,7 +15,11 @@
 
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Alert, Button } from "#lib/components/ui";
+  import Alert from "./Alert.svelte";
+  import Button from "./Button.svelte";
+
+  /** `top`: a zero-height sticky row over a scroller (the scan); `bottom`: fixed above the screen's bottom edge, like a snackbar. */
+  let { placement = "top" }: { placement?: "top" | "bottom" } = $props();
 
   let notice: Notice | null = $state.raw(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,8 +57,8 @@
 {/snippet}
 
 {#if notice}
-  <!-- Zero-height sticky row: the notice floats over the scan without moving the pages. -->
-  <div class="pointer-events-none sticky top-0 z-10 h-0">
+  <!-- Top: a zero-height sticky row, so the notice floats over the scan without moving the pages. Bottom: fixed, above everything. -->
+  <div class={placement === "top" ? "pointer-events-none sticky top-0 z-10 h-0" : "pointer-events-none fixed inset-x-0 bottom-4 z-(--z-toast) px-4"} role="status">
     <!-- Opaque backing: the info tint alone is translucent and let the scan show through. -->
     <div class="pointer-events-auto mx-auto max-w-narrow rounded-md bg-surface-raised shadow-md">
       <Alert severity="info" onDismiss={close} actions={notice.action ? actionButton : undefined}>
