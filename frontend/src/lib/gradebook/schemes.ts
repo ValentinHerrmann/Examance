@@ -6,7 +6,7 @@ export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_o
 export const SCHEME_TEMPLATES: readonly SchemeTemplateId[] = ['bavaria_sek1', 'bavaria_oberstufe', 'written_oral', 'simple'];
 
 /** Every item type a teacher picks (exam and final items are generated). */
-export const ITEM_TYPES: readonly GradeItemType[] = ['oral', 'presentation', 'project', 'quiz', 'abfrage', 'practical', 'other'];
+export const ITEM_TYPES: readonly GradeItemType[] = ['oral', 'presentation', 'project', 'abfrage', 'practical', 'other'];
 
 /** Translated names a template needs: categories, terms, symbols stay text in the scheme once chosen. */
 export type SchemeLabel = (key: 'large' | 'small' | 'written' | 'oral' | 'all' | 'exams' | 'term1' | 'term2') => string;

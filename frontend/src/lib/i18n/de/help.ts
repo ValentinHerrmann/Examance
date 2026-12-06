@@ -317,14 +317,14 @@ export const help = {
         },
         gradebook: {
             title: 'Notenbuch',
-            summary: 'Mündliche Noten, Referate, Projekte und Tests je Kurs, mit Gewichtung und Durchschnitten.',
+            summary: 'Mündliche Noten, Referate und Projekte je Kurs, mit Gewichtung und Durchschnitten.',
             s1: {
                 h: 'Bewertungsschema wählen',
                 p1: 'Im Kurs unter „Noten“ wählen Sie zuerst ein Schema: Bayern Sek I (große zu kleinen Leistungsnachweisen), Bayern Oberstufe (0–15 Punkte), schriftlich zu mündlich oder einfacher Durchschnitt. Kategorien, Gewichte, Halbjahre und Symbole passen Sie danach frei an. Tendenzen (2+, 2-) sind nur Anzeige und zählen wie die ganze Note; eine neue Skala rechnet eingetragene Noten nach der amtlichen Tabelle um.',
             },
             s2: {
                 h: 'Neue Note',
-                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Test, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Teams oder einer anderen Kategorie; ein Tipp auf die Spaltenüberschrift ändert sie später. Prüfungen des Kurses erscheinen von selbst mit ihren Noten.',
+                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Teams oder einer anderen Kategorie; ein Tipp auf die Spaltenüberschrift ändert sie später. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
             },
             s3: {
                 h: 'Noten eintragen',

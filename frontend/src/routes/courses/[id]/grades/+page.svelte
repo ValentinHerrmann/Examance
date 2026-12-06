@@ -6,11 +6,12 @@
   import { page } from "$app/state";
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, PageHeader, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, Field, FloatingNotice, PageHeader, actionIcons, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
   import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
+  import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
@@ -42,6 +43,7 @@
   /** A New-grade item not stored yet: it joins the items with its first grade. */
   let draft = $state.raw<GradeItemRecord | null>(null);
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
+  let importer: ReturnType<typeof GradeImportDialog> | undefined = $state();
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new MarkWriter(key, entriesChanged);
@@ -136,6 +138,17 @@
     entry = { itemId: item.id };
   }
 
+  /** Every entry point opens the one import dialog; from an item's class list it fills that item. */
+  function openImport(into?: GradeItemRecord) {
+    newGradeOpen = false;
+    entry = null;
+    importer?.open(into);
+  }
+
+  function imported(_items: GradeItemRecord[], undo: Undo, count: number) {
+    offerUndo(undo, $t("gradebook.import.done", { count }));
+  }
+
   function moreSettings() {
     newGradeOpen = false;
     itemDialog = {};
@@ -224,6 +237,7 @@
       {#snippet actions()}
         {#if scheme && !readonly}
           <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
+          <Button variant="outlined" icon={actionIcons.import} onClick={() => openImport()} disabled={!members.length}>{$t("gradebook.import.open")}</Button>
           <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
         {/if}
       {/snippet}
@@ -301,7 +315,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onMore={moreSettings} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -331,6 +345,7 @@
     itemId={entry.itemId}
     studentId={entry.studentId}
     {writer}
+    onImport={openImport}
     onSettings={(item) => {
       entry = null;
       itemDialog = { item };
@@ -340,5 +355,8 @@
       draft = null;
     }}
   />
+{/if}
+{#if course && scheme}
+  <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {members} {writer} onDone={imported} />
 {/if}
 <FloatingNotice bind:this={notice} placement="bottom" />

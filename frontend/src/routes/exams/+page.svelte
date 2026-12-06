@@ -1,6 +1,5 @@
 <script lang="ts">
   import { isUnlocked, sessionStore, awaitSessionReady } from '#lib/stores/session';
-  import { db } from '#lib/db/db';
   import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
   import { saveExamEncrypted } from '#lib/db/dbEncryption';
   import { importArchiveInteractively } from '#lib/services/archiveService';

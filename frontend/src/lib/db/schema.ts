@@ -478,7 +478,7 @@ export interface GradingScheme {
 /** The visual tendency of a grade 1–6 (2+, 2-); averages ignore it. */
 export type GradeTendency = '+' | '-';
 
-export type GradeItemType = 'oral' | 'presentation' | 'project' | 'quiz' | 'abfrage' | 'practical' | 'other' | 'exam' | 'final';
+export type GradeItemType = 'oral' | 'presentation' | 'project' | 'abfrage' | 'practical' | 'other' | 'exam' | 'final';
 
 /** A team of a presentation or project; a team grade is copied to its members, who can each be changed. */
 export interface GradeTeam {

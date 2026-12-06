@@ -4,7 +4,7 @@ editLink: false
 
 # Notenbuch {#gradebook}
 
-Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Tests, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr.
+Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr. Schriftliche Tests wie eine Stegreifaufgabe sind Prüfungen: Legen Sie sie unter **Prüfungen** an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.
 
 ## Bewertungsschema wählen {#scheme}
 
@@ -24,9 +24,9 @@ Beim ersten Öffnen von **Noten** wählen Sie, wie im Kurs bewertet wird. Vorlag
 
 ## Bewertungen {#items}
 
-**Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Test, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
+**Neue Note** (oben rechts im Kurs oder **Note eintragen** auf einer Kurskarte auf der Startseite und unter Kurse) fragt nur, was Sie bewerten: mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art (mit Namen). Alles andere ist ausgefüllt: das heutige Datum mit seinem Halbjahr, die Kategorie, die das Schema für diese Art vorsieht, die Skala des Kurses und Gewicht 1. Der Titel ist die Art; das Datum steht daneben. Danach öffnet sich die Klassenliste für die ersten Noten. Gespeichert wird die Bewertung mit ihrer ersten Note.
 
-**Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, ein Klick auf die Spaltenüberschrift einer Bewertung öffnet es später. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Test, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
+**Weitere Einstellungen…** im selben Fenster öffnet stattdessen das ganze Formular, ein Klick auf die Spaltenüberschrift einer Bewertung öffnet es später. Es legt Titel, Art (mündliche Mitarbeit, Referat, Projektarbeit, Abfrage, praktische Leistung oder eine eigene Art), Kategorie, Datum, Halbjahr und Gewicht in der Kategorie an (1 normal, 2 doppelt, 0 gar nicht). Bewertet wird:
 
 - in der Skala des Kurses (Noten oder Punkte),
 - in der anderen Skala (Punkte in einem Notenkurs oder umgekehrt),
@@ -57,6 +57,41 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 - Das Zahnrad oben öffnet die Einstellungen der angezeigten Bewertung.
 
 Jede Note wird sofort gespeichert. Eine Meldung unten zeigt, was gespeichert wurde, mit **Rückgängig** für einige Sekunden. Ein erneutes Tippen auf die gewählte Note ändert nichts; **✕** entfernt die Note (sie kommt in den [Papierkorb](trash.md)).
+
+## Noten importieren {#import}
+
+Noten, die Sie schon anderswo haben, etwa in einer Tabelle, einer Notiz-App oder Mebis, übernehmen Sie mit **Noten importieren** oben auf der Seite, der Kachel **Aus Liste importieren…** in **Neue Note** oder dem Import-Knopf oben in der Klassenliste einer Bewertung.
+
+**Einfügen oder Datei wählen.** Drei Arten von Listen werden gelesen:
+
+- **Freier Text**, ein Schüler je Zeile: auf Wunsch die Nummer der Klassenliste, der Name, dann eine oder mehrere Noten.
+
+  ```text
+  1 Anna Berg 2-
+  2 Berg, Tom 3+ 2
+  Clara Dorn 11
+  ```
+
+- **Eine Tabelle oder CSV-Datei** mit Kopfzeile: eine Spalte `Name` (oder `Nachname` und `Vorname`), auf Wunsch `Nr.` für die Nummer der Klassenliste, dann je Note eine Spalte. Eine Spalte `Notiz` oder `Bemerkung` direkt nach einer Notenspalte wird zur Notiz dieser Note.
+
+  ```text
+  Name;Mündlich;Notiz;Referat
+  Anna Berg;2;gute Fragen;1-
+  Tom Berg;3+;;2
+  ```
+
+  Eine Tabelle ohne Kopfzeile geht auch (Name und Noten, getrennt durch Tabulator oder `;`).
+
+- **Eine Mebis-Bewertungstabelle** (CSV-Download einer Aufgabe): die Note kommt aus der Spalte „Bewertung“, das Feedback wird zur Notiz.
+
+**Vorschau.** Gespeichert wird erst, wenn Sie bestätigen:
+
+- **Jede Notenspalte wird eine eigene Bewertung.** Wählen Sie ihre Art (nichts ist vorgewählt); die Spaltenüberschrift ist der Titel, den Sie ändern können. Eine Liste ohne Kopfzeile wird nach der Art benannt („Mündliche Mitarbeit“, „Mündliche Mitarbeit 2“). Das Datum ist heute; ändern Sie es später in den Einstellungen der Bewertung. Aus der Klassenliste einer Bewertung gestartet, füllt die erste Spalte diese Bewertung, weitere Spalten werden neue.
+- **Schüler** werden am Namen erkannt (in beliebiger Reihenfolge: „Anna Berg“ und „Berg, Anna“ sind gleich) oder an der Nummer der Klassenliste. Zeilen, die zu niemandem oder zu mehreren Schülern passen, bekommen eine Schülerliste zur Auswahl oder werden übersprungen.
+- **Noten werden auf der Skala des Kurses gelesen**, wie getippt: `2-`, `2+`, `11` oder ein Symbol. Zellen, die nicht zur Skala passen, werden aufgelistet und nicht übernommen.
+- **Vorhandene Noten** bleiben, außer Sie schalten **Vorhandene Noten überschreiben** ein; die Vorschau listet jede Änderung („3 → 2“).
+
+Nach dem Import bietet eine Meldung unten **Rückgängig** für den ganzen Import an. Die Liste wird nur in Ihrem Browser gelesen.
 
 ## Durchschnitte und Zeugnisnoten {#averages}
 

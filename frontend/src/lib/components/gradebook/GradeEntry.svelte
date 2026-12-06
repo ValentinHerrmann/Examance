@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import { faChevronLeft, faChevronRight, faGear, faList, faTableCellsLarge } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Field, FloatingNotice, Modal, SaveStatus, Select, Switch, Textarea } from "#lib/components/ui";
+  import { Button, Field, FloatingNotice, Modal, SaveStatus, Select, Switch, Textarea, actionIcons } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { Mark, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
@@ -22,10 +22,12 @@
     studentId?: string;
     /** The gear: the current item's settings. */
     onSettings?: (item: GradeItemRecord) => void;
+    /** Grades for the current item from a list. */
+    onImport?: (item: GradeItemRecord) => void;
     onClose: () => void;
   }
 
-  let { scheme, items, members, writer, itemId = undefined, studentId = undefined, onSettings, onClose }: Props = $props();
+  let { scheme, items, members, writer, itemId = undefined, studentId = undefined, onSettings, onImport, onClose }: Props = $props();
 
   const MODE_KEY = "gradebook_entry_mode";
   const init = untrack(() => ({ itemId: itemId ?? items[0]?.id ?? "", index: Math.max(0, members.findIndex((m) => m.student.id === studentId)), cards: !!studentId }));
@@ -87,6 +89,7 @@
           </Select>
         {/snippet}
       </Field>
+      {#if item && onImport}<Button iconOnly variant="outlined" severity="secondary" icon={actionIcons.import} ariaLabel={$t("gradebook.import.open")} title={$t("gradebook.import.open")} onClick={() => item && onImport(item)} />{/if}
       {#if item && onSettings}<Button iconOnly variant="outlined" severity="secondary" icon={faGear} ariaLabel={$t("gradebook.entry.settings")} title={$t("gradebook.entry.settings")} onClick={() => item && onSettings(item)} />{/if}
       <div class="flex gap-1" role="group" aria-label={$t("gradebook.entry.mode")}>
         <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={mode === "list"} ariaLabel={$t("gradebook.entry.list")} title={$t("gradebook.entry.list")} onClick={() => setMode("list")} />

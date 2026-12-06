@@ -52,6 +52,18 @@ export class MarkWriter {
     return this.#write(item, studentId, () => ({}));
   }
 
+  /** Many marks for one item (a list import), with one undo for all of them; a mark without a note keeps the grade's note. */
+  importMarks(item: GradeItemRecord, marks: readonly { studentId: string; mark: Mark; note?: string }[]): Promise<Undo | null> {
+    return this.#run(async () => {
+      const before = marks.map((m) => ({ studentId: m.studentId, entry: this.entryOf(item.id, m.studentId) }));
+      for (const m of marks) {
+        const current = this.entryOf(item.id, m.studentId);
+        await this.#apply(item, m.studentId, { ...m.mark, note: m.note ?? current?.note }, current); // NOSONAR: one grade at a time, each on the one before
+      }
+      return this.#undo(item, before);
+    });
+  }
+
   /** The team's grade for every member who has none of their own. */
   markTeam(item: GradeItemRecord, teamId: string, mark: Mark): Promise<Undo | null> {
     return this.#run(async () => {

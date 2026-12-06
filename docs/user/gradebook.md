@@ -4,7 +4,7 @@ editLink: false
 
 # Gradebook {#gradebook}
 
-Every [course](courses.md) has a **Grades** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, quizzes, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term.
+Every [course](courses.md) has a **Grades** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
 
 ## Choose a grading structure {#scheme}
 
@@ -24,9 +24,9 @@ The first time you open **Grades**, choose how the course is graded. Templates:
 
 ## Graded work {#items}
 
-**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, quiz, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
 
-**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, quiz, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
+**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
 - the course's scale (grades or points),
 - the other scale (points in a grades course or the other way round),
@@ -57,6 +57,41 @@ For the averages everything is converted to the course's scale: points and grade
 - The gear at the top opens the settings of the shown item.
 
 Every grade is saved at once. A notice at the bottom shows what was saved, with **Undo** for a few seconds. Tapping the chosen grade again changes nothing; **✕** removes the grade (it goes to the [trash](trash.md)).
+
+## Import grades {#import}
+
+Grades you already have elsewhere, for example in a spreadsheet, a notes app or Mebis, come in with **Import grades** in the page header, the tile **Import from list…** in **New grade**, or the import button at the top of an item's class list.
+
+**Paste or choose a file.** Three kinds of lists are read:
+
+- **Free text**, one student per line: an optional class-list number, the name, then one or more grades.
+
+  ```text
+  1 Anna Berg 2-
+  2 Berg, Tom 3+ 2
+  Clara Dorn 11
+  ```
+
+- **A table or CSV file** with a header row: a column `Name` (or `Last name` and `First name`), optionally `No.` for the class-list number, then one column per grade. A column `Note` or `Comment` right after a grade column becomes the note of that grade.
+
+  ```text
+  Name;Oral;Note;Presentation
+  Anna Berg;2;good questions;1-
+  Tom Berg;3+;;2
+  ```
+
+  A table without a header works too (name and grades, separated by tabs or `;`).
+
+- **A Mebis grading worksheet** (CSV download of an assignment): the grade is taken from the column "Bewertung", the feedback becomes the note.
+
+**Preview.** Nothing is saved before you confirm:
+
+- **Every grade column becomes its own graded work.** Choose its type (nothing is preselected); the column header is the title, which you can change. A list without a header is named after the type ("Oral participation", "Oral participation 2"). The date is today; change it later in the item's settings. Started from an item's class list, the first column fills that item and further columns become new ones.
+- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same) or by the class-list number. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Grades are read on the course's scale**, as if typed: `2-`, `2+`, `11` or a symbol. Cells that don't fit the scale are listed and not imported.
+- **Existing grades** stay unless you switch on **Overwrite existing grades**; the preview lists each change ("3 → 2").
+
+After the import a notice at the bottom offers **Undo** for the whole import. The list is read only in your browser.
 
 ## Averages and report grades {#averages}
 
