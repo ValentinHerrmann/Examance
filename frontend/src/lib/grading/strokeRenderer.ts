@@ -111,3 +111,19 @@ export function drawGlow(ctx: CanvasRenderingContext2D, strokes: VectorStroke[],
   drawStrokes(ctx, strokes, page, color, 7);
   ctx.restore();
 }
+
+/** The active stamp as a faint shadow under the hovering pen or mouse (issue #394); for text, a caret where the first character would start. */
+export function drawMarkGhost(ctx: CanvasRenderingContext2D, stroke: VectorStroke, page: number): void {
+  const p = stroke.points[0];
+  if (!p) return;
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  if (stroke.tool === 'text') {
+    const px = stroke.fontPx ?? TEXT_MARK_SIZES.normal;
+    inkStyle(ctx, INK, 2);
+    line(ctx, p.x, p.y - 0.78 * px, p.x, p.y + 0.22 * px);
+  } else {
+    drawStrokes(ctx, [stroke], page);
+  }
+  ctx.restore();
+}

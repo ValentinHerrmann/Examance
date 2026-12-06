@@ -1,6 +1,7 @@
 import type { GradingState, VectorStroke } from '#lib/grading/gradingStore';
 import type { Point } from './pointerInput';
 import { releaseCanvas } from '#lib/utils/canvas';
+import { markBox } from '#lib/grading/strokeGeometry';
 
 export interface AutoCropBounds {
   x: number;
@@ -278,6 +279,20 @@ export function newStroke(
     partLabel: target?.id === state.activeExerciseId ? state.activePartLabel || undefined : undefined,
     pageNumber: page,
   };
+}
+
+/** Stamps and text marks: placed at one point, so they can be moved later (issue #394). */
+export const isPlacedMark = (tool: string): boolean => tool !== 'pen' && tool !== 'line' && tool !== 'eraser';
+
+/** Index of the topmost stamp or text mark under `point` on `page`, or null; the closing remark stays where it is placed. */
+export function markAt(strokes: VectorStroke[], page: number, point: Point): number | null {
+  for (let i = strokes.length - 1; i >= 0; i--) {
+    const st = strokes[i];
+    if ((st.pageNumber ?? 1) !== page || !isPlacedMark(st.tool) || st.remark) continue;
+    const box = markBox(st);
+    if (box && point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom) return i;
+  }
+  return null;
 }
 
 /** The 1-based page a pointer event landed on (its `[data-page]` ancestor), or null outside the stack. */

@@ -13,7 +13,8 @@
   import { loadLocalMcGroups, openAnnotation, openScan } from "#lib/db/dbEncryption";
   import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
   import { drawOmrOverlayForPage } from "#lib/grading/omrOverlay";
-  import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
+  import { drawMarkGhost, drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
+  import { TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
   import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
@@ -149,7 +150,8 @@
     checkpoint: (before) => undoer.checkpoint(before),
     onScratchOut: (removed, scribble) => undoer.scratchedOut(removed, scribble),
     askTarget: (page, point) => focus.askTarget(page, point),
-    askText: (at) => textInput?.ask(at) ?? Promise.resolve(null),
+    askText: (at, initial) => textInput?.ask(at, initial) ?? Promise.resolve(null),
+    textFontPx: () => textInput?.fontPx() ?? TEXT_MARK_SIZES.normal,
   });
   let textInput: ReturnType<typeof TextMarkInput> | undefined = $state();
   // A reset in Settings (also from another tab) lets fingers draw again.
@@ -448,7 +450,8 @@
     const ctx = overlayCanvas.getContext("2d")!;
     ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-    drawStrokes(ctx, strokes, page);
+    const moving = input.moving;
+    drawStrokes(ctx, moving ? strokes.map((st, i) => (i === moving.index ? moving.stroke : st)) : strokes, page);
     undoer.drawGlow(ctx, page);
     // A pass shows nothing of the other exercises: no MC stamps, only its own boxes (issue #236).
     if (!unit) drawOmrDetections(ctx, overlayCanvas, page);
@@ -459,6 +462,7 @@
       liveDrawnFor = live;
       liveDrawn = live.points.length;
     }
+    if (input.hover?.pageNumber === page) drawMarkGhost(ctx, input.hover, page);
   }
 
   // At most one redraw per frame: pointer events (above all a pen's) arrive faster than the screen refreshes.
@@ -581,6 +585,7 @@
     onpointermove={input.move}
     onpointerup={input.end}
     onpointercancel={input.end}
+    onpointerleave={input.leave}
     onlostpointercapture={input.end}
     oncontextmenu={(e) => e.preventDefault()}
   >

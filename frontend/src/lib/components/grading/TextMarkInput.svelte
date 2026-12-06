@@ -23,14 +23,21 @@
     open = false;
   }
 
-  /** Opens the input at a screen point; resolves with the words, or null when cancelled. */
-  export function ask(point: { clientX: number; clientY: number }): Promise<Entry | null> {
+  /** Opens the input at a screen point, prefilled with `initial` to edit a placed mark; resolves with the words, or null when cancelled. */
+  export function ask(point: { clientX: number; clientY: number }, initial?: Entry): Promise<Entry | null> {
     settle(null);
     at = { x: point.clientX, y: point.clientY };
-    text = "";
+    text = initial?.text ?? "";
+    const initialSize = SIZES.find((s) => TEXT_MARK_SIZES[s] === initial?.fontPx);
+    if (initialSize) size = initialSize;
     // After the opening pointerdown has passed the popover's outside-click listener, or it would close at once.
     setTimeout(() => (open = true));
     return new Promise((r) => (resolve = r));
+  }
+
+  /** The size the next mark gets, for the hover caret. */
+  export function fontPx(): number {
+    return TEXT_MARK_SIZES[size];
   }
 
   let lineCount = $derived(markLines(text).length);

@@ -58,6 +58,8 @@ Die Lösung wird beim ersten Öffnen aus dem LaTeX der Aufgabe kompiliert, was e
 
 Korrekturzeichen entstehen auf einer eigenen Ebene über dem Scan. Das Original bleibt unverändert und lässt sich jederzeit ohne Anmerkungen anzeigen.
 
+Mit einem Stempel oder dem Textwerkzeug zeigt ein blasser Schatten unter der Maus oder dem schwebenden Stift, wo das Zeichen landet (bei Text ein Cursor dort, wo der erste Buchstabe beginnt). Einen schon gesetzten Stempel oder Text verschieben Sie, indem Sie ihn mit einem Stempel oder dem Textwerkzeug ziehen; mit dem Textwerkzeug öffnet ein Tippen auf einen Text seine Worte und Größe zum Ändern.
+
 Die Werkzeugleiste enthält nur Zeichenwerkzeuge und Stempel und scrollt nie: Ist der Bildschirm für alle Schaltflächen zu niedrig, werden sie zuerst etwas flacher, und erst wenn das nicht reicht, wandern die Stempel in Schubladen (zuerst **Plus**, **Minus** und **Weitere**, dann **Punkte** und **Weitere**, zuletzt eine Schublade **Stempel**). Eine Schublade zeigt den daraus gewählten Stempel; antippen zeigt die anderen.
 
 | Werkzeug | Funktion |
