@@ -8,7 +8,7 @@ export interface StampDef {
   tool: ToolType;
   group: StampGroup;
   /** i18n key suffix under `grading.toolbar.` for the label (`…Title` for the tooltip). */
-  key: 'checkFull' | 'checkHalf' | 'checkQuarter' | 'minusFull' | 'minusHalf' | 'minusQuarter' | 'wrong' | 'missing' | 'wf' | 'ff';
+  key: 'checkFull' | 'checkHalf' | 'checkQuarter' | 'minusFull' | 'minusHalf' | 'minusQuarter' | 'wrong' | 'missing' | 'wf' | 'ff' | 'question';
   /** Older tools that count as this one being selected. */
   aliases?: ToolType[];
 }
@@ -24,6 +24,7 @@ export const STAMPS: StampDef[] = [
   { tool: 'missing', group: 'other', key: 'missing' },
   { tool: 'wf', group: 'other', key: 'wf' },
   { tool: 'ff', group: 'other', key: 'ff' },
+  { tool: 'question', group: 'other', key: 'question' },
 ];
 
 /** 1: every stamp shown; 2: drawers "+", "−", "other"; 3: drawers "scores", "other"; 4: one "stamps" drawer. */

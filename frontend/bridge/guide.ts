@@ -58,6 +58,7 @@ Points are BE (Bewertungseinheiten). Place marks with annotations_set, by tool i
 | missing | ∀-like sign | Something required is missing |
 | wf | WF | Wiederholungsfehler: the same error again, not penalised again |
 | ff | FF | Folgefehler: a follow-up error from an earlier mistake; grade the rest as if the earlier result were right |
+| question | ? | Unclear or questionable: the writing cannot be read or the reasoning cannot be followed; counts nothing |
 | text | handwriting | Short German comment, usually 1–2 words (at most 3 lines of ${TEXT_MARK_MAX} characters); 0 BE |
 | line / pen | thin line / freehand | Underline (below the writing) or a bracket beside a passage; 0 BE |
 

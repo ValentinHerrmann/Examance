@@ -89,7 +89,7 @@ What each permission lets the agent see, decrypted only on your computer:
 | Read names | Names, class-list numbers and exam versions of your students, so you can talk to the agent about a student by name. E-mail addresses, student numbers and Mebis or Artemis ids are never handed to the agent. |
 | Read scans | Save a student's scan as a PDF file on your computer, together with a count of the marks per exercise and page (yours, open and confirmed AI marks). The file goes to a private temporary folder that is deleted when the connector stops, unless you ask the agent to save it somewhere in your working folder; such a copy stays until you delete it. |
 | Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
-| Mark scans | Mark free-text exercises on the scan as you do: every stamp (ticks, half and quarter ticks, deductions, f, missing, WF, FF), pen and line (see below); needs **Read scans** and **Suggest points** |
+| Mark scans | Mark free-text exercises on the scan as you do: every stamp (ticks, half and quarter ticks, deductions, f, missing, WF, FF, ?), pen and line (see below); needs **Read scans** and **Suggest points** |
 
 The connector never suggests points for multiple-choice questions: those are read from the scan.
 
