@@ -1,7 +1,8 @@
 /** The one write path for participation notes (issue #389, docs/dev/participation.md): page-owned, writes run one after another on a `WriteQueue`, every write hands back an undo, and a stale write (412) is re-read and applied once more onto the stored copy so no version is lost. */
 import type { ParticipationNoteRecord } from '#lib/db/schema';
 import type { Undo } from '#lib/gradebook/markWriter.svelte';
-import { NoteConflictError, NoteNotFreshError, participationNoteRepository } from '#lib/repositories/participationRepository';
+import { NoteConflictError, NoteNotFreshError, noteWritePending, participationNoteRepository } from '#lib/repositories/participationRepository';
+import { isTransientError } from '#lib/services/offlineQueue';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
 import { editNote, isFresh, restoreNote, tombstone, type NoteFields } from './notes';
@@ -133,9 +134,16 @@ export class NoteWriter {
     return saved;
   }
 
-  /** The note as stored now; null (and out of the list) when it was erased elsewhere. */
+  /** The note as stored now; null (and out of the list) when it was erased elsewhere. While its own write is queued or the server is out of reach, the list's copy is the newest: the writes that follow queue behind. */
   async #reread(note: ParticipationNoteRecord): Promise<ParticipationNoteRecord | null> {
-    const stored = (await participationNoteRepository.getByStudent(note.studentId, this.#key())).find((n) => n.id === note.id) ?? null;
+    if (noteWritePending(note.id)) return this.#current(note);
+    let stored: ParticipationNoteRecord | null;
+    try {
+      stored = await participationNoteRepository.get(note, this.#key());
+    } catch (err) {
+      if (isTransientError(err)) return this.#current(note);
+      throw err;
+    }
     if (stored) this.#put(stored);
     else this.#drop(note.id);
     return stored;

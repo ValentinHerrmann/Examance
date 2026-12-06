@@ -656,7 +656,7 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
   await settleLayout(page);
   const view = page.getByRole('region');
-  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seated 6-column plan scrolls sideways').toBeLessThanOrEqual(1);
+  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seated 6-column plan scrolls sideways').toBeLessThanOrEqual(0);
 
   // A wide room (12 columns, tables at both edges) must still fit the view's width: it scales instead of scrolling.
   await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
@@ -667,7 +667,24 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await settleLayout(page);
-  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seating plan scrolls sideways').toBeLessThanOrEqual(1);
+  const sideways = () => view.evaluate((el) => el.scrollWidth - el.clientWidth);
+  // Not even by a pixel: the scaled plan leaves slack for subpixel rounding.
+  expect(await sideways(), 'seating plan scrolls sideways').toBeLessThanOrEqual(0);
+  // A larger text size widens the seats; the scale follows the measured seat instead of a size read once.
+  await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+  await settleLayout(page);
+  expect(await sideways(), 'seating plan scrolls sideways after a text size change').toBeLessThanOrEqual(0);
+  // Browsers without CSS zoom (Firefox before 126) scale with a transform and still show the whole room.
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string, string?]) => (args[0] === 'zoom' ? false : supports(...(args as [string, string])))) as typeof CSS.supports;
+  });
+  await page.reload();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await settleLayout(page);
+  expect(await sideways(), 'seating plan without CSS zoom scrolls sideways').toBeLessThanOrEqual(0);
+  const [room, lastSeat] = [await view.boundingBox(), await view.getByRole('button', { name: /^Sample/ }).boundingBox()];
+  expect(room && lastSeat && lastSeat.x + lastSeat.width <= room.x + room.width + 1, 'the rightmost seat stays inside the plan').toBe(true);
 });
 
 test.describe('German labels', () => {

@@ -287,12 +287,17 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   if (keptItems.some((i) => !itemsOnServer.has(i.id)) || keptEntries.some((e) => !graded.has(e.id))) throw new MoveVerificationError('roster', 'grades');
 }
 
+/** True when any of *ids* is not in this browser's notes; by id like the other steps, since a count lets notes already here stand in for missing ones. */
+export async function notesMissingLocally(ids: readonly string[]): Promise<boolean> {
+  return (await db.participationNotes.bulkGet([...ids])).some((n) => !n);
+}
+
 /** Participation notes (issue #389) as stored rows, after the students they point at; notes of a course gone from the server stay behind. The server's `created_at` restarts with the move, so `recordedAt` stays the reference. */
 async function moveParticipation(direction: MoveDirection, liveCourses?: Set<string>): Promise<void> {
   if (direction === 'to-browser') {
     const notes = await participationServerReads.notes();
     await db.participationNotes.bulkPut(notes);
-    if ((await db.participationNotes.count()) < notes.length) throw new MoveVerificationError('roster', 'participation');
+    if (await notesMissingLocally(notes.map((n) => n.id))) throw new MoveVerificationError('roster', 'participation');
     return;
   }
   const kept = (await db.participationNotes.toArray()).filter((n) => liveCourses?.has(n.courseId));

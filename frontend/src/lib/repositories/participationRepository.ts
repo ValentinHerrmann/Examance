@@ -3,7 +3,8 @@ import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { decryptParticipationNote, encryptParticipationNote } from '#lib/db/dbEncryption';
 import type { ParticipationNoteRecord } from '#lib/db/schema';
-import { enqueueOrThrow } from '#lib/services/offlineQueue';
+import { get } from 'svelte/store';
+import { enqueueOrThrow, enqueueRequest, offlineQueue } from '#lib/services/offlineQueue';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
 
@@ -33,6 +34,12 @@ const mapApiToParticipationNote = (row: NoteApi): ParticipationNoteRecord => ({
 });
 
 const notePath = (id: string) => `/participation/notes/${id}`;
+
+/** True while a write of this note waits in the offline queue: the server does not have its newest version yet. */
+export function noteWritePending(id: string): boolean {
+  const path = notePath(id);
+  return get(offlineQueue).some((req) => req.url === path || req.url.startsWith(`${path}?`));
+}
 const noteBody = (row: ParticipationNoteRecord) => ({ ...sealedApi(row), course_id: row.courseId, student_id: row.studentId });
 
 function notesQuery(filter: { courseId?: string; studentId?: string }): string {
@@ -69,6 +76,11 @@ export class NoteNotFreshError extends Error {
 async function saveOnServer(sealed: ParticipationNoteRecord, note: ParticipationNoteRecord, expectedUpdatedAt?: string): Promise<ParticipationNoteRecord> {
   const path = notePath(sealed.id);
   const body = noteBody(sealed);
+  // Behind a queued write of the same note, never ahead of it: a direct write would be overwritten by the older queued one.
+  if (noteWritePending(sealed.id)) {
+    enqueueRequest(path, 'PUT', body);
+    return note;
+  }
   try {
     const row = await api.put<NoteApi>(path, expectedUpdatedAt ? { ...body, expected_updated_at: expectedUpdatedAt } : body, { silentError: true });
     return { ...note, createdAt: row.created_at, updatedAt: row.updated_at };
@@ -100,6 +112,14 @@ export const participationNoteRepository = {
     return Promise.all(rows.map((r) => decryptParticipationNote(r, key)));
   },
 
+  /** The stored copy of *note* (looked up by its course and student), opened; null when it is gone. */
+  async get(note: Pick<ParticipationNoteRecord, 'id' | 'courseId' | 'studentId'>, key: CryptoKey | null): Promise<ParticipationNoteRecord | null> {
+    const row = resultsAreLocal()
+      ? await db.participationNotes.get(note.id)
+      : (await participationServerReads.notes({ courseId: note.courseId, studentId: note.studentId })).find((n) => n.id === note.id);
+    return row ? decryptParticipationNote(row, key) : null;
+  },
+
   /** One student's notes across every course, opened (log, GDPR export). */
   async getByStudent(studentId: string, key: CryptoKey | null): Promise<ParticipationNoteRecord[]> {
     const rows = resultsAreLocal()
@@ -127,6 +147,11 @@ export const participationNoteRepository = {
       return;
     }
     const url = `${notePath(noteId)}?permanent=true`;
+    // The note's own write is still queued: erase after it, or the queued write would bring the note back.
+    if (noteWritePending(noteId)) {
+      enqueueRequest(url, 'DELETE');
+      return;
+    }
     try {
       await api.delete(url, { silentError: true });
     } catch (err) {
