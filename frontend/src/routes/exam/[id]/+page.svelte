@@ -113,7 +113,7 @@
       for (const id of statisticsRecordIds) await statisticsRepository.setKeep(id, keepStatistics);
       // One cascade, shared with the dashboard and the repository, so no owned table is missed.
       await examRepository.delete(exam.id);
-      window.location.href = "/";
+      window.location.href = "/exams";
     } catch (err: any) {
       actionError = translate("exam.page.delete.failed", { message: err.message });
     } finally {

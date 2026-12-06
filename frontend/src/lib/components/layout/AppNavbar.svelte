@@ -68,7 +68,8 @@
     isAdmin
       ? [{ href: ADMIN_HOME, label: $t("nav.userManagement") }]
       : [
-          { href: "/", label: $t("nav.dashboard") },
+          { href: "/", label: $t("nav.home") },
+          { href: "/exams", label: $t("nav.dashboard") },
           { href: "/exercises", label: $t("nav.exerciseLibrary") },
           { href: "/courses", label: $t("nav.courses") },
           { href: "/analytics", label: $t("nav.analytics") },
@@ -77,7 +78,9 @@
 
   let currentPath = $derived(page.url.pathname);
   function isActive(href: string) {
-    return href === "/" ? currentPath === "/" : currentPath.startsWith(href);
+    if (href === "/") return currentPath === "/";
+    // An exam's own pages belong to the exam list.
+    return href === "/exams" ? currentPath.startsWith("/exam") : currentPath.startsWith(href);
   }
 
   const dataKeys: Record<StorageMode, { label: TranslationKey; title: TranslationKey }> = {

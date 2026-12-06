@@ -60,6 +60,7 @@ export const workspace: Translations['workspace'] = {
             auditLogs: 'Audit entries',
             courses: 'Courses',
             rosterStudents: 'Course students',
+            grades: 'Grades',
         },
         outcome: {
             included: 'Included',

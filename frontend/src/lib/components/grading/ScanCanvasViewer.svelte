@@ -26,7 +26,7 @@
   import { penSeenStore } from "#lib/stores/penInput";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { ownTouches } from "./palmGuard";
-  import CanvasNotice from "./CanvasNotice.svelte";
+  import { FloatingNotice } from "#lib/components/ui";
   import TextMarkInput from "./TextMarkInput.svelte";
   import ScanPage from "./ScanPage.svelte";
   import type { PassUnit } from "#lib/grading/exercisePass";
@@ -156,7 +156,7 @@
   onDestroy(penSeenStore.subscribe((seen) => input.setPenSeen(seen)));
   onDestroy(capabilitiesStore.subscribe((caps) => input.setScratchOut(caps?.gradingScratchOut !== false)));
 
-  let notice: ReturnType<typeof CanvasNotice> | undefined = $state();
+  let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   const undoer = new AnnotationUndo({
     strokes: () => strokes,
     apply: (next) => {
@@ -567,7 +567,7 @@
   onscroll={onViewportScroll}
   style="padding-{side}: {VIEWPORT_PADDING + inset}px"
 >
-  <CanvasNotice bind:this={notice} />
+  <FloatingNotice bind:this={notice} />
   <TextMarkInput bind:this={textInput} />
   <!-- No `max-w-full` here: it silently clamped every zoom above 100% instead of letting the viewport scroll, so zooming in did nothing. -->
   <!-- touch-none and select-none on the whole stack: fingers pan and pinch through our handlers (also between pages), and a long press never selects or opens a menu that cancels the pen. Safari ignores both for the Apple Pencil, so `ownTouches` cancels the touch events too (issue #321). -->

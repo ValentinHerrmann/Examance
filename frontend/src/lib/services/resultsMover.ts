@@ -19,6 +19,7 @@ import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
+import { gradebookServerReads, gradebookServerWriters } from '#lib/repositories/gradebookRepository';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
@@ -242,6 +243,7 @@ async function moveRoster(direction: MoveDirection): Promise<number> {
     if ((await db.rosterStudents.count()) < students.length || (await db.courseEnrolments.count()) < enrolments.length) {
       throw new MoveVerificationError('roster', 'students');
     }
+    await moveGradebook(direction);
     return students.length;
   }
   const [details, students, enrolments] = await Promise.all([db.courseDetails.toArray(), db.rosterStudents.toArray(), db.courseEnrolments.toArray()]);
@@ -254,13 +256,38 @@ async function moveRoster(direction: MoveDirection): Promise<number> {
   const ids = new Set(onServer.map((s) => s.id));
   const enrolled = new Set(enrolledOnServer.map((e) => e.id));
   if (students.some((s) => !ids.has(s.id)) || kept.some((e) => !enrolled.has(e.id))) throw new MoveVerificationError('roster', 'students');
+  await moveGradebook(direction, live);
   return students.length;
+}
+
+/** Grade items and grades (issue #375) as stored rows, after the students they point at; items of a course gone from the server stay behind. */
+async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>): Promise<void> {
+  if (direction === 'to-browser') {
+    const [items, entries] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
+    await db.transaction('rw', [db.gradeItems, db.gradeEntries], async () => {
+      await db.gradeItems.bulkPut(items);
+      await db.gradeEntries.bulkPut(entries);
+    });
+    const [itemCount, entryCount] = await Promise.all([db.gradeItems.count(), db.gradeEntries.count()]);
+    if (itemCount < items.length || entryCount < entries.length) throw new MoveVerificationError('roster', 'grades');
+    return;
+  }
+  const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
+  const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
+  const itemIds = new Set(keptItems.map((i) => i.id));
+  const keptEntries = entries.filter((e) => itemIds.has(e.itemId));
+  for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
+  for (const row of keptEntries) await gradebookServerWriters.entry(row); // NOSONAR: as above
+  const [onServer, gradedOnServer] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
+  const itemsOnServer = new Set(onServer.map((i) => i.id));
+  const graded = new Set(gradedOnServer.map((e) => e.id));
+  if (keptItems.some((i) => !itemsOnServer.has(i.id)) || keptEntries.some((e) => !graded.has(e.id))) throw new MoveVerificationError('roster', 'grades');
 }
 
 /** True when the move has anything to carry (decides whether the choice dialog must move at all). */
 export async function hasResultsToMove(direction: MoveDirection): Promise<boolean> {
-  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) + (await db.rosterStudents.count()) + (await db.courseDetails.count()) > 0;
-  if ((await rosterServerReads.students()).length > 0) return true;
+  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) + (await db.rosterStudents.count()) + (await db.courseDetails.count()) + (await db.gradeItems.count()) > 0;
+  if ((await rosterServerReads.students()).length > 0 || (await gradebookServerReads.items()).length > 0) return true;
   const examIds = await examIdsToMove('to-browser');
   for (const examId of examIds) {
     const subs = await api.get<any[]>(`/exams/${examId}/submissions`, { silentError: true });
@@ -361,8 +388,8 @@ export async function deleteOldCopy(
     return { students: res.purged_student_identities, submissions: res.purged_submissions };
   }
   // Only exams that moved: a skipped exam's results exist nowhere else.
-  await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments], async () => {
-    await Promise.all([db.courseDetails.clear(), db.rosterStudents.clear(), db.courseEnrolments.clear()]);
+  await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments, db.gradeItems, db.gradeEntries], async () => {
+    await Promise.all([db.courseDetails.clear(), db.rosterStudents.clear(), db.courseEnrolments.clear(), db.gradeItems.clear(), db.gradeEntries.clear()]);
   });
   return db.transaction('rw', [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews], async () => {
     const submissionIds = await db.submissions.where('examId').anyOf(movedExams).primaryKeys();

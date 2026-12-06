@@ -176,7 +176,7 @@ Once the problem is resolved, you get an e-mail, possibly with a note.
 - **Export (ZIP)** on an exercise group downloads its current exercises as readable LaTeX: one folder per exercise with `exercise.tex` and its files, a document with all exercises of the group and a `manifest.json` with the metadata. Optionally add the bundled LaTeX files (`.sty`) and the compiled PDFs (task sheet and solution; compiling many exercises can take a few minutes).
 - **Export library** downloads all your own exercise groups with their files and the bundled LaTeX files as one ZIP, without PDFs. You can upload the folder to Overleaf or compile it locally with XeLaTeX (see the included `README.txt`).
 
-Both ZIPs can be read back with **Import** (workspace menu, dashboard or exercise library), also into another Examance installation. Exercises, variants and files are created; unchanged exercises that already exist are skipped, and the variants of a group stay together.
+Both ZIPs can be read back with **Import** (workspace menu, exam list or exercise library), also into another Examance installation. Exercises, variants and files are created; unchanged exercises that already exist are skipped, and the variants of a group stay together.
 
 To back up exams and results as well, use a [workspace backup](./backup) instead.
 

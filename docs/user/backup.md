@@ -22,7 +22,7 @@ Not included: MC answer-sheet templates (they are rebuilt) and your account sett
 
 ## Back up one exam {#exam-backup}
 
-**Back up / transfer** on an exam (the menu of its card on the dashboard, or the exam's **Overview**) with the format **Re-importable, password-protected backup** creates a `.examance-exam` archive with only that exam, its exercises with their files, and its results. The same backup is also an entry of the export list on the **Export** step.
+**Back up / transfer** on an exam (the menu of its card in the exam list, or the exam's **Overview**) with the format **Re-importable, password-protected backup** creates a `.examance-exam` archive with only that exam, its exercises with their files, and its results. The same backup is also an entry of the export list on the **Export** step.
 
 The file extension shows the scope: `.examance` for a whole workspace, `.examance-exam` for a single exam. Older `.bgproj` backups can still be imported.
 
@@ -38,7 +38,7 @@ Whoever imports such an archive can grade and analyse the exams:
 
 ## Import an archive {#import}
 
-**Import** (workspace menu, dashboard or exercise library) reads an archive back, into the same or a different account, also on another Examance installation. You need the archive's password.
+**Import** (workspace menu, exam list or exercise library) reads an archive back, into the same or a different account, also on another Examance installation. You need the archive's password.
 
 - An exercise you already own on the server is **linked** instead of copied. Exercises other teachers share are never linked.
 - Nothing is written before the archive has been decrypted and every conflict has been resolved.

@@ -59,6 +59,10 @@ export const help: Translations['help'] = {
                 l4: 'Import the scan — Examance splits and assigns the sheets by their QR codes.',
                 l5: 'Grade anonymously, then analyse or export the results.',
             },
+            home: {
+                h: 'The home page',
+                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
+            },
             s3: {
                 h: 'Help and documentation',
                 p1: 'This help gives a quick direction; the ? buttons and F1 open it for the current page. “More in the documentation” leads to the matching section of the user guide, with all details and screenshots.',
@@ -310,6 +314,26 @@ export const help: Translations['help'] = {
             s4: {
                 h: 'Personal statistics',
                 p1: 'For every graded exam Examance keeps anonymous, encrypted statistics without names or scans that only you can see. They stay when the results are deleted after the retention period and, if you choose, after the exam is deleted.',
+            },
+        },
+        gradebook: {
+            title: 'Gradebook',
+            summary: 'Oral grades, presentations and projects per course, with weights and averages.',
+            s1: {
+                h: 'Choose a grading structure',
+                p1: 'In a course, under “Grades”, first choose a structure: Bavaria lower secondary (major to minor assessments), Bavaria upper secondary (0–15 points), written to oral or a simple average. Adjust categories, weights, terms and symbols freely afterwards. Tendencies (2+, 2-) only show and count as the whole grade; a new scale converts entered grades by the official table.',
+            },
+            s2: {
+                h: 'New grade',
+                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, teams or another category; tapping the column header changes it later. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
+            },
+            s3: {
+                h: 'Entering grades',
+                p1: 'Tap a cell of the table: grades are 1 to 6 with an optional + or −, points go through the groups 15–13 down to 0. With a mouse and keyboard, type “2-” and Enter to move on to the next student. Every grade is saved at once and can be undone from the notice at the bottom; ✕ removes it. The class list (as a list or one student at a time) is made for the phone in class; teams get one grade that you can change for single members.',
+            },
+            s4: {
+                h: 'Averages',
+                p1: 'The table shows per term (and, if you like, for the whole year) the weighted averages of each category and overall, to two decimals. Enter the report grade yourself in the last column.',
             },
         },
         courses: {

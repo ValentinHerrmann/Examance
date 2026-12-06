@@ -1,0 +1,104 @@
+---
+editLink: false
+---
+
+# Gradebook {#gradebook}
+
+Every [course](courses.md) has a **Grades** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
+
+## Choose a grading structure {#scheme}
+
+The first time you open **Grades**, choose how the course is graded. Templates:
+
+- **Bavaria lower secondary**: grades 1–6 with tendencies (2+, 2-), major to minor assessments 2 : 1, plus an average for the whole year.
+- **Bavaria upper secondary**: 0–15 points, exams to minor assessments 1 : 1, per term.
+- **Written : oral**: grades 1–6, two categories weighted 50 : 50.
+- **Simple average**: every grade counts the same.
+
+**Grading structure** changes it at any time:
+
+- **Grade scale**: grades 1–6 or points 0–15, with or without tendencies. Tendencies (2+ … 6+, 1- … 5-; there is no 1+ and no 6-) only show: 2+ and 2- count as 2 in every average. If you change the scale once grades are entered, Examance asks and then converts them by the official table (for example 2+ = 12 points, 10 points = 2-); exam grades are recalculated anyway.
+- **Categories** with their weights (2 : 1, 50 : 50, 3 : 2 …). Each graded work counts in one category; the category marked **Exams** receives the course's exams.
+- **Terms**: each starts on a day (for example 15.02. for the second term) and runs until the next starts. Graded work is placed by its date.
+- **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts.
+
+## Graded work {#items}
+
+**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+
+**More settings…** in the same window opens the full form instead, and a click on an item's column header opens it later. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
+
+- the course's scale (grades or points),
+- the other scale (points in a grades course or the other way round),
+- **raw points** with a maximum and a grading key (for example 17 of 20 points),
+- **symbols** from the grading structure.
+
+For the averages everything is converted to the course's scale: points and grades by the official table (15 points = 0.7, 14 = 1, 11 = 2 … 0 = 6), raw points through the grading key, symbols through their values.
+
+**Leave out of the averages** keeps an item in the table without counting it.
+
+**Teams.** Presentations and projects can have teams. In the class list a team gets one grade that every member takes over; change single members afterwards, and their own grade stays.
+
+**Exams** linked to the course appear on their own, with the grade from each exam's grading key. A click on the exam's column header sets its category, weight and term. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
+
+## Entering grades {#entry}
+
+**In the table.** Tap a cell: a small window opens right there with the student's name, the grade buttons, a note and **All students…** for the class list of that item.
+
+- **Grades**: one row 1 to 6. Once a grade is chosen, **+** and **−** beside it add a tendency (there is no 1+ and no 6−). Tendencies only show; they count as the whole grade.
+- **Points 0–15**: six groups like the grades (15–13, 12–10, 9–7, 6–4, 3–1, 0). Tapping a group shows its exact points.
+- **Raw points**: a number field up to the maximum. **Symbols**: one button each.
+- **With a mouse and keyboard** a field is ready for typing: enter `2-`, `2+`, `11` or a symbol and press Enter. The grade is saved and the window moves on to the next student in the same column. The arrow keys move up and down, Esc closes.
+
+**The class list** is made for the phone or tablet in class:
+
+- **List**: the whole class with a row of grade buttons each; one tap saves.
+- **One student at a time**: a large card per student with big grade buttons and an optional note. After each grade it moves on by itself (switch off with **Move on after a grade**); after a bare digit it waits a moment, so you can still tap **+** or **−**, which moves on at once.
+- The gear at the top opens the settings of the shown item.
+
+Every grade is saved at once. A notice at the bottom shows what was saved, with **Undo** for a few seconds. Tapping the chosen grade again changes nothing; **✕** removes the grade (it goes to the [trash](trash.md)).
+
+## Import grades {#import}
+
+Grades you already have elsewhere, for example in a spreadsheet, a notes app or Mebis, come in with **Import grades** in the page header, the tile **Import from list…** in **New grade**, or the import button at the top of an item's class list.
+
+**Paste or choose a file.** Three kinds of lists are read:
+
+- **Free text**, one student per line: an optional class-list number, the name, then one or more grades.
+
+  ```text
+  1 Anna Berg 2-
+  2 Berg, Tom 3+ 2
+  Clara Dorn 11
+  ```
+
+- **A table or CSV file** with a header row: a column `Name` (or `Last name` and `First name`), optionally `No.` for the class-list number, then one column per grade. A column `Note` or `Comment` right after a grade column becomes the note of that grade.
+
+  ```text
+  Name;Oral;Note;Presentation
+  Anna Berg;2;good questions;1-
+  Tom Berg;3+;;2
+  ```
+
+  A table without a header works too (name and grades, separated by tabs or `;`).
+
+- **A Mebis grading worksheet** (CSV download of an assignment): the grade is taken from the column "Bewertung", the feedback becomes the note.
+
+**Preview.** Nothing is saved before you confirm:
+
+- **Every grade column becomes its own graded work.** Choose its type (nothing is preselected); the column header is the title, which you can change. A list without a header is named after the type ("Oral participation", "Oral participation 2"). The date is today; change it later in the item's settings. Started from an item's class list, the first column fills that item and further columns become new ones.
+- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same) or by the class-list number. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Grades are read on the course's scale**, as if typed: `2-`, `2+`, `11` or a symbol. Cells that don't fit the scale are listed and not imported.
+- **Existing grades** stay unless you switch on **Overwrite existing grades**; the preview lists each change ("3 → 2").
+
+After the import a notice at the bottom offers **Undo** for the whole import. The list is read only in your browser.
+
+## Averages and report grades {#averages}
+
+The table shows per term (and, when the structure has it, for the whole year) the weighted average of each category and the overall average, to two decimals and never rounded. The class average of each item is in the last row. Students who left the course are greyed out.
+
+The **Report** column takes the grade you decide yourself for the term; it does not change the averages.
+
+## Privacy {#privacy}
+
+Grades, notes, titles and teams are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.

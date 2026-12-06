@@ -4,6 +4,11 @@ const q = encodeURIComponent;
 
 export const examHref = (examId: string) => `/exam/${q(examId)}`;
 export const courseHref = (courseId: string) => `/courses/${q(courseId)}`;
+export const courseGradesHref = (courseId: string) => `/courses/${q(courseId)}/grades`;
+/** Where a course opens: its grades once it has students, else its class list to fill (issue #375). */
+export const courseStartHref = (courseId: string, activeStudents: number) => (activeStudents > 0 ? courseGradesHref(courseId) : courseHref(courseId));
+/** The gradebook with the New-grade flow open. */
+export const newGradeHref = (courseId: string) => `${courseGradesHref(courseId)}?new=1`;
 export const contentHref = (examId: string) => `/exam/${q(examId)}/content`;
 export const archiveHref = (examId: string) => `/exam/${q(examId)}/export`;
 export const shareHref = (examId: string) => `/exam/${q(examId)}/review`;

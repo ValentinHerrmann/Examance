@@ -36,7 +36,8 @@ export interface RouteSpec {
 
 export function mainRoutes(examId: string): RouteSpec[] {
   return [
-    { name: 'dashboard', path: '/' },
+    { name: 'home', path: '/' },
+    { name: 'dashboard', path: '/exams' },
     { name: 'exercises', path: '/exercises' },
     { name: 'analytics', path: '/analytics' },
     { name: 'settings', path: '/settings' },

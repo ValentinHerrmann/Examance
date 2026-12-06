@@ -8,7 +8,7 @@ An exam is a selection of exercises from your library plus header data, a gradin
 
 ## Create a new exam {#new-exam}
 
-**New exam** (on the dashboard) asks only for the header data, creates the exam and opens it on the **Exercises** step with the exercise library. The exercises, their order, MC groups and the preview are done there; how the printed exam looks is set in the next step, [Layout](#layout).
+**New exam** (in the exam list or on the home page) asks only for the header data, creates the exam and opens it on the **Exercises** step with the exercise library. The exercises, their order, MC groups and the preview are done there; how the printed exam looks is set in the next step, [Layout](#layout).
 
 ### Header data {#header}
 
@@ -266,6 +266,6 @@ Every card in the exam list has a checkbox. Tick the exams you want, or tick the
 
 ## Export {#export}
 
-**Back up / transfer** on an exam (the menu of its card on the dashboard, or the exam's **Overview**) downloads it either as a readable ZIP or as a password-protected backup, see [Exporting results](./results#export) and [Backup and transfer](./backup#exam-backup).
+**Back up / transfer** on an exam (the menu of its card in the exam list, or the exam's **Overview**) downloads it either as a readable ZIP or as a password-protected backup, see [Exporting results](./results#export) and [Backup and transfer](./backup#exam-backup).
 
 ![Exporting an exam](../screenshots/guide/exam-export.jpg)

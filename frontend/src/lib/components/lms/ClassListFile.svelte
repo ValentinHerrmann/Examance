@@ -9,10 +9,14 @@
     disabled?: boolean;
     /** `file` (default): pick a CSV or list file; `paste`: a text box for a typed or pasted list instead. */
     mode?: "file" | "paste";
-    onContacts: (contacts: Contact[], source: string) => void;
+    onContacts?: (contacts: Contact[], source: string) => void;
+    /** Instead of contacts: the list's raw text, for readers of other lists (grades, issue #375). */
+    onText?: (text: string, source: string) => void;
+    /** Overrides of the class-list wording for such readers. */
+    texts?: { fileHint?: string; pasteLabel?: string; pasteHint?: string; placeholder?: string };
   }
 
-  let { disabled = false, mode = "file", onContacts }: Props = $props();
+  let { disabled = false, mode = "file", onContacts, onText, texts = {} }: Props = $props();
 
   let fileInput: HTMLInputElement | undefined = $state();
   let error = $state("");
@@ -26,33 +30,42 @@
     error = "";
     try {
       const text = await file.text();
+      if (onText) {
+        if (text.trim()) onText(text, file.name);
+        else error = $t("lms.file.empty");
+        return;
+      }
       const contacts = contactsFromMebisCsv(text) ?? contactsFromLines(text);
       if (!contacts.length) error = $t("lms.file.empty");
-      else onContacts(contacts, file.name);
+      else onContacts?.(contacts, file.name);
     } catch {
       error = $t("lms.file.unreadable");
     }
   }
 
   function applyPasted() {
+    if (onText) {
+      onText(pasted, $t("lms.paste.source"));
+      return;
+    }
     const contacts = contactsFromMebisCsv(pasted) ?? contactsFromLines(pasted);
     error = contacts.length ? "" : $t("lms.paste.empty");
-    if (contacts.length) onContacts(contacts, $t("lms.paste.source"));
+    if (contacts.length) onContacts?.(contacts, $t("lms.paste.source"));
   }
 </script>
 
 <div class="flex flex-col gap-1">
   <input bind:this={fileInput} type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden" onchange={picked} />
   {#if mode === "file"}
-    <p class="m-0 text-sm text-muted">{$t("lms.file.hint")}</p>
+    <p class="m-0 text-sm text-muted">{texts.fileHint ?? $t("lms.file.hint")}</p>
     <div class="mt-1">
       <Button size="sm" icon={faFileCsv} {disabled} onClick={() => fileInput?.click()}>{$t("lms.file.pick")}</Button>
     </div>
   {:else}
     <div class="flex flex-col gap-2">
-      <Field label={$t("lms.paste.label")} hint={$t("lms.paste.hint")}>
+      <Field label={texts.pasteLabel ?? $t("lms.paste.label")} hint={texts.pasteHint ?? $t("lms.paste.hint")}>
         {#snippet children({ id })}
-          <Textarea {id} rows={5} bind:value={pasted} placeholder={$t("lms.paste.placeholder")} {disabled} />
+          <Textarea {id} rows={5} bind:value={pasted} placeholder={texts.placeholder ?? $t("lms.paste.placeholder")} {disabled} />
         {/snippet}
       </Field>
       <div>

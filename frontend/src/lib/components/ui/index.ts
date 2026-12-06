@@ -6,6 +6,8 @@ export { default as Checkbox } from "./Checkbox.svelte";
 export { default as CollapsibleSection } from "./CollapsibleSection.svelte";
 export { default as CrossLink } from "./CrossLink.svelte";
 export { default as ConfirmDialog } from "./ConfirmDialog.svelte";
+export { default as FloatingNotice } from "./FloatingNotice.svelte";
+export type { Notice } from "./FloatingNotice.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
 export { default as ExpandableCard } from "./ExpandableCard.svelte";
 export { default as Field } from "./Field.svelte";

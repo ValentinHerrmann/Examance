@@ -1,0 +1,147 @@
+<script lang="ts">
+  /** The course's grade table (issue #375): students down, graded items across grouped by category, each category's average, the overall average and the term's final grade. A tap on a cell edits it in place (`GradeCellEditor`); a tap on a header opens the item's settings. */
+  import { t } from "#lib/i18n";
+  import { TableScroller } from "#lib/components/ui";
+  import type { CourseMember } from "#lib/courses/courseRoster";
+  import { isActive } from "#lib/courses/courseRoster";
+  import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
+  import { itemAverage, studentAverages, type ValueOf } from "#lib/gradebook/averages";
+  import type { ExamGrades } from "#lib/gradebook/examGrades";
+  import { formatAverage, formatEntry, formatGrade, gradeStep } from "#lib/gradebook/scales";
+  import { itemCategory, itemTerm } from "#lib/gradebook/schemes";
+  import { compareText } from "#lib/utils/listSort";
+
+  interface Props {
+    scheme: GradingScheme;
+    items: readonly GradeItemRecord[];
+    members: readonly CourseMember[];
+    entries: readonly GradeEntryRecord[];
+    examGrades: ReadonlyMap<string, ExamGrades>;
+    valueOf: ValueOf;
+    /** A term id, or "year" for every term together. */
+    scope: string;
+    /** The final-grade item of the shown term, when one is shown. */
+    finalItem?: GradeItemRecord;
+    readonly?: boolean;
+    /** A tap on a grade cell, with the cell to anchor the popover at. */
+    onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
+    onItem: (item: GradeItemRecord) => void;
+  }
+
+  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onItem }: Props = $props();
+
+  /** Items of the scope per category, by date. */
+  let columns = $derived(
+    scheme.categories.map((cat) => ({
+      cat,
+      items: items
+        .filter((i) => i.type !== "final" && itemCategory(i, scheme) === cat.id && (scope === "year" || itemTerm(i, scheme) === scope))
+        .sort((a, b) => compareText(a.date ?? "", b.date ?? "") || compareText(a.title ?? "", b.title ?? "")),
+    }))
+  );
+  let ids = $derived(members.filter((m) => isActive(m.enrolment)).map((m) => m.student.id));
+  let entryMap = $derived(new Map(entries.map((e) => [`${e.itemId}|${e.studentId}`, e])));
+  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
+
+  function cellText(item: GradeItemRecord, sid: string): { text: string; provisional?: boolean; note?: string } {
+    if (item.type === "exam" && item.examId) {
+      const g = examGrades.get(item.examId)?.byStudent.get(sid);
+      return g ? { text: g.label, provisional: g.provisional } : { text: "" };
+    }
+    const entry = entryMap.get(`${item.id}|${sid}`);
+    return entry ? { text: formatEntry(entry, item, scheme), note: entry.note } : { text: "" };
+  }
+
+  const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
+  const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
+  const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
+</script>
+
+<TableScroller>
+  <table class="data-table data-table-compact data-table-hover">
+    <thead>
+      <tr>
+        <th rowspan="2" class="sticky start-0 z-1 bg-surface-raised">{$t("gradebook.table.student")}</th>
+        {#each columns as col (col.cat.id)}
+          <th colspan={col.items.length + 1} class="text-center">{col.cat.name} <span class="font-normal text-muted">({col.cat.weight})</span></th>
+        {/each}
+        <th rowspan="2" class="text-center">{$t("gradebook.table.overall")}</th>
+        {#if finalItem}<th rowspan="2" class="text-center">{$t("gradebook.table.final")}</th>{/if}
+      </tr>
+      <tr>
+        {#each columns as col (col.cat.id)}
+          {#each col.items as item (item.id)}
+            <th class="min-w-14 text-center font-normal">
+              <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-start text-sm text-accent {item.excluded ? 'line-through' : ''}" title={item.title} onclick={() => onItem(item)}>
+                <span class="block max-w-28 truncate">{item.title}</span>
+                <span class="block text-xs text-muted">{shortDate(item.date)}{item.weight !== undefined && item.weight !== 1 ? ` · ×${item.weight}` : ""}</span>
+              </button>
+            </th>
+          {/each}
+          <th class="text-center text-sm">{$t("gradebook.table.average")}</th>
+        {/each}
+      </tr>
+    </thead>
+    <tbody>
+      {#each members as m (m.student.id)}
+        {@const sid = m.student.id}
+        {@const avg = studentAverages(scheme, items, sid, valueOf, scope)}
+        {@const left = !isActive(m.enrolment)}
+        <tr class={left ? "text-muted" : ""}>
+          <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start font-medium whitespace-nowrap">
+            {m.student.studentName}{#if left}<span class="ms-1 text-xs">{$t("gradebook.table.left")}</span>{/if}
+          </th>
+          {#each columns as col (col.cat.id)}
+            {#each col.items as item (item.id)}
+              {@const cell = cellText(item, sid)}
+              <td class="text-center tabular-nums">
+                {#if item.type === "exam" || readonly}
+                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : undefined}>{cell.text}</span>
+                {:else}
+                  <button
+                    type="button"
+                    class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
+                    title={cell.note}
+                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" })}
+                    data-cell="{item.id}|{sid}"
+                    onclick={(e) => onCell(item, sid, e.currentTarget)}>{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</button
+                  >
+                {/if}
+              </td>
+            {/each}
+            {@const c = avg.categories.get(col.cat.id) ?? null}
+            <td class="text-center font-semibold tabular-nums {stepColor(c)}" style={stepStyle(c)}>{c === null ? "" : formatAverage(c)}</td>
+          {/each}
+          <td class="text-center font-bold tabular-nums {stepColor(avg.overall)}" style={stepStyle(avg.overall)}>{avg.overall === null ? "" : formatAverage(avg.overall)}</td>
+          {#if finalItem}
+            {@const fin = entryMap.get(`${finalItem.id}|${sid}`)}
+            <td class="text-center">
+              <button
+                type="button"
+                class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent font-bold tabular-nums hover:bg-surface-inset disabled:cursor-default pointer-coarse:min-h-11"
+                disabled={readonly}
+                aria-label={$t("gradebook.table.finalLabel", { student: m.student.studentName ?? "" })}
+                data-cell="{finalItem.id}|{sid}"
+                onclick={(e) => finalItem && onCell(finalItem, sid, e.currentTarget)}>{fin ? formatEntry(fin, finalItem, scheme) : ""}</button
+              >
+            </td>
+          {/if}
+        </tr>
+      {/each}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start">{$t("gradebook.table.classAverage")}</th>
+        {#each columns as col (col.cat.id)}
+          {#each col.items as item (item.id)}
+            {@const a = itemAverage(item.id, ids, valueOf)}
+            <td class="text-center text-sm text-muted tabular-nums">{a === null ? "" : formatValue(a)}</td>
+          {/each}
+          <td></td>
+        {/each}
+        <td></td>
+        {#if finalItem}<td></td>{/if}
+      </tr>
+    </tfoot>
+  </table>
+</TableScroller>

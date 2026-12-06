@@ -1,6 +1,6 @@
 # Courses and persistent students
 
-Issue #374. User guide: [Courses and students](../user/courses.md). Prepares the grading system of issue #375 (oral, presentation, project and quiz grades), which will key grades on a persistent student and a course.
+Issue #374. User guide: [Courses and students](../user/courses.md). The gradebook of issue #375 keys grades on a persistent student and a course: [Gradebook](gradebook.md).
 
 ## Model
 

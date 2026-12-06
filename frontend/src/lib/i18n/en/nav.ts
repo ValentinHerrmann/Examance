@@ -1,6 +1,7 @@
 import type { Translations } from '../types';
 
 export const nav: Translations['nav'] = {
+    home: 'Home',
     dashboard: 'Exams',
     exerciseLibrary: 'Exercise Library',
     courses: 'Courses',

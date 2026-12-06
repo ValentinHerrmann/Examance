@@ -114,6 +114,6 @@
     bind:editLehrernachname={lehrernachname}
     bind:editRetentionUntil={retentionUntil}
     onSave={handleCreate}
-    onCancel={() => goto("/")}
+    onCancel={() => goto("/exams")}
   />
 </PageShell>

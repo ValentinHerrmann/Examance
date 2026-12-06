@@ -258,8 +258,8 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   // The Students step offers assigning versions to many students at once (greyed out while nobody is listed).
   await visit(page, `/exam/${examId}/students`);
   await expect(page.getByRole('button', { name: label('versions.assign.action') })).toBeVisible();
-  // The dashboard card lists each version's exercises.
-  await visit(page, '/');
+  // The exam list's card lists each version's exercises.
+  await visit(page, '/exams');
   await page.getByRole('button', { name: /Layout exam/, expanded: false }).first().click();
   await expect(page.getByRole('heading', { name: label('versions.group', { label: 'B' }) })).toBeVisible();
 });

@@ -3,6 +3,8 @@
 import { browser } from '$app/env';
 import Dexie, { type Table } from 'dexie';
 import type {
+  GradeEntryRecord,
+  GradeItemRecord,
   AuditEntry,
   CourseRecord,
   EnrolmentRecord,
@@ -45,6 +47,9 @@ export class BlindGradeDB extends Dexie {
   courseDetails!: Table<CourseRecord>;
   rosterStudents!: Table<RosterStudentRecord>;
   courseEnrolments!: Table<EnrolmentRecord>;
+  /** Hybrid mode only (issue #375): sealed grade items and grades. */
+  gradeItems!: Table<GradeItemRecord>;
+  gradeEntries!: Table<GradeEntryRecord>;
 
   constructor() {
     super('BlindGrade');
@@ -229,6 +234,12 @@ export class BlindGradeDB extends Dexie {
       rosterStudents: 'id',
       courseEnrolments: 'id, courseId, studentId',
     });
+
+    // v19 (issue #375): the gradebook, hybrid mode's home of grade items and grades.
+    this.version(19).stores({
+      gradeItems: 'id, courseId',
+      gradeEntries: 'id, itemId, studentId',
+    });
   }
 }
 
@@ -255,6 +266,8 @@ export function vaultTables(): Table[] {
     db.courseDetails,
     db.rosterStudents,
     db.courseEnrolments,
+    db.gradeItems,
+    db.gradeEntries,
   ];
 }
 

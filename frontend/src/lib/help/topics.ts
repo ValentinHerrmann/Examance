@@ -30,6 +30,7 @@ export type HelpTopicId =
   | "stats"
   | "analytics"
   | "courses"
+  | "gradebook"
   | "trash"
   | "settings"
   | "agents"
@@ -66,6 +67,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     docs: "",
     sections: [
       { headingKey: "help.topics.gettingStarted.s1.h", bodyKeys: ["help.topics.gettingStarted.s1.p1", "help.topics.gettingStarted.s1.p2", "help.topics.gettingStarted.s1.p3"], docs: "" },
+      { headingKey: "help.topics.gettingStarted.home.h", bodyKeys: ["help.topics.gettingStarted.home.p1"], docs: "#navigation" },
       { headingKey: "help.topics.gettingStarted.s2.h", bodyKeys: [], bulletKeys: ["help.topics.gettingStarted.s2.l1", "help.topics.gettingStarted.s2.l2", "help.topics.gettingStarted.s2.l3", "help.topics.gettingStarted.s2.l4", "help.topics.gettingStarted.s2.l5"], docs: "workflow" },
       { headingKey: "help.topics.gettingStarted.s3.h", bodyKeys: ["help.topics.gettingStarted.s3.p1", "help.topics.gettingStarted.s3.p2"], docs: "#help-and-docs" },
       { headingKey: "help.topics.gettingStarted.s4.h", bodyKeys: ["help.topics.gettingStarted.s4.p1"], docs: "backup" },
@@ -196,6 +198,19 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.courses.s2.h", bodyKeys: ["help.topics.courses.s2.p1"], docs: "courses#exams" },
       { headingKey: "help.topics.courses.s3.h", bodyKeys: ["help.topics.courses.s3.p1"], docs: "courses#years" },
       { headingKey: "help.topics.courses.s4.h", bodyKeys: ["help.topics.courses.s4.p1"], docs: "courses#privacy" },
+    ],
+  },
+  {
+    id: "gradebook",
+    icon: faChartColumn,
+    titleKey: "help.topics.gradebook.title",
+    summaryKey: "help.topics.gradebook.summary",
+    docs: "gradebook",
+    sections: [
+      { headingKey: "help.topics.gradebook.s1.h", bodyKeys: ["help.topics.gradebook.s1.p1"], docs: "gradebook#scheme" },
+      { headingKey: "help.topics.gradebook.s2.h", bodyKeys: ["help.topics.gradebook.s2.p1"], docs: "gradebook#items" },
+      { headingKey: "help.topics.gradebook.s3.h", bodyKeys: ["help.topics.gradebook.s3.p1"], docs: "gradebook#entry" },
+      { headingKey: "help.topics.gradebook.s4.h", bodyKeys: ["help.topics.gradebook.s4.p1"], docs: "gradebook#averages" },
     ],
   },
   {

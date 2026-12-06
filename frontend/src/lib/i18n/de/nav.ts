@@ -1,4 +1,5 @@
 export const nav = {
+    home: 'Start',
     dashboard: 'Prüfungen',
     exerciseLibrary: 'Aufgabenbibliothek',
     courses: 'Kurse',

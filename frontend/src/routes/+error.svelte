@@ -33,6 +33,6 @@
       {$t("dashboard.error.title", { status })}
     </h1>
     <p class="m-0 max-w-prose text-muted">{message}</p>
-    <Button href="/">{$t("dashboard.error.returnButton")}</Button>
+    <Button href="/exams">{$t("dashboard.error.returnButton")}</Button>
   </div>
 </PageShell>

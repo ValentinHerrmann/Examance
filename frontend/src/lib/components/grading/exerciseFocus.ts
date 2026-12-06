@@ -7,7 +7,7 @@ import { activeTarget, gradingTargets, selectTarget } from '#lib/grading/grading
 import { buildExerciseRegions, offsetOf, pageAndTop, targetRegion, type RegionMap } from '#lib/grading/exerciseRegions';
 import { ExerciseGuard, GUARD_COOL_OFF_MS, type GuardAnswer, type GuardQuestion } from '#lib/grading/exerciseGuard';
 import { translate } from '#lib/i18n';
-import type { Notice } from './CanvasNotice.svelte';
+import type { Notice } from '#lib/components/ui';
 import { canvasToTemplateY, paintFocus, templateTopToCanvasY } from '#lib/grading/focusLayer';
 import type { ScoreBoxContext } from '#lib/grading/scoreBoxes';
 import type { ScoreBoxLayer } from '#lib/grading/scoreBoxLayer';

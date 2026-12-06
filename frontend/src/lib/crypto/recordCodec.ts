@@ -9,6 +9,8 @@ import type {
   ExamRecord,
   ExerciseRecord,
   ExerciseScoreRecord,
+  GradeEntryRecord,
+  GradeItemRecord,
   GradingReviewRecord,
   RosterStudentRecord,
   StudentRecord,
@@ -203,7 +205,7 @@ export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
 export const COURSE_CODEC: RecordCodec<CourseRecord> = {
   kind: 'course',
   plain: ['id', 'title', 'archivedAt', 'createdAt'],
-  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId'],
+  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme'],
   aad: (r) => aadFor('courseDetails', r.id),
 };
 
@@ -220,6 +222,21 @@ export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
   plain: ['id', 'courseId', 'studentId', 'updatedAt'],
   sealed: ['classPosition', 'joinedOn', 'leftOn', 'leftNote'],
   aad: (r) => aadFor('enrolment', r.id, r.courseId, r.studentId),
+};
+
+// Gradebook (issue #375): an item is bound to its course, a grade to its item and student, so a payload copied elsewhere fails to open.
+export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
+  kind: 'gradeItem',
+  plain: ['id', 'courseId', 'updatedAt'],
+  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom'],
+  aad: (r) => aadFor('gradeItem', r.id, r.courseId),
+};
+
+export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
+  kind: 'gradeEntry',
+  plain: ['id', 'itemId', 'studentId', 'updatedAt'],
+  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo'],
+  aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
 };
 
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {

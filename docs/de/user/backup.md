@@ -22,7 +22,7 @@ Nicht enthalten sind MC-Antwortbogen-Vorlagen (sie werden neu erzeugt) und Ihre 
 
 ## Eine einzelne Prüfung sichern {#exam-backup}
 
-**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte auf der Startseite oder in der **Übersicht** der Prüfung) mit dem Format **Wieder importierbare, passwortgeschützte Sicherung** erzeugt ein `.examance-exam`-Archiv, das nur diese Prüfung enthält, dazu ihre Aufgaben mit deren Dateien und ihre Ergebnisse. Dieselbe Sicherung ist auch ein Eintrag der Exportliste im Schritt **Export**.
+**Sichern / Weitergeben** an einer Prüfung (im Menü ihrer Karte in der Prüfungsliste oder in der **Übersicht** der Prüfung) mit dem Format **Wieder importierbare, passwortgeschützte Sicherung** erzeugt ein `.examance-exam`-Archiv, das nur diese Prüfung enthält, dazu ihre Aufgaben mit deren Dateien und ihre Ergebnisse. Dieselbe Sicherung ist auch ein Eintrag der Exportliste im Schritt **Export**.
 
 Die Dateiendung zeigt den Umfang: `.examance` für einen ganzen Arbeitsbereich, `.examance-exam` für eine einzelne Prüfung. Ältere `.bgproj`-Sicherungen lassen sich weiterhin importieren.
 
@@ -38,7 +38,7 @@ Wer ein solches Archiv importiert, kann die Prüfungen korrigieren und auswerten
 
 ## Ein Archiv importieren {#import}
 
-**Importieren** (Arbeitsbereich-Menü, Startseite oder Aufgabenbibliothek) liest ein Archiv wieder ein, in dasselbe oder ein anderes Konto, auch in einer anderen Examance-Installation. Sie brauchen das Passwort des Archivs.
+**Importieren** (Arbeitsbereich-Menü, Prüfungsliste oder Aufgabenbibliothek) liest ein Archiv wieder ein, in dasselbe oder ein anderes Konto, auch in einer anderen Examance-Installation. Sie brauchen das Passwort des Archivs.
 
 - Eine Aufgabe, die Ihnen auf dem Server bereits gehört, wird **verknüpft** statt kopiert. Aufgaben, die andere Lehrkräfte teilen, werden nie verknüpft.
 - Es wird nichts geschrieben, bevor das Archiv entschlüsselt und jeder Konflikt gelöst ist.

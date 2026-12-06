@@ -58,7 +58,7 @@ The **SVG**, **PDF** and **PNG** buttons download each chart with a transparent 
 
 The **CSV export** of the grades, for example for the school's grade management, contains pseudonym, fallback code, name, score, maximum points, percentage and grade.
 
-**Back up / transfer** on an exam (the menu of its card on the dashboard, or the exam's **Overview**) with the format **Readable ZIP** bundles one exam into a single ZIP. Pick the parts you need:
+**Back up / transfer** on an exam (the menu of its card in the exam list, or the exam's **Overview**) with the format **Readable ZIP** bundles one exam into a single ZIP. Pick the parts you need:
 
 | Part | Contains |
 |---|---|
