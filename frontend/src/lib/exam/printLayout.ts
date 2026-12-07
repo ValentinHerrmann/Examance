@@ -9,6 +9,9 @@ export type StickerSpots = 'cover' | 'sheet' | 'a3' | 'leaf';
 export type PrintMode = 'stickers' | 'copies';
 /** Pattern of every writing space (issue #228): the rest of the last page, extra pages (also those filling whole sheets) and the extra-sheet stack. */
 export type PaperStyle = 'empty' | 'squared' | 'dotted' | 'lined';
+/** Base font size of the exam sheets in pt (issue #402): the article class sizes. */
+export type FontSize = 10 | 11 | 12;
+export const FONT_SIZES: readonly FontSize[] = [10, 11, 12];
 /** Most extra pages an exam asks for at least; the print sheet may add more to fill whole sheets. */
 export const MAX_EXTRA_PAGES = 20;
 
@@ -32,12 +35,14 @@ export interface PrintSettings {
   foldStrip: boolean;
   /** Every squared answer field prints as a 5 mm dot grid (issue #314). */
   dottedFields: boolean;
+  /** Base font size of the exam sheets (issue #402). */
+  fontSize: FontSize;
 }
 
-type PrintFields = Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'printMode' | 'stickerSpots' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields'>;
+type PrintFields = Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'printMode' | 'stickerSpots' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'fontSize'>;
 
 /** What a new exam starts with; older exams read as no page codes, a cover sticker and empty writing paper. */
-export const NEW_EXAM_PRINT = { pageCodes: true, printLayout: 'duplex', printMode: 'stickers', stickerSpots: 'sheet', paperStyle: 'squared', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false } as const satisfies PrintFields;
+export const NEW_EXAM_PRINT = { pageCodes: true, printLayout: 'duplex', printMode: 'stickers', stickerSpots: 'sheet', paperStyle: 'squared', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false, fontSize: 10 } as const satisfies PrintFields;
 
 const SPOTS: ReadonlySet<string> = new Set<StickerSpots>(['cover', 'sheet', 'a3', 'leaf']);
 const PAPER: ReadonlySet<string> = new Set<PaperStyle>(['empty', 'squared', 'dotted', 'lined']);
@@ -84,6 +89,7 @@ export function printSettingsOf(exam: PrintFields): PrintSettings {
     cutCorner: exam.printMode === 'copies' || (exam.cutCorner ?? exam.digitalGrading !== false),
     foldStrip: exam.foldStrip ?? exam.digitalGrading !== false,
     dottedFields: exam.dottedFields === true,
+    fontSize: FONT_SIZES.includes(exam.fontSize as FontSize) ? (exam.fontSize as FontSize) : 10,
   };
 }
 

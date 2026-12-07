@@ -5,7 +5,7 @@
   import { t, locale, translate } from "#lib/i18n";
   import { setExamLogo, type ExamLogoChange } from "#lib/latex/logo";
   import { docsHref } from "#lib/help/docsLink";
-  import { clampExtraPages, MAX_EXTRA_PAGES, printSettingsOf, spotChoices, type PaperStyle, type PrintLayout, type PrintMode, type StickerSpots } from "#lib/exam/printLayout";
+  import { clampExtraPages, FONT_SIZES, MAX_EXTRA_PAGES, printSettingsOf, spotChoices, type FontSize, type PaperStyle, type PrintLayout, type PrintMode, type StickerSpots } from "#lib/exam/printLayout";
   import { LAYOUT_FIELDS, saveExamLayout, type ExamLayoutPatch, type LayoutField } from "#lib/exam/saveExamLayout";
   import { allScanAidsOn, type PresetFields } from "#lib/exam/layoutPresets";
   import type { SketchPart } from "#lib/exam/sheetSketch";
@@ -17,7 +17,7 @@
   import LayoutTemplateRow from "#lib/components/exam/LayoutTemplateRow.svelte";
   import { extraNotesKey, type ExtraNotes } from "#lib/db/schema";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
-  import { faBookOpen, faBraille, faCopy, faFile, faFileLines, faGripLines, faPenToSquare, faQrcode, faScissors, faSignature, faTableCells, faTag, faUser, faUserSecret, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+  import { faBookOpen, faBraille, faCopy, faFile, faFileLines, faFont, faGripLines, faPenToSquare, faQrcode, faScissors, faSignature, faTableCells, faTag, faUser, faUserSecret, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Button, Card, CrossLink, Field, Icon, SaveStatus, TextInput } from "#lib/components/ui";
   import { hasSeveralVersions } from "#lib/exam/versions";
 
@@ -43,6 +43,7 @@
   let cutCorner = $state(true);
   let foldStrip = $state(true);
   let dottedFields = $state(false);
+  let fontSize = $state<FontSize>(10);
   let printLayout = $state<PrintLayout>("duplex");
   let printMode = $state<PrintMode>("stickers");
   let stickerSpots = $state<StickerSpots>("cover");
@@ -74,6 +75,7 @@
     cutCorner = print.cutCorner;
     foldStrip = print.foldStrip;
     dottedFields = print.dottedFields;
+    fontSize = print.fontSize;
     printLayout = print.layout;
     printMode = exam.printMode === "copies" ? "copies" : "stickers";
     stickerSpots = print.stickerSpots;
@@ -98,6 +100,7 @@
       cutCorner: print.cutCorner,
       foldStrip: print.foldStrip,
       dottedFields: print.dottedFields,
+      fontSize: print.fontSize,
       printLayout: print.layout,
       printMode: rec?.printMode === "copies" ? "copies" : "stickers",
       stickerSpots: print.stickerSpots,
@@ -108,7 +111,7 @@
   }
 
   /** The current edits as record fields, for the sketch, the template match and the pictograms; `satisfies` makes a new Layout-page setting (`LAYOUT_FIELDS`) a type error until it is here, so templates keep it too. */
-  let current = $derived({ infoText, nameLine, mcCorrectionHint, pageCodes, digitalGrading, resultsQrBox, cutCorner, foldStrip, dottedFields, printLayout, printMode, stickerSpots, paperStyle, extraPages } satisfies Record<Exclude<LayoutField, "extraNotes">, unknown>);
+  let current = $derived({ infoText, nameLine, mcCorrectionHint, pageCodes, digitalGrading, resultsQrBox, cutCorner, foldStrip, dottedFields, fontSize, printLayout, printMode, stickerSpots, paperStyle, extraPages } satisfies Record<Exclude<LayoutField, "extraNotes">, unknown>);
 
   /** The fields that differ from the last save. */
   function changes(): ExamLayoutPatch {
@@ -153,7 +156,7 @@
 
   /** A template sets its settings at once, its free text only when it carries some; everything stays editable afterwards. */
   function applyTemplate(fields: PresetFields) {
-    ({ digitalGrading, resultsQrBox, cutCorner, foldStrip, nameLine, pageCodes, mcCorrectionHint, printLayout, printMode, stickerSpots, paperStyle, dottedFields } = fields);
+    ({ digitalGrading, resultsQrBox, cutCorner, foldStrip, nameLine, pageCodes, mcCorrectionHint, printLayout, printMode, stickerSpots, paperStyle, dottedFields, fontSize } = fields);
     extraPagesText = String(fields.extraPages);
     if (fields.infoText !== undefined) infoText = fields.infoText;
     if (fields.extraNotes !== undefined) extraNotes = fields.extraNotes;
@@ -355,6 +358,16 @@
           onHighlight={light} onShow={showPart}
           choices={[{ value: "mcHint", checked: mcCorrectionHint, icon: faPenToSquare, title: $t("exam.layout.choices.mcHint"), text: $t("exam.layout.choices.mcHintText"), part: "mcHint", onPick: (on) => (mcCorrectionHint = on) }]}
         />
+        <!-- The article class sizes (issue #402); exercises are written and previewed at 10pt, so a larger size can move their layout. -->
+        <LayoutChoiceRow
+          id="layout-font-size"
+          label={$t("exam.layout.font.legend")}
+          info={$t("exam.layout.font.info")}
+          choices={FONT_SIZES.map((size) => ({ value: String(size), checked: fontSize === size, icon: faFont, title: $t("exam.layout.font.size", { size }), text: $t(size === 10 ? "exam.layout.font.defaultText" : "exam.layout.font.largerText"), onPick: () => (fontSize = size) }))}
+        />
+        {#if fontSize !== 10}
+          <p class="m-0 flex min-w-0 items-start gap-1.5 text-xs text-warning-fg @2xl:pl-44"><Icon icon={faTriangleExclamation} class="mt-0.5 shrink-0" />{$t("exam.layout.font.warning")}</p>
+        {/if}
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <CrossLink href={docsHref("exams#cut-corner", $locale)}>{$t("exam.metadataEditor.cutCornerLayout")}</CrossLink>
           <CrossLink href={docsHref("exams#multi-sheet", $locale)}>{$t("exam.layout.print.guide")}</CrossLink>

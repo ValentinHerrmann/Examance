@@ -160,7 +160,7 @@ export const EXAM_CODEC: RecordCodec<ExamRecord> = {
     'infoText', 'latexPreamble', 'latexTemplate', 'gradingKey',
     // `pageBreaks` only for copies sealed before versions (issues #339, #348): `versionsOf` reads them as version A's.
     'versions', 'pageBreaks', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'printLayout', 'stickerSpots', 'printMode',
-    'paperStyle', 'extraPages', 'bookletOffsetMm', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'extraNotes', 'stepChecks',
+    'paperStyle', 'extraPages', 'bookletOffsetMm', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'fontSize', 'extraNotes', 'stepChecks',
     'isFavorite', 'archivedAt',
   ],
   aad: (r) => aadFor('exam', r.id),

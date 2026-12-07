@@ -325,7 +325,7 @@ export const exam: Translations['exam'] = {
             cover: 'Cover page',
             coverInfo: 'What the first page shows: the info text beside the QR box, a name line if you like, and the logo at the top left.',
             sheet: 'Every page',
-            sheetInfo: 'What every page carries: how to correct a cross. Corner markers, cut corner and page codes are under Grading and scan aids.',
+            sheetInfo: 'What every page carries: how to correct a cross, and the font size. Corner markers, cut corner and page codes are under Grading and scan aids.',
             printing: 'Print form',
             printingInfo: 'How the copies are made: with stickers or personalised, double-sided A4 or as a booklet, and where further stickers go. It changes filler pages, the fold and the sticker boxes, so it lives here. The Print step only asks how to print.',
         },
@@ -348,6 +348,14 @@ export const exam: Translations['exam'] = {
             foldStripText: 'Grey strip along the fold, where the booklet is cut open for scanning',
             foldStripDuplex: 'Booklets only (print form A3 booklet).',
             off: 'Grading in Examance is off for this exam (Layout step).',
+        },
+        font: {
+            legend: 'Font size',
+            info: 'Base font size of every exercise and the solution of this exam; headings and smaller text grow with it. Applies to the exam sheets only, not to the preview of single exercises.',
+            size: '{size} pt',
+            defaultText: 'Default size, in which exercises are written and previewed',
+            largerText: 'Larger text for the whole exam, e.g. for students with extra accommodations',
+            warning: 'A larger font can break the layout of exercises: lines wrap differently, tables, figures and answer fields grow wider or move to the next page. Check the preview of the whole exam before printing.',
         },
         paper: {
             heading: 'Writing space',

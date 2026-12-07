@@ -23,13 +23,14 @@ const API_FIELDS = {
   cutCorner: 'cut_corner',
   foldStrip: 'fold_strip',
   dottedFields: 'dotted_fields',
+  fontSize: 'font_size',
   extraNotes: 'extra_notes',
 } as const satisfies Partial<Record<keyof ExamRecord, string>>;
 
 export type ExamLayoutPatch = Partial<Pick<ExamRecord, keyof typeof API_FIELDS>>;
 
 /** Every setting of the Layout page, and so what a layout template keeps (issue #279); a new page setting joins here. Not the logo (own endpoint) nor the Print step's booklet offset. */
-export const LAYOUT_FIELDS = ['infoText', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'printLayout', 'printMode', 'stickerSpots', 'paperStyle', 'extraPages', 'extraNotes'] as const satisfies readonly (keyof typeof API_FIELDS)[];
+export const LAYOUT_FIELDS = ['infoText', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'fontSize', 'printLayout', 'printMode', 'stickerSpots', 'paperStyle', 'extraPages', 'extraNotes'] as const satisfies readonly (keyof typeof API_FIELDS)[];
 export type LayoutField = (typeof LAYOUT_FIELDS)[number];
 /** The free-text settings: a template applies them only after asking when they would replace the exam's own text. */
 export const LAYOUT_TEXT_FIELDS = ['infoText', 'extraNotes'] as const satisfies readonly LayoutField[];
