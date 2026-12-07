@@ -244,7 +244,7 @@ describe('merge and assign', () => {
     await store('target', [1, -2], T);
     await store('source', [-1, 2], S);
     await scoreRepository.saveMany(EXAM, 'target', [{ ...mcRow('ex', 0), submissionId: 'target', score: 3 }], key);
-    await scoreRepository.saveMany(EXAM, 'source', [{ ...mcRow('ex', 1), submissionId: 'source', score: 0 }], key);
+    await scoreRepository.saveMany(EXAM, 'source', [{ ...mcRow('ex', 1), id: 'row-ex-source', submissionId: 'source', score: 0 }], key);
     await mergeScans(EXAM, ref('source', S), ref('target', T), { key });
     expect(await scoreRepository.getBySubmissionId(EXAM, 'target', key)).toMatchObject([{ exerciseId: 'ex', score: 3 }]);
   });

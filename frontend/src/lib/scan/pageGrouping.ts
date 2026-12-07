@@ -85,7 +85,7 @@ export class BookletCollector {
   /** After the whole upload was read (so the order of pages never matters): every `ID-x` booklet whose ID now names a student, and every booklet whose sticker spells a student's raw differently (same ID, same name), joins that student's booklet, or becomes it. *ids* maps sticker IDs to raws (roster and stickers read in this upload); *move* re-keys the booklet's OMR readings; *differ* tells two version labels apart. */
   resolveIds(ids: ReadonlyMap<string, string>, move: (from: string, to: string) => void, differ: (a: string, b: string) => boolean = (a, b) => a !== b): ResolveOutcome {
     const outcome: ResolveOutcome = { unresolved: [], mixed: [], resolved: [] };
-    for (const booklet of [...this.booklets]) {
+    for (const booklet of [...this.booklets]) { // NOSONAR: a copy, as merging removes booklets from the list
       if (!this.booklets.includes(booklet)) continue;
       const idBooklet = booklet.isUnmatched ? idOfFallbackCode(booklet.fallbackCode) : null;
       const qr = studentFor(booklet, idBooklet, ids);
@@ -307,7 +307,7 @@ export function inferBackPage(booklet: Pick<StudentBooklet, "pageRefs">, ref: Pd
   if (ref.page !== undefined || ref.extra || ref.original) return null;
   const at = booklet.pageRefs.indexOf(ref);
   const prev = at > 0 ? booklet.pageRefs[at - 1] : undefined;
-  if (!prev || prev.page === undefined || prev.extra || prev.inferred || prev.original) return null;
+  if (prev?.page === undefined || prev.extra || prev.inferred || prev.original) return null;
   if (prev.doc !== ref.doc || prev.index !== ref.index - 1) return null;
   const next = prev.page + 1;
   if (prev.page % 2 === 0 || next > templatePages) return null;

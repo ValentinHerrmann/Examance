@@ -167,6 +167,6 @@ export function tiltCountAfter(refs: readonly PdfPageRef[], tilted: number, earl
   if (!refs.some((r) => r.tiltDeg !== undefined)) return undefined;
   if (!earlier) return tilted;
   if (earlier.graded) return undefined;
-  if (earlier.tiltedPages === null) return tilted ? tilted : undefined;
+  if (earlier.tiltedPages === null) return tilted || undefined;
   return earlier.tiltedPages + tilted;
 }

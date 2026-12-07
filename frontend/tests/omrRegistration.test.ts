@@ -202,8 +202,10 @@ describe("tilted pages", () => {
   it("reads a page's tilt from its corner markers", () => {
     expect(Math.abs(estimateSkew(new Scan().newMarkers().image(), SCALE)!.deg)).toBeLessThan(0.1);
     const tilted = estimateSkew(new Scan().newMarkers().rotate(4).image(), SCALE)!;
-    expect(tilted.markers).toBe(4);
+    // The turn moves the bottom-left marker off the image: three are enough.
+    expect(tilted.markers).toBe(3);
     expect(tilted.deg).toBeCloseTo(4, 0);
+    expect(estimateSkew(new Scan().newMarkers().rotate(1.5).image(), SCALE)).toMatchObject({ markers: 4, deg: expect.closeTo(1.5, 0) });
     expect(estimateSkew(new Scan().newMarkers().rotate(-2.5).image(), SCALE)!.deg).toBeCloseTo(-2.5, 0);
   });
 

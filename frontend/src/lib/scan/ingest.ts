@@ -13,7 +13,6 @@ import { createOmrRun, type OmrPageStats, type OmrRunInfo, type OmrSettingsProfi
 import { scoreRepository } from "#lib/repositories/scoreRepository";
 import { readWithTemplates, TEMPLATE_FIT_MIN, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
-import type { QrResult } from "#lib/scan/qrText";
 import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { versionIdOf } from "#lib/exam/versions";
@@ -43,7 +42,8 @@ import type {
   OmrWorkerResponse,
 } from "#lib/workers/omrWorker";
 
-export type { QrResult, PdfPageRef, StudentBooklet };
+export type { QrResult } from "#lib/scan/qrText";
+export type { PdfPageRef, StudentBooklet };
 type OmrResponse = Extract<OmrWorkerResponse, { type: "OMR_RESULT" }>;
 
 /** Index = corner number in `OmrWorkerResponse.fiducialCorners`. */

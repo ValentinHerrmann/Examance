@@ -83,19 +83,19 @@ export async function carryAttachments(lib: PdfLib, src: PDFDocument | readonly 
       await dst.attach(file.bytes, file.name, { mimeType: 'application/pdf' }); // NOSONAR: attachments keep their order
     } else if (!joined) {
       joined = true;
-      await dst.attach(await joinPdfs(lib, originals.map((f) => f.bytes)), ORIGINAL_SCAN_NAME, { mimeType: 'application/pdf', description: 'Original A3 scan (unsplit)' }); // NOSONAR: as above
+      await dst.attach(await (await joinPdfs(lib, originals.map((f) => f.bytes))).save(), ORIGINAL_SCAN_NAME, { mimeType: 'application/pdf', description: 'Original A3 scan (unsplit)' }); // NOSONAR: as above
     }
   }
 }
 
-/** The pages of *pdfs*, in order, as one PDF. */
-async function joinPdfs(lib: PdfLib, pdfs: readonly Uint8Array[]): Promise<Uint8Array> {
+/** The pages of *pdfs*, in order, as one PDF; never round-tripped while empty, as `save()` would add a blank page. */
+async function joinPdfs(lib: PdfLib, pdfs: readonly Uint8Array[]): Promise<PDFDocument> {
   const out = await lib.PDFDocument.create();
   for (const bytes of pdfs) {
     const src = await lib.PDFDocument.load(bytes); // NOSONAR: in order
     for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page); // NOSONAR: as above
   }
-  return out.save();
+  return out;
 }
 
 /** Attaches the original A3 pages *refs* (each once, in scan order) as `ORIGINAL_SCAN_NAME`, merged with any original the scan already carries. */
@@ -103,7 +103,7 @@ export async function attachOriginals(lib: PdfLib, doc: PDFDocument, refs: reado
   if (!refs.length) return;
   const priors = earlier ? readAttachments(lib, earlier).filter((f) => f.name === ORIGINAL_SCAN_NAME) : [];
   // Earlier originals first, in order.
-  const original = await lib.PDFDocument.load(await joinPdfs(lib, priors.map((f) => f.bytes)));
+  const original = await joinPdfs(lib, priors.map((f) => f.bytes));
   const seen = new Set<string>();
   for (const ref of refs) {
     const id = `${docId(ref.doc)}:${ref.index}`;
