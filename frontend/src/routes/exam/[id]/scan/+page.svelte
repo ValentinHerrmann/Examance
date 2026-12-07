@@ -12,10 +12,6 @@
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { sessionStore, awaitSessionReady } from "#lib/stores/session";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
-  import {
-    loadStudentsEncrypted,
-    openScan,
-  } from "#lib/db/dbEncryption";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
   import { omrAnswerKeysOf } from "#lib/grading/mcRerun";
@@ -56,7 +52,7 @@
   import UnmatchedScans from "#lib/components/scanning/UnmatchedScans.svelte";
   import MergeScansDialog from "#lib/components/scanning/MergeScansDialog.svelte";
   import ScannedSubmissionsTable from "#lib/components/scanning/ScannedSubmissionsTable.svelte";
-  import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
+  import ScanPreviewDialog from "#lib/components/scanning/ScanPreviewDialog.svelte";
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
   import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
@@ -118,14 +114,6 @@
   // A failed list read hides the table (an empty one would say "no submissions yet"); `readError` covers the other reads.
   let submissionsLoadError = $state("");
   let readError = $state("");
-  let previewModalOpen = $state(false);
-  let previewItem: ScannedSubmissionItem | null = $state.raw(null);
-  let previewObjectUrl: string | null = $state(null);
-  let previewIsPdf = $state(false);
-  let previewLoading = $state(false);
-  let previewError = $state("");
-  /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
-  let previewSeq = 0;
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
   let omrPool: WorkerPool<OmrWorkerRequest | OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null = null;
 
@@ -137,6 +125,7 @@
   let uploadWarnings = $state.raw<IngestWarning[]>([]);
   /** The last upload's scan report (where every page went); kept in this tab only. */
   let uploadReport = $state.raw<ScanReportRow[] | null>(null);
+  let previewDialog: ScanPreviewDialog | undefined = $state();
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
   let straightenDialog: StraightenPagesDialog | undefined = $state();
   let mergeDialog: MergeScansDialog | undefined = $state();
@@ -221,9 +210,6 @@
     return () => {
       qrPool?.terminate();
       omrPool?.terminate();
-      if (previewObjectUrl) {
-        URL.revokeObjectURL(previewObjectUrl);
-      }
     };
   });
 
@@ -302,78 +288,6 @@
   }
 
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-  async function openPreview(item: ScannedSubmissionItem) {
-    closePreview();
-    const seq = previewSeq;
-    previewItem = item;
-    previewModalOpen = true;
-    previewLoading = true;
-    previewError = "";
-
-    const session = get(sessionStore);
-    const key = session.sessionKey;
-    const fallbackKey = session.fallbackSessionKey;
-    let scanCt = item.scanCt;
-    let scanIv = item.scanIv;
-
-    if (!scanCt || !scanIv) {
-      try {
-        const fullSub = await submissionRepository.getById(examId, item.id, key || fallbackKey);
-        if (seq !== previewSeq) return;
-        if (fullSub) {
-          scanCt = fullSub.scanCt;
-          scanIv = fullSub.scanIv;
-        }
-      } catch (err) {
-        if (seq !== previewSeq) return;
-        previewLoading = false;
-        previewError = translate("scanning.errorLoadScan", { message: errorText(err) });
-        return;
-      }
-    }
-
-    // Two different faults: the server returned no scan bytes, or this tab holds no key to open them.
-    if (!scanCt || !scanIv || (!key && !fallbackKey)) {
-      previewLoading = false;
-      previewError = translate(!scanCt || !scanIv ? "scanning.errorPreviewNoScan" : "scanning.errorNoSessionKey");
-      return;
-    }
-
-    try {
-      const decryptedBytes = await openScan(item.id, scanCt, scanIv, (key || fallbackKey)!, fallbackKey);
-      if (seq !== previewSeq) return;
-      const isPdf =
-        decryptedBytes.length > 4 &&
-        decryptedBytes[0] === 0x25 && // %
-        decryptedBytes[1] === 0x50 && // P
-        decryptedBytes[2] === 0x44 && // D
-        decryptedBytes[3] === 0x46; // F
-
-      previewIsPdf = isPdf;
-      const mimeType = isPdf ? "application/pdf" : "image/png";
-      const blob = new Blob([decryptedBytes as BlobPart], { type: mimeType });
-      previewObjectUrl = URL.createObjectURL(blob);
-    } catch (err) {
-      if (seq !== previewSeq) return;
-      console.error("Preview decryption failed:", err);
-      previewError = translate("scanning.errorPreviewDecrypt");
-    } finally {
-      if (seq === previewSeq) previewLoading = false;
-    }
-  }
-
-  function closePreview() {
-    previewSeq++;
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl = null;
-    }
-    previewModalOpen = false;
-    previewItem = null;
-    previewIsPdf = false;
-    previewError = "";
-  }
 
   async function handleDeleteScan(item: ScannedSubmissionItem) {
     if (!confirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) return;
@@ -627,7 +541,7 @@
       {exportingId}
       busy={isProcessing}
       {isGraded}
-      onPreview={openPreview}
+      onPreview={(item) => void previewDialog?.open(item)}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
       onStraighten={(item) => straightenDialog?.open([{ id: item.id, label: item.studentName || item.fallbackCode }])}
@@ -650,13 +564,4 @@
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />
 {/if}
 
-<ScanPreviewModal
-  open={previewModalOpen}
-  item={previewItem}
-  exam={fileExam}
-  objectUrl={previewObjectUrl}
-  isPdf={previewIsPdf}
-  loading={previewLoading}
-  error={previewError}
-  onClose={closePreview}
-/>
+<ScanPreviewDialog bind:this={previewDialog} {examId} exam={fileExam} />
