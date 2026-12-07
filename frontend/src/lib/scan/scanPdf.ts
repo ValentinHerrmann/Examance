@@ -73,19 +73,37 @@ export function readAttachments(lib: PdfLib, doc: PDFDocument): { name: string; 
   return files;
 }
 
-/** Re-attaches every file of *src* to *dst*: a scan rebuilt from pages (split, merge) keeps its original A3 pages. */
-export async function carryAttachments(lib: PdfLib, src: PDFDocument, dst: PDFDocument): Promise<void> {
-  for (const file of readAttachments(lib, src)) await dst.attach(file.bytes, file.name, { mimeType: 'application/pdf' }); // NOSONAR: attachments keep their order
+/** Re-attaches every file of *src* (one scan, or several merged into *dst*) to *dst*: a scan rebuilt from pages (split, merge) keeps its original A3 pages; several originals become one, in order. */
+export async function carryAttachments(lib: PdfLib, src: PDFDocument | readonly PDFDocument[], dst: PDFDocument): Promise<void> {
+  const files = ('getPages' in src ? [src] : src).flatMap((doc) => readAttachments(lib, doc));
+  const originals = files.filter((f) => f.name === ORIGINAL_SCAN_NAME);
+  let joined = false;
+  for (const file of files) {
+    if (file.name !== ORIGINAL_SCAN_NAME || originals.length === 1) {
+      await dst.attach(file.bytes, file.name, { mimeType: 'application/pdf' }); // NOSONAR: attachments keep their order
+    } else if (!joined) {
+      joined = true;
+      await dst.attach(await joinPdfs(lib, originals.map((f) => f.bytes)), ORIGINAL_SCAN_NAME, { mimeType: 'application/pdf', description: 'Original A3 scan (unsplit)' }); // NOSONAR: as above
+    }
+  }
+}
+
+/** The pages of *pdfs*, in order, as one PDF. */
+async function joinPdfs(lib: PdfLib, pdfs: readonly Uint8Array[]): Promise<Uint8Array> {
+  const out = await lib.PDFDocument.create();
+  for (const bytes of pdfs) {
+    const src = await lib.PDFDocument.load(bytes); // NOSONAR: in order
+    for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page); // NOSONAR: as above
+  }
+  return out.save();
 }
 
 /** Attaches the original A3 pages *refs* (each once, in scan order) as `ORIGINAL_SCAN_NAME`, merged with any original the scan already carries. */
 export async function attachOriginals(lib: PdfLib, doc: PDFDocument, refs: readonly { doc: PDFDocument; index: number }[], earlier: PDFDocument | null = null): Promise<void> {
   if (!refs.length) return;
-  const original = await lib.PDFDocument.create();
-  for (const prior of earlier ? readAttachments(lib, earlier).filter((f) => f.name === ORIGINAL_SCAN_NAME) : []) {
-    const src = await lib.PDFDocument.load(prior.bytes); // NOSONAR: earlier originals first, in order
-    for (const page of await original.copyPages(src, src.getPageIndices())) original.addPage(page); // NOSONAR: as above
-  }
+  const priors = earlier ? readAttachments(lib, earlier).filter((f) => f.name === ORIGINAL_SCAN_NAME) : [];
+  // Earlier originals first, in order.
+  const original = await lib.PDFDocument.load(await joinPdfs(lib, priors.map((f) => f.bytes)));
   const seen = new Set<string>();
   for (const ref of refs) {
     const id = `${docId(ref.doc)}:${ref.index}`;

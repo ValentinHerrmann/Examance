@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { faArrowDownUpAcrossLine, faEraser, faEye, faPenToSquare, faRotateLeft, faScissors } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowDownUpAcrossLine, faCodeMerge, faEraser, faEye, faPenToSquare, faRotateLeft, faScissors } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { gradeHref } from "#lib/utils/links";
@@ -33,6 +33,8 @@
     onExportPdf: (item: ScannedSubmissionItem) => void;
     onSplit: (item: ScannedSubmissionItem) => void;
     onRearrange: (item: ScannedSubmissionItem) => void;
+    /** Merges the scan into another one or assigns it to a student. */
+    onMerge: (item: ScannedSubmissionItem) => void;
     /** Turns the scan's tilted pages straight. */
     onStraighten: (item: ScannedSubmissionItem) => void;
     /** Opens the straighten dialog for every scan that may hold tilted pages. */
@@ -52,6 +54,7 @@
     onExportPdf,
     onSplit,
     onRearrange,
+    onMerge,
     onStraighten,
     onStraightenAll,
     onDeleteGrading,
@@ -175,6 +178,7 @@
                       <MenuItem icon={faArrowDownUpAcrossLine} onSelect={() => { close(); onRearrange(item); }}>{$t("scanning.submissionsTable.rearrange")}</MenuItem>
                       <MenuItem icon={faRotateLeft} onSelect={() => { close(); onStraighten(item); }}>{$t("scanning.submissionsTable.straighten")}</MenuItem>
                       <MenuItem icon={faScissors} onSelect={() => { close(); onSplit(item); }}>{$t("scanning.submissionsTable.split")}</MenuItem>
+                      <MenuItem icon={faCodeMerge} onSelect={() => { close(); onMerge(item); }}>{$t("scanning.merge.menu")}</MenuItem>
                       <MenuItem icon={faEraser} disabled={!isGraded(item)} onSelect={() => { close(); onDeleteGrading(item); }}>{$t("scanning.submissionsTable.deleteGrading")}</MenuItem>
                       <MenuItem icon={actionIcons.delete} danger onSelect={() => { close(); onDelete(item); }}>{$t("scanning.submissionsTable.delete")}</MenuItem>
                     {/snippet}
