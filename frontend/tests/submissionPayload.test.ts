@@ -28,4 +28,12 @@ describe('submissionServerPayload', () => {
     expect(payload.scan_iv_b64).toBeUndefined();
     expect(payload.annotation_ciphertext_b64).toBeDefined();
   });
+
+  // Regression: a grading save echoed the tilted-page count its tab had read, undoing a straighten done meanwhile.
+  it('never sends the record\'s tilted-page count, only an explicit one', async () => {
+    const read = { ...sub, tiltedPages: 2 } as SubmissionRecord;
+    expect('tilted_pages' in (await submissionServerPayload(read, { omitScan: true }))).toBe(false);
+    expect((await submissionServerPayload(read, { tilt: 0 })).tilted_pages).toBe(0);
+    expect((await submissionServerPayload(read, { tilt: null })).tilted_pages).toBeNull();
+  });
 });

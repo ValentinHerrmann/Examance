@@ -1,8 +1,9 @@
-/** Web Worker for OMR and fiducial alignment: binarize (Otsu), locate the 4 corner fiducials (largest dark blob per quadrant), homography (4-point DLT, 3-point affine fallback), sample each bubble's fill ratio, score via mcScore.ts. No OpenCV.js: bubble positions come from the PDF's `omr://` link annotations ("Prepare OMR"); only fiducials are detected. */
+/** Web Worker for OMR and fiducial alignment: binarize (Otsu), locate the 4 corner fiducials (the set of candidates that forms the page), homography (4-point DLT, 3-point affine fallback), sample each bubble's fill ratio, score via mcScore.ts. No OpenCV.js: bubble positions come from the PDF's `omr://` link annotations ("Prepare OMR"); only fiducials are detected. */
 
 import type { OmrPageTemplate } from '#lib/db/schema';
 import { buildAffine3, bubbleBBoxInImage, registerPage, transformPoint, type Homography } from '#lib/grading/omrRegistration';
 import { computeMcScore, type McQuestionType } from '#lib/grading/mcScore';
+import { estimateSkew } from '#lib/scan/straighten';
 import {
   normalizeOmrParams,
   type OmrDetectionParams,
@@ -44,6 +45,8 @@ export interface OmrWorkerRequest {
   answerKeys: OmrExerciseAnswerKey[];
   /** Detection thresholds for this run (`omrSettings.ts`). Absent → built-in defaults. The caller snapshots these once per run and stamps the same object into `omrMeta.run`. */
   params?: OmrDetectionParams;
+  /** Also measure the page's tilt (upload only): saves posting the page's pixels a second time. */
+  measureTilt?: boolean;
 }
 
 export interface OmrBubbleReading {
@@ -87,6 +90,8 @@ export type OmrWorkerResponse =
       fiducialCorners: number[];
       /** Registration diagnostics for this page — persisted with each score for future calibration. */
       pageStats: OmrPageStats;
+      /** With `measureTilt`: the page's tilt, clockwise on screen; null when no consistent markers were found. */
+      tiltDeg?: number | null;
     }
   | { type: 'ERROR'; message: string };
 
@@ -115,6 +120,33 @@ function handleRegister(req: OmrRegisterRequest) {
     console.warn('[omrWorker] registration failed:', err);
   }
   self.postMessage({ type: 'REGISTER_RESULT', id: req.id, homography } satisfies OmrRegisterResponse);
+}
+
+/** Upload only: the page's tilt from its corner markers, so the upload can name tilted pages (docs/dev/omr.md "Tilted pages"); the page itself is never turned here. */
+export interface OmrTiltRequest {
+  type: 'MEASURE_TILT';
+  imageData: ImageData;
+  scanScale: number;
+}
+
+export interface OmrTiltResponse {
+  type: 'TILT_RESULT';
+  /** Clockwise on screen; null when no consistent set of markers was found. */
+  tiltDeg: number | null;
+}
+
+/** A failed estimate is no reading, never a failed page. */
+function tiltOf(imageData: ImageData, scanScale: number): number | null {
+  try {
+    return estimateSkew(imageData, scanScale)?.deg ?? null;
+  } catch (err) {
+    console.warn('[omrWorker] tilt estimate failed:', err);
+    return null;
+  }
+}
+
+function handleTilt(req: OmrTiltRequest) {
+  self.postMessage({ type: 'TILT_RESULT', tiltDeg: tiltOf(req.imageData, req.scanScale) } satisfies OmrTiltResponse);
 }
 
 // Every threshold below comes from `OmrDetectionParams` (lib/grading/omrSettings.ts), whose defaults are the constants this file used to hardcode.
@@ -396,12 +428,17 @@ function processPage(req: OmrWorkerRequest): OmrWorkerResponse {
       ...(quality.angleDeg !== undefined ? { angleDeg: quality.angleDeg } : {}),
       ...(fit !== undefined ? { templateFit: fit, templateFitBoxes: templateFitBoxes(bubbles) } : {}),
     },
+    ...(req.measureTilt ? { tiltDeg: tiltOf(imageData, scanScale) } : {}),
   };
 }
 
-self.onmessage = (event: MessageEvent<OmrWorkerRequest | OmrRegisterRequest>) => {
+self.onmessage = (event: MessageEvent<OmrWorkerRequest | OmrRegisterRequest | OmrTiltRequest>) => {
   if (event.data.type === 'REGISTER_PAGE') {
     handleRegister(event.data);
+    return;
+  }
+  if (event.data.type === 'MEASURE_TILT') {
+    handleTilt(event.data);
     return;
   }
   try {

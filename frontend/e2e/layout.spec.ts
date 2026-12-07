@@ -20,6 +20,7 @@ const viewportWidth = (page: Page) => page.viewportSize()!.width;
 
 for (const theme of THEMES) {
   test(`[layout] routes do not scroll the document or overflow (${theme})`, async ({ page }) => {
+    test.setTimeout(240_000); // one test visits every main route after a sign-in; the default 120 s ran out on slow CI runners
     await pinTheme(page, theme);
     const examId = await seedWorkspace(page, { course: true });
 

@@ -19,7 +19,7 @@ import { scanViewport } from "#lib/scan/scanViewport";
 import { spawnOmrWorker } from "#lib/workers/spawn";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ExerciseRecord, ExerciseScoreRecord, SubmissionRecord } from "#lib/db/schema";
-import type { OmrExerciseAnswerKey, OmrWorkerRequest, OmrWorkerResponse } from "#lib/workers/omrWorker";
+import type { OmrExerciseAnswerKey, OmrTiltRequest, OmrTiltResponse, OmrWorkerRequest, OmrWorkerResponse } from "#lib/workers/omrWorker";
 
 /** The answer keys the OMR worker scores bubbles with; keyed by exercise id, so one list serves every version (each template holds only its version's boxes). */
 export function omrAnswerKeysOf(mcExercises: readonly ExerciseRecord[]): OmrExerciseAnswerKey[] {
@@ -32,12 +32,16 @@ export function omrAnswerKeysOf(mcExercises: readonly ExerciseRecord[]): OmrExer
   }));
 }
 
-/** One dedicated OMR worker, one request at a time. */
-export function spawnOmrRunner(): { run: (req: OmrWorkerRequest) => Promise<OmrWorkerResponse>; terminate: () => void } {
+/** One dedicated OMR worker, one request at a time; `measureTilt` reads a page's tilt off the main thread (docs/dev/omr.md "Tilted pages"). */
+export function spawnOmrRunner(): {
+  run: (req: OmrWorkerRequest) => Promise<OmrWorkerResponse>;
+  measureTilt: (imageData: ImageData, scanScale: number) => Promise<number | null>;
+  terminate: () => void;
+} {
   const worker = spawnOmrWorker();
-  const run = (req: OmrWorkerRequest): Promise<OmrWorkerResponse> =>
+  const send = <Res>(req: OmrWorkerRequest | OmrTiltRequest): Promise<Res> =>
     new Promise((resolve, reject) => {
-      const onMessage = (event: MessageEvent<OmrWorkerResponse>) => {
+      const onMessage = (event: MessageEvent<Res>) => {
         worker.removeEventListener("message", onMessage);
         worker.removeEventListener("error", onError);
         resolve(event.data);
@@ -51,7 +55,11 @@ export function spawnOmrRunner(): { run: (req: OmrWorkerRequest) => Promise<OmrW
       worker.addEventListener("error", onError);
       worker.postMessage(req);
     });
-  return { run, terminate: () => worker.terminate() };
+  return {
+    run: (req) => send<OmrWorkerResponse>(req),
+    measureTilt: async (imageData, scanScale) => (await send<OmrTiltResponse>({ type: "MEASURE_TILT", imageData, scanScale })).tiltDeg ?? null,
+    terminate: () => worker.terminate(),
+  };
 }
 
 export interface RereadCounts {
@@ -80,7 +88,8 @@ const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =
     return p && (p.bubbles.length > 0 || p.fiducials.length > 0);
   });
 
-async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
+/** One stored scan page rendered at *scanScale* (as the upload read it); null without a 2D context. */
+export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
   const pdfPage = await pdfDoc.getPage(pageNum);
   const viewport = scanViewport(pdfPage, scanScale);
   const canvas = document.createElement("canvas");

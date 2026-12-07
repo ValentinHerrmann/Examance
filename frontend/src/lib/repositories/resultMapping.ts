@@ -27,6 +27,7 @@ export function mapApiToSubmissionRecord(s: any, fallbackExamId: string): Submis
     pseudonymVersion: serverVersion(s),
     totalScore: s.total_score ?? s.totalScore,
     ...((s.version_id ?? s.versionId) ? { versionId: s.version_id ?? s.versionId } : {}),
+    tiltedPages: s.tilted_pages ?? null,
     createdAt: s.created_at || s.createdAt || new Date().toISOString(),
     scanCt: s.scan_ciphertext_b64 ? base64ToUint8Array(s.scan_ciphertext_b64) : undefined,
     scanIv: s.scan_iv_b64 ? base64ToUint8Array(s.scan_iv_b64) : undefined,

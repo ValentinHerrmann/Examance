@@ -8,7 +8,7 @@ import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord
 import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { studentRepository } from '../src/lib/repositories/studentRepository';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
-import { deleteScans, loadScanForRearrange, rearrangeScan, splitScan, SplitRefused } from '../src/lib/scan/scanActions';
+import { assignScan, deleteScans, loadScanForRearrange, mergeScans, rearrangeScan, splitScan, SplitRefused, tiltCountToStore } from '../src/lib/scan/scanActions';
 import { addPlaceholderPage, placeholderOf } from '../src/lib/scan/scanPdf';
 import { arrangementOf, movePage } from '../src/lib/scan/pageArrangement';
 import * as pdfLib from 'pdf-lib';
@@ -20,7 +20,10 @@ import { offlineQueue } from '../src/lib/services/offlineQueue';
 import { uint8ArrayToBase64 } from '../src/lib/crypto/aesGcm';
 
 // The MC re-read needs a template and a worker; the rearrange tests check the pages and rows only.
-vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn(async () => false) }));
+vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn(async () => false), renderScanPage: vi.fn(async () => null), spawnOmrRunner: vi.fn(() => ({ run: vi.fn(), measureTilt: vi.fn(async () => null), terminate: vi.fn() })) }));
+
+// A two-page exam template, for the merge's slots.
+vi.mock('../src/lib/grading/omrTemplatePins', () => ({ versionCandidatesLoader: () => async () => ({ candidates: [{ payload: { pages: [{}, {}] } }] }) }));
 
 vi.mock('../src/lib/api/client', () => ({
   api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -170,5 +173,120 @@ describe('scan split and delete (issue #292)', () => {
       const lost = { slots: arrangementOf([null, 2, null, null], 3).slots, tail: [] };
       await expect(rearrangeScan(EXAM, 'sub-1', lost, { key })).rejects.toMatchObject({ key: 'scanning.rearrange.stale' });
     });
+  });
+});
+
+describe('tiltCountToStore', () => {
+  it('counts an unmeasured scan', () => {
+    expect(tiltCountToStore(null, 2)).toBe(2);
+    expect(tiltCountToStore(undefined, 0)).toBe(0);
+  });
+
+  // Regression: a marked scan whose pages now measure below the notice threshold kept its marker for good.
+  it('follows a new reading of a marked scan, so a marker the dialog cannot act on goes away', () => {
+    expect(tiltCountToStore(1, 0)).toBe(0);
+    expect(tiltCountToStore(2, 2)).toBeUndefined();
+  });
+
+  it('keeps a reviewed scan reviewed', () => {
+    expect(tiltCountToStore(0, 3)).toBeUndefined();
+  });
+});
+
+describe('merge and assign', () => {
+  let key: CryptoKey;
+  const T = 'b'.repeat(64);
+  const S = 'c'.repeat(64);
+  const ref = (id: string, pseudonymHmac: string, fromList = false) => ({ id, pseudonymHmac, pseudonymVersion: 2 as const, createdAt: '2026-11-01T00:00:00Z', fromList });
+
+  /** A scan whose pages are scanned pages of width 500 + n, or placeholders for `-n`. */
+  async function store(id: string, pages: number[], pseudonymHmac: string, extra: Partial<SubmissionRecord> = {}, tilt?: number) {
+    const doc = await PDFDocument.create();
+    for (const p of pages) {
+      if (p < 0) await addPlaceholderPage(pdfLib, doc, -p);
+      else doc.addPage([500 + p, 842]);
+    }
+    const { ct, iv } = await sealScan(id, await doc.save(), key);
+    await submissionRepository.save({ id, examId: EXAM, pseudonymHmac, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z', ...extra }, key, tilt === undefined ? {} : { tilt });
+    await studentRepository.save({ examId: EXAM, pseudonymHmac, pseudonymVersion: 2, fallbackCode: id, piiCt: new Uint8Array([0]), piiIv: new Uint8Array(12) } as StudentRecord, key);
+  }
+
+  async function pagesOf(id: string): Promise<number[]> {
+    const sub = await submissionRepository.getById(EXAM, id, key);
+    const doc = await PDFDocument.load(await openScan(id, sub!.scanCt!, sub!.scanIv!, key));
+    return doc.getPages().map((p) => {
+      const missing = placeholderOf(pdfLib, p);
+      return missing === null ? Math.round(p.getWidth()) - 500 : -missing;
+    });
+  }
+
+  beforeEach(async () => {
+    await Promise.all([db.submissions.clear(), db.exerciseScores.clear(), db.examStudents.clear(), db.trash.clear()]);
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('fills the target\'s placeholder, moves the MC rows with their page and trashes the source', async () => {
+    await store('target', [1, -2, 3, 4], T);
+    await store('source', [-1, 2], S);
+    await scoreRepository.saveMany(EXAM, 'source', [{ ...mcRow('ex-2', 1), submissionId: 'source' }], key);
+    await expect(mergeScans(EXAM, ref('source', S), ref('target', T), { key })).resolves.toMatchObject({ filled: [2], appended: 0 });
+    expect(await pagesOf('target')).toEqual([1, 2, 3, 4]);
+    expect(await submissionRepository.getById(EXAM, 'source', key)).toBeNull();
+    expect(await scoreRepository.getBySubmissionId(EXAM, 'target', key)).toMatchObject([{ exerciseId: 'ex-2', omrMeta: { detections: { pageIndex: 1 } } }]);
+    expect((await studentRepository.getByExamId(EXAM, key)).map((st) => st.pseudonymHmac)).toEqual([T]);
+  });
+
+  it('keeps the target\'s row when both scans read the same question', async () => {
+    await store('target', [1, -2], T);
+    await store('source', [-1, 2], S);
+    await scoreRepository.saveMany(EXAM, 'target', [{ ...mcRow('ex', 0), submissionId: 'target', score: 3 }], key);
+    await scoreRepository.saveMany(EXAM, 'source', [{ ...mcRow('ex', 1), id: 'row-ex-source', submissionId: 'source', score: 0 }], key);
+    await mergeScans(EXAM, ref('source', S), ref('target', T), { key });
+    expect(await scoreRepository.getBySubmissionId(EXAM, 'target', key)).toMatchObject([{ exerciseId: 'ex', score: 3 }]);
+  });
+
+  it('refuses a hand-graded source, the same scan and another version, and changes nothing', async () => {
+    await store('target', [1, -2], T);
+    await store('source', [-1, 2], S, { annotationCt: new Uint8Array([1]), annotationIv: new Uint8Array(12) });
+    await expect(mergeScans(EXAM, ref('source', S), ref('target', T), { key })).rejects.toMatchObject({ key: 'scanning.merge.sourceGraded' });
+    await expect(mergeScans(EXAM, ref('target', T), ref('target', T), { key })).rejects.toBeInstanceOf(SplitRefused);
+    await store('other', [-1, 2], S, { versionId: 'v-b' });
+    await expect(mergeScans(EXAM, ref('other', S), ref('target', T), { key })).rejects.toMatchObject({ key: 'scanning.merge.otherVersion' });
+    expect(await pagesOf('target')).toEqual([1, -2]);
+  });
+
+  it('adds both scans\' tilted pages, and treats an unset version as the default one', async () => {
+    const exam = { id: EXAM, versions: [{ id: 'v-a', kind: 'group' as const, label: 'A', orderIndex: 0, pageBreaks: null }, { id: 'v-b', kind: 'group' as const, label: 'B', orderIndex: 1, pageBreaks: null }] };
+    await store('target', [1, -2], T, {}, 1);
+    await store('source', [-1, 2], S, { versionId: 'v-a' }, 2);
+    await mergeScans(EXAM, ref('source', S), ref('target', T), { key, exam });
+    expect(await pagesOf('target')).toEqual([1, 2]);
+    expect((await submissionRepository.getById(EXAM, 'target', key))?.tiltedPages).toBe(3);
+  });
+
+  it('notes when the scan\'s version is not the student\'s planned one', async () => {
+    const exam = { id: EXAM, versions: [{ id: 'v-a', kind: 'group' as const, label: 'A', orderIndex: 0, pageBreaks: null }, { id: 'v-b', kind: 'group' as const, label: 'B', orderIndex: 1, pageBreaks: null }] };
+    await store('source', [1, 2], S, { versionId: 'v-b' });
+    const student = { pseudonymHmac: T, pseudonymVersion: 2 as const, versionId: 'v-a', studentName: 'Muster, Anna' };
+    await expect(assignScan(EXAM, ref('source', S), student, { key, exam })).resolves.toEqual({ student: 'Muster, Anna', scanned: 'B', planned: 'A' });
+  });
+
+  it('assigns a scan to a student without one and trashes the unmatched student', async () => {
+    await store('source', [1, 2], S);
+    const student = { pseudonymHmac: T, pseudonymVersion: 2 as const };
+    await assignScan(EXAM, ref('source', S), student, { key });
+    expect((await submissionRepository.getById(EXAM, 'source', key))?.pseudonymHmac).toBe(T);
+    expect(await pagesOf('source')).toEqual([1, 2]);
+    expect((await studentRepository.getByExamId(EXAM, key)).map((st) => st.pseudonymHmac)).not.toContain(S);
+  });
+
+  it('refuses to assign to a student who already has a scan', async () => {
+    await store('target', [1, 2], T);
+    await store('source', [1, 2], S);
+    await expect(assignScan(EXAM, ref('source', S), { pseudonymHmac: T, pseudonymVersion: 2 }, { key })).rejects.toMatchObject({ key: 'scanning.merge.hasScan' });
   });
 });

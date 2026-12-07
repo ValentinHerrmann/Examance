@@ -301,8 +301,8 @@ export async function loadSubmissionsEncrypted(
   return submissionRepository.getAll(key, undefined, opts);
 }
 
-export async function saveSubmissionEncrypted(submission: SubmissionRecord, key: CryptoKey | null): Promise<string> {
-  await submissionRepository.save(submission, key);
+export async function saveSubmissionEncrypted(submission: SubmissionRecord, key: CryptoKey | null, opts: { tilt?: number | null } = {}): Promise<string> {
+  await submissionRepository.save(submission, key, opts);
   return submission.id;
 }
 

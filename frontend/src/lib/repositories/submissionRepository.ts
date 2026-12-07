@@ -30,6 +30,8 @@ type PayloadOpts = {
   omitScan?: boolean;
   /** IV of the layer the writer started from (null = none); absent skips the server's compare-and-set. */
   ifAnnotationIv?: Uint8Array | null;
+  /** Writes the tilted-page count (null clears it); absent keeps the stored one. Never taken from the record: a tab's copy is stale once a straighten or an upload changed it (docs/dev/omr.md "Tilted pages"). */
+  tilt?: number | null;
 };
 
 /** The `POST /exams/{id}/submissions` body for a decrypted submission (scan bytes stay sealed). */
@@ -45,6 +47,7 @@ export async function submissionServerPayload(submission: SubmissionRecord, opts
     total_score: submission.totalScore ?? null,
     // Absent keeps the stored version (issues #339, #348).
     version_id: submission.versionId || undefined,
+    ...(opts.tilt === undefined ? {} : { tilted_pages: opts.tilt }),
     scan_ciphertext_b64: sendScan && submission.scanCt ? uint8ArrayToBase64(submission.scanCt) : undefined,
     scan_iv_b64: sendScan && submission.scanIv ? uint8ArrayToBase64(submission.scanIv) : undefined,
     annotation_ciphertext_b64: submission.annotationCt ? uint8ArrayToBase64(submission.annotationCt) : undefined,
@@ -93,7 +96,10 @@ async function saveLocal(submission: SubmissionRecord, key: CryptoKey | null, op
   // A legacy plaintext row holds its total in the clear, so it moves into the new sealed payload.
   const legacyTotal = stored && !stored.payloadCt && keyed.totalScore === undefined && !opts.clearTotal ? stored.totalScore : undefined;
   const encrypted = await encryptSubmission(legacyTotal === undefined ? keyed : { ...keyed, totalScore: legacyTotal }, key);
-  await db.submissions.put(mergeStoredRow(stored, encrypted, keyed, opts));
+  const row = mergeStoredRow(stored, encrypted, keyed, opts);
+  // Like the server: only an explicit write changes the count.
+  row.tiltedPages = opts.tilt === undefined ? (stored?.tiltedPages ?? null) : opts.tilt;
+  await db.submissions.put(row);
 }
 
 /** All-server write: the upsert, then the total clear it cannot express. */

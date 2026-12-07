@@ -152,7 +152,7 @@ interface Blob {
 }
 
 /** Flood-fills the 4-connected dark blob containing `start` inside the window, marking it visited. */
-function floodFillBlob(s: FiducialSearch, start: number): Blob {
+function floodFillBlob(s: Pick<FiducialSearch, 'dark' | 'visited' | 'width' | 'box'>, start: number): Blob {
   const { dark, visited, width } = s;
   const [qx0, qy0, qx1, qy1] = s.box;
   const sx = start % width;
@@ -198,19 +198,47 @@ function fiducialCandidate(s: FiducialSearch, b: Blob): { x: number; y: number; 
   return dist > s.maxDistPx ? null : { x, y, dist };
 }
 
-/** Finds the connected dark blob in the search window that best matches a fiducial, scored by proximity to the template-expected position rather than area: a logo or student QR in the same quadrant is often the largest blob but is filtered out by the area/aspect checks. */
-function findBestFiducialBlob(s: FiducialSearch): { x: number; y: number } | null {
+/** A blob accepted as a possible fiducial: centroid and distance from the expected position. */
+interface FiducialHit {
+  x: number;
+  y: number;
+  dist: number;
+}
+
+/** Most candidates kept per corner: a glued-on reprint adds a second marker, rarely more. */
+const MAX_CANDIDATES = 4;
+
+/** Every connected dark blob in the search window that passes the fiducial checks, closest to the template-expected position first (proximity, not area: a logo or student QR in the same quadrant is often the largest blob but is filtered out by the area/aspect checks). */
+function findFiducialCandidates(s: FiducialSearch): FiducialHit[] {
   const [qx0, qy0, qx1, qy1] = s.box;
-  let best: { x: number; y: number; dist: number } | null = null;
+  const hits: FiducialHit[] = [];
   for (let y = qy0; y < qy1; y++) {
     for (let x = qx0; x < qx1; x++) {
       const idx = y * s.width + x;
       if (s.visited[idx] || !s.dark[idx]) continue;
       const candidate = fiducialCandidate(s, floodFillBlob(s, idx));
-      if (candidate && (!best || candidate.dist < best.dist)) best = candidate;
+      if (candidate) hits.push(candidate);
     }
   }
-  return best ? { x: best.x, y: best.y } : null;
+  hits.sort((a, b) => a.dist - b.dist);
+  return hits.slice(0, MAX_CANDIDATES);
+}
+
+/** Centres of solid, roughly square dark blobs of about *expectedAreaPx* anywhere on the page: half to twice the area, at least 60 % of the bounding box filled (a marker turned by up to 10° still is; a QR finder ring is not). */
+export function squareBlobs(dark: Uint8Array, width: number, height: number, expectedAreaPx: number): [number, number][] {
+  const search = { dark, visited: new Uint8Array(width * height), width, box: [0, 0, width, height] as [number, number, number, number] };
+  const side = Math.sqrt(expectedAreaPx);
+  const out: [number, number][] = [];
+  for (let idx = 0; idx < dark.length; idx++) {
+    if (search.visited[idx] || !dark[idx]) continue;
+    const b = floodFillBlob(search, idx);
+    if (b.area < expectedAreaPx * 0.5 || b.area > expectedAreaPx * 2) continue;
+    const bw = b.maxX - b.minX + 1;
+    const bh = b.maxY - b.minY + 1;
+    if (Math.max(bw, bh) > side * 1.6 || Math.min(bw, bh) < side * 0.6 || b.area < bw * bh * 0.6) continue;
+    out.push([b.sumX / b.area, b.sumY / b.area]);
+  }
+  return out;
 }
 
 /** Quadrant bounds [x0,y0,x1,y1) to search for a given corner, per the 0=BL,1=BR,2=TR,3=TL convention. */
@@ -268,7 +296,7 @@ export interface PageRegistration {
   H: Homography | null;
 }
 
-/** Searches one corner's fiducial in its quadrant, then in a tight window around the expected spot (e.g. when it merged with nearby content). Returns its expected and detected pixel position. */
+/** Searches one corner's fiducial candidates in its quadrant, then in a tight window around the expected spot (e.g. when it merged with nearby content). Returns its expected pixel position and the candidates, nearest first. */
 function locateFiducial(
   corner: 0 | 1 | 2 | 3,
   template: OmrFiducialRect,
@@ -276,7 +304,7 @@ function locateFiducial(
   pageHeightPt: number,
   scanScale: number,
   params: OmrDetectionParams
-): { expected: [number, number]; detected: [number, number] } | null {
+): { expected: [number, number]; candidates: FiducialHit[] } | null {
   const { dark, visited, width, height } = scan;
   const [rx0, ry0, rx1, ry1] = template.rect;
   const [expectedX, expectedY] = pdfPointToExpectedPixel((rx0 + rx1) / 2, (ry0 + ry1) / 2, scanScale, pageHeightPt);
@@ -293,8 +321,8 @@ function locateFiducial(
     maxDistPx: params.fiducialMaxDistFraction * Math.min(width, height),
     params,
   };
-  let detected = findBestFiducialBlob(search);
-  if (!detected) {
+  let candidates = findFiducialCandidates(search);
+  if (candidates.length === 0) {
     const half = Math.ceil(Math.sqrt(expectedAreaPx) * 1.5);
     const box: [number, number, number, number] = [
       Math.max(0, Math.floor(expectedX - half)),
@@ -302,9 +330,121 @@ function locateFiducial(
       Math.min(width, Math.ceil(expectedX + half)),
       Math.min(height, Math.ceil(expectedY + half)),
     ];
-    detected = findBestFiducialBlob({ ...search, box, visited: new Uint8Array(width * height) });
+    candidates = findFiducialCandidates({ ...search, box, visited: new Uint8Array(width * height) });
   }
-  return detected ? { expected: [expectedX, expectedY], detected: [detected.x, detected.y] } : null;
+  return candidates.length ? { expected: [expectedX, expectedY], candidates } : null;
+}
+
+/** Least-squares similarity (rotation, one scale, shift) from *src* to *dst*: `rotationDeg` is clockwise on screen (image y points down), `rms` the residual in pixels, `spread` the RMS distance of *src* from its centroid. */
+export function fitSimilarity(src: readonly [number, number][], dst: readonly [number, number][]): { scale: number; rotationDeg: number; rms: number; spread: number } {
+  const n = src.length;
+  const mean = (pts: readonly [number, number][], i: 0 | 1) => pts.reduce((sum, p) => sum + p[i], 0) / n;
+  const [sx, sy, dx, dy] = [mean(src, 0), mean(src, 1), mean(dst, 0), mean(dst, 1)];
+  let a = 0;
+  let b = 0;
+  let norm = 0;
+  for (let i = 0; i < n; i++) {
+    const [px, py] = [src[i][0] - sx, src[i][1] - sy];
+    const [qx, qy] = [dst[i][0] - dx, dst[i][1] - dy];
+    a += px * qx + py * qy;
+    b += px * qy - py * qx;
+    norm += px * px + py * py;
+  }
+  if (norm === 0) return { scale: 0, rotationDeg: 0, rms: Infinity, spread: 0 };
+  const [ca, cb] = [a / norm, b / norm];
+  let residual = 0;
+  for (let i = 0; i < n; i++) {
+    const [px, py] = [src[i][0] - sx, src[i][1] - sy];
+    const ex = ca * px - cb * py - (dst[i][0] - dx);
+    const ey = cb * px + ca * py - (dst[i][1] - dy);
+    residual += ex * ex + ey * ey;
+  }
+  return { scale: Math.hypot(ca, cb), rotationDeg: (Math.atan2(cb, ca) * 180) / Math.PI, rms: Math.sqrt(residual / n), spread: Math.sqrt(norm / n) };
+}
+
+/** The four points turn the same way at every corner as the expected ones (a convex quad in corner order). */
+function sameTurns(expected: readonly [number, number][], found: readonly [number, number][]): boolean {
+  if (found.length < 4) return true;
+  const turn = (pts: readonly [number, number][], i: number) => {
+    const [a, b, c] = [pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]];
+    return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));
+  };
+  const want = turn(expected, 0);
+  return [0, 1, 2, 3].every((i) => turn(found, i) === want);
+}
+
+/** A three-marker set fitting this well (RMS residual over spread) describes the printed page. */
+const GOOD_SET_FIT = 0.01;
+/** Four markers are kept up to this residual: scanners stretch x and y a little differently, which a similarity leaves around 1 %, and a dropped corner costs the perspective correction. */
+const PLAUSIBLE_SET_FIT = 0.04;
+/** A real scan is printed and scanned near 100 % and turned by a few degrees at most. */
+const SET_SCALE_RANGE = [0.85, 1.15] as const;
+const SET_MAX_ROTATION_DEG = 10;
+
+/** How badly a chosen set of points fits the expected marker geometry; lower is better, 1 and more means implausible. */
+function setScore(expected: readonly [number, number][], found: readonly [number, number][]): number {
+  const fit = fitSimilarity(expected, found);
+  let score = fit.spread > 0 ? fit.rms / fit.spread : Infinity;
+  if (!sameTurns(expected, found)) score += 1;
+  if (fit.scale < SET_SCALE_RANGE[0] || fit.scale > SET_SCALE_RANGE[1]) score += 1;
+  if (Math.abs(fit.rotationDeg) > SET_MAX_ROTATION_DEG) score += 1;
+  return score;
+}
+
+/** Every pick of one candidate per corner (indices), for the corners listed in *corners*. */
+function* picks(candidates: readonly (readonly FiducialHit[])[], corners: readonly number[]): Generator<number[]> {
+  const choice = new Array<number>(candidates.length).fill(-1);
+  function* walk(k: number): Generator<number[]> {
+    if (k === corners.length) {
+      yield [...choice];
+      return;
+    }
+    for (let i = 0; i < candidates[corners[k]].length; i++) {
+      choice[corners[k]] = i;
+      yield* walk(k + 1);
+    }
+    choice[corners[k]] = -1;
+  }
+  yield* walk(0);
+}
+
+/** Picks one candidate per corner (index, or -1 to leave the corner out) so the markers form the printed page: a glued-on reprint's own markers can sit closer to the expected spots than the page's. With one candidate per corner nothing changes; otherwise the set whose similarity fit is best wins, and three corners are used when no set of four fits. */
+export function chooseFiducialSet(expected: readonly [number, number][], candidates: readonly (readonly FiducialHit[])[]): number[] {
+  if (candidates.every((c) => c.length <= 1)) return candidates.map((c) => (c.length ? 0 : -1));
+  const present = candidates.flatMap((c, i) => (c.length ? [i] : []));
+  const best = (corners: readonly number[]) => {
+    let top: { score: number; dist: number; pick: number[] } | null = null;
+    for (const pick of picks(candidates, corners)) {
+      const exp = corners.map((i) => expected[i]);
+      const hits = corners.map((i) => candidates[i][pick[i]]);
+      const score = setScore(exp, hits.map((h): [number, number] => [h.x, h.y]));
+      const dist = hits.reduce((sum, h) => sum + h.dist, 0);
+      if (!top || score < top.score - 1e-9 || (Math.abs(score - top.score) <= 1e-9 && dist < top.dist)) top = { score, dist, pick };
+    }
+    return top;
+  };
+  const all = best(present);
+  if (!all || all.score <= PLAUSIBLE_SET_FIT || present.length < 4) return all?.pick ?? candidates.map(() => -1);
+  let three: NonNullable<typeof all> | null = null;
+  for (const left of present) {
+    const option = best(present.filter((i) => i !== left));
+    if (option && (!three || option.score < three.score)) three = option;
+  }
+  return three && three.score <= GOOD_SET_FIT ? three.pick : all.pick;
+}
+
+/** The scan in grey, its Otsu threshold and the dark mask. */
+export function binarize(imageData: ImageData): { gray: Uint8ClampedArray; hist: number[]; threshold: number; dark: Uint8Array } {
+  const { width, height, data } = imageData;
+  const gray = new Uint8ClampedArray(width * height);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  }
+  const hist = grayHistogram(gray);
+  const threshold = computeOtsuThreshold(hist, gray.length);
+  const dark = new Uint8Array(width * height);
+  for (let p = 0; p < gray.length; p++) dark[p] = gray[p] < threshold ? 1 : 0;
+  return { gray, hist, threshold, dark };
 }
 
 /** Binarizes the scan and maps the template onto it through the corner fiducials. */
@@ -314,37 +454,34 @@ export function registerPage(
   scanScale: number,
   params: OmrDetectionParams
 ): PageRegistration {
-  const { width, height, data } = imageData;
-  const gray = new Uint8ClampedArray(width * height);
-  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-  }
-
-  const hist = grayHistogram(gray);
-  const threshold = computeOtsuThreshold(hist, gray.length);
-  const dark = new Uint8Array(width * height);
-  for (let p = 0; p < gray.length; p++) dark[p] = gray[p] < threshold ? 1 : 0;
+  const { width, height } = imageData;
+  const { gray, hist, threshold, dark } = binarize(imageData);
 
   // Locate each fiducial: expected position from the template, searched for in the corresponding quadrant of the actual scan (a scan can be shifted/skewed, not rotated past quadrant boundaries under normal handling).
   const visited = new Uint8Array(width * height);
-  const srcPts: [number, number][] = [];
-  const dstPts: [number, number][] = [];
-  let fiducialsFound = 0;
-  const fiducialCorners: number[] = [];
-
   const fiducialsByCorner = new Map<number, OmrFiducialRect>();
   for (const f of pageTemplate.fiducials) fiducialsByCorner.set(f.corner, f);
 
+  const located: { corner: number; expected: [number, number]; candidates: FiducialHit[] }[] = [];
   for (const corner of [0, 1, 2, 3] as const) {
     const template = fiducialsByCorner.get(corner);
     if (!template) continue;
     const found = locateFiducial(corner, template, { dark, visited, width, height }, pageTemplate.pageHeightPt, scanScale, params);
-    if (!found) continue;
-    srcPts.push(found.expected);
-    dstPts.push(found.detected);
-    fiducialsFound++;
-    fiducialCorners.push(corner);
+    if (found) located.push({ corner, ...found });
   }
+
+  const pick = chooseFiducialSet(located.map((l) => l.expected), located.map((l) => l.candidates));
+  const srcPts: [number, number][] = [];
+  const dstPts: [number, number][] = [];
+  const fiducialCorners: number[] = [];
+  located.forEach((l, i) => {
+    if (pick[i] < 0) return;
+    const hit = l.candidates[pick[i]];
+    srcPts.push(l.expected);
+    dstPts.push([hit.x, hit.y]);
+    fiducialCorners.push(l.corner);
+  });
+  const fiducialsFound = srcPts.length;
 
   let H: Homography | null = null;
   if (fiducialsFound >= 4) {

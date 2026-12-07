@@ -116,6 +116,7 @@ def _to_response(
         pseudonym_version=pseudonym_version,
         total_score=sub.total_score,
         version_id=sub.version_id,
+        tilted_pages=sub.tilted_pages,
         scan_iv_b64=encode_b64_or_none(sub.scan_iv),
         annotation_ciphertext_b64=encode_b64_or_none(sub.annotation_ciphertext),
         annotation_iv_b64=encode_b64_or_none(sub.annotation_iv),
@@ -321,6 +322,9 @@ async def _upsert_existing(
         existing_sub.total_score = body.total_score
     if body.version_id is not None:
         existing_sub.version_id = body.version_id
+    # Absent keeps the count, an explicit null clears it (a split leaves both parts unmeasured).
+    if "tilted_pages" in body.model_fields_set:
+        existing_sub.tilted_pages = body.tilted_pages
     if scan_bytes is not None:
         await store_scan(db, existing_sub, exam.id, existing_sub.id, scan_bytes)
         existing_sub.scan_iv = scan_iv
@@ -367,6 +371,7 @@ async def upload_submission(
         pseudonym_hmac=body.pseudonym_hmac,
         total_score=body.total_score,
         version_id=body.version_id,
+        tilted_pages=body.tilted_pages,
         scan_iv=scan_iv,
         annotation_ciphertext=ann_bytes,
         annotation_iv=ann_iv,

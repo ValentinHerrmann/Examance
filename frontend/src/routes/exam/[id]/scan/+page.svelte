@@ -14,7 +14,6 @@
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
   import {
     loadStudentsEncrypted,
-    saveStudentEncrypted,
     openScan,
   } from "#lib/db/dbEncryption";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
@@ -39,10 +38,13 @@
     QrWorkerResponse,
   } from "#lib/workers/qrWorker";
   import type {
+    OmrTiltRequest,
+    OmrTiltResponse,
     OmrWorkerRequest,
     OmrWorkerResponse,
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
+  import { idOfFallbackCode } from "#lib/scan/pageGrouping";
   import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
   import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
@@ -51,11 +53,15 @@
   import UploadStatus from "#lib/components/scanning/UploadStatus.svelte";
   import ScanDropZone from "#lib/components/scanning/ScanDropZone.svelte";
   import { Alert, Button, PageShell } from "#lib/components/ui";
-  import UnmatchedResolver from "#lib/components/scanning/UnmatchedResolver.svelte";
+  import UnmatchedScans from "#lib/components/scanning/UnmatchedScans.svelte";
+  import MergeScansDialog from "#lib/components/scanning/MergeScansDialog.svelte";
   import ScannedSubmissionsTable from "#lib/components/scanning/ScannedSubmissionsTable.svelte";
   import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
+  import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
+  import UploadNotes from "#lib/components/scanning/UploadNotes.svelte";
+  import { downloadScanReport, type ScanReportRow } from "#lib/scan/scanReport";
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
@@ -84,13 +90,6 @@
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
 
-  interface UnmatchedSubmission {
-    submissionId: string;
-    studentId: string;
-    currentFallback: string;
-    newCode: string;
-  }
-
   interface ScannedSubmissionItem {
     id: string;
     pseudonymHmac: string;
@@ -104,12 +103,12 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    tiltedPages?: number | null;
     /** The student came from the Students page: deleting the scan keeps them. */
     fromList?: boolean;
   }
 
-  // Raw: records go back to repositories; UnmatchedResolver binds item.newCode on the shared objects.
-  let unmatchedList: UnmatchedSubmission[] = $state.raw([]);
+  // Raw: records go back to repositories.
   let scannedSubmissions: ScannedSubmissionItem[] = $state.raw([]);
   // Starts true: the overview must not flash "no submissions yet" while the first fetch is still in flight (see loadScannedSubmissions()).
   let isLoadingSubmissions = $state(true);
@@ -125,18 +124,21 @@
   /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
   let previewSeq = 0;
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
-  let omrPool: WorkerPool<OmrWorkerRequest, OmrWorkerResponse> | null = null;
+  let omrPool: WorkerPool<OmrWorkerRequest | OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null = null;
 
   /** Per exam version label: the templates a page may have been printed with, pins newest first, then the current layout (issues #239, #339, #348). */
   let omrContextFor: ((label?: string) => Promise<OmrContext | null>) | null = null;
   let omrAvailable = false;
   let omrBanner = $state("");
-  // Pages the last upload could not place (issue #220): missing, extra or of another exam. Every page was kept.
-  /** Upload notes; a missing-pages note links to its scan for "Arrange pages" (issue #381). */
-  let pageNotes = $state.raw<{ text: string; rearrange?: { id: string; label: string } }[]>([]);
+  /** The last upload's notes, shown by `UploadNotes`. */
+  let uploadWarnings = $state.raw<IngestWarning[]>([]);
+  /** The last upload's scan report (where every page went); kept in this tab only. */
+  let uploadReport = $state.raw<ScanReportRow[] | null>(null);
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
-  /** Loose or twice-scanned pages kept after the exam's pages: expected with extra paper (issue #228), so a note, not a warning. */
-  let paperNotes = $state.raw<string[]>([]);
+  let straightenDialog: StraightenPagesDialog | undefined = $state();
+  let mergeDialog: MergeScansDialog | undefined = $state();
+  /** Scans no student could be found for: listed above the table with an "Assign" link. */
+  let unmatchedScans = $derived(scannedSubmissions.filter((item) => !item.studentName && (item.fallbackCode.startsWith("UNMATCHED-") || idOfFallbackCode(item.fallbackCode) !== null)));
   /** Null until `loadOmrContext` knows; without MC the template only serves the score boxes in grading. */
   let examHasMc: boolean | null = null;
   /** The exam's fields for download names (issue #337); empty until read. */
@@ -280,6 +282,7 @@
           totalScore: sub.totalScore,
           annotationCt: sub.annotationCt,
           annotationIv: sub.annotationIv,
+          tiltedPages: sub.tiltedPages,
           fromList: st?.fromList,
         });
       }
@@ -475,23 +478,11 @@
       if (sub.pseudonymHmac) activeKeys.add(await joinKey(sub));
     }
 
-    const validUnmatched: StudentRecord[] = [];
     for (const s of students) {
-      if (!s.fallbackCode || !s.fallbackCode.startsWith("UNMATCHED-") || !s.pseudonymHmac) continue;
-      if (activeKeys.has(await joinKey(s))) {
-        validUnmatched.push(s);
-      } else {
-        // Clean up orphaned unmatched student identity: housekeeping, not a teacher's delete, so no trash entry.
-        await studentRepository.delete(s, { permanent: true });
-      }
+      if (!s.fallbackCode || !(s.fallbackCode.startsWith("UNMATCHED-") || idOfFallbackCode(s.fallbackCode)) || !s.pseudonymHmac) continue;
+      // Clean up orphaned unmatched student identity: housekeeping, not a teacher's delete, so no trash entry.
+      if (!activeKeys.has(await joinKey(s))) await studentRepository.delete(s, { permanent: true });
     }
-
-    unmatchedList = validUnmatched.map((s) => ({
-      submissionId: s.pseudonymHmac,
-      studentId: s.pseudonymHmac,
-      currentFallback: s.fallbackCode || "",
-      newCode: "",
-    }));
   }
 
   /** Maps the ingest module's progress events onto the panel's bar and status line. */
@@ -504,16 +495,6 @@
     } else {
       statusText = translate("scanning.status.savingBooklet", { current: p.current, total: p.total, pages: p.pages });
     }
-  }
-
-  function pageNote(w: IngestWarning): string | null {
-    if (w.kind === "missingPages") return translate("scanning.pageNotes.missing", { student: w.student, pages: w.pages.join(", ") });
-    if (w.kind === "foreignPage") return translate("scanning.pageNotes.foreign", { fileName: w.fileName });
-    if (w.kind === "repeatedPages") return translate(w.graded ? "scanning.pageNotes.repeatedGraded" : "scanning.pageNotes.repeated", { student: w.student, pages: w.pages.join(", ") });
-    if (w.kind === "studentUnreadable") return translate("scanning.pageNotes.studentUnreadable", { student: w.student });
-    if (w.kind === "versionMismatch") return translate("versions.scan.mismatch", { student: w.student, scanned: w.scanned, planned: w.planned });
-    if (w.kind === "mixedVersions") return translate("versions.scan.mixed", { student: w.student, kept: w.kept, other: w.other });
-    return null;
   }
 
   function alignmentBanner(omr: OmrSummary): string {
@@ -530,17 +511,22 @@
   let uploadDisabledReason = $derived($examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : "");
   let uploadDisabled = $derived(isProcessing || !!uploadDisabledReason);
 
+  function downloadReport() {
+    if (uploadReport) void downloadScanReport(examId, fileExam, uploadReport, get(sessionStore).sessionKey).catch((err) => (readError = errorText(err)));
+  }
+
   async function handleFiles(files: File[]) {
     if (files.length === 0) return;
     isProcessing = true;
-    pageNotes = [];
-    paperNotes = [];
+    uploadWarnings = [];
+    uploadReport = null;
     try {
       const result = await ingestScans(files, {
         examId,
         getSessionKey: () => get(sessionStore).sessionKey,
         qrPool,
         omrPool,
+        tiltPool: omrPool,
         getOmrContext: (label) => (omrAvailable && omrContextFor ? omrContextFor(label) : null),
         exam: get(examNavContext)?.exam ?? undefined,
         omrSettings: get(omrSettingsStore),
@@ -557,12 +543,8 @@
         bookletCount: result.bookletCount,
       });
       if (omrAvailable && result.omr.alignmentFailures > 0) omrBanner = alignmentBanner(result.omr);
-      const notes = result.warnings.flatMap((w) => {
-        const text = pageNote(w);
-        return text === null ? [] : [{ text, rearrange: w.kind === "missingPages" ? { id: w.submissionId, label: w.student } : undefined }];
-      });
-      pageNotes = notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
-      paperNotes = result.warnings.flatMap((w) => (w.kind === "extraPages" ? [translate("scanning.pageNotes.extra", { student: w.student, count: w.count })] : []));
+      uploadWarnings = result.warnings;
+      uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
       statusText = translate("scanning.status.failed", { message: err instanceof Error ? err.message : String(err) });
@@ -572,31 +554,19 @@
     }
   }
 
+  async function afterStraighten(message: string, ids: string[]) {
+    uploadWarnings = uploadWarnings.filter((w) => w.kind !== "tiltedPages" || !ids.includes(w.submissionId));
+    await afterRearrange(message);
+  }
 
-  async function updateFallbackCode(item: UnmatchedSubmission) {
-    const code = item.newCode.trim();
-    if (!code) return;
-    const key = get(sessionStore).sessionKey;
-    let students: StudentRecord[];
-    try {
-      students = await studentRepository.getByExamId(examId, key);
-    } catch (err) {
-      readError = translate("scanning.errorLoadSubmissions", { message: errorText(err) });
-      return;
-    }
-    const st = students.find((s) => s.pseudonymHmac === item.studentId);
-    if (st) {
-      st.fallbackCode = code;
-      const parsed = parseStudentQr(code);
-      if (parsed) {
-        st.studentName = parsed.displayName;
-        st.studentNumber = parsed.studentNumber;
-      }
-      await saveStudentEncrypted(st, key);
-      await refreshUnmatched();
-      await loadScannedSubmissions();
-      alert(translate("scanning.fallbackCodeUpdated", { code: st.fallbackCode }));
-    }
+  function openMerge(id: string) {
+    const item = scannedSubmissions.find((s) => s.id === id);
+    if (item) void mergeDialog?.open(item, scannedSubmissions);
+  }
+
+  async function afterMerge(message: string) {
+    await refreshUnmatched();
+    await afterRearrange(message);
   }
 
   async function afterRearrange(message: string) {
@@ -640,26 +610,7 @@
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
-  {#if pageNotes.length}
-    <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
-      <ul class="m-0 ps-5">
-        {#each pageNotes as note (note.text)}
-          <li>
-            {note.text}
-            {#if note.rearrange}
-              {@const target = note.rearrange}
-              <Button variant="text" size="sm" onClick={() => rearrangeDialog?.open(target.id, target.label)}>{$t("scanning.pageNotes.rearrangeLink")}</Button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </Alert>
-  {/if}
-  {#if paperNotes.length}
-    <Alert severity="info" class="my-2 xl:my-4" title={$t("scanning.pageNotes.paperTitle")}>
-      <ul class="m-0 ps-5">{#each paperNotes as note (note)}<li>{note}</li>{/each}</ul>
-    </Alert>
-  {/if}
+  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} onDownloadReport={uploadReport ? downloadReport : undefined} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
     <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />
@@ -669,7 +620,7 @@
     <Alert severity="danger" class="my-2 xl:my-4" onDismiss={() => (readError = "")}>{readError}</Alert>
   {/if}
 
-  <UnmatchedResolver {unmatchedList} onUpdateFallbackCode={updateFallbackCode} />
+  <UnmatchedScans items={unmatchedScans} onAssign={(id) => openMerge(id)} />
 
   {#if submissionsLoadError}
     <Alert severity="danger" class="my-2 xl:my-4">
@@ -688,7 +639,10 @@
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
+      onStraighten={(item) => straightenDialog?.open([{ id: item.id, label: item.studentName || item.fallbackCode }])}
+      onStraightenAll={(items) => straightenDialog?.open(items.map((item) => ({ id: item.id, label: item.studentName || item.fallbackCode })))}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
+      onMerge={(item) => openMerge(item.id)}
       onDeleteGrading={handleDeleteGrading}
       onDelete={handleDeleteScan}
       onDeleteAll={handleDeleteAllScans}
@@ -697,6 +651,8 @@
 </PageShell>
 
 <RearrangePagesDialog bind:this={rearrangeDialog} {examId} onDone={afterRearrange} />
+<MergeScansDialog bind:this={mergeDialog} {examId} onDone={afterMerge} />
+<StraightenPagesDialog bind:this={straightenDialog} {examId} onDone={afterStraighten} onDismiss={loadScannedSubmissions} />
 
 {#if reviewAsk}
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />

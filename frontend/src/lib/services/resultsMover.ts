@@ -169,7 +169,8 @@ export const serverResultWriters = {
     await api.post(`/exams/${examId}/students`, await studentServerPayload(student, k), { silentError: true });
   },
   async submission(examId: string, submission: SubmissionRecord): Promise<void> {
-    await api.post(`/exams/${examId}/submissions`, await submissionServerPayload(submission), { silentError: true });
+    // A copy carries the count as stored.
+    await api.post(`/exams/${examId}/submissions`, await submissionServerPayload(submission, { tilt: submission.tiltedPages ?? null }), { silentError: true });
   },
   async scores(examId: string, submissionId: string, scores: ExerciseScoreRecord[], k: CryptoKey | null): Promise<void> {
     const sealed = await Promise.all(scores.map((s) => encryptScore(s, k)));

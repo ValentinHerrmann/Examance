@@ -44,8 +44,11 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Layout step preview → `exam/layoutSample.ts` (one sample exam compiled once per tab, cache kind `layout-sample`).
 - Booklet imposition (fold mark, per-exam offset, calibration `bookletTestSheet`), per-copy files and large-print A3 copies (`scaleToA3`) → `qr/booklet.ts`.
 - Every render of a scanned page → `scan/scanViewport.ts` `scanViewport` (an A3 copy is drawn at A4 geometry).
-- Stored-scan rebuilds (placeholders, attached A3 original via `carryAttachments`, A3 split) → `scan/scanPdf.ts`.
-- Split, delete and page arrangement of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement only through the pure `scan/pageArrangement.ts`, its dialog `scanning/RearrangePagesDialog` `open` (#381).
+- Stored-scan rebuilds (placeholders, attached A3 original via `carryAttachments`, A3 split, a tilted page turned straight through `straightenPage`) → `scan/scanPdf.ts`.
+- A page's tilt → `scan/straighten.ts` (`estimateSkew`, `shouldStraighten`, `TILT_NOTICE_DEG`); never turned unasked: the teacher confirms each page in `scanning/StraightenPagesDialog` `open(targets)`, one scan or all of them; the scan list's marker reads the submission's `tiltedPages` count.
+- An upload's notes (unplaced, inferred, tilted and extra pages, unknown or shared IDs, with their dialog links, and the scan report download) → `scanning/UploadNotes`.
+- Split, delete, merge, assignment, page arrangement and straightening (`loadScanTilts`, `straightenScanPages`) of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement or a merge (`mergePlan`) only through the pure `scan/pageArrangement.ts`, its dialogs `scanning/RearrangePagesDialog` `open` (#381) and `scanning/MergeScansDialog` `open(item, all)` (merge or assign; the unmatched list `scanning/UnmatchedScans` opens it).
+- Scan ingest pieces: what a page's codes say, sticker IDs (`stickerIds`, `LearnedIds`), booklet grouping and resolution (`BookletCollector.resolveIds`), layout and back-page inference → pure `scan/pageGrouping.ts`; a booklet's PDF and joining an earlier scan → `scan/bookletAssembly.ts`; where every page went → `scan/scanReport.ts` (CSV download).
 - A submission's MC re-read with its version's templates → `rereadWithVersionTemplates` (`grading/mcRerun.ts`).
 - A scanned page is never dropped (#220, `docs/dev/multi_sheet_exams.md`).
 - PDF page renders → `pdf/renderPages.ts` (`renderPdfPages`: thumbnails plus link rects; `renderPdfPage`: one page at its shown width; `renderPdfContent`: pages cut down to their content).

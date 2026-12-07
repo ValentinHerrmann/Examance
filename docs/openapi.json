@@ -22123,6 +22123,18 @@
               }
             ],
             "title": "If Annotation Iv B64"
+          },
+          "tilted_pages": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilted Pages"
           }
         },
         "type": "object",
@@ -22174,6 +22186,17 @@
               }
             ],
             "title": "Version Id"
+          },
+          "tilted_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tilted Pages"
           },
           "scan_ciphertext_b64": {
             "anyOf": [

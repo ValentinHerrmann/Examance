@@ -251,7 +251,7 @@ export const PARTICIPATION_NOTE_CODEC: RecordCodec<ParticipationNoteRecord> = {
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {
   kind: 'submission',
   plain: [
-    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'scanCt', 'scanIv', 'annotationCt',
+    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'tiltedPages', 'scanCt', 'scanIv', 'annotationCt',
     'annotationIv', 'createdAt',
   ],
   sealed: ['totalScore'],
