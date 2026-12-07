@@ -82,6 +82,12 @@
     else go();
   }
 
+  /** Typing a note cancels the wait: moving on would swap the card under the teacher's hands and drop the text. */
+  function holdAdvance() {
+    clearTimeout(pendingNext);
+    waitingAt = null;
+  }
+
   onDestroy(() => clearTimeout(pendingNext));
 
   async function mark(sid: string, m: Mark, advance = false, tendencyMayFollow = false) {
@@ -193,6 +199,8 @@
               class="w-full max-w-form"
               placeholder={$t("gradebook.entry.note")}
               aria-label={$t("gradebook.entry.note")}
+              onfocus={holdAdvance}
+              oninput={holdAdvance}
               onchange={(e: Event) => saveNote(member.student.id, (e.currentTarget as HTMLTextAreaElement).value.trim())}
             />
           {/key}

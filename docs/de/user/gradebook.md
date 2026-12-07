@@ -91,7 +91,8 @@ Noten, die Sie schon anderswo haben, etwa in einer Tabelle, einer Notiz-App oder
 **Vorschau.** Gespeichert wird erst, wenn Sie bestätigen:
 
 - **Jede Notenspalte wird eine eigene Bewertung.** Wählen Sie ihre Art (nichts ist vorgewählt); die Spaltenüberschrift ist der Titel, den Sie ändern können. Eine Liste ohne Kopfzeile wird nach der Art benannt („Mündliche Mitarbeit“, „Mündliche Mitarbeit 2“). Das Datum ist heute; ändern Sie es später in den Einstellungen der Bewertung. Aus der Klassenliste einer Bewertung gestartet, füllt die erste Spalte diese Bewertung, weitere Spalten werden neue.
-- **Schüler** werden am Namen erkannt (in beliebiger Reihenfolge: „Anna Berg“ und „Berg, Anna“ sind gleich) oder an der Nummer der Klassenliste. Zeilen, die zu niemandem oder zu mehreren Schülern passen, bekommen eine Schülerliste zur Auswahl oder werden übersprungen.
+- **Schüler** werden am Namen erkannt (in beliebiger Reihenfolge: „Anna Berg“ und „Berg, Anna“ sind gleich); hat eine Zeile eine Nummer der Klassenliste, muss sie ebenfalls zu diesem Schüler passen, sonst bleibt die Zeile unzugeordnet. Die Vorschau listet jedes zugeordnete Paar. Zeilen, die zu niemandem oder zu mehreren Schülern passen, bekommen eine Schülerliste zur Auswahl oder werden übersprungen.
+- **Spalten, die Sie nicht möchten**, schalten Sie mit **Diese Spalte nicht importieren** ab.
 - **Noten werden auf der Skala des Kurses gelesen**, wie getippt: `2-`, `2+`, `11` oder ein Symbol. Zellen, die nicht zur Skala passen, werden aufgelistet und nicht übernommen.
 - **Vorhandene Noten** bleiben, außer Sie schalten **Vorhandene Noten überschreiben** ein; die Vorschau listet jede Änderung („3 → 2“).
 

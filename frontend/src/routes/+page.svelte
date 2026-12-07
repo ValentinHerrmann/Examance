@@ -26,8 +26,8 @@
     const loaded = await loadHome(get(sessionStore).sessionKey, get(capabilitiesStore)?.rosterReminderMonths);
     if (isStale()) return;
     data = loaded;
-    objectionsLoading = loaded.exams.length > 0;
-    const found = await objectionTasks(loaded.exams);
+    objectionsLoading = loaded.liveExams.length > 0;
+    const found = await objectionTasks(loaded.liveExams);
     if (isStale()) return;
     objections = found;
     objectionsLoading = false;
@@ -58,8 +58,8 @@
     <DashboardSessionState mode="locked" />
   {:else if data}
     <PageHeader title={$t("home.title")} subtitle={$t("home.subtitle")} helpTopic="gettingStarted" />
-    {#if data.examsFailed}<Alert severity="danger" class="mb-6">{$t("home.loadFailed")}</Alert>{/if}
-    {#if data.examCount === 0 && data.courseCount === 0 && !data.examsFailed}
+    {#if data.examsFailed || data.rosterFailed}<Alert severity="danger" class="mb-6">{$t("home.loadFailed")}</Alert>{/if}
+    {#if data.examCount === 0 && data.courseCount === 0 && !data.examsFailed && !data.rosterFailed}
       <OnboardingEmptyState onAdded={refresh} />
     {:else}
       <div class="flex flex-col gap-8">

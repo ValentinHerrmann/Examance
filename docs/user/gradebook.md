@@ -91,7 +91,8 @@ Grades you already have elsewhere, for example in a spreadsheet, a notes app or 
 **Preview.** Nothing is saved before you confirm:
 
 - **Every grade column becomes its own graded work.** Choose its type (nothing is preselected); the column header is the title, which you can change. A list without a header is named after the type ("Oral participation", "Oral participation 2"). The date is today; change it later in the item's settings. Started from an item's class list, the first column fills that item and further columns become new ones.
-- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same) or by the class-list number. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same); if a row has a class-list number, the number must fit that student too, otherwise the row stays unmatched. The preview lists every matched pair. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Columns you don't want** can be switched off with **Don't import this column**.
 - **Grades are read on the course's scale**, as if typed: `2-`, `2+`, `11` or a symbol. Cells that don't fit the scale are listed and not imported.
 - **Existing grades** stay unless you switch on **Overwrite existing grades**; the preview lists each change ("3 → 2").
 

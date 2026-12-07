@@ -148,14 +148,14 @@ export interface RowMatch {
 /** A hand pick per line: a student id, or null to skip the row. */
 export type Picks = ReadonlyMap<number, string | null>;
 
-/** Pairs rows with members: a hand pick first, then the class-list number, then the order-free name; a student two rows claim stays open for both. */
+/** Pairs rows with members: a hand pick first, then the order-free name (with a number, the class-list number must agree too); a student two rows claim stays open for both. */
 export function matchRows(rows: readonly ImportRow[], members: readonly CourseMember[], picks: Picks = new Map()): RowMatch[] {
   const auto = rows.map((row): RowMatch => {
     if (picks.has(row.line)) return { row, studentId: picks.get(row.line) ?? null, candidates: [], picked: true };
-    const byNumber = row.number === undefined ? [] : members.filter((m) => m.enrolment.classPosition === row.number);
     const key = nameKey(row.name);
     const byName = members.filter((m) => nameKey(m.student.studentName) === key);
-    const hits = byNumber.length === 1 ? byNumber : byName;
+    // A number only counts when the name agrees: a shifted class list must not hand a grade to the wrong student.
+    const hits = row.number === undefined ? byName : byName.filter((m) => m.enrolment.classPosition === row.number);
     return { row, studentId: hits.length === 1 ? hits[0].student.id : null, candidates: hits.map((m) => m.student.id), picked: false };
   });
   const claims = new Map<string, number>();

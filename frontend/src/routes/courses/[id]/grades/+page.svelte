@@ -19,9 +19,9 @@
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
+  import { keptScope } from "#lib/gradebook/averages";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
-  import { termOf } from "#lib/gradebook/schemes";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
   import { changedCells, suggestionsFor } from "#lib/participation/suggestions";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -50,6 +50,7 @@
   let log: ReturnType<typeof StudentLog> | undefined = $state();
   let notesFailed = $state(false);
   const guard = createLoadGuard();
+  const finalGuard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new MarkWriter(key, entriesChanged);
   const noteWriter = new NoteWriter(key);
@@ -74,12 +75,6 @@
   /** A criterion sheet's columns live on their presentation's page (issue #387). */
   const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
-
-  /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
-  function keptScope(current: string, terms: readonly GradeTerm[]): string {
-    if (current === "year" || terms.some((x) => x.id === current)) return current;
-    return termOf(today(), terms) ?? "year";
-  }
 
   /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
   async function loadNotes(id: string, items: readonly GradeItemRecord[]) {
@@ -116,7 +111,7 @@
       await loadNotes(id, loaded.items);
       if (isStale()) return;
       const s = loaded.course.gradingScheme;
-      if (s) scope = keptScope(scope, s.terms);
+      if (s) scope = keptScope(scope, s, today());
       if (!s || !loaded.exams.length) {
         // A reload keeps the old exam grades until new ones arrive; with none to load they go.
         examGrades = new Map();
@@ -273,7 +268,8 @@
     const d = data;
     if (!id || !d || !scheme) return;
     untrack(() => {
-      const item = d.items.find((i) => i.id === id);
+      // An archived course is read-only: the link only drops its parameter.
+      const item = readonly ? undefined : d.items.find((i) => i.id === id);
       if (item?.rubric) {
         void openSheetUse(item);
         return;
@@ -290,8 +286,18 @@
     const s = scope;
     const d = data;
     untrack(async () => {
+      const isStale = finalGuard.begin();
       const term = d?.course.gradingScheme?.terms.find((x) => x.id === s);
-      finalForScope = d && term ? await finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items) : undefined;
+      if (!d || !term) {
+        finalForScope = undefined;
+        return;
+      }
+      try {
+        const found = await finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items);
+        if (!isStale()) finalForScope = found;
+      } catch {
+        if (!isStale()) finalForScope = undefined;
+      }
     });
   });
 </script>
