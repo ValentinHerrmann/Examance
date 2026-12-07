@@ -37,6 +37,13 @@ Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a
 
 ## Agent scopes, trash, GDPR
 
-- `rubrics:read`, `rubrics:write` (needs read); shared/copy/resync need `library:shared` (`services/agent_scopes.py`). Connector tools `bridge/tools/rubrics.ts`.
+- `rubrics:read`, `rubrics:write` (needs read); shared/copy/resync need `library:shared` (`services/agent_scopes.py`). Connector tools `bridge/tools/rubrics.ts` (also `rubric_resync`). Sharing a sheet stays the teacher's consent: no agent route.
+- Sheet uses through the connector (student scopes, so `allow_agent_student_data` + `all-server`): `gradebook:read` (GET courses, roster students and enrolments, grade items and entries), `gradebook:write` (needs `gradebook:read`, `rubrics:read`; PUT grade items: `sheet_use_create`, `sheet_use_plan`), `grades:suggest` (needs `gradebook:read`; PUT grade entries: `sheet_grades_suggest`, same legal warning as `scores:write`). No agent route deletes. Tools `bridge/tools/gradebook.ts`, loading and sealing `bridge/gradebook.ts` over the pure `repositories/sealedMapping.ts`, `gradebook/sheetUse.ts` (`newRubricItems`, `withPlan`, `rubricEntryValue`) and `gradebook/sheetPlan.ts`. Item and entry PUTs take an optional `expected_updated_at` (412 `ERR_SEALED_ROW_STALE`), which the connector always sends for rows it read.
+
+## Agent suggestions
+
+- A grade an agent wrote carries sealed `agent: { note, at, confirmedAt? }` (`GradeEntryRecord`, `GRADE_ENTRY_CODEC`). Pure rules in `gradebook/agentGrades.ts`: `isUnconfirmedAgentEntry`, `countedEntries`, `agentEntryBlocked` (the agent writes only an empty grade or its own open suggestion), `confirmedAgent`.
+- An open suggestion counts nowhere: `valueLookup` (averages) skips it, `studentDone` (course card, home tasks) treats it as not graded, `filledSheets` refuses to print it, the table cell and Results tab show it grey with a robot. The GDPR export lists it as `aiSuggestion`. The server cannot see the flag, so these client checks are the only gate.
+- Confirming is per student and column (`MarkWriter.confirmAgent`, the `AgentBadge` in `RubricResult`), never in bulk; teacher edits keep the suggestion open until confirmed (`saveMark` keeps `agent`, the undo restores it).
 - Delete goes to the trash, kind `criterion_sheet`.
 - The student's GDPR export (`gdpr/rosterSubject.ts`) lists the criterion rows of each rubric grade; backup, mover and archive import carry the sealed fields as part of the records.

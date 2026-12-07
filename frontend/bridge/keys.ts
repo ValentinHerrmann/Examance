@@ -22,6 +22,8 @@ export interface RecordKeys {
   fallbackKeys: CryptoKey[];
   /** The data key that keys pseudonyms (`pseudonymCore`). */
   master: CryptoKey;
+  /** The data-key generation sealed roster and gradebook rows are labelled with. */
+  keyId: Uint8Array;
 }
 
 export class KeyRing {
@@ -66,6 +68,7 @@ export class KeyRing {
       key: material.sessionKey,
       fallbackKeys: [material.fallbackSessionKey, material.legacySessionKey].filter((k): k is CryptoKey => k !== null),
       master: material.masterKey,
+      keyId: base64ToUint8Array(env.key_id_b64),
     };
   }
 }

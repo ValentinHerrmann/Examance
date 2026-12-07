@@ -13,6 +13,8 @@ class GradeItemIn(SealedIn):
     model_config = ConfigDict(extra="forbid")
 
     course_id: uuid.UUID
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE`.
+    expected_updated_at: datetime | None = None
 
 
 class GradeItemResponse(SealedOut):
@@ -26,6 +28,8 @@ class GradeEntryIn(SealedIn):
 
     item_id: uuid.UUID
     student_id: uuid.UUID
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE`.
+    expected_updated_at: datetime | None = None
 
 
 class GradeEntryResponse(SealedOut):

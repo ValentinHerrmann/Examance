@@ -139,6 +139,8 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
         symbol: g.symbol ?? null,
         note: g.note ?? null,
         ...(item?.rubric && g.criteria ? { criteria: criteriaOf(item, g.criteria) } : {}),
+        // Art. 22 GDPR: the student learns which grade an AI agent suggested and whether the teacher confirmed it.
+        ...(g.agent ? { aiSuggestion: { note: g.agent.note, confirmedAt: g.agent.confirmedAt ?? null } } : {}),
       };
     }),
     participation: participation.map((n) => participationRow(n, byId.get(n.courseId)?.title ?? '')),

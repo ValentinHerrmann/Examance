@@ -23,6 +23,7 @@
   import RubricResult from "#lib/components/gradebook/RubricResult.svelte";
   import RubricRowInput from "#lib/components/gradebook/RubricRowInput.svelte";
   import RubricTargetList, { type TargetRow } from "#lib/components/gradebook/RubricTargetList.svelte";
+  import { isUnconfirmedAgentEntry } from "#lib/gradebook/agentGrades";
 
   interface Props {
     scheme: GradingScheme;
@@ -58,6 +59,7 @@
       const entry = writer.entryOf(itemId, sid);
       return entry?.override ? null : entry?.criteria;
     });
+  const aiOpen = (sid: string) => items.some((i) => isUnconfirmedAgentEntry(writer.entryOf(i.id, sid)));
   const teamProgress = (team: GradeTeam) => rubricProgress(items, (itemId) => teamValues(team, itemId, writer.entries), (mode) => mode !== "individual");
   const slotKey = (row: PlanRow) => (row.team ? `team:${row.team.id}` : `student:${row.studentIds[0]}`);
 
@@ -73,11 +75,11 @@
       }
       const sid = row.studentIds[0];
       if (!row.team) {
-        out.push({ key: slotKey(row), kind: "student", label: nameOf(sid), progress: studentProgress(sid), result: shortResult(first, sid), note: row.slot.topic });
+        out.push({ key: slotKey(row), kind: "student", label: nameOf(sid), progress: studentProgress(sid), result: shortResult(first, sid), note: row.slot.topic, aiOpen: aiOpen(sid) });
         continue;
       }
-      out.push({ key: slotKey(row), kind: "team", label: row.team.name, progress: teamProgress(row.team), note: row.slot.topic });
-      for (const id of row.studentIds) out.push({ key: `student:${id}`, kind: "student", label: nameOf(id), nested: true, progress: studentProgress(id), result: shortResult(first, id) });
+      out.push({ key: slotKey(row), kind: "team", label: row.team.name, progress: teamProgress(row.team), note: row.slot.topic, aiOpen: row.studentIds.some(aiOpen) });
+      for (const id of row.studentIds) out.push({ key: `student:${id}`, kind: "student", label: nameOf(id), nested: true, progress: studentProgress(id), result: shortResult(first, id), aiOpen: aiOpen(id) });
     }
     return out;
   });

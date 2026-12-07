@@ -11,12 +11,14 @@
     result?: string;
     /** A short line beside the name, e.g. the presentation date. */
     note?: string;
+    /** An AI agent's suggestion here waits for confirmation. */
+    aiOpen?: boolean;
   }
 </script>
 
 <script lang="ts">
   /** Who is graded on a criterion sheet (issue #387): groups with their members below them, then the students without a group, each with its progress and result: a list (↑/↓ move through it) or a dropdown. */
-  import { faCircle, faCircleCheck, faCircleHalfStroke, faUsers } from "@fortawesome/free-solid-svg-icons";
+  import { faCircle, faCircleCheck, faCircleHalfStroke, faRobot, faUsers } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Icon, Select } from "#lib/components/ui";
   interface Props {
@@ -53,7 +55,7 @@
         {#if row.kind === "heading"}
           <option disabled value="">{row.label}</option>
         {:else}
-          <option value={row.key}>{row.nested ? "\u00a0\u00a0\u00a0" : ""}{row.label}{row.note ? " · " + row.note : ""}{row.progress ? " · " + $t(`gradebook.rubric.progress.${row.progress}`) : ""}</option>
+          <option value={row.key}>{row.nested ? "\u00a0\u00a0\u00a0" : ""}{row.label}{row.note ? " · " + row.note : ""}{row.progress ? " · " + $t(`gradebook.rubric.progress.${row.progress}`) : ""}{row.aiOpen ? " · " + $t("gradebook.rubric.aiOpen") : ""}</option>
         {/if}
       {/each}
     </Select>
@@ -76,6 +78,7 @@
               <span class="min-w-0 flex-1 truncate {row.kind === 'team' ? 'font-semibold' : ''}">{row.label}</span>
               {#if row.note}<span class="shrink-0 text-xs text-muted">{row.note}</span>{/if}
               {#if row.result}<span class="shrink-0 tabular-nums text-muted">{row.result}</span>{/if}
+              {#if row.aiOpen}<Icon icon={faRobot} class="shrink-0 text-warning-fg" label={$t("gradebook.rubric.aiOpen")} />{/if}
               {#if row.progress}<Icon icon={ICON[row.progress]} class="shrink-0 {TONE[row.progress]}" label={$t(`gradebook.rubric.progress.${row.progress}`)} />{/if}
             </button>
           </li>

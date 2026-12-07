@@ -1,10 +1,11 @@
 <script lang="ts">
-  /** A student's result on one grade of a criterion sheet (issue #387): the computed total and grade, or the grade typed over it. */
+  /** A student's result on one grade of a criterion sheet (issue #387): the computed total and grade, or the grade typed over it; an AI agent's suggestion with its reason and Confirm. */
   import { t } from "#lib/i18n";
   import { Button, Field, TextInput } from "#lib/components/ui";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { entryValue, formatAverage, formatEntry, formatGrade, itemScale, parseGradeInput } from "#lib/gradebook/scales";
+  import AgentBadge from "#lib/components/grading/AgentBadge.svelte";
 
   interface Props {
     item: GradeItemRecord;
@@ -34,6 +35,10 @@
     return grade;
   }
 
+  let agentHint = $derived(
+    entry?.agent ? [entry.agent.confirmedAt ? $t("grading.agent.confirmed") : $t("gradebook.rubric.aiHint"), $t("grading.agent.note", { note: entry.agent.note })].join(" · ") : ""
+  );
+
   async function setOverride(text: string) {
     error = "";
     if (!text.trim()) {
@@ -53,6 +58,12 @@
   <div class="min-w-0 flex-1">
     <div class="text-sm text-muted">{$t("gradebook.rubric.result")}{#if entry?.override} · {$t("gradebook.rubric.overridden")}{/if}</div>
     <div class="text-lg font-semibold tabular-nums">{result(entry)}</div>
+    {#if entry?.agent}
+      <div class="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+        <AgentBadge confirmed={!!entry.agent.confirmedAt} title={agentHint} onConfirm={async () => onSaved(await writer.confirmAgent(item, studentId))} />
+        <span class="min-w-0 text-sm text-muted">{entry.agent.note}</span>
+      </div>
+    {/if}
   </div>
   <Field label={points ? $t("gradebook.rubric.overridePointsLabel") : $t("gradebook.rubric.overrideLabel")} info={$t("gradebook.rubric.overrideHint")} error={error || undefined} compact class="w-44">
     {#snippet children({ id })}

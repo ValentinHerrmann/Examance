@@ -20,6 +20,7 @@ from app.services.agent_scopes import FORBIDDEN_PREFIXES, ROUTE_SCOPES, bind_rou
 from app.services.key_envelope import AGENT_KIND
 from tests.conftest import ClientFactory
 from tests.factors import DEFAULT_PASSWORD, sign_in, unique_email
+from tests.test_courses import SEALED, _course, _student
 
 V1 = "/api/v1"
 TOKENS = f"{V1}/user/agent-tokens"
@@ -560,3 +561,77 @@ async def test_annotation_layer_is_compare_and_set(
     assert merged.status_code == 201, merged.text
     stored = await cookie.get(f"{V1}/exams/{exam_id}/submissions/{sub_id}")
     assert stored.json()["annotation_iv_b64"] == save["annotation_iv_b64"]
+
+
+async def test_gradebook_scopes_read_plan_and_suggest_but_never_delete(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """Criterion sheet uses (issue #387): read, items with `gradebook:write`, grades with `grades:suggest`, a stale write 412, no deletes."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    course_id = await _course(cookie)
+    student_id = await _student(cookie)
+    item_id = str(uuid.uuid4())
+    item_url = f"{V1}/gradebook/items/{item_id}"
+    stored = await cookie.put(item_url, json={**SEALED, "course_id": course_id})
+    assert stored.status_code == 200, stored.text
+
+    reader, _ = await _insert_token(db, teacher, ["gradebook:read"], envelope=True)
+    for path in (
+        "/courses",
+        "/roster/students",
+        "/roster/enrolments",
+        "/gradebook/items",
+        "/gradebook/entries",
+    ):
+        res = await bare.get(f"{V1}{path}", headers=_bearer(reader))
+        assert res.status_code == 200, (path, res.text)
+    entry_url = f"{V1}/gradebook/entries/{uuid.uuid4()}"
+    entry = {**SEALED, "item_id": item_id, "student_id": student_id}
+    assert (
+        await bare.put(item_url, json={**SEALED, "course_id": course_id}, headers=_bearer(reader))
+    ).status_code == 403
+    assert (await bare.put(entry_url, json=entry, headers=_bearer(reader))).status_code == 403
+
+    planner, _ = await _insert_token(
+        db, teacher, ["gradebook:read", "gradebook:write", "rubrics:read"], envelope=True
+    )
+    stale = await bare.put(
+        item_url,
+        json={**SEALED, "course_id": course_id, "expected_updated_at": "2000-01-01T00:00:00Z"},
+        headers=_bearer(planner),
+    )
+    assert stale.status_code == 412, stale.text
+    assert _code(stale) == "ERR_SEALED_ROW_STALE"
+    fresh = await bare.put(
+        item_url,
+        json={**SEALED, "course_id": course_id, "expected_updated_at": stored.json()["updated_at"]},
+        headers=_bearer(planner),
+    )
+    assert fresh.status_code == 200, fresh.text
+    assert (await bare.put(entry_url, json=entry, headers=_bearer(planner))).status_code == 403
+    assert (await bare.delete(item_url, headers=_bearer(planner))).status_code == 403
+
+    grader, _ = await _insert_token(
+        db, teacher, ["gradebook:read", "grades:suggest"], envelope=True
+    )
+    written = await bare.put(entry_url, json=entry, headers=_bearer(grader))
+    assert written.status_code == 200, written.text
+    assert (await bare.delete(entry_url, headers=_bearer(grader))).status_code == 403
+    gone = await bare.put(
+        f"{V1}/gradebook/entries/{uuid.uuid4()}",
+        json={**entry, "expected_updated_at": written.json()["updated_at"]},
+        headers=_bearer(grader),
+    )
+    assert gone.status_code == 412, gone.text
+
+
+async def test_gradebook_write_scopes_need_their_read_scopes(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    (cookie,) = await client_factory(1)
+    await _teacher(cookie, db, student_data=True)
+    info = {s["scope"]: s for s in (await cookie.get(TOKENS)).json()["scopes"]}
+    assert info["gradebook:write"]["requires"] == ["gradebook:read", "rubrics:read"]
+    assert info["grades:suggest"]["requires"] == ["gradebook:read"]
+    assert info["gradebook:read"]["student_data"] is True

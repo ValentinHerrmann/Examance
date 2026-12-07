@@ -1,6 +1,6 @@
 <script lang="ts">
   /** The results of a presentation or project (issue #387): every student under their slot (group or alone, with date and topic), each grade of the sheet with its course grade, typed results and members who differ from their group marked. A click opens grading there. */
-  import { faPen, faUserPen } from "@fortawesome/free-solid-svg-icons";
+  import { faPen, faRobot, faUserPen } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { Icon, TableScroller } from "#lib/components/ui";
@@ -10,6 +10,7 @@
   import { gradeOf, teamValues } from "#lib/gradebook/rubrics";
   import { entryValue, formatAverage, formatEntry, itemScale } from "#lib/gradebook/scales";
   import { scheduleOrder, type PlanRow } from "#lib/gradebook/sheetPlan";
+  import { isUnconfirmedAgentEntry } from "#lib/gradebook/agentGrades";
 
   interface Props {
     scheme: GradingScheme;
@@ -37,12 +38,12 @@
     });
   }
 
-  function cell(item: GradeItemRecord, sid: string): { text: string; course?: string; override?: boolean } {
+  function cell(item: GradeItemRecord, sid: string): { text: string; course?: string; override?: boolean; aiOpen?: boolean } {
     const entry = writer.entryOf(item.id, sid);
     if (!entry || entry.value === undefined) return { text: "–" };
     const course = entryValue(entry, item, scheme);
     const raw = itemScale(item, scheme) === "raw";
-    return { text: formatEntry(entry, item, scheme), course: raw && course !== null ? formatAverage(course) : undefined, override: entry.override };
+    return { text: formatEntry(entry, item, scheme), course: raw && course !== null ? formatAverage(course) : undefined, override: entry.override, aiOpen: isUnconfirmedAgentEntry(entry) };
   }
 </script>
 
@@ -67,9 +68,10 @@
             <td><button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-start text-accent" onclick={() => onOpen(sid)}>{nameOf(sid)}</button></td>
             {#each items as item (item.id)}
               {@const c = cell(item, sid)}
-              <td class="text-center tabular-nums">
+              <td class="text-center tabular-nums {c.aiOpen ? 'text-muted italic' : ''}">
                 {c.text}{#if c.course}<span class="ms-1 text-muted">({c.course})</span>{/if}
                 {#if c.override}<Icon icon={faPen} class="ms-1 text-muted" label={$t("gradebook.sheetUse.typed")} />{/if}
+                {#if c.aiOpen}<Icon icon={faRobot} class="ms-1 text-warning-fg" label={$t("gradebook.rubric.aiOpen")} />{/if}
                 {#if differs(item, row.team, sid)}<Icon icon={faUserPen} class="ms-1 text-warning-fg" label={$t("gradebook.sheetUse.differs")} />{/if}
               </td>
             {/each}
@@ -79,4 +81,4 @@
     </tbody>
   </table>
 </TableScroller>
-<p class="mt-2 mb-0 text-sm text-muted"><Icon icon={faUserPen} class="text-warning-fg" /> {$t("gradebook.sheetUse.differs")} · <Icon icon={faPen} /> {$t("gradebook.sheetUse.typed")}</p>
+<p class="mt-2 mb-0 text-sm text-muted"><Icon icon={faUserPen} class="text-warning-fg" /> {$t("gradebook.sheetUse.differs")} · <Icon icon={faPen} /> {$t("gradebook.sheetUse.typed")} · <Icon icon={faRobot} class="text-warning-fg" /> {$t("gradebook.rubric.aiOpen")}</p>

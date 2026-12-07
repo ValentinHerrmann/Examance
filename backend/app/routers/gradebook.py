@@ -68,7 +68,7 @@ async def list_grade_items(
 async def put_grade_item(
     item_id: uuid.UUID, body: GradeItemIn, db: DB, teacher: TeachingTeacher
 ) -> GradeItemResponse:
-    """Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row."""
+    """Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row; a stale `expected_updated_at` answers 412."""
     await sealed_rows.own_course(db, teacher, body.course_id)
     row = await sealed_rows.upsert_sealed(
         db,
@@ -80,6 +80,7 @@ async def put_grade_item(
         _ITEM_MISSING,
         # Two first writes of one new item (a grade and its settings) race to insert: 409, never 500.
         ("The grade item was just created.", "ERR_GRADE_ITEM_EXISTS"),
+        expected_updated_at=body.expected_updated_at,
     )
     return _item_out(row)
 
@@ -126,7 +127,7 @@ async def list_grade_entries(
 async def put_grade_entry(
     entry_id: uuid.UUID, body: GradeEntryIn, db: DB, teacher: TeachingTeacher
 ) -> GradeEntryResponse:
-    """Upsert by id; item and student must both be the teacher's and never change on an existing row."""
+    """Upsert by id; item and student must both be the teacher's and never change on an existing row; a stale `expected_updated_at` answers 412."""
     await _own_item(db, teacher, body.item_id)
     await sealed_rows.own_student(db, teacher, body.student_id)
     row = await sealed_rows.upsert_sealed(
@@ -138,6 +139,7 @@ async def put_grade_entry(
         {"item_id": body.item_id, "student_id": body.student_id},
         _ENTRY_MISSING,
         ("The student already has a grade on this item.", "ERR_GRADE_ENTRY_EXISTS"),
+        expected_updated_at=body.expected_updated_at,
     )
     return _entry_out(row)
 
