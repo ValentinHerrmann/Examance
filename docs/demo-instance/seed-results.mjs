@@ -99,6 +99,7 @@ print(json.dumps(first_line("Wandle die Dezimalzahl") + first_line("in eine Hexa
   await stamp('a', /^(\+0\.5|\+0,5|½)/, 0.40, a2);
   await stamp('b', /^(\+1\.0|\+1,0)/, 0.40, b1);
   await stamp('b', /Fehlt/, 0.47, b1);
+  await stamp('b', /^\?(\s*\?)?$/, 0.62, b2);
   // Stamps rewrite the scores they touch; type the planned ones of the other exercises again.
   for (const [q, v] of Object.entries({ 3: show.scores.q2, 4: show.scores.q3 })) { await fillScore(q, v); } // NOSONAR: UI steps run in order in one browser
   await pick('Teilaufgabe a)');

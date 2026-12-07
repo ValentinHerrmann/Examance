@@ -139,8 +139,8 @@ def faint(d, rect, r):  # NOSONAR(S1172)
     d.line([(x0, y0), (x0 + 3.5 * S, y0 + 4 * S)], fill=(150, 160, 190), width=int(1.1 * S))
 
 
-def scanify(im, r):
-    im = im.rotate(r.uniform(-0.6, 0.6), resample=Image.BICUBIC, fillcolor=(245, 245, 242))
+def scanify(im, r, tilt=0.0):
+    im = im.rotate(tilt + r.uniform(-0.6, 0.6), resample=Image.BICUBIC, fillcolor=(245, 245, 242))
     a = np.asarray(im).astype(np.int16)
     a = a * np.array([0.975, 0.975, 0.965]) + np.random.default_rng(r.randint(0, 9999)).normal(0, 4, a.shape)
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.35))
@@ -213,5 +213,57 @@ if showcase:
     # Single booklet, so the showcase can be re-imported into an existing instance.
     show_pdf.save(OUT.replace(".pdf", "-showcase.pdf"), deflate=True)
     print(KEY, "showcase", showcase[:10], hashlib.sha256(showcase.encode()).hexdigest()[:10])
+
+
+def glue_reprint(im, pno, y):
+    """A reprinted copy of the task above *y* glued over the page, slightly askew, with a paper edge and shadow."""
+    box = tuple(int(v * S) for v in (12, y - 46, 580, y + 95))
+    piece = base[pno].crop(box)
+    ImageDraw.Draw(piece).rectangle([0, 0, piece.width - 1, piece.height - 1], outline=(190, 190, 185), width=2)
+    piece = piece.convert("RGBA").rotate(1.2, expand=True, resample=Image.BICUBIC, fillcolor=(0, 0, 0, 0))
+    alpha = piece.getchannel("A")
+    at = (box[0] - int(2 * S), box[1] - int(3 * S))
+    im.paste((205, 205, 200), (at[0] + 4, at[1] + 5, at[0] + 4 + piece.width, at[1] + 5 + piece.height), alpha)
+    im.paste(piece, at, piece)
+
+
+def late_booklet(idx, sticker_on):
+    """A booklet written after the class scan (fixed mid-range answers), returned as clean page images."""
+    r = random.Random(CFG["seed"] * 1000 + idx)
+    font = ImageFont.truetype(FONTS[idx % len(FONTS)], int((17 if FONTS[idx % len(FONTS)].endswith("Caveat.ttf") else 14) * S))
+    ink = (20, 40, 120)
+    pages = [im.copy() for im in base]
+    student = ROSTER[idx]
+    if sticker_on:
+        lab = sticker(f"BG:{student['name']}_{student['id']}:A:LATE{idx}").rotate(2, expand=True, fillcolor=(255, 255, 255))
+        pages[0].paste(lab, (int(STICKER_AT[0] * S), int(STICKER_AT[1] * S)))
+    if idx == len(ROSTER) - 2:
+        glue_reprint(pages[SPOT["q3"][0]], *SPOT["q3"])
+    draw = [ImageDraw.Draw(im) for im in pages]
+    for k, lh in (("q1a", 17), ("q1b", 17), ("q2a", 17), ("q2b", 28), ("q3", 28)):
+        pno, y = SPOT[k]
+        write(draw[pno], ans[k][1], 40, y, font, r, ink, lh=lh)
+    for qi, ex in enumerate(order):
+        for o in MC_KEYS[qi]:
+            cross(draw[boxes[ex][0]], boxes[ex][1][o], r, ink)
+    return pages, r
+
+
+def save_late(name, images):
+    d = pymupdf.open()
+    for im, r, tilt in images:
+        pg = d.new_page(width=595.28, height=841.89)
+        pg.insert_image(pg.rect, stream=scanify(im, r, tilt))
+    d.save(OUT.replace(".pdf", f"-late-{name}.pdf"), deflate=True)
+
+
+# Two students sat the exam late (roster entries past the class size): problem scans for the repair tools.
+if len(ROSTER) >= CFG["size"] + 2:
+    a, ra = late_booklet(len(ROSTER) - 2, True)
+    b, rb = late_booklet(len(ROSTER) - 1, False)
+    save_late("1", [(a[0], ra, 3.0)])  # cover tilted 3 degrees; its second page is missing
+    save_late("2", [(im, ra, 0.0) for im in a[1:]])  # the rest in a later upload, no sticker: merge
+    save_late("3", [(im, rb, 0.0) for im in b])  # sticker forgotten: assign
+    print(KEY, "late booklets", ROSTER[-2]["name"], ROSTER[-1]["name"])
 Path(PLAN).write_text(json.dumps(plan, indent=1))
 print(KEY, "students", len(plan) // 2, "mean target", round(statistics.mean(v["pct"] for v in plan.values()), 1))

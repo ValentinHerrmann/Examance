@@ -25,5 +25,6 @@ node seed-results.mjs          # scan import, grading of 51 booklets, paper clas
 node seed-extras.mjs           # last year's 9b exam deleted with kept statistics (trash, Analytics), 9b archived, a 9c leaver
 DEMO_PYTHON="$PY" node seed-share.mjs   # 10b shared with slips, two student objections, one answered
 node seed-agent.mjs            # agent token; the scripted AI connector marks exercise 4 on six 10a booklets
+node seed-grades.mjs           # gradebooks, criterion sheet and Q11 presentations, 9c participation and seating, 10a late scans, Q11 in 12 pt
 node capture.mjs               # dark-theme captures into .state/shots
 "$PY" -I assets.py             # crop into docs/screenshots/pitch

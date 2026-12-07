@@ -30,6 +30,9 @@ export async function open({ profile, theme = 'dark', locale = 'de', width = 160
     viewport: { width, height },
     deviceScaleFactor: scale,
     locale: locale === 'de' ? 'de-DE' : 'en-US',
+    // Native date fields follow the browser's UI language, not the context locale.
+    args: [`--lang=${locale === 'de' ? 'de-DE' : 'en-US'}`],
+    env: { ...process.env, LANG: locale === 'de' ? 'de_DE.UTF-8' : 'en_US.UTF-8' },
   });
   await ctx.addInitScript(([t, l]) => {
     try { localStorage.setItem('bg_theme', t); localStorage.setItem('bg_locale', l); } catch {}
