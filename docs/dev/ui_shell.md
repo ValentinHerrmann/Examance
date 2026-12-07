@@ -63,3 +63,61 @@ UI text lives in typed catalogs under `src/lib/i18n/`; language toggle in `AppNa
 - **The grade page writes annotations only for the submission they were loaded for** (`gradingStore.strokesSubmissionId`, set by `ScanCanvasViewer` once a scan's annotations are applied, null while it loads). A save during a load leaves the annotation layer untouched; it used to write the previous student's strokes onto the shown one.
 - **Map exercise API payloads only through `mapApiToExerciseRecord`** (`lib/repositories/exerciseRepository.ts`). Hand-rolled field lists dropped `variantKey`/`exerciseGroupId`/`isCurrent`, and the stripped record was `bulkPut` over the full one.
 - **Offline queue (`services/offlineQueue.ts`, persisted in `db.offlineQueue`, flushes serialized across tabs by a Web Lock) takes only transient failures.** Repository write fallbacks call `enqueueOrThrow()`: network errors, 5xx, 408 and 429 are queued; any other 4xx shows the HTTP modal and is rethrown to the caller (a replay would be refused again). The flush runs on `online`, whenever the workspace opens (`ok`/`needs-choice`) and every minute while open; it removes only the entries it processed (`update()`), keeps 401/MFA failures, and drops refused ones with the root-layout banner (`rejectedWritesStore`).
+
+## Frontend rules in detail
+
+### Raw exports (#82)
+
+- Raw exports live in `src/lib/export/`: a plain ZIP through `ZipBuilder`, dialog `components/export/ExportOptionsModal`.
+- Their `manifest.json` (`export/zipManifest.ts`) is read back by `archive/zipImport.ts`; a field added to it needs the importer too, and a breaking change bumps `ZIP_FORMAT_VERSION`.
+- Burned-in graded PDFs come only from `renderGradedPdf`, strokes only from `grading/strokeRenderer.ts`; the full list of single-owner helpers is `docs/dev/reuse_map_frontend.md`.
+
+### Exam pages (#212)
+
+- The steps come from `layout/examNavItems.ts` (icon, badge; numbers only through `stepNumber`: 1 Exam, 2 Layout, 3 Students, 4 Print, 5A–6A for the scan branch, B for paper grading instead of it, 8; Overview unnumbered; Next after 6A skips B).
+- With `digitalGrading === false` branch A is greyed out with its reason (`stepDisabledReason`, never hidden) and Next from Print goes to B. The steps feed the sidebar, the drawer, "Next" and the exam-list cards; a failed read hides a badge, never shows 0.
+- Step pages: one header row (exam name / title, actions, Next), explanations behind ⓘ.
+- Overview: details inline (generated title decided by comparison, no stored flag; printed course only via the `course` field), key figures only where the badges don't already show them, the linked workflow, "Continue: …" and "Back up / transfer".
+- Exam step: the exercises beside the preview from `xl`; the print layout is its own step `/exam/[id]/layout` (`exam/ExamLayoutSettings`).
+- Results & Export: tabs Statistics | Send to students | Archive; Send to students is a page with four numbered sections, and channels are greyed out with their reason, never hidden.
+- The Roster tab of Paper grading is hidden behind `SHOW_ROSTER_TAB` (`lib/grading/manualRoster.ts`); `/exam/[id]/stats` redirects to Results.
+
+### Design system details
+
+- Inline Tailwind utilities in markup are the house dialect. A component `<style>` block is only for what utilities cannot express (a class shared by many siblings, a keyframe). Never add a `.css` file; the only ones are `src/app.css` and `routes/+layout.css`.
+- Light and dark via `<html data-theme>`, resolved by `lib/stores/theme.ts` (pref `bg_theme`: `system`/`light`/`dark`). An inline no-flash script in `app.html` applies it before first paint; its storage key must stay in sync with the store.
+- Radius `md` for controls and panels, `xl` for cards and dialogs. No emoji/glyph chrome: icons are FontAwesome through `ui/Icon` with per-icon imports from `@fortawesome/free-solid-svg-icons`. Button icons for common verbs (edit, delete, remove, export, duplicate, add, download, print, send, more, next, …) come from `ui/actionIcons`, so one action looks the same everywhere.
+- Variant maps (`{ primary: "bg-primary …" }`) must hold literal class strings so Tailwind sees them. `PageShell` is the one page root.
+- Tables: `.data-table` (+ `-compact|-striped|-hover`) in `app.css`, wrapped in `TableScroller`.
+- Modal extras: `cover` is a whole-screen working view without backdrop that stays below other dialogs and popovers (the seating plan; `closeIcon`/`closeLabel` rename its close); no footer button that repeats the X (a self-saving form puts `SaveStatus` into the `status` slot beside it, #358).
+- EmbedPDF's shadow DOM gets its a11y and scroll-bar fixes only through `patchEmbedPdfShadow` (`lib/pdf/embedpdf.ts`).
+- Every compiled-PDF preview offers "Report LaTeX error" as a bug icon in each pane header (`DualPdfPreview` `report` snippet, `layout-report/LayoutReportButton compact`: bug icon plus "LaTeX-Fehler"); never a row under the PDFs.
+
+### Responsive rules and shell details
+
+- Tailwind's default breakpoints only (640/768/1024/1280). Never `max-[900px]:`, `max-md:` or a raw `@media` in component code. Every grid/flex child that can hold wide content needs `min-w-0`.
+- No sliver scrolling: a page either fits `.app-main` or scrolls by real content (at least 120 px). Measure at real browser heights with the browser bar subtracted (1735×950, 1920×950), never at the screen height; `layout.spec.ts` checks every route on `desktop` (CI) and `laptop-166`. Fix a sliver in the page (compact controls, buttons that appear only when needed), never in the threshold.
+- `lib/stores/viewport.ts` (`minWidth(bp)`, `isDesktop`, `isPhone`, `mediaQuery`) is only for places where a narrow screen changes behaviour. Anything purely visual belongs in a breakpoint variant.
+- Target devices: unscaled 1920×1080 (primary); 1920×1080 laptops at 125/150 % scaling (1536×730, 1280×600, tight height); 2560×1600 at 200 % (1280×800, DPR 2); iPad Pro 12.9″ portrait 1024 (= `lg`) and landscape, touch/pencil; iPad 10th gen 820×1180 and 1180×820 (chrome ≤20%, #358); 6–7″ phones portrait. Touch targets ≥44px via `pointer-coarse:`.
+- Shell (`routes/+layout.css`): `.app-layout` is `100dvh` with `overflow: clip`, body is `overflow: hidden`, `.app-main` is the only scroller. `AppFooter` is the last child of `.app-main` on every route; the grade root fills via `flex-1 min-h-0`.
+- Don't reintroduce `overflow: hidden` on the layout, don't nest a second `100vh`/`100dvh`, never put `min-h-full`/`h-full` on a page root (page plus footer would overflow by the footer's height); centred pages use `PageShell center`.
+- `overflow: hidden` still lets anchor jumps, `focus()` and `scrollIntoView` scroll the document (a gap under the footer); the root layout resets it, and in-page links scroll `.app-main` themselves (`settings/SectionNav`). `.app-main` is `position: relative` on purpose: an absolutely positioned `sr-only` deep in a tall page would otherwise be placed against the viewport and make the document scroll.
+- Re-measure the header at 320px after adding a control, and keep the code editor in the first screen on 360×780 and 1280×600.
+
+### E2E details
+
+- The extra device projects in `playwright.config.ts` (phones, iPad landscape, scaled laptops such as `laptop-150`/`laptop-200`, wide desktops) run only the layout, a11y and screens specs, locally. CI runs only `layout.spec.ts` and `a11y.spec.ts` on `desktop`, `ipad-portrait` and `phone`, one job per device and check group (`routes`, `a11y`, `shell`; a new spec needs a group in `ci.yml`, #183). Helpers are in `e2e/helpers/`.
+- Wait for a settled layout with `settleLayout` (`e2e/helpers/nav.ts`), never a fixed `waitForTimeout` (Sonar S2925). A regex rewritten for performance gets a differential unit test against the old regex (`tests/helpers/randomStrings.ts`).
+
+### i18n details
+
+- Plain `.ts`, `alert`/`confirm`/`prompt`: `translate("ns.key")`. Runtime-composed keys: `tOptional` / `translateOptional`. Dates and numbers: `$fmt.date` / `$fmt.number` / `$fmt.percent` from `lib/utils/format.ts`.
+- Backend errors are localized client-side by the `code` the API sends next to its English `detail` (`errors.code.<CODE>`, applied in `lib/api/client.ts`); `err.message` stays the fallback.
+- Exam/PDF output is deliberately not translated: `Schulaufgabe.sty` captions, `\begin{Aufgabe}`, `\Loesung*`, the MC rubric prose and German seed defaults (`testart`/`fach`/`title`) are exam content and a stable macro API. `routes/exam/new` keeps `toLocaleDateString("de-DE")` as the `datum` default because that value is printed in the PDF.
+- Legal pages: German is legally binding (§ 18 MStV, § 5 DDG, Art. 12 DSGVO). `en/legal.ts` holds the German text as a placeholder; never machine-translate it. The operator's identity comes only from the `VITE_LEGAL_*` build variables (`lib/legal/operator.ts`, `docs/hosting.md` §5.1), never from committed text; retention numbers come from `GET /privacy/retention`.
+- `tests/locale.test.ts` guards detection, persistence, interpolation and de/en key parity.
+
+### Grading data rules (extras)
+
+- Scan ingest saves MC readings only of pages that took their slot (a page scanned again keeps its first reading) and never over a verified or hand-set row (`mergeCheckedRows`, #283). MC answers are changed only in the MC check (`check/mc`); grading shows an MC score read-only with a link there and carries `selectedOptions`/`omrMeta` forward.
+- Import never writes before it has decrypted and resolved conflicts: `decryptArchive()` touches nothing, `applyArchive()` writes under the live session key. Do not reintroduce a wipe before validation, and do not call `sessionStore.unlock()` with the archive key (the vault cannot re-derive it, so everything written afterwards dies with the tab).

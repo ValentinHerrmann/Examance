@@ -1,0 +1,41 @@
+# Backend reuse map
+
+Before writing a service, endpoint or helper, grep this file; add every new shared part here. Policy: root CLAUDE.md "How we build".
+
+## Request plumbing
+
+- Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
+- Sessions (issue a session after a completed sign-in) → `routers/auth/session.py` `_issue_session`.
+- Counters, daily quotas, single-use markers → `services/ephemeral_store.py` (`incr`, `reserve_daily_quota`, `take`); never get-then-delete for a single-use marker.
+- Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`).
+- Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
+- Uploads → `services/blob_validation.check_upload`.
+- Feature gates (per-account switches) → `services/capabilities.py`.
+
+## Ownership and responses
+
+- Own-exam and own-exercise lookups → `services/exam_queries.py` (`find_own_exam`, `find_own_exercise`); issue #299, `docs/dev/helper_consolidation.md`.
+- Exercise responses → `ExerciseResponse.from_exercise` and `services/exam_queries.py`; exercise content → `content_of` / `EXERCISE_CONTENT_FIELDS`.
+
+## Storage, trash, statistics
+
+- Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`).
+- Deletes and their restore → `services/trash.py` (`Snapshot`, `TrashScope`/`Trash` dependency, `snapshot_*`, `restore`, `purge`).
+- Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
+
+## Courses, gradebook, criterion sheets, participation
+
+- Courses, persistent students, enrolments (issue #374) → `routers/courses.py`, `find_own_course`, `services/courses.py` (`purge_server_roster` also erases the gradebook and the participation notes); `docs/dev/courses.md`.
+- Sealed rows keyed by client ids (roster, gradebook) → upsert only through `services/sealed_rows.py` (`upsert_sealed`, 409s through `flush_or_conflict`, `own_course`, `own_student`); pass a `clash` wherever two first writes of one id can race (grade items), or the insert clash is a 500.
+- Gradebook (issue #375) → `routers/gradebook.py` (`grade_items`, `grade_entries`); `docs/dev/gradebook.md`.
+- Criterion sheets (issue #387, plaintext library) → `routers/criterion_sheets.py`, `services/criterion_sheets.py` (`own_sheet`, `shared_with_clause`, `copy_of`, `resync`); `docs/dev/criterion_sheets.md`.
+- Participation notes (issue #389) → `routers/participation.py` (`participation_notes`, permanent delete only); 412 `ERR_SEALED_ROW_STALE` compare-and-set through `upsert_sealed(expected_updated_at=)`, a racing first write answers 412 too through `stale_clash=True`; `docs/dev/participation.md`.
+
+## Result sharing and delivery
+
+- Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207).
+- Delivery statuses → `services/result_deliveries.py`; result mailbox sending identity `email.result_sender()`, bounces `services/bounces.py` (issue #221). Never store or log an address or bounce text.
+
+## LaTeX
+
+- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`.

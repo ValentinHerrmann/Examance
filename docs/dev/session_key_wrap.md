@@ -33,3 +33,33 @@ To survive an F5 reload, the unlocked tab kept its key material in `sessionStora
 - lock drops the key;
 - a duplicated tab gets its own id and leaves the original key;
 - raw entries of an older build are re-wrapped.
+
+## Server-side auth and data-key rules
+
+Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_flow_and_security.md`; any change here touches auth/crypto, read that and `docs/breach_response_checklist.md` first).
+
+**Sign-in factors.** A passkey stands alone (`SELF_SUFFICIENT_FACTORS`) only because every ceremony requires user verification; enrollment still demands two factors. `app/services/auth_policy.py` is the only place the rule lives. TOTP is second-position only, and not key-capable (server-side secret, six digits): TOTP plus a PRF-less passkey could sign in yet not read its own exams, hence `may_remove_factor` never goes below two factors or below the last key-capable one.
+
+**Login and scopes.**
+- `POST /auth/login` returns `{status, satisfied, available}` and sets a short-lived, single-use, non-refreshable `auth_pending` cookie. Backend tests that log in go through `tests/factors.py` (`sign_in`, `complete_login`, `complete_reset`).
+- Access-token scopes: `full` (two distinct factors), `auth_pending`, `enroll` (fewer than two factors enrolled), `reset_pending`. `get_current_teacher` demands `full`; `get_pending_teacher` returns a `PendingSession` for the rest.
+- Reads (`GET /keys/envelopes`, `/mfa/status`, the passkey list) accept the non-full scopes. Adding a factor (TOTP enroll/confirm, passkey registration) and writing envelopes accept only `full` and `enroll` (an account still enrolling has one factor, and its wizard stores the key first). A reset stores its set inside `/auth/reset-password`, whose token must belong to the session's account.
+- `available` is returned only after a factor is proven; an endpoint answering "which factors does this email have" would be an account-existence oracle.
+
+**Approval.** `teachers.approved_at` NULL = pending self-registration. `advance_sign_in` answers `approval_pending` (no cookie) only after a factor was proven; `get_current_teacher`, `get_pending_teacher`, `/auth/refresh` and `verify_reset_token` refuse such accounts. `approved_at` has no default on purpose (fail closed): every new `Teacher(...)` write path, tests included, must set it. Registrations live in `registration_requests` until the mailed link is used, so `teachers` only holds verified addresses. Public registration endpoints answer identically for known and unknown addresses and send mail from `BackgroundTasks`.
+
+**Capabilities.** Per-account features (`allow_server_results`, `allow_server_latex`, `allow_exercise_sharing`, `allow_result_delivery`) are decided in `app/services/capabilities.py` only; `require_server_latex` / `require_server_results_writable` / `require_exercise_sharing` / `require_result_delivery` gate the endpoints. Result writes stay allowed while an account revoked in `all-server` mode still has to move its results out; reads and deletes are never gated. The Artemis relay rules are in `docs/dev/result_sharing.md`.
+
+**Admins.** An endpoint that reads or writes exams, exercises, results or their settings depends on `get_teaching_teacher` (router-level `dependencies=[...]` for a wholly teaching router), never on bare `get_current_teacher`; no `/admin/*` endpoint returns another account's teaching data. Sole exception: layout reports (`routers/layout_reports.py`, issue #134), content the teacher explicitly sent to the admins.
+
+**Account deletion.** `app/services/account_deletion.py`; kept exercises are ownerless (`teacher_id` NULL, `exam_id` NULL, group NULL): never treat `teacher_id IS NULL` as "visible to everyone". The SQLite test database does not enforce foreign keys, so tests cannot observe cascades.
+
+**The data key is random and wrapped, not derived.** `key_envelopes` holds one wrap per factor; the payload is a bundle (`{dek, fallback, legacy}`) because `decrypt()` walks the whole PBKDF2 chain. Client side: `lib/crypto/keyEnvelope.ts` (wrap/unwrap) and `lib/services/keyEnvelopeService.ts` (lifecycle). Rules that cost data if broken:
+- `sessionNonce` stays `getUserSessionNonce(email)`: server-stored ciphertext was sealed under it.
+- `openWithPassword(..., { allowMigration })`: only a password the server has just accepted may run the one-time migration (no envelope yet). The unlock page tracks `passwordVerified`; the vault prompt after a passkey-only sign-in passes `allowMigration: false`. Migrating with an unchecked password seals a wrong key as the DEK and orphans every existing record.
+- The migration adopts the previously derived key as the DEK, so nothing is re-encrypted. It is also the only moment the fallback/legacy keys exist; capture them or those records are unreadable forever.
+- A PRF passkey that signs in but cannot open the vault is healed: once the vault opens by password/recovery, `finishUnlock` writes a fresh wrap for it (`passkeyToHeal`). `EnvelopeChangedError` is never healed; it is the envelope-substitution alarm. Registration only wraps when the follow-up assertion's `rawId` matches the new credential.
+- "Passkey opens data" = a non-invalidated passkey envelope exists (`passkeyWrapIds`), never `supports_prf` (a registration-time guess). Settings' "enable data access" (`enablePasskeyUnlock`) wraps from the open session, ceremony pinned via `allowCredentials`. Passkeys stored in Bitwarden had no PRF as of 2026: they sign in but cannot open data (verify before relying on this).
+- Any server-side password write (admin reset, `cli.py set-password`, completing a reset) must call `invalidate_password_wrap`: the server cannot re-wrap a key it has never seen, and marking the wrap stale sends the teacher to the recovery code instead of a vault of blank fields.
+- Credential IDs arrive as standard or base64url (the passkey list and `rawId` use base64url): decode only with `schemas/binary.decode_credential_id` and compare decoded bytes.
+- `encryption_salt_b64` on student uploads carries the `key_id`, not a salt (historical name).

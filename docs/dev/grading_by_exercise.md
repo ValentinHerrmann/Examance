@@ -63,3 +63,13 @@ It shows the pass's exercise (`unit.exerciseId`) or the full review's active tar
 ## Held objection replies
 
 Reply texts typed in the review dialog are held in the submission's sealed `GradingReviewRecord` (`drafts`, in `REVIEW_CODEC`'s sealed fields; storage follows the account's mode like the record) by `reviewService.holdDraft` (1.5 s debounce, flushed on a student switch and when the page closes). A record created only for drafts has no items, so the reply still records the first points. `showReview` brings them back as drafts; a sent reply stores the record without them. In a pass (`ReviewDialog held`) "Send reply" waits until every objected item of the student has a reply text, so a student gets one republish and one mail; the full review keeps the partial reply.
+
+## Grading input and saving (#233)
+
+- Pointer routing goes only through `components/grading/pointerInput.ts` (pen and mouse draw; a finger draws only until the device has shown a pen, then it pans and pinches; the flag is owned only by `stores/penInput.ts`, reset in Settings → Pen input; a touch never pans while the pen draws) and `components/grading/strokeInput.ts` (pointer capture, a live stroke committed to `gradingStore` once on pointer up, redraws batched per frame).
+- Never write the store per pointer move: every grading subscriber and the all-pages OMR redraw rerun on it.
+- The grade page saves itself (`createAutosave`, 3 s) and flushes before a student switch or leaving; grading saves send no scan (`omitScan`).
+- Outside the scan stack, palm taps near pen use are swallowed only by `components/grading/palmGuard.ts` on the grade page root, which also turns off text selection and the iOS callout once a pen was seen (mouse-only devices keep selecting) and blocks `selectstart` page-wide around pen contact (a pen silent for `PEN_STALE_MS` no longer counts).
+- The scan stack cancels its touch events (`ownTouches`), since Safari's Apple Pencil gestures otherwise cancel strokes; never make those listeners passive (#321; Safari has no palm rejection of its own).
+- Scratch-out (#330, account switch `gradingScratchOut`) is decided only in `StrokeInput.commitLive()` through `isScratchOut`/`scratchOutStrokes` (`ScanCanvasViewer.ts`); a recognised scribble is never kept as ink.
+- Annotation undo/redo goes only through `grading/strokeHistory.ts` and `components/grading/annotationUndo.ts`: one entry per gesture (`StrokeInput` `checkpoint`), Clear and undo steps through the viewer's `clearAnnotations`/`undo`/`redo`, history reset on every submission load; Clear has no confirm dialog because Undo restores it.

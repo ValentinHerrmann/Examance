@@ -1,6 +1,6 @@
 # One helper per job (issue #299)
 
-The 2026-11 code review found second implementations of the same job, several of which had already drifted apart. Each job now has one keeper; the copies are gone. New code uses the keeper. Where nothing fits, add a new helper and enter it in the reuse map (`frontend/CLAUDE.md`, `backend/CLAUDE.md`).
+The 2026-11 code review found second implementations of the same job, several of which had already drifted apart. Each job now has one keeper; the copies are gone. New code uses the keeper. Where nothing fits, add a new helper and enter it in the reuse map ([frontend](reuse_map_frontend.md), [backend](reuse_map_backend.md)).
 
 ## Frontend (`frontend/src/lib/`)
 
