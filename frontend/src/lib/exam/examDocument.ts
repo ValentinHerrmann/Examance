@@ -99,7 +99,7 @@ ${extraNotesLatex(exam.extraNotes)}
 }
 
 /** The article class options: the exam's base font size (issue #402), left out at the default 10pt so older exams keep their source and format. */
-export function classOptions(exam: Pick<ExamRecord, "fontSize">): string {
+function classOptions(exam: Pick<ExamRecord, "fontSize">): string {
   const { fontSize } = printSettingsOf(exam);
   return fontSize === 10 ? "a4paper" : `a4paper,${fontSize}pt`;
 }
