@@ -25,6 +25,7 @@ export const FILE_KIND = {
   solution: 'Loesung',
   booklet: 'Heft',
   extraSheet: 'Zusatzblatt',
+  scanReport: 'Scanbericht',
   qr: 'QR',
   keys: 'Schluessel',
   copies: 'Kopien',

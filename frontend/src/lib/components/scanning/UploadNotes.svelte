@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The last upload's notes (every page was kept, issue #220): pages it could not place, scans with tilted pages and extra paper; missing pages link to "Arrange pages" (issue #381), tilted pages to the straighten dialog. */
+  /** The last upload's notes (every page was kept, issue #220): pages it could not place, scans with tilted pages and extra paper; missing and inferred pages link to "Arrange pages" (issue #381), tilted pages to the straighten dialog; the scan report downloads where every page went. */
   import { t, translate } from "#lib/i18n";
   import { Alert, Button } from "#lib/components/ui";
   import type { IngestWarning } from "#lib/scan/ingest";
@@ -8,13 +8,18 @@
     warnings: readonly IngestWarning[];
     onRearrange: (id: string, label: string) => void;
     onStraighten: (id: string, label: string) => void;
+    /** Downloads the last upload's scan report; absent when there was no upload. */
+    onDownloadReport?: () => void;
   }
 
-  let { warnings, onRearrange, onStraighten }: Props = $props();
+  let { warnings, onRearrange, onStraighten, onDownloadReport }: Props = $props();
 
   function pageNote(w: IngestWarning): string | null {
     if (w.kind === "missingPages") return translate("scanning.pageNotes.missing", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "foreignPage") return translate("scanning.pageNotes.foreign", { fileName: w.fileName });
+    if (w.kind === "unknownId") return translate("scanning.pageNotes.unknownId", { fileName: w.fileName, id: w.id });
+    if (w.kind === "sharedId") return translate("scanning.pageNotes.sharedId", { fileName: w.fileName, id: w.id });
+    if (w.kind === "inferredPages") return translate("scanning.pageNotes.inferred", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "repeatedPages") return translate(w.graded ? "scanning.pageNotes.repeatedGraded" : "scanning.pageNotes.repeated", { student: w.student, pages: w.pages.join(", ") });
     if (w.kind === "studentUnreadable") return translate("scanning.pageNotes.studentUnreadable", { student: w.student });
     if (w.kind === "versionMismatch") return translate("versions.scan.mismatch", { student: w.student, scanned: w.scanned, planned: w.planned });
@@ -25,7 +30,8 @@
   let pageNotes = $derived.by(() => {
     const notes = warnings.flatMap((w) => {
       const text = pageNote(w);
-      return text === null ? [] : [{ text, rearrange: w.kind === "missingPages" ? { id: w.submissionId, label: w.student } : undefined }];
+      const arrange = w.kind === "missingPages" || w.kind === "inferredPages";
+      return text === null ? [] : [{ text, rearrange: arrange ? { id: w.submissionId, label: w.student } : undefined }];
     });
     return notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
   });
@@ -65,4 +71,10 @@
   <Alert severity="info" class="my-2 xl:my-4" title={$t("scanning.pageNotes.paperTitle")}>
     <ul class="m-0 ps-5">{#each paperNotes as note (note)}<li>{note}</li>{/each}</ul>
   </Alert>
+{/if}
+{#if onDownloadReport}
+  <p class="my-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+    <Button variant="text" size="sm" onClick={onDownloadReport}>{$t("scanning.report.download")}</Button>
+    <span>{$t("scanning.report.hint")}</span>
+  </p>
 {/if}

@@ -60,6 +60,7 @@
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
   import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
   import UploadNotes from "#lib/components/scanning/UploadNotes.svelte";
+  import { downloadScanReport, type ScanReportRow } from "#lib/scan/scanReport";
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
@@ -138,6 +139,8 @@
   let omrBanner = $state("");
   /** The last upload's notes, shown by `UploadNotes`. */
   let uploadWarnings = $state.raw<IngestWarning[]>([]);
+  /** The last upload's scan report (where every page went); kept in this tab only. */
+  let uploadReport = $state.raw<ScanReportRow[] | null>(null);
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
   let straightenDialog: StraightenPagesDialog | undefined = $state();
   /** Null until `loadOmrContext` knows; without MC the template only serves the score boxes in grading. */
@@ -524,10 +527,15 @@
   let uploadDisabledReason = $derived($examNavContext?.exam?.digitalGrading === false ? $t("exam.layout.grading.off") : "");
   let uploadDisabled = $derived(isProcessing || !!uploadDisabledReason);
 
+  function downloadReport() {
+    if (uploadReport) void downloadScanReport(examId, fileExam, uploadReport, get(sessionStore).sessionKey).catch((err) => (readError = errorText(err)));
+  }
+
   async function handleFiles(files: File[]) {
     if (files.length === 0) return;
     isProcessing = true;
     uploadWarnings = [];
+    uploadReport = null;
     try {
       const result = await ingestScans(files, {
         examId,
@@ -552,6 +560,7 @@
       });
       if (omrAvailable && result.omr.alignmentFailures > 0) omrBanner = alignmentBanner(result.omr);
       uploadWarnings = result.warnings;
+      uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
       statusText = translate("scanning.status.failed", { message: err instanceof Error ? err.message : String(err) });
@@ -634,7 +643,7 @@
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
-  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} />
+  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} onDownloadReport={uploadReport ? downloadReport : undefined} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
     <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />

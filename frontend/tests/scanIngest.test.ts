@@ -1,21 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import {
-  BookletCollector,
-  OmrAccumulator,
-  bookletLayout,
-  classifyCodes,
-  ingestScans,
-  onlyExtraPaper,
-  stickerIdMap,
-  studentToWrite,
-  tiltCountAfter,
-  isPdfFile,
-  type IngestDeps,
-  type IngestProgress,
-  type PdfPageRef,
-  type QrResult,
-} from "../src/lib/scan/ingest";
+import { ingestScans, OmrAccumulator, studentToWrite, isPdfFile, type IngestDeps, type IngestProgress, type QrResult } from "../src/lib/scan/ingest";
+import { BookletCollector, bookletLayout, classifyCodes, inferBackPage, onlyExtraPaper, stickerIds, type PdfPageRef } from "../src/lib/scan/pageGrouping";
+import { examTag } from "../src/lib/exam/pageCodes";
+import { tiltCountAfter } from "../src/lib/scan/bookletAssembly";
 import { openScan } from "../src/lib/db/dbEncryption";
 import { defaultOmrProfile } from "../src/lib/grading/omrSettings";
 import type { StudentRecord } from "../src/lib/db/schema";
@@ -429,8 +417,9 @@ describe("page codes (issue #220)", () => {
 
   it("maps sticker IDs to payloads, but never an ID two students share", () => {
     const st = (raw: string) => ({ pseudonymRaw: raw }) as never;
-    const ids = stickerIdMap([st("Muster, Anna_1"), st("Beispiel, Ben_2"), st("Zweit, Zoe_2")]);
+    const { ids, shared } = stickerIds([st("Muster, Anna_1"), st("Beispiel, Ben_2"), st("Zweit, Zoe_2")]);
     expect([...ids]).toEqual([["1", "Muster, Anna_1"]]);
+    expect([...shared]).toEqual(["2"]);
   });
 
   it("flags a page code of another exam", () => {
@@ -523,5 +512,204 @@ describe("tiltCountAfter", () => {
   it("leaves an unmeasured earlier scan unmeasured unless this upload adds tilted pages", () => {
     expect(tiltCountAfter(measured, 0, { graded: false, tiltedPages: null })).toBeUndefined();
     expect(tiltCountAfter(measured, 1, { graded: false, tiltedPages: null })).toBe(1);
+  });
+});
+
+// Pages that must stay together whatever the roster holds or the order they come in (docs/dev/multi_sheet_exams.md "Scanning"). Synthetic replay of a real class scan: each copy is p1 (page code with sticker ID + name sticker), p2 (page code with sticker ID only), an extra sheet's front (EXM1:X + sticker) and back (EXM1:X).
+describe("grouping one student's pages (personalised copies)", () => {
+  let key: CryptoKey;
+  const TAG = examTag("exam-1");
+  const pc = (page: number, id: string) => `EXM1:${TAG}:${page}:${id}`;
+  const STUDENTS = [
+    { raw: "Adler, Ada_101", id: "101" },
+    { raw: "Brandt, Ben_102", id: "102" },
+    { raw: "Conrad, Cleo_103", id: "103" },
+    { raw: "Dietz, Dora_104", id: "104" },
+  ];
+  /** The four pages of one copy with extra paper; *sticker* is the sticker's payload as printed. */
+  const copy = (s: { raw: string; id: string }, sticker = s.raw) => [[pc(1, s.id), sticker], [pc(2, s.id)], ["EXM1:X", sticker], ["EXM1:X"]];
+  const blankPages = { pageIndex: 0, bubbles: [], fiducials: [] } as any;
+
+  beforeEach(async () => {
+    saved.students.length = 0;
+    saved.submissions.length = 0;
+    saved.scores.length = 0;
+    existingStudents.rows = [];
+    key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+    vi.stubGlobal("document", {
+      createElement: () => ({ getContext: () => ({ getImageData: () => ({ width: 2, height: 2, data: new Uint8ClampedArray(16) }) }) }),
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** One upload of *pages* (the QR texts each page reads), one PDF page per entry, each with its own width so the stored scans can be read back. */
+  async function upload(pages: string[][], omrPool: IngestDeps["omrPool"] = null, templatePages: any[] = [blankPages, { ...blankPages, pageIndex: 1 }]) {
+    // A page without a page code is looked at twice more (the code's two spots), which read nothing here.
+    const answers = pages.flatMap((texts) => (texts.some((t) => t.startsWith("EXM1:")) ? [texts] : [texts, [], []]));
+    let call = 0;
+    const doc = await PDFDocument.create();
+    pages.forEach((_, i) => doc.addPage([500 + i, 842]));
+    const file = new File([(await doc.save()) as BlobPart], "class.pdf", { type: "application/pdf" });
+    const deps: IngestDeps = {
+      examId: "exam-1",
+      getSessionKey: () => key,
+      qrPool: { dispatch: vi.fn(async () => ({ type: "QR_CODES" as const, texts: answers[call++] ?? [] })) },
+      omrPool,
+      getOmrContext: () => ({ templates: [{ hash: "h", payload: { pages: templatePages } }], answerKeys: [] }),
+      omrSettings: defaultOmrProfile(),
+      pageCodes: true,
+    };
+    return ingestScans([file], deps);
+  }
+
+  /** Each saved scan as its pages: the uploaded page's index, or `-n` for the placeholder of page n; keyed by the student's raw. */
+  async function scans(): Promise<Record<string, number[]>> {
+    const lib = await import("pdf-lib");
+    const { placeholderOf } = await import("../src/lib/scan/scanPdf");
+    const out: Record<string, number[]> = {};
+    for (const sub of saved.submissions) {
+      const doc = await PDFDocument.load(await openScan(sub.id, sub.scanCt, sub.scanIv, key));
+      const raw = saved.students.find((st) => st.pseudonymHmac === sub.pseudonymHmac)?.fallbackCode ?? sub.pseudonymHmac;
+      out[raw] = doc.getPages().map((p) => {
+        const missing = placeholderOf(lib, p);
+        return missing === null ? Math.round(p.getWidth()) - 500 : -missing;
+      });
+    }
+    return out;
+  }
+
+  const roster = () => STUDENTS.map((s) => ({ examId: "exam-1", pseudonymHmac: `keyed:${s.raw}`, pseudonymVersion: 2, pseudonymRaw: s.raw, fromList: true }));
+  const expected = { "Adler, Ada": [0, 1, 2, 3], "Brandt, Ben": [4, 5, 6, 7], "Conrad, Cleo": [8, 9, 10, 11], "Dietz, Dora": [12, 13, 14, 15] };
+
+  it("keeps every copy whole without a roster (a ZIP import brings no students)", async () => {
+    const result = await upload(STUDENTS.flatMap((s) => copy(s)));
+    expect(await scans()).toEqual(expected);
+    expect(result.warnings).toEqual([]);
+    expect(result.report.filter((r) => r.student === "learned")).toHaveLength(4);
+    expect(result.report.every((r) => r.placement === "slot" || r.placement === "extra")).toBe(true);
+  });
+
+  it("keeps every copy whole with the roster", async () => {
+    existingStudents.rows = roster();
+    const result = await upload(STUDENTS.flatMap((s) => copy(s)));
+    expect(await scans()).toEqual(expected);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("joins a sticker that spells the student's raw differently", async () => {
+    existingStudents.rows = roster();
+    const result = await upload(STUDENTS.flatMap((s, i) => copy(s, i === 3 ? "Dietz,  Dora_104" : s.raw)));
+    expect(await scans()).toEqual(expected);
+    expect(result.bookletCount).toBe(4);
+  });
+
+  it("joins page 2 read before page 1, without a roster", async () => {
+    const [p1, p2, x1, x2] = copy(STUDENTS[0]);
+    await upload([p2, p1, x1, x2]);
+    expect(await scans()).toEqual({ "Adler, Ada": [1, 0, 2, 3] });
+  });
+
+  it("puts a back page whose code was not read behind its front, with a note", async () => {
+    const [p1, , x1, x2] = copy(STUDENTS[0]);
+    const result = await upload([p1, [], x1, x2]);
+    expect(await scans()).toEqual({ "Adler, Ada": [0, 1, 2, 3] });
+    expect(result.warnings).toMatchObject([{ kind: "inferredPages", student: "Adler, Ada", pages: [2] }]);
+    expect(result.report[1]).toMatchObject({ student: "continued", placement: "inferred", position: 2 });
+  });
+
+  it("never infers a page whose boxes do not fit the template", async () => {
+    const [p1, , x1, x2] = copy(STUDENTS[0]);
+    const withBoxes = { ...blankPages, pageIndex: 1, bubbles: [{}] };
+    const misfit = { type: "OMR_RESULT", results: [], alignmentFailed: false, alignmentUncertain: false, fiducialsFound: 4, pageStats: { otsuThreshold: 90, fiducialsFound: 4, templateFit: 0.2 } };
+    const omrPool = { dispatch: vi.fn(async () => misfit as any) };
+    const result = await upload([p1, [], x1, x2], omrPool, [blankPages, withBoxes]);
+    expect(omrPool.dispatch).toHaveBeenCalledTimes(1);
+    expect(await scans()).toEqual({ "Adler, Ada": [0, -2, 1, 2, 3] });
+    expect(result.warnings.map((w) => w.kind).sort()).toEqual(["extraPages", "missingPages"]);
+  });
+
+  it("keeps a code-less page after the extra sheet next to the exam, before the extra sheet, and notes it", async () => {
+    const [p1, , x1, x2] = copy(STUDENTS[0]);
+    const result = await upload([p1, x1, x2, []]);
+    expect(await scans()).toEqual({ "Adler, Ada": [0, -2, 3, 1, 2] });
+    expect(result.warnings.map((w) => w.kind).sort()).toEqual(["extraPages", "missingPages"]);
+  });
+
+  it("leaves an ID two students share unmatched, with a note", async () => {
+    existingStudents.rows = [
+      { examId: "exam-1", pseudonymHmac: "keyed:Adler, Ada_7", pseudonymVersion: 2, pseudonymRaw: "Adler, Ada_7" },
+      { examId: "exam-1", pseudonymHmac: "keyed:Brandt, Ben_7", pseudonymVersion: 2, pseudonymRaw: "Brandt, Ben_7" },
+    ];
+    const result = await upload([[pc(2, "7")]]);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ kind: "sharedId", id: "7" }));
+    expect(saved.students.map((st) => st.fallbackCode)).toEqual(["ID-7"]);
+  });
+
+  it("never learns an ID two different students' stickers claim", async () => {
+    const result = await upload([["Adler, Ada_5"], ["Brandt, Ben_5"], [pc(2, "5")]]);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ kind: "unknownId", id: "5" }));
+    expect(saved.students.map((st) => st.fallbackCode)).toContain("ID-5");
+  });
+
+  it("joins the exam's earlier unmatched ID scan instead of creating a second student", async () => {
+    existingStudents.rows = [{ examId: "exam-1", pseudonymHmac: "keyed:uuid-1", pseudonymVersion: 2, pseudonymRaw: "uuid-1", fallbackCode: "ID-9" }];
+    await upload([[pc(2, "9")]]);
+    expect(saved.students.map((st) => st.pseudonymRaw)).toEqual(["uuid-1"]);
+  });
+});
+
+describe("resolveIds and inferBackPage", () => {
+  const doc = {} as PDFDocument;
+  const ref = (index: number, extra: Partial<PdfPageRef> = {}): PdfPageRef => ({ doc, index, seq: index, ...extra });
+
+  it("moves an ID booklet into the student's booklet in scan order and re-keys its readings", () => {
+    const c = new BookletCollector();
+    const p2 = ref(0, { page: 2 });
+    const p1 = ref(1, { page: 1 });
+    c.addPage(null, p2, { unknownId: "1" });
+    c.addPage(qr("Muster, Anna_1"), p1);
+    const moves: string[][] = [];
+    const outcome = c.resolveIds(new Map([["1", "Muster, Anna_1"]]), (from, to) => moves.push([from, to]));
+    expect(c.booklets).toHaveLength(1);
+    expect(c.booklets[0].pageRefs).toEqual([p2, p1]);
+    expect(moves[0][1]).toBe("Muster, Anna_1");
+    expect(outcome.unresolved).toEqual([]);
+  });
+
+  it("never joins a named booklet whose name differs", () => {
+    const c = new BookletCollector();
+    c.addPage(qr("Muster, Anna_1"), ref(0));
+    c.addPage(qr("Other, Otto_1"), ref(1));
+    c.resolveIds(new Map([["1", "Muster, Anna_1"]]), () => {});
+    expect(c.booklets).toHaveLength(2);
+  });
+
+  it("keeps pages of another version loose when an ID booklet joins", () => {
+    const c = new BookletCollector();
+    c.addPage(qr("Muster, Anna_1"), ref(0, { page: 1 })).versionLabel = "A";
+    const b = c.addPage(null, ref(1, { page: 2 }), { unknownId: "1" });
+    b.versionLabel = "B";
+    const outcome = c.resolveIds(new Map([["1", "Muster, Anna_1"]]), () => {});
+    expect(outcome.mixed).toMatchObject([{ other: "B" }]);
+    expect(c.booklets[0].pageRefs[1]).toMatchObject({ otherVersion: "B" });
+    expect(c.booklets[0].pageRefs[1].page).toBeUndefined();
+  });
+
+  it("infers only a back page right after an odd front page of the same file, inside the exam", () => {
+    const front = ref(0, { page: 1 });
+    const back = ref(1);
+    expect(inferBackPage({ pageRefs: [front, back] }, back, 2)).toBe(2);
+    expect(inferBackPage({ pageRefs: [front, back] }, back, 1)).toBeNull();
+    expect(inferBackPage({ pageRefs: [ref(0, { page: 2 }), back] }, back, 4)).toBeNull();
+    const extra = ref(1, { extra: true });
+    expect(inferBackPage({ pageRefs: [front, extra] }, extra, 2)).toBeNull();
+    const gap = ref(3);
+    expect(inferBackPage({ pageRefs: [front, gap] }, gap, 2)).toBeNull();
+    expect(inferBackPage({ pageRefs: [front, ref(5, { page: 2 }), back] }, back, 2)).toBeNull();
   });
 });
