@@ -230,8 +230,9 @@ PLAN.md
 tmp/
 CONTEXT/
 
-# --- AI agent / Claude Code local state ---
-.claude/
+# --- AI agent / Claude Code local state (shared skills are committed) ---
+.claude/*
+!.claude/skills/
 CLAUDE.local.md
 .mcp.json
 .serena/cache/
