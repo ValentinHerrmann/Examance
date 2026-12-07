@@ -197,6 +197,7 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "account",
         "exams",
         "shared_exercises",
+        "criterion_sheets",
         "contributions_submitted",
         "exam_statistics",
         "audit_log",

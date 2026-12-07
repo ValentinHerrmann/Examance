@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit_log import AuditLog
+from app.services.courses import purge_server_roster
 
 from .factors import sign_in, unique_email
 
@@ -137,6 +138,30 @@ async def test_course_delete_goes_to_trash_and_restores_exam_link(
     assert [c["id"] for c in (await client.get("/api/v1/courses")).json()] == [course_id]
     assert len((await client.get("/api/v1/roster/enrolments")).json()) == 1
     assert (await client.get(f"/api/v1/exams/{exam_id}")).json()["course_id"] == course_id
+
+
+async def test_stripped_course_restores_without_server_results(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression: a trashed course stripped of its pupil data is a title only and comes back for a hybrid account."""
+    teacher = await sign_in(client, db, unique_email("course-strip"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    body = {**SEALED, "course_id": course_id, "student_id": student_id}
+    assert (await client.put(f"/api/v1/roster/enrolments/{uuid.uuid4()}", json=body)).status_code == 200
+    assert (await client.patch(f"/api/v1/courses/{course_id}", json={"details": SEALED})).status_code == 200
+    group = str(uuid.uuid4())
+    resp = await client.delete(f"/api/v1/courses/{course_id}", headers={"X-Trash-Group": group})
+    assert resp.status_code == 204
+    await purge_server_roster(db, teacher)
+    teacher.allow_server_results = False
+    teacher.storage_mode = "hybrid"
+    await db.commit()
+    restored = await client.post(f"/api/v1/trash/{group}/restore")
+    assert restored.status_code == 200, restored.text
+    listed = (await client.get("/api/v1/courses")).json()
+    assert [c["id"] for c in listed] == [course_id]
+    assert listed[0]["details"] is None
 
 
 async def test_roster_reminder_setting(client: AsyncClient, db: AsyncSession) -> None:

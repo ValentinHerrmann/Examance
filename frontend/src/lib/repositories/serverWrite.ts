@@ -6,6 +6,9 @@ import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 /** Error codes the caller handles itself: rethrown without the error dialog. */
 const handledCode = (err: unknown, codes: readonly string[] | undefined) => !!codes?.length && codes.includes((err as { code?: unknown })?.code as string);
 
+/** True when the server refused a results write because the account may not store results there (`server_results` off); deletes stay allowed. */
+export const resultWriteRefused = (err: unknown): boolean => handledCode(err, ['ERR_FEATURE_NOT_ALLOWED']);
+
 /** One write; *noQueue* throws instead of queueing; a *retryCode* answer is sent once more (a racing first insert), *quietCodes* go back to the caller without the dialog. */
 export async function serverWrite(
   method: 'PUT' | 'PATCH' | 'DELETE',
