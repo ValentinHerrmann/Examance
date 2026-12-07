@@ -33,6 +33,9 @@ export const participation: Translations['participation'] = {
         list: 'List',
         seating: 'Seating plan',
     },
+    fullscreen: {
+        exit: 'Leave fullscreen',
+    },
     mark: {
         symbols: 'Symbol',
         grade: 'Grade',

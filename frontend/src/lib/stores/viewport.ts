@@ -36,3 +36,6 @@ export function minWidth(bp: Breakpoint, initial = false): Readable<boolean> {
 /** `lg` and up — where the multi-column desktop layouts apply. */
 export const isDesktop = minWidth("lg", true);
 
+
+/** A phone in either orientation: narrow, or a touch screen too short for the desktop layout. */
+export const isPhone = mediaQuery("(max-width: 767px), (pointer: coarse) and (max-height: 500px)");

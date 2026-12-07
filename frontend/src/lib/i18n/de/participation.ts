@@ -31,6 +31,9 @@ export const participation = {
         list: 'Liste',
         seating: 'Sitzplan',
     },
+    fullscreen: {
+        exit: 'Vollbild verlassen',
+    },
     mark: {
         symbols: 'Symbol',
         grade: 'Note',

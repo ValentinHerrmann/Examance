@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** A course's participation (issue #389, docs/dev/participation.md): a tap on a student in the class list or the seating plan opens the quick sheet, the rows show the logged marks, counts and suggestions, the list sets the period's final grade, and symbols, periods, each student's log and the seating plans are edited here. Notes write through one page-owned `NoteWriter`, grades through a `MarkWriter`, both with Undo. */
+  /** A course's participation (issue #389, docs/dev/participation.md): a tap on a student in the class list or the seating plan opens the quick sheet, the rows show the logged marks, counts and suggestions, the list sets the period's final grade, the seating plan always fills the screen (`SeatingFullscreen`, left through Back), and symbols, periods, each student's log and the seating plans are edited here. Notes write through one page-owned `NoteWriter`, grades through a `MarkWriter`, both with Undo. */
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -14,6 +14,7 @@
   import NoteSheet from "#lib/components/participation/NoteSheet.svelte";
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
+  import SeatingFullscreen, { enterPhoneFullscreen } from "#lib/components/participation/SeatingFullscreen.svelte";
   import SeatingView from "#lib/components/participation/SeatingView.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
@@ -104,6 +105,18 @@
   function setView(next: "list" | "seating") {
     view = next;
     safeLocalStorage.setItem(VIEW_KEY, next);
+  }
+
+  /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
+  function openSeating() {
+    enterPhoneFullscreen();
+    setView("seating");
+  }
+
+  /** Back to the class list, dropping the history entry when there is one; an older entry with the flag (after a reload) never reopens the plan. */
+  function leaveSeating() {
+    setView("list");
+    if (page.state.seatingFullscreen) history.back();
   }
 
   function selectPeriod(itemId: string) {
@@ -199,9 +212,30 @@
 
   onDestroy(() => clearTimeout(noticeTimer));
 
+  /** Whether the fullscreen history entry was seen, so Back (state gone) leaves the plan. */
+  let fullscreenSeen = false;
+  /** One history entry per opening, even if the effect runs again before the shallow navigation lands. */
+  let entryPending = false;
+
   $effect.pre(() => {
     const id = courseId;
     if (id) untrack(() => load(id));
+  });
+
+  // The seating view gets its history entry once the course is loaded (the router has started by then); Back drops the entry and returns to the list.
+  $effect.pre(() => {
+    const on = !!page.state.seatingFullscreen;
+    const seating = view === "seating";
+    const loaded = !!data;
+    untrack(() => {
+      if (on) entryPending = false;
+      if (!on && fullscreenSeen && seating) setView("list");
+      else if (!on && loaded && seating && !entryPending) {
+        entryPending = true;
+        void goto(page.url.href, { state: { ...page.state, seatingFullscreen: true }, shallow: true });
+      }
+      fullscreenSeen = on;
+    });
   });
 
   // A link with ?student= opens that student's log once, then drops the parameter.
@@ -244,7 +278,7 @@
       </EmptyState>
     {:else if !activeMembers.length}
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
-    {:else}
+    {:else if view === "list"}
       <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
         {#if period}
           <Field compact label={$t("participation.period.label")} class="w-56 min-w-0">
@@ -256,18 +290,9 @@
           </Field>
         {/if}
         <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
-          <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={view === "list"} ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={() => setView("list")} />
-          <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={view === "seating"} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={() => setView("seating")} />
+          <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={() => setView("list")} />
+          <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={false} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={openSeating} />
         </div>
-        {#if view === "seating" && plans.length > 1}
-          <Field compact label={$t("participation.plan")} class="w-48 min-w-0">
-            {#snippet children({ id })}
-              <Select {id} size="sm" value={plan?.id ?? ""} onchange={(e) => choosePlan(e.currentTarget.value)}>
-                {#each plans as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-              </Select>
-            {/snippet}
-          </Field>
-        {/if}
         {#if !readonly}
           <div class="flex gap-1">
             <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
@@ -284,25 +309,38 @@
         {/if}
       </p>
       <LessonDateBar bind:date={lessonDate}>
-        {#if view === "list" && period && !readonly}
+        {#if period && !readonly}
           <Button variant="outlined" size="sm" class="ms-auto" onClick={() => void takeOverAll()}>{$t("gradebook.takeOver.takeAll")}</Button>
         {/if}
       </LessonDateBar>
-      {#if view === "list"}
-        <ParticipationList {scheme} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onOpen={openSheet} onLog={(id) => log?.open(id)}>
-          {#snippet final(studentId, name)}
-            {#if period}
-              <FinalGradeSelect {scheme} item={period} entry={marks.entryOf(period.id, studentId)} suggestion={statsOf(studentId).suggestion} label={name} disabled={readonly} onPick={(m) => void setFinal(studentId, m)} />
-            {/if}
-          {/snippet}
-        </ParticipationList>
-      {:else}
-        <SeatingView {plan} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onOpen={openSheet} onEdit={() => editor?.open()} />
-      {/if}
+      <ParticipationList {scheme} members={activeMembers} {statsOf} {readonly} padded={noticeShown} onOpen={openSheet} onLog={(id) => log?.open(id)}>
+        {#snippet final(studentId, name)}
+          {#if period}
+            <FinalGradeSelect {scheme} item={period} entry={marks.entryOf(period.id, studentId)} suggestion={statsOf(studentId).suggestion} label={name} disabled={readonly} onPick={(m) => void setFinal(studentId, m)} />
+          {/if}
+        {/snippet}
+      </ParticipationList>
     {/if}
   {/snippet}
 </CoursePageFrame>
 
+{#if course && scheme && view === "seating" && activeMembers.length}
+  <SeatingFullscreen
+    title={period ? `${course.title} · ${period.title}` : course.title}
+    bind:date={lessonDate}
+    {plans}
+    planId={plan?.id}
+    onChoosePlan={(id) => void choosePlan(id)}
+    onEdit={readonly ? undefined : () => editor?.open()}
+    onExit={leaveSeating}
+  >
+    {#snippet status()}
+      <SaveStatus status={writer.status} />
+      {#if period}<SaveStatus status={marks.status} />{/if}
+    {/snippet}
+    <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => editor?.open()} fit="screen" />
+  </SeatingFullscreen>
+{/if}
 {#if course && scheme}
   <NoteSheet bind:this={sheet} courseId={course.id} {scheme} {writer} onSaved={offer} />
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} {writer} {readonly} />

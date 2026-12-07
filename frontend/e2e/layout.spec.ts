@@ -649,42 +649,59 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   const narrow = (page.viewportSize()?.width ?? 0) < 768;
   if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
-  // The view shows the active plan; seated names once widened its seats past the screen when the plan "fit" without scaling.
+  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
   await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  const fullscreen = page.locator('[data-seating-fullscreen]');
+  await expect(fullscreen).toBeVisible();
   await settleLayout(page);
-  const view = page.getByRole('region');
-  expect(await view.evaluate((el) => el.scrollWidth - el.clientWidth), 'seated 6-column plan scrolls sideways').toBeLessThanOrEqual(0);
+  // Every seat lies inside the screen: the plan scales to both width and height and never scrolls.
+  const seatsOnScreen = async () => {
+    const size = page.viewportSize();
+    const boxes = await Promise.all(['Berg', 'Muster', 'Sample'].map((who) => fullscreen.getByRole('button', { name: new RegExp(`^${who}`) }).first().boundingBox()));
+    return !!size && boxes.every((b) => !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width + 1 && b.y + b.height <= size.height + 1);
+  };
+  expect(await seatsOnScreen(), 'seated 6-column plan leaves the screen').toBe(true);
 
-  // A wide room (12 columns, tables at both edges) must still fit the view's width: it scales instead of scrolling.
-  await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
+  // A big room (12 columns, 10 rows, tables at the corners) still fits the screen: it scales instead of scrolling.
+  await fullscreen.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
   await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
   await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).fill('10');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).press('Tab');
   await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
   await cell(12).click();
+  await editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 10, col: 12 }).source}(,|$)`, 'i') }).click();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
+  // Escape closed only the editor, not the fullscreen plan below it.
+  await expect(fullscreen).toBeVisible();
   await settleLayout(page);
-  const sideways = () => view.evaluate((el) => el.scrollWidth - el.clientWidth);
-  // Not even by a pixel: the scaled plan leaves slack for subpixel rounding.
-  expect(await sideways(), 'seating plan scrolls sideways').toBeLessThanOrEqual(0);
+  expect(await seatsOnScreen(), 'big seating plan leaves the screen').toBe(true);
   // A larger text size widens the seats; the scale follows the measured seat instead of a size read once.
   await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
   await settleLayout(page);
-  expect(await sideways(), 'seating plan scrolls sideways after a text size change').toBeLessThanOrEqual(0);
+  expect(await seatsOnScreen(), 'seating plan leaves the screen after a text size change').toBe(true);
+
+  // Back leaves the fullscreen plan for the class list; a reload with the stored seating view opens it again.
+  await page.goBack();
+  await expect(fullscreen).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await expect(fullscreen).toBeVisible();
   // Browsers without CSS zoom (Firefox before 126) scale with a transform and still show the whole room.
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
     CSS.supports = ((...args: [string, string?]) => (args[0] === 'zoom' ? false : supports(...(args as [string, string])))) as typeof CSS.supports;
   });
   await page.reload();
-  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await expect(fullscreen).toBeVisible();
   await settleLayout(page);
-  expect(await sideways(), 'seating plan without CSS zoom scrolls sideways').toBeLessThanOrEqual(0);
-  const [room, lastSeat] = [await view.boundingBox(), await view.getByRole('button', { name: /^Sample/ }).boundingBox()];
-  expect(room && lastSeat && lastSeat.x + lastSeat.width <= room.x + room.width + 1, 'the rightmost seat stays inside the plan').toBe(true);
+  expect(await seatsOnScreen(), 'seating plan without CSS zoom leaves the screen').toBe(true);
+  await fullscreen.getByRole('button', { name: await t(page, 'participation.fullscreen.exit') }).click();
+  await expect(fullscreen).toBeHidden();
+  await expect(page.getByRole('button', { name: text('participation.view.list'), exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test.describe('German labels', () => {

@@ -17,7 +17,7 @@ The period's settings also hold an optional **minimum number of entries**. Delet
 Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols: **one tap** on a symbol saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
 
 - **Comment**: type the comment first, then choose a symbol or grade (or none) and **Save**.
-- **List or seating plan**: switch between the class list and the [seating plan](#seating) at the top.
+- **List or seating plan**: switch between the class list and the [seating plan](#seating) at the top. The seating plan fills the whole screen (on phones also without the browser bar), with only the lesson date, the plan choice and the save status above it, and the room is sized so every seat fits. The arrows at the top left, Escape or your phone's back button return to the list.
 - **Lesson date**: the date above the list is today by default. Change it for observations you enter later; it is highlighted while it is not today (the sheet says so too) and jumps back to today the next time you open the page.
 - **What is logged**: every row and seat shows the person's notes as small chips (the newest few on a seat), with a speech bubble when a note has a comment.
 - **Entry count**: every row shows how many notes the person has in the period. Every note counts, including ones that mean nothing for the grade (a plain comment, say). Below the minimum the count is highlighted.
@@ -35,7 +35,7 @@ If a note is changed on another device at the same time, Examance reads it again
 
 ## Seating plan {#seating}
 
-In the seating plan editor (chair icon beside the view switch) you rebuild the classroom.
+In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you rebuild the classroom.
 
 - **Grid**: every cell you tap is a table with one seat. Cells that touch form one **table** with several seats. Choose the grid size (up to 20 × 20) and the **front** side where the board is.
 - **Seating**: tap a person in the list, then the seat. Tap a seated person to move them: tapping a taken seat swaps the two. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
