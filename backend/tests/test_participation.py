@@ -69,6 +69,37 @@ async def test_stale_expected_updated_at_answers_412(client: AsyncClient, db: As
     assert gone.status_code == 412
 
 
+async def test_a_racing_first_write_of_one_id_answers_412_not_500(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    from fastapi import HTTPException
+
+    from app.services.sealed_rows import flush_or_stale
+
+    await sign_in(client, db, unique_email("part-race"))
+    course_id = await _course(client)
+    student_id = await _student(client)
+    first = await _note(client, course_id, student_id)
+    stored = await db.get(ParticipationNote, uuid.UUID(first["id"]))
+    assert stored is not None
+    # The loser of two concurrent first writes inserts the id the winner already flushed.
+    db.expunge(stored)
+    db.add(
+        ParticipationNote(
+            id=stored.id,
+            teacher_id=stored.teacher_id,
+            course_id=stored.course_id,
+            student_id=stored.student_id,
+            payload_ciphertext=b"x",
+            payload_iv=b"0" * 12,
+            key_id=b"0" * 16,
+        )
+    )
+    with pytest.raises(HTTPException) as caught:
+        await flush_or_stale(db)
+    assert caught.value.status_code == 412
+
+
 async def test_a_note_never_changes_course_or_student(client: AsyncClient, db: AsyncSession) -> None:
     await sign_in(client, db, unique_email("part-move"))
     course_id = await _course(client)

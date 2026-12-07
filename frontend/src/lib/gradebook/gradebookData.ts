@@ -270,10 +270,15 @@ export async function saveMark(
     // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
     const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
     if (!stored) throw err;
-    const moved = { ...entry, id: stored.id };
+    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria });
     await gradeEntryRepository.save(moved, key);
     return moved;
   }
+}
+
+/** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
+export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
+  return { ...stored, value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
 }
 
 /** Stores the Artemis logins a team import learned (student id → login), so the next import and export use them. */

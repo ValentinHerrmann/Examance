@@ -76,7 +76,7 @@
     busy = true;
     actionError = "";
     try {
-      await deleteStudents(former, get(sessionStore).sessionKey);
+      if (!(await deleteStudents(former, get(sessionStore).sessionKey))) actionError = $t("courses.roster.seatsLeft");
       reviewFormer = false;
       await refresh();
     } catch (err) {

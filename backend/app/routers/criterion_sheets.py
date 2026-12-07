@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.models.criterion_sheet import CriterionSheet
@@ -107,7 +108,12 @@ async def create_criterion_sheet(
         updated_at=now,
     )
     db.add(row)
-    await db.flush()
+    # Two first writes of one client-minted id race past the check above: the loser answers 409 too, never 500.
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise sheets.conflict() from None
     return _out(row)
 
 

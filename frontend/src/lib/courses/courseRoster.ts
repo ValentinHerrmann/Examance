@@ -176,9 +176,15 @@ export async function removeFromCourse(members: readonly CourseMember[]): Promis
   for (const { enrolment } of members) await enrolmentRepository.delete(enrolment.id, { group }); // NOSONAR: one row at a time, one trash group
 }
 
-/** Deletes persistent students entirely (to the trash), with every enrolment, and frees their seats (a restore does not seat them again); their exam rows stay. */
-export async function deleteStudents(students: readonly RosterStudentRecord[], key: CryptoKey | null): Promise<void> {
+/** Deletes persistent students entirely (to the trash), with every enrolment, and frees their seats (a restore does not seat them again); their exam rows stay. Resolves false when the delete went through but the seats could not be freed, so a done delete never reads as failed. */
+export async function deleteStudents(students: readonly RosterStudentRecord[], key: CryptoKey | null): Promise<boolean> {
   const group = newTrashGroup();
   for (const student of students) await rosterStudentRepository.delete(student.id, { group }); // NOSONAR: as above
-  await courseRepository.dropFromSeats(students.map((s) => s.id), key);
+  try {
+    await courseRepository.dropFromSeats(students.map((s) => s.id), key);
+    return true;
+  } catch (err) {
+    console.warn('Students deleted, seats not freed', err);
+    return false;
+  }
 }

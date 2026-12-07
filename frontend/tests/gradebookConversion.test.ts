@@ -32,7 +32,7 @@ vi.mock("#lib/courses/courseRoster", () => ({
   membersOf: vi.fn(),
 }));
 
-const { saveGradeItem, scaleChangeAllowed } =
+const { moveOntoStored, saveGradeItem, scaleChangeAllowed } =
   await import("../src/lib/gradebook/gradebookData");
 const { withoutTeamMember } = await import("../src/lib/gradebook/teams");
 
@@ -124,5 +124,18 @@ describe("remapTeams", () => {
     expect(remapTeams(teams, new Map([["old-a", "new-a"]]))).toEqual([
       { id: "t1", name: "A", memberIds: ["new-a"] },
     ]);
+  });
+});
+
+describe("moveOntoStored", () => {
+  const stored: GradeEntryRecord = { id: "stored", itemId: "i", studentId: "s", value: 3, note: "late", criteria: { r: { value: 2 } } };
+  const typed: GradeEntryRecord = { id: "fresh", itemId: "i", studentId: "s", value: 2 };
+
+  it("keeps the stored note and criterion rows a stale view never saw", () => {
+    expect(moveOntoStored(typed, stored, {})).toMatchObject({ id: "stored", value: 2, note: "late", criteria: { r: { value: 2 } } });
+  });
+
+  it("takes a note or rows this mark sets", () => {
+    expect(moveOntoStored(typed, stored, { note: "new", criteria: { r: { value: 0 } } })).toMatchObject({ note: "new", criteria: { r: { value: 0 } } });
   });
 });

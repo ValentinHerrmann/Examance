@@ -28,6 +28,9 @@ describe('courseOpenSets', () => {
     expect(open(items, [])).toEqual([]);
     expect(courseOpenSets(roster, items, [], TODAY).has('old')).toBe(false);
   });
+  it('leaves out a set of the same term a school year earlier', () => {
+    expect(open([item({ id: 'last', date: '2025-11-20', termId: 'h1' })], [])).toEqual([]);
+  });
   it('lists a criterion sheet use once, opening its Grade tab', () => {
     const rubric = { sheetId: 's', sheetName: 'Referat', content, gradeId: 'g' };
     const items = [item({ id: 'r1', type: 'presentation', rubric, rubricGroup: 'u' }), item({ id: 'r2', type: 'presentation', rubric, rubricGroup: 'u' })];
