@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { VersionStatus } from "#lib/stores/versionStore";
+  import { footerVersion, type VersionStatus } from "#lib/stores/versionStore";
   import { locale, t } from "#lib/i18n";
   import { docsHref } from "#lib/help/docsLink";
 
-  /** Slim page footer (Artemis): legal links, docs link, version, pinned to the bottom by `mt-auto`. Renders on the grade page too (section 5 DDG: Impressum reachable from every page). The backend's version wins when known (the server is the source of truth for compatibility); mismatches are also flagged in the navbar. */
+  /** Slim page footer (Artemis): legal links, docs link, version, pinned to the bottom by `mt-auto`. Renders on the grade page too (section 5 DDG: Impressum reachable from every page). On a mismatch the backend's version wins (the server is the source of truth for compatibility; also flagged in the navbar); a matching server shows this bundle's own build stamp (`footerVersion`). */
   interface Props {
     frontendVersion?: string;
     backendVersion?: string | null;
@@ -18,7 +18,7 @@
     versionUrl = null,
   }: Props = $props();
 
-  let displayVersion = $derived(backendVersion || frontendVersion);
+  let displayVersion = $derived(footerVersion(frontendVersion, backendVersion));
   let versionTitle = $derived({
     match: $t("statusBar.versionMatch", { version: displayVersion }),
     mismatch: $t("statusBar.versionMismatch", { version: displayVersion }),

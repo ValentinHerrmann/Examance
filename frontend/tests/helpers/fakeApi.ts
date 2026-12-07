@@ -82,6 +82,10 @@ export interface FakeApiState {
   /** Gradebook items and grades by id (issue #375). */
   gradeItems: Map<string, any>;
   gradeEntries: Map<string, any>;
+  /** Participation notes by id (issue #389). */
+  participationNotes: Map<string, any>;
+  /** Own criterion sheets by id (issue #387); nobody else shares any. */
+  criterionSheets: Map<string, any>;
   rosterReminderMonths: number | null;
 }
 
@@ -420,6 +424,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     enrolments: new Map(),
     gradeItems: new Map(),
     gradeEntries: new Map(),
+    participationNotes: new Map(),
+    criterionSheets: new Map(),
     rosterReminderMonths: null,
   };
 
@@ -457,6 +463,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.enrolments.clear();
     state.gradeItems.clear();
     state.gradeEntries.clear();
+    state.participationNotes.clear();
+    state.criterionSheets.clear();
     state.rosterReminderMonths = null;
   }
 
@@ -1696,12 +1704,17 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
   function deleteCourse(row: any): FakeResponse {
     state.courses.delete(row.id);
     dropEnrolments((e) => e.course_id === row.id);
+    dropNotes((n) => n.course_id === row.id);
     for (const exam of state.exams.values()) if (exam.course_id === row.id) exam.course_id = null;
     return noContent();
   }
 
   function dropEnrolments(matches: (e: any) => boolean): void {
     for (const [id, e] of state.enrolments) if (matches(e)) state.enrolments.delete(id);
+  }
+
+  function dropNotes(matches: (n: any) => boolean): void {
+    for (const [id, n] of state.participationNotes) if (matches(n)) state.participationNotes.delete(id);
   }
 
   function coursesRoute(verb: string, parts: string[], payload: any): Handled {
@@ -1729,11 +1742,70 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     if (verb !== 'DELETE') return undefined;
     table.delete(id);
-    if (table === state.rosterStudents) dropEnrolments((e) => e.student_id === id);
+    if (table === state.rosterStudents) {
+      dropEnrolments((e) => e.student_id === id);
+      dropNotes((n) => n.student_id === id);
+    }
+    return noContent();
+  }
+
+  /** Participation notes (issue #389): compare-and-set upserts (412 on a stale or erased row), filtered lists, permanent-only deletes. */
+  function participationRoute(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
+    if (parts[1] !== 'notes') return undefined;
+    const id = parts[2];
+    if (verb === 'GET' && !id) {
+      const course = searchParams.get('course_id');
+      const student = searchParams.get('student_id');
+      return ok([...state.participationNotes.values()].filter((n) => (!course || n.course_id === course) && (!student || n.student_id === student)));
+    }
+    if (!id) return undefined;
+    const stored = state.participationNotes.get(id);
+    if (verb === 'PUT') {
+      if (stored && (stored.course_id !== payload.course_id || stored.student_id !== payload.student_id)) return notFound('Participation note not found.');
+      const { expected_updated_at: expected, ...fields } = payload;
+      if (expected && stored?.updated_at !== expected) return fail(412, 'The row changed since it was read.', 'ERR_SEALED_ROW_STALE');
+      const at = new Date().toISOString();
+      const row = { ...fields, id, created_at: stored?.created_at ?? at, updated_at: at };
+      state.participationNotes.set(id, row);
+      return ok(row);
+    }
+    if (verb !== 'DELETE') return undefined;
+    if (searchParams.get('permanent') !== 'true') return fail(422, 'Participation notes are erased permanently only.', 'ERR_PERMANENT_REQUIRED');
+    if (!stored) return notFound('Participation note not found.');
+    if (Date.now() - Date.parse(stored.created_at) > 105 * 60_000) return fail(422, 'Only a fresh participation note can be erased.', 'ERR_NOTE_NOT_FRESH');
+    state.participationNotes.delete(id);
     return noContent();
   }
 
   /** Gradebook items and grades (issue #375): sealed rows upserted by id, listed per course. */
+  /** Criterion sheets (issue #387): own library only; the shared list is empty. */
+  function criterionSheetsRoute(verb: string, parts: string[], payload: any): Handled {
+    if (verb === 'GET' && parts.length === 1) return ok([...state.criterionSheets.values()]);
+    if (verb === 'GET' && parts[1] === 'shared') return ok([]);
+    if (verb === 'POST' && parts.length === 1) {
+      const now = new Date().toISOString();
+      const row = { id: payload?.id ?? uuid(), name: payload?.name, content: payload?.content, is_public: false, copied_from_id: null, update_available: null, created_at: now, updated_at: now };
+      state.criterionSheets.set(row.id, row);
+      return created(row);
+    }
+    const row = state.criterionSheets.get(parts[1]);
+    if (!row) return notFound('Criterion sheet not found.');
+    if (verb === 'GET' && parts.length === 2) return ok(row);
+    if (verb === 'PATCH' && parts.length === 2) {
+      Object.assign(row, payload, { updated_at: new Date().toISOString() });
+      return ok(row);
+    }
+    if (verb === 'PUT' && parts[2] === 'sharing') {
+      row.is_public = !!payload?.shared;
+      return ok(row);
+    }
+    if (verb === 'DELETE' && parts.length === 2) {
+      state.criterionSheets.delete(row.id);
+      return noContent();
+    }
+    return undefined;
+  }
+
   function gradebookRoute(verb: string, parts: string[], searchParams: URLSearchParams, payload: any): Handled {
     const tables: Record<string, Map<string, any>> = { items: state.gradeItems, entries: state.gradeEntries };
     const table = tables[parts[1]];
@@ -1805,6 +1877,10 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return rosterRoute(verb, parts, payload);
       case 'gradebook':
         return gradebookRoute(verb, parts, searchParams, payload);
+      case 'participation':
+        return participationRoute(verb, parts, searchParams, payload);
+      case 'criterion-sheets':
+        return criterionSheetsRoute(verb, parts, payload);
       case 'trash':
         // The fake deletes for good, so its trash is always empty (issue #125).
         return verb === 'GET' && parts.length === 1 ? ok({ grace_days: 7, groups: [] }) : undefined;

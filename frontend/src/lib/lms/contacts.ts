@@ -13,6 +13,8 @@ export interface Contact {
   email: string | null;
   /** Where the id comes from: it is stored as the Mebis or Artemis id; a plain list's id only goes into the sticker. */
   source: ContactSource;
+  /** The Artemis username (issue #387), stored on course students for team files; never compared with the numeric id. */
+  login?: string | null;
 }
 
 export type ContactSource = 'mebis' | 'artemis' | 'list';

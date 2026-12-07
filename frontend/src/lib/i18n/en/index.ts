@@ -35,7 +35,9 @@ import { agents } from './agents';
 import { versions } from './versions';
 import { courses } from './courses';
 import { gradebook } from './gradebook';
+import { participation } from './participation';
 import { home } from './home';
+import { rubrics } from './rubrics';
 
 export const en: Translations = {
     common,
@@ -74,5 +76,7 @@ export const en: Translations = {
     versions,
     courses,
     gradebook,
+    participation,
     home,
+    rubrics,
 };

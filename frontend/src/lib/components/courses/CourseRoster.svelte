@@ -71,7 +71,7 @@
     const { kind, members: list } = confirm;
     await run(async () => {
       if (kind === "remove") await removeFromCourse(list);
-      else if (kind === "delete") await deleteStudents(list.map((m) => m.student));
+      else if (kind === "delete" && !(await deleteStudents(list.map((m) => m.student), key()))) error = $t("courses.roster.seatsLeft");
       else for (const m of list) await eraseRosterStudent(m.student.id); // NOSONAR: one student at a time, each audited
       selection.clear();
     });

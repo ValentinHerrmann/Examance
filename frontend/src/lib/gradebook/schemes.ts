@@ -11,10 +11,22 @@ export const ITEM_TYPES: readonly GradeItemType[] = ['oral', 'presentation', 'pr
 /** Translated names a template needs: categories, terms, symbols stay text in the scheme once chosen. */
 export type SchemeLabel = (key: 'large' | 'small' | 'written' | 'oral' | 'all' | 'exams' | 'term1' | 'term2') => string;
 
+const DEFAULT_SYMBOLS = ['++', '+', 'o', '-', '--'];
+const DEFAULT_POINTS = [2, 1, 0, -1, -2];
+const defaultValues = (scale: CourseScale): number[] => (scale === 'grades' ? [1, 2, 3, 4, 5] : [14, 11, 8, 5, 2]);
+
+/** The template symbols, with points for a points-mode participation scheme (issue #389). */
 const symbolsFor = (scale: CourseScale): GradeSymbol[] => {
-  const values = scale === 'grades' ? [1, 2, 3, 4, 5] : [14, 11, 8, 5, 2];
-  return ['++', '+', 'o', '-', '--'].map((symbol, i) => ({ symbol, value: values[i] }));
+  const values = defaultValues(scale);
+  return DEFAULT_SYMBOLS.map((symbol, i) => ({ symbol, value: values[i], points: DEFAULT_POINTS[i] }));
 };
+
+/** Still a scale's template symbols: the current ones, or those saved before symbols had points. */
+function isDefaultSymbols(symbols: readonly GradeSymbol[], scale: CourseScale): boolean {
+  const json = JSON.stringify(symbols);
+  const legacy = defaultValues(scale).map((value, i) => ({ symbol: DEFAULT_SYMBOLS[i], value }));
+  return json === JSON.stringify(symbolsFor(scale)) || json === JSON.stringify(legacy);
+}
 
 /** Two half-years; the second starts on 15 February (Bavarian Zwischenzeugnis), editable per course. */
 const halfYears = (label: SchemeLabel): GradeTerm[] => [
@@ -61,7 +73,7 @@ export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): Gr
 /** Symbols that fit a new scale: the defaults when the old ones were the old scale's defaults, else kept. */
 export function withScale(scheme: GradingScheme, scale: CourseScale): GradingScheme {
   if (scale === scheme.scale) return scheme;
-  const untouched = JSON.stringify(scheme.symbols) === JSON.stringify(symbolsFor(scheme.scale));
+  const untouched = isDefaultSymbols(scheme.symbols, scheme.scale);
   return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols: untouched ? symbolsFor(scale) : scheme.symbols };
 }
 
@@ -79,6 +91,39 @@ export function termOf(date: string | undefined, terms: readonly GradeTerm[]): s
   const day = schoolDay(date.slice(5, 10));
   const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
   return [...ordered].reverse().find((t) => schoolDay(t.start) <= day)?.id ?? ordered[0].id;
+}
+
+/** The date (ISO) of a MM-DD in the school year starting on 1 August of *startYear*. */
+function schoolDate(monthDay: string, startYear: number): string {
+  const [m, d] = monthDay.split('-').map(Number);
+  const month = m || 8;
+  return isoDay(month >= 8 ? startYear : startYear + 1, month, d || 1);
+}
+
+/** An ISO date from parts; overflowing days roll over (02-29 in a common year is 1 March). */
+function isoDay(year: number, month: number, day: number): string {
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+}
+
+/** The ISO date one day before *iso*. */
+function dayBefore(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDay(y, m, d - 1);
+}
+
+/** The dates (ISO, inclusive) of the term that holds *date*, as `termOf` picks it: from its start to the day before the next term starts (the last term runs to 31 July). Without terms the whole school year; a date before the first start belongs to the first term, which then starts on 1 August. */
+export function termRange(date: string, terms: readonly GradeTerm[]): { from: string; to: string } {
+  const [y, m] = date.split('-').map(Number);
+  const startYear = m >= 8 ? y : y - 1;
+  const yearStart = isoDay(startYear, 8, 1);
+  const yearEnd = isoDay(startYear + 1, 7, 31);
+  if (!terms.length) return { from: yearStart, to: yearEnd };
+  const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
+  const index = ordered.findIndex((t) => t.id === termOf(date, terms));
+  const start = schoolDate(ordered[index].start, startYear);
+  const next = ordered[index + 1];
+  const to = next ? dayBefore(schoolDate(next.start, startYear)) : yearEnd;
+  return { from: start <= date ? start : yearStart, to };
 }
 
 /** The term an item counts in: its own when still in the scheme, else by its date. */
@@ -111,4 +156,10 @@ export function newTermId(scheme: Pick<GradingScheme, 'terms'>): string {
   let n = scheme.terms.length + 1;
   while (scheme.terms.some((t) => t.id === `t${n}`)) n++;
   return `t${n}`;
+}
+
+/** Whether a scheme draft cannot be saved; `participation` checks only what the participation focus of the scheme dialog shows (symbols and suggestion), never the hidden categories and terms. */
+export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms'>, focus?: 'participation'): boolean {
+  if (focus) return false;
+  return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
 }

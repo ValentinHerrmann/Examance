@@ -22,6 +22,7 @@
   import { onDestroy } from "svelte";
   import type { PageLocator } from "#lib/pdf/embedpdf";
   import { createTapTracker } from "#lib/pdf/tap";
+  import { longPress } from "#lib/utils/longPress";
   import { t } from "#lib/i18n";
 
   interface Props {
@@ -53,9 +54,6 @@
   let spaceHeld = false;
   /** Space panned instead of typing a space. */
   let spaceUsed = false;
-  /** A touch held still this long selects the word under it. */
-  const LONG_PRESS_MS = 500;
-  let longPress: ReturnType<typeof setTimeout> | undefined;
 
   function setCursor() {
     if (!edit.onText) host.style.cursor = "";
@@ -79,7 +77,6 @@
     dragging = false;
     dragFrom = null;
     const press = ++pressSeq;
-    clearTimeout(longPress);
     if (edit.onText && e.pointerType === "mouse" && (e.button === 1 || (e.button === 0 && spaceHeld))) {
       // The middle button's own autoscroll and the page's selection would fight the pan.
       e.preventDefault();
@@ -88,16 +85,6 @@
       downAt = null;
       setCursor();
       return;
-    }
-    if (e.pointerType === "touch" && e.isPrimary && edit.onText) {
-      const { clientX, clientY } = e;
-      longPress = setTimeout(() => {
-        void pointAt(clientX, clientY).then((click) => {
-          if (!click) return;
-          edit.onClick?.(click, 2);
-          focusInput();
-        });
-      }, LONG_PRESS_MS);
     }
     downAt = e.pointerType === "mouse" && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
     lastMove = null;
@@ -118,7 +105,6 @@
       panFrom = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (longPress !== undefined && taps.moved(e)) clearTimeout(longPress);
     if (!downAt || !dragFrom || !edit.onDrag || (e.buttons & 1) === 0) return;
     if (!dragging && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
     dragging = true;
@@ -134,8 +120,6 @@
 
   function onUp(e: PointerEvent) {
     own(e);
-    clearTimeout(longPress);
-    longPress = undefined;
     if (panFrom) {
       taps.cancel(e);
       panFrom = null;
@@ -235,8 +219,19 @@
     if (text) edit.onText?.(text);
   }
 
+  /** A touch held still selects the word under it. */
+  function onLongPress({ clientX, clientY }: { clientX: number; clientY: number }) {
+    void pointAt(clientX, clientY).then((click) => {
+      if (!click) return;
+      edit.onClick?.(click, 2);
+      focusInput();
+    });
+  }
+
   $effect(() => {
     const h = host;
+    // Only touch, only on editable pages; right-click keeps the browser's menu and the click after it is left to `onClick`, which ignores it.
+    const held = longPress(h, { onLongPress, accept: (e) => e.pointerType === "touch" && !!edit.onText, contextMenu: false, capture: true, swallowClick: false });
     h.addEventListener("pointerdown", onDown, { capture: true });
     h.addEventListener("pointermove", onMove, { capture: true, passive: true });
     h.addEventListener("pointerup", onUp, { capture: true, passive: true });
@@ -244,6 +239,7 @@
     h.addEventListener("lostpointercapture", onLost, { capture: true, passive: true });
     h.addEventListener("click", onClick, { capture: true });
     return () => {
+      held.destroy();
       h.removeEventListener("pointerdown", onDown, { capture: true });
       h.removeEventListener("pointermove", onMove, { capture: true });
       h.removeEventListener("pointerup", onUp, { capture: true });

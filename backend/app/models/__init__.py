@@ -4,6 +4,7 @@ from app.models.agent_token import AgentToken
 from app.models.allowed_email_domain import AllowedEmailDomain
 from app.models.audit_log import AuditLog
 from app.models.course import Course, CourseEnrolment, RosterStudent
+from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -23,6 +24,7 @@ from app.models.maintenance_window import MaintenanceWindow
 from app.models.mfa_credential import MfaBackupCode, MfaCredential
 from app.models.omr_template_pin import OmrTemplatePin
 from app.models.omr_training_sample import OmrTrainingSample
+from app.models.participation import ParticipationNote
 from app.models.password_reset_token import PasswordResetToken
 from app.models.refresh_token import RefreshToken
 from app.models.registration_request import RegistrationRequest
@@ -35,6 +37,7 @@ from app.models.trash_item import TrashItem
 from app.models.webauthn_credential import WebAuthnCredential
 
 __all__ = [
+    "CriterionSheet",
     "Teacher",
     "AgentToken",
     "PasswordResetToken",
@@ -57,6 +60,7 @@ __all__ = [
     "ExerciseScore",
     "GradeItem",
     "GradeEntry",
+    "ParticipationNote",
     "GradingReview",
     "KeyEnvelope",
     "TeacherLogo",

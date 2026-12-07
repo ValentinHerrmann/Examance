@@ -39,7 +39,9 @@ export const agents = {
         'exercises:write': { title: 'Aufgaben schreiben', text: 'Aufgaben anlegen und ändern, auch Multiple-Choice-Fragen. Gelöschtes landet im Papierkorb.' },
         'exams:read': { title: 'Prüfungen lesen', text: 'Ihre Prüfungen mit Aufgabenauswahl und Reihenfolge.' },
         'exams:write': { title: 'Prüfungen schreiben', text: 'Prüfungen anlegen, ändern und Aufgaben zuordnen. Löschen ist nicht möglich.' },
-        'library:shared': { title: 'Geteilte Aufgaben', text: 'In geteilten Aufgaben suchen und sie in die eigene Sammlung übernehmen.' },
+        'rubrics:read': { title: 'Bewertungsbögen lesen', text: 'Ihre Bewertungsbögen für Referate und Projekte, ohne Noten.' },
+        'rubrics:write': { title: 'Bewertungsbögen schreiben', text: 'Bewertungsbögen anlegen und ändern. Gelöschtes landet im Papierkorb; schon vergebene Noten ändern sich nie.' },
+        'library:shared': { title: 'Geteiltes Material', text: 'In geteilten Aufgaben und Bewertungsbögen suchen und sie in die eigene Sammlung übernehmen.' },
         'compile:server': { title: 'Auf dem Server kompilieren', text: 'Nur als Ausweg, wenn auf Ihrem Rechner nicht kompiliert werden kann.' },
         'results:read': { title: 'Ergebnisse lesen', text: 'Punkte, Summen, Noten und Statistiken, dazu Ihre Prüfungen samt Aufgabentexten und Lösungsschlüsseln.' },
         'students:read': { title: 'Namen lesen', text: 'Namen, Nummern in der Klassenliste und Prüfungsversionen, nie E-Mail-Adressen oder Kennungen. Ohne diese Berechtigung sieht der Agent nur Abgabenummern.' },
@@ -48,7 +50,7 @@ export const agents = {
         'annotations:write': { title: 'Scans markieren', text: 'Der Agent setzt Haken, f, Fehlt und weitere Stempel, schreibt und zeichnet auf die Scans. Seine Markierungen sind orange, bis Sie die Aufgabe bestätigen; Ihre eigenen ändert er nie.' },
     },
     groups: {
-        content: 'Aufgaben und Prüfungen',
+        content: 'Aufgaben, Prüfungen und Bewertungsbögen',
         students: 'Schülerdaten',
     },
     reasons: {

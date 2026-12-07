@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { get } from 'svelte/store';
 import {
   compareVersions,
+  footerVersion,
   refreshBackendVersion,
   backendVersionStore,
   versionUrlFor,
@@ -121,5 +122,17 @@ describe('compareVersions build stamps (SonarCloud S8786)', () => {
   it('stays linear on long whitespace runs', () => {
     const input = '1.0.0' + ' '.repeat(100_000) + '[x';
     expect(timeMs(() => compareVersions(input, '1.0.0'))).toBeLessThan(200);
+  });
+});
+
+describe('footerVersion', () => {
+  // After a frontend-only preview deploy the footer showed the older backend's build time.
+  it('shows this bundle when the server runs the same version, whatever its build stamp', () => {
+    expect(footerVersion('0.9.3-PR#393 [06.12.2026 | 22:40]', '0.9.3-PR#393 [06.12.2026 | 21:49]')).toBe('0.9.3-PR#393 [06.12.2026 | 22:40]');
+  });
+
+  it('shows the server version on a mismatch and this bundle while the server is unknown', () => {
+    expect(footerVersion('0.9.3-PR#393 [06.12.2026 | 22:40]', '0.9.3-PR#392 [06.12.2026 | 21:49]')).toBe('0.9.3-PR#392 [06.12.2026 | 21:49]');
+    expect(footerVersion('1.4.0', null)).toBe('1.4.0');
   });
 });

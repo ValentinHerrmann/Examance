@@ -22,6 +22,8 @@ export interface ImportPlan {
   update: { student: StudentRecord; changes: Partial<StudentRecord> }[];
   /** Existing students the list confirms without a change. */
   unchanged: number;
+  /** Artemis usernames of matched students by pseudonym key; only course students store them (issue #387). */
+  logins: Map<string, string>;
 }
 
 const ID_FIELD: Partial<Record<ContactSource, 'mebisId' | 'artemisId'>> = { mebis: 'mebisId', artemis: 'artemisId' };
@@ -31,8 +33,10 @@ const idField = (contact: Contact): 'mebisId' | 'artemisId' | null => ID_FIELD[c
 export function planImport(students: readonly StudentRecord[], contacts: readonly Contact[]): ImportPlan {
   const { matches, unmatchedContacts } = matchContacts(students, contacts);
   const update: ImportPlan['update'] = [];
+  const logins = new Map<string, string>();
   let unchanged = 0;
   for (const { student, contact } of matches) {
+    if (contact.login) logins.set(student.pseudonymHmac, contact.login);
     const changes: Partial<StudentRecord> = {};
     if (contact.email && contact.email !== student.email) changes.email = contact.email;
     const field = idField(contact);
@@ -42,7 +46,7 @@ export function planImport(students: readonly StudentRecord[], contacts: readonl
     if (Object.keys(changes).length) update.push({ student, changes });
     else unchanged++;
   }
-  return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged };
+  return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged, logins };
 }
 
 /** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a stable one from the name); the id is also stored as the Mebis or Artemis id of its source. */

@@ -91,6 +91,10 @@ class AuditLog(Base):
             # Agent tokens for the MCP bridge (issue #361, migration 0079).
             "AGENT_TOKEN_CREATED",
             "AGENT_TOKEN_REVOKED",
+            # Criterion sheets shared, unshared and copied (issue #387, migration 0084).
+            "CRITERION_SHEET_SHARED",
+            "CRITERION_SHEET_UNSHARED",
+            "CRITERION_SHEET_COPIED",
             name="audit_action",
         ),
         nullable=False,

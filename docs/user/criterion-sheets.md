@@ -1,0 +1,57 @@
+---
+editLink: false
+---
+
+# Criterion sheets {#criterion-sheets}
+
+A criterion sheet grades a presentation, a project or any other kind of work criterion by criterion, like the paper sheets many schools use. You keep your sheets under **Criterion sheets** in the menu and use one whenever you create a grade with **Criterion sheet** in the [gradebook](gradebook.md).
+
+## Create a sheet {#create}
+
+**New criterion sheet** opens the editor. It saves itself while you type.
+
+- **Points per criterion**: every criterion has levels such as 0–3 points, each with an optional description. A **factor** multiplies the level; a negative factor deducts (for example −5 for lateness). The total goes through the column's grading key to the grade; the maximum counts only positive factors.
+- **Grade per criterion**: every criterion gets a grade, with a **weight**; the overall grade is the weighted average.
+- **Sections** group criteria under headings. **Comment rows** hold free text per student and, if you switch it on, a score that counts like a criterion.
+- A sheet can give **several grades** (for example a grade for the written part and one for the talk). Each grade becomes its own column in the gradebook, and you fill them all in on one screen.
+
+Changing a sheet later never changes grades you already gave: a presentation keeps the sheet as it was, until you take the changes over on its **Sheet** tab.
+
+## Plan a presentation or project {#plan}
+
+In a course's **Grades and assessments** tab, choose **New grade** and, under **Criterion sheet**, **Presentation**, **Project work** or another kind of work. The next step shows your sheets with their marking mode and number of criteria: pick one, or choose **Create a new sheet** (it opens in the editor and is chosen when you close it). For one plain grade per student, choose **Direct input** instead. **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
+
+The page has five tabs: **Sheet**, **Plan**, **Grade**, **Results** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
+
+The **Plan** tab sets everything up before the first talk. Each row is a group or a student presenting alone, with its number in the order, its date and its topic; rows are grouped by day.
+
+- **Make groups of 3** (or any size) splits the class by list order or at random. **+ Group** adds an empty one.
+- Drag a name onto another group, or drag a row by its handle into a new place. Without a mouse, tap a name, then **Here** at the target group, or **Present alone**.
+- **+ Student…** in a group adds someone who has no group yet. A student who misses their group's day is taken out of the group (×) and gets a row of their own, on the group's date; change it there.
+- Anyone in no group presents alone. For individual presentations simply make no groups: every student has a row.
+
+## Grading with a sheet {#grading}
+
+The **Grade** tab lists the plan by day, with each group's members below it and every entry's progress (fully graded, partly, not yet) and result. It opens on today's first talk that is not fully graded. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** follows the plan. On a phone the list is a dropdown with arrows. The heading shows the topic, the day and the position in the plan. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again.
+
+**Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation.
+
+The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).
+
+## Groups {#teams}
+
+Groups are made in the **Plan** tab; they apply to every grade of the sheet. A student is in at most one group. Choose a group in the list and every mark you give applies to all its members. Each criterion, or a whole section, has a group mode:
+
+- **Together, changeable per student** (the default): the group's value goes to every member, and you may change it for a single student; the row then says it differs, and **Use the group's value** puts it back.
+- **Together**: one value for the whole group. You can also change it at a member; the change applies to the whole group.
+- **Individual**: every student is graded alone. These rows are not shown for the group; choose a student for them.
+
+### Artemis team files {#artemis}
+
+**Artemis team file** in the Plan tab imports the groups from an Artemis team export (a JSON list with `teamName`, `username`, `firstName`, `lastName`). Each entry is matched to a course student by their Artemis username, else by name; a preview shows the groups, entries that fit no student or several, and students left without a group. **Apply** replaces all groups. **Export for Artemis** (also under **Print / export**) writes the same format. Usernames come from an imported team file or from loading the class list from Artemis; students without one get an empty `username`, and Examance asks before exporting.
+
+## Sharing {#sharing}
+
+If your administrator allows sharing, **Share** makes a sheet visible to colleagues under **Shared by others**. They copy it with **Add to my sheets** and use their copy. When you change your sheet, their copy shows that a new version exists; **Take the new version** updates it. If they changed their copy in the meantime, Examance asks first, because their changes would be replaced. A copy cannot be shared again as one's own.
+
+Deleted sheets go to the [trash](trash.md).

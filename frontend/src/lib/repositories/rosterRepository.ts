@@ -15,7 +15,9 @@ import { currentKeyId } from '#lib/services/keyEnvelopeService';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import type { DeleteOptions } from '#lib/trash/group';
 import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
+import { isTransientError } from '#lib/services/offlineQueue';
 import { captureLocal } from '#lib/trash/localTrash';
+import { stripStudent } from '#lib/participation/seating';
 
 /** A sealed payload as the API carries it (roster and gradebook rows). */
 export interface SealedApi {
@@ -83,6 +85,9 @@ export const rosterServerReads = {
   enrolments: async () => (await api.get<EnrolmentApi[]>('/roster/enrolments', { silentError: true })).map(mapApiToEnrolment),
 };
 
+/** The running read-modify-write of each course (`courseRepository.update`). */
+const courseUpdates = new Map<string, Promise<CourseRecord>>();
+
 export const courseRepository = {
   /** Every course with its details opened; a failed read throws (never an empty list). */
   async getAll(key: CryptoKey | null): Promise<CourseRecord[]> {
@@ -97,7 +102,46 @@ export const courseRepository = {
     );
   },
 
-  /** Creates (`isNew`) or updates a course; the details go where the results live. */
+  /** One course as stored, details opened; `undefined` when the account has no such course. */
+  async getById(id: string, key: CryptoKey | null): Promise<CourseRecord | undefined> {
+    const row = (await rosterServerReads.courses()).find((c) => c.id === id);
+    if (!row) return undefined;
+    if (!resultsAreLocal()) return decryptCourse(row, key);
+    const details = await db.courseDetails.get(id);
+    return decryptCourse({ ...row, payloadCt: details?.payloadCt, payloadIv: details?.payloadIv }, key);
+  },
+
+  /** Read-modify-write of an existing course: re-reads the stored record and saves `change(stored)`, so a stale copy never wipes fields it did not touch (seating plans, scheme); offline it builds on *current*, so the edit still queues as before; updates of one course run one after another. */
+  update(current: CourseRecord, change: (stored: CourseRecord) => CourseRecord, key: CryptoKey | null): Promise<CourseRecord> {
+    const id = current.id;
+    const run = (courseUpdates.get(id) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+      const stored = await courseRepository.getById(id, key).catch((err: unknown) => {
+        if (isTransientError(err)) return current;
+        throw err;
+      });
+      if (!stored) throw new Error('Course not found.');
+      const next = change(stored);
+      await courseRepository.save(next, key);
+      return next;
+    });
+    courseUpdates.set(id, run);
+    const settle = () => {
+      if (courseUpdates.get(id) === run) courseUpdates.delete(id);
+    };
+    run.then(settle, settle);
+    return run;
+  },
+
+  /** Removes *studentIds* from every seat and day change of the account's live courses (student delete and erasure), so no seat outlives the student. */
+  async dropFromSeats(studentIds: readonly string[], key: CryptoKey | null): Promise<void> {
+    const ids = new Set(studentIds);
+    const holds = (c: CourseRecord) => (c.seatingPlans ?? []).some((p) => [...Object.values(p.seats), ...Object.values(p.dayChange?.seats ?? {})].some((id) => ids.has(id)));
+    for (const course of (await courseRepository.getAll(key)).filter((c) => !c.decryptFailed && holds(c))) {
+      await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: studentIds.reduce((plans, id) => stripStudent(plans, id), stored.seatingPlans ?? []) }), key); // NOSONAR: one course at a time
+    }
+  },
+
+  /** Creates (`isNew`) or replaces a course as given; edits of an existing course go through `update`. */
   async save(course: CourseRecord, key: CryptoKey | null, opts: { isNew?: boolean } = {}): Promise<void> {
     const sealed = await encryptCourse(course, key);
     const local = resultsAreLocal();
@@ -109,7 +153,7 @@ export const courseRepository = {
     if (local) await db.courseDetails.put({ id: course.id, title: '', payloadCt: sealed.payloadCt, payloadIv: sealed.payloadIv });
   },
 
-  /** Deletes a course with its enrolments and gradebook (trash unless permanent); students and exams stay. */
+  /** Deletes a course with its enrolments, gradebook and participation notes (trash unless permanent); students and exams stay. */
   async delete(courseId: string, opts: DeleteOptions = {}): Promise<void> {
     if (resultsAreLocal()) {
       const details = await db.courseDetails.where('id').equals(courseId).toArray();
@@ -118,12 +162,14 @@ export const courseRepository = {
       const gradeItems = await db.gradeItems.where('courseId').equals(courseId).toArray();
       const itemIds = gradeItems.map((i) => i.id);
       const gradeEntries = itemIds.length ? await db.gradeEntries.where('itemId').anyOf(itemIds).toArray() : [];
-      await captureLocal(opts, { kind: 'course', rows: { courseDetails: details, courseEnrolments: enrolments, gradeItems, gradeEntries } });
-      await db.transaction('rw', [db.courseDetails, db.courseEnrolments, db.gradeItems, db.gradeEntries], async () => {
+      const participationNotes = await db.participationNotes.where('courseId').equals(courseId).toArray();
+      await captureLocal(opts, { kind: 'course', rows: { courseDetails: details, courseEnrolments: enrolments, gradeItems, gradeEntries, participationNotes } });
+      await db.transaction('rw', [db.courseDetails, db.courseEnrolments, db.gradeItems, db.gradeEntries, db.participationNotes], async () => {
         await db.courseDetails.delete(courseId);
         await db.courseEnrolments.bulkDelete(enrolments.map((e) => e.id));
         await db.gradeEntries.bulkDelete(gradeEntries.map((e) => e.id));
         await db.gradeItems.bulkDelete(itemIds);
+        await db.participationNotes.bulkDelete(participationNotes.map((n) => n.id));
       });
     }
     await serverDelete(`/courses/${courseId}`, opts);
@@ -145,17 +191,19 @@ export const rosterStudentRepository = {
     else await serverWrite('PUT', studentPath(student.id), sealedApi(sealed));
   },
 
-  /** Deletes a persistent student with every enrolment and grade; exam rows copied from them stay. */
+  /** Deletes a persistent student with every enrolment, grade and participation note; exam rows copied from them stay. */
   async delete(studentId: string, opts: DeleteOptions = {}): Promise<void> {
     if (resultsAreLocal()) {
       const rows = await db.rosterStudents.where('id').equals(studentId).toArray();
       const enrolments = await db.courseEnrolments.where('studentId').equals(studentId).toArray();
       const gradeEntries = await db.gradeEntries.where('studentId').equals(studentId).toArray();
-      await captureLocal(opts, { kind: 'roster_student', rows: { rosterStudents: rows, courseEnrolments: enrolments, gradeEntries } });
-      await db.transaction('rw', [db.rosterStudents, db.courseEnrolments, db.gradeEntries], async () => {
+      const participationNotes = await db.participationNotes.where('studentId').equals(studentId).toArray();
+      await captureLocal(opts, { kind: 'roster_student', rows: { rosterStudents: rows, courseEnrolments: enrolments, gradeEntries, participationNotes } });
+      await db.transaction('rw', [db.rosterStudents, db.courseEnrolments, db.gradeEntries, db.participationNotes], async () => {
         await db.rosterStudents.delete(studentId);
         await db.courseEnrolments.bulkDelete(enrolments.map((e) => e.id));
         await db.gradeEntries.bulkDelete(gradeEntries.map((e) => e.id));
+        await db.participationNotes.bulkDelete(participationNotes.map((n) => n.id));
       });
       return;
     }

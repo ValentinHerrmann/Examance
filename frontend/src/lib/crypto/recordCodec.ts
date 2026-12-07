@@ -10,6 +10,7 @@ import type {
   ExerciseRecord,
   ExerciseScoreRecord,
   GradeEntryRecord,
+  ParticipationNoteRecord,
   GradeItemRecord,
   GradingReviewRecord,
   RosterStudentRecord,
@@ -205,14 +206,14 @@ export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
 export const COURSE_CODEC: RecordCodec<CourseRecord> = {
   kind: 'course',
   plain: ['id', 'title', 'archivedAt', 'createdAt'],
-  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme'],
+  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme', 'seatingPlans', 'activeSeatingPlanId'],
   aad: (r) => aadFor('courseDetails', r.id),
 };
 
 export const ROSTER_STUDENT_CODEC: RecordCodec<RosterStudentRecord> = {
   kind: 'rosterStudent',
   plain: ['id', 'updatedAt'],
-  sealed: ['studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'stickerRaw', 'timeExtension', 'largePrint', 'notes'],
+  sealed: ['studentName', 'studentNumber', 'email', 'mebisId', 'artemisId', 'artemisLogin', 'stickerRaw', 'timeExtension', 'largePrint', 'notes'],
   aad: (r) => aadFor('rosterStudent', r.id),
 };
 
@@ -228,15 +229,23 @@ export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
 export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
   kind: 'gradeItem',
   plain: ['id', 'courseId', 'updatedAt'],
-  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom'],
+  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation'],
   aad: (r) => aadFor('gradeItem', r.id, r.courseId),
 };
 
 export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
   kind: 'gradeEntry',
   plain: ['id', 'itemId', 'studentId', 'updatedAt'],
-  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo'],
+  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override', 'takenFrom'],
   aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
+};
+
+// Participation notes (issue #389): bound to course and student, so a payload copied onto another row fails to open.
+export const PARTICIPATION_NOTE_CODEC: RecordCodec<ParticipationNoteRecord> = {
+  kind: 'participationNote',
+  plain: ['id', 'courseId', 'studentId', 'createdAt', 'updatedAt'],
+  sealed: ['date', 'symbol', 'value', 'tendency', 'comment', 'recordedAt', 'editedAt', 'history', 'deletedAt'],
+  aad: (r) => aadFor('participationNote', r.id, r.courseId, r.studentId),
 };
 
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {

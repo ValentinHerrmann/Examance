@@ -71,6 +71,7 @@ export const courses = {
         eraseMessage: 'Name, IDs, E-Mail-Adresse, Zeitzuschlag und Kurszuordnungen werden sofort und ohne Papierkorb gelöscht. Prüfungsergebnisse löschen Sie in der jeweiligen Prüfung.',
         history: 'Verlauf',
         failed: 'Die Änderung konnte nicht gespeichert werden.',
+        seatsLeft: 'Die Schüler sind gelöscht, aber ihre Plätze in Sitzplänen konnten nicht freigegeben werden. Entfernen Sie sie dort von Hand oder löschen Sie erneut, sobald die Verbindung steht.',
     },
     leave: {
         title: 'Austritt eintragen ({count})',

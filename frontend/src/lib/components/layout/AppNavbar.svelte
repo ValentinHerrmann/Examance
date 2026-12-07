@@ -72,6 +72,7 @@
           { href: "/exams", label: $t("nav.dashboard") },
           { href: "/exercises", label: $t("nav.exerciseLibrary") },
           { href: "/courses", label: $t("nav.courses") },
+          { href: "/rubrics", label: $t("nav.rubrics") },
           { href: "/analytics", label: $t("nav.analytics") },
         ],
   );

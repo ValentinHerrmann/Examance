@@ -6,10 +6,10 @@
   import { goto } from "$app/navigation";
   import { faForward, faUserPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, ConfirmDialog, Menu, MenuItem, PageHeader, PageShell, Panel, Spinner, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, ConfirmDialog, Menu, MenuItem, Panel, actionIcons } from "#lib/components/ui";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
+  import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import CourseRoster from "#lib/components/courses/CourseRoster.svelte";
-  import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
   import RolloverDialog from "#lib/components/courses/RolloverDialog.svelte";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
@@ -43,6 +43,7 @@
   let readonly = $derived(!!course?.archivedAt);
   let predecessor = $derived(course?.predecessorId ? data?.courses.find((c) => c.id === course?.predecessorId) : undefined);
   let successors = $derived(data?.courses.filter((c) => c.predecessorId === courseId) ?? []);
+  let subtitle = $derived([course?.subject, course?.schoolYear, course?.grade && $t("courses.detail.grade", { grade: course.grade })].filter(Boolean).join(" · ") || undefined);
 
   const key = () => get(sessionStore).sessionKey;
 
@@ -77,7 +78,7 @@
 
   const setArchived = (on: boolean) => act(async () => {
     if (!course) return;
-    await courseRepository.save({ ...course, archivedAt: on ? new Date().toISOString() : null }, key());
+    await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: on ? new Date().toISOString() : null }), key());
     await reload();
   });
 
@@ -96,51 +97,36 @@
   });
 </script>
 
-<svelte:head>
-  <title>{course?.title ?? $t("courses.title")} — Examance</title>
-</svelte:head>
-
-<PageShell width="fluid">
-  {#if loadError}
-    <Alert severity="danger" title={$t("courses.loadFailed")}>
-      <p class="m-0">{loadError}</p>
-      {#snippet actions()}<Button size="sm" variant="outlined" onClick={reload}>{$t("common.retry")}</Button>{/snippet}
-    </Alert>
-  {:else if data === null}
-    <div class="flex justify-center py-8"><Spinner /></div>
-  {:else if !course}
-    <Alert severity="warning" title={$t("courses.detail.notFound")}>
-      <a href="/courses" class="text-accent">{$t("courses.detail.back")}</a>
-    </Alert>
-  {:else}
-    <PageHeader
-      level="h1"
-      title={course.title}
-      subtitle={[course.subject, course.schoolYear, course.grade && $t("courses.detail.grade", { grade: course.grade })].filter(Boolean).join(" · ") || undefined}
-      back={{ href: "/courses", label: $t("courses.detail.back") }}
-      helpTopic="courses"
-    >
-      {#snippet actions()}
-        {#if !readonly}
-          <Button variant="outlined" icon={faUserPlus} onClick={() => (adding = true)}>{$t("courses.detail.addStudent")}</Button>
-          <Button variant="outlined" icon={faForward} onClick={() => (rolling = true)}>{$t("courses.detail.rollover")}</Button>
-        {/if}
-        <Menu label={$t("courses.detail.more")} icon={actionIcons.more} align="end">
-          <MenuItem icon={actionIcons.edit} disabled={busy} onSelect={() => (editing = true)}>{$t("courses.detail.edit")}</MenuItem>
-          {#if readonly}
-            <MenuItem icon={actionIcons.unarchive} disabled={busy} onSelect={() => setArchived(false)}>{$t("courses.detail.unarchive")}</MenuItem>
-          {:else}
-            <MenuItem icon={actionIcons.archive} disabled={busy} onSelect={() => setArchived(true)}>{$t("courses.detail.archive")}</MenuItem>
-          {/if}
-          <MenuItem icon={actionIcons.delete} danger disabled={busy} onSelect={() => (deleting = true)}>{$t("courses.detail.delete")}</MenuItem>
-        </Menu>
-      {/snippet}
-    </PageHeader>
-
-    <CourseTabs {courseId} active="students" />
+<CoursePageFrame
+  {courseId}
+  {course}
+  loading={data === null}
+  {loadError}
+  errorTitle={$t("courses.loadFailed")}
+  fallbackTitle={$t("courses.title")}
+  active="students"
+  {subtitle}
+  helpTopic="courses"
+  onRetry={reload}
+>
+  {#snippet actions()}
+    {#if !readonly}
+      <Button variant="outlined" icon={faUserPlus} onClick={() => (adding = true)}>{$t("courses.detail.addStudent")}</Button>
+      <Button variant="outlined" icon={faForward} onClick={() => (rolling = true)}>{$t("courses.detail.rollover")}</Button>
+    {/if}
+    <Menu label={$t("courses.detail.more")} icon={actionIcons.more} align="end">
+      <MenuItem icon={actionIcons.edit} disabled={busy} onSelect={() => (editing = true)}>{$t("courses.detail.edit")}</MenuItem>
+      {#if readonly}
+        <MenuItem icon={actionIcons.unarchive} disabled={busy} onSelect={() => setArchived(false)}>{$t("courses.detail.unarchive")}</MenuItem>
+      {:else}
+        <MenuItem icon={actionIcons.archive} disabled={busy} onSelect={() => setArchived(true)}>{$t("courses.detail.archive")}</MenuItem>
+      {/if}
+      <MenuItem icon={actionIcons.delete} danger disabled={busy} onSelect={() => (deleting = true)}>{$t("courses.detail.delete")}</MenuItem>
+    </Menu>
+  {/snippet}
+  {#snippet children(current)}
     {#if actionError}<Alert severity="danger" class="mb-4" onDismiss={() => (actionError = "")}>{actionError}</Alert>{/if}
-    {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
-    {#if course.notes}<p class="mt-0 mb-4 text-sm whitespace-pre-line text-muted">{course.notes}</p>{/if}
+    {#if current.notes}<p class="mt-0 mb-4 text-sm whitespace-pre-line text-muted">{current.notes}</p>{/if}
 
     <!-- The side panels sit in a row above the table, so the table gets the full width. -->
     <div class="mb-4 grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -173,10 +159,10 @@
       {/if}
     </div>
     <Panel title={$t("courses.detail.students", { count: members.length })}>
-      <CourseRoster {course} {members} courses={data.courses} enrolments={data.enrolments} {readonly} onChanged={reload} />
+      <CourseRoster course={current} {members} courses={data?.courses ?? []} enrolments={data?.enrolments ?? []} {readonly} onChanged={reload} />
     </Panel>
-  {/if}
-</PageShell>
+  {/snippet}
+</CoursePageFrame>
 
 {#if editing && course}
   <CourseFormDialog {course} onSaved={() => ((editing = false), reload())} onClose={() => (editing = false)} />

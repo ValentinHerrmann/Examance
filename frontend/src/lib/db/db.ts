@@ -19,6 +19,7 @@ import type {
   GradingReviewRecord,
   LocalTrashRecord,
   OmrTemplateRecord,
+  ParticipationNoteRecord,
   QueuedRequest,
   StudentRecord,
   SubmissionRecord,
@@ -50,6 +51,8 @@ export class BlindGradeDB extends Dexie {
   /** Hybrid mode only (issue #375): sealed grade items and grades. */
   gradeItems!: Table<GradeItemRecord>;
   gradeEntries!: Table<GradeEntryRecord>;
+  /** Hybrid mode only (issue #389): sealed participation notes. */
+  participationNotes!: Table<ParticipationNoteRecord>;
 
   constructor() {
     super('BlindGrade');
@@ -240,6 +243,11 @@ export class BlindGradeDB extends Dexie {
       gradeItems: 'id, courseId',
       gradeEntries: 'id, itemId, studentId',
     });
+
+    // v20 (issue #389): participation notes, hybrid mode's home of the participation log.
+    this.version(20).stores({
+      participationNotes: 'id, courseId, studentId',
+    });
   }
 }
 
@@ -268,6 +276,7 @@ export function vaultTables(): Table[] {
     db.courseEnrolments,
     db.gradeItems,
     db.gradeEntries,
+    db.participationNotes,
   ];
 }
 

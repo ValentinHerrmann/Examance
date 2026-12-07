@@ -5,6 +5,7 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 import type { Contact } from '#lib/lms/contacts';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/students/classList';
+import { compareText } from '#lib/utils/listSort';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
 
@@ -43,6 +44,11 @@ export function membersOf(courseId: string, data: Pick<RosterData, 'students' | 
     const student = enrolment.courseId === courseId ? byId.get(enrolment.studentId) : undefined;
     return student ? [{ enrolment, student }] : [];
   });
+}
+
+/** Members in class-list order: by course number, then by name (unnumbered last); the order of every course page. */
+export function classOrder(members: readonly CourseMember[]): CourseMember[] {
+  return [...members].sort((a, b) => (a.enrolment.classPosition ?? 1e9) - (b.enrolment.classPosition ?? 1e9) || compareText(a.student.studentName ?? '', b.student.studentName ?? ''));
 }
 
 /** A member as a class-list row: keyed by the student id (`pseudonymHmac`), the sticker payload as `pseudonymRaw`, the course number as `classPosition`. Never stored as an exam row. */
@@ -86,6 +92,7 @@ export async function newRosterStudent(contact: Contact): Promise<RosterStudentR
     email: contact.email ?? undefined,
     ...(contact.source === 'mebis' && id ? { mebisId: id } : {}),
     ...(contact.source === 'artemis' && id ? { artemisId: id } : {}),
+    ...(contact.login ? { artemisLogin: contact.login } : {}),
     stickerRaw: formatStudentQr(name, contact.id || (await stickerId(name))),
   };
 }
@@ -138,7 +145,14 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
   const byStudent = new Map(members.map((m) => [m.student.id, m]));
   for (const { student: row, changes } of plan.update) {
     const member = byStudent.get(row.pseudonymHmac);
-    if (member) await rosterStudentRepository.save(withRowFields(member.student, { ...row, ...changes }), key); // NOSONAR: one row at a time keeps the order and the error report simple
+    const login = plan.logins.get(row.pseudonymHmac);
+    if (member) await rosterStudentRepository.save({ ...withRowFields(member.student, { ...row, ...changes }), ...(login ? { artemisLogin: login } : {}) }, key); // NOSONAR: one row at a time keeps the order and the error report simple
+  }
+  // A list that changes nothing else may still bring the Artemis usernames.
+  const updated = new Set(plan.update.map((u) => u.student.pseudonymHmac));
+  for (const [id, login] of plan.logins) {
+    const member = byStudent.get(id);
+    if (member && !updated.has(id) && member.student.artemisLogin !== login) await rosterStudentRepository.save({ ...member.student, artemisLogin: login }, key); // NOSONAR: as above
   }
   const next = nextClassPosition(members.map(asListRow));
   for (const [i, contact] of plan.add.entries()) {
@@ -162,8 +176,15 @@ export async function removeFromCourse(members: readonly CourseMember[]): Promis
   for (const { enrolment } of members) await enrolmentRepository.delete(enrolment.id, { group }); // NOSONAR: one row at a time, one trash group
 }
 
-/** Deletes persistent students entirely (to the trash), with every enrolment; their exam rows stay. */
-export async function deleteStudents(students: readonly RosterStudentRecord[]): Promise<void> {
+/** Deletes persistent students entirely (to the trash), with every enrolment, and frees their seats (a restore does not seat them again); their exam rows stay. Resolves false when the delete went through but the seats could not be freed, so a done delete never reads as failed. */
+export async function deleteStudents(students: readonly RosterStudentRecord[], key: CryptoKey | null): Promise<boolean> {
   const group = newTrashGroup();
   for (const student of students) await rosterStudentRepository.delete(student.id, { group }); // NOSONAR: as above
+  try {
+    await courseRepository.dropFromSeats(students.map((s) => s.id), key);
+    return true;
+  } catch (err) {
+    console.warn('Students deleted, seats not freed', err);
+    return false;
+  }
 }

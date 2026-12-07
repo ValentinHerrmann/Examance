@@ -2,9 +2,10 @@
 import type { Table } from 'dexie';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
-import { decryptGradeItem, decryptSubmission, encryptGradeItem } from '#lib/db/dbEncryption';
+import { decryptCourse, decryptGradeItem, decryptSubmission, encryptCourse, encryptGradeItem } from '#lib/db/dbEncryption';
 import { withoutTeamMember } from '#lib/gradebook/teams';
-import type { ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
+import type { CourseRecord, ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
+import { stripStudent } from '#lib/participation/seating';
 import type { RestoreResult } from './api';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
 import { newTrashGroup, type DeleteOptions } from './group';
@@ -146,7 +147,7 @@ async function liveCourseIds(): Promise<Set<string> | null> {
   }
 }
 
-/** Puts back missing course details, persistent students, enrolments and gradebook rows (issues #374, #375), never over a live row; an enrolment needs its student. */
+/** Puts back missing course details, persistent students, enrolments, gradebook rows and participation notes (issues #374, #375, #389), never over a live row; an enrolment needs its student. */
 async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): Promise<void> {
   const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<boolean> = async () => true) => {
     for (const row of new Map(rows.map((r) => [r.id, r])).values()) {
@@ -163,13 +164,16 @@ async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): 
   await put(db.courseEnrolments, 'course_enrolments', items.flatMap((i) => i.rows.courseEnrolments ?? []), async (row) => !!(await db.rosterStudents.get(row.studentId)));
   // Gradebook (issue #375): an item needs its course, a grade its item and its student, and stays one per pair.
   const itemRows = items.flatMap((i) => i.rows.gradeItems ?? []);
-  const courses = itemRows.length ? await liveCourseIds() : null;
+  const notes = items.flatMap((i) => i.rows.participationNotes ?? []);
+  const courses = itemRows.length || notes.length ? await liveCourseIds() : null;
   await put(db.gradeItems, 'grade_items', itemRows, (row) => Promise.resolve(!courses || courses.has(row.courseId)));
   const entries = items.flatMap((i) => i.rows.gradeEntries ?? []);
   await put(db.gradeEntries, 'grade_entries', entries, async (row) => {
     if (!(await db.gradeItems.get(row.itemId)) || !(await db.rosterStudents.get(row.studentId))) return false;
     return (await db.gradeEntries.where('itemId').equals(row.itemId).and((e) => e.studentId === row.studentId).count()) === 0;
   });
+  // Participation notes (issue #389): a note needs its live course and its student.
+  await put(db.participationNotes, 'participation_notes', notes, async (row) => (!courses || courses.has(row.courseId)) && !!(await db.rosterStudents.get(row.studentId)));
 }
 
 /** Puts a cleared submission back only while it is still cleared: grading added since is never overwritten. */
@@ -266,27 +270,53 @@ async function purgeStudentFromItem(item: LocalTrashRecord, target: string): Pro
   else await db.trash.delete(item.id);
 }
 
-/** GDPR erasure: drops one persistent student and their enrolments from this browser's trash (issue #374). */
+/** True when a trash entry's roster rows mention the student. */
+function holdsStudent(rows: LocalTrashRecord['rows'], studentId: string): boolean {
+  return (
+    (rows.rosterStudents ?? []).some((s) => s.id === studentId) ||
+    (rows.courseEnrolments ?? []).some((e) => e.studentId === studentId) ||
+    (rows.gradeEntries ?? []).some((g) => g.studentId === studentId) ||
+    (rows.participationNotes ?? []).some((n) => n.studentId === studentId)
+  );
+}
+
+/** GDPR erasure: drops one persistent student with their enrolments, grades, notes, team places and seats from this browser's trash (issues #374, #389). */
 export async function purgeLocalRosterStudent(studentId: string, key: CryptoKey): Promise<void> {
   if (!hasTrash()) return;
   for (const item of await db.trash.toArray()) {
-    const students = item.rows.rosterStudents ?? [];
-    const enrolments = item.rows.courseEnrolments ?? [];
-    const grades = item.rows.gradeEntries ?? [];
     const gradeItems = await teamsWithout(item.rows.gradeItems, studentId, key); // NOSONAR: one trash item at a time
-    const holds = !!gradeItems || students.some((s) => s.id === studentId) || enrolments.some((e) => e.studentId === studentId) || grades.some((g) => g.studentId === studentId);
-    if (!holds) continue;
+    const courseDetails = await seatsWithout(item.rows.courseDetails, studentId, key); // NOSONAR: as above
+    if (!gradeItems && !courseDetails && !holdsStudent(item.rows, studentId)) continue;
     const rows = {
       ...item.rows,
       ...(gradeItems ? { gradeItems } : {}),
-      rosterStudents: students.filter((s) => s.id !== studentId),
-      courseEnrolments: enrolments.filter((e) => e.studentId !== studentId),
-      gradeEntries: grades.filter((g) => g.studentId !== studentId),
+      ...(courseDetails ? { courseDetails } : {}),
+      rosterStudents: (item.rows.rosterStudents ?? []).filter((s) => s.id !== studentId),
+      courseEnrolments: (item.rows.courseEnrolments ?? []).filter((e) => e.studentId !== studentId),
+      gradeEntries: (item.rows.gradeEntries ?? []).filter((g) => g.studentId !== studentId),
+      participationNotes: (item.rows.participationNotes ?? []).filter((n) => n.studentId !== studentId),
     };
     const left = Object.values(rows).some((list) => list && list.length > 0) || (item.cleared?.length ?? 0) > 0;
     if (left) await db.trash.put({ ...item, rows }); // NOSONAR: one trash item at a time
     else await db.trash.delete(item.id); // NOSONAR: as above
   }
+}
+
+/** Trashed (sealed) course details with the student dropped from every seating plan, or null when no seat held them; a row that does not open stays as it is. */
+async function seatsWithout(rows: CourseRecord[] | undefined, studentId: string, key: CryptoKey): Promise<CourseRecord[] | null> {
+  if (!rows?.length) return null;
+  let changed = false;
+  const next = await Promise.all(
+    rows.map(async (row) => {
+      const course = await decryptCourse(row, key);
+      if (course.decryptFailed || !course.seatingPlans?.length) return row;
+      const plans = stripStudent(course.seatingPlans, studentId);
+      if (JSON.stringify(plans) === JSON.stringify(course.seatingPlans)) return row;
+      changed = true;
+      return encryptCourse({ ...course, seatingPlans: plans }, key);
+    })
+  );
+  return changed ? next : null;
 }
 
 /** Trashed (sealed) grade items with the student dropped from their teams, or null when no team held them. */

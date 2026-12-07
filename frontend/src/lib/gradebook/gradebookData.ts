@@ -1,17 +1,21 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme } from '#lib/db/schema';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
+import { getPresetCutoffs } from '#lib/analytics/gradingKey';
+import { ApiError } from '#lib/api/client';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
 import { loadResults } from '#lib/export/examExport';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { examRepository } from '#lib/repositories/examRepository';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
-import { courseRepository } from '#lib/repositories/rosterRepository';
+import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
 import { convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
 import { defaultCategory, termOf } from './schemes';
+import { hasCells, rubricMax, rubricValue } from './rubrics';
 import type { ValueOf } from './averages';
+import { columnDate, type SheetPlan } from './sheetPlan';
 
 export interface GradebookData {
   course: CourseRecord;
@@ -111,7 +115,7 @@ export function gradesToConvert(data: Pick<GradebookData, 'items' | 'stored' | '
   return data.entries.filter((e) => converted.has(e.itemId) && typeof e.value === 'number').length;
 }
 
-/** Saves the course's scheme onto its stored details (a course save replaces the whole sealed record); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
+/** Saves the scheme onto the re-read stored course (`courseRepository.update`, so a stale copy never wipes seating plans); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
 export async function saveScheme(course: CourseRecord, scheme: GradingScheme, key: CryptoKey | null, data?: Pick<GradebookData, 'items' | 'stored' | 'entries'>): Promise<CourseRecord> {
   const from = course.gradingScheme?.scale;
   const pinned: GradeItemRecord[] = [];
@@ -122,8 +126,7 @@ export async function saveScheme(course: CourseRecord, scheme: GradingScheme, ke
       pinned.push(marked);
     }
   }
-  const next = { ...course, gradingScheme: scheme };
-  await courseRepository.save(next, key);
+  const next = await courseRepository.update(course, (stored) => ({ ...stored, gradingScheme: scheme }), key);
   if (data) await finishScaleConversion([...pinned, ...data.items.filter((i) => i.convertFrom)], data.entries, scheme, key);
   return next;
 }
@@ -137,7 +140,7 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
     const to = targetScale(item, scheme);
     if (isCourseScale(to)) {
       for (const entry of now.filter((e) => e.itemId === item.id && typeof e.value === 'number' && e.convertedTo !== to)) {
-        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to };
+        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to, takenFrom: undefined };
         await gradeEntryRepository.save(converted, key); // NOSONAR: one at a time, each marked as done
         now = now.map((e) => (e === entry ? converted : e));
       }
@@ -179,22 +182,109 @@ export async function finalItem(courseId: string, termId: string, name: string, 
   return items.find((i) => i.id === id) ?? { id, courseId, type: 'final', termId, title: name };
 }
 
-/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade. Returns the grade as stored, or null when removed. */
+/** A deep copy of plain JSON data; unlike structuredClone it also takes a Svelte state proxy. */
+const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
+export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string): GradeItemRecord[] {
+  const group = crypto.randomUUID();
+  const content = plainCopy(sheet.content);
+  return content.grades.map((grade) => {
+    const title = content.grades.length > 1 ? `${sheet.name}: ${grade.title}` : sheet.name;
+    const base = newGradeItem(courseId, type, title, scheme, date);
+    const points = content.mode === 'points';
+    return {
+      ...base,
+      scale: points ? 'raw' : undefined,
+      maxPoints: points ? rubricMax(content, grade.id) : undefined,
+      gradingKey: points && scheme.scale === 'grades' ? { preset: 'linear_50', cutoffs: getPresetCutoffs('linear_50') } : undefined,
+      rubric: { sheetId: sheet.id, sheetName: sheet.name, content, gradeId: grade.id },
+      rubricGroup: group,
+    };
+  });
+}
+
+/** A use's columns for another sheet, or the newer version of its sheet (issue #387): one per grade, keeping ids, settings, a title set by hand and the plan by position; columns past the new sheet's grades come back as `removed`. */
+export function resheetItems(items: readonly GradeItemRecord[], sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme): { items: GradeItemRecord[]; removed: GradeItemRecord[] } {
+  const first = items[0];
+  if (!first) return { items: [], removed: [] };
+  const autoTitle = (item: GradeItemRecord) => {
+    const r = item.rubric;
+    const grade = r?.content.grades.find((g) => g.id === r.gradeId);
+    return r && r.content.grades.length > 1 ? `${r.sheetName}: ${grade?.title ?? ''}` : r?.sheetName;
+  };
+  const fresh = newRubricItems(first.courseId, first.type ?? 'presentation', sheet, scheme, first.date ?? '');
+  const next = fresh.map((template, i) => {
+    const old = items[i] ?? first;
+    const keep = items[i] ? { id: old.id, title: old.title === autoTitle(old) ? template.title : old.title, excluded: old.excluded, weight: old.weight, gradingKey: template.gradingKey && (old.gradingKey ?? template.gradingKey) } : {};
+    return { ...template, ...keep, categoryId: old.categoryId, termId: old.termId, date: old.date, rubricGroup: first.rubricGroup, teams: first.teams, schedule: first.schedule };
+  });
+  return { items: next, removed: items.slice(fresh.length) };
+}
+
+/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written. Returns the items as they are now. */
+export async function saveSheetPlan(items: readonly GradeItemRecord[], plan: SheetPlan, key: CryptoKey | null): Promise<GradeItemRecord[]> {
+  const date = columnDate(plan.schedule);
+  const out: GradeItemRecord[] = [];
+  for (const item of items) {
+    const next: GradeItemRecord = { ...item, teams: plan.teams.length ? plainCopy(plan.teams) : undefined, schedule: plan.schedule.length ? plainCopy(plan.schedule) : undefined, date: date ?? item.date };
+    if (JSON.stringify([next.teams, next.schedule, next.date]) === JSON.stringify([item.teams, item.schedule, item.date])) {
+      out.push(item);
+      continue;
+    }
+    await gradeItemRepository.save(next, key); // NOSONAR: one item at a time
+    out.push(next);
+  }
+  return out;
+}
+
+/** The result a rubric entry stores in `value`: the typed override, or what its rows give. */
+export function rubricEntryValue(item: GradeItemRecord, criteria: Readonly<Record<string, RubricCell>> | undefined, override: number | undefined): number | undefined {
+  if (override !== undefined) return override;
+  if (!item.rubric) return undefined;
+  return rubricValue(item.rubric.content, item.rubric.gradeId, criteria) ?? undefined;
+}
+
+/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade, and a mark without `takenFrom` clears it. Returns the grade as stored, or null when removed. */
 export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom' | 'note' | 'criteria' | 'override'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
-  const empty = mark.value === undefined && !mark.symbol && !mark.note;
+  const criteria = mark.criteria && hasCells(mark.criteria) ? mark.criteria : undefined;
+  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria;
   if (empty) {
     if (current) await gradeEntryRepository.delete(current.id, { group: newTrashGroup() });
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, fromTeam: undefined, convertedTo: undefined };
-  await gradeEntryRepository.save(entry, key);
-  return entry;
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
+  try {
+    await gradeEntryRepository.save(entry, key);
+    return entry;
+  } catch (err) {
+    if (!(err instanceof ApiError && err.code === 'ERR_GRADE_ENTRY_EXISTS')) throw err;
+    // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
+    const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
+    if (!stored) throw err;
+    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria });
+    await gradeEntryRepository.save(moved, key);
+    return moved;
+  }
+}
+
+/** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
+export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
+  return { ...stored, value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
+}
+
+/** Stores the Artemis logins a team import learned (student id → login), so the next import and export use them. */
+export async function saveArtemisLogins(members: readonly CourseMember[], logins: ReadonlyMap<string, string>, key: CryptoKey | null): Promise<void> {
+  for (const m of members) {
+    const login = logins.get(m.student.id);
+    if (login && m.student.artemisLogin !== login) await rosterStudentRepository.save({ ...m.student, artemisLogin: login }, key); // NOSONAR: one student at a time
+  }
 }

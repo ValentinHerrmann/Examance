@@ -1,18 +1,27 @@
-/** Imports an archive's courses, persistent students, enrolments and gradebook (issues #374, #375) before its exams, and rewrites the exams' course links and the exam students' links to the ids actually written. An id the account already holds is kept as it is; an id another account holds gets a fresh one. */
+/** Imports an archive's courses, persistent students, enrolments, gradebook and participation notes (issues #374, #375, #389) before its exams, and rewrites the exams' course links and the exam students' links to the ids actually written. An id the account already holds is kept as it is; an id another account holds gets a fresh one. */
 import { ApiError } from '#lib/api/client';
-import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, RosterStudentRecord } from '#lib/db/schema';
+import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, ParticipationNoteRecord, RosterStudentRecord } from '#lib/db/schema';
 import { examItemId, finalItemId } from '#lib/gradebook/itemIds';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { participationNoteRepository } from '#lib/repositories/participationRepository';
+import { remapSeats } from '#lib/participation/seating';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { bump, type ArchiveReport } from './report';
 
 const asList = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 const taken = (err: unknown) => err instanceof ApiError && (err.status === 409 || err.status === 404);
 
-async function importCourses(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
+/** The archive's course ids mapped to the ones written, and the courses this import created (their seats still name the archive's student ids). */
+interface ImportedCourses {
+  map: Map<string, string>;
+  created: CourseRecord[];
+}
+
+async function importCourses(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<ImportedCourses> {
   const archived = asList<CourseRecord>(payload.courses).filter((c) => c.id && !c.decryptFailed);
   const linked = asList<Record<string, any>>(payload.exams).some((e) => e.courseId ?? e.course_id);
-  if (!archived.length && !linked) return new Map();
+  const created: CourseRecord[] = [];
+  if (!archived.length && !linked) return { map: new Map(), created };
   const own = new Set((await courseRepository.getAll(key)).map((c) => c.id));
   // A link to a course this account already has stays (a single-exam archive carries no courses).
   const map = new Map<string, string>([...own].map((id) => [id, id]));
@@ -26,6 +35,7 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
     try {
       await courseRepository.save(record, key, { isNew: true }); // NOSONAR: one at a time, in archive order
       map.set(course.id, course.id);
+      created.push(record);
       bump(report, 'courses', 'created');
     } catch (err) {
       if (!taken(err)) {
@@ -36,10 +46,67 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
       const fresh = { ...record, id: crypto.randomUUID() };
       await courseRepository.save(fresh, key, { isNew: true }); // NOSONAR: as above
       map.set(course.id, fresh.id);
+      created.push(fresh);
       bump(report, 'courses', 'newId');
     }
   }
-  return map;
+  return { map, created };
+}
+
+/** Points the seating plans of the courses this import created at the student ids written (courses are written before the students); seats of students that did not arrive are dropped. */
+async function remapCourseSeats(created: readonly CourseRecord[], students: ReadonlyMap<string, string>, key: CryptoKey, errors: string[]): Promise<void> {
+  for (const course of created) {
+    if (!course.seatingPlans?.length) continue;
+    const seatingPlans = remapSeats(course.seatingPlans, students);
+    if (JSON.stringify(seatingPlans) === JSON.stringify(course.seatingPlans)) continue;
+    try {
+      // The course was just created from this record, so nothing newer can be lost.
+      await courseRepository.save({ ...course, seatingPlans }, key); // NOSONAR: one at a time, in archive order
+    } catch (err) {
+      errors.push(`Seating plan of ${course.title}: ${(err as Error).message}`);
+    }
+  }
+}
+
+/** Participation notes (issue #389) onto the courses and students written; a note already present is never overwritten, and an id another account holds gets a fresh one. */
+async function importParticipationNotes(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
+  const archived = asList<ParticipationNoteRecord>(payload.participationNotes).filter((n) => n.id && !n.decryptFailed);
+  if (!archived.length) return;
+  const ids = new Set((await participationNoteRepository.getAll(key)).map((n) => n.id));
+  for (const note of archived) {
+    const courseId = courses.get(note.courseId);
+    const studentId = students.get(note.studentId);
+    if (!courseId || !studentId) {
+      // Its course or student did not arrive, so the note is lost: say so.
+      bump(report, 'participationNotes', 'failed');
+      continue;
+    }
+    if (ids.has(note.id)) {
+      bump(report, 'participationNotes', 'alreadyPresent');
+      continue;
+    }
+    const moved = courseId !== note.courseId || studentId !== note.studentId;
+    const record: ParticipationNoteRecord = { ...note, id: moved ? crypto.randomUUID() : note.id, courseId, studentId, createdAt: undefined, updatedAt: undefined, payloadCt: undefined, payloadIv: undefined };
+    try {
+      await saveImportedNote(record, key, moved, report); // NOSONAR: one at a time, in archive order
+      ids.add(record.id);
+    } catch (err) {
+      errors.push(`Participation entry: ${(err as Error).message}`);
+      bump(report, 'participationNotes', 'failed');
+    }
+  }
+}
+
+/** Writes one imported note; an id another account holds is retried under a fresh one. */
+async function saveImportedNote(record: ParticipationNoteRecord, key: CryptoKey, moved: boolean, report: ArchiveReport): Promise<void> {
+  try {
+    await participationNoteRepository.save(record, key);
+    bump(report, 'participationNotes', moved ? 'newId' : 'created');
+  } catch (err) {
+    if (!taken(err)) throw err;
+    await participationNoteRepository.save({ ...record, id: crypto.randomUUID() }, key);
+    bump(report, 'participationNotes', 'newId');
+  }
 }
 
 async function importStudents(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<Map<string, string>> {
@@ -198,10 +265,12 @@ async function importGradeEntries(payload: Record<string, any>, key: CryptoKey, 
 
 /** Writes the roster under the live key and points the payload's exams and exam students at what was written; links to courses or students that did not arrive are dropped. Returns the exams' gradebook settings for `importExamGradeItems`. */
 export async function importRoster(payload: Record<string, any>, key: CryptoKey, report: ArchiveReport, errors: string[]): Promise<PendingExamItem[]> {
-  const courses = await importCourses(payload, key, report, errors);
+  const { map: courses, created } = await importCourses(payload, key, report, errors);
   const students = await importStudents(payload, key, report, errors);
+  await remapCourseSeats(created, students, key, errors);
   await importEnrolments(payload, key, courses, students, errors);
   const pendingExamItems = await importGradebook(payload, key, courses, students, report, errors);
+  await importParticipationNotes(payload, key, courses, students, report, errors);
   for (const exam of asList<Record<string, any>>(payload.exams)) {
     const link = exam.courseId ?? exam.course_id;
     delete exam.course_id;

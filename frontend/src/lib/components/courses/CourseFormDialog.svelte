@@ -32,16 +32,21 @@
     busy = true;
     error = "";
     try {
-      const next: CourseRecord = {
-        ...(course ?? { id: crypto.randomUUID() }),
+      const key = get(sessionStore).sessionKey;
+      const fields = {
         title: title.trim(),
         subject: subject.trim() || undefined,
         schoolYear: schoolYear.trim() || undefined,
         grade: grade.trim() || undefined,
         notes: notes.trim() || undefined,
       };
-      await courseRepository.save(next, get(sessionStore).sessionKey, { isNew: !course });
-      onSaved(next);
+      if (course) {
+        onSaved(await courseRepository.update(course, (stored) => ({ ...stored, ...fields }), key));
+      } else {
+        const next: CourseRecord = { id: crypto.randomUUID(), ...fields };
+        await courseRepository.save(next, key, { isNew: true });
+        onSaved(next);
+      }
     } catch (err) {
       error = `${$t("courses.form.failed")} ${err instanceof Error ? err.message : ""}`.trim();
     } finally {
