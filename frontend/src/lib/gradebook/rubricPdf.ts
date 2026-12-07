@@ -122,7 +122,24 @@ function rowCells(content: RubricContent, row: RubricRow, cell: RubricCell | und
   return { texts: [row.title, desc, counted ? fmt(row.weight ?? 1) : '', counted && typeof value === 'number' ? fmt(value) : ''], ticked: null };
 }
 
-function drawRow(ctx: Ctx, columns: Column[], texts: string[], opts: { bold?: boolean; ticked?: number | null; spanFrom?: number; spanTo?: number }): void {
+interface RowOpts {
+  bold?: boolean;
+  ticked?: number | null;
+  spanFrom?: number;
+  spanTo?: number;
+}
+
+/** One row measured before drawing, so page breaks use its real wrapped height. */
+interface RowLayout {
+  cells: { x: number; width: number; index: number; lines: string[] }[];
+  lineCount: number;
+  font: PDFFont;
+  ticked: number | null | undefined;
+}
+
+const rowHeight = (lineCount: number): number => Math.max(1, lineCount) * LEADING + 2 * PAD;
+
+function layoutRow(ctx: Ctx, columns: Column[], texts: string[], opts: RowOpts): RowLayout {
   const font = opts.bold ? ctx.fonts.bold : ctx.fonts.regular;
   // A span merges columns spanFrom..spanTo into one cell (comment rows).
   const cells: { x: number; width: number; text: string; index: number }[] = [];
@@ -136,33 +153,56 @@ function drawRow(ctx: Ctx, columns: Column[], texts: string[], opts: { bold?: bo
     }
     x += columns[i].width;
   }
-  const wrapped = cells.map((c) => wrapText(font, ctx.fonts.safe(c.text), SIZE, c.width - 2 * PAD));
-  const height = Math.max(1, ...wrapped.map((w) => w.length)) * LEADING + 2 * PAD;
-  for (const [i, c] of cells.entries()) {
-    const tick = opts.ticked === c.index;
+  const measured = cells.map((c) => ({ x: c.x, width: c.width, index: c.index, lines: wrapText(font, ctx.fonts.safe(c.text), SIZE, c.width - 2 * PAD) }));
+  return { cells: measured, lineCount: Math.max(1, ...measured.map((c) => c.lines.length)), font, ticked: opts.ticked };
+}
+
+/** Draws lines *from*..*to* of every cell as one band of the row. */
+function paintRow(ctx: Ctx, layout: RowLayout, from: number, to: number): void {
+  const height = rowHeight(to - from);
+  for (const c of layout.cells) {
+    const tick = layout.ticked === c.index;
     ctx.page.drawRectangle({ x: c.x, y: ctx.y - height, width: c.width, height, borderWidth: 0.5, borderColor: ctx.lib.rgb(0.3, 0.3, 0.3), color: tick ? ctx.lib.rgb(0.85, 0.85, 0.85) : undefined });
-    wrapped[i].forEach((line, li) => {
-      ctx.page.drawText(line, { x: c.x + PAD, y: ctx.y - PAD - SIZE - li * LEADING, size: SIZE, font: tick ? ctx.fonts.bold : font });
+    c.lines.slice(from, to).forEach((line, li) => {
+      ctx.page.drawText(line, { x: c.x + PAD, y: ctx.y - PAD - SIZE - li * LEADING, size: SIZE, font: tick ? ctx.fonts.bold : layout.font });
     });
   }
   ctx.y -= height;
 }
 
+/** Draws a body row below the head row *head*: on a new page (head repeated) when it does not fit, split over pages when it is taller than one. */
+function drawBodyRow(ctx: Ctx, head: RowLayout, row: RowLayout): void {
+  const pageRoom = A4.height - 2 * MARGIN - rowHeight(head.lineCount);
+  // A row taller than a page starts where it is if a few lines still fit.
+  const needed = rowHeight(row.lineCount) <= pageRoom ? rowHeight(row.lineCount) : rowHeight(Math.min(3, row.lineCount));
+  if (ensure(ctx, needed)) paintRow(ctx, head, 0, head.lineCount);
+  let from = 0;
+  for (;;) {
+    const fit = Math.max(1, Math.floor((ctx.y - MARGIN - 2 * PAD) / LEADING));
+    const to = Math.min(row.lineCount, from + fit);
+    paintRow(ctx, row, from, to);
+    if (to >= row.lineCount) return;
+    from = to;
+    newPage(ctx);
+    paintRow(ctx, head, 0, head.lineCount);
+  }
+}
+
 function drawGrade(ctx: Ctx, sheet: RubricPdfSheet, grade: RubricGrade, labels: RubricPdfLabels): void {
   const { content } = sheet;
   const columns = columnsFor(content, labels);
-  const heads = columns.map((c) => c.head);
+  const head = layoutRow(ctx, columns, columns.map((c) => c.head), { bold: true });
   heading(ctx, grade.title, 12);
   const cells = sheet.cells?.[grade.id];
   for (const section of grade.sections) {
+    // Keeps the section title with its head row and a first line of the table.
+    ensure(ctx, 10 * 1.3 + 4 + rowHeight(head.lineCount) + rowHeight(1));
     heading(ctx, section.title, 10);
-    drawRow(ctx, columns, heads, { bold: true });
+    paintRow(ctx, head, 0, head.lineCount);
     for (const row of section.rows) {
       const { texts, ticked } = rowCells(content, row, cells?.[row.id]);
       const span = row.kind === 'comment' ? { spanFrom: 1, spanTo: columns.length - 3 } : {};
-      const estimate = LEADING * 3 + 2 * PAD;
-      if (ensure(ctx, estimate)) drawRow(ctx, columns, heads, { bold: true });
-      drawRow(ctx, columns, texts, { ticked, ...span });
+      drawBodyRow(ctx, head, layoutRow(ctx, columns, texts, { ticked, ...span }));
     }
     ctx.y -= 8;
   }

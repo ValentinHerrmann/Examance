@@ -124,8 +124,8 @@
           >{title}</button>
         </h3>
         {#if showPreview || actions}
-          <!-- The offset centres a 22px pill on the title's first line (24px, 28px from xl); baseline alignment would pick its last line. -->
-          <div class="mt-px flex min-w-0 items-start gap-x-2 xl:mt-[3px] {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
+          <!-- Centred in a box as tall as the title's first line (24px, 28px from xl), so pill and star (taller on touch) share its centre; baseline alignment would pick its last line. -->
+          <div class="flex min-h-6 min-w-0 items-center gap-x-2 xl:min-h-7 {showPreview && stacked ? 'basis-full' : 'shrink-0'}">
             {#if showPreview}
               <div
                 bind:this={pillsEl}

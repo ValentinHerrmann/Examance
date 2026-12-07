@@ -116,9 +116,10 @@ export function shuffled<T>(list: readonly T[], random: () => number = Math.rand
   return out;
 }
 
-/** Replaces the groups (an Artemis import); slots of groups kept by id keep their date and topic. */
+/** Replaces the groups (an Artemis import); slots of groups kept by id and of students still alone keep their date and topic. */
 export function withTeams(plan: SheetPlan, activeIds: readonly string[], teams: readonly GradeTeam[]): SheetPlan {
-  const next = { teams: [...teams], schedule: plan.schedule.filter((s) => s.teamId) };
+  // Solo slots stay too (their date and topic); planRows drops the ones whose student is now grouped.
+  const next = { teams: [...teams], schedule: plan.schedule };
   return { teams: next.teams, schedule: scheduleOf(planRows(next, activeIds)) };
 }
 
@@ -133,6 +134,12 @@ export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[])
 /** The first presentation day of the plan, if any slot is dated. */
 export function columnDate(slots: readonly SheetSlot[]): string | undefined {
   return slots.map((s) => s.date).filter((d): d is string => !!d).sort((a, b) => a.localeCompare(b))[0];
+}
+
+/** A group's members still in the plan: its stored list may hold departed or deleted students. */
+export function planMembers(rows: readonly PlanRow[], team: GradeTeam): string[] {
+  const planned = new Set(rows.flatMap((r) => r.studentIds));
+  return team.memberIds.filter((id) => planned.has(id));
 }
 
 /** The slot a student presents in. */

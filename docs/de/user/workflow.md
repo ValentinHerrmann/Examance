@@ -23,7 +23,7 @@ Mehr: [Aufgabenbibliothek](./exercises), [Aufgaben teilen](./sharing).
 
 **Neue Prüfung** fragt die Kopfdaten ab (Fach, Klasse, Testart, Datum) und öffnet dann den Schritt **Aufgaben**. Dort wählen Sie Aufgaben aus der Bibliothek, ordnen sie, fassen Multiple-Choice-Fragen zu Gruppen zusammen und setzen eine Vorschau. Der nächste Schritt, **Layout**, legt fest, wie die Prüfung aussieht, mit Voreinstellungen und einer Live-Skizze der Seiten. Der Notenschlüssel folgt später im Schritt **Ergebnisse**. Die Klassenliste gehört zum Schritt **Schüler**. Beim Setzen entsteht ein druckfertiges PDF in Ihrem Browser oder auf dem Server; sein Deckblatt hat ein leeres Feld „QR Code“ für den [QR-Aufkleber](./students#qr-stickers) der Schülerin oder des Schülers.
 
-**Duplizieren** legt eine neue Prüfung mit denselben Aufgaben und Einstellungen an, zum Beispiel für eine Parallelklasse; Schülerdaten und Ergebnisse werden nie mitkopiert.
+**Duplizieren** legt eine neue Prüfung mit denselben Aufgaben und Einstellungen an, zum Beispiel für eine Parallelklasse; Schülerdaten und Ergebnisse werden nie mitkopiert. Eine Prüfung versehentlich gelöscht? [Der Papierkorb](./trash) bewahrt sie 7 Tage lang auf.
 
 Mehr: [Prüfung erstellen](./exams).
 

@@ -202,7 +202,8 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   const examId = await seedWorkspace(page);
   // Version B linked to the same exercise, written the way the Exam step saves it (one PATCH with versions and links).
   await page.evaluate(async (exam) => {
-    const { api } = await import(/* @vite-ignore */ '/src/lib/api/client.ts');
+    const specifier: string = '/src/lib/api/client.ts';
+    const { api } = (await import(/* @vite-ignore */ specifier)) as typeof import('#lib/api/client');
     const current = await api.get<any>(`/exams/${exam}`);
     const versionA = current.versions[0];
     const versionB = { id: crypto.randomUUID(), kind: 'group', label: 'B', order_index: 1, datum: null, page_breaks: null };

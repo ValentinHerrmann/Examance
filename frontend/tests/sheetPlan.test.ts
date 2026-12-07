@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGroup, columnDate, makeGroups, moveSlot, moveStudent, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { addGroup, columnDate, makeGroups, moveSlot, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
 
 const active = ['a', 'b', 'c', 'd', 'e'];
 const plan: SheetPlan = {
@@ -49,9 +49,17 @@ describe('edits', () => {
     const p = makeGroups(active, 2, (i) => `G${i}`, () => `t${++n}`);
     expect(p.teams.map((t) => t.memberIds)).toEqual([['a', 'b'], ['c', 'd', 'e']]);
   });
-  it('replaces the groups and keeps the plan of groups kept by id', () => {
+  it('replaces the groups and keeps the plan of groups kept by id and of students still alone', () => {
     const p = withTeams(plan, active, [{ id: 'g1', name: 'G1', memberIds: ['d', 'e'] }]);
-    expect(planRows(p, active).map((r) => [r.slot.id, r.slot.date])).toEqual([['team:g1', '2027-01-19'], ['student:a', undefined], ['student:b', undefined], ['student:c', undefined]]);
+    expect(planRows(p, active).map((r) => [r.slot.id, r.slot.date])).toEqual([['student:c', '2027-01-12'], ['team:g1', '2027-01-19'], ['student:a', undefined], ['student:b', undefined]]);
+  });
+  it('drops the solo slot of a student an import puts into a group', () => {
+    const p = withTeams(plan, active, [{ id: 'g2', name: 'G2', memberIds: ['c', 'd'] }]);
+    expect(ids(p)).toEqual(['team:g2', 'student:a', 'student:b', 'student:e']);
+  });
+  it('counts only a group\'s members still in the plan', () => {
+    const p = { ...plan, teams: [{ id: 'g1', name: 'G1', memberIds: ['a', 'gone', 'b'] }] };
+    expect(planMembers(planRows(p, active), p.teams[0])).toEqual(['a', 'b']);
   });
 });
 
