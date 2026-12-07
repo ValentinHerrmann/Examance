@@ -26,8 +26,8 @@ const MIN_PAIR_MM = 100;
 const PARALLEL_DEG = 1;
 /** A top marker lies above the bottom row's span, give or take. */
 const SPAN_SLACK_MM = 5;
-/** The bottom row reaches this far past the top row's right end (the top-right marker sits beside the cut zone), so a page with a cut-off corner still matches on three. */
-const BOTTOM_OVERHANG_MM = 52.5 - 11.5;
+/** The bottom row reaches up to this far past the top row's cut-side end (the cut-side top marker sits 47.5 mm, with page codes 67.5 mm, from its side; right on odd pages, left on even ones), so a page with a lost corner still matches on three. Mirrors `FIDUCIAL.cutSideWithCodes - FIDUCIAL.inset` in lib/qr/cutCorner.ts. */
+const BOTTOM_OVERHANG_MM = 67.5 - 6.5;
 
 type Point = [number, number];
 
@@ -70,7 +70,7 @@ function onOtherRow(row: Row, p: Point, side: -1 | 1, pxPerMm: number): boolean 
   const gap = ROW_GAP_MM * pxPerMm;
   const slack = SPAN_SLACK_MM * pxPerMm;
   const reach = side === 1 ? BOTTOM_OVERHANG_MM * pxPerMm : 0;
-  return Math.abs(across - side * gap) <= gap * GAP_TOLERANCE && along >= -slack && along <= row.length + reach + slack;
+  return Math.abs(across - side * gap) <= gap * GAP_TOLERANCE && along >= -reach - slack && along <= row.length + reach + slack;
 }
 
 /** The best reading from marker candidates near the bottom and near the top: the most markers, then the widest set (a glued-on piece's markers sit inside the page's), then the most parallel rows. */

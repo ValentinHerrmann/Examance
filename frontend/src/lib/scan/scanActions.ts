@@ -14,6 +14,8 @@ import { mergePlan, missingPagesOf, orderOf, scannedSources, slotCountOf, type A
 import { renderScanPage, rereadWithVersionTemplates, spawnOmrRunner } from '#lib/grading/mcRerun';
 import { createOmrRun } from '#lib/grading/omrSettings';
 import { versionCandidatesLoader } from '#lib/grading/omrTemplatePins';
+import { versionIdOf } from '#lib/exam/versions';
+import { versionMismatch, type VersionedExam } from '#lib/scan/scanVersions';
 import { omrSettingsStore } from '#lib/stores/omrSettings';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { get } from 'svelte/store';
@@ -343,7 +345,17 @@ export async function straightenScanPages(
   return { reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
 }
 
-type Keys = { key: CryptoKey | null; fallbackKey?: CryptoKey | null };
+/** *exam* lets an unset version and the default version's id count as the same version. */
+type Keys = { key: CryptoKey | null; fallbackKey?: CryptoKey | null; exam?: VersionedExam };
+
+/** The submission's version id, the default version when unset (with *exam*). */
+const versionOf = (sub: Pick<SubmissionRecord, 'versionId'>, exam: VersionedExam | undefined) => (exam ? versionIdOf(sub, exam) : (sub.versionId ?? ''));
+
+/** The merged scan's tilted-page count: both scans' counts added, or undefined (keep the stored one) when neither was measured or the target is graded (never offered). */
+function mergedTilt(target: number | null | undefined, source: number | null | undefined, graded: boolean): number | undefined {
+  if (graded || (target == null && source == null)) return undefined;
+  return (target ?? 0) + (source ?? 0);
+}
 
 /** Both scans of a merge, their PDFs and the plan; refuses what a merge must not do (see `mergeScans`). */
 async function prepareMerge(examId: string, sourceId: string, targetId: string, keys: Keys) {
@@ -353,7 +365,7 @@ async function prepareMerge(examId: string, sourceId: string, targetId: string, 
   // The source's pages move: hand marks on them would land on the wrong page.
   const source = await loadUngradedScan(examId, sourceId, activeKey, 'scanning.merge.sourceGraded');
   const target = await loadScan(examId, targetId, activeKey);
-  if ((source.stored.versionId ?? '') !== (target.stored.versionId ?? '')) throw new SplitRefused('scanning.merge.otherVersion');
+  if (versionOf(source.stored, keys.exam) !== versionOf(target.stored, keys.exam)) throw new SplitRefused('scanning.merge.otherVersion');
   const lib = await import('pdf-lib');
   const open = async (scan: typeof source, id: string) => lib.PDFDocument.load(await openScan(id, scan.ct, scan.iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
   const sourceDoc = await open(source, sourceId);
@@ -401,7 +413,7 @@ export async function mergeScans(examId: string, source: ScanRef, target: ScanRe
 
   // 1. The target with every page; never queued, so a failure stops before anything is deleted. Its marks are left out, so the repository keeps them (a grading tab may have newer ones).
   const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = dst.stored;
-  await submissionRepository.save({ ...rest, scanCt: sealed.ct, scanIv: sealed.iv, totalScore: moved.length ? undefined : rest.totalScore }, activeKey, { noQueue: true, clearTotal: moved.length > 0, tilt: null });
+  await submissionRepository.save({ ...rest, scanCt: sealed.ct, scanIv: sealed.iv, totalScore: moved.length ? undefined : rest.totalScore }, activeKey, { noQueue: true, clearTotal: moved.length > 0, tilt: mergedTilt(dst.stored.tiltedPages, src.stored.tiltedPages, handGraded(dst.stored, dst.scores)) });
   // 2. The source's MC rows on their new pages.
   if (moved.length) await scoreRepository.saveMany(examId, target.id, moved, activeKey, { noQueue: true });
   // 3. The source scan (and its student, when only it used them) to the trash.
@@ -412,8 +424,13 @@ export async function mergeScans(examId: string, source: ScanRef, target: ScanRe
   return { filled: plan.filled, appended: plan.appended, reread };
 }
 
-/** Gives scan *source* to *student* of the exam (an unmatched scan, or one read under a wrong sticker): only the submission's pseudonym changes, the scan is sealed to the submission id and stays as it is. The source's student goes to the trash when no other scan uses them and they are not on the list. Refuses a student who already has a scan: merge into that one instead. */
-export async function assignScan(examId: string, source: ScanRef, student: Pick<StudentRecord, 'pseudonymHmac' | 'pseudonymVersion'>, keys: Keys): Promise<void> {
+/** Gives scan *source* to *student* of the exam (an unmatched scan, or one read under a wrong sticker): only the submission's pseudonym changes, the scan is sealed to the submission id and stays as it is. The source's student goes to the trash when no other scan uses them and they are not on the list. Refuses a student who already has a scan: merge into that one instead. Returns the upload's version note when the scan's version is not the student's planned one (the scan wins, as at upload). */
+export async function assignScan(
+  examId: string,
+  source: ScanRef,
+  student: Pick<StudentRecord, 'pseudonymHmac' | 'pseudonymVersion' | 'versionId' | 'studentName' | 'fallbackCode'>,
+  keys: Keys,
+): Promise<{ student: string; scanned: string; planned: string } | null> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
   const subs = await submissionRepository.getByExamId(examId, activeKey);
@@ -429,4 +446,6 @@ export async function assignScan(examId: string, source: ScanRef, student: Pick<
   if (!source.fromList && !stillUsed && sourceKey !== studentKey) {
     await studentRepository.delete({ examId, pseudonymHmac: source.pseudonymHmac, pseudonymVersion: source.pseudonymVersion }, { group: newTrashGroup() });
   }
+  const mismatch = versionMismatch(keys.exam, student.versionId, keys.exam ? versionIdOf(stored, keys.exam) : stored.versionId, student.studentName || student.fallbackCode || '');
+  return mismatch?.kind === 'versionMismatch' ? { student: mismatch.student, scanned: mismatch.scanned, planned: mismatch.planned } : null;
 }

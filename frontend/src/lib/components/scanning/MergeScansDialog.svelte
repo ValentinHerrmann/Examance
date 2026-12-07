@@ -4,6 +4,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, Field, Modal, Select, Spinner } from "#lib/components/ui";
   import { sessionStore } from "#lib/stores/session";
+  import { examNavContext } from "#lib/stores/shell";
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import type { StudentRecord } from "#lib/db/schema";
@@ -42,7 +43,7 @@
   const labelOf = (item: MergeItem) => item.studentName || item.fallbackCode;
   const keys = () => {
     const session = get(sessionStore);
-    return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey };
+    return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey, exam: get(examNavContext)?.exam ?? undefined };
   };
   const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.merge.error", { message: err instanceof Error ? err.message : String(err) }));
 
@@ -65,6 +66,8 @@
       free.sort((a, b) => (a.studentName || a.fallbackCode || "").localeCompare(b.studentName || b.fallbackCode || ""));
       students = free;
       suggested = suggestionFor(item);
+      // Before `choose`, which starts its own sequence: the guard below would never clear it.
+      loading = false;
       if (suggested) await choose(suggested);
     } catch (err) {
       if (mine === seq) error = messageOf(err);
@@ -117,8 +120,8 @@
         const result = await mergeScans(examId, source, target, keys());
         message = translate(result.reread ? "scanning.merge.merged" : "scanning.merge.mergedNoReread");
       } else {
-        await assignScan(examId, source, students[Number(choice.slice(8))], keys());
-        message = translate("scanning.merge.assigned");
+        const mismatch = await assignScan(examId, source, students[Number(choice.slice(8))], keys());
+        message = translate("scanning.merge.assigned") + (mismatch ? ` ${translate("versions.scan.mismatch", mismatch)}` : "");
       }
       close();
       onDone(message);

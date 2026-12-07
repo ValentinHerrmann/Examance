@@ -116,6 +116,7 @@ export class BookletCollector {
     }
     into.versionLabel ??= source.versionLabel;
     into.pageRefs.push(...source.pageRefs);
+    for (const ref of into.pageRefs) if (ref.page !== undefined && !ref.inferred) yieldInferred(into.pageRefs, ref.page, ref);
     // Scan order, whatever booklet a page was read into first.
     into.pageRefs.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
     this.booklets.splice(this.booklets.indexOf(source), 1);
@@ -300,6 +301,15 @@ export function bookletLayout(refs: readonly PdfPageRef[], templatePages = 0): {
 /** A booklet that holds no printed exam page belongs after the student's earlier scan (issue #228): extra sheets, or with *pageCodes* also loose paper with a sticker (without page codes every exam page looks like that). */
 export function onlyExtraPaper(booklet: Pick<StudentBooklet, "pageRefs" | "isUnmatched">, pageCodes: boolean): boolean {
   return !booklet.isUnmatched && booklet.pageRefs.length > 0 && booklet.pageRefs.every((r) => r.extra || (pageCodes && r.page === undefined));
+}
+
+/** A page code beats a guess: an inferred page holding printed page *page* (other than *keep*) goes loose, so the read page takes the slot and is read by OMR. */
+export function yieldInferred(refs: readonly PdfPageRef[], page: number, keep: PdfPageRef): void {
+  for (const ref of refs) {
+    if (ref === keep || !ref.inferred || ref.page !== page) continue;
+    delete ref.page;
+    delete ref.inferred;
+  }
 }
 
 /** A back page whose code was not read takes the slot after its sheet's front: *prev* is the page scanned just before it in the same booklet and file, printed on an odd page n, slot n+1 is free and inside the exam (*templatePages*). Never an extra sheet, never an A3 half. Returns the inferred page or null. */

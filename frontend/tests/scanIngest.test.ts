@@ -700,6 +700,19 @@ describe("resolveIds and inferBackPage", () => {
     expect(c.booklets[0].pageRefs[1].page).toBeUndefined();
   });
 
+  it("gives a read page code the slot an inferred page took, when the ID booklet joins", () => {
+    const c = new BookletCollector();
+    const guess = ref(1, { page: 2, inferred: true });
+    c.addPage(qr("Muster, Anna_1"), ref(0, { page: 1 }));
+    c.addPage(qr("Muster, Anna_1"), guess);
+    const real = ref(2, { page: 2 });
+    c.addPage(null, real, { unknownId: "1" });
+    c.resolveIds(new Map([["1", "Muster, Anna_1"]]), () => {});
+    expect(real.page).toBe(2);
+    expect(guess.page).toBeUndefined();
+    expect(guess.inferred).toBeUndefined();
+  });
+
   it("infers only a back page right after an odd front page of the same file, inside the exam", () => {
     const front = ref(0, { page: 1 });
     const back = ref(1);

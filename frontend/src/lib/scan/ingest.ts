@@ -24,6 +24,7 @@ import {
   classifyCodes,
   idOfFallbackCode,
   inferBackPage,
+  yieldInferred,
   LearnedIds,
   onlyExtraPaper,
   stickerIds,
@@ -441,6 +442,7 @@ class ScanPass {
       return;
     }
     pageRef.page = page;
+    yieldInferred(booklet.pageRefs, page, pageRef);
   }
 
   // Reuses the imageData rasterized for the QR decode. The template page is the one the page code names; without codes a booklet page maps 1:1 to the blank template's page index (the exam's own page order).

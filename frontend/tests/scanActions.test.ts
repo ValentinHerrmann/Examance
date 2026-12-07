@@ -200,14 +200,14 @@ describe('merge and assign', () => {
   const ref = (id: string, pseudonymHmac: string, fromList = false) => ({ id, pseudonymHmac, pseudonymVersion: 2 as const, createdAt: '2026-11-01T00:00:00Z', fromList });
 
   /** A scan whose pages are scanned pages of width 500 + n, or placeholders for `-n`. */
-  async function store(id: string, pages: number[], pseudonymHmac: string, extra: Partial<SubmissionRecord> = {}) {
+  async function store(id: string, pages: number[], pseudonymHmac: string, extra: Partial<SubmissionRecord> = {}, tilt?: number) {
     const doc = await PDFDocument.create();
     for (const p of pages) {
       if (p < 0) await addPlaceholderPage(pdfLib, doc, -p);
       else doc.addPage([500 + p, 842]);
     }
     const { ct, iv } = await sealScan(id, await doc.save(), key);
-    await submissionRepository.save({ id, examId: EXAM, pseudonymHmac, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z', ...extra }, key);
+    await submissionRepository.save({ id, examId: EXAM, pseudonymHmac, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z', ...extra }, key, tilt === undefined ? {} : { tilt });
     await studentRepository.save({ examId: EXAM, pseudonymHmac, pseudonymVersion: 2, fallbackCode: id, piiCt: new Uint8Array([0]), piiIv: new Uint8Array(12) } as StudentRecord, key);
   }
 
@@ -257,6 +257,22 @@ describe('merge and assign', () => {
     await store('other', [-1, 2], S, { versionId: 'v-b' });
     await expect(mergeScans(EXAM, ref('other', S), ref('target', T), { key })).rejects.toMatchObject({ key: 'scanning.merge.otherVersion' });
     expect(await pagesOf('target')).toEqual([1, -2]);
+  });
+
+  it('adds both scans\' tilted pages, and treats an unset version as the default one', async () => {
+    const exam = { id: EXAM, versions: [{ id: 'v-a', kind: 'group' as const, label: 'A', orderIndex: 0, pageBreaks: null }, { id: 'v-b', kind: 'group' as const, label: 'B', orderIndex: 1, pageBreaks: null }] };
+    await store('target', [1, -2], T, {}, 1);
+    await store('source', [-1, 2], S, { versionId: 'v-a' }, 2);
+    await mergeScans(EXAM, ref('source', S), ref('target', T), { key, exam });
+    expect(await pagesOf('target')).toEqual([1, 2]);
+    expect((await submissionRepository.getById(EXAM, 'target', key))?.tiltedPages).toBe(3);
+  });
+
+  it('notes when the scan\'s version is not the student\'s planned one', async () => {
+    const exam = { id: EXAM, versions: [{ id: 'v-a', kind: 'group' as const, label: 'A', orderIndex: 0, pageBreaks: null }, { id: 'v-b', kind: 'group' as const, label: 'B', orderIndex: 1, pageBreaks: null }] };
+    await store('source', [1, 2], S, { versionId: 'v-b' });
+    const student = { pseudonymHmac: T, pseudonymVersion: 2 as const, versionId: 'v-a', studentName: 'Muster, Anna' };
+    await expect(assignScan(EXAM, ref('source', S), student, { key, exam })).resolves.toEqual({ student: 'Muster, Anna', scanned: 'B', planned: 'A' });
   });
 
   it('assigns a scan to a student without one and trashes the unmatched student', async () => {
