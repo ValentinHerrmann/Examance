@@ -113,10 +113,11 @@
     setView("seating");
   }
 
-  /** Back to the class list, dropping the history entry when there is one; an older entry with the flag (after a reload) never reopens the plan. */
+  /** Back to the class list, dropping the plan's history entry (or the one still landing), so the next Back leaves the page as expected. */
   function leaveSeating() {
     setView("list");
     if (page.state.seatingFullscreen) history.back();
+    else if (entryPending) backWhenLanded = true;
   }
 
   function selectPeriod(itemId: string) {
@@ -148,6 +149,7 @@
   /** The plan shown here; a teacher's choice is also stored as the course's active plan. */
   async function choosePlan(id: string) {
     chosenPlanId = id;
+    actionError = "";
     if (readonly || !course) return;
     try {
       courseSaved(await courseRepository.update(course, (stored) => ({ ...stored, activeSeatingPlanId: id }), key()));
@@ -216,23 +218,28 @@
   let fullscreenSeen = false;
   /** One history entry per opening, even if the effect runs again before the shallow navigation lands. */
   let entryPending = false;
+  /** The plan was left before its entry landed: drop the entry once it does. */
+  let backWhenLanded = false;
 
   $effect.pre(() => {
     const id = courseId;
     if (id) untrack(() => load(id));
   });
 
-  // The seating view gets its history entry once the course is loaded (the router has started by then); Back drops the entry and returns to the list.
+  // The seating view gets its history entry (kept over a reload) once the plan shows; Back drops the entry and returns to the list. A ?student= link is consumed first, so its replace never overwrites the entry.
   $effect.pre(() => {
     const on = !!page.state.seatingFullscreen;
-    const seating = view === "seating";
-    const loaded = !!data;
+    const shown = view === "seating" && !!scheme && activeMembers.length > 0;
+    const linkPending = page.url.searchParams.has("student");
     untrack(() => {
       if (on) entryPending = false;
-      if (!on && fullscreenSeen && seating) setView("list");
-      else if (!on && loaded && seating && !entryPending) {
+      if (on && backWhenLanded) {
+        backWhenLanded = false;
+        history.back();
+      } else if (!on && fullscreenSeen && view === "seating") setView("list");
+      else if (!on && shown && !linkPending && !entryPending) {
         entryPending = true;
-        void goto(page.url.href, { state: { ...page.state, seatingFullscreen: true }, shallow: true });
+        void goto(page.url.href, { state: { ...page.state, seatingFullscreen: true }, shallow: true, persistState: true });
       }
       fullscreenSeen = on;
     });
@@ -246,7 +253,7 @@
       log?.open(studentId);
       const url = new URL(page.url.href);
       url.searchParams.delete("student");
-      void goto(url, { replace: true, reset: false });
+      void goto(url, { replace: true, reset: false, state: page.state });
     });
   });
 </script>
@@ -333,6 +340,7 @@
     onChoosePlan={(id) => void choosePlan(id)}
     onEdit={readonly ? undefined : () => editor?.open()}
     onExit={leaveSeating}
+    error={actionError}
   >
     {#snippet status()}
       <SaveStatus status={writer.status} />

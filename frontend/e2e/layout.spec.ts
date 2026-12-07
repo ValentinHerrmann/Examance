@@ -654,7 +654,8 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
-  const fullscreen = page.locator('[data-seating-fullscreen]');
+  const exitLabel = await t(page, 'participation.fullscreen.exit');
+  const fullscreen = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: exitLabel }) });
   await expect(fullscreen).toBeVisible();
   await settleLayout(page);
   // Every seat lies inside the screen: the plan scales to both width and height and never scrolls.
@@ -699,7 +700,11 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await expect(fullscreen).toBeVisible();
   await settleLayout(page);
   expect(await seatsOnScreen(), 'seating plan without CSS zoom leaves the screen').toBe(true);
-  await fullscreen.getByRole('button', { name: await t(page, 'participation.fullscreen.exit') }).click();
+  // A reload keeps the plan's history entry instead of stacking a second one, so one Back still leaves it.
+  await page.goBack();
+  await expect(fullscreen).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await fullscreen.getByRole('button', { name: exitLabel }).click();
   await expect(fullscreen).toBeHidden();
   await expect(page.getByRole('button', { name: text('participation.view.list'), exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

@@ -45,7 +45,7 @@
   let seatPx = $state(0);
   let innerHeight = $state(0);
   let height = $state(0);
-  /** The plan's unscaled height (its drawn height divided by the scale, the same for zoom and transform). */
+  /** The plan's unscaled height (its drawn height divided by the zoom it was drawn at). */
   let naturalHeight = $state(0);
   /** Columns plus the plan's `p-1` padding (0.5 rem in all). */
   let natural = $derived(seatPx * (used.cols + 0.5 / SEAT_REM));
@@ -63,7 +63,10 @@
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const next = node.getBoundingClientRect().height / scale;
+        // The drawn width against the known layout width gives the zoom the browser really applied, whatever it reports zoom in.
+        const rect = node.getBoundingClientRect();
+        const applied = scale !== 1 && natural > 0 ? rect.width / natural : 1;
+        const next = applied > 0 ? rect.height / applied : 0;
         if (Math.abs(next - naturalHeight) > 0.5) naturalHeight = next;
       });
     });

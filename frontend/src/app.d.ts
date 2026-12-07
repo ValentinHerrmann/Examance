@@ -1,4 +1,4 @@
-// See https://svelte.dev/docs/kit/types#app.d.ts
+// App-wide types for SvelteKit (`App.PageState` for shallow routing).
 declare global {
   namespace App {
     interface PageState {
