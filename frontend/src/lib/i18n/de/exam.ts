@@ -323,7 +323,7 @@ export const exam = {
             cover: 'Deckblatt',
             coverInfo: 'Was auf der ersten Seite steht: der Infotext neben dem QR-Feld, auf Wunsch eine Namenszeile und das Logo oben links.',
             sheet: 'Jede Seite',
-            sheetInfo: 'Was jede Seite trägt: den Hinweis, wie man ein Kreuz korrigiert. Eckmarkierungen, Schnittecke und Seitencodes stehen unter Bewertung und Scanhilfen.',
+            sheetInfo: 'Was jede Seite trägt: den Hinweis, wie man ein Kreuz korrigiert, und die Schriftgröße. Eckmarkierungen, Schnittecke und Seitencodes stehen unter Bewertung und Scanhilfen.',
             printing: 'Druckform',
             printingInfo: 'Wie die Exemplare entstehen: mit Aufklebern oder personalisiert, beidseitig A4 oder als Broschüre, und wo weitere Aufkleber hinkommen. Das ändert Füllseiten, Falz und Aufkleberfelder, deshalb steht es hier. Im Schritt Drucken wählen Sie nur noch, wie gedruckt wird.',
         },
@@ -346,6 +346,14 @@ export const exam = {
             foldStripText: 'Grauer Streifen an der Falz, entlang dem die Broschüre zum Scannen aufgeschnitten wird',
             foldStripDuplex: 'Nur bei Broschüren (Druckart Broschüre A3).',
             off: 'Für diese Arbeit ist die Korrektur in Examance ausgeschaltet (Schritt Layout).',
+        },
+        font: {
+            legend: 'Schriftgröße',
+            info: 'Grundschriftgröße aller Aufgaben und der Musterlösung dieser Arbeit; Überschriften und kleinere Texte wachsen mit. Gilt nur für die Bögen der Arbeit, nicht für die Vorschau einzelner Aufgaben.',
+            size: '{size} pt',
+            defaultText: 'Standardgröße, in der die Aufgaben geschrieben und in der Vorschau gezeigt werden',
+            largerText: 'Größere Schrift für die ganze Arbeit, z. B. für den Nachteilsausgleich',
+            warning: 'Größere Schrift kann das Layout der Aufgaben verschieben: Zeilen brechen anders um, Tabellen, Grafiken und Antwortfelder werden breiter oder rutschen auf die nächste Seite. Prüfen Sie die Vorschau der ganzen Arbeit vor dem Drucken.',
         },
         paper: {
             heading: 'Schreibplatz',

@@ -83,6 +83,8 @@ PrintMode = Literal["stickers", "copies"]
 PaperStyle = Literal["empty", "squared", "dotted", "lined"]
 ExtraPages = Annotated[int, Field(ge=0, le=20)]
 BookletOffset = Annotated[float, Field(ge=-10, le=10)]
+# Base font size of the exam sheets in pt (issue #402).
+FontSize = Literal[10, 11, 12]
 _MAX_POSITION = 10_000
 
 
@@ -304,6 +306,7 @@ class ExamCreate(BaseModel):
     cut_corner: bool = True
     fold_strip: bool = True
     dotted_fields: bool = False
+    font_size: FontSize = 10
     extra_notes: ExtraNotes | None = None
     step_checks: dict[str, Any] | None = None
     # 2 = keyed per-exam pseudonym HMAC (issue #177); older clients omit it and write SHA-256 values.
@@ -371,6 +374,7 @@ class ExamUpdate(BaseModel):
     cut_corner: bool | None = None
     fold_strip: bool | None = None
     dotted_fields: bool | None = None
+    font_size: FontSize | None = None
     # Absent keeps the stored block; null switches it off.
     extra_notes: ExtraNotes | None = None
     # Absent keeps the stored ticks; null or {} clears them.
@@ -426,6 +430,7 @@ class ExamResponse(BaseModel):
     cut_corner: bool = True
     fold_strip: bool = True
     dotted_fields: bool = False
+    font_size: FontSize = 10
     extra_notes: ExtraNotes | None = None
     step_checks: dict[str, Any] | None = None
     is_favorite: bool = False

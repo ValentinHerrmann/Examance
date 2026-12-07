@@ -3,7 +3,7 @@
 import { api } from '#lib/api/client';
 import type { ExamRecord, ExtraNotes } from '#lib/db/schema';
 import { extraNotesKey } from '#lib/db/schema';
-import { clampExtraPages, printSettingsOf } from '#lib/exam/printLayout';
+import { clampExtraPages, FONT_SIZES, printSettingsOf } from '#lib/exam/printLayout';
 import { LAYOUT_FIELDS, LAYOUT_TEXT_FIELDS, type LayoutChoiceField, type LayoutField, type LayoutTextField } from '#lib/exam/saveExamLayout';
 
 export const LAYOUT_PRESET_IDS = ['examanceBooklet', 'examanceAnonymous', 'paperAnonymous', 'paperClassic'] as const;
@@ -12,7 +12,7 @@ export type LayoutPresetId = (typeof LAYOUT_PRESET_IDS)[number];
 /** What a template sets: every choice, and the free text only when a teacher saved it into the template. */
 export type PresetFields = Required<Pick<ExamRecord, LayoutChoiceField>> & Partial<Pick<ExamRecord, LayoutTextField>>;
 
-const COMMON = { mcCorrectionHint: true, paperStyle: 'squared', extraPages: 0, dottedFields: false } as const;
+const COMMON = { mcCorrectionHint: true, paperStyle: 'squared', extraPages: 0, dottedFields: false, fontSize: 10 } as const;
 const DIGITAL = { ...COMMON, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, pageCodes: true, nameLine: false } as const;
 const PAPER = { ...COMMON, digitalGrading: false, foldStrip: false, pageCodes: false, printLayout: 'duplex', printMode: 'stickers', stickerSpots: 'cover' } as const;
 
@@ -52,6 +52,7 @@ const ENUMS: Partial<Record<LayoutChoiceField, readonly unknown[]>> = {
   printMode: ['stickers', 'copies'],
   stickerSpots: ['cover', 'sheet', 'a3', 'leaf'],
   paperStyle: ['empty', 'squared', 'dotted', 'lined'],
+  fontSize: FONT_SIZES,
 };
 const isNotes = (v: unknown): v is ExtraNotes => typeof v === 'object' && v !== null && typeof (v as ExtraNotes).title === 'string';
 
@@ -115,6 +116,7 @@ function printedForm(fields: PresetSource) {
     paperStyle: print.paperStyle,
     extraPages: print.extraPages,
     dottedFields: print.dottedFields,
+    fontSize: print.fontSize,
   };
 }
 

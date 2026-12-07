@@ -15509,6 +15509,16 @@
             "title": "Dotted Fields",
             "default": false
           },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -16082,6 +16092,16 @@
             "type": "boolean",
             "title": "Dotted Fields",
             "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
           },
           "extra_notes": {
             "anyOf": [
@@ -16657,6 +16677,22 @@
               }
             ],
             "title": "Dotted Fields"
+          },
+          "font_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  10,
+                  11,
+                  12
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Size"
           },
           "extra_notes": {
             "anyOf": [

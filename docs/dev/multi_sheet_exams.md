@@ -14,6 +14,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
 | `sticker_spots` | `cover`, `sheet`, `a3`, `leaf` | `sheet` | Layout step (sticker mode) | `\Aufkleberseiten{bogen|a3}` |
 | `paper_style` | `empty`, `squared`, `dotted`, `lined` | `squared` | Layout step | `papierkaro` / `papierpunkte` / `papierlinien` |
 | `dotted_fields` | bool | `false` | Layout step (Writing space) | `karopunkte`: `\kariert` and `\LoesungKaro` draw a 5 mm dot grid on the student sheet (issue #314) |
+| `font_size` | 10, 11, 12 | `10` | Layout step (Every page) | `\documentclass[a4paper,<n>pt]{article}` on both exam sheets, left out at 10 (`classOptions`, issue #402); single-exercise previews stay 10pt |
 | `extra_pages` | int 0–20 | `0` | Layout step | `\Zusatzseiten{n}` |
 | `booklet_offset_mm` | float −10…10 | `0` | Print step | none (applied by `imposeBooklet`) |
 | `digital_grading` | bool | `true` | Layout step (the corner-markers switch) | off: `ohnemarken` (no corner markers, room kept), steps 5A–6A greyed out; `namenszeile` unless `results_qr_box` and not `name_line` (helper `printsNameLine` in `lib/exam/printLayout.ts`); without `results_qr_box` no sticker spots (`printSettingsOf` reads them as `cover`) |

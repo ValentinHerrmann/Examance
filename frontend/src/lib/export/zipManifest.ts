@@ -42,7 +42,7 @@ export interface ExerciseZipManifest {
 
 /** The exam's own settings; retention, owner and compile state are the importer's. */
 /** The exam's layout fields travel exactly as stored (`ExamRecord`); absent ones read as their defaults in older ZIPs. */
-type ZipExamLayout = Pick<ExamRecord, 'versions' | 'nameLine' | 'mcCorrectionHint' | 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'extraNotes'>;
+type ZipExamLayout = Pick<ExamRecord, 'versions' | 'nameLine' | 'mcCorrectionHint' | 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'fontSize' | 'extraNotes'>;
 
 export interface ZipExamSettings extends ZipExamLayout {
   id: string;

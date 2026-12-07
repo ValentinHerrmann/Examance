@@ -95,6 +95,7 @@ _HEADER_FIELDS = (
     "cut_corner",
     "fold_strip",
     "dotted_fields",
+    "font_size",
 )
 # What a duplicate takes over; the title, retention and versions are set separately.
 _COPIED_FIELDS = (*_HEADER_FIELDS, "extra_notes", "course_id")

@@ -38,8 +38,8 @@ import { pdfCollector, type PdfCollector } from '#lib/export/pdfCollector';
 
 /** The scan-aid switches as printed (issue #272); older ZIPs without them import as their grading switch. */
 function scanAidsOf(exam: Parameters<typeof printSettingsOf>[0]) {
-  const { cutCorner, foldStrip, dottedFields } = printSettingsOf(exam);
-  return { cutCorner, foldStrip, dottedFields };
+  const { cutCorner, foldStrip, dottedFields, fontSize } = printSettingsOf(exam);
+  return { cutCorner, foldStrip, dottedFields, fontSize };
 }
 
 export type ExamExportPart = 'graded' | 'gradedCombined' | 'latex' | 'pdf' | 'summary' | 'csv';

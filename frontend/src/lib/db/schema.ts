@@ -126,6 +126,8 @@ export interface ExamRecord extends MaybeUndecryptable {
   foldStrip?: boolean;
   /** Squared answer fields print as a 5 mm dot grid (issue #314); absent = false. */
   dottedFields?: boolean;
+  /** Base font size of the exam sheets in pt (issue #402); absent = 10. */
+  fontSize?: 10 | 11 | 12;
   /** Karo block for extra solutions at the end of the exam (issue #156); null/absent = off; layout only. */
   extraNotes?: ExtraNotes | null;
   /** Ticks the teacher set by hand on the Print and MC steps (issue #212); written only through `examRepository.saveStepChecks`, never with the rest of the record. */

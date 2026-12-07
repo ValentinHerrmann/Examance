@@ -98,6 +98,8 @@ class Exam(Base):
     fold_strip: Mapped[bool] = mapped_column(nullable=False, default=True, server_default="true")
     # Squared answer fields (\LoesungKaro, \kariert) print as a 5 mm dot grid (issue #314).
     dotted_fields: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
+    # Base font size of the exam sheets in pt (issue #402): 10, 11 or 12, the article class sizes.
+    font_size: Mapped[int] = mapped_column(nullable=False, default=10, server_default="10")
     # Karo block at the end (issue #156): {title, min/max_height_cm}; null = off.
     extra_notes: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Ticks the teacher sets by hand per step (print checklist, MC check); the client owns the shape.
