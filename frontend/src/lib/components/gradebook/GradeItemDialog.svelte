@@ -117,9 +117,11 @@
     try {
       const d = $state.snapshot(draft);
       const range = collecting ? { from: d.from, to: d.to, minEntries: minEntries ?? undefined } : undefined;
+      // The latest item, not the one the form opened with: a plan saved meanwhile (inline form) must survive.
+      const base: GradeItemRecord = item ? $state.snapshot(item) : start;
       const next: GradeItemRecord = {
-        ...start,
-        title: isExam ? start.title : d.title.trim(),
+        ...base,
+        title: isExam ? base.title : d.title.trim(),
         type: d.type,
         customType: d.type === "other" ? d.customType.trim() || undefined : undefined,
         categoryId: d.categoryId || undefined,
@@ -133,7 +135,7 @@
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
         // A sheet use's groups belong to its plan, written by `saveSheetPlan`.
-        teams: start.rubric ? start.teams : teams.filter((team) => team.memberIds.length > 0),
+        teams: base.rubric ? base.teams : teams.filter((team) => team.memberIds.length > 0),
       };
       onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
@@ -269,7 +271,7 @@
     <section class="mt-6">
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.teams.title")}</h3>
       <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.teams.hint")}</p>
-      <PlanBoard plan={{ teams, schedule: [] }} {members} exportName={draft.title} onChange={(next) => (teams = next.teams)} />
+      <PlanBoard plan={{ teams, schedule: [] }} {members} exportName={draft.title} {courseId} onChange={(next) => (teams = next.teams)} />
     </section>
   {/if}
 </Frame>

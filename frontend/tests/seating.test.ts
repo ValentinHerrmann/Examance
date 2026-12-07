@@ -7,7 +7,9 @@ import {
   dropPick,
   effectiveSeats,
   emptySeats,
+  keepStudents,
   MAX_GRID,
+  mergePlans,
   newPlan,
   parseCell,
   pruneDayChange,
@@ -122,5 +124,22 @@ describe('usedCells', () => {
     const used = usedCells(plan({ cols: 6, rows: 5, cells: ['1,1', '3,2'] }));
     expect(used.cols).toBe(3);
     expect(used.cells.map(({ c, r }) => cellKey(c, r))).toEqual(['1,1', '2,1', '3,1', '1,2', '2,2', '3,2']);
+  });
+});
+
+describe('students who left and stale saves', () => {
+  it('drops the seats of students no longer in the course, day change included', () => {
+    const p = plan({ seats: { '0,0': 'a', '1,0': 'gone' }, dayChange: { date: '2027-01-01', seats: { '0,0': 'gone' } } });
+    const [kept] = keepStudents([p], new Set(['a']));
+    expect(kept.seats).toEqual({ '0,0': 'a' });
+    expect(kept.dayChange?.seats).toEqual({});
+  });
+
+  it('keeps plans changed elsewhere and applies only the editor\'s own changes', () => {
+    const opened = [plan({ id: 'x', name: 'X' }), plan({ id: 'y', name: 'Y' }), plan({ id: 'z', name: 'Z' })];
+    const stored = [plan({ id: 'x', name: 'X elsewhere' }), plan({ id: 'y', name: 'Y' }), plan({ id: 'z', name: 'Z' })];
+    const local = [opened[0], plan({ id: 'y', name: 'Y edited' }), plan({ id: 'n', name: 'New' })];
+    const merged = mergePlans(stored, local, opened);
+    expect(merged.map((p) => [p.id, p.name])).toEqual([['x', 'X elsewhere'], ['y', 'Y edited'], ['n', 'New']]);
   });
 });

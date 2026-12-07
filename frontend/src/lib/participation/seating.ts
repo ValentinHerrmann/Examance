@@ -150,6 +150,22 @@ export function stripStudent(plans: readonly SeatingPlan[] | undefined, studentI
   return (plans ?? []).map((plan) => mapSeats(plan, strip));
 }
 
+/** Plans with only the seats of *ids* (the course's current students): a student who left or was removed gives up the seat. */
+export function keepStudents(plans: readonly SeatingPlan[], ids: ReadonlySet<string>): SeatingPlan[] {
+  const keep = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([, id]) => ids.has(id)));
+  return plans.map((plan) => mapSeats(plan, keep));
+}
+
+/** The editor's plans laid over the *stored* ones: only plans the editor changed (against *opened*) or added replace theirs, deleted ones go, plans changed elsewhere meanwhile stay as stored. */
+export function mergePlans(stored: readonly SeatingPlan[], local: readonly SeatingPlan[], opened: readonly SeatingPlan[]): SeatingPlan[] {
+  const before = new Map(opened.map((p) => [p.id, JSON.stringify(p)]));
+  const changed = new Map(local.filter((p) => before.get(p.id) !== JSON.stringify(p)).map((p) => [p.id, p]));
+  const kept = new Set(local.map((p) => p.id));
+  const deleted = new Set(opened.filter((p) => !kept.has(p.id)).map((p) => p.id));
+  const known = new Set(stored.map((p) => p.id));
+  return [...stored.filter((p) => !deleted.has(p.id)).map((p) => changed.get(p.id) ?? p), ...local.filter((p) => changed.has(p.id) && !known.has(p.id))];
+}
+
 /** Plans without seats or day changes (rollover into a new school year). */
 export function emptySeats(plans: readonly SeatingPlan[] | undefined): SeatingPlan[] {
   return (plans ?? []).map(({ dayChange: _day, ...plan }) => ({ ...plan, seats: {} }));

@@ -23,10 +23,12 @@
     schedule?: boolean;
     /** Names the exported team file. */
     exportName?: string;
+    /** The course, for the audit entry of the Artemis export. */
+    courseId?: string;
     readonly?: boolean;
   }
 
-  let { plan, members, onChange, schedule = false, exportName = "", readonly = false }: Props = $props();
+  let { plan, members, onChange, schedule = false, exportName = "", courseId = "", readonly = false }: Props = $props();
 
   const STUDENT = "application/x-examance-student";
   const SLOT = "application/x-examance-slot";
@@ -272,7 +274,7 @@
 {#if preview}
   <TeamImportPreview match={preview} {nameOf} onApply={applyImport} onClose={() => (preview = null)} />
 {/if}
-<ArtemisExport bind:this={exporter} teams={plan.teams} {students} name={exportName} />
+<ArtemisExport bind:this={exporter} teams={plan.teams} {students} name={exportName} {courseId} />
 <ConfirmDialog
   open={confirmGroups}
   title={$t("gradebook.plan.build")}

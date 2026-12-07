@@ -45,5 +45,5 @@
     <p class="m-0 flex-1 text-sm text-muted">{$t("gradebook.plan.hint")}</p>
     <SaveStatus status={$autosave} />
   </div>
-  <PlanBoard {plan} {members} schedule {readonly} exportName={items[0]?.rubric?.sheetName} onChange={change} />
+  <PlanBoard {plan} {members} schedule {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change} />
 </div>
