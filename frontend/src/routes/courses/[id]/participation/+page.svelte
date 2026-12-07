@@ -158,6 +158,13 @@
     }
   }
 
+  /** Renamed symbols rewrote the notes, so they are read again. */
+  function schemeSaved(next: CourseRecord, renamed: boolean) {
+    schemeOpen = false;
+    courseSaved(next);
+    if (renamed) void reload();
+  }
+
   function courseSaved(next: CourseRecord) {
     if (data) data = { ...data, course: next };
     chosenPlanId = undefined;
@@ -356,7 +363,7 @@
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} {writer} {readonly} />
 {/if}
 {#if course && schemeOpen}
-  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={(next) => ((schemeOpen = false), courseSaved(next))} onClose={() => (schemeOpen = false)} />
+  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} />

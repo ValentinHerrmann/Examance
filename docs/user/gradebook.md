@@ -20,7 +20,9 @@ The first time you open **Grades and assessments**, choose how the course is gra
 - **Grade scale**: grades 1–6 or points 0–15, with or without tendencies. Tendencies (2+ … 6+, 1- … 5-; there is no 1+ and no 6-) only show: 2+ and 2- count as 2 in every average. If you change the scale once grades are entered, Examance asks and then converts them by the official table (for example 2+ = 12 points, 10 points = 2-); exam grades are recalculated anyway.
 - **Categories** with their weights (2 : 1, 50 : 50, 3 : 2 …). Each graded work counts in one category; the category marked **Exams** receives the course's exams.
 - **Terms**: each starts on a day (for example 15.02. for the second term) and runs until the next starts. Graded work is placed by its date.
-- **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts.
+- **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts. Each symbol needs a name of its own. Renaming one renames it in every grade and participation note that uses it; a symbol still in use cannot be removed. When the scale changes, the values of your own symbols and the points steps of participation are converted with it.
+
+Choosing another template later takes its scale and categories but keeps your terms, your own symbols and the participation settings.
 
 ## Graded work {#items}
 
@@ -41,9 +43,9 @@ For the averages everything is converted to the course's scale: points and grade
 
 **Leave out of the averages** keeps an item in the table without counting it.
 
-**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
+**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. Members who have left the course are skipped. Clearing the group's grade removes it from every member still holding the group's grade. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
 
-**Exams** linked to the course appear on their own, with the grade from each exam's grading key. The pen in the exam's column header sets its category, weight and term; its title opens the exam. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
+**Exams** linked to the course appear on their own, with the grade from each exam's grading key. The first time the grades page shows a newly linked exam, it asks which category the exam counts in; the exam category is suggested only for a Schulaufgabe, other exams start in the other category. **Later** asks again on the next visit. The pen in the exam's column header sets its category, weight and term; its title opens the exam. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
 
 ## Entering grades {#entry}
 

@@ -123,7 +123,11 @@
     if (undo) notice?.show({ message: targetName, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
   }
 
-  const forTeam = async (item: GradeItemRecord, teamId: string, patch: RubricPatch) => offerUndo(await writer.rubricTeam(item, teamId, patch));
+  const forTeam = async (item: GradeItemRecord, teamId: string, patch: RubricPatch) => {
+    // Only current members: a team's stored list may still hold students who left or were deleted.
+    const group = item.teams?.find((g) => g.id === teamId);
+    offerUndo(await writer.rubricTeam(item, teamId, patch, group ? activeMembers(group) : []));
+  };
   const forStudent = async (item: GradeItemRecord, sid: string, patch: RubricPatch) => offerUndo(await writer.rubric(item, sid, patch));
   const sameCell = (a: RubricCell | undefined, b: RubricCell | undefined) => a?.value === b?.value && (a?.text ?? "") === (b?.text ?? "");
 

@@ -20,7 +20,9 @@ Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kur
 - **Notenskala**: Noten 1–6 oder Punkte 0–15, mit oder ohne Tendenzen. Tendenzen (2+ … 6+, 1- … 5-; es gibt kein 1+ und kein 6-) sind nur Anzeige: 2+ und 2- zählen in jedem Durchschnitt als 2. Ändern Sie die Skala, wenn schon Noten eingetragen sind, fragt Examance nach und rechnet sie nach der amtlichen Tabelle um (z. B. 2+ = 12 Punkte, 10 Punkte = 2-); Prüfungsnoten werden ohnehin neu berechnet.
 - **Kategorien** mit ihren Gewichten (2 : 1, 50 : 50, 3 : 2 …). Jede Bewertung zählt in einer Kategorie; die mit **Prüfungen** markierte Kategorie nimmt die Prüfungen des Kurses auf.
 - **Halbjahre**: Jeder Zeitraum beginnt an einem Tag (etwa 15.02. für das 2. Halbjahr) und läuft bis zum Beginn des nächsten. Bewertungen ordnen sich nach ihrem Datum ein.
-- **Symbole** wie ++, +, o, -, --: was jedes in der Notenskala zählt. Ein Symbol ohne Wert ist nur eine Notiz und zählt nie.
+- **Symbole** wie ++, +, o, -, --: was jedes in der Notenskala zählt. Ein Symbol ohne Wert ist nur eine Notiz und zählt nie. Jedes Symbol braucht einen eigenen Namen. Benennen Sie eines um, ändert es sich in allen Noten und Mitarbeitsnotizen, die es verwenden; ein verwendetes Symbol lässt sich nicht entfernen. Ändert sich die Skala, werden die Werte eigener Symbole und die Punktestufen der Mitarbeit mit umgerechnet.
+
+Wählen Sie später eine andere Vorlage, übernimmt sie Skala und Kategorien; Ihre Halbjahre, eigenen Symbole und die Einstellungen zur Mitarbeit bleiben.
 
 ## Bewertungen {#items}
 
@@ -41,9 +43,9 @@ Für die Durchschnitte wird alles in die Skala des Kurses umgerechnet: Punkte un
 
 **Nicht in die Durchschnitte einrechnen** lässt eine Bewertung in der Tabelle stehen, ohne dass sie zählt.
 
-**Gruppen.** Referate und Projekte können Gruppen haben. In der Klassenliste bekommt eine Gruppe eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten. Mit einem [Bewertungsbogen](criterion-sheets.md#teams) bewerten Sie Gruppen direkt im Bogen.
+**Gruppen.** Referate und Projekte können Gruppen haben. In der Klassenliste bekommt eine Gruppe eine Note, die jedes Mitglied übernimmt; einzelne Mitglieder ändern Sie danach, ihre eigene Note bleibt dann erhalten. Mitglieder, die den Kurs verlassen haben, werden übersprungen. Löschen Sie die Note der Gruppe, verschwindet sie bei jedem Mitglied, das noch die Gruppennote trägt. Mit einem [Bewertungsbogen](criterion-sheets.md#teams) bewerten Sie Gruppen direkt im Bogen.
 
-**Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Der Stift in der Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest, ihr Titel öffnet die Prüfung. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
+**Prüfungen**, die mit dem Kurs verknüpft sind, erscheinen von selbst, mit der Note aus dem Notenschlüssel der jeweiligen Prüfung. Zeigt die Notenseite eine neu verknüpfte Prüfung zum ersten Mal, fragt sie, in welcher Kategorie die Prüfung zählt; die Prüfungskategorie ist nur für eine Schulaufgabe vorgeschlagen, andere Prüfungen beginnen in der anderen Kategorie. **Später** fragt beim nächsten Besuch erneut. Der Stift in der Spaltenüberschrift der Prüfung legt Kategorie, Gewicht und Halbjahr fest, ihr Titel öffnet die Prüfung. Noten noch nicht fertig bewerteter Prüfungen stehen kursiv und zählen noch nicht. Damit die Note eines Schülers erscheint, muss er in der Prüfung mit dem Kurs verbunden sein (auf der Seite „Schüler“ der Prüfung übernommen oder abgeglichen).
 
 ## Noten eintragen {#entry}
 

@@ -19,7 +19,8 @@ import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
-import { gradebookServerReads, gradebookServerWriters } from '#lib/repositories/gradebookRepository';
+import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
+import { newTrashGroup } from '#lib/trash/group';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
@@ -279,8 +280,17 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
-  const keptEntries = entries.filter((e) => itemIds.has(e.itemId));
+  // The server takes one grade per (item, student): a browser that stored two sends the newest.
+  const keptEntries = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId))).kept;
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
+  // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
+  const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));
+  const replaced = (await gradebookServerReads.entries()).filter((e) => {
+    const moving = pairs.get(`${e.itemId}|${e.studentId}`);
+    return moving !== undefined && moving !== e.id;
+  });
+  const group = newTrashGroup();
+  for (const row of replaced) await gradebookServerWriters.replacedEntry(row.id, group); // NOSONAR: as above
   for (const row of keptEntries) await gradebookServerWriters.entry(row); // NOSONAR: as above
   const [onServer, gradedOnServer] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
   const itemsOnServer = new Set(onServer.map((i) => i.id));

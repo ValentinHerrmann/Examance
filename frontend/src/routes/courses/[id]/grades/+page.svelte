@@ -10,6 +10,7 @@
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
+  import ExamCategoryPrompt from "#lib/components/gradebook/ExamCategoryPrompt.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
   import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
@@ -49,6 +50,8 @@
   let importer: ReturnType<typeof GradeImportDialog> | undefined = $state();
   let log: ReturnType<typeof StudentLog> | undefined = $state();
   let notesFailed = $state(false);
+  /** "Later" on the exam category question: asked again on the next visit. */
+  let examPromptLater = $state(false);
   const guard = createLoadGuard();
   const finalGuard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
@@ -60,6 +63,8 @@
   let readonly = $derived(!!course?.archivedAt);
   let members = $derived(classOrder(data?.members ?? []));
   let activeMembers = $derived(members.filter((m) => isActive(m.enrolment)));
+  /** Exams linked since the last visit: their category is asked once (never stored yet). */
+  let newExamItems = $derived(data && scheme && !readonly ? data.items.filter((i) => i.type === "exam" && !data?.stored.has(i.id)) : []);
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
   let entryItems = $derived([
@@ -368,6 +373,9 @@
   {/if}
 </CoursePageFrame>
 
+{#if newExamItems.length && scheme && !schemeOpen && !examPromptLater}
+  <ExamCategoryPrompt items={newExamItems} {scheme} key={key()} onSaved={() => void reload()} onClose={() => (examPromptLater = true)} />
+{/if}
 {#if schemeOpen && course}
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}

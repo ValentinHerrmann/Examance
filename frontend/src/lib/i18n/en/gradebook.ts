@@ -71,6 +71,8 @@ export const gradebook: Translations['gradebook'] = {
         addThreshold: 'Add step',
         removeThreshold: 'Remove step',
         removeSymbol: 'Remove symbol',
+        symbolInUse: 'Grades or participation notes use this symbol, so it cannot be removed. You can rename it.',
+        symbolUseFailed: 'Could not check which symbols are in use: {message}',
         addSymbol: 'Add symbol',
         defaults: {
             large: 'Major assessments',
@@ -352,6 +354,11 @@ export const gradebook: Translations['gradebook'] = {
         more: 'More settings…',
         examsHint: 'Tests are exams: create them under Exams and link the course, and their grades appear here on their own.',
         toExams: 'To the exams',
+    },
+    examCategory: {
+        title: 'New exams in the course',
+        hint: 'These exams were linked to the course. Choose the category they count in. The exam category is suggested only for a Schulaufgabe.',
+        later: 'Later',
     },
     cell: {
         type: 'Type the grade',

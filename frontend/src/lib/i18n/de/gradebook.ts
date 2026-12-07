@@ -69,6 +69,8 @@ export const gradebook = {
         addThreshold: 'Stufe hinzufügen',
         removeThreshold: 'Stufe entfernen',
         removeSymbol: 'Symbol entfernen',
+        symbolInUse: 'Noten oder Mitarbeitsnotizen verwenden dieses Symbol, daher lässt es sich nicht entfernen. Sie können es umbenennen.',
+        symbolUseFailed: 'Es konnte nicht geprüft werden, welche Symbole verwendet werden: {message}',
         addSymbol: 'Symbol hinzufügen',
         defaults: {
             large: 'Große Leistungsnachweise',
@@ -350,6 +352,11 @@ export const gradebook = {
         more: 'Weitere Einstellungen…',
         examsHint: 'Tests und Stegreifaufgaben sind Prüfungen: Legen Sie sie unter Prüfungen an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.',
         toExams: 'Zu den Prüfungen',
+    },
+    examCategory: {
+        title: 'Neue Prüfungen im Kurs',
+        hint: 'Diese Prüfungen wurden mit dem Kurs verknüpft. Wählen Sie, in welcher Kategorie sie zählen. Vorgeschlagen ist die Prüfungskategorie nur für Schulaufgaben.',
+        later: 'Später',
     },
     cell: {
         type: 'Note eintippen',
