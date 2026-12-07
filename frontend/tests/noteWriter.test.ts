@@ -68,6 +68,20 @@ describe('NoteWriter with queued writes (all-server)', () => {
     expect(w.notes[0].deletedAt).toBeTruthy();
   });
 
+  it('tombstones a fresh stored note when the erase fails transiently, never queuing an erase that could replay past the fresh window', async () => {
+    const w = await writer();
+    const note: ParticipationNoteRecord = { id: 'note-3', courseId: 'course-1', studentId: 'student-1', date: '2026-12-06', symbol: '+', recordedAt: new Date().toISOString(), updatedAt: '2026-12-06T08:00:00.000Z' };
+    w.reset('course-1', [note]);
+    vi.mocked(api.get).mockRejectedValue(offline());
+    vi.mocked(api.delete).mockRejectedValue(offline());
+    vi.mocked(api.put).mockRejectedValue(offline());
+    const outcome = await w.remove(note);
+    expect(typeof outcome).toBe('function');
+    expect(api.delete).toHaveBeenCalledTimes(1);
+    expect(queued()).toEqual(['PUT /participation/notes/note-3']);
+    expect(w.notes[0].deletedAt).toBeTruthy();
+  });
+
   it('re-reads only the note’s own course and student, not every course of the student', async () => {
     const w = await writer();
     const note: ParticipationNoteRecord = { id: 'note-2', courseId: 'course-1', studentId: 'student-1', date: '2026-11-02', symbol: '+', recordedAt: '2026-11-02T08:00:00.000Z', updatedAt: '2026-11-02T08:00:00.000Z' };

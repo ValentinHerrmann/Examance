@@ -70,6 +70,7 @@ async def put_participation_note(
         {"course_id": body.course_id, "student_id": body.student_id},
         _NOTE_MISSING,
         expected_updated_at=body.expected_updated_at,
+        stale_clash=True,
     )
     return _out(row)
 

@@ -3,7 +3,7 @@
 import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeItemType } from '#lib/db/schema';
 import { isActive, membersOf, type RosterData } from '#lib/courses/courseRoster';
 import { rubricProgress } from '#lib/gradebook/rubrics';
-import { termOf } from '#lib/gradebook/schemes';
+import { termOf, termRange } from '#lib/gradebook/schemes';
 import { courseGradesHref, courseParticipationHref, sheetUseHref } from '#lib/utils/links';
 
 export interface OpenSet {
@@ -54,7 +54,10 @@ export function openSets(course: CourseRecord, items: readonly GradeItemRecord[]
   const terms = course.gradingScheme?.terms;
   if (!terms || !activeIds.length) return [];
   const term = termOf(today, terms);
-  const own = items.filter((i) => i.courseId === course.id && i.type !== 'exam' && i.type !== 'final' && (i.termId ?? termOf(i.date, terms)) === term);
+  // Term ids repeat every school year: a dated set counts only inside today's term range, so last year's term never shows as open.
+  const { from, to } = termRange(today, terms);
+  const inTerm = (i: GradeItemRecord) => (i.date ? i.date >= from && i.date <= to : i.termId === term);
+  const own = items.filter((i) => i.courseId === course.id && i.type !== 'exam' && i.type !== 'final' && inTerm(i));
   const sets: OpenSet[] = [];
   for (const [key, unit] of gradeUnits(own)) {
     const first = unit[0];

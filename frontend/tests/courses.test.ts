@@ -7,7 +7,8 @@ vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} })
 const { nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
-const { asListRow, isActive } = await import('#lib/courses/courseRoster');
+const { asListRow, deleteStudents, isActive } = await import('#lib/courses/courseRoster');
+const rosterRepos = (await import('#lib/repositories/rosterRepository')) as unknown as Record<string, Record<string, unknown>>;
 
 const student = (id: string, extra: Partial<RosterStudentRecord> = {}): RosterStudentRecord => ({ id, studentName: `Muster, ${id}`, stickerRaw: `Muster, ${id}_${id}`, ...extra });
 const enrolment = (studentId: string, extra: Partial<EnrolmentRecord> = {}): EnrolmentRecord => ({ id: `e-${studentId}`, courseId: 'c1', studentId, ...extra });
@@ -121,5 +122,21 @@ describe('asListRow', () => {
     expect(r.pseudonymHmac).toBe('a');
     expect(r.classPosition).toBe(4);
     expect(r.pseudonymRaw).toBe('Muster, a_a');
+  });
+});
+
+describe('deleteStudents', () => {
+  it('reports a done delete whose seat cleanup failed as done, with the seats left', async () => {
+    const deleted: string[] = [];
+    rosterRepos.rosterStudentRepository.delete = vi.fn(async (id: string) => {
+      deleted.push(id);
+    });
+    rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => { throw new Error('offline'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(deleteStudents([student('a'), student('b')], null)).resolves.toBe(false);
+    expect(deleted).toEqual(['a', 'b']);
+    rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => undefined);
+    await expect(deleteStudents([student('c')], null)).resolves.toBe(true);
+    warn.mockRestore();
   });
 });

@@ -74,6 +74,15 @@ async def flush_or_conflict(db: AsyncSession, detail: str, code: str) -> None:
         raise conflict(detail, code) from None
 
 
+async def flush_or_stale(db: AsyncSession) -> None:
+    """Flush; a concurrent first write of the same id answers 412, so the client re-reads and the offline queue keeps the write."""
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise stale("The row was written meanwhile.", "ERR_SEALED_ROW_STALE") from None
+
+
 async def own_course(db: AsyncSession, teacher: Teacher, course_id: uuid.UUID) -> Course:
     course = await find_own_course(db, teacher.id, course_id)
     if course is None:
@@ -122,6 +131,7 @@ async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntr
     missing: tuple[str, str],
     clash: tuple[str, str] | None = None,
     expected_updated_at: datetime | None = None,
+    stale_clash: bool = False,
 ) -> R:
     """Upsert a sealed row by its client-minted id; a row of another account, or with other *keys*, answers 404 and never changes owner or keys; a row that is gone or whose `updated_at` is not *expected_updated_at* answers 412 `ERR_SEALED_ROW_STALE`."""
     ct, iv, key_id = decode_sealed(body)
@@ -138,11 +148,13 @@ async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntr
         db.add(row)
     row.payload_ciphertext, row.payload_iv, row.key_id = ct, iv, key_id
     row.updated_at = now()
-    # Only a clash the client can resolve answers 409: the offline queue drops a write answered 409.
-    if clash is None:
-        await db.flush()
-    else:
+    # Only a clash the client can resolve answers 409: the offline queue drops a write answered 409; *stale_clash* answers 412 instead.
+    if clash is not None:
         await flush_or_conflict(db, *clash)
+    elif stale_clash:
+        await flush_or_stale(db)
+    else:
+        await db.flush()
     return row
 
 
