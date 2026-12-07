@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { chooseFiducialSet, registerPage, transformPoint, pdfPointToExpectedPixel } from "../src/lib/grading/omrRegistration";
-import { estimateSkew, shouldStraighten } from "../src/lib/scan/straighten";
+import { estimateSkew, shouldStraighten, skewFromMarkers } from "../src/lib/scan/straighten";
 import { DEFAULT_OMR_PARAMS } from "../src/lib/grading/omrSettings";
 import type { OmrFiducialRect, OmrPageTemplate } from "../src/lib/db/schema";
 
@@ -202,9 +202,25 @@ describe("tilted pages", () => {
   it("reads a page's tilt from its corner markers", () => {
     expect(Math.abs(estimateSkew(new Scan().newMarkers().image(), SCALE)!.deg)).toBeLessThan(0.1);
     const tilted = estimateSkew(new Scan().newMarkers().rotate(4).image(), SCALE)!;
-    expect(tilted.markers).toBe(4);
+    // The turn moves the bottom-left marker off the image: three are enough.
+    expect(tilted.markers).toBe(3);
     expect(tilted.deg).toBeCloseTo(4, 0);
+    expect(estimateSkew(new Scan().newMarkers().rotate(1.5).image(), SCALE)).toMatchObject({ markers: 4, deg: expect.closeTo(1.5, 0) });
     expect(estimateSkew(new Scan().newMarkers().rotate(-2.5).image(), SCALE)!.deg).toBeCloseTo(-2.5, 0);
+  });
+
+  it("reads three markers of a page with page codes whatever corner is lost, on odd and even pages", () => {
+    // Marker centres in mm (y down): bottom row 9 mm from both sides, the cut-side top marker 70 mm from its side (page codes).
+    const turn = (deg: number) => ([x, y]: [number, number]): [number, number] => {
+      const r = (deg * Math.PI) / 180;
+      return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+    };
+    const odd = { bottom: [[201, 288]] as [number, number][], top: [[9, 16], [140, 16]] as [number, number][] };
+    const even = { bottom: [[9, 288]] as [number, number][], top: [[70, 16], [201, 16]] as [number, number][] };
+    for (const page of [odd, even]) {
+      const est = skewFromMarkers(page.bottom.map(turn(3)), page.top.map(turn(3)), 1);
+      expect(est).toMatchObject({ markers: 3, deg: expect.closeTo(3, 1) });
+    }
   });
 
   it("ignores the markers of a straight reprint glued onto a tilted page", () => {

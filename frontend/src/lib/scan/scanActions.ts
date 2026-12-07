@@ -1,6 +1,6 @@
-/** Delete, split, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
-import { openScan, sealScan } from '#lib/db/dbEncryption';
-import type { ExerciseScoreRecord, PseudonymVersion, SubmissionRecord } from '#lib/db/schema';
+/** Delete, split, merge, assignment, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
+import { openAnnotation, openScan, sealScan } from '#lib/db/dbEncryption';
+import type { ExerciseScoreRecord, PseudonymVersion, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { bytesToHex } from '#lib/crypto/hex';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
@@ -10,14 +10,18 @@ import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
 import { addPlaceholderPage, carryAttachments, placeholderOf, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
 import { shouldStraighten, TILT_NOTICE_DEG } from '#lib/scan/straighten';
-import { missingPagesOf, orderOf, scannedSources, type Arrangement } from '#lib/scan/pageArrangement';
+import { mergePlan, missingPagesOf, orderOf, scannedSources, slotCountOf, type Arrangement, type MergePlan } from '#lib/scan/pageArrangement';
 import { renderScanPage, rereadWithVersionTemplates, spawnOmrRunner } from '#lib/grading/mcRerun';
 import { createOmrRun } from '#lib/grading/omrSettings';
+import { versionCandidatesLoader } from '#lib/grading/omrTemplatePins';
+import { versionIdOf } from '#lib/exam/versions';
+import { versionMismatch, type VersionedExam } from '#lib/scan/scanVersions';
 import { omrSettingsStore } from '#lib/stores/omrSettings';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { get } from 'svelte/store';
 import { newTrashGroup } from '#lib/trash/group';
 import type { TranslationKey } from '#lib/i18n/types';
+import type { VectorStroke } from '#lib/grading/gradingStore';
 
 export interface ScanRef {
   id: string;
@@ -71,8 +75,8 @@ function movedRow(row: ExerciseScoreRecord, firstMoved: number, part2Id: string)
   };
 }
 
-/** The stored scan and its rows of a submission that may be changed by hand; throws `SplitRefused` for a missing scan or hand grading (split and rearrange share the rule). */
-async function loadUngradedScan(examId: string, id: string, key: CryptoKey, gradedKey: TranslationKey) {
+/** The stored scan and its rows of a submission; throws `SplitRefused` for a missing scan. */
+async function loadScan(examId: string, id: string, key: CryptoKey) {
   let stored: Awaited<ReturnType<typeof submissionRepository.getById>>;
   let scores: ExerciseScoreRecord[];
   try {
@@ -82,8 +86,17 @@ async function loadUngradedScan(examId: string, id: string, key: CryptoKey, grad
     throw new SplitRefused('scanning.errorLoadScan', { message: err instanceof Error ? err.message : String(err) });
   }
   if (!stored?.scanCt || !stored.scanIv) throw new SplitRefused('scanning.splitNoScan');
-  if (stored.annotationCt || stored.hasAnnotations || scores.some((row) => !row.omrMeta)) throw new SplitRefused(gradedKey);
   return { stored, scores, ct: stored.scanCt, iv: stored.scanIv };
+}
+
+/** Hand grading: marks or typed points (an MC row without OMR data). */
+const handGraded = (stored: SubmissionRecord, scores: readonly ExerciseScoreRecord[]) => Boolean(stored.annotationCt || stored.hasAnnotations || scores.some((row) => !row.omrMeta));
+
+/** `loadScan` of a submission that may be changed by hand; refuses hand grading with *gradedKey* (split, rearrange, straighten and a merge's source share the rule). */
+async function loadUngradedScan(examId: string, id: string, key: CryptoKey, gradedKey: TranslationKey) {
+  const scan = await loadScan(examId, id, key);
+  if (handGraded(scan.stored, scan.scores)) throw new SplitRefused(gradedKey);
+  return scan;
 }
 
 /** Splits a scan before *splitPage* (1-based) into two submissions. The second part, with the MC rows read from its pages, is stored before the original shrinks, so a failure never loses a page. Refuses a scan with hand grading. */
@@ -330,4 +343,109 @@ export async function straightenScanPages(
   // Detections were made on the tilted pages: read the MC answers again on the straight ones.
   const saved = await submissionRepository.getById(examId, id, activeKey);
   return { reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
+}
+
+/** *exam* lets an unset version and the default version's id count as the same version. */
+type Keys = { key: CryptoKey | null; fallbackKey?: CryptoKey | null; exam?: VersionedExam };
+
+/** The submission's version id, the default version when unset (with *exam*). */
+const versionOf = (sub: Pick<SubmissionRecord, 'versionId'>, exam: VersionedExam | undefined) => (exam ? versionIdOf(sub, exam) : (sub.versionId ?? ''));
+
+/** The merged scan's tilted-page count: both scans' counts added, or undefined (keep the stored one) when neither was measured or the target is graded (never offered). */
+function mergedTilt(target: number | null | undefined, source: number | null | undefined, graded: boolean): number | undefined {
+  if (graded || (target == null && source == null)) return undefined;
+  return (target ?? 0) + (source ?? 0);
+}
+
+/** Both scans of a merge, their PDFs and the plan; refuses what a merge must not do (see `mergeScans`). */
+async function prepareMerge(examId: string, sourceId: string, targetId: string, keys: Keys) {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  if (sourceId === targetId) throw new SplitRefused('scanning.merge.same');
+  // The source's pages move: hand marks on them would land on the wrong page.
+  const source = await loadUngradedScan(examId, sourceId, activeKey, 'scanning.merge.sourceGraded');
+  const target = await loadScan(examId, targetId, activeKey);
+  if (versionOf(source.stored, keys.exam) !== versionOf(target.stored, keys.exam)) throw new SplitRefused('scanning.merge.otherVersion');
+  const lib = await import('pdf-lib');
+  const open = async (scan: typeof source, id: string) => lib.PDFDocument.load(await openScan(id, scan.ct, scan.iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
+  const sourceDoc = await open(source, sourceId);
+  const targetDoc = await open(target, targetId);
+  const placeholders = (doc: typeof sourceDoc) => doc.getPages().map((page) => placeholderOf(lib, page));
+  const targetSlots = placeholders(targetDoc);
+  // The template's page count decides the slots, as in "Arrange pages"; without one, the placeholders do.
+  const templates = await versionCandidatesLoader(examId, activeKey)(target.stored.versionId).catch(() => null);
+  const templatePages = templates?.candidates[0]?.payload.pages.length ?? 0;
+  const plan = mergePlan(targetSlots, placeholders(sourceDoc), slotCountOf(templatePages, targetSlots));
+  if (plan.filled.length && target.stored.annotationCt && target.stored.annotationIv) {
+    // A mark on a placeholder would end up on the scanned page that replaces it.
+    const strokes: VectorStroke[] = JSON.parse(new TextDecoder().decode(await openAnnotation(targetId, target.stored.annotationCt, target.stored.annotationIv, activeKey, keys.fallbackKey ?? null)));
+    const filledAt = new Set(plan.pages.flatMap((p, i) => (p.from === 'source' && i < targetSlots.length ? [i + 1] : [])));
+    if (strokes.some((s) => filledAt.has(s.pageNumber ?? 1))) throw new SplitRefused('scanning.merge.marksOnPlaceholder');
+  }
+  return { lib, activeKey, source, target, sourceDoc, targetDoc, plan };
+}
+
+/** What merging *sourceId* into *targetId* would do, for the dialog; throws `SplitRefused` like `mergeScans`. */
+export async function previewMerge(examId: string, sourceId: string, targetId: string, keys: Keys): Promise<MergePlan> {
+  return (await prepareMerge(examId, sourceId, targetId, keys)).plan;
+}
+
+/** Merges scan *source* into scan *target* (`mergePlan`): target pages and marks stay where they are, the source's pages fill its placeholders or follow its pages, the source's MC rows move with their pages (a row the target already has wins, issue #283), then the source scan goes to the trash and the target's MC answers are read again. Refuses the same scan, another version, a hand-graded source and marks on a placeholder to fill. The target is saved before the source is deleted: a failure can leave a page twice, never lose one. */
+export async function mergeScans(examId: string, source: ScanRef, target: ScanRef, keys: Keys): Promise<{ filled: number[]; appended: number; reread: boolean }> {
+  const { lib, activeKey, source: src, target: dst, sourceDoc, targetDoc, plan } = await prepareMerge(examId, source.id, target.id, keys);
+  const out = await lib.PDFDocument.create();
+  const sourceIndex = new Map<number, number>();
+  for (const page of plan.pages) {
+    if (page.from === 'source') sourceIndex.set(page.index, out.getPageCount());
+    out.addPage((await out.copyPages(page.from === 'source' ? sourceDoc : targetDoc, [page.index]))[0]); // NOSONAR: page order matters
+  }
+  // Both scans' original A3 pages stay, as one attachment.
+  await carryAttachments(lib, [targetDoc, sourceDoc], out);
+  const sealed = await sealScan(target.id, await out.save(), activeKey);
+
+  const taken = new Set(dst.scores.map((row) => row.exerciseId));
+  const moved = src.scores.flatMap((row) => {
+    const detections = row.omrMeta?.detections;
+    const to = detections ? sourceIndex.get(detections.pageIndex) : undefined;
+    if (!detections || to === undefined || taken.has(row.exerciseId)) return [];
+    return [{ ...row, id: crypto.randomUUID(), submissionId: target.id, omrMeta: { ...row.omrMeta!, detections: { ...detections, pageIndex: to } } }];
+  });
+
+  // 1. The target with every page; never queued, so a failure stops before anything is deleted. Its marks are left out, so the repository keeps them (a grading tab may have newer ones).
+  const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = dst.stored;
+  await submissionRepository.save({ ...rest, scanCt: sealed.ct, scanIv: sealed.iv, totalScore: moved.length ? undefined : rest.totalScore }, activeKey, { noQueue: true, clearTotal: moved.length > 0, tilt: mergedTilt(dst.stored.tiltedPages, src.stored.tiltedPages, handGraded(dst.stored, dst.scores)) });
+  // 2. The source's MC rows on their new pages.
+  if (moved.length) await scoreRepository.saveMany(examId, target.id, moved, activeKey, { noQueue: true });
+  // 3. The source scan (and its student, when only it used them) to the trash.
+  await deleteScans(examId, [source], { group: newTrashGroup(), key: activeKey });
+
+  const saved = await submissionRepository.getById(examId, target.id, activeKey);
+  const reread = saved ? await rereadWithVersionTemplates(examId, saved, dst.stored.versionId, activeKey) : false;
+  return { filled: plan.filled, appended: plan.appended, reread };
+}
+
+/** Gives scan *source* to *student* of the exam (an unmatched scan, or one read under a wrong sticker): only the submission's pseudonym changes, the scan is sealed to the submission id and stays as it is. The source's student goes to the trash when no other scan uses them and they are not on the list. Refuses a student who already has a scan: merge into that one instead. Returns the upload's version note when the scan's version is not the student's planned one (the scan wins, as at upload). */
+export async function assignScan(
+  examId: string,
+  source: ScanRef,
+  student: Pick<StudentRecord, 'pseudonymHmac' | 'pseudonymVersion' | 'versionId' | 'studentName' | 'fallbackCode'>,
+  keys: Keys,
+): Promise<{ student: string; scanned: string; planned: string } | null> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const subs = await submissionRepository.getByExamId(examId, activeKey);
+  const studentKey = await joinKey({ ...student, examId });
+  const keysOf = await Promise.all(subs.map((sub) => joinKey(sub)));
+  if (keysOf.some((k, i) => k === studentKey && subs[i].id !== source.id)) throw new SplitRefused('scanning.merge.hasScan');
+  const { stored } = await loadScan(examId, source.id, activeKey);
+  // Marks are left out, so the repository keeps them.
+  const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = stored;
+  await submissionRepository.save({ ...rest, pseudonymHmac: student.pseudonymHmac, pseudonymVersion: student.pseudonymVersion }, activeKey, { noQueue: true, omitScan: true });
+  const sourceKey = await joinKey({ ...source, examId });
+  const stillUsed = keysOf.some((k, i) => k === sourceKey && subs[i].id !== source.id);
+  if (!source.fromList && !stillUsed && sourceKey !== studentKey) {
+    await studentRepository.delete({ examId, pseudonymHmac: source.pseudonymHmac, pseudonymVersion: source.pseudonymVersion }, { group: newTrashGroup() });
+  }
+  const mismatch = versionMismatch(keys.exam, student.versionId, keys.exam ? versionIdOf(stored, keys.exam) : stored.versionId, student.studentName || student.fallbackCode || '');
+  return mismatch?.kind === 'versionMismatch' ? { student: mismatch.student, scanned: mismatch.scanned, planned: mismatch.planned } : null;
 }

@@ -3,27 +3,37 @@ import { releaseCanvas } from "#lib/utils/canvas";
 import type { PageViewport, PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
-import { openScan, saveStudentEncrypted, saveSubmissionEncrypted, sealScan } from "#lib/db/dbEncryption";
+import { saveStudentEncrypted, saveSubmissionEncrypted, sealScan } from "#lib/db/dbEncryption";
 import { pseudonymFor } from "#lib/services/pseudonymRekey";
 import { joinKey, joinKeys } from "#lib/crypto/pseudonymKey";
 import { studentRepository } from "#lib/repositories/studentRepository";
-import type { ExerciseScoreRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
-import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
-import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
+import type { StudentRecord, SubmissionRecord } from "#lib/db/schema";
+import { buildOmrScoreRecord } from "#lib/grading/omrResult";
 import { createOmrRun, type OmrPageStats, type OmrRunInfo, type OmrSettingsProfile } from "#lib/grading/omrSettings";
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
-import { parseStudentQr, stickerRawOf } from "#lib/utils/studentQr";
-import { randomCode } from "#lib/utils/randomCode";
+import { readWithTemplates, TEMPLATE_FIT_MIN, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
-import { qrResultOf, type QrResult } from "#lib/scan/qrText";
-import { codeMatchesExam, examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
+import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { versionIdOf } from "#lib/exam/versions";
 import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
-import { addPlaceholderPage, attachOriginals, carryAttachments, halfImage, isA3Landscape, isLandscape, placeholderOf, splitA3 } from "#lib/scan/scanPdf";
-import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
+import { halfImage, isA3Landscape, isLandscape, splitA3 } from "#lib/scan/scanPdf";
+import {
+  BookletCollector,
+  classifyCodes,
+  idOfFallbackCode,
+  inferBackPage,
+  yieldInferred,
+  LearnedIds,
+  onlyExtraPaper,
+  stickerIds,
+  type PageCodes,
+  type PdfPageRef,
+  type StudentBooklet,
+} from "#lib/scan/pageGrouping";
+import { assembleBooklet, mergeCheckedRows, submissionToJoin, type Assembled } from "#lib/scan/bookletAssembly";
+import { describeCodes, placementOf, type ScanReportRow } from "#lib/scan/scanReport";
 import type {
   OmrExerciseAnswerKey,
   OmrExerciseResult,
@@ -33,33 +43,8 @@ import type {
   OmrWorkerResponse,
 } from "#lib/workers/omrWorker";
 
-export interface PdfPageRef {
-  doc: PDFDocument;
-  index: number;
-  /** Printed page number from the page's code (multi-sheet exams); absent on pages without a readable code. */
-  page?: number;
-  /** The unsplit A3 page this half came from, kept with the scan (issue #220). */
-  original?: { doc: PDFDocument; index: number };
-  /** A side of an extra sheet (code `EXM1:X`, issue #228): kept after the exam's pages, never read by OMR. */
-  extra?: boolean;
-  /** The page's tilt from its corner markers (clockwise on screen), when measured; the page is stored as scanned. */
-  tiltDeg?: number;
-  /** Upload only, while the page is read: its tilt is still to be measured. */
-  measureTilt?: boolean;
-}
-
-export interface StudentBooklet {
-  pseudonymId: string;
-  fallbackCode: string;
-  studentName?: string;
-  studentNumber?: string;
-  isUnmatched: boolean;
-  pageRefs: PdfPageRef[];
-  /** The version label its first page code named (A for a code without one, issues #339, #348); absent while no page code was read. */
-  versionLabel?: string;
-}
-
-export type { QrResult };
+export type { QrResult } from "#lib/scan/qrText";
+export type { PdfPageRef, StudentBooklet };
 type OmrResponse = Extract<OmrWorkerResponse, { type: "OMR_RESULT" }>;
 
 /** Index = corner number in `OmrWorkerResponse.fiducialCorners`. */
@@ -77,8 +62,12 @@ export type IngestWarning =
   | { kind: "omrFailed"; fileName: string; error: unknown }
   /** A page code of another exam: the page went to its own unmatched booklet. */
   | { kind: "foreignPage"; fileName: string }
-  /** A personalised page code whose sticker ID no student of the exam has: the page went to an unmatched booklet named by the ID. */
+  /** A personalised page code whose sticker ID no student of the exam has, nor any sticker of this upload: the page went to an unmatched scan named by the ID. */
   | { kind: "unknownId"; fileName: string; id: string }
+  /** A personalised page code whose sticker ID two students of the exam share: the page went to an unmatched scan named by the ID. */
+  | { kind: "sharedId"; fileName: string; id: string }
+  /** Back pages whose code was not read, placed after their sheet's front page: the teacher should check them in "Arrange pages". */
+  | { kind: "inferredPages"; student: string; pages: number[]; submissionId: string }
   /** A student's scan lacks printed pages: placeholders stand in until they are scanned. */
   | { kind: "missingPages"; student: string; pages: number[]; submissionId: string }
   /** Pages of this upload look tilted (`TILT_NOTICE_DEG` or more): stored as scanned; the teacher may straighten them in `StraightenPagesDialog`. */
@@ -107,6 +96,8 @@ export interface IngestResult {
   bookletCount: number;
   warnings: IngestWarning[];
   omr: OmrSummary;
+  /** Where every scanned page went and why, in upload order (the scan page's "Scan report"); kept in this tab only. */
+  report: ScanReportRow[];
 }
 
 export interface OmrContext {
@@ -152,50 +143,6 @@ export function isPdfFile(file: Pick<File, "name" | "type">): boolean {
   return file.type === "application/pdf" || file.name.endsWith(".pdf");
 }
 
-/** Groups scanned pages into per-student booklets, in scan order. */
-export class BookletCollector {
-  readonly booklets: StudentBooklet[] = [];
-  private current: StudentBooklet | null = null;
-
-  /** A QR page joins the booklet of its pseudonym (current one first, then any earlier one) or opens a new one. A page without QR continues the current booklet, or opens an unmatched one if there is none yet. A page of another exam (`foreign`) opens its own unmatched booklet; a page code with an ID nobody has joins the unmatched booklet of that ID. */
-  addPage(qr: QrResult | null, pageRef: PdfPageRef, opts: { foreign?: boolean; unknownId?: string } = {}): StudentBooklet {
-    if (opts.foreign) {
-      this.current = this.openUnmatched();
-    } else if (opts.unknownId) {
-      const code = `ID-${opts.unknownId}`;
-      this.current = this.booklets.find((b) => b.isUnmatched && b.fallbackCode === code) ?? this.openUnmatched(code);
-    } else if (qr) {
-      if (this.current?.pseudonymId !== qr.pseudonymId) {
-        this.current = this.booklets.find((b) => b.pseudonymId === qr.pseudonymId) ?? this.open(bookletFromQr(qr));
-      }
-    } else {
-      this.current ??= this.openUnmatched();
-    }
-    this.current.pageRefs.push(pageRef);
-    return this.current;
-  }
-
-  private openUnmatched(fallbackCode = `UNMATCHED-${randomCode()}`): StudentBooklet {
-    return this.open({ pseudonymId: crypto.randomUUID(), fallbackCode, isUnmatched: true, pageRefs: [] });
-  }
-
-  private open(booklet: StudentBooklet): StudentBooklet {
-    this.booklets.push(booklet);
-    return booklet;
-  }
-}
-
-function bookletFromQr(qr: QrResult): StudentBooklet {
-  const parsed = parseStudentQr(qr.pseudonymId) || (qr.rawText ? parseStudentQr(qr.rawText) : null);
-  return {
-    pseudonymId: qr.pseudonymId,
-    fallbackCode: (parsed ? parsed.displayName : null) || qr.fallbackCode || `F-${randomCode()}`,
-    studentName: parsed?.displayName,
-    studentNumber: parsed?.studentNumber,
-    isUnmatched: false,
-    pageRefs: [],
-  };
-}
 
 /** Collects OMR results per booklet across its pages, plus the alignment diagnostics of the whole upload. */
 export class OmrAccumulator {
@@ -222,6 +169,17 @@ export class OmrAccumulator {
 
   resultsFor(pseudonymId: string): OmrReading[] {
     return this.byPseudonym.get(pseudonymId) ?? [];
+  }
+
+  /** Re-keys a booklet's readings when it joins another one (`BookletCollector.resolveIds`); the joined booklet keeps its fitted template. */
+  move(from: string, to: string): void {
+    if (from === to) return;
+    const moved = this.byPseudonym.get(from);
+    if (moved) this.byPseudonym.set(to, [...(this.byPseudonym.get(to) ?? []), ...moved]);
+    this.byPseudonym.delete(from);
+    const fit = this.fitted.get(from);
+    if (fit && !this.fitted.has(to)) this.fitted.set(to, fit);
+    this.fitted.delete(from);
   }
 
   summary(): OmrSummary {
@@ -274,76 +232,6 @@ async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<I
   return image;
 }
 
-/** What a page's QR codes say: the student (a sticker, or the ID in a personalised page code), its printed page number, whether the page code belongs to another exam, an ID no student has, and whether it is an extra sheet. */
-export interface PageCodes {
-  student: QrResult | null;
-  page?: number;
-  foreign: boolean;
-  unknownId?: string;
-  /** The page carries the extra-sheet code (`EXM1:X`, issue #228); its student comes from the sticker. */
-  extra?: boolean;
-  /** The page code's version label (`pageCodeLabel`); absent for version A (issues #339, #348). */
-  version?: string;
-}
-
-type CodesFound = { student: QrResult | null; page?: number; version?: string; foreign: boolean; unknownId?: string; extra: boolean };
-
-/** Adds what one decoded QR text says to *found*. */
-function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, found: CodesFound): void {
-  // An extra sheet serves every exam: never foreign, and never mistaken for a name sticker.
-  if (isExtraSheetCode(text)) {
-    found.extra = true;
-    return;
-  }
-  const code = parsePageCode(text);
-  if (!code) {
-    found.student ??= qrResultOf(text);
-    return;
-  }
-  if (!codeMatchesExam(code, tag)) {
-    found.foreign = true;
-    return;
-  }
-  if (found.page === undefined) {
-    found.page = code.page;
-    found.version = code.version;
-  }
-  if (!code.id) return;
-  const raw = ids.get(code.id);
-  if (raw) found.student = qrResultOf(raw);
-  else found.unknownId = code.id;
-}
-
-/** *ids* maps sticker IDs to the students' sticker payloads (`stickerIdMap`). */
-export function classifyCodes(texts: readonly string[], tag: string, ids: ReadonlyMap<string, string> = new Map()): PageCodes {
-  const found: CodesFound = { student: null, foreign: false, extra: false };
-  for (const text of texts) readCode(text, tag, ids, found);
-  const { student, page, version, foreign, unknownId, extra } = found;
-  const own = page !== undefined;
-  return {
-    student: foreign && !own ? null : student,
-    page,
-    ...(version ? { version } : {}),
-    foreign: foreign && !own,
-    ...(unknownId && !student ? { unknownId } : {}),
-    ...(extra && !own ? { extra: true } : {}),
-  };
-}
-
-/** Sticker ID -> sticker payload of the exam's students, for personalised page codes; an ID two students share maps to neither. */
-export function stickerIdMap(students: readonly StudentRecord[]): Map<string, string> {
-  const ids = new Map<string, string>();
-  const shared = new Set<string>();
-  for (const st of students) {
-    const raw = stickerRawOf(st);
-    const id = raw ? parseStudentQr(raw)?.studentNumber?.trim() : undefined;
-    if (!raw || !id) continue;
-    if (ids.has(id) && ids.get(id) !== raw) shared.add(id);
-    ids.set(id, raw);
-  }
-  for (const id of shared) ids.delete(id);
-  return ids;
-}
 
 /** Where a page code can sit, as fractions of an A4 page with a margin for skewed scans: 75.5-89.5 mm from the cut side (77-91 mm on sheets printed before issue #227), 6-20 mm from the top (Schulaufgabe.sty section 11, lib/qr/cutCorner.ts PAGE_CODE). */
 const CODE_SPOT = { from: 67 / 210, to: 99 / 210, top: 0, bottom: 28 / 297 };
@@ -376,20 +264,47 @@ async function decodeQr(pool: IngestDeps["qrPool"], imageData: ImageData): Promi
   }
 }
 
+/** Where a scanned page sits in the upload: its file, 1-based page and, for an A3 sheet, the half. */
+type PageWhere = Pick<ScanReportRow, "file" | "filePage" | "half">;
+
+/** How a page's student was found, for the scan report. */
+function studentSourceOf(codes: PageCodes): ScanReportRow["student"] {
+  if (codes.foreign) return "foreign";
+  if (codes.unknownId) return "unknownId";
+  if (codes.fromId) return "pageCode";
+  return codes.student ? "sticker" : "continued";
+}
+
+/** The exam's page count from the template a booklet was read with (a reprint may have another), else the newest. */
+function templatePagesOf(templates: readonly OmrTemplateCandidate[], fitted: string | undefined): number {
+  return (templates.find((t) => t.hash === fitted) ?? templates[0])?.payload.pages.length ?? 0;
+}
+
 /** PASS 2 state: pages are scanned and grouped one at a time so only one page's pixels are alive. */
 class ScanPass {
-  readonly collector = new BookletCollector();
+  readonly collector: BookletCollector;
   readonly omr = new OmrAccumulator();
+  readonly learned: LearnedIds;
+  /** One row per scanned page, in upload order. */
+  readonly report = new Map<PdfPageRef, ScanReportRow>();
+  /** The file each unknown sticker ID was first read in, for its note. */
+  readonly idFiles = new Map<string, string>();
   processedPages = 0;
+  private seq = 0;
 
   constructor(
     private readonly deps: IngestDeps,
     private readonly omrRun: OmrRunInfo,
     private readonly totalPages: number,
     private readonly warnings: IngestWarning[],
-    /** Sticker ID -> sticker payload, for personalised page codes. */
-    private readonly ids: ReadonlyMap<string, string> = new Map(),
-  ) {}
+    /** The roster's sticker IDs (`stickerIds`), for personalised page codes. */
+    readonly roster: ReturnType<typeof stickerIds> = { ids: new Map(), shared: new Set() },
+    /** `ID-x` fallback code -> raw of the exam's unmatched student that has it. */
+    reuse: ReadonlyMap<string, string> = new Map(),
+  ) {
+    this.collector = new BookletCollector(reuse);
+    this.learned = new LearnedIds(roster.ids, roster.shared);
+  }
 
   async scan(source: ScanSource): Promise<void> {
     const fileName = source.file.name;
@@ -426,11 +341,11 @@ class ScanPass {
           halves ??= await PDFDocClass.create(); // NOSONAR: one shared document for every split half
           const [left, right] = await splitA3(halves, libPage); // NOSONAR: sequential on purpose
           const original = { doc: pdfLibDoc, index: pIdx - 1 };
-          await this.readPage(fileName, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
-          await this.readPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
+          await this.readPage({ file: fileName, filePage: pIdx, half: "right" }, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
+          await this.readPage({ file: fileName, filePage: pIdx, half: "left" }, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
         } else {
           // Scan and group immediately, dropping imageData after use
-          await this.readPage(fileName, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+          await this.readPage({ file: fileName, filePage: pIdx }, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
         }
       } finally {
         page.cleanup();
@@ -441,9 +356,10 @@ class ScanPass {
   }
 
   /** Reads one A4 page (a whole scan page or an A3 half) and its tilt: OMR usually measures it with its reading, pages it skips (extra sheets, no template) are measured here. */
-  private async readPage(fileName: string, image: ImageData, ref: PdfPageRef, counts = true, retry?: () => Promise<string[]>): Promise<void> {
+  private async readPage(where: PageWhere, image: ImageData, ref: PdfPageRef, counts = true, retry?: () => Promise<string[]>): Promise<void> {
     ref.measureTilt = true;
-    await this.processPage(fileName, image, ref, counts, retry);
+    ref.seq = this.seq++;
+    await this.processPage(where, image, ref, counts, retry);
     const tiltDeg = ref.measureTilt ? await this.measureTilt(image) : null;
     if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
     delete ref.measureTilt;
@@ -479,7 +395,8 @@ class ScanPass {
   }
 
   /** *counts* is false for the second half of a split A3 page, so progress and page counts follow the uploaded pages. *retry* decodes the page code's spots when the first pass found no page code. */
-  private async processPage(fileName: string, imageData: ImageData, pageRef: PdfPageRef, counts = true, retry?: () => Promise<string[]>): Promise<void> {
+  private async processPage(where: PageWhere, imageData: ImageData, pageRef: PdfPageRef, counts = true, retry?: () => Promise<string[]>): Promise<void> {
+    const fileName = where.file;
     if (counts) this.processedPages++;
     this.deps.onProgress?.({
       phase: "scanning",
@@ -492,25 +409,40 @@ class ScanPass {
     const tag = examTag(this.deps.examId);
     let texts = await decodeQr(this.deps.qrPool, imageData);
     if (this.deps.pageCodes && retry && !texts.some((t) => parsePageCode(t) || isExtraSheetCode(t))) texts = [...texts, ...(await retry())];
-    const codes = classifyCodes(texts, tag, this.ids);
+    const codes = classifyCodes(texts, tag, this.roster.ids);
     if (codes.foreign) this.warnings.push({ kind: "foreignPage", fileName });
-    if (codes.unknownId) this.warnings.push({ kind: "unknownId", fileName, id: codes.unknownId });
+    // An unknown ID is noted only after the whole upload: a sticker read later may still name its student (`resolveIds`).
+    if (codes.unknownId && !this.idFiles.has(codes.unknownId)) this.idFiles.set(codes.unknownId, fileName);
+    if (codes.sticker && !codes.foreign) this.learned.add(codes.sticker);
     if (codes.extra) pageRef.extra = true;
     // Pages are stored exactly as scanned, never painted over: an uncut name corner stays visible, as exports must show the original (issue #211).
     const booklet = this.collector.addPage(codes.student, pageRef, { foreign: codes.foreign, unknownId: codes.unknownId });
+    this.report.set(pageRef, { ...where, codes: describeCodes(codes), student: studentSourceOf(codes) });
     if (codes.page !== undefined) this.placeCoded(booklet, pageRef, codes.page, codeVersionLabel(codes.version));
+    else if (this.deps.pageCodes) await this.inferPage(booklet, pageRef);
     await this.detectOmr(fileName, imageData, booklet, pageRef);
     this.deps.monitor?.checkMemoryHealth();
+  }
+
+  /** A back page whose code was not read takes the slot after its sheet's front (`inferBackPage`); OMR then checks it fits. Only with a template, which says how many pages the exam has. */
+  private async inferPage(booklet: StudentBooklet, pageRef: PdfPageRef): Promise<void> {
+    const ctx = await this.deps.getOmrContext(booklet.versionLabel);
+    const page = ctx ? inferBackPage(booklet, pageRef, templatePagesOf(ctx.templates, this.omr.fitted.get(booklet.pseudonymId))) : null;
+    if (page === null) return;
+    pageRef.page = page;
+    pageRef.inferred = true;
   }
 
   /** A coded page takes its printed slot unless it names another version than the booklet's first code: then it stays a loose page (kept, never read with the wrong template). */
   private placeCoded(booklet: StudentBooklet, pageRef: PdfPageRef, page: number, label: string): void {
     booklet.versionLabel ??= label;
     if (versionsDiffer(this.deps.exam, booklet.versionLabel, label)) {
+      pageRef.otherVersion = label;
       this.warnings.push({ kind: "mixedVersions", student: booklet.studentName || booklet.fallbackCode, kept: booklet.versionLabel, other: label });
       return;
     }
     pageRef.page = page;
+    yieldInferred(booklet.pageRefs, page, pageRef);
   }
 
   // Reuses the imageData rasterized for the QR decode. The template page is the one the page code names; without codes a booklet page maps 1:1 to the blank template's page index (the exam's own page order).
@@ -546,6 +478,13 @@ class ScanPass {
         return res;
       });
       if (!read) return;
+      // An inferred page whose boxes do not sit on the template's is not that page: it stays loose, unread.
+      const fit = read.res.pageStats.templateFit;
+      if (pageRef.inferred && fit !== undefined && fit < TEMPLATE_FIT_MIN) {
+        delete pageRef.page;
+        delete pageRef.inferred;
+        return;
+      }
       if (read.fits) this.omr.fitted.set(booklet.pseudonymId, read.template.hash);
       this.omr.add(booklet.pseudonymId, read.res, { hash: read.template.hash, pinnedAt: read.template.pinnedAt }, pageRef);
     } catch (error) {
@@ -579,165 +518,6 @@ export function studentToWrite(existing: StudentRecord | undefined, scanned: Stu
   return existing?.decryptFailed ? null : mergeScannedStudent(existing, scanned);
 }
 
-/** The order a booklet's pages are stored in: by printed page 1..n when pages carry codes (a placeholder for each one missing, n = the template's page count or the highest code seen), then pages scanned twice or without a readable code, in scan order. Without codes: scan order. Extra sheets (issue #228) always come last, in scan order. Every scanned page appears exactly once. */
-export function bookletLayout(refs: readonly PdfPageRef[], templatePages = 0): { slots: (PdfPageRef | number)[]; extras: PdfPageRef[] } {
-  if (!refs.some((r) => r.page !== undefined)) return { slots: refs.filter((r) => !r.extra), extras: refs.filter((r) => r.extra) };
-  const last = Math.max(templatePages, ...refs.map((r) => r.page ?? 0));
-  const byPage = new Map<number, PdfPageRef>();
-  const extras: PdfPageRef[] = [];
-  for (const ref of refs) {
-    if (ref.page !== undefined && ref.page <= last && !byPage.has(ref.page)) byPage.set(ref.page, ref);
-    else extras.push(ref);
-  }
-  const slots: (PdfPageRef | number)[] = [];
-  for (let page = 1; page <= last; page++) slots.push(byPage.get(page) ?? page);
-  return { slots, extras };
-}
-
-interface JoinedScan {
-  id: string;
-  createdAt: string;
-  doc: PDFDocument;
-  graded: boolean;
-  /** Its stored tilted-page count (null: not measured). */
-  tiltedPages: number | null;
-}
-
-/** A submission of this student that new pages join instead of starting a second one: the first whose scan still has placeholders (they get filled), else with *anyScan* (a booklet of only extra paper, issue #228, or coded pages scanned again, issue #283) the newest with a scan (the pages are appended). *graded*: it has an annotation layer, so it cannot be split. *submissions* are the exam's, read once per upload. */
-async function submissionToJoin(
-  examId: string,
-  pseudonymHmac: string,
-  key: CryptoKey | null,
-  submissions: readonly SubmissionRecord[],
-  anyScan: boolean,
-  sameVersion: (s: SubmissionRecord) => boolean = () => true,
-): Promise<JoinedScan | null> {
-  if (!key) return null;
-  const lib = await import("pdf-lib");
-  const own = submissions.filter((s) => s.pseudonymHmac === pseudonymHmac && sameVersion(s)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  let newest: JoinedScan | null = null;
-  for (const summary of own) {
-    const sub = summary.scanCt ? summary : await submissionRepository.getById(examId, summary.id, key);
-    if (!sub?.scanCt || !sub.scanIv) continue;
-    const doc = await lib.PDFDocument.load(await openScan(sub.id, sub.scanCt, sub.scanIv, key), { ignoreEncryption: true });
-    const found = { id: sub.id, createdAt: sub.createdAt, doc, graded: Boolean(sub.annotationCt || sub.hasAnnotations), tiltedPages: sub.tiltedPages ?? null };
-    if (doc.getPages().some((p) => placeholderOf(lib, p) !== null)) return found;
-    newest ??= found;
-  }
-  return anyScan ? newest : null;
-}
-
-/** A booklet that holds no printed exam page belongs after the student's earlier scan (issue #228): extra sheets, or with *pageCodes* also loose paper with a sticker (without page codes every exam page looks like that). */
-export function onlyExtraPaper(booklet: Pick<StudentBooklet, "pageRefs" | "isUnmatched">, pageCodes: boolean): boolean {
-  return !booklet.isUnmatched && booklet.pageRefs.length > 0 && booklet.pageRefs.every((r) => r.extra || (pageCodes && r.page === undefined));
-}
-
-const copyPage = async (doc: PDFDocument, ref: PdfPageRef) => doc.addPage((await doc.copyPages(ref.doc, [ref.index]))[0]);
-
-/** What assembling a booklet did: the page numbers still missing, and the scanned pages that took their slot, the only ones whose MC answers are saved (issue #283). */
-interface Filled {
-  missing: number[];
-  placed: Set<PdfPageRef>;
-}
-
-/** A first scan: the pages in slot order, a placeholder for each missing slot, then the extras. */
-async function fillSlots(lib: typeof import("pdf-lib"), out: PDFDocument, slots: (PdfPageRef | number)[], extras: PdfPageRef[]): Promise<Filled> {
-  const missing: number[] = [];
-  const placed = new Set<PdfPageRef>();
-  for (const slot of slots) {
-    if (typeof slot === "number") {
-      await addPlaceholderPage(lib, out, slot); // NOSONAR: page order matters
-      missing.push(slot);
-    } else {
-      await copyPage(out, slot); // NOSONAR: page order matters
-      placed.add(slot);
-    }
-  }
-  for (const ref of extras) await copyPage(out, ref); // NOSONAR: page order matters
-  return { missing, placed };
-}
-
-/** A later scan: earlier pages stay where they are, a placeholder gives way to its page from this scan, every other new page goes after them. A page took a slot when it filled a placeholder, or when its number lies past the earlier scan's pages (a later page the earlier scan never had). */
-async function fillEarlier(lib: typeof import("pdf-lib"), out: PDFDocument, earlier: PDFDocument, slots: (PdfPageRef | number)[], refs: PdfPageRef[]): Promise<Filled> {
-  const fresh = new Map(slots.filter((s): s is PdfPageRef => typeof s !== "number").map((r) => [r.page, r]));
-  const used = new Set<PdfPageRef>();
-  const missing: number[] = [];
-  for (const [i, page] of earlier.getPages().entries()) {
-    const wanted = placeholderOf(lib, page);
-    const ref = wanted === null ? undefined : fresh.get(wanted);
-    if (ref) {
-      await copyPage(out, ref); // NOSONAR: page order matters
-      used.add(ref);
-    } else {
-      out.addPage((await out.copyPages(earlier, [i]))[0]); // NOSONAR: page order matters
-      if (wanted !== null) missing.push(wanted);
-    }
-  }
-  const beyond = new Set<number>();
-  for (const ref of refs) {
-    if (used.has(ref)) continue;
-    await copyPage(out, ref); // NOSONAR: page order matters
-    if (ref.page !== undefined && !ref.extra && ref.page > earlier.getPageCount() && !beyond.has(ref.page)) {
-      beyond.add(ref.page);
-      used.add(ref);
-    }
-  }
-  return { missing, placed: used };
-}
-
-/** Fresh readings merged onto a joined scan's rows (issue #283): an agent suggestion stays as it is; a verified or hand-set row keeps the teacher's decision, merged like the verify page's re-run (`mergeRedetectionIntoVerified`; a hand-set row has no detection and stays as it is); an unverified detection is replaced. */
-export function mergeCheckedRows(fresh: readonly ExerciseScoreRecord[], stored: readonly ExerciseScoreRecord[]): ExerciseScoreRecord[] {
-  const byExercise = new Map(stored.map((row) => [row.exerciseId, row]));
-  return fresh.map((row) => {
-    const old = byExercise.get(row.exerciseId);
-    // An agent's suggestion (issue #361) is never replaced by a reading, confirmed or not; merging would also overwrite the suggestion kept in `original`.
-    if (old && isAgentSuggestion(old.omrMeta)) return old;
-    return old && (!old.omrMeta || isScoreReviewed(old.omrMeta)) ? mergeRedetectionIntoVerified(old, row) : row;
-  });
-}
-
-/** Printed pages of this upload that did not take a slot although they carry a page code: the scan already held that page. */
-function repeatedPages(refs: readonly PdfPageRef[], placed: ReadonlySet<PdfPageRef>): number[] {
-  const pages = refs.flatMap((r) => (r.page !== undefined && !r.extra && !placed.has(r) ? [r.page] : []));
-  return [...new Set(pages)].sort((a, b) => a - b);
-}
-
-/** The booklet's PDF (an earlier scan's placeholders filled when there is one), the pages that took their slot and the repeated page numbers; notes missing and loose pages in *warnings*. */
-async function assembleBooklet(
-  lib: typeof import("pdf-lib"),
-  booklet: StudentBooklet,
-  earlier: JoinedScan | null,
-  templatePages: number,
-  label: string,
-  warnings: IngestWarning[],
-  submissionId: string,
-): Promise<{ scanBuffer: Uint8Array; placed: Set<PdfPageRef>; repeated: number[]; tiltedPages: number | undefined }> {
-  const out = await lib.PDFDocument.create();
-  const { slots, extras } = bookletLayout(booklet.pageRefs, templatePages);
-  const { missing, placed } = earlier ? await fillEarlier(lib, out, earlier.doc, slots, booklet.pageRefs) : await fillSlots(lib, out, slots, extras);
-  // The unsplit A3 sheets stay with the student's scan (exported and erased with it).
-  const originals = booklet.pageRefs.flatMap((r) => (r.original ? [r.original] : []));
-  if (originals.length) await attachOriginals(lib, out, originals, earlier?.doc ?? null);
-  else if (earlier) await carryAttachments(lib, earlier.doc, out);
-  if (missing.length) warnings.push({ kind: "missingPages", student: label, pages: missing, submissionId });
-  const tilted = booklet.pageRefs.filter((r) => r.tiltDeg !== undefined && Math.abs(r.tiltDeg) >= TILT_NOTICE_DEG).length;
-  // A graded scan cannot be straightened (its marks would move off the writing): no note that leads only to a refusal.
-  if (tilted && !earlier?.graded) warnings.push({ kind: "tiltedPages", student: label, count: tilted, submissionId });
-  // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
-  const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
-  if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });
-  return { scanBuffer: await out.save(), placed, repeated: repeatedPages(booklet.pageRefs, placed), tiltedPages: tiltCountAfter(booklet.pageRefs, tilted, earlier) };
-}
-
-/** The scan's tilted-page count after this upload, or undefined to keep the stored one: nothing measured, a graded scan (never offered), or an unmeasured earlier scan this upload adds no tilted page to. */
-export function tiltCountAfter(refs: readonly PdfPageRef[], tilted: number, earlier: Pick<JoinedScan, "graded" | "tiltedPages"> | null): number | undefined {
-  if (!refs.some((r) => r.tiltDeg !== undefined)) return undefined;
-  if (!earlier) return tilted;
-  if (earlier.graded) return undefined;
-  if (earlier.tiltedPages === null) return tilted ? tilted : undefined;
-  return earlier.tiltedPages + tilted;
-}
-
 /** Assembles the booklet PDF (filling an earlier scan's placeholders when there is one), seals it and writes student, submission and OMR scores through their repositories. *known* holds the exam's students by join key; *templatePages* is the exam's page count when known. */
 export async function saveBooklet(
   booklet: StudentBooklet,
@@ -746,7 +526,7 @@ export async function saveBooklet(
   omrResults: OmrReading[],
   known: ReadonlyMap<string, StudentRecord> = new Map(),
   more: { templatePages?: number; warnings?: IngestWarning[]; submissions?: readonly SubmissionRecord[]; pageCodes?: boolean; exam?: VersionedExam } = {},
-): Promise<void> {
+): Promise<{ submissionId: string; label: string } & Pick<Assembled, "placed" | "positions">> {
   const { templatePages = 0, warnings = [], submissions = [], pageCodes = false, exam } = more;
   const { examId } = deps;
   const lib = await import("pdf-lib");
@@ -759,7 +539,9 @@ export async function saveBooklet(
   const versionId = bookletVersionId(exam, booklet.versionLabel);
   // New pages fill only a scan of their own version.
   const sameVersion = (s: SubmissionRecord) => !versionId || !exam || versionIdOf(s, exam) === versionId;
-  const earlier = (coded || extraOnly) && !booklet.isUnmatched ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true, sameVersion) : null;
+  // An `ID-x` scan joins the earlier scan of that unmatched student (`BookletCollector` reuses its raw); any other unmatched scan is new.
+  const joinable = !booklet.isUnmatched || idOfFallbackCode(booklet.fallbackCode) !== null;
+  const earlier = (coded || extraOnly) && joinable ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true, sameVersion) : null;
 
   const label = booklet.studentName || booklet.fallbackCode;
   // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178), and a missing-pages note links to it (issue #381).
@@ -768,7 +550,7 @@ export async function saveBooklet(
   const stored = earlier ? await scoreRepository.getBySubmissionId(examId, subId, key) : [];
   // Typed points count as grading too (as `loadUngradedScan` decides): such a scan gets no tilt note and keeps its count.
   const joined = earlier && { ...earlier, graded: earlier.graded || stored.some((row) => !row.omrMeta) };
-  const { scanBuffer, placed, repeated, tiltedPages } = await assembleBooklet(lib, booklet, joined, templatePages, label, warnings, subId);
+  const { scanBuffer, placed, positions, repeated, tiltedPages } = await assembleBooklet(lib, booklet, joined, templatePages, label, warnings, subId);
 
   let scanCt: Uint8Array | undefined;
   let scanIv: Uint8Array | undefined;
@@ -814,6 +596,7 @@ export async function saveBooklet(
     { tilt: tiltedPages },
   );
   if (!earlier) await scoreRepository.saveMany(examId, subId, toSave, key);
+  return { submissionId: subId, label, placed, positions };
 }
 
 /** One OMR settings snapshot covers the whole batch. A storage failure throws with the earlier booklets already saved (no rollback); the caller reports it. */
@@ -830,13 +613,14 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
   try {
     // Read once, before scanning (personalised page codes name students by sticker ID) and before writing: a failed read throws, so an imported class list is never overwritten blindly.
     existing = sources.length ? await studentRepository.getByExamId(deps.examId, deps.getSessionKey()) : [];
-    pass = new ScanPass(deps, omrRun, totalPages, warnings, stickerIdMap(existing));
+    pass = new ScanPass(deps, omrRun, totalPages, warnings, stickerIds(existing), unmatchedRaws(existing));
     for (const source of sources) await pass.scan(source); // NOSONAR: sources are scanned in order, one at a time, to bound memory
   } finally {
     // A failed read or page leaves its file and every later one open; pdf.js holds each whole file.
     for (const source of sources) if (source.kind === "pdf") void source.loadingTask.destroy().catch(() => undefined);
   }
 
+  resolveBooklets(pass, deps.exam, warnings);
   const { booklets } = pass.collector;
   const existingKeys = await joinKeys(existing);
   const known = new Map(existing.map((st, i) => [existingKeys[i], st]));
@@ -854,13 +638,41 @@ export async function ingestScans(files: File[], deps: IngestDeps): Promise<Inge
       total: booklets.length,
       pages: booklet.pageRefs.length,
     });
-    // The exam's page count from the template this booklet was read with (a reprint may have another).
-    const fitted = pass.omr.fitted.get(booklet.pseudonymId);
     const templates = (await deps.getOmrContext(booklet.versionLabel))?.templates ?? []; // NOSONAR: cached per version after the scan pass
-    const templatePages = (templates.find((t) => t.hash === fitted) ?? templates[0])?.payload.pages.length ?? 0;
-    await saveBooklet(booklet, deps, omrRun, pass.omr.resultsFor(booklet.pseudonymId), known, { templatePages, warnings, submissions, pageCodes, exam: deps.exam }); // NOSONAR: one booklet at a time keeps memory bounded and leaves the earlier ones saved when a later one fails
+    const templatePages = templatePagesOf(templates, pass.omr.fitted.get(booklet.pseudonymId));
+    const saved = await saveBooklet(booklet, deps, omrRun, pass.omr.resultsFor(booklet.pseudonymId), known, { templatePages, warnings, submissions, pageCodes, exam: deps.exam }); // NOSONAR: one booklet at a time keeps memory bounded and leaves the earlier ones saved when a later one fails
+    for (const ref of booklet.pageRefs) {
+      const row = pass.report.get(ref);
+      if (!row) continue;
+      row.scan = saved.label;
+      row.position = (saved.positions.get(ref) ?? -1) + 1;
+      row.placement = placementOf(ref, saved.placed.has(ref));
+    }
     bookletCount++;
   }
 
-  return { fileCount: files.length, pageCount: pass.processedPages, bookletCount, warnings, omr: pass.omr.summary() };
+  return { fileCount: files.length, pageCount: pass.processedPages, bookletCount, warnings, omr: pass.omr.summary(), report: [...pass.report.values()] };
+}
+
+/** `ID-x` fallback code -> raw of the exam's unmatched student that has it (one `ID-x` student per exam). */
+function unmatchedRaws(students: readonly StudentRecord[]): Map<string, string> {
+  return new Map(students.flatMap((st) => (idOfFallbackCode(st.fallbackCode) && st.pseudonymRaw ? [[st.fallbackCode, st.pseudonymRaw] as [string, string]] : [])));
+}
+
+/** After the whole upload was read: `ID-x` pages join the student a sticker of this upload names, one student's booklets become one; IDs still unknown get their note now. */
+function resolveBooklets(pass: ScanPass, exam: VersionedExam | undefined, warnings: IngestWarning[]): void {
+  const outcome = pass.collector.resolveIds(pass.learned.all(), (from, to) => pass.omr.move(from, to), (a, b) => versionsDiffer(exam, a, b));
+  for (const { booklet, other } of outcome.mixed) {
+    warnings.push({ kind: "mixedVersions", student: booklet.studentName || booklet.fallbackCode, kept: booklet.versionLabel ?? "", other });
+  }
+  for (const { refs } of outcome.resolved) {
+    for (const ref of refs) {
+      const row = pass.report.get(ref);
+      if (row?.student === "unknownId") row.student = "learned";
+    }
+  }
+  for (const id of outcome.unresolved) {
+    const fileName = pass.idFiles.get(id) ?? "";
+    warnings.push(pass.roster.shared.has(id) ? { kind: "sharedId", fileName, id } : { kind: "unknownId", fileName, id });
+  }
 }
