@@ -18,12 +18,15 @@
   let resolve: ((entry: Entry | null) => void) | null = null;
   // Editing a placed mark borrows its size; the next new mark gets the teacher's own choice again.
   let ownSize: Size | null = null;
+  // A placed mark whose size is none of the three keeps it until a size is picked, so editing the words never rewrites the size.
+  let keepPx: number | null = null;
 
   function settle(entry: Entry | null) {
     resolve?.(entry);
     resolve = null;
     if (ownSize) size = ownSize;
     ownSize = null;
+    keepPx = null;
     open = false;
   }
 
@@ -33,6 +36,7 @@
     at = { x: point.clientX, y: point.clientY };
     text = initial?.text ?? "";
     const initialSize = SIZES.find((s) => TEXT_MARK_SIZES[s] === initial?.fontPx);
+    keepPx = initial && !initialSize ? initial.fontPx : null;
     if (initialSize) {
       ownSize = size;
       size = initialSize;
@@ -53,7 +57,7 @@
   function place() {
     // Stored with its own line breaks only; the renderer wraps the rest.
     const words = text.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
-    if (words && fits) settle({ text: words, fontPx: TEXT_MARK_SIZES[size] });
+    if (words && fits) settle({ text: words, fontPx: keepPx ?? TEXT_MARK_SIZES[size] });
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -90,7 +94,10 @@
     <p class="text-xs {lineCount > TEXT_MARK_LINES ? 'text-danger-fg' : 'text-muted'}">{$t("grading.toolbar.textLines", { count: lineCount, max: TEXT_MARK_LINES })}</p>
     <div class="flex items-center gap-1" role="group" aria-label={$t("grading.toolbar.textSize")}>
       {#each SIZES as option (option)}
-        <Button size="sm" variant="text" severity="secondary" pressed={size === option} onClick={() => (size = option)}>{$t(sizeKey[option])}</Button>
+        <Button size="sm" variant="text" severity="secondary" pressed={keepPx === null && size === option} onClick={() => {
+            size = option;
+            keepPx = null;
+          }}>{$t(sizeKey[option])}</Button>
       {/each}
       <Button size="sm" type="submit" class="ml-auto" disabled={!fits}>{$t("grading.toolbar.textPlace")}</Button>
     </div>

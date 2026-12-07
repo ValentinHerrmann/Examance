@@ -1,9 +1,26 @@
 /** Lazy rendering of a scanned PDF's pages in the grading viewer: a page renders when it scrolls near the pane. Split out of ScanCanvasViewer.svelte; the component owns the canvases. */
 
 import { scanViewport } from '#lib/scan/scanViewport';
+import { loadPdfjs } from '#lib/pdf/pdfjs';
 
 /** pdf.js render scale of scan pages; stroke coordinates are stored in these canvas pixels, so it never changes. */
 export const PDF_RENDER_SCALE = 2;
+
+/** Opens a scan PDF and measures every page up front, so the stack has its final height; null (document destroyed) when `stale()` turns true meanwhile. */
+export async function openScanPdf(bytes: Uint8Array, stale: () => boolean): Promise<{ doc: any; sizes: { w: number; h: number }[] } | null> {
+  const pdfjsLib = await loadPdfjs();
+  const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+  const sizes: { w: number; h: number }[] = [];
+  if (!stale()) {
+    for (let i = 1; i <= doc.numPages; i++) {
+      const viewport = scanViewport(await doc.getPage(i), PDF_RENDER_SCALE);
+      sizes.push({ w: viewport.width, h: viewport.height });
+    }
+  }
+  if (!stale()) return { doc, sizes };
+  void doc.loadingTask.destroy();
+  return null;
+}
 
 export interface ScanPageView {
   canvas(page: number): HTMLCanvasElement | undefined;
