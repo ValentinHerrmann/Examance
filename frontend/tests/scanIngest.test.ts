@@ -9,6 +9,7 @@ import {
   onlyExtraPaper,
   stickerIdMap,
   studentToWrite,
+  tiltCountAfter,
   isPdfFile,
   type IngestDeps,
   type IngestProgress,
@@ -499,5 +500,28 @@ describe("studentToWrite (issue #298)", () => {
   it("merges onto a readable row and writes a new student as scanned", () => {
     expect(studentToWrite(row({ email: "a@example.org" }), row({ studentName: "Scan" }))?.email).toBe("a@example.org");
     expect(studentToWrite(undefined, row({ studentName: "Scan" }))?.studentName).toBe("Scan");
+  });
+});
+
+describe("tiltCountAfter", () => {
+  const doc = {} as PDFDocument;
+  const measured = [{ doc, index: 0, tiltDeg: 2 }, { doc, index: 1, tiltDeg: 0.1 }];
+
+  it("counts a new scan's tilted pages", () => {
+    expect(tiltCountAfter(measured, 1, null)).toBe(1);
+  });
+
+  it("keeps the stored count when nothing was measured", () => {
+    expect(tiltCountAfter([{ doc, index: 0 }], 0, null)).toBeUndefined();
+  });
+
+  it("adds to a measured earlier scan and never touches a graded one", () => {
+    expect(tiltCountAfter(measured, 1, { graded: false, tiltedPages: 2 })).toBe(3);
+    expect(tiltCountAfter(measured, 1, { graded: true, tiltedPages: 2 })).toBeUndefined();
+  });
+
+  it("leaves an unmeasured earlier scan unmeasured unless this upload adds tilted pages", () => {
+    expect(tiltCountAfter(measured, 0, { graded: false, tiltedPages: null })).toBeUndefined();
+    expect(tiltCountAfter(measured, 1, { graded: false, tiltedPages: null })).toBe(1);
   });
 });

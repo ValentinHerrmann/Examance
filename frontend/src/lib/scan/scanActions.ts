@@ -9,7 +9,7 @@ import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
 import { addPlaceholderPage, carryAttachments, placeholderOf, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
-import { shouldStraighten } from '#lib/scan/straighten';
+import { shouldStraighten, TILT_NOTICE_DEG } from '#lib/scan/straighten';
 import { missingPagesOf, orderOf, scannedSources, type Arrangement } from '#lib/scan/pageArrangement';
 import { renderScanPage, rereadWithVersionTemplates, spawnOmrRunner } from '#lib/grading/mcRerun';
 import { createOmrRun } from '#lib/grading/omrSettings';
@@ -131,6 +131,8 @@ export async function splitScan(
       pseudonymVersion: pseudonym.pseudonymVersion,
       // The second part was printed as the same version (issues #339, #348).
       ...(stored.versionId ? { versionId: stored.versionId } : {}),
+      // Which part the tilted pages went to is unknown: both are measured again.
+      tiltedPages: null,
       scanCt: part2.ct,
       scanIv: part2.iv,
       createdAt: new Date().toISOString(),
@@ -146,7 +148,7 @@ export async function splitScan(
 
   // 2. Only now the original shrinks; the repository keeps everything this record leaves out, but a total counted with moved rows is stale.
   await submissionRepository.save(
-    { ...stored, scanCt: part1.ct, scanIv: part1.iv, totalScore: moves.length ? undefined : stored.totalScore },
+    { ...stored, scanCt: part1.ct, scanIv: part1.iv, totalScore: moves.length ? undefined : stored.totalScore, tiltedPages: null },
     activeKey,
     { clearTotal: moves.length > 0 },
   );
@@ -245,6 +247,17 @@ async function tiltedPagesOf(bytes: Uint8Array, skip: ReadonlySet<number>): Prom
   return tilted;
 }
 
+/** The pages the scan list marks: tilted by `TILT_NOTICE_DEG` or more. */
+export const countTilted = (pages: readonly TiltedPage[]) => pages.filter((p) => Math.abs(p.deg) >= TILT_NOTICE_DEG).length;
+
+/** Marks a scan as reviewed without turning anything (the bulk dialog's scans with no page ticked). */
+export async function markTiltReviewed(examId: string, id: string, keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null }): Promise<void> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const stored = await submissionRepository.getById(examId, id, activeKey);
+  if (stored && stored.tiltedPages !== 0) await submissionRepository.save({ ...stored, tiltedPages: 0 }, activeKey, { omitScan: true });
+}
+
 /** What the straighten dialog shows: the scan bytes (for previews), its tilted pages and the stored scan's version (passed back to `straightenScanPages`). Refuses a scan with hand grading, whose marks would no longer sit on the writing. */
 export async function loadScanTilts(
   examId: string,
@@ -253,12 +266,17 @@ export async function loadScanTilts(
 ): Promise<{ bytes: Uint8Array; pages: TiltedPage[]; version: string }> {
   const activeKey = keys.key ?? keys.fallbackKey ?? null;
   if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
-  const { ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
+  const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.graded');
   const bytes = await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null);
   const lib = await import('pdf-lib');
   const doc = await lib.PDFDocument.load(bytes, { ignoreEncryption: true });
   const skip = new Set(doc.getPages().flatMap((page, i) => (placeholderOf(lib, page) !== null || straightenedOf(lib, page) !== null ? [i] : [])));
-  return { bytes, pages: await tiltedPagesOf(bytes, skip), version: bytesToHex(iv) };
+  const pages = await tiltedPagesOf(bytes, skip);
+  // An unmeasured scan (uploaded before the count existed) gets its count now; a reviewed one (0) stays reviewed.
+  if (stored.tiltedPages === null || stored.tiltedPages === undefined) {
+    await submissionRepository.save({ ...stored, tiltedPages: countTilted(pages) }, activeKey, { omitScan: true });
+  }
+  return { bytes, pages, version: bytesToHex(iv) };
 }
 
 /** Turns the pages the teacher confirmed (docs/dev/omr.md "Tilted pages"): every page kept, the scanned content embedded unchanged, the A3 original carried; then its MC answers are read again. Refuses a scan with hand grading and a scan whose pages changed since the dialog loaded it. */
@@ -289,7 +307,8 @@ export async function straightenScanPages(
   }
   await carryAttachments(lib, src, out);
   const sealed = await sealScan(id, await out.save(), activeKey);
-  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey);
+  // The teacher has reviewed every page: unticked ones stay as scanned and stop being marked.
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv, tiltedPages: 0 }, activeKey);
 
   // Detections were made on the tilted pages: read the MC answers again on the straight ones.
   const saved = await submissionRepository.getById(examId, id, activeKey);

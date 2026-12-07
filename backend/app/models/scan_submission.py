@@ -10,6 +10,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     ForeignKeyConstraint,
+    Integer,
     LargeBinary,
     String,
     func,
@@ -43,6 +44,8 @@ class ScanSubmission(Base):
         ForeignKey("exam_versions.id", ondelete="SET NULL"), nullable=True, index=True
     )
     total_score: Mapped[float | None] = mapped_column(Float, nullable=True)  # Plaintext for stats
+    # Pages tilted by 1° or more, for the scan list's marker (docs/dev/omr.md "Tilted pages"); null = not measured, 0 = none or reviewed. A count, no personal data.
+    tilted_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # The scan lives in exactly one of these: `scan_path` is a blob-store ref (services/blob_store), `scan_ciphertext` the in-DB copy. Read it through services/scan_storage, never directly.
     scan_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     scan_ciphertext: Mapped[bytes | None] = mapped_column(

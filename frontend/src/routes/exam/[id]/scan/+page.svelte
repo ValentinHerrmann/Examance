@@ -108,6 +108,7 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    tiltedPages?: number | null;
     /** The student came from the Students page: deleting the scan keeps them. */
     fromList?: boolean;
   }
@@ -282,6 +283,7 @@
           totalScore: sub.totalScore,
           annotationCt: sub.annotationCt,
           annotationIv: sub.annotationIv,
+          tiltedPages: sub.tiltedPages,
           fromList: st?.fromList,
         });
       }
@@ -586,8 +588,8 @@
     }
   }
 
-  async function afterStraighten(message: string, id: string) {
-    uploadWarnings = uploadWarnings.filter((w) => w.kind !== "tiltedPages" || w.submissionId !== id);
+  async function afterStraighten(message: string, ids: string[]) {
+    uploadWarnings = uploadWarnings.filter((w) => w.kind !== "tiltedPages" || !ids.includes(w.submissionId));
     await afterRearrange(message);
   }
 
@@ -632,7 +634,7 @@
   {#if omrBanner}
     <Alert severity="warning" class="my-2 xl:my-4">{omrBanner}</Alert>
   {/if}
-  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open(id, label)} />
+  <UploadNotes warnings={uploadWarnings} onRearrange={(id, label) => rearrangeDialog?.open(id, label)} onStraighten={(id, label) => straightenDialog?.open([{ id, label }])} />
 
   <UploadStatus {isProcessing} {progress} {statusText}>
     <HardwareProfileCard {hwProfile} inConstrainedMode={monitor?.inConstrainedMode} />
@@ -661,7 +663,8 @@
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
-      onStraighten={(item) => straightenDialog?.open(item.id, item.studentName || item.fallbackCode)}
+      onStraighten={(item) => straightenDialog?.open([{ id: item.id, label: item.studentName || item.fallbackCode }])}
+      onStraightenAll={(items) => straightenDialog?.open(items.map((item) => ({ id: item.id, label: item.studentName || item.fallbackCode })))}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onDeleteGrading={handleDeleteGrading}
       onDelete={handleDeleteScan}
@@ -671,7 +674,7 @@
 </PageShell>
 
 <RearrangePagesDialog bind:this={rearrangeDialog} {examId} onDone={afterRearrange} />
-<StraightenPagesDialog bind:this={straightenDialog} {examId} onDone={afterStraighten} />
+<StraightenPagesDialog bind:this={straightenDialog} {examId} onDone={afterStraighten} onDismiss={loadScannedSubmissions} />
 
 {#if reviewAsk}
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />

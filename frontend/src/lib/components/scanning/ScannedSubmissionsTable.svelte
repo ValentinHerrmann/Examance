@@ -3,7 +3,7 @@
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { gradeHref } from "#lib/utils/links";
-  import { Button, Badge, CrossLink, Menu, MenuItem, Spinner, TableScroller, actionIcons } from "#lib/components/ui";
+  import { Button, Badge, CrossLink, Icon, Menu, MenuItem, Spinner, TableScroller, actionIcons, faCropRotate } from "#lib/components/ui";
   import { compareText } from "#lib/utils/listSort";
   import SortHeaderCell from "#lib/components/scanning/SortHeaderCell.svelte";
   interface ScannedSubmissionItem {
@@ -18,6 +18,8 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    /** Pages tilted by 1° or more; null when not measured yet (docs/dev/omr.md "Tilted pages"). */
+    tiltedPages?: number | null;
   }
 
   interface Props {
@@ -33,6 +35,8 @@
     onRearrange: (item: ScannedSubmissionItem) => void;
     /** Turns the scan's tilted pages straight. */
     onStraighten: (item: ScannedSubmissionItem) => void;
+    /** Opens the straighten dialog for every scan that may hold tilted pages. */
+    onStraightenAll: (items: ScannedSubmissionItem[]) => void;
     onDeleteGrading: (item: ScannedSubmissionItem) => void;
     onDelete: (item: ScannedSubmissionItem) => void;
     onDeleteAll: () => void;
@@ -49,6 +53,7 @@
     onSplit,
     onRearrange,
     onStraighten,
+    onStraightenAll,
     onDeleteGrading,
     onDelete,
     onDeleteAll
@@ -76,15 +81,27 @@
   });
 
   const directionOf = (column: SortColumn) => (sort?.column === column ? sort.dir : null);
+
+  // Hand-marked scans cannot be straightened (their ink would move off the writing), so they are never marked or offered.
+  const straightenable = (item: ScannedSubmissionItem) => !item.annotationCt;
+  // Unmeasured scans (from before the count existed) join "Straighten all", which measures them once.
+  let straightenCandidates = $derived(scannedSubmissions.filter((item) => straightenable(item) && item.tiltedPages !== 0));
 </script>
 
 <div class="mt-4 xl:mt-10 min-w-0 rounded-xl border border-line bg-surface-raised p-3 xl:p-6">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
     <h2 class="m-0 min-w-0 text-lg font-semibold text-content">{$t("scanning.submissionsTable.title", { count: scannedSubmissions.length })}</h2>
     {#if scannedSubmissions.length > 0}
-      <Button severity="danger" variant="outlined" icon={actionIcons.delete} onClick={onDeleteAll}>
-        {$t("scanning.submissionsTable.deleteAll")}
-      </Button>
+      <div class="flex flex-wrap items-center gap-2">
+        {#if straightenCandidates.length}
+          <Button variant="outlined" severity="secondary" icon={faCropRotate} onClick={() => onStraightenAll(straightenCandidates)}>
+            {$t("scanning.submissionsTable.straightenAll")}
+          </Button>
+        {/if}
+        <Button severity="danger" variant="outlined" icon={actionIcons.delete} onClick={onDeleteAll}>
+          {$t("scanning.submissionsTable.deleteAll")}
+        </Button>
+      </div>
     {/if}
   </div>
   {#if loading}
@@ -116,9 +133,24 @@
                 {item.studentNumber || "—"}
               </td>
               <td>
-                <Badge severity={item.fallbackCode.startsWith("UNMATCHED-") ? "warning" : "primary"}>
-                  {item.fallbackCode}
-                </Badge>
+                <div class="flex items-center gap-1.5">
+                  <Badge severity={item.fallbackCode.startsWith("UNMATCHED-") ? "warning" : "primary"}>
+                    {item.fallbackCode}
+                  </Badge>
+                  {#if item.tiltedPages && straightenable(item)}
+                    {@const label = $t("scanning.submissionsTable.tilted", { count: item.tiltedPages })}
+                    <button
+                      type="button"
+                      class="relative inline-flex size-8 items-center justify-center rounded-md text-warning-fg hover:bg-surface-sunken pointer-coarse:size-11"
+                      aria-label={label}
+                      title={label}
+                      onclick={() => onStraighten(item)}
+                    >
+                      <Icon icon={faCropRotate} class="text-lg" />
+                      <span class="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-warning px-1 text-center text-[0.625rem] font-semibold leading-4 text-warning-contrast">{item.tiltedPages}</span>
+                    </button>
+                  {/if}
+                </div>
               </td>
               <td class="whitespace-nowrap text-muted">{$fmt.dateTime(item.createdAt)}</td>
               <td>

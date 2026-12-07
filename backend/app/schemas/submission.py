@@ -23,6 +23,8 @@ class SubmissionCreate(BaseModel):
     version_id: uuid.UUID | None = None
     #: Annotation IV the writer started from (null = no layer); when sent, a differing stored layer answers 412 `ERR_ANNOTATIONS_CHANGED`.
     if_annotation_iv_b64: str | None = None
+    #: Pages tilted by 1° or more; absent keeps the stored count, null clears it (not measured).
+    tilted_pages: int | None = Field(default=None, ge=0)
 
 
 class SubmissionAnnotationsUpdate(BaseModel):
@@ -47,6 +49,8 @@ class SubmissionResponse(BaseModel):
     pseudonym_version: int = 1
     total_score: float | None
     version_id: uuid.UUID | None = None
+    #: Pages tilted by 1° or more; null when not measured.
+    tilted_pages: int | None = None
     scan_ciphertext_b64: str | None = None
     scan_iv_b64: str | None = None
     annotation_ciphertext_b64: str | None = None

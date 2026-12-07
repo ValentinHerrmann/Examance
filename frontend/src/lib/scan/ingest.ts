@@ -595,6 +595,8 @@ interface JoinedScan {
   createdAt: string;
   doc: PDFDocument;
   graded: boolean;
+  /** Its stored tilted-page count (null: not measured). */
+  tiltedPages: number | null;
 }
 
 /** A submission of this student that new pages join instead of starting a second one: the first whose scan still has placeholders (they get filled), else with *anyScan* (a booklet of only extra paper, issue #228, or coded pages scanned again, issue #283) the newest with a scan (the pages are appended). *graded*: it has an annotation layer, so it cannot be split. *submissions* are the exam's, read once per upload. */
@@ -614,7 +616,7 @@ async function submissionToJoin(
     const sub = summary.scanCt ? summary : await submissionRepository.getById(examId, summary.id, key);
     if (!sub?.scanCt || !sub.scanIv) continue;
     const doc = await lib.PDFDocument.load(await openScan(sub.id, sub.scanCt, sub.scanIv, key), { ignoreEncryption: true });
-    const found = { id: sub.id, createdAt: sub.createdAt, doc, graded: Boolean(sub.annotationCt || sub.hasAnnotations) };
+    const found = { id: sub.id, createdAt: sub.createdAt, doc, graded: Boolean(sub.annotationCt || sub.hasAnnotations), tiltedPages: sub.tiltedPages ?? null };
     if (doc.getPages().some((p) => placeholderOf(lib, p) !== null)) return found;
     newest ??= found;
   }
@@ -705,7 +707,7 @@ async function assembleBooklet(
   label: string,
   warnings: IngestWarning[],
   submissionId: string,
-): Promise<{ scanBuffer: Uint8Array; placed: Set<PdfPageRef>; repeated: number[] }> {
+): Promise<{ scanBuffer: Uint8Array; placed: Set<PdfPageRef>; repeated: number[]; tiltedPages: number | undefined }> {
   const out = await lib.PDFDocument.create();
   const { slots, extras } = bookletLayout(booklet.pageRefs, templatePages);
   const { missing, placed } = earlier ? await fillEarlier(lib, out, earlier.doc, slots, booklet.pageRefs) : await fillSlots(lib, out, slots, extras);
@@ -720,7 +722,16 @@ async function assembleBooklet(
   // Extra sheets are expected; only loose paper gets a note (a repeated page has its own).
   const loose = extras.filter((r) => !r.extra && r.page === undefined).length;
   if (!earlier && loose) warnings.push({ kind: "extraPages", student: label, count: loose });
-  return { scanBuffer: await out.save(), placed, repeated: repeatedPages(booklet.pageRefs, placed) };
+  return { scanBuffer: await out.save(), placed, repeated: repeatedPages(booklet.pageRefs, placed), tiltedPages: tiltCountAfter(booklet.pageRefs, tilted, earlier) };
+}
+
+/** The scan's tilted-page count after this upload, or undefined to keep the stored one: nothing measured, a graded scan (never offered), or an unmeasured earlier scan this upload adds no tilted page to. */
+export function tiltCountAfter(refs: readonly PdfPageRef[], tilted: number, earlier: Pick<JoinedScan, "graded" | "tiltedPages"> | null): number | undefined {
+  if (!refs.some((r) => r.tiltDeg !== undefined)) return undefined;
+  if (!earlier) return tilted;
+  if (earlier.graded) return undefined;
+  if (earlier.tiltedPages === null) return tilted ? tilted : undefined;
+  return earlier.tiltedPages + tilted;
 }
 
 /** Assembles the booklet PDF (filling an earlier scan's placeholders when there is one), seals it and writes student, submission and OMR scores through their repositories. *known* holds the exam's students by join key; *templatePages* is the exam's page count when known. */
@@ -749,7 +760,7 @@ export async function saveBooklet(
   const label = booklet.studentName || booklet.fallbackCode;
   // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178), and a missing-pages note links to it (issue #381).
   const subId: string = earlier?.id ?? crypto.randomUUID();
-  const { scanBuffer, placed, repeated } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings, subId);
+  const { scanBuffer, placed, repeated, tiltedPages } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings, subId);
 
   let scanCt: Uint8Array | undefined;
   let scanIv: Uint8Array | undefined;
@@ -789,6 +800,7 @@ export async function saveBooklet(
       pseudonymHmac: pseudonym.pseudonymHmac,
       pseudonymVersion: pseudonym.pseudonymVersion,
       ...(versionId ? { versionId } : {}),
+      ...(tiltedPages === undefined ? {} : { tiltedPages }),
       scanCt,
       scanIv: scanIv || new Uint8Array(12),
       createdAt: earlier?.createdAt ?? new Date().toISOString(),
