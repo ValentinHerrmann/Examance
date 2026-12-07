@@ -630,14 +630,14 @@ describe("grouping one student's pages (personalised copies)", () => {
     const result = await upload([p1, [], x1, x2], omrPool, [blankPages, withBoxes]);
     expect(omrPool.dispatch).toHaveBeenCalledTimes(1);
     expect(await scans()).toEqual({ "Adler, Ada": [0, -2, 1, 2, 3] });
-    expect(result.warnings.map((w) => w.kind).sort()).toEqual(["extraPages", "missingPages"]);
+    expect(result.warnings.map((w) => w.kind).sort((a, b) => a.localeCompare(b))).toEqual(["extraPages", "missingPages"]);
   });
 
   it("keeps a code-less page after the extra sheet next to the exam, before the extra sheet, and notes it", async () => {
     const [p1, , x1, x2] = copy(STUDENTS[0]);
     const result = await upload([p1, x1, x2, []]);
     expect(await scans()).toEqual({ "Adler, Ada": [0, -2, 3, 1, 2] });
-    expect(result.warnings.map((w) => w.kind).sort()).toEqual(["extraPages", "missingPages"]);
+    expect(result.warnings.map((w) => w.kind).sort((a, b) => a.localeCompare(b))).toEqual(["extraPages", "missingPages"]);
   });
 
   it("leaves an ID two students share unmatched, with a note", async () => {

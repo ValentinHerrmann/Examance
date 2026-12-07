@@ -62,7 +62,8 @@
       const free: StudentRecord[] = [];
       for (const st of rows) if (!st.decryptFailed && !scanned.has(await joinKey(st))) free.push(st);
       if (mine !== seq) return;
-      students = free.sort((a, b) => (a.studentName || a.fallbackCode || "").localeCompare(b.studentName || b.fallbackCode || ""));
+      free.sort((a, b) => (a.studentName || a.fallbackCode || "").localeCompare(b.studentName || b.fallbackCode || ""));
+      students = free;
       suggested = suggestionFor(item);
       if (suggested) await choose(suggested);
     } catch (err) {

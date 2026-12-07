@@ -88,17 +88,9 @@ export class BookletCollector {
     for (const booklet of [...this.booklets]) {
       if (!this.booklets.includes(booklet)) continue;
       const idBooklet = booklet.isUnmatched ? idOfFallbackCode(booklet.fallbackCode) : null;
-      const id = booklet.isUnmatched ? idBooklet : booklet.studentNumber?.trim();
-      if (!id) continue;
-      const raw = ids.get(id);
-      if (!raw) {
-        if (idBooklet) outcome.unresolved.push(idBooklet);
-        continue;
-      }
-      const qr = qrResultOf(raw);
-      if (qr.pseudonymId === booklet.pseudonymId) continue;
-      // A named booklet only joins when the name agrees too: an ID alone never moves one student's pages to another.
-      if (!idBooklet && !sameStudentName(booklet.studentName, bookletFromQr(qr).studentName)) continue;
+      const qr = studentFor(booklet, idBooklet, ids);
+      if (qr === undefined && idBooklet) outcome.unresolved.push(idBooklet);
+      if (!qr) continue;
       const into = this.mergeInto(booklet, qr, move, differ, outcome);
       if (idBooklet) outcome.resolved.push({ booklet: into, refs: [...booklet.pageRefs] });
     }
@@ -140,6 +132,17 @@ export class BookletCollector {
     this.booklets.push(booklet);
     return booklet;
   }
+}
+
+/** The student *booklet* belongs to by its sticker ID, when that is another booklet's: undefined when the ID names nobody, null when nothing is to move. A named booklet only joins when the name agrees too: an ID alone never moves one student's pages to another. */
+function studentFor(booklet: StudentBooklet, idBooklet: string | null, ids: ReadonlyMap<string, string>): QrResult | null | undefined {
+  const id = idBooklet ?? (booklet.isUnmatched ? null : booklet.studentNumber?.trim());
+  if (!id) return null;
+  const raw = ids.get(id);
+  if (!raw) return undefined;
+  const qr = qrResultOf(raw);
+  if (qr.pseudonymId === booklet.pseudonymId) return null;
+  return idBooklet || sameStudentName(booklet.studentName, bookletFromQr(qr).studentName) ? qr : null;
 }
 
 /** Two spellings of one name: case, spaces and commas aside. */
@@ -207,7 +210,7 @@ function readCode(text: string, tag: string, ids: ReadonlyMap<string, string>, f
   } else found.unknownId = code.id;
 }
 
-/** *ids* maps sticker IDs to the students' sticker payloads (`stickerIdMap`). */
+/** *ids* maps sticker IDs to the students' sticker payloads (`stickerIds`). */
 export function classifyCodes(texts: readonly string[], tag: string, ids: ReadonlyMap<string, string> = new Map()): PageCodes {
   const found: CodesFound = { student: null, foreign: false, extra: false };
   for (const text of texts) readCode(text, tag, ids, found);

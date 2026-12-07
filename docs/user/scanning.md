@@ -30,11 +30,13 @@ On the exam's **Scans** step, **Select Scan Files (PDF only)** in the page heade
 
 In hybrid mode the scans never leave your device; in "All on the server" mode they reach the server only as ciphertext. (The one optional exception are anonymised crops of single tick boxes, if you switched on [Improve MC detection](./settings#donation).)
 
-The list below shows every imported submission. Each row has **Preview**, **Grade** and the download icon (PDF export); the ⋯ menu holds **Arrange pages**, **Straighten pages** (the same check as after the upload: tilted pages with a straightened preview, only ticked ones are turned; not available once you graded the scan by hand, and the multiple-choice answers are read again), **Split** (a booklet that was merged by mistake; MC answers read from the moved pages go along, and a scan you already graded by hand cannot be split), **Delete Grading** and **Delete**.
+The list below shows every imported submission. Each row has **Preview**, **Grade** and the download icon (PDF export); the ⋯ menu holds **Arrange pages**, **Straighten pages** (the same check as after the upload: tilted pages with a straightened preview, only ticked ones are turned; not available once you graded the scan by hand, and the multiple-choice answers are read again), **Split** (a booklet that was merged by mistake; MC answers read from the moved pages go along, and a scan you already graded by hand cannot be split), **Merge / assign** (see [When assignment fails](#assignment)), **Delete Grading** and **Delete**.
 
 A scan with tilted pages shows a **crop-rotate icon** with the number of tilted pages next to its code; click it to check and straighten that scan. **Straighten all tilted pages** above the list opens the same check for every scan at once: it also measures scans uploaded before this marker existed, lists scans you already graded by hand as skipped, and shows every tilted page with its preview. Applying turns the ticked pages; every scan you checked counts as reviewed and loses its marker, even where you left a page unticked.
 
-**Arrange pages** fixes a page whose page code was not read: it sits after the exam pages while a "page missing" placeholder holds its place. The dialog shows the exam's pages in order (a missing one as an empty tile) and the unassigned pages below. Tap a scanned page, then the place it belongs to: a placeholder there disappears, a page already there swaps places (or moves to the unassigned pages). **Apply** saves the new order and reads the multiple-choice answers again; answers you verified or set by hand stay as they are. No page is ever dropped. Like **Split**, it is not available once you graded the scan by hand. After an upload, the note about missing pages links straight to this dialog.
+**Arrange pages** fixes a page whose page code was not read: it sits after the exam pages while a "page missing" placeholder holds its place. The dialog shows the exam's pages in order (a missing one as an empty tile) and the unassigned pages below. Tap a scanned page, then the place it belongs to: a placeholder there disappears, a page already there swaps places (or moves to the unassigned pages). **Apply** saves the new order and reads the multiple-choice answers again; answers you verified or set by hand stay as they are. No page is ever dropped. Like **Split**, it is not available once you graded the scan by hand. After an upload, the note about missing pages links straight to this dialog. If the page code of a back page was not read, the page is placed behind its front page right away and a note asks you to check it.
+
+After each upload, **Scan report (CSV)** below the notes downloads one line per scanned page: what was read on it, which student's scan it went to and at which position. It contains names and stays in your browser; it is the quickest way to see why a page landed where it did.
 
 ![Scan import](../screenshots/pitch/05-scan-import.jpg)
 
@@ -44,7 +46,14 @@ The QR sticker points at a **pseudonym**, not at a name. The link between person
 
 ## When assignment fails {#assignment}
 
-Pages whose QR sticker is unreadable or missing are listed under **Unmatched Submissions**. The QR code is either a sticker in the **QR Code** box or printed into it, see [QR stickers](./students#qr-stickers) and [printed copies](./students#printed-copies). Type the student's sticker text (`Lastname, Firstname_ID`) into the field and **Link Code** assigns the submission.
+The pages of one student always end up in one scan, whatever their order in the upload: a page whose code names only the student ID finds its student through the sticker on another page of the same upload, even when the class list is empty (for example after a ZIP import).
+
+Pages that still match no student are listed under **Unmatched submissions** above the list (an ID that no student or sticker carries is shown as `ID-<number>`). The QR code is either a sticker in the **QR Code** box or printed into it, see [QR stickers](./students#qr-stickers) and [printed copies](./students#printed-copies). **Assign to student** opens **Merge / assign**, which is also in every row's ⋯ menu:
+
+- Pick the scan these pages belong to: they fill its "page missing" placeholders, every other page comes after its pages, and MC answers read from them go along. The other scan's pages and grading stay where they are. A scan you already graded by hand cannot be moved into another one; merge the other scan into it instead.
+- Or pick a student who has no scan yet: the submission simply moves to that student.
+
+For an `ID-<number>` scan the student with that ID is suggested. The scan that was merged in goes to the trash.
 
 Typical causes are a forgotten sticker, a crumpled or folded corner, a code covered by handwriting, or a page printed with scaling.
 

@@ -66,6 +66,8 @@ function codesText(codes: CodesRead): string {
   return parts.length ? parts.join(", ") : translate("scanning.report.codeNone");
 }
 
+const halfText = (half: "left" | "right") => translate(half === "left" ? "scanning.report.half.left" : "scanning.report.half.right");
+
 /** The report as CSV bytes, headers and values in the app's language. */
 export function scanReportCsv(rows: readonly ScanReportRow[]): Uint8Array {
   const header = (["file", "filePage", "codes", "student", "scan", "position", "placement"] as const).map((k) => translate(`scanning.report.col.${k}`));
@@ -73,7 +75,7 @@ export function scanReportCsv(rows: readonly ScanReportRow[]): Uint8Array {
     header,
     rows.map((row) => [
       row.file,
-      row.half ? `${row.filePage} (${translate(`scanning.report.half.${row.half}`)})` : row.filePage,
+      row.half ? `${row.filePage} (${halfText(row.half)})` : row.filePage,
       codesText(row.codes),
       translate(`scanning.report.student.${row.student}`),
       row.scan ?? "",
