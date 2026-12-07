@@ -115,7 +115,7 @@ export function gradesToConvert(data: Pick<GradebookData, 'items' | 'stored' | '
   return data.entries.filter((e) => converted.has(e.itemId) && typeof e.value === 'number').length;
 }
 
-/** Saves the course's scheme onto its stored details (a course save replaces the whole sealed record); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
+/** Saves the scheme onto the re-read stored course (`courseRepository.update`, so a stale copy never wipes seating plans); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
 export async function saveScheme(course: CourseRecord, scheme: GradingScheme, key: CryptoKey | null, data?: Pick<GradebookData, 'items' | 'stored' | 'entries'>): Promise<CourseRecord> {
   const from = course.gradingScheme?.scale;
   const pinned: GradeItemRecord[] = [];
@@ -126,8 +126,7 @@ export async function saveScheme(course: CourseRecord, scheme: GradingScheme, ke
       pinned.push(marked);
     }
   }
-  const next = { ...course, gradingScheme: scheme };
-  await courseRepository.save(next, key);
+  const next = await courseRepository.update(course, (stored) => ({ ...stored, gradingScheme: scheme }), key);
   if (data) await finishScaleConversion([...pinned, ...data.items.filter((i) => i.convertFrom)], data.entries, scheme, key);
   return next;
 }
@@ -141,7 +140,7 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
     const to = targetScale(item, scheme);
     if (isCourseScale(to)) {
       for (const entry of now.filter((e) => e.itemId === item.id && typeof e.value === 'number' && e.convertedTo !== to)) {
-        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to };
+        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to, takenFrom: undefined };
         await gradeEntryRepository.save(converted, key); // NOSONAR: one at a time, each marked as done
         now = now.map((e) => (e === entry ? converted : e));
       }
@@ -246,12 +245,12 @@ export function rubricEntryValue(item: GradeItemRecord, criteria: Readonly<Recor
   return rubricValue(item.rubric.content, item.rubric.gradeId, criteria) ?? undefined;
 }
 
-/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade. Returns the grade as stored, or null when removed. */
+/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade, and a mark without `takenFrom` clears it. Returns the grade as stored, or null when removed. */
 export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom' | 'note' | 'criteria' | 'override'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
@@ -262,7 +261,7 @@ export async function saveMark(
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;
@@ -271,10 +270,15 @@ export async function saveMark(
     // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
     const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
     if (!stored) throw err;
-    const moved = { ...entry, id: stored.id };
+    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria });
     await gradeEntryRepository.save(moved, key);
     return moved;
   }
+}
+
+/** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
+export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
+  return { ...stored, value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
 }
 
 /** Stores the Artemis logins a team import learned (student id → login), so the next import and export use them. */

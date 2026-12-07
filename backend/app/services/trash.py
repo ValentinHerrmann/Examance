@@ -47,6 +47,7 @@ from app.models.gradebook import GradeEntry, GradeItem
 from app.models.grading_review import GradingReview
 from app.models.logo import ExamLogo, TeacherLogo
 from app.models.omr_template_pin import OmrTemplatePin
+from app.models.participation import ParticipationNote
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
 from app.models.teacher import Teacher
@@ -78,6 +79,7 @@ TABLE_ORDER: tuple[str, ...] = (
     "course_enrolments",
     "grade_items",
     "grade_entries",
+    "participation_notes",
     "criterion_sheets",
 )
 # Grading results: restoring them is a result write (server_results gate).
@@ -91,6 +93,7 @@ RESULT_TABLES = frozenset(
         "course_enrolments",
         "grade_items",
         "grade_entries",
+        "participation_notes",
     }
 )
 _CHUNK = 500
@@ -410,6 +413,7 @@ async def snapshot_course(db: AsyncSession, course: Course) -> Snapshot:
     items = select(GradeItem.id).where(GradeItem.course_id == course.id)
     await snap.add(db, GradeItem, GradeItem.course_id == course.id)
     await snap.add(db, GradeEntry, GradeEntry.item_id.in_(items))
+    await snap.add(db, ParticipationNote, ParticipationNote.course_id == course.id)
     linked = await db.execute(select(Exam.id).where(Exam.course_id == course.id))
     for (exam_id,) in linked:
         snap.fill(Exam, {"id": exam_id, "course_id": course.id}, ["course_id"], null=["course_id"])
@@ -423,6 +427,7 @@ async def snapshot_roster_student(db: AsyncSession, student_id: uuid.UUID) -> Sn
     await snap.add(db, RosterStudent, RosterStudent.id == student_id)
     await snap.add(db, CourseEnrolment, CourseEnrolment.student_id == student_id)
     await snap.add(db, GradeEntry, GradeEntry.student_id == student_id)
+    await snap.add(db, ParticipationNote, ParticipationNote.student_id == student_id)
     return snap
 
 
@@ -812,7 +817,7 @@ async def purge_student(
 
 # Kinds whose snapshot also holds other students' rows: erasure strips one student out and keeps the entry.
 _SHARED_STUDENT_KINDS = ("course", "grade_item")
-_STUDENT_ROW_TABLES = ("grade_entries", "course_enrolments")
+_STUDENT_ROW_TABLES = ("grade_entries", "participation_notes", "course_enrolments")
 _ROSTER_KINDS = ("roster_student", "enrolment", "grade_entry", *_SHARED_STUDENT_KINDS)
 
 
@@ -849,7 +854,7 @@ async def _strip_student_rows(db: AsyncSession, item: TrashItem, student_id: str
 
 
 # A trashed course keeps its title row; its sealed details, enrolments and gradebook are pupil data.
-_COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries")
+_COURSE_PUPIL_TABLES = ("course_enrolments", "grade_items", "grade_entries", "participation_notes")
 _COURSE_DETAIL_COLUMNS = ("details_ciphertext", "details_iv", "details_key_id")
 
 

@@ -5,7 +5,7 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, termOf, withScale } from '../src/lib/gradebook/schemes';
+import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, schemeInvalid, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
@@ -107,6 +107,34 @@ describe('schemes', () => {
     expect(termOf(undefined, sek1.terms)).toBe('h1');
   });
 
+  it('gives the dates of the term holding a date, across the turn of the year (issue #389)', () => {
+    expect(termRange('2026-12-06', sek1.terms)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    expect(termRange('2027-01-10', sek1.terms)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    expect(termRange('2027-02-15', sek1.terms)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
+    expect(termRange('2027-07-31', sek1.terms)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
+    expect(termRange('2027-08-01', sek1.terms)).toEqual({ from: '2027-08-01', to: '2028-02-14' });
+  });
+
+  it('handles leap years, late first terms and no terms in a term range', () => {
+    const terms = [
+      { id: 'a', name: 'A', start: '09-10' },
+      { id: 'b', name: 'B', start: '03-01' },
+    ];
+    expect(termRange('2027-12-01', terms)).toEqual({ from: '2027-09-10', to: '2028-02-29' });
+    expect(termRange('2026-12-01', terms)).toEqual({ from: '2026-09-10', to: '2027-02-28' });
+    expect(termRange('2026-08-20', terms)).toEqual({ from: '2026-08-01', to: '2027-02-28' });
+    expect(termRange('2027-05-01', terms)).toEqual({ from: '2027-03-01', to: '2027-07-31' });
+    expect(termRange('2027-05-01', [])).toEqual({ from: '2026-08-01', to: '2027-07-31' });
+  });
+
+  it('gives the template symbols points and still swaps symbols saved before points existed', () => {
+    expect(sek1.symbols.map((s) => s.points)).toEqual([2, 1, 0, -1, -2]);
+    const legacy = { ...sek1, symbols: sek1.symbols.map(({ symbol, value }) => ({ symbol, value })) };
+    expect(withScale(legacy, 'points15').symbols.map((s) => s.value)).toEqual([14, 11, 8, 5, 2]);
+    const own = { ...sek1, symbols: [{ symbol: 'x', value: 1 }] };
+    expect(withScale(own, 'points15').symbols).toEqual(own.symbols);
+  });
+
   it('falls back to defaults when an item points at a removed category or term', () => {
     expect(itemCategory(item({ categoryId: 'gone' }), sek1)).toBe('small');
     expect(itemCategory(item({ type: 'exam' }), sek1)).toBe('large');
@@ -191,5 +219,15 @@ describe('exam grades', () => {
     const key = { preset: 'custom' as const, cutoffs: [{ grade: '15', label: '15', minPercentage: 95 }, { grade: '0', label: '0', minPercentage: 0 }] };
     expect(keyScale(key)).toBe('points15');
     expect(examGradeValues([row({ grade: '11', state: 'partial' })], students, key, 'grades').byStudent.get('s1')).toEqual({ value: 2, label: '11', provisional: true });
+  });
+});
+
+describe('scheme validity', () => {
+  it('blocks a blank term in the full dialog but not in the participation focus, which hides terms (regression)', () => {
+    const blank = { ...sek1, terms: sek1.terms.map((term, i) => (i === 0 ? { ...term, name: ' ' } : term)) };
+    expect(schemeInvalid(sek1)).toBe(false);
+    expect(schemeInvalid(blank)).toBe(true);
+    expect(schemeInvalid({ ...sek1, categories: [] })).toBe(true);
+    expect(schemeInvalid(blank, 'participation')).toBe(false);
   });
 });

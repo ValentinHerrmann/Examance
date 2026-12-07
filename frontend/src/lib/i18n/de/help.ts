@@ -60,7 +60,7 @@ export const help = {
             },
             home: {
                 h: 'Die Startseite',
-                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
+                p1: 'Die Startseite zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, abgelaufene Aufbewahrung, ehemalige Schüler), Ihre Kurse mit ihren offenen Noten dieses Halbjahrs zum Weitermachen und „Note eintragen“ und die neuesten Prüfungen mit ihrem nächsten Schritt. Alle Prüfungen finden Sie unter „Prüfungen“.',
             },
             s3: {
                 h: 'Hilfe und Dokumentation',
@@ -324,7 +324,7 @@ export const help = {
             },
             s2: {
                 h: 'Neue Note',
-                p1: '„Neue Note“ (im Kurs oder auf der Kurskarte „Note eintragen“) fragt nur, was Sie bewerten: mündlich, Referat, Projekt, Abfrage, praktische Leistung oder eine eigene Art. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
+                p1: 'Die Kurskarte zeigt bis zu drei noch nicht fertige Noten des Halbjahrs (mit „18/25 bewertet“); antippen macht dort weiter. „Neue Note“ (im Kurs oder auf der Kurskarte) fragt, wie Sie bewerten: Note direkt eintragen, mit Bewertungsbogen (für jede Art von Leistung), Mitarbeit protokollieren oder aus Liste importieren; ein Tipp auf eine der darunter genannten Arten legt sofort los. Datum, Halbjahr, Kategorie und Gewicht kommen aus dem Schema, und die Klassenliste öffnet sich. „Weitere Einstellungen“ führt zu Rohpunkten mit Notenschlüssel, Gruppen oder einer anderen Kategorie; der Stift in der Spaltenüberschrift ändert sie später; der Titel öffnet die Details: bei einem Bewertungsbogen die Seite der Präsentation, bei einer Prüfung ihre Übersicht, bei mündlicher Mitarbeit die Mitarbeit. Einfache Noten haben keine eigene Seite: Sie ändern sie direkt in der Tabelle. Rohpunkte stehen als Note in der Tabelle, die Punkte klein darunter. Prüfungen des Kurses (auch Tests und Stegreifaufgaben) erscheinen von selbst mit ihren Noten. „Aus Liste importieren…“ übernimmt Noten aus einer eingefügten Liste, einer CSV-Datei oder einer Mebis-Bewertungstabelle: jede Notenspalte wird eine Bewertung, Sie sehen vorher alles in einer Vorschau, und ein Rückgängig nimmt den ganzen Import zurück.',
             },
             s3: {
                 h: 'Noten eintragen',
@@ -353,6 +353,26 @@ export const help = {
             s4: {
                 h: 'Drucken und teilen',
                 p1: 'Drucken Sie einen leeren Bogen; auf der Seite einer Präsentation enthält „Drucken / Exportieren“ den Bogen der gewählten Gruppe, alle ausgefüllten Bögen, den Plan als PDF und die Artemis-Teamdatei. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
+            },
+        },
+        participation: {
+            title: 'Mitarbeit',
+            summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',
+            notes: {
+                h: 'Mitarbeit eintragen',
+                p1: 'Im Kurs unter „Mitarbeit“ tippen Sie einen Schüler in der Liste oder im Sitzplan an und dann eines Ihrer Symbole (auch Noten, wenn „Auch Noten direkt eintragen“ an ist): Der Eintrag ist sofort gespeichert, mit dem Unterrichtsdatum, und lässt sich in der Meldung unten rückgängig machen. Für einen Kommentar schreiben Sie ihn zuerst und speichern dann. Jeder Schüler zeigt seine Einträge als kleine Kürzel, ein Sprechblasen-Symbol steht für einen Kommentar. Ein anderes Datum gilt nur bis zum nächsten Laden und ist farbig hervorgehoben.',
+            },
+            seating: {
+                h: 'Sitzplan',
+                p1: 'Unter „Sitzpläne“ legen Sie bis zu zehn Pläne an: Tippen Sie Felder des Rasters an, um Tische zu setzen (aneinanderliegende Felder bilden einen Tisch), und setzen Sie dann Schüler: erst den Schüler antippen, dann den Platz. „Nur für heute“ ändert die Plätze für einen Tag; am nächsten Tag gilt wieder der gewohnte Plan.',
+            },
+            log: {
+                h: 'Protokoll',
+                p1: 'Das Uhr-Symbol öffnet das Protokoll eines Schülers mit allen Einträgen, auch aus früheren Zeiträumen: Unterrichtsdatum, Zeitpunkt der Eingabe und jede frühere Fassung. Gelöschte Einträge bleiben durchgestrichen sichtbar; nur ein Eintrag, der vor höchstens 100 Minuten getippt und nie geändert wurde, wird beim Löschen ganz entfernt. Das Protokoll lässt sich als CSV exportieren.',
+            },
+            grade: {
+                h: 'Zeitraum und Notenvorschlag',
+                p1: '„Neuer Zeitraum“ legt eine mündliche Note an, die alle Einträge des laufenden Halbjahrs sammelt. Die Liste zeigt je Schüler die Zahl der Einträge, einen Notenvorschlag und rechts die Mitarbeitsnote: Wählen Sie dort den Vorschlag oder eine andere Note; erst dann zählt sie. Sie ist immer eine ganze Note, nie eine Dezimalzahl. „Alle übernehmen“ setzt alle Vorschläge auf einmal, von Hand gesetzte Noten bleiben. Unter dem Regler-Symbol legen Sie fest, welche Note ein Symbol zählt (etwa + = 1, o = 3, − = 5); der Vorschlag ist der Mittelwert. Eine Mindestzahl an Einträgen stellen Sie in den Einstellungen der Bewertung im Notenbuch ein.',
             },
         },
         courses: {

@@ -1,10 +1,12 @@
 <script lang="ts">
-  /** One course on the Courses page and the home page (issues #374, #375): name, subject and school year, how many students are in it or left, and a direct way to enter a grade. */
-  import { faPen } from "@fortawesome/free-solid-svg-icons";
+  /** One course on the Courses page and the home page (issues #374, #375): name, subject and school year, how many students are in it or left, this term's unfinished grade sets to continue, and a new grade. */
+  import { faChevronRight, faPen } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Badge, Button, Card } from "#lib/components/ui";
+  import { Badge, Button, Card, Icon } from "#lib/components/ui";
   import type { CourseRecord } from "#lib/db/schema";
-  import { courseStartHref, newGradeHref } from "#lib/utils/links";
+  import type { OpenSet } from "#lib/gradebook/openSets";
+  import { fmt } from "#lib/utils/format";
+  import { courseGradesHref, courseStartHref, newGradeHref } from "#lib/utils/links";
 
   interface Props {
     course: CourseRecord;
@@ -12,10 +14,16 @@
     left: number;
     /** A line under the counts, e.g. the last grade's date. */
     note?: string;
+    /** Unfinished grade sets of today's term, newest first. */
+    open?: readonly OpenSet[];
   }
 
-  let { course, active, left, note }: Props = $props();
+  /** The card lists this many; the rest are behind "Show all", which opens the gradebook. */
+  const SHOWN = 3;
+
+  let { course, active, left, note, open = [] }: Props = $props();
   let canGrade = $derived(active > 0 && !course.archivedAt);
+  let shown = $derived(canGrade ? open.slice(0, SHOWN) : []);
 </script>
 
 <Card class="flex h-full flex-col gap-2 transition-colors hover:border-line-hover">
@@ -28,7 +36,23 @@
     </span>
     {#if note}<span class="text-xs text-muted">{note}</span>{/if}
   </a>
+  {#if shown.length}
+    <ul class="m-0 flex list-none flex-col p-0" aria-label={$t("gradebook.openSets.label")}>
+      {#each shown as set (set.key)}
+        <li>
+          <a href={set.href} class="flex min-h-9 items-center gap-2 rounded-md px-1 text-sm text-content no-underline hover:bg-surface-inset focus-visible:outline-2 pointer-coarse:min-h-11">
+            <span class="min-w-0 flex-1 truncate">{set.title || $t(`gradebook.types.${set.type ?? "other"}`)}{#if set.date}<span class="text-muted"> · {$fmt.date(set.date)}</span>{/if}</span>
+            <span class="shrink-0 text-xs text-muted">{$t("gradebook.openSets.graded", { done: set.graded, total: set.total })}</span>
+            <Icon icon={faChevronRight} class="shrink-0 text-xs text-muted" />
+          </a>
+        </li>
+      {/each}
+    </ul>
+    {#if open.length > SHOWN}
+      <a href={courseGradesHref(course.id)} class="link self-start text-sm">{$t("gradebook.openSets.showAll", { count: open.length })}</a>
+    {/if}
+  {/if}
   {#if canGrade}
-    <Button size="sm" variant="outlined" icon={faPen} href={newGradeHref(course.id)} class="self-start">{$t("gradebook.enterGrade")}</Button>
+    <Button size="sm" variant="outlined" icon={faPen} href={newGradeHref(course.id)} class="self-start">{shown.length ? $t("gradebook.newGrade.title") : $t("gradebook.enterGrade")}</Button>
   {/if}
 </Card>

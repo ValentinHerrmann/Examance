@@ -74,6 +74,11 @@ export function compareVersions(
     return frontendMajor === backendMajor ? 'mismatch' : 'incompatible';
 }
 
+/** The version the footer shows: this bundle's own when the server runs the same version (its preview build stamp only changes when the backend redeploys, so it lagged behind a frontend-only deploy), else the server's, which decides compatibility. */
+export function footerVersion(frontend: string, backend: string | null): string {
+    return !backend || compareVersions(frontend, backend) === 'match' ? frontend : backend;
+}
+
 export const versionStatus: Readable<VersionStatus> = derived(backendVersionStore, ($backendVersion) =>
     compareVersions(frontendVersion, $backendVersion)
 );

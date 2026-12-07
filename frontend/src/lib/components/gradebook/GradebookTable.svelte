@@ -27,6 +27,8 @@
     /** The final-grade item of the shown term, when one is shown. */
     finalItem?: GradeItemRecord;
     readonly?: boolean;
+    /** `itemId|studentId` of taken-over participation grades whose suggestion has moved on (issue #389). */
+    changed?: ReadonlySet<string>;
     /** A tap on a grade cell, with the cell to anchor the popover at. */
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
     /** The pen: quick settings in a dialog. */
@@ -34,7 +36,7 @@
     courseId: string;
   }
 
-  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onEditItem, courseId }: Props = $props();
+  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, changed = new Set<string>(), onCell, onEditItem, courseId }: Props = $props();
 
   /** Items of the scope per category, by date. */
   let columns = $derived(
@@ -57,14 +59,14 @@
     return grade === null ? { text: shown } : { text: formatValue(grade), sub: shown };
   }
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string } {
+  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string; changed?: boolean } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
     const tip = [entry?.note, slotNote(item, sid)].filter(Boolean).join(" · ") || undefined;
-    return entry ? { ...markText(entry, item), note: entry.note, tip } : { text: "", tip };
+    return entry ? { ...markText(entry, item), note: entry.note, tip, changed: changed.has(`${item.id}|${sid}`) } : { text: "", tip };
   }
 
   /** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
@@ -75,6 +77,7 @@
     return [slot.date && $fmt.date(slot.date), slot.topic].filter(Boolean).join(", ") || undefined;
   }
 
+  const cellLabel = (student: string, item: string, isChanged?: boolean) => $t("gradebook.table.cellLabel", { student, item }) + (isChanged ? `, ${$t("gradebook.table.changedLabel")}` : "");
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
   /** The plain grade whose info popover is open, with where it was clicked. */
   let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
@@ -141,16 +144,16 @@
               {@const cell = cellText(item, sid)}
               <td class="text-center tabular-nums">
                 {#if item.type === "exam" || readonly}
-                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}
+                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}
                 {:else}
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
                     title={cell.tip}
-                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" }) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
+                    aria-label={cellLabel(m.student.studentName ?? "", item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
                     data-cell="{item.id}|{sid}"
                     onclick={(e) => onCell(item, sid, e.currentTarget)}
-                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
+                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
                   >
                 {/if}
               </td>

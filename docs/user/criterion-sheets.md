@@ -4,7 +4,7 @@ editLink: false
 
 # Criterion sheets {#criterion-sheets}
 
-A criterion sheet grades a presentation or a project criterion by criterion, like the paper sheets many schools use. You keep your sheets under **Criterion sheets** in the menu and use one whenever you create a presentation or project grade in the [gradebook](gradebook.md).
+A criterion sheet grades a presentation, a project or any other kind of work criterion by criterion, like the paper sheets many schools use. You keep your sheets under **Criterion sheets** in the menu and use one whenever you create a grade with **Criterion sheet** in the [gradebook](gradebook.md).
 
 ## Create a sheet {#create}
 
@@ -19,7 +19,7 @@ Changing a sheet later never changes grades you already gave: a presentation kee
 
 ## Plan a presentation or project {#plan}
 
-In a course's **Grades and assessments** tab, choose **New grade** → **Presentation** or **Project work**. The next step shows your sheets with their marking mode and number of criteria: pick one, choose **Create a new sheet** (it opens in the editor and is chosen when you close it), or **Without a sheet** for one plain grade per student. With a sheet, **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
+In a course's **Grades and assessments** tab, choose **New grade** and, under **Criterion sheet**, **Presentation**, **Project work** or another kind of work. The next step shows your sheets with their marking mode and number of criteria: pick one, or choose **Create a new sheet** (it opens in the editor and is chosen when you close it). For one plain grade per student, choose **Direct input** instead. **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
 
 The page has five tabs: **Sheet**, **Plan**, **Grade**, **Results** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
 

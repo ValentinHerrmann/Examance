@@ -15,7 +15,8 @@ export type ReportKind =
   | 'auditLogs'
   | 'courses'
   | 'rosterStudents'
-  | 'grades';
+  | 'grades'
+  | 'participationNotes';
 
 export const REPORT_KINDS: readonly ReportKind[] = [
   'exams',
@@ -33,6 +34,7 @@ export const REPORT_KINDS: readonly ReportKind[] = [
   'courses',
   'rosterStudents',
   'grades',
+  'participationNotes',
 ];
 
 /** `included` (export), `created` (archived id), `newId` (archived id was taken), `linked` (existing exercise reused), `alreadyPresent` (identical, nothing written), `keptExisting`/`replaced`/`copied` (conflict decisions), `failed` (refused by the server or unreadable). */

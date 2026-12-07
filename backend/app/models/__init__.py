@@ -24,6 +24,7 @@ from app.models.maintenance_window import MaintenanceWindow
 from app.models.mfa_credential import MfaBackupCode, MfaCredential
 from app.models.omr_template_pin import OmrTemplatePin
 from app.models.omr_training_sample import OmrTrainingSample
+from app.models.participation import ParticipationNote
 from app.models.password_reset_token import PasswordResetToken
 from app.models.refresh_token import RefreshToken
 from app.models.registration_request import RegistrationRequest
@@ -59,6 +60,7 @@ __all__ = [
     "ExerciseScore",
     "GradeItem",
     "GradeEntry",
+    "ParticipationNote",
     "GradingReview",
     "KeyEnvelope",
     "TeacherLogo",

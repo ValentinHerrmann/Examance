@@ -5867,6 +5867,231 @@
         }
       }
     },
+    "/api/v1/participation/notes": {
+      "get": {
+        "tags": [
+          "participation"
+        ],
+        "summary": "List Participation Notes",
+        "description": "The teacher's participation notes, optionally of one course and/or one student.",
+        "operationId": "list_participation_notes_api_v1_participation_notes_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this course's notes.",
+              "title": "Course Id"
+            },
+            "description": "Only this course's notes."
+          },
+          {
+            "name": "student_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this student's notes.",
+              "title": "Student Id"
+            },
+            "description": "Only this student's notes."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ParticipationNoteResponse"
+                  },
+                  "title": "Response List Participation Notes Api V1 Participation Notes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participation/notes/{note_id}": {
+      "put": {
+        "tags": [
+          "participation"
+        ],
+        "summary": "Put Participation Note",
+        "description": "Upsert by id; course and student must be the teacher's and never change on an existing row; a stale `expected_updated_at` answers 412 `ERR_SEALED_ROW_STALE`.",
+        "operationId": "put_participation_note_api_v1_participation_notes__note_id__put",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParticipationNoteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipationNoteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "participation"
+        ],
+        "summary": "Delete Participation Note",
+        "description": "Erase a fresh note for good; without `permanent=true` 422 `ERR_PERMANENT_REQUIRED` (deletes are tombstone writes), and a note received longer ago than `FRESH_WINDOW` 422 `ERR_NOTE_NOT_FRESH`, so the legal log never depends on the client's clock.",
+        "operationId": "delete_participation_note_api_v1_participation_notes__note_id__delete",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          },
+          {
+            "name": "permanent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Must be true: notes are erased, never trashed.",
+              "default": false,
+              "title": "Permanent"
+            },
+            "description": "Must be true: notes are erased, never trashed."
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/criterion-sheets/shared": {
       "get": {
         "tags": [
@@ -19525,6 +19750,109 @@
           "payload_iv_b64"
         ],
         "title": "OmrTemplatePinOut"
+      },
+      "ParticipationNoteIn": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "course_id",
+          "student_id"
+        ],
+        "title": "ParticipationNoteIn"
+      },
+      "ParticipationNoteResponse": {
+        "properties": {
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          },
+          "key_id_b64": {
+            "type": "string",
+            "title": "Key Id B64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payload_ciphertext_b64",
+          "payload_iv_b64",
+          "key_id_b64",
+          "id",
+          "course_id",
+          "student_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ParticipationNoteResponse"
       },
       "PasswordFactorRequest": {
         "properties": {

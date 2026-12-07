@@ -51,7 +51,7 @@ In the still empty exam overview, **Add example data** creates example exercises
 
 ## Finding your way {#navigation}
 
-- The **home page** shows what is open (ungraded scans, unanswered objections, exams past their retention date, former students to delete), your courses with **Enter grade**, and the newest exams with a button for their next step.
+- The **home page** shows what is open (ungraded scans, unanswered objections, exams past their retention date, former students to delete), your courses with their unfinished grades to continue and **Enter grade**, and the newest exams with a button for their next step.
 - The **navigation bar** leads to the home page, the exams, the exercise library, the courses, analytics, settings and the help panel. Language and colour scheme can be switched there too.
 - Each exam has its own numbered steps in a sidebar (on a phone: the menu), each with a status badge: **Exercises**, **Layout**, **Students**, **Print**, **Scans**, **Digital grading** or **Paper grading**, **Results**, **Review**, **Export**; the **Overview** above them shows the exam's details. Every step has a **Next: …** button at the top right. See [The exam's steps](./exams#steps).
 - **Many names are clickable.** Exercises open straight in the editor everywhere (on the **Exercises** step, while grading, in analytics); exams in the library open as an overview with **Open in new tab**. Names marked with **↗**, such as students, open in a new tab, so unsaved work in the current tab stays where it is.

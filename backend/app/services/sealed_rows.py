@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.gradebook import GradeEntry, GradeItem
+from app.models.participation import ParticipationNote
 from app.models.teacher import Teacher
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64
 from app.schemas.courses import SealedIn
@@ -73,6 +74,15 @@ async def flush_or_conflict(db: AsyncSession, detail: str, code: str) -> None:
         raise conflict(detail, code) from None
 
 
+async def flush_or_stale(db: AsyncSession) -> None:
+    """Flush; a concurrent first write of the same id answers 412, so the client re-reads and the offline queue keeps the write."""
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise stale("The row was written meanwhile.", "ERR_SEALED_ROW_STALE") from None
+
+
 async def own_course(db: AsyncSession, teacher: Teacher, course_id: uuid.UUID) -> Course:
     course = await find_own_course(db, teacher.id, course_id)
     if course is None:
@@ -91,7 +101,27 @@ async def own_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID)
     return student
 
 
-async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntry)](
+def stale(detail: str, code: str) -> HTTPException:
+    # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
+    return HTTPException(
+        status_code=status.HTTP_412_PRECONDITION_FAILED, detail=detail, headers={"code": code}
+    )
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+async def course_label(db: AsyncSession, course_id: uuid.UUID) -> dict[str, Any]:
+    """The course id and title, so the browser can show the course in the trash."""
+    course = await db.get(Course, course_id)
+    label: dict[str, Any] = {"course_id": str(course_id)}
+    if course is not None:
+        label["course_title"] = course.title
+    return label
+
+
+async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntry, ParticipationNote)](
     db: AsyncSession,
     model: type[R],
     row_id: uuid.UUID,
@@ -100,24 +130,31 @@ async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntr
     keys: dict[str, uuid.UUID],
     missing: tuple[str, str],
     clash: tuple[str, str] | None = None,
+    expected_updated_at: datetime | None = None,
+    stale_clash: bool = False,
 ) -> R:
-    """Upsert a sealed row by its client-minted id; a row of another account, or with other *keys*, answers 404 and never changes owner or keys."""
+    """Upsert a sealed row by its client-minted id; a row of another account, or with other *keys*, answers 404 and never changes owner or keys; a row that is gone or whose `updated_at` is not *expected_updated_at* answers 412 `ERR_SEALED_ROW_STALE`."""
     ct, iv, key_id = decode_sealed(body)
     row = await db.get(model, row_id)
     if row is not None and (
         row.teacher_id != teacher.id or any(getattr(row, k) != v for k, v in keys.items())
     ):
         raise not_found(*missing)
+    # A row gone since it was read (erased on another device) is stale too, so an edit never resurrects it.
+    if expected_updated_at is not None and (row is None or _utc(row.updated_at) != _utc(expected_updated_at)):
+        raise stale("The row changed since it was read.", "ERR_SEALED_ROW_STALE")
     if row is None:
         row = model(id=row_id, teacher_id=teacher.id, **keys)
         db.add(row)
     row.payload_ciphertext, row.payload_iv, row.key_id = ct, iv, key_id
     row.updated_at = now()
-    # Only a clash the client can resolve answers 409: the offline queue drops a write answered 409.
-    if clash is None:
-        await db.flush()
-    else:
+    # Only a clash the client can resolve answers 409: the offline queue drops a write answered 409; *stale_clash* answers 412 instead.
+    if clash is not None:
         await flush_or_conflict(db, *clash)
+    elif stale_clash:
+        await flush_or_stale(db)
+    else:
+        await db.flush()
     return row
 
 

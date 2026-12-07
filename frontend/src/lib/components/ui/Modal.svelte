@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { onDestroy, tick, untrack } from "svelte";
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -12,8 +13,8 @@
   import Alert from "./Alert.svelte";
   import Button from "./Button.svelte";
 
-  /** The single dialog shell (Artemis spec): backdrop, z-index, focus, scroll lock, Escape and the phone sheet are decided once. Widths: small 32rem, medium 48rem, large 72rem, full = viewport minus a 1rem frame (4px below `xl`); below `sm` all but `small` become a full-height sheet. The panel is a size container: use `@md:`/`@xl:` container variants inside, never viewport `sm:`/`lg:`. */
-  type Size = "small" | "medium" | "large" | "full";
+  /** The single dialog shell (Artemis spec): backdrop, z-index, focus, scroll lock, Escape and the phone sheet are decided once. Widths: small 32rem, medium 48rem, large 72rem, full = viewport minus a 1rem frame (4px below `xl`), cover = the whole screen without backdrop, below every other dialog and popover (a working view such as the seating plan); below `sm` all but `small` become a full-height sheet. The panel is a size container: use `@md:`/`@xl:` container variants inside, never viewport `sm:`/`lg:`. */
+  type Size = "small" | "medium" | "large" | "full" | "cover";
 
   interface Props {
     open?: boolean;
@@ -28,6 +29,8 @@
     bare?: boolean;
     /** Fixed 90dvh height, so `h-full` children (editors, viewers) can fill it. */
     tall?: boolean;
+    /** Focus the first field on open; false focuses the panel, so a phone keyboard stays closed (a dialog of buttons with an optional field). */
+    focusField?: boolean;
     role?: "dialog" | "alertdialog";
     /** Shown as a danger alert at the top of the body; `errorActions` sits next to it (e.g. a retry). */
     error?: string;
@@ -35,6 +38,9 @@
     header?: Snippet;
     /** Beside the close button, e.g. the `SaveStatus` of a form that saves itself (no footer button just to close). */
     status?: Snippet;
+    /** Icon and label of the close button, for a close that is not a plain "Close" (leaving fullscreen). */
+    closeIcon?: IconDefinition;
+    closeLabel?: string;
     /** The close button spins and is disabled while closing flushes a save. */
     closing?: boolean;
     children?: Snippet;
@@ -51,11 +57,14 @@
     onClose = undefined,
     bare = false,
     tall = false,
+    focusField = true,
     role = "dialog",
     error = "",
     errorActions,
     header,
     status,
+    closeIcon = faXmark,
+    closeLabel = undefined,
     closing = false,
     children,
     footer,
@@ -66,6 +75,7 @@
     medium: "sm:max-w-3xl",
     large: "sm:max-w-6xl",
     full: "sm:max-w-none",
+    cover: "max-w-none",
   };
 
   const id = Symbol("modal");
@@ -83,9 +93,9 @@
     // First field inside the body; the panel itself as a fallback so screen readers announce the dialog.
     const target =
       panel?.querySelector<HTMLElement>("[autofocus]") ??
-      panel?.querySelector<HTMLElement>(
-        'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
-      ) ??
+      (focusField
+        ? panel?.querySelector<HTMLElement>('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]')
+        : null) ??
       panel;
     target?.focus({ preventScroll: true });
   }
@@ -156,12 +166,18 @@
   let isSheet = $derived(size !== "small");
   // One height class only: with both, Tailwind lets sm:h-auto beat sm:h-[90dvh] and the panel's h-full children collapse (blank PDF viewers, issue #93). `full` fills the overlay up to its 1rem padding, so the backdrop stays visible as a thin frame.
   let sheetHeight = $derived(size === "full" ? "sm:h-full sm:max-h-full" : `${tall ? "sm:h-[90dvh]" : "sm:h-auto"} sm:max-h-[90dvh]`);
-  let panelShape = $derived(isSheet
-    ? `h-dvh ${sheetHeight} sm:rounded-xl sm:border sm:border-line sm:shadow-xl`
-    : `max-h-[90dvh] rounded-xl border border-line shadow-xl ${tall ? "sm:h-[90dvh]" : ""}`);
+  let cover = $derived(size === "cover");
+  let panelShape = $derived.by(() => {
+    if (cover) return "h-dvh";
+    if (isSheet) return `h-dvh ${sheetHeight} sm:rounded-xl sm:border sm:border-line sm:shadow-xl`;
+    return `max-h-[90dvh] rounded-xl border border-line shadow-xl ${tall ? "sm:h-[90dvh]" : ""}`;
+  });
   // A full-size dialog keeps only a 4px frame below `xl`, so tablets get the room (issue #358).
   let sheetFrame = $derived(size === "full" ? "sm:p-1 xl:p-4" : "sm:p-4");
-  let overlayShape = $derived(isSheet ? `items-stretch sm:items-center ${sheetFrame}` : "items-center p-4");
+  let overlayShape = $derived.by(() => {
+    if (cover) return "items-stretch";
+    return isSheet ? `items-stretch sm:items-center ${sheetFrame}` : "items-center p-4";
+  });
 
   $effect.pre(() => {
     const isOpen = open;
@@ -178,8 +194,8 @@
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
-    class="fixed inset-0 flex justify-center overscroll-contain bg-backdrop {overlayShape}"
-    style="z-index: var(--z-modal)"
+    class="fixed inset-0 flex justify-center overscroll-contain {cover ? '' : 'bg-backdrop'} {overlayShape}"
+    style="z-index: {cover ? 'calc(var(--z-dropdown) - 1)' : 'var(--z-modal)'}"
     onclick={onBackdropClick}
   >
     <div
@@ -211,8 +227,9 @@
               severity="secondary"
               size="sm"
               iconOnly
-              icon={faXmark}
-              ariaLabel={$t("common.close")}
+              icon={closeIcon}
+              ariaLabel={closeLabel ?? $t("common.close")}
+              title={closeLabel}
               loading={closing}
               onClick={requestClose}
             />

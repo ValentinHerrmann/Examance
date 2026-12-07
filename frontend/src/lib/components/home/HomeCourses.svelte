@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The home page's courses (issue #375): the ones graded most recently first, each with "Enter grade". */
+  /** The home page's courses (issue #375): the ones graded most recently first, each with its unfinished grade sets and "Enter grade". */
   import { faChalkboardUser } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Card, Icon } from "#lib/components/ui";
@@ -24,7 +24,7 @@
   {:else}
     <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {#each courses as c (c.course.id)}
-        <CourseCard course={c.course} active={c.active} left={c.left} note={c.lastGrade ? $t("home.courses.lastGrade", { date: $fmt.date(c.lastGrade) }) : undefined} />
+        <CourseCard course={c.course} active={c.active} left={c.left} open={c.open} note={c.lastGrade ? $t("home.courses.lastGrade", { date: $fmt.date(c.lastGrade) }) : undefined} />
       {/each}
     </div>
   {/if}

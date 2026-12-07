@@ -61,7 +61,7 @@ export const help: Translations['help'] = {
             },
             home: {
                 h: 'The home page',
-                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
+                p1: 'The home page shows what is open (ungraded scans, unanswered objections, exams past retention, former students), your courses with this term’s unfinished grades to continue and “Enter grade” and the newest exams with their next step. All exams are under “Exams”.',
             },
             s3: {
                 h: 'Help and documentation',
@@ -325,7 +325,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'New grade',
-                p1: '“New grade” (in the course, or “Enter grade” on the course card) asks only what you are grading: oral, presentation, project, oral quiz, practical work or a type of your own. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; the pen in the column header changes it later; the title opens the details: a criterion sheet’s presentation page, an exam’s overview, or the participation log. Plain grades have no page of their own: change them right in the table. Raw points show as a grade in the table, with the points small beneath. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
+                p1: 'The course card lists up to three unfinished grades of the term (with “18/25 graded”); tap one to continue it. “New grade” (in the course, or on the course card) asks how you grade: direct input, criterion sheet (for any kind of work), participation log or import from list; tap one of the kinds of work listed under each to start right away. Date, term, category and weight come from the structure, and the class list opens. “More settings” leads to raw points with a grading key, groups or another category; the pen in the column header changes it later; the title opens the details: a criterion sheet’s presentation page, an exam’s overview, or the participation log. Plain grades have no page of their own: change them right in the table. Raw points show as a grade in the table, with the points small beneath. The course’s exams (written tests too) appear on their own with their grades. “Import from list…” takes grades from a pasted list, a CSV file or a Mebis grading worksheet: every grade column becomes a graded work, you see everything in a preview first, and one Undo takes back the whole import.',
             },
             s3: {
                 h: 'Entering grades',
@@ -354,6 +354,26 @@ export const help: Translations['help'] = {
             s4: {
                 h: 'Print and share',
                 p1: 'Print a blank sheet; on the page of a presentation, “Print / export” holds the sheet of the chosen group, all filled-in sheets, the plan as a PDF and the Artemis team file. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
+            },
+        },
+        participation: {
+            title: 'Participation',
+            summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',
+            notes: {
+                h: 'Logging participation',
+                p1: 'In a course, under “Participation”, tap a student in the list or the seating plan, then one of your symbols (grades too if “Also log grades directly” is on): the note is saved at once with the lesson date and can be undone from the notice at the bottom. For a comment, type it first, then save. Every student shows their notes as small chips; a speech bubble stands for a comment. Another date holds only until the next load and is highlighted.',
+            },
+            seating: {
+                h: 'Seating plan',
+                p1: 'Under “Seating plans”, create up to ten plans: tap cells of the grid to place tables (touching cells form one table), then seat the students: tap the student first, then the seat. “For today only” changes the seats for one day; the next day the usual plan holds again.',
+            },
+            log: {
+                h: 'Log',
+                p1: 'The clock icon opens a student’s log with every note, earlier periods included: lesson date, when it was typed and every earlier version. Deleted notes stay visible struck through; only a note typed at most 100 minutes ago and never changed is erased for good when deleted. The log can be exported as CSV.',
+            },
+            grade: {
+                h: 'Period and suggested grade',
+                p1: '“New period” creates an oral grade that collects every note of the current term. The list shows each student’s number of entries, a suggested grade and, on the right, the participation grade: choose the suggestion or another grade there; only then does it count. It is always a whole grade, never a decimal. “Take over all” sets every suggestion at once and keeps grades set by hand. The sliders icon sets which grade a symbol counts as (e.g. + = 1, o = 3, − = 5); the suggestion is their mean. Set a minimum number of entries in the graded work’s settings in the gradebook.',
             },
         },
         courses: {
