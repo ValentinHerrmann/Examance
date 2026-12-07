@@ -46,6 +46,20 @@
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   });
 
+  /** The sealed scan bytes of `target`, read from the repository when the list row has none; null when superseded or failed. */
+  async function sealedScanOf(target: PreviewItem, key: CryptoKey | null, mySeq: number) {
+    if (target.scanCt && target.scanIv) return { scanCt: target.scanCt, scanIv: target.scanIv };
+    try {
+      const fullSub = await submissionRepository.getById(examId, target.id, key);
+      return mySeq === seq ? { scanCt: fullSub?.scanCt, scanIv: fullSub?.scanIv } : null;
+    } catch (err) {
+      if (mySeq !== seq) return null;
+      loading = false;
+      error = translate("scanning.errorLoadScan", { message: errorText(err) });
+      return null;
+    }
+  }
+
   /** Decrypts the scan of `target` and shows it. */
   export async function open(target: PreviewItem) {
     close();
@@ -58,24 +72,9 @@
     const session = get(sessionStore);
     const key = session.sessionKey;
     const fallbackKey = session.fallbackSessionKey;
-    let scanCt = target.scanCt;
-    let scanIv = target.scanIv;
-
-    if (!scanCt || !scanIv) {
-      try {
-        const fullSub = await submissionRepository.getById(examId, target.id, key || fallbackKey);
-        if (mySeq !== seq) return;
-        if (fullSub) {
-          scanCt = fullSub.scanCt;
-          scanIv = fullSub.scanIv;
-        }
-      } catch (err) {
-        if (mySeq !== seq) return;
-        loading = false;
-        error = translate("scanning.errorLoadScan", { message: errorText(err) });
-        return;
-      }
-    }
+    const sealed = await sealedScanOf(target, key || fallbackKey, mySeq);
+    if (sealed === null) return;
+    const { scanCt, scanIv } = sealed;
 
     // Two different faults: the server returned no scan bytes, or this tab holds no key to open them.
     if (!scanCt || !scanIv || (!key && !fallbackKey)) {

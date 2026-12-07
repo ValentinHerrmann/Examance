@@ -63,7 +63,7 @@ function editable(target: EventTarget | null): boolean {
 /** Blurs a focused text field, so the on-screen keyboard closes when drawing starts on the scan. */
 export function releaseTextFocus(): void {
   const active = typeof document === 'undefined' ? null : document.activeElement;
-  if (active instanceof HTMLElement && active.matches(TEXT_FIELDS)) active.blur();
+  if (typeof HTMLElement !== 'undefined' && active instanceof HTMLElement && active.matches(TEXT_FIELDS)) active.blur();
 }
 
 /** For the scan stack: it handles every touch through pointer events, so Safari must never start a Pencil selection, Scribble or loupe gesture there (that cancels the stroke, issue #321). Never make these listeners passive. */

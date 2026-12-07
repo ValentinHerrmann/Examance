@@ -198,8 +198,8 @@ describe('straighten and restore as scanned', () => {
     key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });
     const doc = await PDFDocument.create();
-    doc.addPage([300, 400]);
-    doc.addPage([310, 400]);
+    // Pages need content: pdf-lib cannot embed an empty page.
+    for (const w of [300, 310]) doc.addPage([w, 400]).drawRectangle({ x: 0, y: 0, width: 1, height: 1 });
     const { ct, iv } = await sealScan('sub-1', await doc.save(), key);
     await submissionRepository.save({ id: 'sub-1', examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z' }, key, { tilt: 1 });
   });
