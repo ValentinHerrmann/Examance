@@ -66,6 +66,8 @@ Correction marks are drawn on a separate layer above the scan. The original stay
 
 With a stamp or the text tool, a faint shadow under the mouse or the hovering pen shows where the mark will land (for text, a cursor where the first letter starts). To move a stamp or text you already placed, drag it with a stamp or the text tool; with the text tool, tap a text to change its words or size.
 
+![The faint shadow shows where the "?" stamp will land](../screenshots/pitch/45-stamp-preview.jpg)
+
 The toolbox holds only drawing tools and stamps and never scrolls: when the screen is too short for every button, they first get a little shorter, and only when that is not enough do the stamps fold into drawers (first **Plus**, **Minus** and **More**, then **Points** and **More**, at last one **Stamps** drawer). A drawer shows the stamp you picked from it; tap it to see the others.
 
 | Tool | Does |

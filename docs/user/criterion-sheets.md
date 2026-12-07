@@ -17,6 +17,8 @@ A criterion sheet grades a presentation, a project or any other kind of work cri
 
 Changing a sheet later never changes grades you already gave: a presentation keeps the sheet as it was, until you take the changes over on its **Sheet** tab.
 
+![Criterion sheet editor: sections, criteria with levels and factors](../screenshots/pitch/34-rubric-editor.jpg)
+
 ## Plan a presentation or project {#plan}
 
 In a course's **Grades and assessments** tab, choose **New grade** and, under **Criterion sheet**, **Presentation**, **Project work** or another kind of work. The next step shows your sheets with their marking mode and number of criteria: pick one, or choose **Create a new sheet** (it opens in the editor and is chosen when you close it). For one plain grade per student, choose **Direct input** instead. **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
@@ -30,6 +32,8 @@ The **Plan** tab sets everything up before the first talk. Each row is a group o
 - **+ Student…** in a group adds someone who has no group yet. A student who misses their group's day is taken out of the group (×) and gets a row of their own, on the group's date; change it there.
 - Anyone in no group presents alone. For individual presentations simply make no groups: every student has a row.
 
+![Plan tab: groups with date and topic, grouped by day](../screenshots/pitch/35-presentation-plan.jpg)
+
 ## Grading with a sheet {#grading}
 
 The **Grade** tab lists the plan by day, with each group's members below it and every entry's progress (fully graded, partly, not yet) and result. It opens on today's first talk that is not fully graded. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** follows the plan. On a phone the list is a dropdown with arrows. The heading shows the topic, the day and the position in the plan. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again.
@@ -37,6 +41,10 @@ The **Grade** tab lists the plan by day, with each group's members below it and 
 **Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation.
 
 The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).
+
+![Grade tab: the group's content criteria, the talk per student](../screenshots/pitch/36-rubric-grading.jpg)
+
+![Results tab: every student under their group](../screenshots/pitch/37-presentation-results.jpg)
 
 ## Groups {#teams}
 

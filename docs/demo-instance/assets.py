@@ -1,4 +1,4 @@
-"""Turn .state/shots into docs/screenshots/pitch/ and guide/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set."""
+"""Turn .state/shots (capture.mjs, capture-year.mjs) into docs/screenshots/pitch/ and guide/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set."""
 import sys
 from pathlib import Path
 
@@ -97,6 +97,23 @@ SPEC = {
     "27-trash": "trash",
     "28-settings-agents": "agents",
     "29-agent-access": "agent-token",
+    # School year (capture-year.mjs).
+    "30-home": "home",
+    "31-gradebook": "gradebook",
+    "32-grade-import": "grade-import",
+    "33-grade-scheme": "grade-scheme",
+    "34-rubric-editor": "rubric-editor",
+    "35-presentation-plan": "presentation-plan",
+    "36-rubric-grading": "rubric-grading",
+    "37-presentation-results": "presentation-results",
+    "38-participation-phone": "participation-phone",
+    "39-participation-note": "note-sheet",
+    "40-participation-list": "participation-list",
+    "41-seating-plan": "seating-plan",
+    "42-scan-merge": "scan-merge",
+    "43-scan-tilt": "scan-tilt",
+    "44-exam-font-size": "exam-font-size",
+    "45-stamp-preview": "stamp-preview",
 }
 for name, src in SPEC.items():
     save(src, OUT / f"{name}.jpg")
@@ -124,6 +141,10 @@ TOUR = {
     "t-courses": "tour-courses",
     "t-variant-diff": "tour-variant-diff",
     "t-proposal": "tour-proposal",
+    "t-home": "tour-home",
+    "t-gradebook": "tour-gradebook",
+    "t-rubric": "tour-rubric",
+    "t-participation": "participation-phone",
 }
 (OUT / "tour").mkdir(exist_ok=True)
 for name, src in TOUR.items():

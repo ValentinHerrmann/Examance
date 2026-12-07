@@ -1,7 +1,7 @@
 // Capture the screenshots from the seeded demo instance into .state/shots/ (dark theme, 2x).
 // Usage: node capture.mjs [name ...]   (no names = all; "tour-…" and "guide-…" names pick from those sets). assets.py turns them into docs/screenshots/.
 // Each capture clips to the element it shows (snap), so assets.py only resizes and a layout change needs no new pixel boxes.
-import { open, login, shot, BASE, readState, writeState, openBooklet, pickRow, scoreRow, solution } from './lib.mjs';
+import { open, login, shot, BASE, readState, writeState, openBooklet, pickRow, scoreRow, solution, snap, scrollTo, go, dialog } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const courses = readState('courses.json', {});
@@ -9,35 +9,6 @@ const links = readState('result-links.json', []);
 const only = process.argv.slice(2);
 const want = (n) => !only.length || only.includes(n);
 const any = (names) => names.some(want);
-
-/** Screenshot *target* (a locator, default the whole window) with *pad* px around it, cut to the window. */
-async function snap(page, name, target, pad = 12) {
-  if (!target) return shot(page, name);
-  const loc = target.first();
-  await loc.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(500);
-  const b = await loc.boundingBox();
-  const vp = page.viewportSize();
-  const x = Math.max(0, b.x - pad);
-  const y = Math.max(0, b.y - pad);
-  await shot(page, name, { clip: { x, y, width: Math.min(vp.width - x, b.width + 2 * pad), height: Math.min(vp.height - y, b.height + 2 * pad) } });
-}
-
-/** Scroll the app's single scroller so `locator` sits *offset* px below the top. */
-async function scrollTo(page, locator, offset = 90) {
-  await locator.first().evaluate((el, off) => {
-    const main = document.querySelector('.app-main');
-    main.scrollTo(0, el.getBoundingClientRect().top + main.scrollTop - off);
-  }, offset);
-  await page.waitForTimeout(600);
-}
-
-async function go(page, path, wait = 4500) {
-  await page.goto(BASE + path);
-  await page.waitForTimeout(wait);
-}
-
-const dialog = (page) => page.getByRole('dialog').last();
 
 const main = (page) => page.locator('main').first();
 

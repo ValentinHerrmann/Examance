@@ -66,6 +66,8 @@ Korrekturzeichen entstehen auf einer eigenen Ebene über dem Scan. Das Original 
 
 Mit einem Stempel oder dem Textwerkzeug zeigt ein blasser Schatten unter der Maus oder dem schwebenden Stift, wo das Zeichen landet (bei Text ein Cursor dort, wo der erste Buchstabe beginnt). Einen schon gesetzten Stempel oder Text verschieben Sie, indem Sie ihn mit einem Stempel oder dem Textwerkzeug ziehen; mit dem Textwerkzeug öffnet ein Tippen auf einen Text seine Worte und Größe zum Ändern.
 
+![Der blasse Schatten zeigt, wo der Stempel „?“ landet](../../screenshots/pitch/45-stamp-preview.jpg)
+
 Die Werkzeugleiste enthält nur Zeichenwerkzeuge und Stempel und scrollt nie: Ist der Bildschirm für alle Schaltflächen zu niedrig, werden sie zuerst etwas flacher, und erst wenn das nicht reicht, wandern die Stempel in Schubladen (zuerst **Plus**, **Minus** und **Weitere**, dann **Punkte** und **Weitere**, zuletzt eine Schublade **Stempel**). Eine Schublade zeigt den daraus gewählten Stempel; antippen zeigt die anderen.
 
 | Werkzeug | Funktion |

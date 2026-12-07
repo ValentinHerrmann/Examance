@@ -53,7 +53,7 @@ The demo exercises put `\BE` inside their solutions (checkmark per scored part).
 | `seed-share.mjs` | Result sharing with slips (`.state/result-links.json`), student objections, one reply |
 | `seed-agent.mjs [probe]` | Agent token in Settings (`.state/agent-token`) and the scripted AI marking over the real connector |
 | `seed-grades.mjs [scheme\|sheets\|grades\|participation\|scans\|font]` | Gradebooks, criterion sheets and presentations, participation and seating, late problem scans, exam font size |
-| `capture.mjs`, `assets.py` | Dark-theme screenshots and crops (`node capture.mjs tour-…` for the 1280 px UI tour set; `node capture.mjs guide-…` and `python assets.py guide` for the user-guide set in `docs/screenshots/guide/`) |
+| `capture.mjs`, `capture-year.mjs`, `assets.py` | Dark-theme screenshots (`capture-year.mjs`: start page, gradebook, criterion sheets, participation on a Pixel 7, scan repair, font size, stamp preview) and crops (`node capture.mjs tour-…` for the 1280 px UI tour set; `node capture.mjs guide-…` and `python assets.py guide` for the user-guide set in `docs/screenshots/guide/`) |
 | `relatex.mjs "<name>[|<variant>]" …` | Pushes changed exercise LaTeX from `data/library.json` into an already seeded instance |
 | `export-example.mjs` | Writes the in-app example data (`frontend/static/example-data/`) from the seeded instance |
 | `showcase.mjs <raw> <hash>` | Swaps the MC showcase booklet (`showcase` in `data/classes.json`; `mkscans.py` prints both prefixes) into an already seeded instance |

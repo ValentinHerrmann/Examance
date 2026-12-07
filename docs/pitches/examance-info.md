@@ -4,7 +4,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· Funktionsweise, Datenschutz und Sicherheit</em>'
-footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfläche mit Demodaten · Diagramme: vereinfacht, Details in docs/data_flow_and_security.md'
+footer: 'Examance 0.10 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfläche mit Demodaten · Diagramme: vereinfacht, Details in docs/data_flow_and_security.md'
 ---
 
 <!-- _class: title -->
@@ -32,7 +32,7 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 <div class="card">
 <h3>Ein Werkzeug für Prüfungen auf Papier</h3>
 <dl class="facts">
-<dt>Version</dt><dd>0.9, Beta – für einen begrenzten, begleiteten Einsatz</dd>
+<dt>Version</dt><dd>0.10, Beta – für einen begrenzten, begleiteten Einsatz</dd>
 <dt>Lizenz</dt><dd>MIT, Quellcode vollständig einsehbar, selbst betreibbar</dd>
 <dt>Frontend</dt><dd>SvelteKit / Svelte 5, läuft komplett im Browser</dd>
 <dt>Backend</dt><dd>FastAPI, PostgreSQL, Redis, Docker</dd>
@@ -41,7 +41,7 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 </dl>
 </div>
 <div class="stack">
-<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export.</p></div>
+<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export; dazu ein Notenbuch je Kurs mit Bewertungsbögen für Referate und Mitarbeit am Handy.</p></div>
 <div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine automatische Bewertung. Ein lokaler KI-Agent darf Punkte höchstens vorschlagen; jeden Vorschlag bestätigt die Lehrkraft.</p></div>
 </div>
 </div>
@@ -121,7 +121,8 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 
 <figure class="shot h300 bottom"><img src="../screenshots/pitch/05-scan-import.jpg"><figcaption>Nach dem Einlesen: jede Abgabe nur mit Pseudonym-Code</figcaption></figure>
 <ul class="small">
-<li>Statt des Namens klebt der QR-Aufkleber der Schule im Feld auf dem Deckblatt. Der Browser macht daraus ein Pseudonym je Klausur; nur das erreicht den Server. Nicht zugeordnete Abgaben verknüpft man per Code, zusammengerutschte trennt man.</li>
+<li>Statt des Namens klebt der QR-Aufkleber im Feld auf dem Deckblatt; der Browser macht daraus ein Pseudonym je Klausur, nur das erreicht den Server.</li>
+<li>Seiten ohne Aufkleber führt man mit dem Scan des Schülers zusammen, zusammengerutschte trennt man; schiefe Seiten richtet Examance erst nach einer Vorschau gerade aus.</li>
 <li>Vier Passmarken pro Seite; die Lage der Kästchen stammt aus einem leeren Satz der Klausur. Darüber füllt Examance beim Korrigieren auch die gedruckten Punktekästchen und die Tabelle am Ende aus.</li>
 </ul>
 </div>
@@ -225,6 +226,40 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 </div>
 <figure class="shot"><img src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Schüleransicht: korrigierte Arbeit neben der Musterlösung, darunter der Einspruch</figcaption></figure>
 </div>
+
+---
+
+<span class="kicker">Noten im Schuljahr · Notenbuch</span>
+
+<div class="cols" style="grid-template-columns: 8fr 4fr">
+<figure class="shot"><img src="../screenshots/pitch/31-gradebook.jpg"><figcaption>Notenbuch der 10b: Schulaufgabe groß (2 : 1), Kurzarbeit und Abfragen klein</figcaption></figure>
+<div class="stack">
+
+## Jede Note an einem Ort
+
+<ul class="small">
+<li>Bewertungsschema je Kurs aus Vorlagen (etwa Bayern Sek I oder Oberstufe): Kategorien mit Gewicht, Halbjahre, Noten 1–6 mit Tendenz oder 0–15 Punkte.</li>
+<li>Prüfungen des Kurses zählen von selbst mit; Abfragen tippt man ein, Listen fügt man ein oder liest CSV- und Mebis-Bewertungstabellen.</li>
+<li>Die Startseite zeigt offene Aufgaben und Kurse mit fehlenden Noten.</li>
+<li>Noten, Titel und Notizen sind verschlüsselt wie die Prüfungsergebnisse und liegen dort, wo das Konto seine Ergebnisse speichert.</li>
+</ul>
+</div>
+</div>
+
+---
+
+<span class="kicker">Noten im Schuljahr · Referate und Mitarbeit</span>
+
+## Bewertungsbogen am Tag, Mitarbeit im Unterricht
+
+<div class="cols" style="grid-template-columns: 9fr 3fr; gap: 24px">
+<figure class="shot h380"><img src="../screenshots/pitch/36-rubric-grading.jpg"><figcaption>Referat bewerten: Inhalt einmal für die Gruppe, Vortrag je Person</figcaption></figure>
+<figure class="shot h380"><img src="../screenshots/pitch/38-participation-phone.jpg"><figcaption>Mitarbeit am Handy</figcaption></figure>
+</div>
+<ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
+<li>Bewertungsbögen (Kriterien mit Stufen und Faktor oder Note je Kriterium) liegen ohne Schülerdaten in der Bibliothek; Gruppen, Termine, Themen und Bewertungen sind verschlüsselt.</li>
+<li>Mitarbeit: ein Tipp je Beitrag, mit Datum; spätere Änderungen und Löschungen bleiben im Protokoll sichtbar; daraus ein Notenvorschlag, den die Lehrkraft übernimmt oder ändert. Sitzpläne gehören zum Kurs.</li>
+</ul>
 
 ---
 

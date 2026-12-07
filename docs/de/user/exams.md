@@ -121,6 +121,8 @@ Darunter sind die Optionen gruppiert:
 
 **Schriftgröße** legt die Grundgröße der ganzen Arbeit und des Erwartungshorizonts fest: **10 pt** (Standard), **11 pt** oder **12 pt**, zum Beispiel für den Nachteilsausgleich. Überschriften und kleinere Texte wachsen mit. Aufgaben werden in 10 pt geschrieben und in der Vorschau gezeigt; eine größere Schrift kann deshalb ihr Layout verschieben: Zeilen brechen anders um, Tabellen, Grafiken und Antwortfelder werden breiter oder rutschen auf die nächste Seite. Prüfen Sie vor dem Drucken die Vorschau der ganzen Arbeit.
 
+![Schriftgröße im Schritt Layout](../../screenshots/pitch/44-exam-font-size.jpg)
+
 ### Korrektur außerhalb von Examance {#digital-grading}
 
 Jede Scanhilfe ist unter **Bewertung und Scanhilfen** ein eigener Schalter; eine abgeschaltete Hilfe lässt ihren Platz frei, alles andere bleibt genau an seinem Platz:

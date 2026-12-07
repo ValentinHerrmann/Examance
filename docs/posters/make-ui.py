@@ -1,4 +1,4 @@
-"""Writes the UI poster (examance-ui.md, 3 pages) and the UI deck (../pitches/examance-ui.md) from one caption list.
+"""Writes the UI poster (examance-ui.md, 4 pages) and the UI deck (../pitches/examance-ui.md) from one caption list.
 Poster images sit in justified rows or two columns; the split and order per page are searched so they fill the page."""
 import functools
 import itertools
@@ -34,6 +34,19 @@ S = {
     "share": ("tour/t-share.jpg", "An die Schüler senden", "Zettel zum Austeilen, E-Mail, Artemis oder Mebis-Rückmeldedateien; Gültigkeit und Schutz wählen Sie", "niemand sieht eine fremde Arbeit"),
     "student": ("08d-student-result.jpg", "Was der Schüler sieht", "Die korrigierte Arbeit neben der Musterlösung, im Browser entschlüsselt", "ohne Konto, ohne App"),
     "objection": ("08f-objection-reply.jpg", "Einsprüche", "Der Schüler schreibt zu einer Aufgabe, Sie antworten in der Korrekturansicht und passen die Punkte an", "die Arbeit aktualisiert sich unter demselben Link"),
+    "home": ("tour/t-home.jpg", "Startseite", "Offene Aufgaben, Ihre Kurse mit noch fehlenden Noten und die neuesten Prüfungen", "morgens sehen, was ansteht"),
+    "gradebook": ("tour/t-gradebook.jpg", "Notenbuch", "Schulaufgaben, Abfragen und Prüfungen je Kurs, gewichtet nach Kategorien und Halbjahren; die Schnitte rechnen sich selbst", "Prüfungen zählen automatisch mit"),
+    "import": ("32-grade-import.jpg", "Noten importieren", "Liste einfügen, CSV oder Mebis-Bewertungstabelle wählen, Art je Spalte festlegen, Vorschau prüfen", "keine Note zweimal tippen"),
+    "rubric": ("34-rubric-editor.jpg", "Bewertungsbögen", "Kriterien mit Stufen und Faktor oder einer Note je Kriterium; gemeinsam für die Gruppe oder je Person", "gleiche Maßstäbe für Referate und Projekte"),
+    "plan": ("35-presentation-plan.jpg", "Referate planen", "Gruppen nach Liste bilden, Datum und Thema eintragen, Plan drucken", "der Termin steht, bevor die Gruppe fragt"),
+    "rubricgrade": ("tour/t-rubric.jpg", "Am Tag bewerten", "Inhalt einmal für die Gruppe, den Vortrag für jede Person; die Note ergibt sich aus den Stufen", "direkt nach dem Vortrag fertig"),
+    "participation": ("tour/t-participation.jpg", "Mitarbeit am Handy", "Ein Tipp auf den Namen, ein Tipp auf ++ bis --; daraus wird ein Notenvorschlag", "im Unterricht, nicht abends aus dem Gedächtnis"),
+    "scheme": ("33-grade-scheme.jpg", "Bewertungsschema", "Vorlage wählen (etwa Bayern Sek I), Kategorien gewichten, Halbjahre festlegen", "der Kurs rechnet, wie Ihre Schule rechnet"),
+    "plist": ("40-participation-list.jpg", "Mitarbeit", "Einträge je Stunde, daraus ein Notenvorschlag; übernehmen einzeln oder für alle", "die Note bleibt Ihre Entscheidung"),
+    "seating": ("41-seating-plan.jpg", "Sitzplan", "Tische setzen, Schüler auf ihre Plätze tippen; Einträge direkt am Platz", "die Klasse so, wie sie sitzt"),
+    "tilt": ("43-scan-tilt.jpg", "Schiefe Scans", "Examance erkennt schiefe Seiten und zeigt die gerade ausgerichtete Vorschau; gedreht wird nur, was Sie anhaken", "der Scan selbst bleibt unverändert"),
+    "merge": ("42-scan-merge.jpg", "Scans zusammenführen", "Seiten ohne Aufkleber dem richtigen Schüler zuordnen oder mit seinem Scan zusammenführen", "keine Seite geht verloren"),
+    "fontsize": ("44-exam-font-size.jpg", "Schriftgröße", "Die ganze Prüfung in 10, 11 oder 12 pt, etwa für den Nachteilsausgleich", "größer, ohne die Aufgaben anzufassen"),
 }
 
 
@@ -106,7 +119,7 @@ def _row_fits(rows, per_row):
 
 
 def layout(items, avail, fixed_last=None, reorder=True, per_row=3):
-    """Best order and row split: fill `avail` px without exceeding it, images at least 300 px wide."""
+    """Best order and row split: fill `avail` px without exceeding it, images at least 300 px wide; None when no split fits."""
     best = None
     pool = [k for k in items if k != fixed_last]
     for perm in (itertools.permutations(pool) if reorder else [pool]):
@@ -121,6 +134,8 @@ def layout(items, avail, fixed_last=None, reorder=True, per_row=3):
             score = (avail - total) - 0.2 * min(min(_widths(rows)), 420)
             if best is None or score < best[0]:
                 best = (score, rows, total)
+    if best is None:
+        return None
     rows, total = best[1], best[2]
     global CRYPTO_ASPECT
     # The card has no intrinsic shape: narrow it until its row takes the leftover height.
@@ -195,9 +210,9 @@ def fig(k, col=False):
 
 
 PRIVACY = [
-    ("Ende-zu-Ende verschlüsselt", "Namen, Scans, Punkte und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden."),
+    ("Ende-zu-Ende verschlüsselt", "Namen, Scans, Punkte, Noten und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden."),
     ("Schlüssel bleibt bei Ihnen", "Anmeldung mit Passkey oder zwei Faktoren; unverpackt verlässt der Schlüssel Ihr Gerät nie."),
-    ("Server sieht keine Schülerdaten", "Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl."),
+    ("Server sieht keine Schülerdaten", "Lesbar sind nur Aufgaben, leere Bewertungsbögen, Klausurdaten und die pseudonyme Gesamtpunktzahl."),
     ("Anonym korrigieren", "Ein QR-Aufkleber ersetzt den Namen, Ihr Browser macht daraus ein Pseudonym je Klausur."),
     ("Sie wählen den Speicherort", "Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser."),
     ("KI nur lokal", "Schülerdaten erhält ein Agent nur mit eigenem Zugang, in einem lokalen KI-Client."),
@@ -223,6 +238,8 @@ def page_md(items, avail):
     a, b, wa, wb = masonry(items, avail)
     mwaste = avail - max(col_h(a, wa), col_h(b, wb)) + max(0, W - CGAP - wa - wb) * 1.5
     rows = layout(items, avail)
+    if rows is None:  # no row split fits (a tall phone shot): columns only
+        return masonry_md(items, avail)
     rwaste = avail - sum(row_h(r) for r in rows)
     print(f"page: masonry waste {mwaste:.0f}, rows waste {rwaste:.0f}")
     return masonry_md(items, avail) if mwaste <= rwaste else rows_md(rows)
@@ -234,19 +251,22 @@ theme: examance-poster
 size: a3
 paginate: false
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· {URL}</em>'
-footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.10 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 """
 PART1 = ["library", "editor", "mc", "setup", "layout", "variantdiff", "proposal", "shared"]
 PART2 = ["grading", "boxes", "mcreview", "ai", "results", "variant"]
 PART3 = ["courses", "rollover", "timer", "print", "paper", "share", "student", "objection"]
+PART4 = ["home", "gradebook", "scheme", "rubric", "plan", "rubricgrade", "plist", "seating"]
 KICKED = 1538 - 180       # content bottom minus where the first row starts (measured in the PDF)
 poster = (FM + '\n<!-- _class: tour -->\n\n<span class="kicker">Teil 1 · Erstellen</span>\n\n# Von der Aufgabe zur druckfertigen Klausur.\n\n'
           + page_md(PART1, KICKED - 16)  # the caption estimate runs short over eight captions in a column
           + '\n---\n\n<!-- _class: tour -->\n\n<span class="kicker">Teil 2 · Korrigieren und auswerten</span>\n\n# Anonym bewerten, fair vergleichen.\n\n'
           + rows_md(layout([*PART2, "crypto"], KICKED, "crypto"))
           + '\n---\n\n<!-- _class: tour -->\n\n<span class="kicker">Teil 3 · Kurse, Druck und Rückgabe</span>\n\n# Einmal eintragen, korrigiert zurückgeben.\n\n'
-          + page_md(PART3, KICKED - 16))
+          + page_md(PART3, KICKED - 16)
+          + '\n---\n\n<!-- _class: tour -->\n\n<span class="kicker">Teil 4 · Noten im Schuljahr</span>\n\n# Jede Note an einem Ort, das ganze Jahr.\n\n'
+          + page_md(PART4, KICKED - 16))
 (HERE / "examance-ui.md").write_text(poster)
 
 DECK_FM = f"""---
@@ -255,7 +275,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· {URL}</em>'
-footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.10 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 """
 
@@ -290,13 +310,15 @@ deck = (DECK_FM + f"""
 </div>
 """
         + divider(1, "Von der Aufgabe zur druckfertigen Klausur.", "Aufgaben einmal schreiben, in Minuten zur Klausur zusammenstellen, mit dem Kollegium teilen.")
-        + "".join(shot_slide(k, "Teil 1 · Erstellen") for k in ["library", "editor", "mc", "builder", "setup", "layout", "variantdiff", "proposal", "shared"])
+        + "".join(shot_slide(k, "Teil 1 · Erstellen") for k in ["library", "editor", "mc", "builder", "setup", "layout", "fontsize", "variantdiff", "proposal", "shared"])
         + divider("Kurse", "Einmal eintragen, jedes Jahr weiterverwenden.", "Klassenlisten aus Mebis oder Excel, Zeitzuschläge und Großdruck bleiben beim Schüler – über alle Prüfungen und Schuljahre.")
         + "".join(shot_slide(k, "Kurse") for k in ["courses", "rollover", "timer"])
         + divider(2, "Anonym bewerten, fair vergleichen.", "Auf Papier oder am Bildschirm korrigieren – beide Wege enden in derselben Auswertung.")
-        + "".join(shot_slide(k, "Teil 2 · Korrigieren und auswerten") for k in ["print", "paper", "grading", "boxes", "pass", "ai", "mcreview", "results", "variant"])
+        + "".join(shot_slide(k, "Teil 2 · Korrigieren und auswerten") for k in ["print", "paper", "merge", "tilt", "grading", "boxes", "pass", "ai", "mcreview", "results", "variant"])
         + divider(3, "Korrigierte Arbeiten zurückgeben.", "Jeder Schüler bekommt seine Arbeit über einen eigenen verschlüsselten Link – mit Musterlösung und, wenn Sie wollen, mit Einspruch.")
         + "".join(shot_slide(k, "Teil 3 · Zurückgeben") for k in ["share", "student", "objection"])
+        + divider(4, "Jede Note an einem Ort, das ganze Jahr.", "Notenbuch je Kurs, Referate mit Bewertungsbogen, Mitarbeit am Handy – verschlüsselt wie die Prüfungsergebnisse.")
+        + "".join(shot_slide(k, "Teil 4 · Noten im Schuljahr") for k in ["home", "gradebook", "import", "scheme", "rubric", "plan", "rubricgrade", "participation", "plist", "seating"])
         + f"""
 ---
 

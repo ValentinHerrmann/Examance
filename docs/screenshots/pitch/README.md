@@ -1,10 +1,10 @@
 # Pitch screenshots
 
-Real captures of the current UI (German, dark theme to match the decks, 1600×1000 at 2×), each clipped to the element it shows, taken from the local demo instance in [`../../demo-instance/`](../../demo-instance/README.md) with **demo data only**: invented accounts at `gymnasium-example.de`, courses across two school years, synthetic scans with pseudonymous QR codes. Grading, MC detection and statistics are the app's own results on that data. Regenerate with `docs/demo-instance/setup.sh` (or `capture.mjs` + `assets.py` for single files).
+Real captures of the current UI (German, dark theme to match the decks, 1600×1000 at 2×), each clipped to the element it shows, taken from the local demo instance in [`../../demo-instance/`](../../demo-instance/README.md) with **demo data only**: invented accounts at `gymnasium-example.de`, courses across two school years, synthetic scans with pseudonymous QR codes. Grading, MC detection and statistics are the app's own results on that data. Regenerate with `docs/demo-instance/setup.sh` (or `capture.mjs` / `capture-year.mjs` + `assets.py` for single files).
 
 | File | Shows |
 |---|---|
-| `01-dashboard.jpg` | Exam overview |
+| `01-dashboard.jpg` | Exam list (`/exams`) |
 | `02-library.jpg` | Exercise library, one exercise with variants Gruppe A/B |
 | `03-exercise-editor.jpg`, `03b-mc-editor.jpg` | LaTeX editor with live preview; structured multiple-choice editor |
 | `04-exam-builder.jpg`, `04b-exam-setup.jpg` | New-exam dialog (course first); exercise list of an exam |
@@ -25,7 +25,13 @@ Real captures of the current UI (German, dark theme to match the decks, 1600×10
 | `25-exam-students.jpg`, `26-examtimer.jpg` | Students of an exam (time extensions, large print); Examtimer export |
 | `27-trash.jpg` | Trash with a deleted exam whose statistics are kept |
 | `28-settings-agents.jpg`, `29-agent-access.jpg` | AI agents in the settings; creating an access token |
-| `tour/t-*.jpg` | UI tour poster crops from a narrower 1280 px window (`capture.mjs tour-*`); `t-mc-review` is the showcase booklet (A crossed, D cancelled and re-crossed and flagged unsure: 0.5 of 2 points); `t-variant-diff` compares Gruppe A and B; `t-score-boxes` joins the booklet with its filled score boxes and the part rows of `06-grading` |
+| `30-home.jpg` | Start page: open tasks, courses with unfinished grades, newest exams |
+| `31-gradebook.jpg`, `32-grade-import.jpg`, `33-grade-scheme.jpg` | Gradebook of 10b (Schulaufgabe weighted 2 : 1, exam counted in); a pasted grade list with its preview; the course's grading scheme |
+| `34-rubric-editor.jpg`, `35-presentation-plan.jpg`, `36-rubric-grading.jpg`, `37-presentation-results.jpg` | Criterion sheet "Referat"; Q11's presentations planned in groups with dates and topics; grading on the day (content for the group, talk per person); results |
+| `38-participation-phone.jpg`, `39-participation-note.jpg`, `40-participation-list.jpg`, `41-seating-plan.jpg` | Participation on a phone; logging a note with one tap; suggested grades with three taken over; seating plan with group tables |
+| `42-scan-merge.jpg`, `43-scan-tilt.jpg` | A scan without sticker joined to the student's scan; a tilted page beside its straightened preview |
+| `44-exam-font-size.jpg`, `45-stamp-preview.jpg` | Exam printed in 12 pt; the "?" stamp previewed under the pointer before it lands |
+| `tour/t-*.jpg` | UI tour poster crops from a narrower 1280 px window (`capture.mjs tour-*`, `capture-year.mjs tour-*`; `t-participation` is the phone capture); `t-mc-review` is the showcase booklet (A crossed, D cancelled and re-crossed and flagged unsure: 0.5 of 2 points); `t-variant-diff` compares Gruppe A and B; `t-score-boxes` joins the booklet with its filled score boxes and the part rows of `06-grading` |
 | `examance-logo.png` | App logo (from `frontend/static/favicon.png`) |
 
 Never use real pupil data or a production account.

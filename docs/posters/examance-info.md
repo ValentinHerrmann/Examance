@@ -4,14 +4,14 @@ theme: examance-poster
 size: a3
 paginate: false
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· Funktionsweise, Datenschutz und Sicherheit</em>'
-footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfläche mit Demodaten · Details: docs/data_flow_and_security.md · examance.de'
+footer: 'Examance 0.10 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfläche mit Demodaten · Details: docs/data_flow_and_security.md · examance.de'
 ---
 
 <span class="kicker">Teil 1 · Was Examance tut und wie</span>
 
 # Klausuren in LaTeX setzen, auf Papier schreiben, anonym bewerten.
 
-<p class="lead">Aufgabenbibliothek, Kurse, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – eine Web-Anwendung unter MIT-Lizenz (Beta 0.9). Korrigiert wird auf Papier oder anonym am Bildschirm; Schülerdaten verschlüsselt der Browser, bevor sie gespeichert werden.</p>
+<p class="lead">Aufgabenbibliothek, Kurse mit Notenbuch, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – eine Web-Anwendung unter MIT-Lizenz (Beta 0.10). Korrigiert wird auf Papier oder anonym am Bildschirm; Schülerdaten verschlüsselt der Browser, bevor sie gespeichert werden.</p>
 
 <figure class="diagram" style="margin-top:14px"><img src="../pitches/diagrams/pipeline.svg"></figure>
 
@@ -22,7 +22,7 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 <div class="feat">
 <div class="card"><span class="tag blue">Erstellen</span><h3>Bibliothek und Editor</h3><p>LaTeX mit Bausteinen per Klick und PDF-Vorschau; Punkte im Text, Teilaufgaben, Varianten und Versionen.</p></div>
 <div class="card"><span class="tag blue">Erstellen</span><h3>Klausur setzen</h3><p>Kurs wählen, Aufgaben anhaken, Layout per Vorlage, Druckplan – Prüfung und Lösung als PDF, gesetzt auf dem Server oder im Browser.</p></div>
-<div class="card"><span class="tag teal">Kurse</span><h3>Schüler über Jahre</h3><p>Mebis- oder Excel-Listen, Zeitzuschlag und A3-Großdruck je Schüler, Examtimer, Übergang ins nächste Schuljahr.</p></div>
+<div class="card"><span class="tag teal">Kurse und Noten</span><h3>Das ganze Schuljahr</h3><p>Mebis-Listen, Zeitzuschläge, Übergang ins nächste Schuljahr; Notenbuch mit Gewichtung, Bewertungsbögen für Referate, Mitarbeit mit Sitzplan am Handy.</p></div>
 <div class="card"><span class="tag teal">Gemeinsam</span><h3>Teilen und Vorschläge</h3><p>Nur Aufgabentexte, nie Schülerdaten. Kopien übernehmen, Verbesserungen vorschlagen, die Autorin entscheidet.</p></div>
 <div class="card"><span class="tag amber">Korrigieren</span><h3>Papier oder Scan</h3><p>Punkte eintippen oder aus Excel einfügen – oder ein Scan-PDF: QR-Zuordnung, Stempel je Teilaufgabe, nach Aufgaben mit Musterlösung, MC-Erkennung mit Prüfansicht.</p></div>
 <div class="card"><span class="tag amber">KI</span><h3>Vorschläge, keine Noten</h3><p>Ein lokaler KI-Agent kann Haken setzen und Punkte vorschlagen; sie zählen erst, wenn die Lehrkraft sie bestätigt.</p></div>
@@ -35,7 +35,7 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Screenshots: echte Oberfl
 <div class="cols band" style="gap:14px; grid-template-columns: repeat(4, 1fr)">
 <figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>Aufgabeneditor: LaTeX links, Satz rechts</figcaption></figure>
 <figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/tour/t-score-boxes.jpg"><figcaption>Korrektur ohne Namen, Punkte je Teilaufgabe</figcaption></figure>
-<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/06d-ai-review.jpg"><figcaption>KI-Vorschlag: bestätigen oder ändern</figcaption></figure>
+<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/31-gradebook.jpg"><figcaption>Notenbuch: Prüfungen zählen mit</figcaption></figure>
 <figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Rückgabe: korrigierte Arbeit per Link</figcaption></figure>
 </div>
 

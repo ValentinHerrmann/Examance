@@ -22,6 +22,10 @@ Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am P
 - **Was eingetragen ist**: Jede Zeile und jeder Platz zeigt die Einträge der Person als kleine Kürzel (am Platz die neuesten), mit einer Sprechblase, wenn ein Eintrag einen Kommentar hat.
 - **Anzahl der Einträge**: Jede Zeile zeigt, wie viele Einträge die Person im Zeitraum hat. Alle Einträge zählen, auch solche, die für die Note nichts bedeuten (zum Beispiel ein reiner Kommentar). Liegt die Anzahl unter der Mindestzahl, ist sie hervorgehoben.
 
+![Mitarbeit auf dem Handy: Klassenliste mit Einträgen, Anzahl und Notenvorschlag](../../screenshots/pitch/38-participation-phone.jpg)
+
+![Ein Tipp auf ein Symbol speichert den Eintrag](../../screenshots/pitch/39-participation-note.jpg)
+
 ## Einträge ändern und löschen {#log}
 
 Das Uhr-Symbol öffnet das Protokoll einer Person mit allen Einträgen: Datum, Bewertung, Kommentar und den Zeitpunkt, zu dem der Eintrag aufgenommen wurde.
@@ -45,6 +49,8 @@ Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschir
 
 Änderungen werden automatisch gespeichert. Der Sitzplan ist wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Schülerin oder eines Schülers](courses.md) verschwindet auch ihr Platz.
 
+![Sitzplan mit den Einträgen auf jedem Platz](../../screenshots/pitch/41-seating-plan.jpg)
+
 ## Eigene Symbole und Berechnung {#symbols}
 
 Das **Regler-Symbol** auf der Seite Mitarbeit öffnet **Symbole und Notenvorschlag**: welche Note jedes Symbol zählt (zum Beispiel `+` = 1, `o` = 3, `-` = 5) und wie der Vorschlag berechnet wird. Dieselben Einstellungen gehören zum Bewertungsschema des Kurses im Notenbuch.
@@ -63,6 +69,8 @@ Ist ein Zeitraum gewählt, endet jede Zeile der Liste mit einem Auswahlfeld für
 - **Alle übernehmen** (über der Liste) tut das für die ganze Klasse in einem Schritt (mit **Rückgängig**). Es überspringt Personen mit **zu wenig Einträgen** und lässt Noten, die Sie selbst gesetzt haben, stehen.
 - Ändert sich der Vorschlag später (Sie tragen neue Einträge ein), erscheint **geändert** neben der Note. Übernehmen Sie dann neu oder lassen Sie die Note stehen.
 - Wählen Sie eine andere Note, oder ändern Sie die Notenskala des Kurses, ist es Ihre eigene Note, und die Markierung „geändert“ verschwindet.
+
+![Mitarbeitsnoten: Vorschlag, Anzahl und die gesetzte Note](../../screenshots/pitch/40-participation-list.jpg)
 
 ## Datenschutz {#privacy}
 

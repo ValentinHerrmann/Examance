@@ -59,8 +59,8 @@ function grade(i, col) {
 }
 
 /** "Noten importieren": paste a table or choose a file, give every column its type (and title), import. */
-async function importGrades(key, { text, file, types, titles = [] }) {
-  if (done[`import-${key}`]) return;
+async function importGrades(key, { text, file, types, titles = [], tag = key }) {
+  if (done[`import-${tag}`]) return;
   await page.goto(`${BASE}/courses/${COURSES[key]}/grades`);
   await page.getByRole('button', { name: 'Noten importieren' }).click();
   const d = page.getByRole('dialog').last();
@@ -77,7 +77,21 @@ async function importGrades(key, { text, file, types, titles = [] }) {
   await e.getByRole('button', { name: /Noten importieren$/ }).click();
   await e.waitFor({ state: 'hidden', timeout: 30000 });
   await page.waitForTimeout(2500);
-  flag(`import-${key}`);
+  flag(`import-${tag}`);
+}
+
+/** Move an item into another category through its edit dialog (an import has no category column). */
+async function setCategory(key, title, category) {
+  if (done[`category-${key}`]) return;
+  await page.goto(`${BASE}/courses/${COURSES[key]}/grades`);
+  await page.waitForTimeout(4000);
+  await page.locator('main th').filter({ hasText: title }).getByRole('button', { name: /Bearbeiten/ }).first().click();
+  const d = page.getByRole('dialog').last();
+  await d.locator('select').filter({ hasText: category }).selectOption({ label: category });
+  await d.getByRole('button', { name: 'Speichern' }).click();
+  await d.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(2000);
+  flag(`category-${key}`);
 }
 
 /** One-tap entry in the class list: a new direct grade of the given type, graded for the first `count` students only, so it stays open. */
@@ -197,7 +211,8 @@ async function presentation() {
     await page.getByLabel(`Gruppe ${i + 1}: Thema`).fill(topic); // NOSONAR
     await page.waitForTimeout(800); // NOSONAR
   }
-  await page.waitForTimeout(2000);
+  await page.keyboard.press('Tab'); // the last field saves on blur
+  await page.waitForTimeout(4000);
   flag('plan-q11');
   return ids.q11;
 }
@@ -378,6 +393,10 @@ if (!step || step === 'grades') {
   await importGrades('10b', { text: table10b, types: ['Abfrage / Rechenschaftsablage', 'Praktische Leistung'] });
   await importGrades('10a', { file: mebisSheet(), types: ['Projektarbeit'], titles: ['Website-Projekt'] });
   await tapGrades('10b', 'Abfrage / Rechenschaftsablage', 15);
+  // A Schulaufgabe written on paper outside Examance: the large category, weighted 2 : 1.
+  const sa = ['Name;Schulaufgabe 1', ...STUDENTS['10b'].map((s, i) => `${s.name};${grade(i, 4)}`)].join('\n');
+  await importGrades('10b', { text: sa, types: ['Andere'], titles: ['Schulaufgabe 1'], tag: '10b-sa' });
+  await setCategory('10b', 'Schulaufgabe 1', 'Große Leistungsnachweise');
 }
 if (!step || step === 'participation') await participation();
 if (!step || step === 'scans') await lateScans();

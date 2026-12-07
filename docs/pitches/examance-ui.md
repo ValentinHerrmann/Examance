@@ -4,7 +4,7 @@ theme: examance
 paginate: true
 size: 16:9
 header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· examance.de</em>'
-footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
+footer: 'Examance 0.10 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 
 <!-- _class: title -->
@@ -91,6 +91,16 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Dem
 ## Layout
 
 <figure><img src="../screenshots/pitch/tour/t-layout.jpg"><figcaption>Vorlage wählen, Scanhilfen, Aufkleber oder personalisierte Hefte; die Skizze zeigt, was wo steht – <em>eine Seite für alles, was gedruckt wird</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 1 · Erstellen</span>
+
+## Schriftgröße
+
+<figure><img src="../screenshots/pitch/44-exam-font-size.jpg"><figcaption>Die ganze Prüfung in 10, 11 oder 12 pt, etwa für den Nachteilsausgleich – <em>größer, ohne die Aufgaben anzufassen</em></figcaption></figure>
 
 ---
 
@@ -191,6 +201,26 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Dem
 ## Papierkorrektur
 
 <figure><img src="../screenshots/pitch/tour/t-paper-entry.jpg"><figcaption>Punkte tippen oder aus Excel einfügen – <em>Auswertung auch ohne Scanner</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 2 · Korrigieren und auswerten</span>
+
+## Scans zusammenführen
+
+<figure><img src="../screenshots/pitch/42-scan-merge.jpg"><figcaption>Seiten ohne Aufkleber dem richtigen Schüler zuordnen oder mit seinem Scan zusammenführen – <em>keine Seite geht verloren</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 2 · Korrigieren und auswerten</span>
+
+## Schiefe Scans
+
+<figure><img src="../screenshots/pitch/43-scan-tilt.jpg"><figcaption>Examance erkennt schiefe Seiten und zeigt die gerade ausgerichtete Vorschau; gedreht wird nur, was Sie anhaken – <em>der Scan selbst bleibt unverändert</em></figcaption></figure>
 
 ---
 
@@ -304,12 +334,122 @@ footer: 'Examance 0.9 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit Dem
 
 ---
 
+<!-- _class: statement -->
+
+<span class="kicker">Teil 4</span>
+
+# Jede Note an einem Ort, das ganze Jahr.
+
+<p class="lead">Notenbuch je Kurs, Referate mit Bewertungsbogen, Mitarbeit am Handy – verschlüsselt wie die Prüfungsergebnisse.</p>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Startseite
+
+<figure><img src="../screenshots/pitch/tour/t-home.jpg"><figcaption>Offene Aufgaben, Ihre Kurse mit noch fehlenden Noten und die neuesten Prüfungen – <em>morgens sehen, was ansteht</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Notenbuch
+
+<figure><img src="../screenshots/pitch/tour/t-gradebook.jpg"><figcaption>Schulaufgaben, Abfragen und Prüfungen je Kurs, gewichtet nach Kategorien und Halbjahren; die Schnitte rechnen sich selbst – <em>Prüfungen zählen automatisch mit</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Noten importieren
+
+<figure><img src="../screenshots/pitch/32-grade-import.jpg"><figcaption>Liste einfügen, CSV oder Mebis-Bewertungstabelle wählen, Art je Spalte festlegen, Vorschau prüfen – <em>keine Note zweimal tippen</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Bewertungsschema
+
+<figure><img src="../screenshots/pitch/33-grade-scheme.jpg"><figcaption>Vorlage wählen (etwa Bayern Sek I), Kategorien gewichten, Halbjahre festlegen – <em>der Kurs rechnet, wie Ihre Schule rechnet</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Bewertungsbögen
+
+<figure><img src="../screenshots/pitch/34-rubric-editor.jpg"><figcaption>Kriterien mit Stufen und Faktor oder einer Note je Kriterium; gemeinsam für die Gruppe oder je Person – <em>gleiche Maßstäbe für Referate und Projekte</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Referate planen
+
+<figure><img src="../screenshots/pitch/35-presentation-plan.jpg"><figcaption>Gruppen nach Liste bilden, Datum und Thema eintragen, Plan drucken – <em>der Termin steht, bevor die Gruppe fragt</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Am Tag bewerten
+
+<figure><img src="../screenshots/pitch/tour/t-rubric.jpg"><figcaption>Inhalt einmal für die Gruppe, den Vortrag für jede Person; die Note ergibt sich aus den Stufen – <em>direkt nach dem Vortrag fertig</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Mitarbeit am Handy
+
+<figure><img src="../screenshots/pitch/tour/t-participation.jpg"><figcaption>Ein Tipp auf den Namen, ein Tipp auf ++ bis --; daraus wird ein Notenvorschlag – <em>im Unterricht, nicht abends aus dem Gedächtnis</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Mitarbeit
+
+<figure><img src="../screenshots/pitch/40-participation-list.jpg"><figcaption>Einträge je Stunde, daraus ein Notenvorschlag; übernehmen einzeln oder für alle – <em>die Note bleibt Ihre Entscheidung</em></figcaption></figure>
+
+---
+
+<!-- _class: shotslide -->
+
+<span class="kicker">Teil 4 · Noten im Schuljahr</span>
+
+## Sitzplan
+
+<figure><img src="../screenshots/pitch/41-seating-plan.jpg"><figcaption>Tische setzen, Schüler auf ihre Plätze tippen; Einträge direkt am Platz – <em>die Klasse so, wie sie sitzt</em></figcaption></figure>
+
+---
+
 <!-- _class: center -->
 
 <span class="kicker">Datenschutz</span>
 
 # Schülerdaten sind nur mit Ihrem Schlüssel lesbar.
 
-<div class="cols3" style="margin-top:10px"><div class="card ok"><h3>Ende-zu-Ende verschlüsselt</h3><p class="small" style="margin:0">Namen, Scans, Punkte und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden.</p></div><div class="card ok"><h3>Schlüssel bleibt bei Ihnen</h3><p class="small" style="margin:0">Anmeldung mit Passkey oder zwei Faktoren; unverpackt verlässt der Schlüssel Ihr Gerät nie.</p></div><div class="card ok"><h3>Server sieht keine Schülerdaten</h3><p class="small" style="margin:0">Lesbar sind nur Aufgaben, Klausurdaten und die pseudonyme Gesamtpunktzahl.</p></div><div class="card ok"><h3>Anonym korrigieren</h3><p class="small" style="margin:0">Ein QR-Aufkleber ersetzt den Namen, Ihr Browser macht daraus ein Pseudonym je Klausur.</p></div><div class="card ok"><h3>Sie wählen den Speicherort</h3><p class="small" style="margin:0">Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser.</p></div><div class="card ok"><h3>KI nur lokal</h3><p class="small" style="margin:0">Schülerdaten erhält ein Agent nur mit eigenem Zugang, in einem lokalen KI-Client.</p></div></div>
+<div class="cols3" style="margin-top:10px"><div class="card ok"><h3>Ende-zu-Ende verschlüsselt</h3><p class="small" style="margin:0">Namen, Scans, Punkte, Noten und Anmerkungen verschlüsselt der Browser (AES-256-GCM), bevor sie gespeichert werden.</p></div><div class="card ok"><h3>Schlüssel bleibt bei Ihnen</h3><p class="small" style="margin:0">Anmeldung mit Passkey oder zwei Faktoren; unverpackt verlässt der Schlüssel Ihr Gerät nie.</p></div><div class="card ok"><h3>Server sieht keine Schülerdaten</h3><p class="small" style="margin:0">Lesbar sind nur Aufgaben, leere Bewertungsbögen, Klausurdaten und die pseudonyme Gesamtpunktzahl.</p></div><div class="card ok"><h3>Anonym korrigieren</h3><p class="small" style="margin:0">Ein QR-Aufkleber ersetzt den Namen, Ihr Browser macht daraus ein Pseudonym je Klausur.</p></div><div class="card ok"><h3>Sie wählen den Speicherort</h3><p class="small" style="margin:0">Ergebnisse verschlüsselt auf dem Schulserver oder nur in diesem Browser.</p></div><div class="card ok"><h3>KI nur lokal</h3><p class="small" style="margin:0">Schülerdaten erhält ein Agent nur mit eigenem Zugang, in einem lokalen KI-Client.</p></div></div>
 
 <p class="lead" style="margin-top:18px">Ausprobieren: <strong>examance.de</strong> · Details zu Technik und Datenschutz in der Informationspräsentation.</p>

@@ -120,6 +120,8 @@ Below them the options are grouped:
 
 **Font size** sets the base size of the whole exam and its solution: **10 pt** (default), **11 pt** or **12 pt**, for example for students with extra accommodations. Headings and smaller text grow with it. Exercises are written and previewed at 10 pt, so a larger size can break their layout: lines wrap differently, and tables, figures and answer fields can grow wider or move to the next page. Check the preview of the whole exam before you print.
 
+![Font size in the layout step](../screenshots/pitch/44-exam-font-size.jpg)
+
 ### Grading outside Examance {#digital-grading}
 
 Each scan aid is a switch of its own under **Grading and scan aids**; a switched-off aid leaves its room empty, everything else stays exactly where it is:

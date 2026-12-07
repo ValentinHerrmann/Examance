@@ -11,7 +11,7 @@ export const BASE = process.env.DEMO_FRONTEND ?? 'http://localhost:4173';
 export const SHOTS = path.join(STATE, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
-const { chromium } = await import(path.join(ROOT, 'frontend/node_modules/playwright/index.mjs'));
+const { chromium, devices } = await import(path.join(ROOT, 'frontend/node_modules/playwright/index.mjs'));
 export const ACCOUNTS = JSON.parse(fs.readFileSync(path.join(HERE, 'data/accounts.json'), 'utf8'));
 
 export function readState(name, fallback) {
@@ -22,13 +22,15 @@ export function writeState(name, value) {
   fs.writeFileSync(path.join(STATE, name), JSON.stringify(value, null, 1));
 }
 
-/** Launch a persistent profile per account. Dark theme and German UI unless overridden. */
-export async function open({ profile, theme = 'dark', locale = 'de', width = 1600, height = 1000, scale = 2 } = {}) {
+/** Launch a persistent profile per account (or a named *device*). Dark theme and German UI unless overridden. */
+export async function open({ profile, theme = 'dark', locale = 'de', width = 1600, height = 1000, scale = 2, device } = {}) {
+  // A named phone or tablet brings its own viewport, scale and touch.
+  const screen = device ? { ...devices[device] } : { viewport: { width, height }, deviceScaleFactor: scale };
+  delete screen.defaultBrowserType;
   const ctx = await chromium.launchPersistentContext(path.join(STATE, `profile-${profile}`), {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
-    viewport: { width, height },
-    deviceScaleFactor: scale,
+    ...screen,
     locale: locale === 'de' ? 'de-DE' : 'en-US',
     // Native date fields follow the browser's UI language, not the context locale.
     args: [`--lang=${locale === 'de' ? 'de-DE' : 'en-US'}`],
@@ -130,6 +132,35 @@ export async function shot(page, name, opts = {}) {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), ...opts });
   console.log('shot', name);
 }
+
+/** Screenshot *target* (a locator, default the whole window) with *pad* px around it, cut to the window. */
+export async function snap(page, name, target, pad = 12) {
+  if (!target) return shot(page, name);
+  const loc = target.first();
+  await loc.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const b = await loc.boundingBox();
+  const vp = page.viewportSize();
+  const x = Math.max(0, b.x - pad);
+  const y = Math.max(0, b.y - pad);
+  await shot(page, name, { clip: { x, y, width: Math.min(vp.width - x, b.width + 2 * pad), height: Math.min(vp.height - y, b.height + 2 * pad) } });
+}
+
+/** Scroll the app's single scroller so `locator` sits *offset* px below the top. */
+export async function scrollTo(page, locator, offset = 90) {
+  await locator.first().evaluate((el, off) => {
+    const main = document.querySelector('.app-main');
+    main.scrollTo(0, el.getBoundingClientRect().top + main.scrollTop - off);
+  }, offset);
+  await page.waitForTimeout(600);
+}
+
+export async function go(page, path, wait = 4500) {
+  await page.goto(BASE + path);
+  await page.waitForTimeout(wait);
+}
+
+export const dialog = (page) => page.getByRole('dialog').last();
 
 /** Replace a CodeMirror editor's content inside `scope`. */
 export async function setCodeMirror(page, scope, value, index = 0) {

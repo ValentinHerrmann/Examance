@@ -6,6 +6,8 @@ editLink: false
 
 Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten und Leistungsnachweise**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr. Schriftliche Tests wie eine Stegreifaufgabe sind Prüfungen: Legen Sie sie unter **Prüfungen** an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.
 
+![Notenbuch eines Kurses: Prüfungen, Abfragen und Referate nach Kategorien, mit Durchschnitten](../../screenshots/pitch/31-gradebook.jpg)
+
 ## Bewertungsschema wählen {#scheme}
 
 Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kurs bewertet wird. Vorlagen:
@@ -23,6 +25,8 @@ Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kur
 - **Symbole** wie ++, +, o, -, --: was jedes in der Notenskala zählt. Ein Symbol ohne Wert ist nur eine Notiz und zählt nie. Jedes Symbol braucht einen eigenen Namen. Benennen Sie eines um, ändert es sich in allen Noten und Mitarbeitsnotizen, die es verwenden; ein verwendetes Symbol lässt sich nicht entfernen. Ändert sich die Skala, werden die Werte eigener Symbole und die Punktestufen der Mitarbeit mit umgerechnet.
 
 Wählen Sie später eine andere Vorlage, übernimmt sie Skala und Kategorien; Ihre Halbjahre, eigenen Symbole und die Einstellungen zur Mitarbeit bleiben.
+
+![Bewertungsschema: Skala, gewichtete Kategorien, Halbjahre und Symbole](../../screenshots/pitch/33-grade-scheme.jpg)
 
 ## Bewertungen {#items}
 
@@ -99,6 +103,8 @@ Noten, die Sie schon anderswo haben, etwa in einer Tabelle, einer Notiz-App oder
 - **Vorhandene Noten** bleiben, außer Sie schalten **Vorhandene Noten überschreiben** ein; die Vorschau listet jede Änderung („3 → 2“).
 
 Nach dem Import bietet eine Meldung unten **Rückgängig** für den ganzen Import an. Die Liste wird nur in Ihrem Browser gelesen.
+
+![Eingefügte Liste importieren: Namen der Klasse zugeordnet, Art gewählt, Vorschau vor dem Import](../../screenshots/pitch/32-grade-import.jpg)
 
 ## Durchschnitte und Zeugnisnoten {#averages}
 

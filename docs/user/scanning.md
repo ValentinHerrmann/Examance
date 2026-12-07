@@ -20,6 +20,8 @@ After the exam, the whole stack of written sheets becomes one PDF. Examance spli
 
 ![Synthetic scanned exam page](../screenshots/pitch/17-scanned-sheet.jpg)
 
+![Check and straighten: the page as scanned beside the straightened preview](../screenshots/pitch/43-scan-tilt.jpg)
+
 ## Import the scans {#import}
 
 On the exam's **Scans** step, **Select Scan Files (PDF only)** in the page header reads the files; you can also drop PDFs anywhere on the page. Examance
@@ -56,6 +58,8 @@ Pages that still match no student are listed under **Unmatched submissions** abo
 For an `ID-<number>` scan the student with that ID is suggested. The scan that was merged in goes to the trash.
 
 Typical causes are a forgotten sticker, a crumpled or folded corner, a code covered by handwriting, or a page printed with scaling.
+
+![Merge / assign: a page without sticker joins the student's scan](../screenshots/pitch/42-scan-merge.jpg)
 
 ## Check MC detections {#mc-verification}
 
