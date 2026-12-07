@@ -158,3 +158,7 @@ It is a warning on the Exam and Print steps. Nothing is blocked, because the tea
 - **Unchanged.** Crypto, auth, retention, pseudonyms and AADs did not change. Pseudonyms stay per exam, so a student keeps one identity whichever version they write.
 - **New plaintext on the server:** version labels and kinds, retake dates and page breaks per version, and the version of each submission. That is the same class as the exam's header and layout fields and a submission's `exam_id`.
 - **Not personal.** None of it names or describes a person; which student wrote which version is visible only together with the sealed student records.
+
+## Frontend notes
+
+- Structure warnings are shown through `exam/VersionStructureNotice` (fed by `structureIssues`).

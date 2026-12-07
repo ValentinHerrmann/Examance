@@ -1,0 +1,183 @@
+# Frontend reuse map
+
+Before writing a helper, component, dialog or flow, grep this file; add every new shared part here. Policy: root CLAUDE.md "How we build". Paths are relative to `frontend/src/lib/` (`components/…` = `lib/components/…`) unless they start with `routes/`. Extend these parts, never fork them.
+
+## Scores, saving and backup
+
+- Every score save → `grading/scoreService.ts` (`saveSubmissionScores`, `createStudentWithSubmission`).
+- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds).
+- Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
+- Grading score rows (exercise and part) → `grading/ScoreRow`.
+- Score edits → `grading/scoreEdits.ts`.
+- Every export → `export/ExportOptionsModal` (readable ZIP and/or the password-protected backup with "without exercise texts").
+- Backup inputs → `export/BackupFields` (also used by the Archive tab).
+- Checkbox list, progress bar and ZIP run of a raw export → `export/ExportOptionList`, `ExportProgressBar`, `runZipExport` (modal and the Results Archive tab).
+- Plain ZIP of a raw export → `export/zip.ts` `ZipBuilder`; its `manifest.json` (`export/zipManifest.ts`) is read back by `archive/zipImport.ts` (see ui_shell.md "Raw exports").
+- Graded PDFs of a whole exam → `export/examExport.ts` (`loadResults`, `forEachGradedPdf`; the ZIP export and result sharing both use them).
+- Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).
+- Combined graded print PDF → `renderCombinedGradedPdf`.
+- Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts).
+- Review print choice → `components/export/ReviewPrintOptions` + `export/reviewPrintPrefs.ts` (export dialog, Archive, Scan page, Share page; `docs/dev/grading_review.md`).
+- Examtimer file and link → `lib/export/examTimer.ts` + `exam/ExamTimerDialog` (#265, `docs/dev/time_extensions.md`).
+- Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
+- Delete dialogs' keep choice for statistics → `stats/KeepStatisticsOption`.
+- Direct result writes to the server → `services/resultsMover.ts` `serverResultWriters` (the mover and the archive import).
+- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group; the older repositories still hand-roll it).
+- GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
+- CSV bytes → `csvBytes` (`analytics/csvExport.ts`).
+
+## Print, labels and page codes
+
+- Printed labels and slips → `pdf/labelKit.ts` (vector `drawQr`, `fitText`, `wrapText`).
+- Sticker payloads → `formatStudentQr` / `stickerRawOf`; names in little room → `abbreviateGivenNames` (`utils/studentQr.ts`).
+- Printed student label → `printedLabel` (`qr/stickerSheet.ts`).
+- QR codes printed onto exam copies → `qr/examCopies.ts` (corner-tab geometry only in `qr/cutCorner.ts`; scans are never covered).
+- Page codes → `exam/pageCodes.ts`.
+- Writing pages (extra pages, also those filling whole sheets, and the extra sheet) → `\SA@writingpage` in `Schulaufgabe.sty`.
+- Exam step draft without the filling pages → `buildExamLatex(…, { fill: false })` and the `draft` cache variant (`ExamPreviewPanel draft`).
+- Exam-independent extra sheet → `compileExtraSheet` (`exam/examPreview.ts`, #228).
+- Multi-sheet settings (scan aids one by one, #272: `digitalGrading` = corner markers `ohnemarken`, greys out scan upload; `cutCorner` `ohneecke`, forced on for personalised copies; `foldStrip` `ohnefalz`; page codes and sticker spots on their own; personalised copies keep the QR box) → `printSettingsOf`; sticker spots → `stickerPagesOf` (`exam/printLayout.ts`).
+- Saving print layout → only `saveExamLayout` (`exam/saveExamLayout.ts`; the Layout step autosaves every look option, the Print step keeps only the booklet offset).
+- Name line → `printsNameLine` (paper grading may print only the QR box, #272).
+- Layout templates → `exam/layoutPresets.ts` (`LAYOUT_PRESETS`, `effectiveTemplates`, `matchPreset`, `replacedTexts`; per-account overrides at `/user/layout-templates`, #279) and `exam/LayoutTemplateRow`.
+- Layout page's setting list → `LAYOUT_FIELDS` (`exam/saveExamLayout.ts`; templates keep every field in it).
+- Layout step preview → `exam/layoutSample.ts` (one sample exam compiled once per tab, cache kind `layout-sample`).
+- Booklet imposition (fold mark, per-exam offset, calibration `bookletTestSheet`), per-copy files and large-print A3 copies (`scaleToA3`) → `qr/booklet.ts`.
+- Every render of a scanned page → `scan/scanViewport.ts` `scanViewport` (an A3 copy is drawn at A4 geometry).
+- Stored-scan rebuilds (placeholders, attached A3 original via `carryAttachments`, A3 split, a tilted page turned straight through `straightenPage`) → `scan/scanPdf.ts`.
+- A page's tilt → `scan/straighten.ts` (`estimateSkew`, `shouldStraighten`, `TILT_NOTICE_DEG`); never turned unasked: the teacher confirms each page in `scanning/StraightenPagesDialog` `open(targets)`, one scan or all of them; the scan list's marker reads the submission's `tiltedPages` count.
+- An upload's notes (unplaced, tilted and extra pages, with their dialog links) → `scanning/UploadNotes`.
+- Split, delete, page arrangement and straightening (`loadScanTilts`, `straightenScanPages`) of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement only through the pure `scan/pageArrangement.ts`, its dialog `scanning/RearrangePagesDialog` `open` (#381).
+- A submission's MC re-read with its version's templates → `rereadWithVersionTemplates` (`grading/mcRerun.ts`).
+- A scanned page is never dropped (#220, `docs/dev/multi_sheet_exams.md`).
+- PDF page renders → `pdf/renderPages.ts` (`renderPdfPages`: thumbnails plus link rects; `renderPdfPage`: one page at its shown width; `renderPdfContent`: pages cut down to their content).
+- Sheet sketch → `exam/sheetSketch.ts` (pages incl. extra and filler pages, `focusPageOf`, `nameInfoOf`, `pageElementsOf`, info text as plain lines `infoTextLines`) and `exam/sketch/SheetSketch` (focus page with numbered callouts, `PageInfo` panel, thumbnails; from xl the card fills the screen through `fillViewport` and never scrolls; `SketchPage` draws every option, sample names included).
+- Section labels with ⓘ → `help/SectionHeading` (Print step, Exam step tabs).
+- Print step → `exam/PrintPlan` (jobs, readiness, ticks; preview via `ExamPreviewPanel` `bind:status`, showing only what is printed through `PrintPlan` `bind:shown` + `sheets`/`currentOnly`; sticker and copies PDFs from `StickerSheetForm` `onPdf` + `bind:create`, shown as `extraPanes`).
+- Pinned print layouts (read, pin, remove, scan candidates) → `grading/omrTemplatePins.ts`; per-page template choice → `readWithTemplates` (`grading/omrTemplateChoice.ts`, #239); pin list → `exam/OmrPinList`; OMR template status → `omrTemplateStatus` (`grading/omrTemplatePrep.ts`).
+- Scan registration → `grading/omrRegistration.ts` (#187); printed score boxes → `grading/scoreBoxes.ts`.
+
+## Dialogs and UI primitives
+
+- Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
+- Icon-badge dialogs → `ui/HeroDialog`.
+- Backup/recovery codes → `security/SetupCodesDialog`.
+- Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
+- Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix`.
+- Passkey and code steps of sign-in and reset → `services/secondFactor.ts`.
+- Dirty-form close confirms → `utils/dirtyClose.svelte.ts`.
+- Notices floating over the scan or the page → `ui/FloatingNotice` (`placement` top over a scroller, bottom as a snackbar; `show`, optional link, action, timeout, draining `progress` bar, `onClose`; `show` returns an id, an owner hides only its own notice with `hide(id)`).
+- A popover at a screen point → `ui/Popover` `anchorPoint`.
+- Element filling the rest of the screen without making `.app-main` scroll → `utils/fillViewport.ts` action (`sticky` sizes a sticky column to the visible area, its last child on the screen bottom; no `calc(100dvh - …)` guesses).
+- Drag-to-resize edges → `utils/resizeDrag.ts`.
+- Setting choices as tiles (icon, title, short line; `onHighlight` stresses its part in the Layout preview; `dense` for title-only tiles) → `ui/OptionTile`.
+- Layout step's dense setting rows (label left, title-only tiles, one explanation line) → `exam/LayoutChoiceRow` (`menu` snippet for controls beside each tile): radio groups, and with `type="checkbox"` on/off settings (an on/off whose two cases need a word each is two radio tiles; confirmations, status ticks and list selections stay plain checkboxes).
+- Text fields → `ui/inputStyles.ts` `controlClass` (field background `--color-control`, darker `--color-control-line` border, so a field never looks like a tile; also the LaTeX editor, #272).
+- Forms that save themselves (no Save/Discard: exam tabs, grading, score grid, OMR and LaTeX package settings, exercise editor for an existing exercise, #232; create forms, "Save as new version", multi-row dialogs and confirm steps keep a button) → `utils/autosave.ts` `createAutosave` (debounced `schedule`, `track` for immediate saves; compare edits in their stored form, e.g. `extraNotesKey`; invalid input is never written) with status icon `ui/SaveStatus` in the card or tab header (icon only, words in a tip through `help/InfoTip` `icon`; a failure also shows its text, #358).
+- Card title beside its pills (never squeezed) → `utils/titleRowLayout.ts` (`planTitleRow`, used by `ui/ExpandableCard`).
+- Default `Badge` size for one region → `ui/BadgeScope` (the card's chip row).
+- Text order in lists people read → `compareText` (`utils/listSort.ts`, natural, case-insensitive); byte-stable order (hashes, fingerprints, cache keys) → `compareCodeUnits` (`utils/compare.ts`); a bare `sort()` is a Sonar bug (S2871).
+- Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
+- Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
+- Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.
+- Overview lists, previews → see `docs/dev/ui_shell.md` (`ui/FilterLayout`, `ui/CollapsibleSection`, `ui/ExpandableCard`, `common/DeleteWithUsageModal`, `stores/previewFlow` + `common/PreviewHost`).
+- Cross-links → `ui/LinkButton` (dialog in place), `ui/CrossLink` (page in a new tab), hrefs from `utils/links.ts`.
+
+## Grading UI
+
+- Pointer input, strokes, palm guard, scratch-out, undo: see "Grading input and saving" in `docs/dev/grading_by_exercise.md`.
+- Strokes → only `grading/strokeRenderer.ts` (any `StrokeContext`: a canvas, or the connector's pdf-lib writer `bridge/pdfStrokes.ts`); mark fonts, extents and text wrapping only `grading/strokeGeometry.ts`.
+- Closing remark → only `grading/closingRemark.ts` (placement below the score table, flush right, the PDF gate).
+- AI marks: unconfirmed ones orange and dropped from every PDF; told apart, confirmed (per part through `partsReviewedAt`, `confirmAgentPart`, #237) and merged only through `grading/agentSuggestions.ts`; a 412 on the layer through `grading/annotationMerge.ts` (#361).
+- Connector start commands → `agents/connectorSnippets.ts` + `settings/ConnectorSnippets`.
+- Strokes glowing before they vanish → `drawGlow` (`grading/strokeRenderer.ts`).
+- Annotation undo/redo → `grading/strokeHistory.ts` + `grading/annotationUndo.ts`.
+- Toolbox stamps and folding into drawers → `grading/toolbarLayout.ts` (`STAMPS`, `toolbarFit`: every stamp, then 40px buttons, then three drawer steps by the room on its main axis, never scrolls; drawing tools and stamps only; the view switches Focus and Solution are `grading/GradingViewSwitches` in the header row) with `grading/StampGlyph` and `grading/StampDrawer` (a flyout via `ui/Popover` `right-start`/`left-start`).
+- Score card → `grading/ScoreCard` (floating in the side rail of `GradingWorkspace` from `md`, a sheet on phones; viewer `inset` keeps the page beside the rail; `strip` makes it a one-row strip in `SolutionPanel top` while the solution is open in the full review; an exercise pass from `md` has no card, its points field is `GradingHeader score`).
+- Sample solution of the current exercise → `grading/SolutionPanel` + `lib/grading/solutionPreview.svelte.ts` (full-height rail column right after the toolbox, compiled without scan aids into the `solution` cache variant, #237; solution and scan split 40/60 only through `lib/grading/solutionLayout.ts`).
+- Stamp targets in grading order (parts instead of their exercise's total, read-only once an exercise has parts) → `grading/gradingTargets.ts`, named only through `targetTag`.
+- Walking targets → `grading/ExerciseStepper` through `stepTargets` (MC questions skipped, #367; `stepActive` steps on from a skipped active target); left/right chevrons; leaving either end asks before switching the student in `GradingWorkspace`, in an exercise pass it moves on without asking; `details` makes it the pass header's field with AI and objection badges and the exercise total, chevrons only with more than one target; student arrows live in `GradingHeader`.
+- Which exercise owns which area of the scan → `grading/exerciseRegions.ts` (from the printed score boxes); the question before a mark lands elsewhere → `grading/exerciseGuard.ts` + `grading/ExerciseSwitchDialog`; dimming → `grading/focusLayer.ts`; both driven by `components/grading/exerciseFocus.ts` (#234/#235).
+- Grading review threads (objections, replies, in-place republish) → only `lib/sharing/reviewService.ts`; held replies → `reviewService.holdDraft` (`GradingReviewRecord.drafts`); fully answered review (#280) → `lib/sharing/reviewStatus.ts`.
+- Review UI → `grading/ReviewThread` (only inside the dialog), `grading/ReviewDialog` (every width, opened from the score row's badge; also the send step), one-row `grading/ReviewReplyBar`, read-only Results tab `sharing/ReviewOverview` (`lib/sharing/reviewOverview.ts`, never locks).
+- Delivery badges of the Share table → `lib/sharing/deliveryBadge.ts` (a delivery without a live share is `revoked`).
+- Bulk MC review marks → `grading/mcBulkReview.ts`.
+- Result sharing → `lib/sharing/` (`shareCrypto`, `channels` plus its step in `delivery.ts`: a new delivery way is a channel there, `docs/dev/result_sharing.md`); channel availability → `channelUnavailable` (greyed out with the reason, never hidden); which factor a channel may carry → `channelCarries` (also the review reply mail).
+- Sticker/copies for chosen students → `sharing/StickerSheetForm` `pick` prop with `chosenEntries`/`pickerRows`, `sharing/stickerEntries.ts`, opened from the Print step by `exam/PrintSingleStudents` `open` (also wrapped by `StickerSheetDialog`); Share page (`routes/exam/[id]/results/share`: `sharing/ShareStudents`, `ShareChannel`, `ShareOptions`, `DeliveryPreview`) only read the exam's students.
+- Objection passes → started only from `sharing/ObjectionPasses` (Review → Objections, scanned exams).
+
+## Digital grading step
+
+- The step `/exam/[id]/grade` (#236, #368): route tabs `grade/mc` (`mcCheckHref`; the MC item is a view of it), `grade/exercises` (`gradingStartHref`), `grade/full` (`fullReviewStartHref`, Whole exams start page) and the full review (`?view=full`); one stats load through `grading/checkStats.svelte.ts` (`useCheckStats`, provided by `grade/+layout.svelte`); progress bars `verify/ReviewProgress`.
+- AI suggestions have no list of their own (an open one counts as ungraded in the exercise pass; "Next ungraded" finds it); `/check*`, `/verify`, `/verify-item` only redirect; nothing the paper workflow also needs (publishing, objections) lives in this step.
+- Grading runs only through `grading/GradingSession`: the full review (`?submissionId`/`?view=full`) and every exercise pass (#236, `docs/dev/grading_by_exercise.md`: `grading/ExercisePass` with a `scope` (`order`, `open` (null in an objection pass: no "Next ungraded"), `startId`, `unit`, `onDone`) and the row `GradingHeader` with `lead` = `grading/ExercisePassBar`, `next` = `grading/PassNextButton` (the AI review's "Confirm & next"), `note` = `grading/PassAgentNote`); student keys and Enter only in `GradingWorkspace`; never a second grading or confirm path.
+- Pass orders, units, progress → `lib/grading/exercisePass.ts` (pure), data `exercisePassLoad.ts`; cropped scan → `lib/grading/exerciseCrop.ts` + `ExerciseFocus.crop` + `grading/ScanPage` (canvases keep their full size).
+- Start pages → `grading/GradingStart` (`whole` for the Whole exams tab; every view walks every student in one exam-wide order `examOrder`, from the beginning or the first open one; the route tabs are the step's only navigation, never repeat them as a step row or buttons).
+
+## Courses and roster
+
+- Student data (names, LMS ids, e-mails) entered only on the exam's Students page or on a course page.
+- Courses, persistent students, enrolments (#374) → only `repositories/rosterRepository.ts` and `lib/courses/` (`courseRoster.ts` with class-list adapter `asListRow`, so `StudentImport` `apply`, `StudentEditDialog` `save`/`create` and `StudentOrderMenu` `save` serve courses too; `docs/dev/courses.md`).
+- Exam take-over and sync → `courses/examSync.ts` + `courses/ExamSyncDialog`.
+- An exam's class comes only from a course (single students may still be added by hand): the Students page has no class-list import; its top strip holds `courses/ExamCoursePanel` (linked course with sync, or pick/create one; linked through `examRepository.saveCourseLink` + `courses/courseExamFields.ts`).
+- Exam-only changes of course rows → `courses/examOverrides.ts` `markAllOverrides`; reset per field by `courses/OverrideReset` + `examSync.resetOverrides`.
+- Rollover → `courses/rollover.ts`; deletion reminder → `courses/retentionReminder.ts`.
+- Course details edits → only `courseRepository.update` (read-modify-write).
+- Course pages → `components/courses/CoursePageFrame`; course tabs → `courses/CourseTabs`; course card on Courses and home → one `courses/CourseCard`.
+- Where a course opens and its "Enter grade" link → `utils/links.ts` `courseStartHref`/`newGradeHref`.
+- Students page (`routes/exam/[id]/students`): import plan → `lib/students/classList.ts` `planImport` (written by the course through `StudentImport` `apply`); duplicates → `duplicateCandidates`; class-list numbers (#266) → `numberStudents`/`renumberStudents`/`moveStudent` and `students/StudentOrderMenu`.
+- Time extensions → `lib/students/timeExtension.ts` (rounding, printed form); the exam's working time → `durationMinutes` + `printedDatum` (`utils/examLabel.ts`); `docs/dev/time_extensions.md`.
+- Student table → `manual-grading/RosterManager` `listMode`; its rows (also the course roster's and manual grading's) → `students/StudentListTable` (shared columns, `extraHead`/`extraCells`/`rowActions` snippets, ↺ through `onResetOverride`).
+- Single students → `StudentEditDialog` `createIn` + `newListedStudent`.
+- Student merges, bulk edits, deletes → only `lib/students/classList.ts` (`mergeStudents`, `editWarnings`) and `students/StudentMergeDialog` (full preview, a choice for every field both entries fill, explicit "checked"), `StudentEditDialog` (the only student edit UI, one row or many; no inline row editing), `StudentDeleteDialog` (a delete that takes a scan along must say so).
+- Class lists (Mebis CSV, pasted, Artemis) → `lib/lms/contacts.ts` (`Contact`, `matchContacts`) and pickers `lms/ClassListFile` (`mode`: file, or `paste` for a text box; `onText` hands over raw text, `texts` overrides labels) and `lms/ArtemisConnect`.
+- Mebis and Artemis ids → only `mebisIdOf`/`artemisIdOf` (stored fields only, never the sticker's id, #284; matching a Mebis list also takes a DiRueLei sticker's prefixed id, `mebisStickerId`; never compare one kind with the other).
+- Pasted name lists → `utils/rosterLines.ts`.
+- Seat labels → `seatLabel` (`utils/studentQr.ts`).
+
+## Gradebook, criterion sheets and participation
+
+- Gradebook (#375, `docs/dev/gradebook.md`) → only `repositories/gradebookRepository.ts` and `lib/gradebook/`: conversion to the course scale only `scales.ts` `entryValue`; averages `averages.ts`; exam grades live `gradebookData.ts` `loadExamGrades`; writes `saveMark`/`saveScheme`; typed grades through one page-owned `markWriter.svelte.ts` `MarkWriter` (queue + Undo); New-grade defaults `newGradeItem`; typed input `scales.ts` `parseGradeInput`; generated item ids `itemIds.ts`.
+- Grade lists (free text, CSV, Mebis worksheet) → only `gradeImport.ts` + `components/gradebook/GradeImportDialog` and `MarkWriter.importMarks`.
+- Grades page `routes/courses/[id]/grades` with `courses/CourseTabs` and `components/gradebook/*`: `GradeEntry` is the one class-list flow until a type gets its own (participation's take-over, with "take over all", lives in `GradeEntry` and the participation list's `FinalGradeSelect`, both through `lib/participation/suggestions.ts`; its note entry lives on the participation page); one cell in place → `GradeCellEditor`; new items → `NewGradeSheet` (method first, kinds as shortcuts); marks → `GradeValuePicker`.
+- Unfinished sets of today's term, and whether a student is fully graded in a set or sheet use → only `gradebook/openSets.ts` `courseOpenSets`/`studentDone`/`gradeUnits` (also used by the home tasks).
+- Home page blocks → `components/home/*` over `lib/home/homeData.ts`.
+- Criterion sheets (#387, `docs/dev/criterion_sheets.md`) → only the pure `gradebook/rubrics.ts` (results, team copies, `rubricProgress`, validation; `DEFAULT_TEAM_MODE`), API `api/criterionSheets.ts`, editor `rubrics/RubricEditor` (full screen, each section a paper-like table `rubrics/RubricSectionTable`).
+- Each sheet use's own page → `routes/courses/[id]/grades/sheets/[group]` (`sheetUseHref`; tabs `components/sheetUse/*`: `SheetTab`, `PlanTab`, `GradeTab` (writes via `MarkWriter.rubric`/`rubricTeam`; who is graded through `gradebook/RubricTargetList`, result and override through `gradebook/RubricResult`), `ResultsTab`, `SettingsTab` (`GradeItemDialog inline`), the one output menu `SheetOutputs`); never a sheet dialog on the grades page.
+- Sheet tiles → `rubrics/SheetPicker`; PDFs → `gradebook/rubricPdf.ts` and `gradebook/schedulePdf.ts`.
+- A sheet use's plan (groups, order, dates, topics) → only the pure `gradebook/sheetPlan.ts` and `gradebookData.ts` `saveSheetPlan`; library edits taken over only through `resheetItems`.
+- Every group editor → `gradebook/PlanBoard` (`schedule` for a sheet use); Artemis team files → only the pure `gradebook/artemisTeams.ts` and `gradebook/ArtemisExport` (logins stored as `artemisLogin`).
+- Participation (#389, `docs/dev/participation.md`) → only `repositories/participationRepository.ts` and `lib/participation/`: `notes.ts` (suggestion and legal log), `seating.ts`, `periods.ts`, `suggestions.ts` (take-over values and changed cells), `notesExport.ts` `exportNotesCsv`, page-owned `noteWriter.svelte.ts` `NoteWriter`; member order through `courseRoster` `classOrder`.
+- Participation UI `components/participation/*`: `LessonDateBar`, `ParticipationList`, `SeatingView` (`fit="screen"` inside `SeatingFullscreen`, the seating view's only form), `SeatingEditor` `open()`, `NoteSheet` (tap-first quick sheet), `StudentLog` `open(studentId)`, `MarkPicker` (the one symbol+grade chooser), `MarkChips`, `FinalGradeSelect` over `finalGrade.ts`; symbols through `gradebook/SchemeDialog` `focus="participation"`.
+
+## Exam editor and previews
+
+- Exam pages (#212): every step page's header → `exam/ExamPageHeader` (exam name, title, actions, Next; explanations as `hint`, long field hints as `Field` `info`); step list and statuses → `layout/examNavItems.ts` and `lib/exam/examProgress.ts`.
+- Generated-unless-overridden values (exam title, printed course, the course row's subject, grade and class as `variant="field"`) → `exam/OverridableText` with `generatedExamTitle`/`examCourse` (`utils/examLabel.ts`, the only title and course builders).
+- Dense forms → `Field compact` + `controlCompactClass`.
+- Linked steps with their badges → `exam/ExamStepLinks` (`row` in the exam list, `stepper` on the Overview; labels wrap, never truncate).
+- Compile card → `exam/ExamPreviewPanel` (toolbar and body become cells of the page's two-row grid from `xl`, root `xl:contents`; messages go into the toolbar's one status line, never alerts that push the page; `toolbar={false}` plus `bind:compile` lets another control compile, `extraPanes` adds PDFs).
+- Every compiled-PDF viewer → `DualPdfPreview` (task sheet, solution, optional `extraPanes`).
+- Exercise editor's drawn pages (#352) → `DualPdfPreview` `drawn` with `latex/DrawnPagesViewer` and `lib/latex/drawnPages.svelte.ts`, drawn by `lib/latex/engine/xdvRender/` (`PageRenderer`; anything it cannot draw exactly is `NotDrawable` and shows from the PDF), switched by `latex/PreviewModeSwitch`.
+- Zoom overlay of both PDF viewers → `pdf/ZoomOverlay`; Ctrl+wheel zoom → `lib/pdf/wheelZoom.ts`.
+- Clicks, typing and the editor's cursor on preview pages → `PdfEmbedViewer` `edit` (`latex/PageEditLayer`, passed per pane by `DualPdfPreview` `edit(paneId)`) with `latex/previewSync.svelte.ts` `PreviewSync` (marks, tooltip), `latex/clickToSource.ts` (`resolveClick`, `caretFor`, `selectionFor`) and the engine's glyph and character positions `latex/inlineEdit/glyphMap.ts` (#347; a result counts once its PDF is shown and maps positions to the text typed since through `latex/inlineEdit/textMap.ts`; page geometry only through `embedPdfPageLocator`; the code editor driven only through `LatexEditor` `setSelection` (`flash` after a page click)/`replaceSelection`/`runKey`; never draw provisional text, the live preview compiles at once).
+- Every look option of an exam → Layout step's `exam/ExamLayoutSettings` (presets, cover, every page, print form, writing space; #272).
+- Exam details inline on the Overview → `exam/ExamDetailsForm` (metadata only; `ExamMetadataEditor` `inline`, its dialog form is only `/exam/new`).
+- Grading key → `stats/GradingKeyPanel`.
+- Item order → `lib/exam/examItems.ts`.
+- Hand-set ticks and choices (print plan and its ticks, MC check mode, bulk review marker) → only `lib/exam/examChecks.ts` + `examChecksService.saveExamChecks` (stored in `exams.step_checks`, never through `examRepository.save`; pass an updater, saves of one exam are queued and each builds on the previous one's checks).
+- Exercise draft's MC answer key, validity and deduction → only the pure `exercise-library/exerciseDraft.ts` (the editor and the agent connector, #378).
+- Exercise editor writes → only `exercise-library/exerciseEditorSave.ts` (`writeExercise`, `writeNewVersion`, `cascadeGroupMetadata`) and its session `exercise-library/editorSession.svelte.ts` `EditorSession` (preview `editorPreview.svelte.ts`; library flows `docs/dev/ui_shell.md`). While autosaving, resource files are committed with each save through `commit(…, { keepStaging: true })` when `stagedSignature` changed; files that did not upload throw `ResourceSyncError` (autosave shows the error and retries with the next edit, an explicit save reports them in the error dialog); the group cascade runs once per session when it ends (close, discard, leaving the page).
+- Exam versions → `lib/exam/versions.ts`, `exam/VersionTabs`, `exam/PrintVersionsTable`, `students/AssignVersionsDialog` (`docs/dev/exam_versions.md`).
+- Exam documents → `lib/exam/examPreview.ts` (`prepareExamSources`), exercise documents `buildExerciseDocument`.
+
+## Small helpers (#299, `docs/dev/helper_consolidation.md`)
+
+- A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`.
+- Hex and SHA-256 hex → `crypto/hex.ts`.
+- Downloads → `utils/download.ts` (`downloadBlob`).
+- File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
+- Byte sizes → `utils/format.ts` `formatBytes`.
+- Typed decimals → `utils/parseDecimal.ts` (strict).
+- Browser storage → `utils/storage.ts`.
+- Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.

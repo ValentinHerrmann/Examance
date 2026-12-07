@@ -110,6 +110,8 @@ Fill in `.env`. The template explains every setting; these are the ones you must
 
 Passkeys belong to the host name in `FRONTEND_URL`: a passkey created on one installation or domain does not work on another, by design of WebAuthn. To move an installation to a new domain without locking teachers out, follow [Move to another domain](domain_move.md) (`WEBAUTHN_LEGACY_RP_IDS`).
 
+`WEBAUTHN_RP_ID` is per stack: a passkey registered against production does not work against preview. During a domain move `WEBAUTHN_LEGACY_RP_IDS` names the old RP ID: ceremonies pick the RP ID from the request `Origin` (`services/webauthn.rp_id_for_origin`) and carry it in the challenge handle, new passkeys are refused on the old address, and `{"legacy": true}` asks for old passkeys from the new one via related origins ([domain move](domain_move.md)). Rotating `SECRET_KEY` invalidates every TOTP enrollment.
+
 #### Result mailbox
 
 Result mails can come back (unknown address, full mailbox). Examance can watch for that and tell the teacher, without reading the sender's inbox (issue #221):

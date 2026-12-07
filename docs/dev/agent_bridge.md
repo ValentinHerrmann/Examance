@@ -292,3 +292,9 @@ State at the seventh hand-off (2026-11-30).
 7. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.
 
 The PR title (user-facing): "AI agents can now read results, names and scans, suggest points and mark scans with ticks, stamps, short written corrections and pen through the connector (local AI only), placing marks beside the answers and never on the students' writing; AI marks stay orange and every suggestion waits in Check MC for your confirmation; a new Text tool writes short corrections on scans, and a closing remark goes below the score table; Settings shows ready-to-paste start commands (#361)".
+
+## Backend rules for agent tokens
+
+- Never compare route templates: FastAPI's `scope["route"].path_format` is relative to the included router; check by route identity through `ROUTE_SCOPES` / `bind_routes`.
+- `get_admin_teacher`, the pending/enroll dependencies and `_decode_session` never accept agent tokens; a new table entry must never start with a `FORBIDDEN_PREFIXES` path.
+- A route open to several scopes that returns more for one of them checks it with `agent_lacks(request, scope)` (the submission list hides scans and annotations from `results:read`).
