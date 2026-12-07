@@ -681,6 +681,8 @@ export interface GradeEntryAgent {
   at: string;
   /** When the teacher confirmed it (ISO timestamp); absent while open. */
   confirmedAt?: string;
+  /** When the teacher last changed the open suggestion: from then on the agent may no longer write it. */
+  editedAt?: string;
 }
 
 /** One earlier version of a participation note, kept for the legal log. */

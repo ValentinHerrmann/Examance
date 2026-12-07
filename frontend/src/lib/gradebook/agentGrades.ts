@@ -14,11 +14,16 @@ export const hasUnconfirmedAgentEntries = (entries: readonly Pick<GradeEntryReco
 /** The suggestion as confirmed now. */
 export const confirmedAgent = (agent: GradeEntryAgent, now: string = new Date().toISOString()): GradeEntryAgent => ({ ...agent, confirmedAt: now });
 
+/** The mark of a grade the teacher writes over: an open suggestion becomes teacher-edited (still open, never again the agent's); others stay as they are. */
+export const teacherTouched = (agent: GradeEntryAgent | undefined, now: string = new Date().toISOString()): GradeEntryAgent | undefined =>
+  agent && !agent.confirmedAt ? { ...agent, editedAt: now } : agent;
+
 /** Why an AI agent may not write this grade, or null: only an empty grade or its own unconfirmed suggestion is free. */
 export function agentEntryBlocked(entry: GradeEntryRecord | undefined): string | null {
   if (!entry) return null;
   if (entry.decryptFailed) return 'unreadable: the stored grade could not be opened';
   if (entry.agent?.confirmedAt) return 'already_confirmed: the teacher confirmed the AI suggestion for this student';
+  if (entry.agent?.editedAt) return 'teacher_edited: the teacher changed this AI suggestion';
   if (entry.agent) return null;
   return 'teacher_grade: the teacher already graded this student';
 }

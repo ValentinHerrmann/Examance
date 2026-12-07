@@ -157,11 +157,11 @@
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
-                    title={cell.tip}
-                    aria-label={cellLabel(m.student.studentName ?? "", item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
+                    title={cell.aiOpen ? [$t("gradebook.table.aiOpen"), cell.tip].filter(Boolean).join(" · ") : cell.tip}
+                    aria-label={cellLabel(m.student.studentName ?? "", item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "") + (cell.aiOpen ? ` (${$t("gradebook.table.aiOpen")})` : "")}
                     data-cell="{item.id}|{sid}"
                     onclick={(e) => onCell(item, sid, e.currentTarget)}
-                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
+                    ><span class="leading-tight {cell.aiOpen ? 'text-muted italic' : ''}">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
                   >
                 {/if}
               </td>

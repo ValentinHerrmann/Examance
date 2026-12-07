@@ -39,6 +39,15 @@
     entry?.agent ? [entry.agent.confirmedAt ? $t("grading.agent.confirmed") : $t("gradebook.rubric.aiHint"), $t("grading.agent.note", { note: entry.agent.note })].join(" · ") : ""
   );
 
+  async function confirm() {
+    error = "";
+    try {
+      onSaved(await writer.confirmAgent(item, studentId));
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
   async function setOverride(text: string) {
     error = "";
     if (!text.trim()) {
@@ -60,7 +69,7 @@
     <div class="text-lg font-semibold tabular-nums">{result(entry)}</div>
     {#if entry?.agent}
       <div class="mt-1 flex min-w-0 flex-wrap items-center gap-2">
-        <AgentBadge confirmed={!!entry.agent.confirmedAt} title={agentHint} onConfirm={async () => onSaved(await writer.confirmAgent(item, studentId))} />
+        <AgentBadge confirmed={!!entry.agent.confirmedAt} title={agentHint} onConfirm={() => void confirm()} />
         <span class="min-w-0 text-sm text-muted">{entry.agent.note}</span>
       </div>
     {/if}

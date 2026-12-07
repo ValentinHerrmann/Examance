@@ -17,7 +17,7 @@ import { hasCells } from './rubrics';
 import type { ValueOf } from './averages';
 import type { SheetPlan } from './sheetPlan';
 import { rubricEntryValue, withPlan } from './sheetUse';
-import { countedEntries } from './agentGrades';
+import { countedEntries, teacherTouched } from './agentGrades';
 
 export interface GradebookData {
   course: CourseRecord;
@@ -225,7 +225,7 @@ export async function saveMark(
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, agent: 'agent' in mark ? mark.agent : current?.agent, fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, agent: 'agent' in mark ? mark.agent : teacherTouched(current?.agent), fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;
@@ -242,7 +242,8 @@ export async function saveMark(
 
 /** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
 export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
-  return { ...stored, value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
+  // A teacher's mark over an AI suggestion this view missed keeps it open for review, but the agent may no longer change it.
+  return { ...stored, agent: entry.agent ?? teacherTouched(stored.agent), value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
 }
 
 /** The scheme symbols a course's grades or live participation notes still use: deleting one would orphan them. */

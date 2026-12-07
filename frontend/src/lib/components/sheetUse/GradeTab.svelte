@@ -23,7 +23,7 @@
   import RubricResult from "#lib/components/gradebook/RubricResult.svelte";
   import RubricRowInput from "#lib/components/gradebook/RubricRowInput.svelte";
   import RubricTargetList, { type TargetRow } from "#lib/components/gradebook/RubricTargetList.svelte";
-  import { isUnconfirmedAgentEntry } from "#lib/gradebook/agentGrades";
+  import { countedEntries, isUnconfirmedAgentEntry } from "#lib/gradebook/agentGrades";
 
   interface Props {
     scheme: GradingScheme;
@@ -57,10 +57,11 @@
   const studentProgress = (sid: string) =>
     rubricProgress(items, (itemId) => {
       const entry = writer.entryOf(itemId, sid);
+      if (isUnconfirmedAgentEntry(entry)) return undefined;
       return entry?.override ? null : entry?.criteria;
     });
   const aiOpen = (sid: string) => items.some((i) => isUnconfirmedAgentEntry(writer.entryOf(i.id, sid)));
-  const teamProgress = (team: GradeTeam) => rubricProgress(items, (itemId) => teamValues(team, itemId, writer.entries), (mode) => mode !== "individual");
+  const teamProgress = (team: GradeTeam) => rubricProgress(items, (itemId) => teamValues(team, itemId, countedEntries(writer.entries)), (mode) => mode !== "individual");
   const slotKey = (row: PlanRow) => (row.team ? `team:${row.team.id}` : `student:${row.studentIds[0]}`);
 
   let ordered = $derived(scheduleOrder(plan).filter((r) => r.studentIds.length));

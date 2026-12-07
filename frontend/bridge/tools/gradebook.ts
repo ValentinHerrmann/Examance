@@ -7,7 +7,7 @@ import { countsRow, gradeOf, levelsOf, rowsOf, rubricProgress, teamCells, teamMo
 import { formatEntry } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
-import { activeIds, entryOf, isActive, loadCourseBook, loadCourses, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
+import { activeIds, entryOf, isMember, loadCourseBook, loadCourses, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -195,7 +195,8 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
   checkTeamModes(patch, modes, slot, !!team);
   const writes: Write[] = [];
   const skipped: { student: string; reason: string }[] = [];
-  for (const sid of team ? slot.studentIds : [s.student_id ?? '']) {
+  // A slot (a group's or a solo student's) writes for everyone in it; student_id for that one student.
+  for (const sid of s.slot_id ? slot.studentIds : [s.student_id ?? '']) {
     const current = entryOf(book, item.id, sid);
     const blocked = agentEntryBlocked(current);
     const criteria = team ? teamCells(team.id, modes, patch, current?.criteria) : { ...current?.criteria, ...patch };
@@ -228,7 +229,7 @@ function registerReadTools(ctx: StudentContext): void {
       requireStudentScope(ctx, 'gradebook:read');
       const book = await loadCourseBook(ctx, ctx.keys, args.course_id);
       return book.members
-        .filter((m) => args.include_left || isActive(m))
+        .filter((m) => args.include_left || isMember(m))
         .map((m) => ({ student_id: m.student.id, name: m.student.studentName, class_position: m.enrolment.classPosition, left_on: m.enrolment.leftOn, unreadable: m.student.decryptFailed || undefined }));
     }),
   );
@@ -321,8 +322,8 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 async function writeSuggestion(ctx: StudentContext, book: CourseBook, plan: ReturnType<typeof planSuggestion>, n: number, written: string[], skipped: Skip[]): Promise<void> {
   for (const w of plan.writes) {
     try {
-      await putEntry(ctx, ctx.keys, w.entry, w.expected); // NOSONAR: one grade at a time
-      book.entries = [...book.entries.filter((e) => e.id !== w.entry.id), w.entry];
+      const saved = await putEntry(ctx, ctx.keys, w.entry, w.expected); // NOSONAR: one grade at a time
+      book.entries = [...book.entries.filter((e) => e.id !== saved.id), saved];
       written.push(nameOf(book, w.entry.studentId));
     } catch (err: unknown) {
       skipped.push({ suggestion: n, student: nameOf(book, w.entry.studentId), reason: messageOf(err) });
@@ -336,7 +337,7 @@ function registerSuggestTool(ctx: StudentContext): void {
     'sheet_grades_suggest',
     {
       title: 'Suggest criterion values',
-      description: `Stores SUGGESTIONS for the rows of a criterion sheet: a level (points mode) or a whole grade (grades mode) per criterion, texts for comment rows. The teacher confirms each student in the app; until then nothing counts or prints (EU AI Act high-risk use, GDPR Art. 22). Never over a grade the teacher gave or a confirmed suggestion; an open suggestion is replaced row by row. Read sheet_use_get first. ${LOCAL_ONLY}`,
+      description: `Stores SUGGESTIONS for the rows of a criterion sheet: a level (points mode) or a whole grade (grades mode) per criterion, texts for comment rows. The teacher confirms each student in the app; until then nothing counts or prints (EU AI Act high-risk use, GDPR Art. 22). Never over a grade the teacher gave, a suggestion the teacher changed or confirmed; an open suggestion is replaced row by row. Read sheet_use_get first. ${LOCAL_ONLY}`,
       inputSchema: { course_id: z.string(), use_id: z.string(), suggestions: z.array(suggestionSchema).min(1).max(60) },
       annotations: { destructiveHint: false, idempotentHint: true },
     },

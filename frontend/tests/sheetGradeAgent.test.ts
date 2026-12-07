@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, RubricContent } from '../src/lib/db/schema';
-import { agentEntryBlocked, confirmedAgent, countedEntries, isUnconfirmedAgentEntry } from '../src/lib/gradebook/agentGrades';
+import { agentEntryBlocked, confirmedAgent, countedEntries, isUnconfirmedAgentEntry, teacherTouched } from '../src/lib/gradebook/agentGrades';
 import { studentDone, entryLookup } from '../src/lib/gradebook/openSets';
-import { valueLookup } from '../src/lib/gradebook/gradebookData';
+import { moveOntoStored, valueLookup } from '../src/lib/gradebook/gradebookData';
 import { planRows } from '../src/lib/gradebook/sheetPlan';
 import { applyOp, planSuggestion } from '../bridge/tools/gradebook';
 import type { CourseBook } from '../bridge/gradebook';
@@ -53,6 +53,18 @@ describe('agent grades', () => {
     expect(agentEntryBlocked(open)).toBeNull();
     expect(agentEntryBlocked({ ...open, agent: undefined })).toMatch(/^teacher_grade/);
     expect(agentEntryBlocked({ ...open, agent: confirmedAgent(open.agent!, now) })).toMatch(/^already_confirmed/);
+    // The teacher corrected rows but has not confirmed yet: still open, but no longer the agent's to change.
+    const edited = { ...open, agent: teacherTouched(open.agent, now) };
+    expect(isUnconfirmedAgentEntry(edited)).toBe(true);
+    expect(agentEntryBlocked(edited)).toMatch(/^teacher_edited/);
+  });
+
+  it('keeps an AI suggestion open, and the agent out, when a typed grade lands on it unseen', () => {
+    const typed: GradeEntryRecord = { id: 'new', itemId: 'i', studentId: 'a', value: 2, override: true };
+    const moved = moveOntoStored(typed, open, { note: undefined, criteria: undefined });
+    expect(moved.id).toBe('e');
+    expect(moved.agent?.editedAt).toBeTruthy();
+    expect(agentEntryBlocked(moved)).toMatch(/^teacher_edited/);
   });
 });
 
@@ -77,6 +89,11 @@ describe('connector suggestions', () => {
     expect(() => s({ student_id: 'a', rows: [{ row_id: 'own', value: 5 }] })).toThrow(/levels/);
     expect(() => s({ student_id: 'a', rows: [{ row_id: 'own', text: 'x' }] })).toThrow(/comment rows/);
     expect(s({ student_id: 'c', rows: [{ row_id: 'remark', text: 'Gut vorgetragen' }] }).writes[0].entry.criteria).toEqual({ remark: { text: 'Gut vorgetragen' } });
+  });
+
+  it("writes a solo student's slot for that student", () => {
+    const { writes } = planSuggestion(book(), [item], rows, scheme, { slot_id: 'student:c', rows: [{ row_id: 'own', value: 1 }], note: 'n' }, now);
+    expect(writes.map((w) => w.entry.studentId)).toEqual(['c']);
   });
 
   it('edits the plan with the app\'s plan functions and refuses unknown students', () => {

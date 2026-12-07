@@ -16,6 +16,7 @@ import {
   type StudentApi,
 } from '#lib/repositories/sealedMapping';
 import { planRows, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
+import { isActive } from '#lib/courses/enrolment';
 import type { KeyRing } from './keys';
 import { idPart, type ToolContext } from './tools/common';
 
@@ -32,12 +33,10 @@ export interface CourseBook {
   entries: GradeEntryRecord[];
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** In the course today. */
+export const isMember = (m: Member): boolean => isActive(m.enrolment);
 
-/** In the course today, as the app's `isActive`. */
-export const isActive = (m: Member, on = today()): boolean => !m.enrolment.leftOn || m.enrolment.leftOn > on;
-
-export const activeIds = (book: Pick<CourseBook, 'members'>): string[] => book.members.filter((m) => isActive(m)).map((m) => m.student.id);
+export const activeIds = (book: Pick<CourseBook, 'members'>): string[] => book.members.filter(isMember).map((m) => m.student.id);
 
 async function opened<T extends MaybeUndecryptable & SealedPayload>(rows: T[], keys: KeyRing, codec: RecordCodec<T>): Promise<T[]> {
   const k = await keys.get();
@@ -113,14 +112,16 @@ export async function putItem(ctx: ToolContext, keys: KeyRing, item: GradeItemRe
 }
 
 /** Stores a grade; *expected* as in `putItem`. */
-export async function putEntry(ctx: ToolContext, keys: KeyRing, entry: GradeEntryRecord, expected?: string): Promise<void> {
+export async function putEntry(ctx: ToolContext, keys: KeyRing, entry: GradeEntryRecord, expected?: string): Promise<GradeEntryRecord> {
   if (entry.decryptFailed) throw new Error('refusing to write a grade that could not be opened');
   const k = await keys.get();
   const sealed = await sealRecord(entry, k.key, GRADE_ENTRY_CODEC);
-  await ctx.api.put(`/gradebook/entries/${idPart(entry.id)}`, {
+  const stored = await ctx.api.put<{ updated_at?: string }>(`/gradebook/entries/${idPart(entry.id)}`, {
     ...sealedApiWith(sealed, k.keyId),
     item_id: entry.itemId,
     student_id: entry.studentId,
     ...(expected ? { expected_updated_at: expected } : {}),
   });
+  // The next write of this grade in the same call must expect the new `updated_at`, or it is refused as stale.
+  return { ...entry, updatedAt: stored?.updated_at ?? entry.updatedAt };
 }
