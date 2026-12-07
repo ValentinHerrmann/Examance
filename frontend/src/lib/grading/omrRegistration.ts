@@ -294,8 +294,6 @@ export interface PageRegistration {
   fiducialCorners: number[];
   /** Template pixel (at scanScale) -> scan pixel; null when fewer than 3 fiducials were found. */
   H: Homography | null;
-  /** How far the page is turned on the scan, clockwise on screen; null below 3 fiducials. */
-  rotationDeg: number | null;
 }
 
 /** Searches one corner's fiducial candidates in its quadrant, then in a tight window around the expected spot (e.g. when it merged with nearby content). Returns its expected pixel position and the candidates, nearest first. */
@@ -375,8 +373,10 @@ function sameTurns(expected: readonly [number, number][], found: readonly [numbe
   return [0, 1, 2, 3].every((i) => turn(found, i) === want);
 }
 
-/** A fit worse than this (RMS residual over spread) does not describe the printed page. */
+/** A three-marker set fitting this well (RMS residual over spread) describes the printed page. */
 const GOOD_SET_FIT = 0.01;
+/** Four markers are kept up to this residual: scanners stretch x and y a little differently, which a similarity leaves around 1 %, and a dropped corner costs the perspective correction. */
+const PLAUSIBLE_SET_FIT = 0.04;
 /** A real scan is printed and scanned near 100 % and turned by a few degrees at most. */
 const SET_SCALE_RANGE = [0.85, 1.15] as const;
 const SET_MAX_ROTATION_DEG = 10;
@@ -424,7 +424,7 @@ export function chooseFiducialSet(expected: readonly [number, number][], candida
     return top;
   };
   const all = best(present);
-  if (!all || all.score <= GOOD_SET_FIT || present.length < 4) return all?.pick ?? candidates.map(() => -1);
+  if (!all || all.score <= PLAUSIBLE_SET_FIT || present.length < 4) return all?.pick ?? candidates.map(() => -1);
   let three: NonNullable<typeof all> | null = null;
   for (const left of present) {
     const option = best(present.filter((i) => i !== left));
@@ -489,9 +489,8 @@ export function registerPage(
   } else if (fiducialsFound === 3) {
     H = buildAffine3(srcPts, dstPts);
   }
-  const rotationDeg = fiducialsFound >= 3 ? fitSimilarity(srcPts, dstPts).rotationDeg : null;
 
-  return { gray, hist, threshold, dark, srcPts, dstPts, fiducialsFound, fiducialCorners, H, rotationDeg };
+  return { gray, hist, threshold, dark, srcPts, dstPts, fiducialsFound, fiducialCorners, H };
 }
 
 /** A PDF rect of the template as [minX, minY, maxX, maxY] normalized to [0,1] of the scan image. */

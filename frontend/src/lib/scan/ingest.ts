@@ -426,16 +426,11 @@ class ScanPass {
           halves ??= await PDFDocClass.create(); // NOSONAR: one shared document for every split half
           const [left, right] = await splitA3(halves, libPage); // NOSONAR: sequential on purpose
           const original = { doc: pdfLibDoc, index: pIdx - 1 };
-          await this.processPage(fileName, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
-          await this.processPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
+          await this.readPage(fileName, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
+          await this.readPage(fileName, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
         } else {
           // Scan and group immediately, dropping imageData after use
-          const ref: PdfPageRef = { doc: pdfLibDoc, index: pIdx - 1, measureTilt: true };
-          await this.processPage(fileName, imageData, ref, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
-          // OMR usually measured the tilt with its reading; pages it skipped (extra sheets, no template) are measured here.
-          const tiltDeg = ref.measureTilt ? await this.measureTilt(imageData) : null; // NOSONAR: one page at a time keeps only one page's pixels alive
-          if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
-          delete ref.measureTilt;
+          await this.readPage(fileName, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
         }
       } finally {
         page.cleanup();
@@ -443,6 +438,15 @@ class ScanPass {
     }
 
     await source.loadingTask.destroy();
+  }
+
+  /** Reads one A4 page (a whole scan page or an A3 half) and its tilt: OMR usually measures it with its reading, pages it skips (extra sheets, no template) are measured here. */
+  private async readPage(fileName: string, image: ImageData, ref: PdfPageRef, counts = true, retry?: () => Promise<string[]>): Promise<void> {
+    ref.measureTilt = true;
+    await this.processPage(fileName, image, ref, counts, retry);
+    const tiltDeg = ref.measureTilt ? await this.measureTilt(image) : null;
+    if (tiltDeg !== null) ref.tiltDeg = tiltDeg;
+    delete ref.measureTilt;
   }
 
   /** The page's tilt from its corner markers, or null when unknown; a failed estimate never stops the upload. */
@@ -760,7 +764,11 @@ export async function saveBooklet(
   const label = booklet.studentName || booklet.fallbackCode;
   // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178), and a missing-pages note links to it (issue #381).
   const subId: string = earlier?.id ?? crypto.randomUUID();
-  const { scanBuffer, placed, repeated, tiltedPages } = await assembleBooklet(lib, booklet, earlier, templatePages, label, warnings, subId);
+  // Read before anything of this submission is written: a joined scan's checked rows are merged, never overwritten.
+  const stored = earlier ? await scoreRepository.getBySubmissionId(examId, subId, key) : [];
+  // Typed points count as grading too (as `loadUngradedScan` decides): such a scan gets no tilt note and keeps its count.
+  const joined = earlier && { ...earlier, graded: earlier.graded || stored.some((row) => !row.omrMeta) };
+  const { scanBuffer, placed, repeated, tiltedPages } = await assembleBooklet(lib, booklet, joined, templatePages, label, warnings, subId);
 
   let scanCt: Uint8Array | undefined;
   let scanIv: Uint8Array | undefined;
@@ -782,9 +790,7 @@ export async function saveBooklet(
   if (student) await saveStudentEncrypted(student, key);
   else warnings.push({ kind: "studentUnreadable", student: label });
 
-  // Read before anything of this submission is written: a joined scan's checked rows are merged, never overwritten.
-  const stored = earlier && (omrResults.length || repeated.length) ? await scoreRepository.getBySubmissionId(examId, subId, key) : [];
-  if (repeated.length) warnings.push({ kind: "repeatedPages", student: label, pages: repeated, graded: Boolean(earlier?.graded) || stored.some((row) => !row.omrMeta) });
+  if (repeated.length) warnings.push({ kind: "repeatedPages", student: label, pages: repeated, graded: Boolean(joined?.graded) });
   // Written once per booklet, not per MC question and pupil: hundreds of sequential requests in server mode.
   const omrScores = omrResults
     .filter((reading) => placed.has(reading.pageRef))
@@ -800,12 +806,12 @@ export async function saveBooklet(
       pseudonymHmac: pseudonym.pseudonymHmac,
       pseudonymVersion: pseudonym.pseudonymVersion,
       ...(versionId ? { versionId } : {}),
-      ...(tiltedPages === undefined ? {} : { tiltedPages }),
       scanCt,
       scanIv: scanIv || new Uint8Array(12),
       createdAt: earlier?.createdAt ?? new Date().toISOString(),
     },
     key,
+    { tilt: tiltedPages },
   );
   if (!earlier) await scoreRepository.saveMany(examId, subId, toSave, key);
 }

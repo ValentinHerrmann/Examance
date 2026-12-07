@@ -86,6 +86,7 @@ export const scanning: Translations['scanning'] = {
         applying: 'Straightening scan {current} of {total}…',
         skippedGraded: 'Skipped because already graded: {students}',
         doneAll: 'Straightened {pages} page(s) in {scans} scan(s); the MC answers were read again.',
+        doneAllNoReread: 'Straightened {pages} page(s) in {scans} scan(s). The MC answers could not be read again for all of them; use “Re-run MC detection” in the MC check.',
         failed: 'Not possible for: {students}. Open "Straighten pages" for these scans again.',
     },
     rearrange: {

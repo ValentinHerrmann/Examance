@@ -8,7 +8,7 @@ import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord
 import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { studentRepository } from '../src/lib/repositories/studentRepository';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
-import { deleteScans, loadScanForRearrange, rearrangeScan, splitScan, SplitRefused } from '../src/lib/scan/scanActions';
+import { deleteScans, loadScanForRearrange, rearrangeScan, splitScan, SplitRefused, tiltCountToStore } from '../src/lib/scan/scanActions';
 import { addPlaceholderPage, placeholderOf } from '../src/lib/scan/scanPdf';
 import { arrangementOf, movePage } from '../src/lib/scan/pageArrangement';
 import * as pdfLib from 'pdf-lib';
@@ -170,5 +170,22 @@ describe('scan split and delete (issue #292)', () => {
       const lost = { slots: arrangementOf([null, 2, null, null], 3).slots, tail: [] };
       await expect(rearrangeScan(EXAM, 'sub-1', lost, { key })).rejects.toMatchObject({ key: 'scanning.rearrange.stale' });
     });
+  });
+});
+
+describe('tiltCountToStore', () => {
+  it('counts an unmeasured scan', () => {
+    expect(tiltCountToStore(null, 2)).toBe(2);
+    expect(tiltCountToStore(undefined, 0)).toBe(0);
+  });
+
+  // Regression: a marked scan whose pages now measure below the notice threshold kept its marker for good.
+  it('follows a new reading of a marked scan, so a marker the dialog cannot act on goes away', () => {
+    expect(tiltCountToStore(1, 0)).toBe(0);
+    expect(tiltCountToStore(2, 2)).toBeUndefined();
+  });
+
+  it('keeps a reviewed scan reviewed', () => {
+    expect(tiltCountToStore(0, 3)).toBeUndefined();
   });
 });

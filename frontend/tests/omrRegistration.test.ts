@@ -164,7 +164,6 @@ describe("corner marker registration (issue #227)", () => {
     const [sx, sy] = transformPoint(reg.H!, tx, ty);
     const [ex, ey] = rotatedPx(105, 148, 3);
     expect(Math.hypot(sx - ex, sy - ey)).toBeLessThan(2);
-    expect(reg.rotationDeg).toBeCloseTo(3, 0);
   });
 });
 
@@ -179,6 +178,12 @@ describe("choosing the set of corner markers", () => {
   it("rejects a nearer candidate that does not fit the page's rectangle", () => {
     const pick = chooseFiducialSet(expected, [[hit(10, 92, 12), hit(2, 102, 3)], [hit(82, 102, 3)], [hit(82, 2, 3)], [hit(2, 2, 3)]]);
     expect(pick).toEqual([1, 0, 0, 0]);
+  });
+
+  it("keeps all four markers when only a slight stretch spoils the fit", () => {
+    // 2 % taller than wide, as scanners do, with a decoy near the top-left corner: three markers would fit better, four still win.
+    const pick = chooseFiducialSet(expected, [[hit(0, 102, 0)], [hit(80, 102, 0)], [hit(80, 0, 0)], [hit(0, 0, 0), hit(6, 6, 8)]]);
+    expect(pick).toEqual([0, 0, 0, 0]);
   });
 
   it("rejects a set at the wrong scale", () => {

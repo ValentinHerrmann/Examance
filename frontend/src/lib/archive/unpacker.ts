@@ -337,7 +337,7 @@ async function importSubmission(
     ctx.labelOf(item.examId)
   );
   try {
-    if (local) await saveSubmissionEncrypted(sub, activeKey);
+    if (local) await saveSubmissionEncrypted(sub, activeKey, { tilt: sub.tiltedPages ?? null });
     else await serverResultWriters.submission(sub.examId, sub);
     bump(report, 'submissions', decided.get(item.id) ?? 'created');
     if (sub.scanCt) bump(report, 'scans', 'created');

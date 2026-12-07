@@ -84,6 +84,7 @@ export const scanning = {
         applying: 'Scan {current} von {total} wird ausgerichtet…',
         skippedGraded: 'Übersprungen, weil schon korrigiert: {students}',
         doneAll: '{pages} Seite(n) in {scans} Scan(s) gerade ausgerichtet; die MC-Antworten wurden neu gelesen.',
+        doneAllNoReread: '{pages} Seite(n) in {scans} Scan(s) gerade ausgerichtet. Die MC-Antworten konnten nicht bei allen neu gelesen werden; nutzen Sie „MC-Erkennung erneut ausführen“ in der MC-Prüfung.',
         failed: 'Nicht möglich für: {students}. Öffnen Sie „Seiten gerade ausrichten“ für diese Scans erneut.',
     },
     rearrange: {

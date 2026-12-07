@@ -720,7 +720,7 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   totalScore?: number;
   /** The exam version the scanned page codes named (issues #339, #348); missing means the first version. */
   versionId?: string;
-  /** Pages tilted by `TILT_NOTICE_DEG` or more, for the scan list's marker (docs/dev/omr.md "Tilted pages"): null = not measured, 0 = none or reviewed; on a save, undefined keeps the stored count and null clears it. */
+  /** Pages tilted by `TILT_NOTICE_DEG` or more, for the scan list's marker (docs/dev/omr.md "Tilted pages"): null = not measured, 0 = none or reviewed; written only through `submissionRepository.save`'s `tilt` option. */
   tiltedPages?: number | null;
   isPreliminary?: boolean;
   /** AES-256-GCM ciphertext of scan PDF bytes (native PDF with preserved page structure). */

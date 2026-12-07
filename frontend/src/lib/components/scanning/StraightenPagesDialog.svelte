@@ -160,7 +160,8 @@
       }
       close();
       const singleKey = reread ? "scanning.straighten.done" : "scanning.straighten.doneNoReread";
-      const message = single ? translate(singleKey, { count: pages }) : translate("scanning.straighten.doneAll", { pages, scans: done.length });
+      const allKey = reread ? "scanning.straighten.doneAll" : "scanning.straighten.doneAllNoReread";
+      const message = single ? translate(singleKey, { count: pages }) : translate(allKey, { pages, scans: done.length });
       onDone(broken.length ? `${message}\n${translate("scanning.straighten.failed", { students: broken.join(", ") })}` : message, done);
     } catch (err) {
       error = messageOf(err);
