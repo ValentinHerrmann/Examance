@@ -19,7 +19,7 @@
   // Editing a placed mark borrows its size; the next new mark gets the teacher's own choice again.
   let ownSize: Size | null = null;
   // A placed mark whose size is none of the three keeps it until a size is picked, so editing the words never rewrites the size.
-  let keepPx: number | null = null;
+  let keepPx: number | null = $state(null);
 
   function settle(entry: Entry | null) {
     resolve?.(entry);

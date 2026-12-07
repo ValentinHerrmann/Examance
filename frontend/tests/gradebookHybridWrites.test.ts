@@ -61,7 +61,7 @@ describe('gradebook writes in hybrid mode', () => {
     const undo = await w.markTeam(item, 't', {}, ['a', 'gone']);
     expect(await stored()).toEqual([]);
     await undo?.();
-    expect((await stored()).map((e) => [e.studentId, e.value, e.fromTeam]).sort()).toEqual([
+    expect((await stored()).map((e) => [e.studentId, e.value, e.fromTeam]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
       ['a', 2, 't'],
       ['gone', 2, 't'],
     ]);

@@ -15,7 +15,8 @@ _VERSIONS = Path(__file__).parent.parent / "alembic" / "versions"
 
 def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(name, _VERSIONS / f"{name}.py")
-    assert spec and spec.loader
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -645,6 +645,12 @@ test.describe('participation', () => {
       return route.fallback();
     });
     await visit(page, `/courses/${courseId}/participation`);
+    // Direct grades are off by default (the sheet then offers only symbols).
+    await page.getByRole('button', { name: await t(page, 'participation.symbols.open') }).click();
+    const scheme = page.getByRole('dialog', { name: await t(page, 'participation.symbols.title') });
+    await scheme.getByRole('switch', { name: await t(page, 'gradebook.scheme.directGrades') }).click();
+    await scheme.getByRole('button', { name: await t(page, 'common.save') }).click();
+    await scheme.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: /^Berg, Anna/ }).click();
     const sheet = page.getByRole('dialog', { name: await t(page, 'participation.note.newTitle', { name: 'Berg, Anna' }) });
     await sheet.getByRole('group', { name: await t(page, 'participation.mark.grade') }).getByRole('button', { name: '2', exact: true }).click();

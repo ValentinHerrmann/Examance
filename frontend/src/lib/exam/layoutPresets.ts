@@ -10,10 +10,10 @@ export const LAYOUT_PRESET_IDS = ['examanceBooklet', 'examanceAnonymous', 'paper
 export type LayoutPresetId = (typeof LAYOUT_PRESET_IDS)[number];
 
 /** The page settings a template never carries: the font size is a readability choice per exam, not a way of working. */
-const EXAM_ONLY_FIELDS = ['fontSize'] as const satisfies readonly LayoutChoiceField[];
+type ExamOnlyField = Extract<LayoutChoiceField, 'fontSize'>;
 
 /** What a template sets: every choice but the font size, and the free text only when a teacher saved it into the template. */
-export type PresetFields = Required<Pick<ExamRecord, Exclude<LayoutChoiceField, (typeof EXAM_ONLY_FIELDS)[number]>>> & Partial<Pick<ExamRecord, LayoutTextField>>;
+export type PresetFields = Required<Pick<ExamRecord, Exclude<LayoutChoiceField, ExamOnlyField>>> & Partial<Pick<ExamRecord, LayoutTextField>>;
 
 const COMMON = { mcCorrectionHint: true, paperStyle: 'squared', extraPages: 0, dottedFields: false } as const;
 const DIGITAL = { ...COMMON, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, pageCodes: true, nameLine: false } as const;

@@ -89,7 +89,7 @@
   const metaOf = (item: GradeItemRecord) => shortDate(item.date) + (item.weight !== undefined && item.weight !== 1 ? " · ×" + String(item.weight) : "");
   /** Always the same 4px edge, transparent without an average, so the average columns line up. */
   const stepColor = () => "border-s-4";
-  const stepStyle = (v: number | null) => `border-inline-start-color: ${v === null ? "transparent" : `var(--color-grade-${gradeStep(v, scheme.scale)})`}`;
+  const stepStyle = (v: number | null) => "border-inline-start-color: " + (v === null ? "transparent" : `var(--color-grade-${gradeStep(v, scheme.scale)})`);
 </script>
 
 <TableScroller maxHeight="max-h-[75dvh]">
