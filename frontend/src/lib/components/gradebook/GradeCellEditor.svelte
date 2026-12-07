@@ -38,14 +38,22 @@
   let typed = $state("");
   let invalid = $state(false);
   let noteOpen = $state(false);
+  let failed = $state("");
 
   let scale = $derived(itemScale(item, scheme));
   let entry = $derived(writer.entryOf(item.id, studentId));
   let showNote = $derived(noteOpen || !!entry?.note);
 
-  async function pick(m: Mark) {
+  /** A null undo means the write failed: say so instead of closing silently. */
+  function report(undo: Undo | null): boolean {
+    failed = undo ? "" : writer.status.error || $t("gradebook.cell.saveFailed");
+    return !!undo;
+  }
+
+  async function pick(m: Mark): Promise<boolean> {
     const undo = await writer.mark(item, studentId, m);
-    if (undo) onSaved(undo, `${studentName}: ${m.value !== undefined || m.symbol ? formatEntry(m, item, scheme) : $t("gradebook.entry.removed")}`);
+    if (report(undo)) onSaved(undo!, `${studentName}: ${m.value !== undefined || m.symbol ? formatEntry(m, item, scheme) : $t("gradebook.entry.removed")}`);
+    return !!undo;
   }
 
   async function commitTyped() {
@@ -56,8 +64,7 @@
     const m = parseGradeInput(typed, scale, scheme, item.maxPoints);
     invalid = m === null;
     if (!m) return;
-    await pick(m);
-    onMove(1);
+    if (await pick(m)) onMove(1);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -70,8 +77,8 @@
     }
   }
 
-  function saveNote(note: string) {
-    if ((entry?.note ?? "") !== note) void writer.saveNote(item, studentId, note);
+  async function saveNote(note: string) {
+    if ((entry?.note ?? "") !== note) report(await writer.saveNote(item, studentId, note));
   }
 
   /** Focuses the typing field on mouse-and-keyboard devices only; a phone keeps its keyboard closed. */
@@ -109,6 +116,7 @@
       </div>
     {/if}
     <GradeValuePicker {scale} {scheme} size="sm" value={entry?.value} symbol={entry?.symbol} tendency={entry?.tendency} maxPoints={item.maxPoints} label={studentName} onPick={(m) => void pick(m)} />
+    {#if failed}<p class="m-0 text-sm text-danger-fg" role="alert">{failed}</p>{/if}
     {#if showNote}
       <Textarea value={entry?.note ?? ""} rows={2} placeholder={$t("gradebook.entry.note")} aria-label={$t("gradebook.entry.note")} onchange={(e: Event) => saveNote((e.currentTarget as HTMLTextAreaElement).value.trim())} />
     {/if}

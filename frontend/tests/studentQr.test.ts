@@ -149,6 +149,14 @@ describe('seatLabel (issue #389)', () => {
     expect(seatLabel('Kim Lee', classmates)).toBe('Kim');
   });
 
+  it('lengthens the surname part until two classmates with the same given name differ', () => {
+    const list = ['Maier, Anna', 'Mayer, Anna', 'Meier, Anna'];
+    expect(seatLabel('Maier, Anna', list)).toBe('Anna Mai.');
+    expect(seatLabel('Mayer, Anna', list)).toBe('Anna May.');
+    expect(seatLabel('Meier, Anna', list)).toBe('Anna Me.');
+    expect(seatLabel('Max, Jo', ['Max, Jo', 'Maxim, Jo'])).toBe('Jo Max');
+  });
+
   it('works when the list leaves the student out and for single names', () => {
     expect(seatLabel('Anna Zorn', ['Maier, Anna'])).toBe('Anna Z.');
     expect(seatLabel('Anna', ['Maier, Anna'])).toBe('Anna');

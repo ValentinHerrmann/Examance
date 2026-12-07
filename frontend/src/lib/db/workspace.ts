@@ -2,7 +2,7 @@
 
 import { apiOrigin } from '#lib/api/origin';
 import { get } from 'svelte/store';
-import { db, vaultTables } from './db';
+import { db, localResultTables, vaultTables } from './db';
 import type { WorkspaceManifestRecord, WorkspaceOwner } from './schema';
 import { decrypt, encrypt } from '#lib/crypto/aesGcm';
 import { hasLegacyLocalVault, removeLegacyLocalVault, sessionFallbackKeys, sessionStore } from '#lib/stores/session';
@@ -72,14 +72,17 @@ export async function workspaceIsEmpty(): Promise<boolean> {
   return counts.every((n) => n === 0);
 }
 
-/** Students, submissions and scores held in this browser (what `hybrid` keeps local). */
+/** Result rows held in this browser (what `hybrid` keeps local: exam results, courses, gradebook, participation); what a move carries. */
 export async function localResultCount(): Promise<number> {
   if (!db.examStudents) return 0;
-  const counts = await Promise.all([db.examStudents.count(), db.submissions.count(),
-    db.exerciseScores.count(),
-    db.gradingReviews.count(),
-  ]);
+  const counts = await Promise.all(localResultTables().map((t) => t.count()));
   return counts.reduce((a, b) => a + b, 0);
+}
+
+/** Rows that exist nowhere but here: local results plus browser-trash entries still in their grace period (still restorable). Never discard a workspace holding any without asking. */
+async function localOnlyCount(): Promise<number> {
+  const live = db.trash ? await db.trash.where('purgeAfter').aboveOrEqual(new Date().toISOString()).count() : 0;
+  return (await localResultCount()) + live;
 }
 
 /** Loads the manifest, creating it on first use. A browser from before the manifest gets the mode it had cached, so legacy local data is recognised (`'all-local'`, the old default) and a former hybrid browser keeps knowing that its results are real data. */
@@ -217,8 +220,8 @@ async function checkOwner(manifest: WorkspaceManifestRecord): Promise<WorkspaceS
   }
 
   // Someone else's workspace. Nothing in it worth keeping: take it over.
-  if (!pendingWrites && (empty || (await localResultCount()) === 0)) {
-    // Without local results the tables hold only a cache of the other account's server data.
+  if (!pendingWrites && (empty || (await localOnlyCount()) === 0)) {
+    // Without local results or browser trash the tables hold only a cache of the other account's server data.
     await replaceWorkspace(null);
     return { state: 'ok' };
   }
@@ -362,6 +365,7 @@ export interface WorkspaceSummary {
   accountEmail: string | null;
   backendOrigin: string | null;
   hasData: boolean;
+  /** Local results plus live browser-trash entries: what a reset would destroy for good. */
   localResults: number;
 }
 
@@ -372,6 +376,6 @@ export async function describeWorkspace(): Promise<WorkspaceSummary> {
     accountEmail: manifest.owner?.accountEmail ?? null,
     backendOrigin: manifest.owner?.backendOrigin ?? null,
     hasData: !(await workspaceIsEmpty()),
-    localResults: await localResultCount(),
+    localResults: await localOnlyCount(),
   };
 }

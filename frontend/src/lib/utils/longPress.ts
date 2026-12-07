@@ -52,6 +52,8 @@ export function longPress(node: HTMLElement, initial: LongPressOptions) {
     const second = pressId !== null;
     stop();
     firedId = null;
+    // A new press starts fresh: the previous press's click window must not eat this one's click.
+    swallowUntil = -1;
     if (second || !e.isPrimary || e.button !== 0 || options.accept?.(e) === false) return;
     const id = e.pointerId;
     pressId = id;

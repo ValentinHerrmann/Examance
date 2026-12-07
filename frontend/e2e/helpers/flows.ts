@@ -199,9 +199,9 @@ export function exerciseGroupHeading(page: Page, name: string): Locator {
 /** Type into the exercise-library search. Below the `lg` breakpoint the filters live in a drawer behind a "Show filters" button; this opens and closes it as needed so callers do not care about the layout. */
 export async function searchExerciseLibrary(page: Page, query: string): Promise<void> {
   const locale = await currentLocale(page);
-  const search = page.getByRole('textbox', {
-    name: label('exercises.filterSidebar.searchPlaceholder', undefined, locale),
-  });
+  // The input's accessible name is the generic "Search" aria-label, so match the placeholder.
+  const placeholder = label('exercises.filterSidebar.searchPlaceholder', undefined, locale);
+  const search = page.getByPlaceholder(placeholder);
   if (await search.isVisible()) {
     await search.fill(query);
     return;
@@ -209,9 +209,7 @@ export async function searchExerciseLibrary(page: Page, query: string): Promise<
   await page.getByRole('button', { name: label('exercises.page.showFilters', undefined, locale) }).click();
   const drawer = page.getByRole('dialog', { name: label('exercises.page.filtersTitle', undefined, locale) });
   await expect(drawer).toBeVisible();
-  await drawer
-    .getByRole('textbox', { name: label('exercises.filterSidebar.searchPlaceholder', undefined, locale) })
-    .fill(query);
+  await drawer.getByPlaceholder(placeholder).fill(query);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 }

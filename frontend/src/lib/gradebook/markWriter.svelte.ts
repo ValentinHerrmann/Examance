@@ -6,7 +6,7 @@ import { WriteQueue } from '#lib/utils/writeQueue.svelte';
 import { rubricEntryValue, saveMark } from './gradebookData';
 import { compactCells, teamCells, teamModes } from './rubrics';
 import type { Mark } from './scales';
-import { teamEntries } from './teams';
+import { markIsEmpty, teamEntries, teamTargets } from './teams';
 
 export type { Mark } from './scales';
 
@@ -94,13 +94,18 @@ export class MarkWriter {
     });
   }
 
-  /** The team's grade for every member who has none of their own. */
-  markTeam(item: GradeItemRecord, teamId: string, mark: Mark): Promise<Undo | null> {
+  /** The team's grade for every member in *memberIds* (the course's current members; a team's stored list may hold students who left or were deleted) who has none of their own; an empty mark removes the team's copies, keeping their notes. */
+  markTeam(item: GradeItemRecord, teamId: string, mark: Mark, memberIds?: readonly string[]): Promise<Undo | null> {
     return this.#writes.run(async () => {
       const team = item.teams?.find((x) => x.id === teamId);
       if (!team) return null;
+      if (markIsEmpty(mark)) {
+        const copies = teamTargets(team, item.id, this.entries, memberIds).filter((x) => x.current);
+        for (const { studentId, current } of copies) await this.#apply(item, studentId, { note: current?.note }, current); // NOSONAR: one grade at a time
+        return copies.length ? this.#undo(item, copies.map(({ studentId, current }) => ({ studentId, entry: current }))) : null;
+      }
       if (!this.stored.has(item.id)) await gradeItemRepository.save(item, this.#key());
-      const written = teamEntries(team, item.id, mark, this.entries);
+      const written = teamEntries(team, item.id, mark, this.entries, undefined, memberIds);
       const before = written.map((e) => ({ studentId: e.studentId, entry: this.entryOf(item.id, e.studentId) }));
       for (const entry of written) await gradeEntryRepository.save(entry, this.#key()); // NOSONAR: one grade at a time, in team order
       const ids = new Set(written.map((e) => e.id));
@@ -118,15 +123,16 @@ export class MarkWriter {
     });
   }
 
-  /** Rows of a criterion sheet for a whole team: common rows reach every member, shared-but-changeable rows only members still on the team's value, individual rows nobody. */
-  rubricTeam(item: GradeItemRecord, teamId: string, patch: RubricPatch): Promise<Undo | null> {
+  /** Rows of a criterion sheet for a whole team: common rows reach every member in *memberIds* (as in `markTeam`), shared-but-changeable rows only members still on the team's value, individual rows nobody. */
+  rubricTeam(item: GradeItemRecord, teamId: string, patch: RubricPatch, memberIds?: readonly string[]): Promise<Undo | null> {
     return this.#writes.run(async () => {
       const team = item.teams?.find((x) => x.id === teamId);
       if (!team || !item.rubric) return null;
       const modes = teamModes(item.rubric.content.grades.find((g) => g.id === item.rubric?.gradeId));
       const cells = Object.fromEntries(Object.entries(patch).map(([rowId, cell]) => [rowId, cell ?? {}]));
       const before: Before[] = [];
-      for (const studentId of team.memberIds) {
+      const reachable = new Set(memberIds ?? team.memberIds);
+      for (const studentId of team.memberIds.filter((id) => reachable.has(id))) {
         const current = this.entryOf(item.id, studentId);
         const criteria = teamCells(team.id, modes, cells, current?.criteria);
         if (!criteria) continue;

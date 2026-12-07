@@ -719,15 +719,25 @@ async def _apply_fill(db: AsyncSession, fill: dict[str, Any], report: RestoreRep
         report.skip(table.name, ref, "changed_since")
 
 
+def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
+    """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
+    return any(
+        course.get("details_ciphertext") is not None
+        for doc in docs
+        for course in doc.get("rows", {}).get("courses", [])
+    )
+
+
 async def restore(
     db: AsyncSession, request: Request, teacher: Teacher, group_id: uuid.UUID
 ) -> RestoreReport:
     """Put back the group's rows that are missing, parents first; never update a live row except to undo the delete's own in-place clear or version promotion."""
     items = await group_items(db, teacher, group_id)
     docs = [(_decode_doc(item.payload)) for item in items]
-    tables = {name for doc in docs for name in doc.get("rows", {})}
+    # Only tables that bring rows back: a stripped course keeps empty pupil lists and must stay restorable.
+    tables = {name for doc in docs for name, rows in doc.get("rows", {}).items() if rows}
     tables |= {f["table"] for doc in docs for f in doc.get("fills", [])}
-    if tables & RESULT_TABLES:
+    if tables & RESULT_TABLES or _restores_course_details(docs):
         await require_server_results_writable(teacher)
     report = RestoreReport()
     versions: dict[uuid.UUID, int | None] = {}

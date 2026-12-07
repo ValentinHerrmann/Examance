@@ -161,7 +161,9 @@ test.describe('exercises', () => {
     const editor = page.getByRole('dialog', { name: await t(page, 'exercises.editor.titleEdit', { name: 'Alpha Lists' }) });
     await expect(editor).toBeVisible();
     await setCodeMirror(page, editor, exerciseBody('Alpha edited body', 4), 0);
-    await editor.getByRole('button', { name: await t(page, 'exercises.editor.saveButton') }).click();
+    // Editing an existing exercise autosaves; closing flushes the save.
+    await expect(editor.getByRole('status')).toHaveText(await t(page, 'common.saved'));
+    await editor.getByRole('button', { name: await t(page, 'common.close'), exact: true }).click();
     await expect(editor).toBeHidden();
 
     // Rename the group (the title lives on the group, not in the exercise editor).
@@ -285,7 +287,7 @@ test.describe('exam', () => {
       await expect(main.getByText('MC One').first()).toBeVisible();
       await expect(main.getByText('MC Two').first()).toBeVisible();
       await expect(
-        page.getByRole('heading', { name: stem('exam.exerciseList.heading') }),
+        page.getByRole('heading', { level: 2, name: stem('exam.exerciseList.heading') }),
       ).toContainText('3');
     };
     await expectLinked();
@@ -315,8 +317,9 @@ test.describe('exam', () => {
     const titleInput = await openTitleEditor(page, main);
     await titleInput.fill('Renamed title');
     await titleInput.press('Enter');
-    await main.getByRole('button', { name: labelExact('common.save') }).click();
-    await expect(main.getByText(await t(page, 'exam.overview.saved'))).toBeVisible();
+    // The details autosave; the status reads "Saved" once the rename is stored.
+    await expect(main.getByRole('button', { name: literal('Renamed title') })).toBeVisible();
+    await expect(main.getByRole('status').first()).toHaveText(await t(page, 'common.saved'));
 
     await page.reload();
     await expect(page.getByRole('heading', { name: literal('Renamed title') })).toBeVisible();
@@ -387,7 +390,8 @@ test.describe('exam', () => {
 
     await gotoExamTab(page, 'print');
     const main = page.getByRole('main');
-    await expect(main.getByText(await t(page, 'exam.layout.grading.off')).first()).toBeVisible();
+    // The paper-grading notice now lives on the greyed-out scan steps of the sidebar (title).
+    await expect(page.getByTitle(await t(page, 'exam.layout.grading.off')).first()).toBeVisible();
     await expect(main.getByText(await t(page, 'exam.resultsOnly.noCompile'))).toHaveCount(0);
   });
 
@@ -579,6 +583,8 @@ test.describe('workspace', () => {
     await expect(page.getByRole('heading', { name: literal('Roundtrip exam') })).toBeVisible();
 
     await openExamFromDashboard(page, 'Roundtrip exam');
+    // The exam opens on its Overview; the linked exercises are listed on the Exam step.
+    await gotoExamTab(page, 'content');
     await expect(page.getByRole('main').getByText('Roundtrip exercise').first()).toBeVisible();
     await gotoExerciseLibrary(page);
     await expect(exerciseGroupHeading(page, 'Roundtrip exercise')).toBeVisible();
@@ -639,6 +645,12 @@ test.describe('participation', () => {
       return route.fallback();
     });
     await visit(page, `/courses/${courseId}/participation`);
+    // Direct grades are off by default (the sheet then offers only symbols).
+    await page.getByRole('button', { name: await t(page, 'participation.symbols.open') }).click();
+    const scheme = page.getByRole('dialog', { name: await t(page, 'participation.symbols.title') });
+    await scheme.getByRole('switch', { name: await t(page, 'gradebook.scheme.directGrades') }).click();
+    await scheme.getByRole('button', { name: await t(page, 'common.save') }).click();
+    await scheme.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: /^Berg, Anna/ }).click();
     const sheet = page.getByRole('dialog', { name: await t(page, 'participation.note.newTitle', { name: 'Berg, Anna' }) });
     await sheet.getByRole('group', { name: await t(page, 'participation.mark.grade') }).getByRole('button', { name: '2', exact: true }).click();

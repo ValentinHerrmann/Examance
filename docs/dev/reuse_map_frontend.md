@@ -22,7 +22,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
 - Delete dialogs' keep choice for statistics → `stats/KeepStatisticsOption`.
 - Direct result writes to the server → `services/resultsMover.ts` `serverResultWriters` (the mover and the archive import).
-- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group; the older repositories still hand-roll it).
+- A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `resultWriteRefused` for a results write the `server_results` gate refused; the older repositories still hand-roll it).
 - GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
 - CSV bytes → `csvBytes` (`analytics/csvExport.ts`).
 
@@ -47,7 +47,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Stored-scan rebuilds (placeholders, attached A3 original via `carryAttachments`, A3 split, a tilted page turned straight through `straightenPage`) → `scan/scanPdf.ts`.
 - A page's tilt → `scan/straighten.ts` (`estimateSkew`, `shouldStraighten`, `TILT_NOTICE_DEG`); never turned unasked: the teacher confirms each page in `scanning/StraightenPagesDialog` `open(targets)`, one scan or all of them; the scan list's marker reads the submission's `tiltedPages` count.
 - An upload's notes (unplaced, inferred, tilted and extra pages, unknown or shared IDs, with their dialog links, and the scan report download) → `scanning/UploadNotes`.
-- Split, delete, merge, assignment, page arrangement and straightening (`loadScanTilts`, `straightenScanPages`) of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement or a merge (`mergePlan`) only through the pure `scan/pageArrangement.ts`, its dialogs `scanning/RearrangePagesDialog` `open` (#381) and `scanning/MergeScansDialog` `open(item, all)` (merge or assign; the unmatched list `scanning/UnmatchedScans` opens it).
+- Scan preview (decrypts and shows one stored scan, stale-open safe) → `scanning/ScanPreviewDialog` `open(item)`.
+- Split, delete, merge, assignment, page arrangement and straightening (`loadScanTilts`, `straightenScanPages`, undone by `restoreScanPages`, opened through `StraightenPagesDialog` `restore`), the orphaned unmatched-student cleanup (`removeOrphanedUnmatched`) and whether a submission has marks (`hasInk`, the server list's `hasAnnotations` included) of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement or a merge (`mergePlan`) only through the pure `scan/pageArrangement.ts`, its dialogs `scanning/RearrangePagesDialog` `open` (#381) and `scanning/MergeScansDialog` `open(item, all)` (merge or assign; the unmatched list `scanning/UnmatchedScans` opens it).
 - Scan ingest pieces: what a page's codes say, sticker IDs (`stickerIds`, `LearnedIds`), booklet grouping and resolution (`BookletCollector.resolveIds`), layout and back-page inference → pure `scan/pageGrouping.ts`; a booklet's PDF and joining an earlier scan → `scan/bookletAssembly.ts`; where every page went → `scan/scanReport.ts` (CSV download).
 - A submission's MC re-read with its version's templates → `rereadWithVersionTemplates` (`grading/mcRerun.ts`).
 - A scanned page is never dropped (#220, `docs/dev/multi_sheet_exams.md`).
@@ -93,6 +94,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Connector start commands → `agents/connectorSnippets.ts` + `settings/ConnectorSnippets`.
 - Strokes glowing before they vanish → `drawGlow` (`grading/strokeRenderer.ts`).
 - Annotation undo/redo → `grading/strokeHistory.ts` + `grading/annotationUndo.ts`.
+- Grading viewer hover shadow → `components/grading/hoverGhost.ts`; opening a scan PDF and measuring its pages → `openScanPdf` in `components/grading/scanPageRenderer.ts`.
 - Toolbox stamps and folding into drawers → `grading/toolbarLayout.ts` (`STAMPS`, `toolbarFit`: every stamp, then 40px buttons, then three drawer steps by the room on its main axis, never scrolls; drawing tools and stamps only; the view switches Focus and Solution are `grading/GradingViewSwitches` in the header row) with `grading/StampGlyph` and `grading/StampDrawer` (a flyout via `ui/Popover` `right-start`/`left-start`).
 - Score card → `grading/ScoreCard` (floating in the side rail of `GradingWorkspace` from `md`, a sheet on phones; viewer `inset` keeps the page beside the rail; `strip` makes it a one-row strip in `SolutionPanel top` while the solution is open in the full review; an exercise pass from `md` has no card, its points field is `GradingHeader score`).
 - Sample solution of the current exercise → `grading/SolutionPanel` + `lib/grading/solutionPreview.svelte.ts` (full-height rail column right after the toolbox, compiled without scan aids into the `solution` cache variant, #237; solution and scan split 40/60 only through `lib/grading/solutionLayout.ts`).
@@ -138,7 +140,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Gradebook, criterion sheets and participation
 
-- Gradebook (#375, `docs/dev/gradebook.md`) → only `repositories/gradebookRepository.ts` and `lib/gradebook/`: conversion to the course scale only `scales.ts` `entryValue`; averages `averages.ts`; exam grades live `gradebookData.ts` `loadExamGrades`; writes `saveMark`/`saveScheme`; typed grades through one page-owned `markWriter.svelte.ts` `MarkWriter` (queue + Undo); New-grade defaults `newGradeItem`; typed input `scales.ts` `parseGradeInput`; generated item ids `itemIds.ts`.
+- Gradebook (#375, `docs/dev/gradebook.md`) → only `repositories/gradebookRepository.ts` and `lib/gradebook/`: conversion to the course scale only `scales.ts` `entryValue`; averages `averages.ts` (a stored scope still valid → `keptScope`); exam grades live `gradebookData.ts` `loadExamGrades`; writes `saveMark`/`saveScheme`; typed grades through one page-owned `markWriter.svelte.ts` `MarkWriter` (queue + Undo); New-grade defaults `newGradeItem`; typed input `scales.ts` `parseGradeInput`; generated item ids `itemIds.ts`; symbol renames and use `gradebookData.ts` `renameSymbols`/`symbolsInUse`; template on a scheme in use `schemes.ts` `applyTemplate`; a linked exam's category `examCategory` and the one ask `gradebook/ExamCategoryPrompt`.
 - Grade lists (free text, CSV, Mebis worksheet) → only `gradeImport.ts` + `components/gradebook/GradeImportDialog` and `MarkWriter.importMarks`.
 - Grades page `routes/courses/[id]/grades` with `courses/CourseTabs` and `components/gradebook/*`: `GradeEntry` is the one class-list flow until a type gets its own (participation's take-over, with "take over all", lives in `GradeEntry` and the participation list's `FinalGradeSelect`, both through `lib/participation/suggestions.ts`; its note entry lives on the participation page); one cell in place → `GradeCellEditor`; new items → `NewGradeSheet` (method first, kinds as shortcuts); marks → `GradeValuePicker`.
 - Unfinished sets of today's term, and whether a student is fully graded in a set or sheet use → only `gradebook/openSets.ts` `courseOpenSets`/`studentDone`/`gradeUnits` (also used by the home tasks).
@@ -180,5 +182,6 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
+- Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
 - Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.

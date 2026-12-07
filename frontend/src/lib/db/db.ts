@@ -280,6 +280,21 @@ export function vaultTables(): Table[] {
   ];
 }
 
+/** Per-exam results that `hybrid` keeps only in this browser; moved and cleared exam by exam. */
+export function examResultTables(): Table[] {
+  return [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews];
+}
+
+/** Course data that `hybrid` keeps only in this browser (issues #374, #375, #389); moved and cleared as a whole. */
+export function courseResultTables(): Table[] {
+  return [db.courseDetails, db.rosterStudents, db.courseEnrolments, db.gradeItems, db.gradeEntries, db.participationNotes];
+}
+
+/** Every table whose rows exist only in this browser in `hybrid` (the browser trash aside): the one list for counting, moving and clearing local results. */
+export function localResultTables(): Table[] {
+  return [...examResultTables(), ...courseResultTables()];
+}
+
 /**
  * Clears every workspace data table in one transaction; the manifest is kept.
  * @throws when IndexedDB refuses: a silently half-cleared database is how server rows used to leak into

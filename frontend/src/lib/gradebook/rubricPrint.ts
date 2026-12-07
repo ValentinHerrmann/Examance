@@ -2,6 +2,7 @@
 import { translate, type TranslationKey } from '#lib/i18n';
 import { slug } from '#lib/export/zip';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, RubricCell } from '#lib/db/schema';
+import { logExportAction } from '#lib/gdpr/exportAudit';
 import { downloadBlob } from '#lib/utils/download';
 import { renderRubricPdf, type RubricPdfLabels, type RubricPdfSheet } from './rubricPdf';
 import { renderSchedulePdf, type ScheduleDay } from './schedulePdf';
@@ -28,8 +29,9 @@ function labels(): RubricPdfLabels {
 
 const savePdf = (bytes: Uint8Array, name: string, fallback: string) => downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `${slug(name, fallback)}.pdf`);
 
-/** Renders *sheets* into one PDF and saves it as `<name>.pdf`. */
-export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name: string): Promise<void> {
+/** Renders *sheets* into one PDF and saves it as `<name>.pdf`; with *audit* (sheets holding students' results) the export is audit-logged first. */
+export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name: string, audit?: { targetId: string; key: CryptoKey | null }): Promise<void> {
+  if (audit?.targetId) await logExportAction(audit.targetId, 'PDF', audit.key, 'Criterion sheet export');
   savePdf(await renderRubricPdf(sheets, labels()), name, 'criterion_sheet');
 }
 

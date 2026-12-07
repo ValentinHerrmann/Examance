@@ -147,3 +147,26 @@ async def test_sharing_needs_the_switch_on_both_sides(client_factory, db: AsyncS
     await db.execute(update(Teacher).where(Teacher.id == other.id).values(allow_exercise_sharing=False))
     await db.commit()
     assert (await other_client.get(f"{URL}/shared")).status_code == 403
+
+
+def _without_none(value: Any) -> Any:
+    """The export carries the stored content, which leaves out the None defaults the API response fills in."""
+    if isinstance(value, dict):
+        return {k: _without_none(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_without_none(v) for v in value]
+    return value
+
+
+async def test_account_export_carries_own_criterion_sheets(client_factory, db: AsyncSession) -> None:
+    """Regression: the GDPR account export lists the account's own sheets with their content, never another account's."""
+    alice, bob = await client_factory(2)
+    await sign_in(alice, db, unique_email("sheet-export-a"))
+    await sign_in(bob, db, unique_email("sheet-export-b"))
+    sheet = await _create(alice, "Referat")
+    await _create(bob, "Fremd")
+    exported = (await alice.get("/api/v1/user/me/export")).json()["criterion_sheets"]
+    assert [s["id"] for s in exported] == [sheet["id"]]
+    assert exported[0]["name"] == "Referat"
+    assert exported[0]["content"] == _without_none(sheet["content"])
+    assert exported[0]["is_public"] is False

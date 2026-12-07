@@ -2,7 +2,7 @@
 
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
-import { db } from '#lib/db/db';
+import { courseResultTables, db, examResultTables } from '#lib/db/db';
 import {
   decryptReview,
   decryptScore,
@@ -14,12 +14,13 @@ import {
   encryptSubmission,
 } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
-import { applyMode, rememberMode } from '#lib/db/workspace';
+import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
-import { gradebookServerReads, gradebookServerWriters } from '#lib/repositories/gradebookRepository';
+import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
+import { newTrashGroup } from '#lib/trash/group';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
@@ -279,8 +280,17 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
-  const keptEntries = entries.filter((e) => itemIds.has(e.itemId));
+  // The server takes one grade per (item, student): a browser that stored two sends the newest.
+  const keptEntries = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId))).kept;
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
+  // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
+  const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));
+  const replaced = (await gradebookServerReads.entries()).filter((e) => {
+    const moving = pairs.get(`${e.itemId}|${e.studentId}`);
+    return moving !== undefined && moving !== e.id;
+  });
+  const group = newTrashGroup();
+  for (const row of replaced) await gradebookServerWriters.replacedEntry(row.id, group); // NOSONAR: as above
   for (const row of keptEntries) await gradebookServerWriters.entry(row); // NOSONAR: as above
   const [onServer, gradedOnServer] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
   const itemsOnServer = new Set(onServer.map((i) => i.id));
@@ -309,7 +319,7 @@ async function moveParticipation(direction: MoveDirection, liveCourses?: Set<str
 
 /** True when the move has anything to carry (decides whether the choice dialog must move at all). */
 export async function hasResultsToMove(direction: MoveDirection): Promise<boolean> {
-  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) + (await db.rosterStudents.count()) + (await db.courseDetails.count()) + (await db.gradeItems.count()) + (await db.participationNotes.count()) > 0;
+  if (direction === 'to-server') return (await localResultCount()) > 0;
   if ((await rosterServerReads.students()).length > 0 || (await gradebookServerReads.items()).length > 0) return true;
   const examIds = await examIdsToMove('to-browser');
   for (const examId of examIds) {
@@ -411,10 +421,11 @@ export async function deleteOldCopy(
     return { students: res.purged_student_identities, submissions: res.purged_submissions };
   }
   // Only exams that moved: a skipped exam's results exist nowhere else.
-  await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments, db.gradeItems, db.gradeEntries, db.participationNotes], async () => {
-    await Promise.all([db.courseDetails.clear(), db.rosterStudents.clear(), db.courseEnrolments.clear(), db.gradeItems.clear(), db.gradeEntries.clear(), db.participationNotes.clear()]);
+  const courseTables = courseResultTables();
+  await db.transaction('rw', courseTables, async () => {
+    await Promise.all(courseTables.map((t) => t.clear()));
   });
-  return db.transaction('rw', [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews], async () => {
+  return db.transaction('rw', examResultTables(), async () => {
     const submissionIds = await db.submissions.where('examId').anyOf(movedExams).primaryKeys();
     const students = await db.examStudents.where('examId').anyOf(movedExams).delete();
     await db.exerciseScores.where('submissionId').anyOf(submissionIds).delete();

@@ -6,6 +6,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+# A count of scanned pages: like the 500 page breaks an exam may hold (schemas/exam.py), far above any real booklet and well inside the int column.
+MAX_TILTED_PAGES = 500
+
 
 class SubmissionCreate(BaseModel):
     id: uuid.UUID | None = None
@@ -24,7 +27,7 @@ class SubmissionCreate(BaseModel):
     #: Annotation IV the writer started from (null = no layer); when sent, a differing stored layer answers 412 `ERR_ANNOTATIONS_CHANGED`.
     if_annotation_iv_b64: str | None = None
     #: Pages tilted by 1° or more; absent keeps the stored count, null clears it (not measured).
-    tilted_pages: int | None = Field(default=None, ge=0)
+    tilted_pages: int | None = Field(default=None, ge=0, le=MAX_TILTED_PAGES)
 
 
 class SubmissionAnnotationsUpdate(BaseModel):

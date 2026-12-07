@@ -51,7 +51,7 @@
             <span class="block truncate text-sm text-muted">{[exam.fach, exam.grade || exam.klasse, exam.testart].filter(Boolean).join(" · ") || " "}</span>
           </a>
           {#if step.label}
-            <Button href={step.href} size="sm" iconRight={actionIcons.next} class="self-start">{$t("exam.flow.continue", { step: $t(step.label) })}</Button>
+            <Button href={step.href} size="sm" iconRight={actionIcons.next} class="mt-auto self-start">{$t("exam.flow.continue", { step: $t(step.label) })}</Button>
           {/if}
         </Card>
       {/each}

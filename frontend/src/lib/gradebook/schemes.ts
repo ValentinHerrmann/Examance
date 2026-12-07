@@ -1,4 +1,5 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
+import { convert } from './scales';
 import type { CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 
 export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_oral' | 'simple';
@@ -70,11 +71,38 @@ export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): Gr
   }
 }
 
-/** Symbols that fit a new scale: the defaults when the old ones were the old scale's defaults, else kept. */
+/** A scheme value (symbol, participation threshold) on the other scale by the official table: whole points, grades with two decimals. */
+function onScale(value: number, from: CourseScale, to: CourseScale): number {
+  const converted = convert(value, from, to);
+  return to === 'points15' ? Math.round(converted) : Math.round(converted * 100) / 100;
+}
+
+/** A scheme on a new scale: the template symbols when the old ones were the old scale's, else the own symbols and the participation thresholds converted, so they keep counting the same. */
 export function withScale(scheme: GradingScheme, scale: CourseScale): GradingScheme {
   if (scale === scheme.scale) return scheme;
-  const untouched = isDefaultSymbols(scheme.symbols, scheme.scale);
-  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols: untouched ? symbolsFor(scale) : scheme.symbols };
+  const from = scheme.scale;
+  const untouched = isDefaultSymbols(scheme.symbols, from);
+  const symbols = untouched ? symbolsFor(scale) : scheme.symbols.map((s) => (typeof s.value === 'number' ? { ...s, value: onScale(s.value, from, scale) } : s));
+  const thresholds = scheme.participation?.thresholds?.map((t) => ({ ...t, value: onScale(t.value, from, scale) }));
+  const participation = scheme.participation && thresholds ? { ...scheme.participation, thresholds } : scheme.participation;
+  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols, participation };
+}
+
+/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms, participation settings and edited symbols stay (converted to the template's scale). */
+export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, label: SchemeLabel): GradingScheme {
+  const fresh = schemeFromTemplate(id, label);
+  const rescaled = withScale(current, fresh.scale);
+  return { ...fresh, symbols: rescaled.symbols, terms: current.terms, participation: rescaled.participation };
+}
+
+/** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
+export function symbolRenames(origins: readonly (string | null)[], symbols: readonly Pick<GradeSymbol, 'symbol'>[]): Map<string, string> {
+  const renames = new Map<string, string>();
+  symbols.forEach((s, i) => {
+    const from = origins[i];
+    if (from && from !== s.symbol.trim()) renames.set(from, s.symbol.trim());
+  });
+  return renames;
 }
 
 /** Days since 1 August of a MM-DD, so terms order within a school year. */
@@ -144,6 +172,11 @@ export function defaultCategory(type: GradeItemType, scheme: Pick<GradingScheme,
   return (scheme.categories.find((c) => c.id !== exam?.id) ?? exam)?.id;
 }
 
+/** The category a newly linked exam is offered with: the exam category only for a Schulaufgabe, else where the other grades go. */
+export function examCategory(testart: string | undefined, scheme: Pick<GradingScheme, 'categories'>): string | undefined {
+  return testart?.trim().toLowerCase() === 'schulaufgabe' ? defaultCategory('exam', scheme) : defaultCategory('other', scheme);
+}
+
 /** A new category id that the scheme does not use yet. */
 export function newCategoryId(scheme: Pick<GradingScheme, 'categories'>): string {
   let n = scheme.categories.length + 1;
@@ -158,8 +191,11 @@ export function newTermId(scheme: Pick<GradingScheme, 'terms'>): string {
   return `t${n}`;
 }
 
-/** Whether a scheme draft cannot be saved; `participation` checks only what the participation focus of the scheme dialog shows (symbols and suggestion), never the hidden categories and terms. */
-export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms'>, focus?: 'participation'): boolean {
+/** Whether a scheme draft cannot be saved: symbols always (both focuses show them); `participation` skips the hidden categories and terms. */
+export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols'>, focus?: 'participation'): boolean {
+  const names = draft.symbols.map((s) => s.symbol.trim());
+  // Grades and notes find their symbol by its text: a blank or doubled one would lose them.
+  if (names.some((n) => !n) || new Set(names).size !== names.length) return true;
   if (focus) return false;
   return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
 }

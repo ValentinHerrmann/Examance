@@ -32,8 +32,8 @@
   /** An icon-only menu trigger that fits a narrow table column. */
   const iconMenu = (tone: string) => `inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-1 text-sm hover:bg-surface-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${tone}`;
 
-  /** Grows a textarea with its text where `field-sizing` is not supported. */
-  function grow(node: HTMLTextAreaElement) {
+  /** Grows a textarea with its text where `field-sizing` is not supported; re-fits when the text is set from outside (the *text* argument) and when the column's width changes. */
+  function grow(node: HTMLTextAreaElement, _text?: string) {
     const fit = () => {
       node.style.height = "auto";
       node.style.height = `${node.scrollHeight}px`;
@@ -41,7 +41,15 @@
     if (CSS.supports("field-sizing", "content")) return;
     fit();
     node.addEventListener("input", fit);
-    return { destroy: () => node.removeEventListener("input", fit) };
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
+    observer?.observe(node);
+    return {
+      update: fit,
+      destroy: () => {
+        node.removeEventListener("input", fit);
+        observer?.disconnect();
+      },
+    };
   }
 
   const valueOf = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
@@ -144,18 +152,18 @@
           <td class="border border-line p-0.5">
             <input {readonly} class="{cell} font-semibold" value={row.title} placeholder={$t("rubrics.editor.rowTitle")} aria-label={$t("rubrics.editor.rowTitle")} oninput={(e) => { row.title = valueOf(e); onChange(); }} />
             {#if points && !isComment}
-              <textarea use:grow rows="1" {readonly} class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              <textarea use:grow={row.description} rows="1" {readonly} class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
             {/if}
           </td>
           {#if points && !isComment}
             {#each levels as level, i (level)}
               <td class="border border-line p-0.5">
-                <textarea use:grow rows="2" {readonly} class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{row.title}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
+                <textarea use:grow={row.levelTexts?.[i]} rows="2" {readonly} class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{row.title}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
               </td>
             {/each}
           {:else}
             <td colspan={middle} class="border border-line p-0.5">
-              <textarea use:grow rows="2" {readonly} class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{row.title}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              <textarea use:grow={row.description} rows="2" {readonly} class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{row.title}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
             </td>
           {/if}
           <td class="border border-line p-0.5">

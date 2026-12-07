@@ -5,7 +5,7 @@
   import { Alert, Badge, Button, ConfirmDialog, Field, Icon, Modal, SaveStatus, Select, Switch, TableScroller, TextInput, actionIcons, controlCompactClass } from "#lib/components/ui";
   import { today, type CourseMember } from "#lib/courses/courseRoster";
   import type { CourseRecord, SeatingPlan } from "#lib/db/schema";
-  import { MAX_GRID, MAX_PLANS, cellKey, doubleSeated, dropPick, effectiveSeats, gridCells, newPlan, pruneDayChange, resize, tableIndex, toggleCell, withDayChange, type SeatPick, type Seats } from "#lib/participation/seating";
+  import { MAX_GRID, MAX_PLANS, cellKey, doubleSeated, dropPick, effectiveSeats, gridCells, keepStudents, mergePlans, newPlan, pruneDayChange, resize, tableIndex, toggleCell, withDayChange, type SeatPick, type Seats } from "#lib/participation/seating";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { createAutosave } from "#lib/utils/autosave";
   import { seatLabel } from "#lib/utils/studentQr";
@@ -27,6 +27,8 @@
   let isOpen = $state(false);
   let closing = $state(false);
   let plans = $state<SeatingPlan[]>([]);
+  /** The plans as last read or saved: a save only replaces the ones changed since, never plans edited elsewhere meanwhile. */
+  let opened: SeatingPlan[] = [];
   let activeId = $state<string | undefined>(undefined);
   let editId = $state("");
   let mode = $state<"tables" | "seats">("tables");
@@ -51,6 +53,9 @@
   /** Opens the editor on the course's plans; a course without one starts with an empty plan (stored with the first change). */
   export function open(): void {
     plans = structuredClone($state.snapshot(course.seatingPlans ?? []));
+    opened = structuredClone($state.snapshot(plans));
+    // Students who left the course give up their seats.
+    plans = keepStudents(plans, new Set(members.map((m) => m.student.id)));
     if (!plans.length) plans = [newPlan($t("participation.editor.planName", { n: 1 }), 6, 5)];
     activeId = course.activeSeatingPlanId ?? plans[0].id;
     editId = plans.some((p) => p.id === activeId) ? (activeId ?? "") : plans[0].id;
@@ -64,9 +69,15 @@
   async function save() {
     const now = today();
     day = now;
-    const snapshot = $state.snapshot(plans).map((p) => pruneDayChange(p, now));
-    const active = snapshot.some((p) => p.id === activeId) ? activeId : snapshot[0]?.id;
-    onSaved(await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: snapshot, activeSeatingPlanId: active }), key));
+    const local = $state.snapshot(plans);
+    const ids = new Set(members.map((m) => m.student.id));
+    const saved = await courseRepository.update(course, (stored) => {
+      const merged = keepStudents(mergePlans(stored.seatingPlans ?? [], local, opened), ids).map((p) => pruneDayChange(p, now));
+      const active = merged.some((p) => p.id === activeId) ? activeId : merged[0]?.id;
+      return { ...stored, seatingPlans: merged, activeSeatingPlanId: active };
+    }, key);
+    opened = structuredClone(local);
+    onSaved(saved);
   }
 
   async function close() {

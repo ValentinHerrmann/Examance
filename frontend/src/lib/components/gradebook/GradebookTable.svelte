@@ -87,13 +87,14 @@
   }
   const titleClass = "group inline-flex max-w-32 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm font-medium text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid";
   const metaOf = (item: GradeItemRecord) => shortDate(item.date) + (item.weight !== undefined && item.weight !== 1 ? " · ×" + String(item.weight) : "");
-  const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
-  const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
+  /** Always the same 4px edge, transparent without an average, so the average columns line up. */
+  const stepColor = () => "border-s-4";
+  const stepStyle = (v: number | null) => "border-inline-start-color: " + (v === null ? "transparent" : `var(--color-grade-${gradeStep(v, scheme.scale)})`);
 </script>
 
-<TableScroller>
+<TableScroller maxHeight="max-h-[75dvh]">
   <table class="data-table data-table-compact data-table-hover">
-    <thead>
+    <thead class="sticky top-0 z-2">
       <tr>
         <th rowspan="2" class="sticky start-0 z-1 bg-surface-raised">{$t("gradebook.table.student")}</th>
         {#each columns as col (col.cat.id)}
@@ -136,8 +137,8 @@
         {@const avg = studentAverages(scheme, items, sid, valueOf, scope)}
         {@const left = !isActive(m.enrolment)}
         <tr class={left ? "text-muted" : ""}>
-          <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start font-medium whitespace-nowrap">
-            {m.student.studentName}{#if left}<span class="ms-1 text-xs">{$t("gradebook.table.left")}</span>{/if}
+          <th scope="row" class="sticky start-0 z-1 bg-surface-raised align-middle text-start font-medium whitespace-nowrap">
+            <span class="block max-w-40 truncate" title={m.student.studentName}>{m.student.studentName}{#if left}<span class="ms-1 text-xs">{$t("gradebook.table.left")}</span>{/if}</span>
           </th>
           {#each columns as col (col.cat.id)}
             {#each col.items as item (item.id)}
@@ -159,9 +160,9 @@
               </td>
             {/each}
             {@const c = avg.categories.get(col.cat.id) ?? null}
-            <td class="text-center font-semibold tabular-nums {stepColor(c)}" style={stepStyle(c)}>{c === null ? "" : formatAverage(c)}</td>
+            <td class="text-center font-semibold tabular-nums {stepColor()}" style={stepStyle(c)}>{c === null ? "" : formatAverage(c)}</td>
           {/each}
-          <td class="text-center font-bold tabular-nums {stepColor(avg.overall)}" style={stepStyle(avg.overall)}>{avg.overall === null ? "" : formatAverage(avg.overall)}</td>
+          <td class="text-center font-bold tabular-nums {stepColor()}" style={stepStyle(avg.overall)}>{avg.overall === null ? "" : formatAverage(avg.overall)}</td>
           {#if finalItem}
             {@const fin = entryMap.get(`${finalItem.id}|${sid}`)}
             <td class="text-center">
@@ -180,15 +181,15 @@
     </tbody>
     <tfoot>
       <tr>
-        <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start">{$t("gradebook.table.classAverage")}</th>
+        <th scope="row" class="sticky start-0 z-1 bg-surface-raised align-middle text-start">{$t("gradebook.table.classAverage")}</th>
         {#each columns as col (col.cat.id)}
           {#each col.items as item (item.id)}
             {@const a = itemAverage(item.id, ids, valueOf)}
             <td class="text-center text-sm text-muted tabular-nums">{a === null ? "" : formatValue(a)}</td>
           {/each}
-          <td></td>
+          <td class="border-s-4 border-transparent"></td>
         {/each}
-        <td></td>
+        <td class="border-s-4 border-transparent"></td>
         {#if finalItem}<td></td>{/if}
       </tr>
     </tfoot>

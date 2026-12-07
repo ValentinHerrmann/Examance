@@ -6,9 +6,11 @@
   interface Props {
     items: readonly { id: string; fallbackCode: string }[];
     onAssign: (id: string) => void;
+    /** An upload is saving: assigning waits, or the upload would overwrite it. */
+    disabled?: boolean;
   }
 
-  let { items, onAssign }: Props = $props();
+  let { items, onAssign, disabled = false }: Props = $props();
 </script>
 
 {#if items.length}
@@ -18,7 +20,7 @@
       {#each items as item (item.id)}
         <li>
           <span class="font-mono break-all">{item.fallbackCode}</span>
-          <Button variant="text" size="sm" onClick={() => onAssign(item.id)}>{$t("scanning.unmatched.assign")}</Button>
+          <Button variant="text" size="sm" {disabled} title={disabled ? $t("scanning.submissionsTable.busy") : undefined} onClick={() => onAssign(item.id)}>{$t("scanning.unmatched.assign")}</Button>
         </li>
       {/each}
     </ul>

@@ -57,7 +57,7 @@
       {/each}
     </div>
   {:else if scored}
-    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" value={cell?.value} label={row.title} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
+    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" tendencies={false} value={cell?.value} label={row.title} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
   {/if}
   {#if isComment}
     {#key cell?.text}

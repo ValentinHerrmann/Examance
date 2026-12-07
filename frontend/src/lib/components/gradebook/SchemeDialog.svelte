@@ -1,11 +1,12 @@
 <script lang="ts">
   /** The course's grading structure (issue #375): a template, the scale, categories with weights, terms and symbol values. `focus="participation"` shows only the symbols (sign → grade) and how participation suggests a grade, for the participation tab (issue #389). A multi-row form, so it keeps a Save button. */
+  import { onMount } from "svelte";
   import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, newCategoryId, newTermId, schemeFromTemplate, schemeInvalid, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
-  import { gradesToConvert, saveScheme, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { SCHEME_TEMPLATES, applyTemplate, newCategoryId, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
   interface Props {
@@ -15,7 +16,8 @@
     gradebook?: Pick<GradebookData, "items" | "stored" | "entries">;
     /** Only the participation part: symbols and the suggestion. */
     focus?: "participation";
-    onSaved: (course: CourseRecord) => void;
+    /** *renamed*: grades or notes were rewritten to renamed symbols, so loaded copies are stale. */
+    onSaved: (course: CourseRecord, renamed: boolean) => void;
     onClose: () => void;
   }
 
@@ -28,9 +30,31 @@
   let draft = $state<GradingScheme>(initial());
   let busy = $state(false);
   let error = $state("");
+  /** Each symbol row's text as loaded (null for an added row): a changed text is a rename, saved onto the grades and notes. */
+  let symbolFrom = $state<(string | null)[]>(initial().symbols.map((s) => s.symbol));
+  /** Symbols that grades or notes use (null while loading): those cannot be deleted. */
+  let inUse = $state.raw<Set<string> | null>(null);
+
+  onMount(() => {
+    if (!course.gradingScheme) {
+      inUse = new Set();
+      return;
+    }
+    symbolsInUse(course.id, key).then(
+      (used) => (inUse = used),
+      (err) => (error = translate("gradebook.scheme.symbolUseFailed", { message: err instanceof Error ? err.message : String(err) }))
+    );
+  });
+
+  const symbolLocked = (i: number): boolean => !inUse || (!!symbolFrom[i] && inUse.has(symbolFrom[i] ?? ""));
 
   function useTemplate(id: SchemeTemplateId) {
-    draft = schemeFromTemplate(id, label);
+    draft = applyTemplate($state.snapshot(draft) as GradingScheme, id, label);
+  }
+
+  function removeSymbol(i: number) {
+    draft.symbols = draft.symbols.filter((_, j) => j !== i);
+    symbolFrom = symbolFrom.filter((_, j) => j !== i);
   }
 
   function setScale(scale: CourseScale) {
@@ -88,7 +112,13 @@
     busy = true;
     error = "";
     try {
-      onSaved(await saveScheme(course, $state.snapshot(draft) as GradingScheme, key, gradebook));
+      const next = $state.snapshot(draft) as GradingScheme;
+      next.symbols = next.symbols.map((s) => ({ ...s, symbol: s.symbol.trim() }));
+      const renames = symbolRenames(symbolFrom, next.symbols);
+      await renameSymbols(course.id, renames, key);
+      const saved = await saveScheme(course, next, key, gradebook);
+      symbolFrom = next.symbols.map((s) => s.symbol);
+      onSaved(saved, renames.size > 0);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -215,7 +245,7 @@
       <ul class="m-0 grid list-none grid-cols-1 gap-2 p-0 @md:grid-cols-2">
         {#each draft.symbols as sym, i (i)}
           <li class="flex items-center gap-2">
-            <TextInput bind:value={sym.symbol} size="sm" class="w-20" aria-label={$t("gradebook.scheme.symbol")} />
+            <TextInput bind:value={sym.symbol} size="sm" class="w-20" aria-label={$t("gradebook.scheme.symbol")} invalid={!sym.symbol.trim() || draft.symbols.some((o, j) => j !== i && o.symbol.trim() === sym.symbol.trim())} />
             <TextInput
               value={sym.value === null ? "" : String(sym.value)}
               size="sm"
@@ -236,11 +266,21 @@
                 oninput={(e: Event) => (draft.symbols[i].points = parseDecimal((e.currentTarget as HTMLInputElement).value) ?? undefined)}
               />
             {/if}
-            <Button iconOnly size="sm" variant="text" severity="secondary" icon={faXmark} ariaLabel={$t("gradebook.scheme.removeSymbol")} onClick={() => (draft.symbols = draft.symbols.filter((_, j) => j !== i))} />
+            <Button
+              iconOnly
+              size="sm"
+              variant="text"
+              severity="secondary"
+              icon={faXmark}
+              ariaLabel={$t("gradebook.scheme.removeSymbol")}
+              title={symbolLocked(i) && inUse ? $t("gradebook.scheme.symbolInUse") : $t("gradebook.scheme.removeSymbol")}
+              disabled={symbolLocked(i)}
+              onClick={() => removeSymbol(i)}
+            />
           </li>
         {/each}
       </ul>
-      <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => (draft.symbols = [...draft.symbols, { symbol: "", value: null }])}>{$t("gradebook.scheme.addSymbol")}</Button>
+      <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.symbols = [...draft.symbols, { symbol: "", value: null }]), (symbolFrom = [...symbolFrom, null]))}>{$t("gradebook.scheme.addSymbol")}</Button>
     </section>
 
     <section>

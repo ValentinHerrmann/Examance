@@ -68,7 +68,7 @@
       {@render meta?.()}
     </div>
     {#if actions}
-      <div class="flex flex-wrap items-center gap-2">{@render actions?.()}</div>
+      <div class="flex max-w-full min-w-0 flex-wrap items-center gap-2">{@render actions?.()}</div>
     {/if}
   </div>
 </div>

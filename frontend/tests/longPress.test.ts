@@ -42,6 +42,15 @@ describe('longPress', () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
+  it('does not swallow the click of a new tap that starts inside the grace window', () => {
+    fire(node, 'pointerdown');
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    fire(node, 'pointerup', { timeStamp: 600 });
+    fire(node, 'pointerdown', { timeStamp: 700 });
+    fire(node, 'pointerup', { timeStamp: 720 });
+    expect(fire(node, 'click', { timeStamp: 730 }).defaultPrevented).toBe(false);
+  });
+
   it('lets a short tap and its click through', () => {
     fire(node, 'pointerdown');
     fire(node, 'pointerup', { timeStamp: 100 });

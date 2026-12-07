@@ -158,6 +158,13 @@
     }
   }
 
+  /** Renamed symbols rewrote the notes, so they are read again. */
+  function schemeSaved(next: CourseRecord, renamed: boolean) {
+    schemeOpen = false;
+    courseSaved(next);
+    if (renamed) void reload();
+  }
+
   function courseSaved(next: CourseRecord) {
     if (data) data = { ...data, course: next };
     chosenPlanId = undefined;
@@ -288,7 +295,7 @@
     {:else if view === "list"}
       <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
         {#if period}
-          <Field compact label={$t("participation.period.label")} class="w-56 min-w-0">
+          <Field compact label={$t("participation.period.label")} class="w-full min-w-0 sm:w-56">
             {#snippet children({ id })}
               <Select {id} size="sm" value={period?.id ?? ""} onchange={(e) => selectPeriod(e.currentTarget.value)}>
                 {#each periods as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
@@ -347,6 +354,8 @@
       {#if period}<SaveStatus status={marks.status} />{/if}
     {/snippet}
     <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => editor?.open()} fit="screen" />
+    <!-- Inside the cover dialog, so the Undo button is within its focus trap. -->
+    <FloatingNotice bind:this={notice} placement="bottom" />
   </SeatingFullscreen>
 {/if}
 {#if course && scheme}
@@ -354,9 +363,11 @@
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} {writer} {readonly} />
 {/if}
 {#if course && schemeOpen}
-  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={(next) => ((schemeOpen = false), courseSaved(next))} onClose={() => (schemeOpen = false)} />
+  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} />
 {/if}
-<FloatingNotice bind:this={notice} placement="bottom" />
+{#if !(course && scheme && view === "seating" && activeMembers.length)}
+  <FloatingNotice bind:this={notice} placement="bottom" />
+{/if}

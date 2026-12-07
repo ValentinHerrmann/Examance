@@ -4,7 +4,7 @@
   import { faChevronLeft, faChevronRight, faGear, faList, faTableCellsLarge } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Field, FloatingNotice, Modal, SaveStatus, Select, Switch, Textarea, actionIcons } from "#lib/components/ui";
-  import type { CourseMember } from "#lib/courses/courseRoster";
+  import { isActive, type CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { Mark, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry, itemScale } from "#lib/gradebook/scales";
@@ -82,6 +82,12 @@
     else go();
   }
 
+  /** Typing a note cancels the wait: moving on would swap the card under the teacher's hands and drop the text. */
+  function holdAdvance() {
+    clearTimeout(pendingNext);
+    waitingAt = null;
+  }
+
   onDestroy(() => clearTimeout(pendingNext));
 
   async function mark(sid: string, m: Mark, advance = false, tendencyMayFollow = false) {
@@ -105,7 +111,9 @@
 
   async function markTeam(teamId: string, m: Mark) {
     if (!item) return;
-    offerUndo(await writer.markTeam(item, teamId, m), item.teams?.find((x) => x.id === teamId)?.name ?? "", m);
+    // Only current members: a team's stored list may still hold students who left or were deleted.
+    const current = members.filter((x) => isActive(x.enrolment)).map((x) => x.student.id);
+    offerUndo(await writer.markTeam(item, teamId, m, current), item.teams?.find((x) => x.id === teamId)?.name ?? "", m);
   }
 
   function saveNote(sid: string, note: string) {
@@ -151,7 +159,7 @@
             {#each item.teams as team (team.id)}
               {@const tm = teamMark(team.id)}
               <li class="flex flex-col gap-1">
-                <span class="text-sm font-semibold">{team.name} <span class="font-normal text-muted">({team.memberIds.length})</span></span>
+                <span class="text-sm font-semibold">{team.name} <span class="font-normal text-muted">({team.memberIds.filter((sid) => members.some((x) => x.student.id === sid && isActive(x.enrolment))).length})</span></span>
                 <GradeValuePicker {scale} {scheme} size="sm" value={tm.value} symbol={tm.symbol} tendency={tm.tendency} maxPoints={item.maxPoints} label={team.name} onPick={(m) => markTeam(team.id, m)} />
               </li>
             {/each}
@@ -193,6 +201,8 @@
               class="w-full max-w-form"
               placeholder={$t("gradebook.entry.note")}
               aria-label={$t("gradebook.entry.note")}
+              onfocus={holdAdvance}
+              oninput={holdAdvance}
               onchange={(e: Event) => saveNote(member.student.id, (e.currentTarget as HTMLTextAreaElement).value.trim())}
             />
           {/key}

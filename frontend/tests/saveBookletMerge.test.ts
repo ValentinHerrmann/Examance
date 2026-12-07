@@ -76,6 +76,54 @@ describe('saveBooklet joining a graded hybrid submission (issue #282)', () => {
   });
 });
 
+// Regression (C1): the upload read its submissions once, so a merge, straighten or assign done while it saved was overwritten.
+describe('saveBooklet re-reads the scan it joins', () => {
+  let key: CryptoKey;
+  const run = { runId: 'r', detectedAt: '2026-11-02T00:00:00Z', trigger: 'scan', algorithmVersion: 4 } as unknown as OmrRunInfo;
+
+  async function storeEarlier(firstWidth: number, pseudonymHmac = 'keyed:S1') {
+    const doc = await pdfLib.PDFDocument.create();
+    doc.addPage([firstWidth, 842]);
+    await addPlaceholderPage(pdfLib, doc, 2);
+    const { ct, iv } = await sealScan('sub-1', await doc.save(), key);
+    await submissionRepository.save({ id: 'sub-1', examId: EXAM, pseudonymHmac, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z' }, key);
+  }
+
+  async function uploadPage2(submissions: Awaited<ReturnType<typeof submissionRepository.getByExamId>>) {
+    const later = await pdfLib.PDFDocument.create();
+    later.addPage([700, 842]);
+    const booklet = { pseudonymId: 'S1', fallbackCode: 'S1', isUnmatched: false, pageRefs: [{ doc: later, index: 0, page: 2 }] };
+    await saveBooklet(booklet, { examId: EXAM, getSessionKey: () => key }, run, [], new Map(), { templatePages: 2, submissions, pageCodes: true });
+  }
+
+  beforeEach(async () => {
+    await Promise.all([db.submissions.clear(), db.examStudents.clear(), db.exerciseScores.clear()]);
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });
+  });
+
+  it('builds on the stored scan, not on the copy the upload listed', async () => {
+    await storeEarlier(500);
+    const listed = await submissionRepository.getByExamId(EXAM, key);
+    // Changed meanwhile (e.g. page 1 straightened).
+    await storeEarlier(510);
+    await uploadPage2(listed);
+    const row = await submissionRepository.getById(EXAM, 'sub-1', key);
+    const pages = (await pdfLib.PDFDocument.load(await openScan('sub-1', row!.scanCt!, row!.scanIv!, key))).getPages();
+    expect(pages.map((p) => [Math.round(p.getWidth()), placeholderOf(pdfLib, p)])).toEqual([[510, null], [700, null]]);
+  });
+
+  it('never joins a scan assigned to another student meanwhile', async () => {
+    await storeEarlier(500);
+    const listed = await submissionRepository.getByExamId(EXAM, key);
+    await storeEarlier(500, 'keyed:S2');
+    await uploadPage2(listed);
+    expect((await submissionRepository.getById(EXAM, 'sub-1', key))?.pseudonymHmac).toBe('keyed:S2');
+    expect(await submissionRepository.getByExamId(EXAM, key)).toHaveLength(2);
+  });
+});
+
 describe('saveBooklet never overwrites checked MC answers (issue #283)', () => {
   let key: CryptoKey;
   const run = { runId: 'r', detectedAt: '2026-11-02T00:00:00Z', trigger: 'scan', algorithmVersion: 4 } as unknown as OmrRunInfo;

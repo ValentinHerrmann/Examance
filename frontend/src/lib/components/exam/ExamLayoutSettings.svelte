@@ -156,7 +156,7 @@
 
   /** A template sets its settings at once, its free text only when it carries some; everything stays editable afterwards. */
   function applyTemplate(fields: PresetFields) {
-    ({ digitalGrading, resultsQrBox, cutCorner, foldStrip, nameLine, pageCodes, mcCorrectionHint, printLayout, printMode, stickerSpots, paperStyle, dottedFields, fontSize } = fields);
+    ({ digitalGrading, resultsQrBox, cutCorner, foldStrip, nameLine, pageCodes, mcCorrectionHint, printLayout, printMode, stickerSpots, paperStyle, dottedFields } = fields);
     extraPagesText = String(fields.extraPages);
     if (fields.infoText !== undefined) infoText = fields.infoText;
     if (fields.extraNotes !== undefined) extraNotes = fields.extraNotes;

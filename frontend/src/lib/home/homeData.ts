@@ -17,6 +17,7 @@ import { compareText, sortExams } from '#lib/utils/listSort';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
+const OBJECTION_BATCH = 4;
 
 export interface HomeCourse {
   course: CourseRecord;
@@ -48,7 +49,11 @@ export interface HomeData {
   stats: Map<string, ExamStats> | null;
   studentCounts: Map<string, number> | null;
   tasks: HomeTask[];
+  /** Every live exam, for the objection scan (the exam block shows only the newest). */
+  liveExams: ExamRecord[];
   examsFailed: boolean;
+  /** The course, grade or roster read failed: its figures are missing, not zero. */
+  rosterFailed: boolean;
 }
 
 async function orNull<T>(read: Promise<T>): Promise<T | null> {
@@ -152,17 +157,22 @@ export async function loadHome(key: CryptoKey | null, reminderMonths: number | n
     stats,
     studentCounts,
     tasks: [...baseTasks(exams, stats, roster, reminderMonths), ...(roster && items && entries ? sheetUseTasks(items, entries, roster, today()) : [])],
+    liveExams: exams.filter((e) => !e.archivedAt),
     examsFailed: !synced || synced.failed,
+    rosterFailed: !roster || !items || !entries,
   };
 }
 
-/** Unanswered objections of the given exams; loaded after the page shows, since each exam opens its threads. */
+/** Unanswered objections of the given exams; loaded after the page shows, since each exam opens its threads (a few at a time). */
 export async function objectionTasks(exams: readonly ExamRecord[]): Promise<HomeTask[]> {
   const tasks: HomeTask[] = [];
-  for (const exam of exams) {
-    const rows = await orNull(loadReviewOverview(exam.id)); // NOSONAR: a few exams, one after another
-    const open = rows?.filter((r) => r.status !== 'answered').length ?? 0;
-    if (open) tasks.push({ kind: 'objections', count: open, href: reviewsHref(exam.id), title: exam.title });
+  for (let i = 0; i < exams.length; i += OBJECTION_BATCH) {
+    const batch = exams.slice(i, i + OBJECTION_BATCH);
+    const reads = await Promise.all(batch.map((exam) => orNull(loadReviewOverview(exam.id)))); // NOSONAR: bounded batches, not one request per exam at once
+    batch.forEach((exam, k) => {
+      const open = reads[k]?.filter((r) => r.status !== 'answered').length ?? 0;
+      if (open) tasks.push({ kind: 'objections', count: open, href: reviewsHref(exam.id), title: exam.title });
+    });
   }
   return tasks;
 }

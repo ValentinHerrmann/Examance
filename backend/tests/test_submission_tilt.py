@@ -9,6 +9,8 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.schemas.submission import MAX_TILTED_PAGES
+
 from .factors import sign_in
 
 EXAMS = "/api/v1/exams"
@@ -47,3 +49,9 @@ async def test_tilted_pages_set_kept_and_cleared(client: AsyncClient, db: AsyncS
 
     negative = await client.post(url, json={"id": sub_id, "pseudonym_hmac": pseudonym, "tilted_pages": -1})
     assert negative.status_code == 422
+
+    # Regression: the count is bounded, so a client cannot store an absurd (or int-overflowing) value.
+    huge = await client.post(url, json={"id": sub_id, "pseudonym_hmac": pseudonym, "tilted_pages": MAX_TILTED_PAGES + 1})
+    assert huge.status_code == 422
+    at_limit = await client.post(url, json={"id": sub_id, "pseudonym_hmac": pseudonym, "tilted_pages": MAX_TILTED_PAGES})
+    assert at_limit.status_code == 201, at_limit.text

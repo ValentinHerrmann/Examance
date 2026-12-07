@@ -12,10 +12,6 @@
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { sessionStore, awaitSessionReady } from "#lib/stores/session";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
-  import {
-    loadStudentsEncrypted,
-    openScan,
-  } from "#lib/db/dbEncryption";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
   import { omrAnswerKeysOf } from "#lib/grading/mcRerun";
@@ -46,7 +42,7 @@
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
   import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
+  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -56,7 +52,7 @@
   import UnmatchedScans from "#lib/components/scanning/UnmatchedScans.svelte";
   import MergeScansDialog from "#lib/components/scanning/MergeScansDialog.svelte";
   import ScannedSubmissionsTable from "#lib/components/scanning/ScannedSubmissionsTable.svelte";
-  import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
+  import ScanPreviewDialog from "#lib/components/scanning/ScanPreviewDialog.svelte";
   import GradedPdfDialog from "#lib/components/scanning/GradedPdfDialog.svelte";
   import RearrangePagesDialog from "#lib/components/scanning/RearrangePagesDialog.svelte";
   import StraightenPagesDialog from "#lib/components/scanning/StraightenPagesDialog.svelte";
@@ -87,6 +83,8 @@
   });
   let monitor: PipelineMonitor | undefined = $state.raw();
   let isProcessing = $state(false);
+  /** True only while `ingestScans` runs; plain, as only `refreshUnmatched` reads it. */
+  let ingesting = false;
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
 
@@ -103,6 +101,7 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    hasAnnotations?: boolean;
     tiltedPages?: number | null;
     /** The student came from the Students page: deleting the scan keeps them. */
     fromList?: boolean;
@@ -115,14 +114,6 @@
   // A failed list read hides the table (an empty one would say "no submissions yet"); `readError` covers the other reads.
   let submissionsLoadError = $state("");
   let readError = $state("");
-  let previewModalOpen = $state(false);
-  let previewItem: ScannedSubmissionItem | null = $state.raw(null);
-  let previewObjectUrl: string | null = $state(null);
-  let previewIsPdf = $state(false);
-  let previewLoading = $state(false);
-  let previewError = $state("");
-  /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
-  let previewSeq = 0;
   let qrPool: WorkerPool<QrWorkerRequest, QrWorkerResponse> | null = null;
   let omrPool: WorkerPool<OmrWorkerRequest | OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null = null;
 
@@ -134,6 +125,7 @@
   let uploadWarnings = $state.raw<IngestWarning[]>([]);
   /** The last upload's scan report (where every page went); kept in this tab only. */
   let uploadReport = $state.raw<ScanReportRow[] | null>(null);
+  let previewDialog: ScanPreviewDialog | undefined = $state();
   let rearrangeDialog: RearrangePagesDialog | undefined = $state();
   let straightenDialog: StraightenPagesDialog | undefined = $state();
   let mergeDialog: MergeScansDialog | undefined = $state();
@@ -218,9 +210,6 @@
     return () => {
       qrPool?.terminate();
       omrPool?.terminate();
-      if (previewObjectUrl) {
-        URL.revokeObjectURL(previewObjectUrl);
-      }
     };
   });
 
@@ -282,6 +271,7 @@
           totalScore: sub.totalScore,
           annotationCt: sub.annotationCt,
           annotationIv: sub.annotationIv,
+          hasAnnotations: sub.hasAnnotations,
           tiltedPages: sub.tiltedPages,
           fromList: st?.fromList,
         });
@@ -299,78 +289,6 @@
 
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-  async function openPreview(item: ScannedSubmissionItem) {
-    closePreview();
-    const seq = previewSeq;
-    previewItem = item;
-    previewModalOpen = true;
-    previewLoading = true;
-    previewError = "";
-
-    const session = get(sessionStore);
-    const key = session.sessionKey;
-    const fallbackKey = session.fallbackSessionKey;
-    let scanCt = item.scanCt;
-    let scanIv = item.scanIv;
-
-    if (!scanCt || !scanIv) {
-      try {
-        const fullSub = await submissionRepository.getById(examId, item.id, key || fallbackKey);
-        if (seq !== previewSeq) return;
-        if (fullSub) {
-          scanCt = fullSub.scanCt;
-          scanIv = fullSub.scanIv;
-        }
-      } catch (err) {
-        if (seq !== previewSeq) return;
-        previewLoading = false;
-        previewError = translate("scanning.errorLoadScan", { message: errorText(err) });
-        return;
-      }
-    }
-
-    // Two different faults: the server returned no scan bytes, or this tab holds no key to open them.
-    if (!scanCt || !scanIv || (!key && !fallbackKey)) {
-      previewLoading = false;
-      previewError = translate(!scanCt || !scanIv ? "scanning.errorPreviewNoScan" : "scanning.errorNoSessionKey");
-      return;
-    }
-
-    try {
-      const decryptedBytes = await openScan(item.id, scanCt, scanIv, (key || fallbackKey)!, fallbackKey);
-      if (seq !== previewSeq) return;
-      const isPdf =
-        decryptedBytes.length > 4 &&
-        decryptedBytes[0] === 0x25 && // %
-        decryptedBytes[1] === 0x50 && // P
-        decryptedBytes[2] === 0x44 && // D
-        decryptedBytes[3] === 0x46; // F
-
-      previewIsPdf = isPdf;
-      const mimeType = isPdf ? "application/pdf" : "image/png";
-      const blob = new Blob([decryptedBytes as BlobPart], { type: mimeType });
-      previewObjectUrl = URL.createObjectURL(blob);
-    } catch (err) {
-      if (seq !== previewSeq) return;
-      console.error("Preview decryption failed:", err);
-      previewError = translate("scanning.errorPreviewDecrypt");
-    } finally {
-      if (seq === previewSeq) previewLoading = false;
-    }
-  }
-
-  function closePreview() {
-    previewSeq++;
-    if (previewObjectUrl) {
-      URL.revokeObjectURL(previewObjectUrl);
-      previewObjectUrl = null;
-    }
-    previewModalOpen = false;
-    previewItem = null;
-    previewIsPdf = false;
-    previewError = "";
-  }
-
   async function handleDeleteScan(item: ScannedSubmissionItem) {
     if (!confirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) return;
     try {
@@ -383,7 +301,7 @@
   }
 
   function isGraded(item: ScannedSubmissionItem): boolean {
-    return item.totalScore !== undefined || item.annotationCt !== undefined;
+    return item.totalScore !== undefined || hasInk(item);
   }
 
   async function handleDeleteGrading(item: ScannedSubmissionItem) {
@@ -458,30 +376,15 @@
 
   /** A failed read stops before the orphan cleanup below, which would otherwise delete students still linked. */
   async function refreshUnmatched() {
+    // An upload saves a student before its submission: a cleanup in between would delete that student (C4).
+    if (ingesting) return;
     try {
-      await doRefreshUnmatched();
+      await awaitSessionReady();
+      await removeOrphanedUnmatched(examId, get(sessionStore).sessionKey);
       readError = "";
     } catch (err) {
       console.error("Failed to refresh unmatched students:", err);
       readError = translate("scanning.errorLoadSubmissions", { message: errorText(err) });
-    }
-  }
-
-  async function doRefreshUnmatched() {
-    await awaitSessionReady();
-    const key = get(sessionStore).sessionKey;
-    const students = await studentRepository.getByExamId(examId, key);
-    const submissions = await submissionRepository.getByExamId(examId, key);
-
-    const activeKeys = new Set<string>();
-    for (const sub of submissions) {
-      if (sub.pseudonymHmac) activeKeys.add(await joinKey(sub));
-    }
-
-    for (const s of students) {
-      if (!s.fallbackCode || !(s.fallbackCode.startsWith("UNMATCHED-") || idOfFallbackCode(s.fallbackCode)) || !s.pseudonymHmac) continue;
-      // Clean up orphaned unmatched student identity: housekeeping, not a teacher's delete, so no trash entry.
-      if (!activeKeys.has(await joinKey(s))) await studentRepository.delete(s, { permanent: true });
     }
   }
 
@@ -521,6 +424,7 @@
     uploadWarnings = [];
     uploadReport = null;
     try {
+      ingesting = true;
       const result = await ingestScans(files, {
         examId,
         getSessionKey: () => get(sessionStore).sessionKey,
@@ -533,7 +437,7 @@
         monitor,
         onProgress: showIngestProgress,
         pageCodes: get(examNavContext)?.exam?.pageCodes === true,
-      });
+      }).finally(() => (ingesting = false));
       prepareScoreBoxTemplate();
       await refreshUnmatched();
       await loadScannedSubmissions();
@@ -620,7 +524,7 @@
     <Alert severity="danger" class="my-2 xl:my-4" onDismiss={() => (readError = "")}>{readError}</Alert>
   {/if}
 
-  <UnmatchedScans items={unmatchedScans} onAssign={(id) => openMerge(id)} />
+  <UnmatchedScans items={unmatchedScans} disabled={isProcessing} onAssign={(id) => openMerge(id)} />
 
   {#if submissionsLoadError}
     <Alert severity="danger" class="my-2 xl:my-4">
@@ -635,12 +539,14 @@
       {scannedSubmissions}
       loading={isLoadingSubmissions}
       {exportingId}
+      busy={isProcessing}
       {isGraded}
-      onPreview={openPreview}
+      onPreview={(item) => void previewDialog?.open(item)}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
       onStraighten={(item) => straightenDialog?.open([{ id: item.id, label: item.studentName || item.fallbackCode }])}
       onStraightenAll={(items) => straightenDialog?.open(items.map((item) => ({ id: item.id, label: item.studentName || item.fallbackCode })))}
+      onRestore={(item) => straightenDialog?.restore({ id: item.id, label: item.studentName || item.fallbackCode })}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onMerge={(item) => openMerge(item.id)}
       onDeleteGrading={handleDeleteGrading}
@@ -658,13 +564,4 @@
   <GradedPdfDialog onClose={() => (reviewAsk = null)} onConfirm={confirmReviewPrint} />
 {/if}
 
-<ScanPreviewModal
-  open={previewModalOpen}
-  item={previewItem}
-  exam={fileExam}
-  objectUrl={previewObjectUrl}
-  isPdf={previewIsPdf}
-  loading={previewLoading}
-  error={previewError}
-  onClose={closePreview}
-/>
+<ScanPreviewDialog bind:this={previewDialog} {examId} exam={fileExam} />

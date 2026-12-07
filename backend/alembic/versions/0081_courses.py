@@ -85,6 +85,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Trash entries of courses and their students would outlive their tables.
+    trash = sa.table("trash_items", sa.column("kind", sa.String()))
+    op.execute(trash.delete().where(trash.c.kind.in_(("course", "roster_student", "enrolment"))))
     op.drop_column("teachers", "roster_reminder_months")
     with op.batch_alter_table("exams") as batch:
         batch.drop_index("ix_exams_course_id")

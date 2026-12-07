@@ -8,8 +8,9 @@ import type { ExerciseScoreRecord, OmrScoreMeta, StudentRecord, SubmissionRecord
 import { scoreRepository } from '../src/lib/repositories/scoreRepository';
 import { studentRepository } from '../src/lib/repositories/studentRepository';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
-import { assignScan, deleteScans, loadScanForRearrange, mergeScans, rearrangeScan, splitScan, SplitRefused, tiltCountToStore } from '../src/lib/scan/scanActions';
-import { addPlaceholderPage, placeholderOf } from '../src/lib/scan/scanPdf';
+import { assignScan, deleteScans, hasInk, loadScanForRearrange, mergeScans, rearrangeScan, removeOrphanedUnmatched, restoreScanPages, splitScan, SplitRefused, straightenScanPages, tiltCountToStore } from '../src/lib/scan/scanActions';
+import { addPlaceholderPage, placeholderOf, straightenedOf } from '../src/lib/scan/scanPdf';
+import { bytesToHex } from '../src/lib/crypto/hex';
 import { arrangementOf, movePage } from '../src/lib/scan/pageArrangement';
 import * as pdfLib from 'pdf-lib';
 import { sessionStore } from '../src/lib/stores/session';
@@ -168,11 +169,114 @@ describe('scan split and delete (issue #292)', () => {
       await expect(loadScanForRearrange(EXAM, 'sub-1', { key })).rejects.toMatchObject({ key: 'scanning.rearrange.graded' });
     });
 
+    // Regression (C2): a queued scan write landed later over a merge or straighten done meanwhile.
+    it('never sends the rearranged scan or its rows to the offline queue', async () => {
+      await storeGap();
+      await scoreRepository.saveMany(EXAM, 'sub-1', [mcRow('ex-2', 3)], key);
+      const save = vi.spyOn(submissionRepository, 'save');
+      const saveMany = vi.spyOn(scoreRepository, 'saveMany');
+      const scan = await loadScanForRearrange(EXAM, 'sub-1', { key });
+      await rearrangeScan(EXAM, 'sub-1', movePage(arrangementOf(scan.placeholders, 3), 3, 1), { key });
+      expect(save.mock.calls.every(([, , opts]) => opts?.noQueue === true)).toBe(true);
+      expect(saveMany.mock.calls.at(-1)?.[4]).toMatchObject({ noQueue: true });
+    });
+
     it('refuses an arrangement that would lose a scanned page', async () => {
       await storeGap();
       const lost = { slots: arrangementOf([null, 2, null, null], 3).slots, tail: [] };
       await expect(rearrangeScan(EXAM, 'sub-1', lost, { key })).rejects.toMatchObject({ key: 'scanning.rearrange.stale' });
     });
+  });
+});
+
+describe('straighten and restore as scanned', () => {
+  let key: CryptoKey;
+
+  beforeEach(async () => {
+    await Promise.all([db.submissions.clear(), db.exerciseScores.clear(), db.examStudents.clear(), db.trash.clear()]);
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });
+    const doc = await PDFDocument.create();
+    // Pages need content: pdf-lib cannot embed an empty page.
+    for (const w of [300, 310]) doc.addPage([w, 400]).drawRectangle({ x: 0, y: 0, width: 1, height: 1 });
+    const { ct, iv } = await sealScan('sub-1', await doc.save(), key);
+    await submissionRepository.save({ id: 'sub-1', examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, scanCt: ct, scanIv: iv, createdAt: '2026-11-01T00:00:00Z' }, key, { tilt: 1 });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const stored = async () => {
+    const sub = await submissionRepository.getById(EXAM, 'sub-1', key);
+    return { sub: sub!, doc: await PDFDocument.load(await openScan('sub-1', sub!.scanCt!, sub!.scanIv!, key)) };
+  };
+  const straighten = async () => straightenScanPages(EXAM, 'sub-1', [{ index: 1, deg: 2 }], bytesToHex((await stored()).sub.scanIv!), { key });
+
+  // Regression (C2): a queued straighten landed later over whatever changed the scan meanwhile.
+  it('never sends a straightened scan to the offline queue', async () => {
+    const save = vi.spyOn(submissionRepository, 'save');
+    await straighten();
+    expect(save.mock.calls.every(([, , opts]) => opts?.noQueue === true)).toBe(true);
+  });
+
+  // C5: a straighten can be undone; the scan was embedded unchanged.
+  it('restores a straightened page as scanned, keeps every page and its size, and clears the tilt count', async () => {
+    await straighten();
+    expect(straightenedOf(pdfLib, (await stored()).doc.getPage(1))).toBe(2);
+
+    await expect(restoreScanPages(EXAM, 'sub-1', { key })).resolves.toEqual({ restored: 1, reread: false });
+    const { sub, doc } = await stored();
+    expect(doc.getPages().map((p) => [p.getWidth(), straightenedOf(pdfLib, p)])).toEqual([[300, null], [310, null]]);
+    expect(sub.tiltedPages).toBeNull();
+  });
+
+  it('changes nothing when no page was straightened', async () => {
+    const before = (await stored()).sub.scanIv;
+    await expect(restoreScanPages(EXAM, 'sub-1', { key })).resolves.toEqual({ restored: 0, reread: false });
+    expect((await stored()).sub.scanIv).toEqual(before);
+  });
+
+  it('refuses a scan with hand grading', async () => {
+    await straighten();
+    await scoreRepository.saveMany(EXAM, 'sub-1', [{ id: 'r', submissionId: 'sub-1', exerciseId: 'ex-1', score: 2 }], key);
+    await expect(restoreScanPages(EXAM, 'sub-1', { key })).rejects.toMatchObject({ key: 'scanning.straighten.restoreGraded' });
+  });
+});
+
+// Regression (C6): a server-mode list row has only `hasAnnotations`, so a graded scan still offered "straighten".
+describe('hasInk', () => {
+  it('counts the server list flag as well as the marks layer', () => {
+    expect(hasInk({ hasAnnotations: true })).toBe(true);
+    expect(hasInk({ annotationCt: new Uint8Array([1]) })).toBe(true);
+    expect(hasInk({ hasAnnotations: false })).toBe(false);
+  });
+});
+
+// Regression (C4): an upload saves a student before its submission; a cleanup in between deleted that student for good.
+describe('removeOrphanedUnmatched', () => {
+  let key: CryptoKey;
+  const student = { examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, fallbackCode: 'ID-7', piiCt: new Uint8Array([0]), piiIv: new Uint8Array(12) } as StudentRecord;
+  const sub = { id: 'sub-1', examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, createdAt: '2026-11-01T00:00:00Z' } as SubmissionRecord;
+
+  beforeEach(async () => {
+    await Promise.all([db.submissions.clear(), db.exerciseScores.clear(), db.examStudents.clear(), db.trash.clear()]);
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'local' });
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await sessionStore.unlock({ masterKey: await hkdfMasterKey(), sessionKey: key, sessionNonce: new Uint8Array(12) });
+    await studentRepository.save(student, key);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps a student whose submission was saved while the cleanup ran', async () => {
+    vi.spyOn(submissionRepository, 'getByExamId').mockResolvedValueOnce([]).mockResolvedValueOnce([sub]);
+    await removeOrphanedUnmatched(EXAM, key);
+    expect(await studentRepository.getByExamId(EXAM, key)).toHaveLength(1);
+  });
+
+  it('removes an unmatched student no scan uses', async () => {
+    await removeOrphanedUnmatched(EXAM, key);
+    expect(await studentRepository.getByExamId(EXAM, key)).toHaveLength(0);
   });
 });
 
@@ -266,6 +370,16 @@ describe('merge and assign', () => {
     await mergeScans(EXAM, ref('source', S), ref('target', T), { key, exam });
     expect(await pagesOf('target')).toEqual([1, 2]);
     expect((await submissionRepository.getById(EXAM, 'target', key))?.tiltedPages).toBe(3);
+  });
+
+  // Regression (C7): a merge cleared a graded target's total although moved rows never replace a target row.
+  it('keeps a graded target\'s total', async () => {
+    await store('target', [1, 2], T, { totalScore: 12 });
+    await store('source', [3], S);
+    await scoreRepository.saveMany(EXAM, 'target', [{ id: 'hand', submissionId: 'target', exerciseId: 'ex-1', score: 12 }], key);
+    await scoreRepository.saveMany(EXAM, 'source', [{ ...mcRow('ex-extra', 0), submissionId: 'source' }], key);
+    await mergeScans(EXAM, ref('source', S), ref('target', T), { key });
+    expect((await submissionRepository.getById(EXAM, 'target', key))?.totalScore).toBe(12);
   });
 
   it('notes when the scan\'s version is not the student\'s planned one', async () => {
