@@ -202,7 +202,7 @@
           {#if storageMode}
             <Icon icon={dataPlaceIcons[storageMode]} />
           {/if}
-          <span class="hidden truncate xl:inline">{$t("nav.dataLabel")}: {dataLabel}</span>
+          <span class="hidden truncate min-[1800px]:inline">{$t("nav.dataLabel")}: {dataLabel}</span>
         </a>
         <a
           class="{control} gap-1 px-1.5 sm:gap-2 sm:px-2.5"
@@ -213,7 +213,7 @@
           <!-- No extra opacity on the mark: text-navbar-muted is already 70 % white and a second fade drops below 4.5:1 on the slate. -->
           <span class="font-serif text-xs font-bold tracking-tight" aria-hidden="true">TeX</span>
           <Icon icon={latexPlaceIcons[latexCompilation]} />
-          <span class="hidden truncate xl:inline">{$t("nav.latexLabel")}: {latexLabel}</span>
+          <span class="hidden truncate min-[1800px]:inline">{$t("nav.latexLabel")}: {latexLabel}</span>
         </a>
       </div>
 
@@ -221,7 +221,7 @@
         <Menu
           label={$t("nav.workspace")}
           icon={faFolderOpen}
-          labelClass="hidden 2xl:inline"
+          labelClass="hidden min-[1800px]:inline"
           triggerClass={control}
         >
           {@render workspaceItems()}
@@ -275,7 +275,7 @@
       <Menu
         label={userEmail || $t("nav.account")}
         icon={faCircleUser}
-        labelClass="hidden max-w-[14rem] 2xl:inline"
+        labelClass="hidden max-w-[14rem] min-[1800px]:inline"
         triggerClass={control}
       >
         <p class="m-0 px-3 pt-2 pb-1 text-xs text-muted">

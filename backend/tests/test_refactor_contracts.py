@@ -389,6 +389,19 @@ async def test_exam_dotted_paper_and_fields_round_trip(client: AsyncClient, db: 
     assert (await client.patch(url, json={"paper_style": "zigzag"})).status_code == 422
 
 
+@pytest.mark.asyncio
+async def test_exam_font_size_round_trip(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, "fontsize@example.com")
+    exam = await _exam(client)
+    assert exam["font_size"] == 10
+
+    # Issue #402: only the article class sizes; another edit keeps the stored size.
+    url = f"{EXAMS}/{exam['id']}"
+    assert (await client.patch(url, json={"font_size": 12})).json()["font_size"] == 12
+    assert (await client.patch(url, json={"nr": "2"})).json()["font_size"] == 12
+    assert (await client.patch(url, json={"font_size": 14})).status_code == 422
+
+
 def _db_scopes(dependant: Dependant) -> list[str | None]:
     found: list[str | None] = []
     for sub in dependant.dependencies:

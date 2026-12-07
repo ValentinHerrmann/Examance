@@ -2,6 +2,7 @@
 
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { participationNoteRepository } from '#lib/repositories/participationRepository';
 import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import type { StatisticsSnapshot } from '#lib/analytics/statisticsSnapshot';
 import { get } from 'svelte/store';
@@ -194,17 +195,18 @@ async function loadArchivedStatistics(key: CryptoKey | null, scopeIds: Set<strin
   }
 }
 
-/** Courses, persistent students, enrolments and the gradebook for a whole-workspace archive; none for a single-exam one. */
+/** Courses, persistent students, enrolments, the gradebook and the participation notes for a whole-workspace archive; none for a single-exam one. */
 async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> | null) {
-  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [], gradeItems: [], gradeEntries: [] };
-  const [courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries] = await Promise.all([
+  if (onlyExams) return { courses: [], rosterStudents: [], courseEnrolments: [], gradeItems: [], gradeEntries: [], participationNotes: [] };
+  const [courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries, participationNotes] = await Promise.all([
     courseRepository.getAll(key),
     rosterStudentRepository.getAll(key),
     enrolmentRepository.getAll(key),
     gradeItemRepository.getAll(key),
     gradeEntryRepository.getAll(key),
+    participationNoteRepository.getAll(key),
   ]);
-  return { courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries };
+  return { courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries, participationNotes };
 }
 
 export async function packProject(
@@ -374,6 +376,7 @@ export async function packProject(
   bump(report, 'courses', 'included', roster.courses.length);
   bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
   bump(report, 'grades', 'included', roster.gradeEntries.length);
+  bump(report, 'participationNotes', 'included', roster.participationNotes.length);
   if (!includeExerciseCode) report.withheld.push('exerciseCode', 'resourceFiles');
   // Answer-sheet templates are rebuilt from the exercises when needed; they never travel.
   report.withheld.push('omrTemplates');

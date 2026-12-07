@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { clampBookletOffset, clampExtraPages, printFileKey, printSettingsOf, stickerPagesOf, stickersPerCopy, type PrintSettings } from '../src/lib/exam/printLayout';
 import { printStamps } from '../src/lib/exam/examChecks';
 
-const settings = (patch: Partial<PrintSettings>): PrintSettings => ({ pageCodes: true, layout: 'duplex', mode: 'stickers', stickerSpots: 'sheet', paperStyle: 'squared', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false, ...patch });
+const settings = (patch: Partial<PrintSettings>): PrintSettings => ({ pageCodes: true, layout: 'duplex', mode: 'stickers', stickerSpots: 'sheet', paperStyle: 'squared', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false, fontSize: 10, ...patch });
 
 describe('print settings (issue #220)', () => {
   it('reads older exams as the old layout', () => {
-    expect(printSettingsOf({})).toEqual({ pageCodes: false, layout: 'duplex', mode: 'stickers', stickerSpots: 'cover', paperStyle: 'empty', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false });
+    expect(printSettingsOf({})).toEqual({ pageCodes: false, layout: 'duplex', mode: 'stickers', stickerSpots: 'cover', paperStyle: 'empty', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false, fontSize: 10 });
   });
 
   it('falls back to a spot choice the layout offers', () => {
@@ -52,6 +52,8 @@ describe('extra paper settings (issue #228)', () => {
     expect(printSettingsOf({}).dottedFields).toBe(false);
     expect(printSettingsOf({ dottedFields: true }).dottedFields).toBe(true);
     expect(printSettingsOf({ paperStyle: 'lined' }).paperStyle).toBe('lined');
+    // Issue #402: only the article class sizes; anything else reads as 10pt.
+    expect([printSettingsOf({}).fontSize, printSettingsOf({ fontSize: 12 }).fontSize, printSettingsOf({ fontSize: 14 as never }).fontSize]).toEqual([10, 12, 10]);
     expect([clampExtraPages(-3), clampExtraPages('4'), clampExtraPages(2.7), clampExtraPages(99), clampExtraPages('x')]).toEqual([0, 4, 2, 20, 0]);
   });
 

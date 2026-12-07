@@ -5,8 +5,8 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { defaultCategory, itemCategory, itemTerm, schemeFromTemplate, termOf, withScale } from '../src/lib/gradebook/schemes';
-import { teamEntries } from '../src/lib/gradebook/teams';
+import { applyTemplate, defaultCategory, examCategory, itemCategory, itemTerm, schemeFromTemplate, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
+import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
 const sek1 = schemeFromTemplate('bavaria_sek1', label);
@@ -91,10 +91,17 @@ describe('scales', () => {
     expect(itemScale({ scale: 'symbols', convertFrom: 'grades' }, oberstufe)).toBe('symbols');
   });
 
-  it('swaps default symbols with the scale but keeps edited ones', () => {
+  it('swaps default symbols with the scale and converts edited ones', () => {
     expect(withScale(sek1, 'points15').symbols[0].value).toBe(14);
-    const edited = { ...sek1, symbols: [{ symbol: '!', value: 1 }] };
-    expect(withScale(edited, 'points15').symbols).toEqual(edited.symbols);
+    // Regression (A2): edited symbols kept their grade values on the points scale (a "1" became 1 point).
+    const edited = { ...sek1, symbols: [{ symbol: '!', value: 1 }, { symbol: '?', value: null }] };
+    expect(withScale(edited, 'points15').symbols).toEqual([{ symbol: '!', value: 14 }, { symbol: '?', value: null }]);
+    expect(withScale({ ...oberstufe, symbols: [{ symbol: '!', value: 10 }] }, 'grades').symbols).toEqual([{ symbol: '!', value: 2.33 }]);
+  });
+
+  it('converts the participation thresholds with the scale', () => {
+    const points = { ...sek1, participation: { calc: 'points' as const, thresholds: [{ minPoints: 5, value: 1 }, { minPoints: 0, value: 4 }] } };
+    expect(withScale(points, 'points15').participation?.thresholds).toEqual([{ minPoints: 5, value: 14 }, { minPoints: 0, value: 5 }]);
   });
 });
 
@@ -105,6 +112,34 @@ describe('schemes', () => {
     expect(termOf('2027-02-15', sek1.terms)).toBe('h2');
     expect(termOf('2027-07-20', sek1.terms)).toBe('h2');
     expect(termOf(undefined, sek1.terms)).toBe('h1');
+  });
+
+  it('gives the dates of the term holding a date, across the turn of the year (issue #389)', () => {
+    expect(termRange('2026-12-06', sek1.terms)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    expect(termRange('2027-01-10', sek1.terms)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    expect(termRange('2027-02-15', sek1.terms)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
+    expect(termRange('2027-07-31', sek1.terms)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
+    expect(termRange('2027-08-01', sek1.terms)).toEqual({ from: '2027-08-01', to: '2028-02-14' });
+  });
+
+  it('handles leap years, late first terms and no terms in a term range', () => {
+    const terms = [
+      { id: 'a', name: 'A', start: '09-10' },
+      { id: 'b', name: 'B', start: '03-01' },
+    ];
+    expect(termRange('2027-12-01', terms)).toEqual({ from: '2027-09-10', to: '2028-02-29' });
+    expect(termRange('2026-12-01', terms)).toEqual({ from: '2026-09-10', to: '2027-02-28' });
+    expect(termRange('2026-08-20', terms)).toEqual({ from: '2026-08-01', to: '2027-02-28' });
+    expect(termRange('2027-05-01', terms)).toEqual({ from: '2027-03-01', to: '2027-07-31' });
+    expect(termRange('2027-05-01', [])).toEqual({ from: '2026-08-01', to: '2027-07-31' });
+  });
+
+  it('gives the template symbols points and still swaps symbols saved before points existed', () => {
+    expect(sek1.symbols.map((s) => s.points)).toEqual([2, 1, 0, -1, -2]);
+    const legacy = { ...sek1, symbols: sek1.symbols.map(({ symbol, value }) => ({ symbol, value })) };
+    expect(withScale(legacy, 'points15').symbols.map((s) => s.value)).toEqual([14, 11, 8, 5, 2]);
+    const own = { ...sek1, symbols: [{ symbol: 'x', value: 1 }] };
+    expect(withScale(own, 'points15').symbols).toEqual([{ symbol: 'x', value: 14 }]);
   });
 
   it('falls back to defaults when an item points at a removed category or term', () => {
@@ -164,6 +199,18 @@ describe('teams', () => {
       ['b', 'eb', 2],
     ]);
   });
+
+  it('writes no empty entries for a cleared team mark (A17)', () => {
+    // Regression: the team's "✕" stored an empty grade for every member.
+    expect(teamEntries(team, 'i', {}, [])).toEqual([]);
+  });
+
+  it('never reaches members who left or were deleted (B2)', () => {
+    // Regression: a team's stored member list still held departed students, who got the team's grade.
+    expect(teamEntries(team, 'i', { value: 2 }, [], () => 'n', ['a', 'c']).map((e) => e.studentId)).toEqual(['a', 'c']);
+    const copies: GradeEntryRecord[] = [{ id: 'eb', itemId: 'i', studentId: 'b', value: 3, fromTeam: 't' }];
+    expect(teamTargets(team, 'i', copies, ['a']).map((x) => x.studentId)).toEqual(['a']);
+  });
 });
 
 describe('exam grades', () => {
@@ -191,5 +238,57 @@ describe('exam grades', () => {
     const key = { preset: 'custom' as const, cutoffs: [{ grade: '15', label: '15', minPercentage: 95 }, { grade: '0', label: '0', minPercentage: 0 }] };
     expect(keyScale(key)).toBe('points15');
     expect(examGradeValues([row({ grade: '11', state: 'partial' })], students, key, 'grades').byStudent.get('s1')).toEqual({ value: 2, label: '11', provisional: true });
+  });
+});
+
+describe('scheme edits (release review)', () => {
+  it('offers the exam category only for a Schulaufgabe (A3)', () => {
+    expect(examCategory('Schulaufgabe', sek1)).toBe('large');
+    expect(examCategory(' schulaufgabe ', sek1)).toBe('large');
+    expect(examCategory('Kurzarbeit', sek1)).toBe('small');
+    expect(examCategory(undefined, sek1)).toBe('small');
+  });
+
+  it('keeps own symbols, participation and terms when another template is chosen (A15)', () => {
+    // Regression: choosing a template replaced the whole scheme.
+    const own = {
+      ...sek1,
+      symbols: [{ symbol: '!', value: 1, points: 3 }],
+      terms: [{ id: 't1', name: 'Year', start: '09-01' }],
+      participation: { calc: 'points' as const, thresholds: [{ minPoints: 3, value: 2 }] },
+    };
+    const next = applyTemplate(own, 'bavaria_oberstufe', label);
+    expect(next.scale).toBe('points15');
+    expect(next.categories.map((c) => c.id)).toEqual(['exams', 'small']);
+    expect(next.terms).toEqual(own.terms);
+    expect(next.symbols).toEqual([{ symbol: '!', value: 14, points: 3 }]);
+    expect(next.participation?.thresholds).toEqual([{ minPoints: 3, value: 11 }]);
+    expect(applyTemplate(sek1, 'bavaria_oberstufe', label).symbols).toEqual(oberstufe.symbols);
+  });
+
+  it('finds renamed symbols by their row, swaps included (A14)', () => {
+    const renames = symbolRenames(['+', '-', null], [{ symbol: '-' }, { symbol: ' + ' }, { symbol: 'x' }]);
+    expect([...renames]).toEqual([
+      ['+', '-'],
+      ['-', '+'],
+    ]);
+    expect(symbolRenames(['+'], [{ symbol: '+' }]).size).toBe(0);
+  });
+
+  it('refuses blank or doubled symbol names in both focuses (A14)', () => {
+    const blank = { ...sek1, symbols: [{ symbol: ' ', value: 1 }] };
+    const twice = { ...sek1, symbols: [{ symbol: '+', value: 1 }, { symbol: '+ ', value: 2 }] };
+    expect(schemeInvalid(blank)).toBe(true);
+    expect(schemeInvalid(twice, 'participation')).toBe(true);
+  });
+});
+
+describe('scheme validity', () => {
+  it('blocks a blank term in the full dialog but not in the participation focus, which hides terms (regression)', () => {
+    const blank = { ...sek1, terms: sek1.terms.map((term, i) => (i === 0 ? { ...term, name: ' ' } : term)) };
+    expect(schemeInvalid(sek1)).toBe(false);
+    expect(schemeInvalid(blank)).toBe(true);
+    expect(schemeInvalid({ ...sek1, categories: [] })).toBe(true);
+    expect(schemeInvalid(blank, 'participation')).toBe(false);
   });
 });

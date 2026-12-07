@@ -18,7 +18,7 @@
   import type { MarkWriter, RubricPatch, Undo } from "#lib/gradebook/markWriter.svelte";
   import { DEFAULT_TEAM_MODE, gradeOf, levelsOf, rubricProgress, teamModes, teamValues } from "#lib/gradebook/rubrics";
   import { formatEntry } from "#lib/gradebook/scales";
-  import { scheduleOrder, type PlanRow } from "#lib/gradebook/sheetPlan";
+  import { planMembers, scheduleOrder, type PlanRow } from "#lib/gradebook/sheetPlan";
   import { teamOf } from "#lib/gradebook/teams";
   import RubricResult from "#lib/components/gradebook/RubricResult.svelte";
   import RubricRowInput from "#lib/components/gradebook/RubricRowInput.svelte";
@@ -46,6 +46,7 @@
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   const now = today();
 
+  const activeMembers = (group: GradeTeam) => planMembers(plan, group);
   const nameOf = (sid: string) => members.find((m) => m.student.id === sid)?.student.studentName ?? "";
   /** As the table's cell shows it. */
   const shortResult = (item: GradeItemRecord | undefined, sid: string) => {
@@ -108,7 +109,7 @@
 
   /** The chosen group's members or the chosen student. */
   let targetIds = $derived.by(() => {
-    if (team) return team.memberIds;
+    if (team) return activeMembers(team);
     return target ? [target.id] : [];
   });
 
@@ -122,7 +123,11 @@
     if (undo) notice?.show({ message: targetName, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
   }
 
-  const forTeam = async (item: GradeItemRecord, teamId: string, patch: RubricPatch) => offerUndo(await writer.rubricTeam(item, teamId, patch));
+  const forTeam = async (item: GradeItemRecord, teamId: string, patch: RubricPatch) => {
+    // Only current members: a team's stored list may still hold students who left or were deleted.
+    const group = item.teams?.find((g) => g.id === teamId);
+    offerUndo(await writer.rubricTeam(item, teamId, patch, group ? activeMembers(group) : []));
+  };
   const forStudent = async (item: GradeItemRecord, sid: string, patch: RubricPatch) => offerUndo(await writer.rubric(item, sid, patch));
   const sameCell = (a: RubricCell | undefined, b: RubricCell | undefined) => a?.value === b?.value && (a?.text ?? "") === (b?.text ?? "");
 
@@ -140,7 +145,7 @@
     const group = teamOf(item.teams, sid);
     if (!group || mode === "individual") return own;
     if (mode === "common") {
-      const status = $t("gradebook.rubric.appliesToGroup", { name: group.name, count: group.memberIds.length });
+      const status = $t("gradebook.rubric.appliesToGroup", { name: group.name, count: activeMembers(group).length });
       return { cell, status, onSet: (c) => void forTeam(item, group.id, { [rowId]: c }) };
     }
     if (cell?.fromTeam) return { ...own, status: $t("gradebook.rubric.fromTeam", { name: group.name }) };
@@ -163,7 +168,7 @@
       {#if target}
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 class="m-0 text-lg font-semibold">{targetName}</h3>
-          {#if team}<span class="text-sm text-muted">{$t("gradebook.rubric.groupHint", { count: team.memberIds.length })}</span>{/if}
+          {#if team}<span class="text-sm text-muted">{$t("gradebook.rubric.groupHint", { count: activeMembers(team).length })}</span>{/if}
           {#if slot?.slot.topic}<span class="text-sm">{slot.slot.topic}</span>{/if}
           <span class="text-sm text-muted">{slot?.slot.date ? $fmt.date(slot.slot.date) : $t("gradebook.plan.undated")}{slotNumber ? ` · ${$t("gradebook.plan.position", { n: slotNumber, count: ordered.length })}` : ""}</span>
           <LinkButton class="text-sm" onClick={onPlan}>{$t("gradebook.plan.change")}</LinkButton>
@@ -192,7 +197,7 @@
               {#if perStudent}<p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.rubric.perStudentRows", { count: perStudent })}</p>{/if}
               {#if team}
                 <p class="mt-2 mb-0 border-t border-line pt-2 text-sm text-muted">
-                  {team.memberIds.filter((sid) => nameOf(sid)).map((sid) => `${nameOf(sid)} ${shortResult(item, sid) ?? "–"}`).join(" · ")}
+                  {activeMembers(team).map((sid) => `${nameOf(sid)} ${shortResult(item, sid) ?? "–"}`).join(" · ")}
                 </p>
               {:else}
                 <div class="mt-2 border-t border-line pt-2"><RubricResult {item} studentId={target.id} {scheme} {writer} onSaved={offerUndo} /></div>

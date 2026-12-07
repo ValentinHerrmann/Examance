@@ -10,6 +10,7 @@ import type {
   ExerciseRecord,
   ExerciseScoreRecord,
   GradeEntryRecord,
+  ParticipationNoteRecord,
   GradeItemRecord,
   GradingReviewRecord,
   RosterStudentRecord,
@@ -159,7 +160,7 @@ export const EXAM_CODEC: RecordCodec<ExamRecord> = {
     'infoText', 'latexPreamble', 'latexTemplate', 'gradingKey',
     // `pageBreaks` only for copies sealed before versions (issues #339, #348): `versionsOf` reads them as version A's.
     'versions', 'pageBreaks', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'printLayout', 'stickerSpots', 'printMode',
-    'paperStyle', 'extraPages', 'bookletOffsetMm', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'extraNotes', 'stepChecks',
+    'paperStyle', 'extraPages', 'bookletOffsetMm', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'fontSize', 'extraNotes', 'stepChecks',
     'isFavorite', 'archivedAt',
   ],
   aad: (r) => aadFor('exam', r.id),
@@ -205,7 +206,7 @@ export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
 export const COURSE_CODEC: RecordCodec<CourseRecord> = {
   kind: 'course',
   plain: ['id', 'title', 'archivedAt', 'createdAt'],
-  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme'],
+  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme', 'seatingPlans', 'activeSeatingPlanId'],
   aad: (r) => aadFor('courseDetails', r.id),
 };
 
@@ -228,21 +229,29 @@ export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
 export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
   kind: 'gradeItem',
   plain: ['id', 'courseId', 'updatedAt'],
-  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule'],
+  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation'],
   aad: (r) => aadFor('gradeItem', r.id, r.courseId),
 };
 
 export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
   kind: 'gradeEntry',
   plain: ['id', 'itemId', 'studentId', 'updatedAt'],
-  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override'],
+  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override', 'takenFrom'],
   aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
+};
+
+// Participation notes (issue #389): bound to course and student, so a payload copied onto another row fails to open.
+export const PARTICIPATION_NOTE_CODEC: RecordCodec<ParticipationNoteRecord> = {
+  kind: 'participationNote',
+  plain: ['id', 'courseId', 'studentId', 'createdAt', 'updatedAt'],
+  sealed: ['date', 'symbol', 'value', 'tendency', 'comment', 'recordedAt', 'editedAt', 'history', 'deletedAt'],
+  aad: (r) => aadFor('participationNote', r.id, r.courseId, r.studentId),
 };
 
 export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {
   kind: 'submission',
   plain: [
-    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'scanCt', 'scanIv', 'annotationCt',
+    'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'tiltedPages', 'scanCt', 'scanIv', 'annotationCt',
     'annotationIv', 'createdAt',
   ],
   sealed: ['totalScore'],

@@ -22,7 +22,7 @@ describe('layout templates (issues #272, #279)', () => {
 
   it('every built-in sets every Layout choice and leaves the free text alone', () => {
     for (const p of LAYOUT_PRESETS) {
-      for (const key of LAYOUT_FIELDS) expect(key in p.fields).toBe(!(LAYOUT_TEXT_FIELDS as readonly string[]).includes(key));
+      for (const key of LAYOUT_FIELDS) expect(key in p.fields).toBe(![...LAYOUT_TEXT_FIELDS, 'fontSize'].includes(key as never));
     }
   });
 
@@ -237,5 +237,15 @@ Taschenrechner erlaubt.`)).toEqual(['Viel Erfolg!', 'Bitte sauber schreiben.', '
   it('an empty info text gives no lines', () => {
     expect(infoTextLines('')).toEqual([]);
     expect(infoTextLines('  \n ')).toEqual([]);
+  });
+});
+
+describe('a template leaves the font size alone (release review D9)', () => {
+  it('has no font size, ignores a stored one, and matches whatever size the exam uses', () => {
+    for (const p of LAYOUT_PRESETS) expect('fontSize' in p.fields).toBe(false);
+    const stored = effectiveTemplates([{ id: 'paperClassic', fields: { fontSize: 12 } }]);
+    expect('fontSize' in stored.find((t) => t.id === 'paperClassic')!.fields).toBe(false);
+    const fields = { ...preset('paperClassic'), fontSize: 12 as const };
+    expect(matchPreset(fields)).toBe('paperClassic');
   });
 });

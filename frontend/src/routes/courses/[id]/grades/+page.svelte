@@ -6,27 +6,30 @@
   import { page } from "$app/state";
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, PageHeader, actionIcons, PageShell, Panel, Select, Spinner } from "#lib/components/ui";
-  import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
+  import { Alert, Button, EmptyState, Field, FloatingNotice, actionIcons, Panel, Select } from "#lib/components/ui";
+  import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
+  import ExamCategoryPrompt from "#lib/components/gradebook/ExamCategoryPrompt.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
   import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
-  import { isActive } from "#lib/courses/courseRoster";
+  import StudentLog from "#lib/components/participation/StudentLog.svelte";
+  import { classOrder, isActive, today } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
+  import { keptScope } from "#lib/gradebook/averages";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
-  import { termOf } from "#lib/gradebook/schemes";
+  import { NoteWriter } from "#lib/participation/noteWriter.svelte";
+  import { changedCells, suggestionsFor } from "#lib/participation/suggestions";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { courseHref, examHref, sheetUseHref } from "#lib/utils/links";
+  import { courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
-  import { today } from "#lib/courses/courseRoster";
 
   let courseId = $derived(page.params.id ?? "");
   let data = $state.raw<GradebookData | null>(null);
@@ -45,19 +48,23 @@
   let draft = $state.raw<GradeItemRecord | null>(null);
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   let importer: ReturnType<typeof GradeImportDialog> | undefined = $state();
+  let log: ReturnType<typeof StudentLog> | undefined = $state();
+  let notesFailed = $state(false);
+  /** "Later" on the exam category question: asked again on the next visit. */
+  let examPromptLater = $state(false);
   const guard = createLoadGuard();
+  const finalGuard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new MarkWriter(key, entriesChanged);
+  const noteWriter = new NoteWriter(key);
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
   let readonly = $derived(!!course?.archivedAt);
-  let members = $derived(
-    [...(data?.members ?? [])].sort(
-      (a, b) => (a.enrolment.classPosition ?? 1e9) - (b.enrolment.classPosition ?? 1e9) || compareText(a.student.studentName ?? "", b.student.studentName ?? "")
-    )
-  );
+  let members = $derived(classOrder(data?.members ?? []));
   let activeMembers = $derived(members.filter((m) => isActive(m.enrolment)));
+  /** Exams linked since the last visit: their category is asked once (never stored yet). */
+  let newExamItems = $derived(data && scheme && !readonly ? data.items.filter((i) => i.type === "exam" && !data?.stored.has(i.id)) : []);
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
   let entryItems = $derived([
@@ -65,15 +72,27 @@
     ...(finalForScope ? [finalForScope] : []),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
+  /** Participation suggestions per item and student, and the taken-over grades they have moved away from. */
+  let suggestions = $derived(scheme && data ? suggestionsFor(data.items, noteWriter.notes, scheme, members.map((m) => m.student.id)) : new Map());
+  let changed = $derived(changedCells(data?.entries ?? [], suggestions));
+  let logMembers = $derived(members.map((m) => ({ id: m.student.id, name: m.student.studentName ?? "" })));
   const groupOf = (item: GradeItemRecord) => item.rubricGroup ?? item.id;
   /** A criterion sheet's columns live on their presentation's page (issue #387). */
   const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
-  /** The shown term survives a reload unless the scheme dropped it; the first load opens today's term. */
-  function keptScope(current: string, terms: readonly GradeTerm[]): string {
-    if (current === "year" || terms.some((x) => x.id === current)) return current;
-    return termOf(today(), terms) ?? "year";
+  /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
+  async function loadNotes(id: string, items: readonly GradeItemRecord[]) {
+    notesFailed = false;
+    if (!items.some((i) => i.participation)) {
+      noteWriter.reset(id, []);
+      return;
+    }
+    try {
+      await noteWriter.load(id);
+    } catch {
+      notesFailed = true;
+    }
   }
 
   async function load(id: string, clear = true) {
@@ -94,8 +113,10 @@
       }
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
+      await loadNotes(id, loaded.items);
+      if (isStale()) return;
       const s = loaded.course.gradingScheme;
-      if (s) scope = keptScope(scope, s.terms);
+      if (s) scope = keptScope(scope, s, today());
       if (!s || !loaded.exams.length) {
         // A reload keeps the old exam grades until new ones arrive; with none to load they go.
         examGrades = new Map();
@@ -138,6 +159,23 @@
 
   function offerUndo(undo: Undo, message: string) {
     notice?.show({ message, action: { label: $t("gradebook.entry.undo"), onClick: () => void undo() }, timeoutMs: 6000, progress: true });
+  }
+
+  /** An oral item collects participation notes: stored at once (the page needs it), then the participation page opens on it. */
+  async function startParticipation(item: GradeItemRecord) {
+    newGradeOpen = false;
+    try {
+      await gradeItemRepository.save(item, key());
+      await goto(courseParticipationHref(courseId, { item: item.id }));
+    } catch {
+      notice?.show({ message: $t("gradebook.takeOver.createFailed"), timeoutMs: 6000 });
+    }
+  }
+
+  function openLog(studentId: string) {
+    cell = null;
+    entry = null;
+    log?.open(studentId);
   }
 
   function startGrade(item: GradeItemRecord) {
@@ -194,6 +232,7 @@
     data = { ...data, items: known ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item], stored: new Set([...data.stored, item.id]), entries };
     if (draft?.id === item.id) draft = null;
     writer.reset(data.entries, data.stored);
+    if (item.participation && !noteWriter.notes.length) void loadNotes(courseId, data.items);
     // A new graded work goes straight to its class list.
     if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric) entry = { itemId: item.id };
   }
@@ -234,7 +273,8 @@
     const d = data;
     if (!id || !d || !scheme) return;
     untrack(() => {
-      const item = d.items.find((i) => i.id === id);
+      // An archived course is read-only: the link only drops its parameter.
+      const item = readonly ? undefined : d.items.find((i) => i.id === id);
       if (item?.rubric) {
         void openSheetUse(item);
         return;
@@ -251,42 +291,31 @@
     const s = scope;
     const d = data;
     untrack(async () => {
+      const isStale = finalGuard.begin();
       const term = d?.course.gradingScheme?.terms.find((x) => x.id === s);
-      finalForScope = d && term ? await finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items) : undefined;
+      if (!d || !term) {
+        finalForScope = undefined;
+        return;
+      }
+      try {
+        const found = await finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items);
+        if (!isStale()) finalForScope = found;
+      } catch {
+        if (!isStale()) finalForScope = undefined;
+      }
     });
   });
 </script>
 
-<svelte:head>
-  <title>{course?.title ?? $t("gradebook.title")} — Examance</title>
-</svelte:head>
-
-<PageShell width="fluid">
-  {#if loadError}
-    <Alert severity="danger" title={$t("gradebook.loadFailed")}>
-      <p class="m-0">{loadError}</p>
-      {#snippet actions()}<Button size="sm" variant="outlined" onClick={reload}>{$t("common.retry")}</Button>{/snippet}
-    </Alert>
-  {:else if missing}
-    <Alert severity="warning" title={$t("courses.detail.notFound")}>
-      <a href="/courses" class="text-accent">{$t("courses.detail.back")}</a>
-    </Alert>
-  {:else if !data || !course}
-    <div class="flex justify-center py-8"><Spinner /></div>
-  {:else}
-    <PageHeader level="h1" title={course.title} subtitle={course.schoolYear} back={{ href: "/courses", label: $t("courses.detail.back") }} helpTopic="gradebook">
-      {#snippet actions()}
-        {#if scheme && !readonly}
-          <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
-          <Button variant="outlined" icon={actionIcons.import} onClick={() => openImport()} disabled={!members.length}>{$t("gradebook.import.open")}</Button>
-          <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
-        {/if}
-      {/snippet}
-    </PageHeader>
-    <CourseTabs {courseId} active="grades" />
-
-    {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
-
+<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" subtitle={course?.schoolYear} helpTopic="gradebook" onRetry={reload}>
+  {#snippet actions()}
+    {#if scheme && !readonly}
+      <Button icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
+      <Button variant="outlined" icon={actionIcons.import} onClick={() => openImport()} disabled={!members.length}>{$t("gradebook.import.open")}</Button>
+      <Button variant="outlined" icon={faSliders} onClick={() => (schemeOpen = true)}>{$t("gradebook.scheme.open")}</Button>
+    {/if}
+  {/snippet}
+  {#if data}
     {#if !scheme}
       <EmptyState title={$t("gradebook.empty.title")} description={$t("gradebook.empty.body")}>
         {#snippet actions()}
@@ -300,6 +329,9 @@
             {#each data.exams.filter((e) => failedExams.includes(e.id)) as exam (exam.id)}<li><a href={examHref(exam.id)} class="text-accent">{exam.title}</a></li>{/each}
           </ul>
         </Alert>
+      {/if}
+      {#if notesFailed}
+        <Alert severity="warning" class="mb-4">{$t("gradebook.takeOver.notesFailed")}</Alert>
       {/if}
       {#if unlinked > 0}
         <Alert severity="info" class="mb-4">{$t("gradebook.unlinked", { count: unlinked })}</Alert>
@@ -329,6 +361,7 @@
             {scope}
             finalItem={scope === "year" ? undefined : finalForScope}
             {readonly}
+            {changed}
             onCell={openCell}
             {courseId}
             onEditItem={editItem}
@@ -338,8 +371,11 @@
       <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
     {/if}
   {/if}
-</PageShell>
+</CoursePageFrame>
 
+{#if newExamItems.length && scheme && !schemeOpen && !examPromptLater}
+  <ExamCategoryPrompt items={newExamItems} {scheme} key={key()} onSaved={() => void reload()} onClose={() => (examPromptLater = true)} />
+{/if}
 {#if schemeOpen && course}
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
@@ -358,7 +394,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -369,6 +405,8 @@
       studentId={c.studentId}
       studentName={members.find((m) => m.student.id === c.studentId)?.student.studentName ?? ""}
       {writer}
+      suggestion={suggestions.get(c.item.id)?.get(c.studentId)}
+      onOpenLog={openLog}
       anchor={c.anchor}
       onSaved={offerUndo}
       onMove={moveCell}
@@ -387,6 +425,7 @@
     members={entry.studentId ? members : activeMembers}
     itemId={entry.itemId}
     studentId={entry.studentId}
+    {suggestions}
     {writer}
     onImport={openImport}
     onSettings={(item) => {
@@ -400,6 +439,7 @@
   />
 {/if}
 {#if course && scheme}
+  <StudentLog bind:this={log} {course} {scheme} members={logMembers} writer={noteWriter} {readonly} />
   <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {members} {writer} onDone={imported} />
 {/if}
 <FloatingNotice bind:this={notice} placement="bottom" />

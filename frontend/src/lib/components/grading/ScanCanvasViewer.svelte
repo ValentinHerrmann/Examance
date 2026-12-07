@@ -2,8 +2,6 @@
   // Scrollable stack of scan + overlay canvases (one pair per page), drawing/erasing, pinch-zoom and finger scroll, lazy PDF page rendering and auto-crop; exposes imperative methods via `bind:this`. Highest-risk area (submission switching, redraw timing): guard every await with `loadSeq`. Pointer routing (pen vs. finger, issue #233) lives in `pointerInput.ts`.
   import { cssVar } from "#lib/utils/cssVar";
   import { tick, onMount, onDestroy, untrack } from "svelte";
-  import { loadPdfjs } from "#lib/pdf/pdfjs";
-  import { scanViewport } from "#lib/scan/scanViewport";
   import { get } from "svelte/store";
   import type { SubmissionRecord, ExerciseRecord } from "#lib/db/schema";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
@@ -13,16 +11,17 @@
   import { loadLocalMcGroups, openAnnotation, openScan } from "#lib/db/dbEncryption";
   import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
   import { drawOmrOverlayForPage } from "#lib/grading/omrOverlay";
-  import { drawMarkGhost, drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
+  import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
   import { TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
-  import { ERASER_RADIUS, GHOST_SIZE, isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
+  import { isPdfBytes, decodePngBytes, legacyScanCrop, pageOfEvent, clientToCanvas, cropFit, pageAtProbe, pageTopIn, type PageSize } from "./ScanCanvasViewer";
   import { releaseCanvas } from "#lib/utils/canvas";
   import { ScanZoom } from "./scanZoom";
   import { StrokeInput } from "./strokeInput";
   import { ExerciseFocus, type PageCrop } from "./exerciseFocus";
-  import { PDF_RENDER_SCALE, ScanPageRenderer } from "./scanPageRenderer";
+  import { openScanPdf, ScanPageRenderer } from "./scanPageRenderer";
+  import { HoverGhost } from "./hoverGhost";
   import type { GuardAnswer, GuardQuestion } from "#lib/grading/exerciseGuard";
   import { penSeenStore } from "#lib/stores/penInput";
   import { capabilitiesStore } from "#lib/stores/capabilities";
@@ -80,8 +79,8 @@
   let pageEls: HTMLDivElement[] = $state([]);
   let scanCanvases: HTMLCanvasElement[] = $state([]);
   let overlayCanvases: HTMLCanvasElement[] = $state([]);
-  let focusCanvases: HTMLCanvasElement[] = $state([]);
-  let ghostCanvases: HTMLCanvasElement[] = $state([]); // the small hover shadow per page (issue #394) // the focus dimming (issue #235), between scan and annotations
+  let focusCanvases: HTMLCanvasElement[] = $state([]); // the focus dimming (issue #235), between scan and annotations
+  let ghostCanvases: HTMLCanvasElement[] = $state([]); // the small hover shadow per page (issue #394)
 
   // Points of the live stroke `liveDrawnFor` already on its canvas (drawn segment by segment).
   let liveDrawn = 0;
@@ -137,7 +136,15 @@
   // Turning the crop on or off changes what Fit measures: the band, or the whole page.
   function updateCrop() { const had = crops !== null; crops = focus.crop(); if (had !== (crops !== null)) fitToPage(); }
   onDestroy(() => scoreLayer.destroy());
-  const input = new StrokeInput({
+  // The shadow lives on its own small canvas per page; a pointer hidden for a shadow that cannot be drawn comes back.
+  const ghost: HoverGhost = new HoverGhost({
+    hover: (): VectorStroke | null => input.hover,
+    ghostCanvas: (page) => ghostCanvases[page - 1],
+    pageSize: (page) => pageSizes[page - 1],
+    notDrawn: () => cursor === "none" && (cursor = ""),
+  });
+  onDestroy(() => ghost.destroy());
+  const input: StrokeInput = new StrokeInput({
     strokes: () => strokes,
     persist: persistStrokes,
     recalcScores,
@@ -157,7 +164,7 @@
       const c = overlayCanvases[page - 1];
       return c ? { w: c.width, h: c.height } : null;
     },
-    hoverChanged: scheduleGhost,
+    hoverChanged: ghost.schedule,
     setCursor: (next) => (cursor = next),
   });
   let textInput: ReturnType<typeof TextMarkInput> | undefined = $state();
@@ -345,21 +352,9 @@
 
       if (isPdf) {
         // PDF path: measure every page up front so the stack has its final height, then render pages lazily as they scroll near the viewport.
-        const pdfjsLib = await loadPdfjs();
-        const doc = await pdfjsLib.getDocument({ data: decryptedBytes }).promise;
-        if (seq !== loadSeq) {
-          void doc.loadingTask.destroy();
-          return;
-        }
-        const sizes: PageSize[] = [];
-        for (let i = 1; i <= doc.numPages; i++) {
-          const viewport = scanViewport(await doc.getPage(i), PDF_RENDER_SCALE);
-          sizes.push({ w: viewport.width, h: viewport.height });
-        }
-        if (seq !== loadSeq) {
-          void doc.loadingTask.destroy();
-          return;
-        }
+        const opened = await openScanPdf(decryptedBytes, () => seq !== loadSeq);
+        if (!opened) return;
+        const { doc, sizes } = opened;
         pages.setDocument(doc);
         gradingStore.setPdfPaging(1, doc.numPages, true);
         await setPages(sizes);
@@ -407,6 +402,7 @@
   let scrollFrame = 0;
   // One page lookup per frame: it measures every page, and scroll events come faster than frames.
   function onViewportScroll() {
+    input.viewChanged();
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
@@ -444,7 +440,6 @@
       window.removeEventListener("blur", input.reset);
       document.removeEventListener("visibilitychange", onHidden);
       if (redrawFrame) cancelAnimationFrame(redrawFrame);
-      if (ghostFrame) cancelAnimationFrame(ghostFrame);
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       stopResize();
       pages.destroy();
@@ -474,37 +469,6 @@
       liveDrawnFor = live;
       liveDrawn = live.points.length;
     }
-  }
-
-  // The shadow lives on its own small canvas, so a hover never repaints the page's overlay.
-  let ghostFrame = 0;
-  let ghostShown: HTMLCanvasElement | null = null;
-  function scheduleGhost() {
-    if (!ghostFrame) ghostFrame = requestAnimationFrame(drawGhost);
-  }
-
-  function drawGhost() {
-    ghostFrame = 0;
-    const hover = input.hover;
-    const page = hover?.pageNumber ?? 1;
-    const ghost = hover ? ghostCanvases[page - 1] : null;
-    const size = pageSizes[page - 1];
-    if (ghostShown && ghostShown !== ghost) ghostShown.style.display = "";
-    ghostShown = ghost ?? null;
-    if (!hover || !ghost || !size) return;
-    const p = hover.points[0];
-    const ctx = ghost.getContext("2d")!;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, GHOST_SIZE, GHOST_SIZE);
-    ctx.translate(GHOST_SIZE / 2 - p.x, GHOST_SIZE / 2 - p.y);
-    drawMarkGhost(ctx, hover, page, ERASER_RADIUS);
-    Object.assign(ghost.style, {
-      display: "block",
-      left: `${((p.x - GHOST_SIZE / 2) / size.w) * 100}%`,
-      top: `${((p.y - GHOST_SIZE / 2) / size.h) * 100}%`,
-      width: `${(GHOST_SIZE / size.w) * 100}%`,
-      height: `${(GHOST_SIZE / size.h) * 100}%`,
-    });
   }
 
   // At most one redraw per frame: pointer events (above all a pen's) arrive faster than the screen refreshes.
@@ -538,15 +502,7 @@
   // Non-persisted OMR draw pass: never pushed into `strokes` (not erasable, no recalcScores()). Shared with the graded-PDF export (routes/exam/[id]/scan) via omrOverlay.ts.
   function drawOmrDetections(ctx: CanvasRenderingContext2D, overlayCanvas: HTMLCanvasElement, page: number) {
     const state = get(gradingStore);
-    drawOmrOverlayForPage(
-      ctx,
-      overlayCanvas.width,
-      overlayCanvas.height,
-      page,
-      state.mcState,
-      exercises,
-      { subExerciseLetters, scoreInputs: state.scoreInputs }
-    );
+    drawOmrOverlayForPage(ctx, overlayCanvas.width, overlayCanvas.height, page, state.mcState, exercises, { subExerciseLetters, scoreInputs: state.scoreInputs });
   }
 
   $effect.pre(() => {
@@ -594,7 +550,7 @@
 
   $effect.pre(() => {
     const zoomScale = zoomScaleNow;
-    untrack(() => zoom.zoomChanged(zoomScale));
+    untrack(() => (zoom.zoomChanged(zoomScale), input.viewChanged()));
   });
 
   $effect.pre(() => {

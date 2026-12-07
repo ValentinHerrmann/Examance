@@ -112,10 +112,14 @@ Darunter sind die Optionen gruppiert:
 - **Bewertung und Scanhilfen**: Eckmarkierungen, Schnittecke, [Seitencodes](#multi-sheet) und der Falzstreifen der Broschüre, jeweils ein oder aus, siehe [unten](#digital-grading).
 - **Druckform**: [Aufkleber oder personalisierte Exemplare](#multi-sheet-print), beidseitiges A4 oder Broschüre sowie Aufkleber pro Schüler (nur bei Aufklebern und nur mit QR-Feld auf dem Deckblatt).
 - **Deckblatt**: die [Namenswahl](#name-line), Infotext und das [Logo](#logo-packages).
-- **Jede Seite**: der [Korrekturhinweis für Multiple-Choice](#mc-hint).
+- **Jede Seite**: der [Korrekturhinweis für Multiple-Choice](#mc-hint) und die [Schriftgröße](#font-size).
 - **Schreibplatz**: Papier, [Zusatzhinweis und Zusatzseiten](#extra-paper).
 
 ![Schritt Layout mit Vorlagen und Vorschau](../../screenshots/pitch/04c-exam-layout.jpg)
+
+### Schriftgröße {#font-size}
+
+**Schriftgröße** legt die Grundgröße der ganzen Arbeit und des Erwartungshorizonts fest: **10 pt** (Standard), **11 pt** oder **12 pt**, zum Beispiel für den Nachteilsausgleich. Überschriften und kleinere Texte wachsen mit. Aufgaben werden in 10 pt geschrieben und in der Vorschau gezeigt; eine größere Schrift kann deshalb ihr Layout verschieben: Zeilen brechen anders um, Tabellen, Grafiken und Antwortfelder werden breiter oder rutschen auf die nächste Seite. Prüfen Sie vor dem Drucken die Vorschau der ganzen Arbeit.
 
 ### Korrektur außerhalb von Examance {#digital-grading}
 

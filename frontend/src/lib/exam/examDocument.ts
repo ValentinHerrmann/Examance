@@ -77,7 +77,7 @@ export function buildExamLatex(
   accountPackages: readonly LatexPackageEntry[],
   { fill = true }: { fill?: boolean } = {}
 ): string {
-  const doc = String.raw`\documentclass[a4paper]{article}
+  const doc = String.raw`\documentclass[${classOptions(exam)}]{article}
 \usepackage[${withExamOptions(options, exam, { fill })}]{sty/Schulaufgabe}${pageCodeDefinitions(exam, options)}
 \Info{${exam.infoText || ""}}
 \Fach{${exam.fach || "Informatik"}}
@@ -96,6 +96,12 @@ ${exerciseInputs}
 ${extraNotesLatex(exam.extraNotes)}
 \end{document}`;
   return withPackages(doc, documentLayers(accountPackages, exerciseInputs));
+}
+
+/** The article class options: the exam's base font size (issue #402), left out at the default 10pt so older exams keep their source and format. */
+function classOptions(exam: Pick<ExamRecord, "fontSize">): string {
+  const { fontSize } = printSettingsOf(exam);
+  return fontSize === 10 ? "a4paper" : `a4paper,${fontSize}pt`;
 }
 
 /** The closing `\ExamNotes` rest-of-page area (issues #156, #228), or "" when off. */

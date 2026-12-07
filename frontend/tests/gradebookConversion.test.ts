@@ -8,31 +8,47 @@ import type {
 const saved = vi.hoisted(() => ({
   items: [] as GradeItemRecord[],
   entries: [] as GradeEntryRecord[],
+  storedItems: [] as GradeItemRecord[],
+  itemReads: 0,
 }));
 vi.mock("#lib/repositories/gradebookRepository", () => ({
   gradeItemRepository: {
     save: async (item: GradeItemRecord) => {
       saved.items.push(item);
     },
+    getByCourse: async () => {
+      saved.itemReads++;
+      return saved.storedItems;
+    },
   },
   gradeEntryRepository: {
     save: async (entry: GradeEntryRecord) => {
       saved.entries.push(entry);
     },
+    getByCourse: async () => [],
   },
 }));
 vi.mock("#lib/repositories/rosterRepository", () => ({ courseRepository: {} }));
-vi.mock("#lib/repositories/examRepository", () => ({ examRepository: {} }));
+vi.mock("#lib/repositories/participationRepository", () => ({
+  participationNoteRepository: {},
+}));
+vi.mock("#lib/repositories/examRepository", () => ({
+  examRepository: { getAll: async () => [] },
+}));
 vi.mock("#lib/export/examExport", () => ({ loadResults: vi.fn() }));
 vi.mock("#lib/grading/omrTemplatePrep", () => ({
   loadExamCompileContext: vi.fn(),
 }));
 vi.mock("#lib/courses/courseRoster", () => ({
-  loadRoster: vi.fn(),
-  membersOf: vi.fn(),
+  loadRoster: async () => ({
+    courses: [{ id: "c1", title: "C", gradingScheme: { templateId: "custom", scale: "points15", tendencies: false, symbols: [], categories: [], terms: [], yearAverage: false } }],
+    students: [],
+    enrolments: [],
+  }),
+  membersOf: () => [],
 }));
 
-const { saveGradeItem, scaleChangeAllowed } =
+const { convertEntry, loadGradebook, moveOntoStored, saveGradeItem, scaleChangeAllowed } =
   await import("../src/lib/gradebook/gradebookData");
 const { withoutTeamMember } = await import("../src/lib/gradebook/teams");
 
@@ -61,6 +77,8 @@ const entry = (
 beforeEach(() => {
   saved.items = [];
   saved.entries = [];
+  saved.storedItems = [];
+  saved.itemReads = 0;
 });
 
 describe("item scale change", () => {
@@ -124,5 +142,55 @@ describe("remapTeams", () => {
     expect(remapTeams(teams, new Map([["old-a", "new-a"]]))).toEqual([
       { id: "t1", name: "A", memberIds: ["new-a"] },
     ]);
+  });
+});
+
+describe("moveOntoStored", () => {
+  const stored: GradeEntryRecord = { id: "stored", itemId: "i", studentId: "s", value: 3, note: "late", criteria: { r: { value: 2 } } };
+  const typed: GradeEntryRecord = { id: "fresh", itemId: "i", studentId: "s", value: 2 };
+
+  it("keeps the stored note and criterion rows a stale view never saw", () => {
+    expect(moveOntoStored(typed, stored, {})).toMatchObject({ id: "stored", value: 2, note: "late", criteria: { r: { value: 2 } } });
+  });
+
+  it("takes a note or rows this mark sets", () => {
+    expect(moveOntoStored(typed, stored, { note: "new", criteria: { r: { value: 0 } } })).toMatchObject({ note: "new", criteria: { r: { value: 0 } } });
+  });
+});
+
+describe("criterion sheets on a scale change (A1)", () => {
+  const sheetItem: GradeItemRecord = {
+    ...item,
+    rubric: {
+      sheetId: "s",
+      sheetName: "Talk",
+      gradeId: "g",
+      content: { mode: "grades", grades: [{ id: "g", title: "Talk", sections: [{ id: "sec", title: "", rows: [{ id: "r1", kind: "criterion", title: "A" }, { id: "r2", kind: "criterion", title: "B" }] }] }] },
+    },
+  };
+
+  it("converts the rows and computes the result from them", () => {
+    // Regression: only the result was converted, so the next row edit mixed grades and points.
+    const graded = entry("a", 1.5, { criteria: { r1: { value: 1 }, r2: { value: 2, text: "ok" } } });
+    expect(convertEntry(graded, sheetItem, "grades", "points15", false)).toEqual({
+      value: 12.5,
+      tendency: undefined,
+      criteria: { r1: { value: 14 }, r2: { value: 11, text: "ok" } },
+    });
+  });
+
+  it("keeps a typed result typed and converts it like any grade", () => {
+    const typed = entry("a", 2, { override: true, criteria: { r1: { value: 1 } } });
+    expect(convertEntry(typed, sheetItem, "grades", "points15", false)).toMatchObject({ value: 11, criteria: { r1: { value: 14 } } });
+  });
+});
+
+describe("loadGradebook resume (A11)", () => {
+  it("reads again only once when the conversion mark stays (a queued offline write)", async () => {
+    // Regression: the mark still read back after the resume, so loadGradebook called itself forever.
+    saved.storedItems = [{ ...item, convertFrom: "grades" }];
+    const data = await loadGradebook("c1", null);
+    expect(data?.course.id).toBe("c1");
+    expect(saved.itemReads).toBe(2);
   });
 });

@@ -27,6 +27,8 @@
     /** The final-grade item of the shown term, when one is shown. */
     finalItem?: GradeItemRecord;
     readonly?: boolean;
+    /** `itemId|studentId` of taken-over participation grades whose suggestion has moved on (issue #389). */
+    changed?: ReadonlySet<string>;
     /** A tap on a grade cell, with the cell to anchor the popover at. */
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
     /** The pen: quick settings in a dialog. */
@@ -34,7 +36,7 @@
     courseId: string;
   }
 
-  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, onCell, onEditItem, courseId }: Props = $props();
+  let { scheme, items, members, entries, examGrades, valueOf, scope, finalItem = undefined, readonly = false, changed = new Set<string>(), onCell, onEditItem, courseId }: Props = $props();
 
   /** Items of the scope per category, by date. */
   let columns = $derived(
@@ -57,14 +59,14 @@
     return grade === null ? { text: shown } : { text: formatValue(grade), sub: shown };
   }
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string } {
+  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string; changed?: boolean } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
     const tip = [entry?.note, slotNote(item, sid)].filter(Boolean).join(" · ") || undefined;
-    return entry ? { ...markText(entry, item), note: entry.note, tip } : { text: "", tip };
+    return entry ? { ...markText(entry, item), note: entry.note, tip, changed: changed.has(`${item.id}|${sid}`) } : { text: "", tip };
   }
 
   /** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
@@ -75,6 +77,7 @@
     return [slot.date && $fmt.date(slot.date), slot.topic].filter(Boolean).join(", ") || undefined;
   }
 
+  const cellLabel = (student: string, item: string, isChanged?: boolean) => $t("gradebook.table.cellLabel", { student, item }) + (isChanged ? `, ${$t("gradebook.table.changedLabel")}` : "");
   const shortDate = (date?: string) => (date ? new Date(date).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }) : "");
   /** The plain grade whose info popover is open, with where it was clicked. */
   let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
@@ -84,13 +87,14 @@
   }
   const titleClass = "group inline-flex max-w-32 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-sm font-medium text-accent underline decoration-dotted underline-offset-2 hover:decoration-solid";
   const metaOf = (item: GradeItemRecord) => shortDate(item.date) + (item.weight !== undefined && item.weight !== 1 ? " · ×" + String(item.weight) : "");
-  const stepColor = (v: number | null) => (v === null ? "" : `border-s-4`);
-  const stepStyle = (v: number | null) => (v === null ? "" : `border-inline-start-color: var(--color-grade-${gradeStep(v, scheme.scale)})`);
+  /** Always the same 4px edge, transparent without an average, so the average columns line up. */
+  const stepColor = () => "border-s-4";
+  const stepStyle = (v: number | null) => "border-inline-start-color: " + (v === null ? "transparent" : `var(--color-grade-${gradeStep(v, scheme.scale)})`);
 </script>
 
-<TableScroller>
+<TableScroller maxHeight="max-h-[75dvh]">
   <table class="data-table data-table-compact data-table-hover">
-    <thead>
+    <thead class="sticky top-0 z-2">
       <tr>
         <th rowspan="2" class="sticky start-0 z-1 bg-surface-raised">{$t("gradebook.table.student")}</th>
         {#each columns as col (col.cat.id)}
@@ -133,32 +137,32 @@
         {@const avg = studentAverages(scheme, items, sid, valueOf, scope)}
         {@const left = !isActive(m.enrolment)}
         <tr class={left ? "text-muted" : ""}>
-          <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start font-medium whitespace-nowrap">
-            {m.student.studentName}{#if left}<span class="ms-1 text-xs">{$t("gradebook.table.left")}</span>{/if}
+          <th scope="row" class="sticky start-0 z-1 bg-surface-raised align-middle text-start font-medium whitespace-nowrap">
+            <span class="block max-w-40 truncate" title={m.student.studentName}>{m.student.studentName}{#if left}<span class="ms-1 text-xs">{$t("gradebook.table.left")}</span>{/if}</span>
           </th>
           {#each columns as col (col.cat.id)}
             {#each col.items as item (item.id)}
               {@const cell = cellText(item, sid)}
               <td class="text-center tabular-nums">
                 {#if item.type === "exam" || readonly}
-                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}
+                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}
                 {:else}
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
                     title={cell.tip}
-                    aria-label={$t("gradebook.table.cellLabel", { student: m.student.studentName ?? "", item: item.title ?? "" }) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
+                    aria-label={cellLabel(m.student.studentName ?? "", item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "")}
                     data-cell="{item.id}|{sid}"
                     onclick={(e) => onCell(item, sid, e.currentTarget)}
-                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
+                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
                   >
                 {/if}
               </td>
             {/each}
             {@const c = avg.categories.get(col.cat.id) ?? null}
-            <td class="text-center font-semibold tabular-nums {stepColor(c)}" style={stepStyle(c)}>{c === null ? "" : formatAverage(c)}</td>
+            <td class="text-center font-semibold tabular-nums {stepColor()}" style={stepStyle(c)}>{c === null ? "" : formatAverage(c)}</td>
           {/each}
-          <td class="text-center font-bold tabular-nums {stepColor(avg.overall)}" style={stepStyle(avg.overall)}>{avg.overall === null ? "" : formatAverage(avg.overall)}</td>
+          <td class="text-center font-bold tabular-nums {stepColor()}" style={stepStyle(avg.overall)}>{avg.overall === null ? "" : formatAverage(avg.overall)}</td>
           {#if finalItem}
             {@const fin = entryMap.get(`${finalItem.id}|${sid}`)}
             <td class="text-center">
@@ -177,15 +181,15 @@
     </tbody>
     <tfoot>
       <tr>
-        <th scope="row" class="sticky start-0 z-1 bg-surface-raised text-start">{$t("gradebook.table.classAverage")}</th>
+        <th scope="row" class="sticky start-0 z-1 bg-surface-raised align-middle text-start">{$t("gradebook.table.classAverage")}</th>
         {#each columns as col (col.cat.id)}
           {#each col.items as item (item.id)}
             {@const a = itemAverage(item.id, ids, valueOf)}
             <td class="text-center text-sm text-muted tabular-nums">{a === null ? "" : formatValue(a)}</td>
           {/each}
-          <td></td>
+          <td class="border-s-4 border-transparent"></td>
         {/each}
-        <td></td>
+        <td class="border-s-4 border-transparent"></td>
         {#if finalItem}<td></td>{/if}
       </tr>
     </tfoot>

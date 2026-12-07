@@ -73,6 +73,7 @@ export const courses: Translations['courses'] = {
         eraseMessage: 'Name, IDs, e-mail address, time extension and course memberships are erased at once, without the trash. Erase exam results in the exam itself.',
         history: 'History',
         failed: 'The change could not be saved.',
+        seatsLeft: 'The students are deleted, but their seats in seating plans could not be freed. Remove them there by hand, or delete again once the connection is back.',
     },
     leave: {
         title: 'Record leaving ({count})',

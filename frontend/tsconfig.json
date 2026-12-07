@@ -4,6 +4,8 @@
     "src",
     "tests",
     "bridge",
+    "e2e",
+    "playwright.config.ts",
     "vite.config.ts"
   ],
   "exclude": [

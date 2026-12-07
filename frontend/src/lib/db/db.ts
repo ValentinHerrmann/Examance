@@ -19,6 +19,7 @@ import type {
   GradingReviewRecord,
   LocalTrashRecord,
   OmrTemplateRecord,
+  ParticipationNoteRecord,
   QueuedRequest,
   StudentRecord,
   SubmissionRecord,
@@ -50,6 +51,8 @@ export class BlindGradeDB extends Dexie {
   /** Hybrid mode only (issue #375): sealed grade items and grades. */
   gradeItems!: Table<GradeItemRecord>;
   gradeEntries!: Table<GradeEntryRecord>;
+  /** Hybrid mode only (issue #389): sealed participation notes. */
+  participationNotes!: Table<ParticipationNoteRecord>;
 
   constructor() {
     super('BlindGrade');
@@ -240,6 +243,11 @@ export class BlindGradeDB extends Dexie {
       gradeItems: 'id, courseId',
       gradeEntries: 'id, itemId, studentId',
     });
+
+    // v20 (issue #389): participation notes, hybrid mode's home of the participation log.
+    this.version(20).stores({
+      participationNotes: 'id, courseId, studentId',
+    });
   }
 }
 
@@ -268,7 +276,23 @@ export function vaultTables(): Table[] {
     db.courseEnrolments,
     db.gradeItems,
     db.gradeEntries,
+    db.participationNotes,
   ];
+}
+
+/** Per-exam results that `hybrid` keeps only in this browser; moved and cleared exam by exam. */
+export function examResultTables(): Table[] {
+  return [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews];
+}
+
+/** Course data that `hybrid` keeps only in this browser (issues #374, #375, #389); moved and cleared as a whole. */
+export function courseResultTables(): Table[] {
+  return [db.courseDetails, db.rosterStudents, db.courseEnrolments, db.gradeItems, db.gradeEntries, db.participationNotes];
+}
+
+/** Every table whose rows exist only in this browser in `hybrid` (the browser trash aside): the one list for counting, moving and clearing local results. */
+export function localResultTables(): Table[] {
+  return [...examResultTables(), ...courseResultTables()];
 }
 
 /**

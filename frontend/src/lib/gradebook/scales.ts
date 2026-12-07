@@ -77,8 +77,8 @@ export function percentToScale(percentage: number, key: GradingKeyConfig, keySca
   return Number.isFinite(grade) ? convert(grade, keyScale, to) : null;
 }
 
-/** One mark as picked or typed: a value with an optional tendency, or a symbol. */
-export type Mark = Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency'>;
+/** One mark as picked or typed: a value with an optional tendency, or a symbol; `takenFrom` only from a participation take-over (issue #389). */
+export type Mark = Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom'>;
 
 /** What an entry counts in the course's scale (a tendency never counts); null when it does not count (empty, a note-only symbol, no maximum). */
 export function entryValue(entry: Mark, item: GradeItemRecord, scheme: GradingScheme): number | null {

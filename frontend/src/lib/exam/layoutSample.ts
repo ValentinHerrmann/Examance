@@ -38,6 +38,7 @@ const SAMPLE_EXAM: ExamRecord = {
   cutCorner: false,
   foldStrip: false,
   dottedFields: false,
+  fontSize: 10,
   nameLine: true,
   pageCodes: false,
   printLayout: 'duplex',

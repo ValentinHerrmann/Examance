@@ -18,14 +18,19 @@
     /** `sm`: one dense row for lists and the cell popover. */
     size?: "sm" | "lg";
     disabled?: boolean;
+    /** Off where the stored mark has no tendency (criterion rows): the + and − buttons would do nothing. */
+    tendencies?: boolean;
     label: string;
     /** An empty mark removes the grade; *tendencyMayFollow* is set for a bare digit while + and − are offered. */
     onPick: (mark: Mark, tendencyMayFollow?: boolean) => void;
   }
 
-  let { scale, scheme, value = undefined, symbol = undefined, tendency = undefined, maxPoints = undefined, size = "lg", disabled = false, label, onPick }: Props = $props();
+  let { scale, scheme, value = undefined, symbol = undefined, tendency = undefined, maxPoints = undefined, size = "lg", disabled = false, tendencies = true, label, onPick }: Props = $props();
 
   let model = $derived(pickerModel(scale, scheme));
+  /** The shown mark follows a tap at once, so a tendency tap right after a digit acts on that digit, not on the prop that lags behind the write. */
+  let shownValue = $state<number | undefined>(undefined);
+  let shownTendency = $state<GradeTendency | undefined>(undefined);
   let hasMark = $derived(value !== undefined || !!symbol);
   let openGroup = $state<number | null>(null);
   let typed = $state("");
@@ -38,12 +43,17 @@
   const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
   function pickDigit(digit: number) {
-    if (digit !== value) onPick({ value: digit }, model.kind === "grades" && model.tendencies && (tendencyAllowed(digit, "+") || tendencyAllowed(digit, "-")));
+    if (digit !== shownValue) {
+      shownValue = digit;
+      shownTendency = undefined;
+      onPick({ value: digit }, model.kind === "grades" && model.tendencies && tendencies && (tendencyAllowed(digit, "+") || tendencyAllowed(digit, "-")));
+    }
   }
 
   function toggleTendency(next: GradeTendency) {
-    if (value === undefined) return;
-    onPick({ value, tendency: tendency === next ? undefined : next });
+    if (shownValue === undefined) return;
+    shownTendency = shownTendency === next ? undefined : next;
+    onPick({ value: shownValue, tendency: shownTendency });
   }
 
   function pickGroup(index: number, group: number[]) {
@@ -78,6 +88,11 @@
   }
 
   $effect.pre(() => {
+    shownValue = value;
+    shownTendency = tendency;
+  });
+
+  $effect.pre(() => {
     const v = value;
     if (v !== typedFor) {
       typedFor = v;
@@ -103,16 +118,16 @@
     {#if invalid}<span class="text-sm text-danger-fg">{$t("gradebook.entry.invalidPoints")}</span>{/if}
   {:else if model.kind === "grades"}
     {#each model.digits as digit (digit)}
-      <button type="button" class="{base} {dims} {tone(digit === value)}" aria-pressed={digit === value} {disabled} onclick={() => pickDigit(digit)}>{digit}</button>
+      <button type="button" class="{base} {dims} {tone(digit === shownValue)}" aria-pressed={digit === shownValue} {disabled} onclick={() => pickDigit(digit)}>{digit}</button>
     {/each}
-    {#if model.tendencies}
+    {#if model.tendencies && tendencies}
       <span class="ms-1 inline-flex" role="group" aria-label={$t("gradebook.entry.tendency")}>
         {#each ["+", "-"] as const as tend (tend)}
-          {@const allowed = value !== undefined && tendencyAllowed(value, tend)}
+          {@const allowed = shownValue !== undefined && tendencyAllowed(shownValue, tend)}
           <button
             type="button"
-            class="{base} {dims} {tend === '+' ? 'rounded-e-none' : 'rounded-s-none border-s-0'} {tone(allowed && tendency === tend)}"
-            aria-pressed={allowed && tendency === tend}
+            class="{base} {dims} {tend === '+' ? 'rounded-e-none' : 'rounded-s-none border-s-0'} {tone(allowed && shownTendency === tend)}"
+            aria-pressed={allowed && shownTendency === tend}
             aria-label={$t(tend === "+" ? "gradebook.entry.tendencyPlus" : "gradebook.entry.tendencyMinus")}
             disabled={disabled || !allowed}
             onclick={() => toggleTendency(tend)}>{tend === "+" ? "+" : "−"}</button

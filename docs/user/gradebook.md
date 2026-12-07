@@ -20,11 +20,17 @@ The first time you open **Grades and assessments**, choose how the course is gra
 - **Grade scale**: grades 1–6 or points 0–15, with or without tendencies. Tendencies (2+ … 6+, 1- … 5-; there is no 1+ and no 6-) only show: 2+ and 2- count as 2 in every average. If you change the scale once grades are entered, Examance asks and then converts them by the official table (for example 2+ = 12 points, 10 points = 2-); exam grades are recalculated anyway.
 - **Categories** with their weights (2 : 1, 50 : 50, 3 : 2 …). Each graded work counts in one category; the category marked **Exams** receives the course's exams.
 - **Terms**: each starts on a day (for example 15.02. for the second term) and runs until the next starts. Graded work is placed by its date.
-- **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts.
+- **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts. Each symbol needs a name of its own. Renaming one renames it in every grade and participation note that uses it; a symbol still in use cannot be removed. When the scale changes, the values of your own symbols and the points steps of participation are converted with it.
+
+Choosing another template later takes its scale and categories but keeps your terms, your own symbols and the participation settings.
 
 ## Graded work {#items}
 
-**New grade** (top right in the course, or **Enter grade** on a course card on the home page and under Courses) asks only what you are grading: oral participation, presentation, project work, oral quiz, practical work or a type of your own (give it a name). Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+A course card (on the home page and under Courses) lists the grades of the current term that are not finished yet, newest first, each with how many students are graded (for example "18/25 graded"): an oral quiz, a presentation with a criterion sheet, or an oral participation period. Tap one to continue it: the class list, the presentation's Grade tab or the participation period opens. Up to three are shown; **Show all** opens the course's grade table. When nothing is open, the card's button reads **Enter grade**, otherwise **New grade**.
+
+**New grade** (top right in the course, or on a course card) asks how you want to grade: **Direct input** (one grade per student in the class list), **Criterion sheet** (the grade comes from criteria, for any kind of work), **Participation log** (oral participation collected over the term) or **Import from list**. The kinds of work are listed under each, for example Oral quiz · Practical work · Presentation; tap one to start right away, or tap the method and choose the kind next. For **Other…** under Direct input you give the grade a name. Everything else is filled in: today's date and its term, the category the structure sets for that type, the course's scale and weight 1. The title is the type; the date shows beside it. The class list then opens for the first grades. The item is saved with its first grade.
+
+**Oral participation** is different: it collects many small notes over a period instead of one grade, and suggests the grade from them. See [Classroom participation](participation.md).
 
 **More settings…** in the same window opens the full form instead, and the pen in an item's column header opens it later. The column title itself opens the details: a criterion sheet's presentation page, an exam's overview, or the participation log of oral grades. Plain grades have no page of their own; the title only explains that you change them right in the table. It sets the title, type (oral participation, presentation, project work, oral quiz, practical work or a type of your own), category, date, term and weight within its category (1 normal, 2 double, 0 not at all). It is marked as:
 
@@ -37,9 +43,9 @@ For the averages everything is converted to the course's scale: points and grade
 
 **Leave out of the averages** keeps an item in the table without counting it.
 
-**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
+**Groups.** Presentations and projects can have groups. In the class list a group gets one grade that every member takes over; change single members afterwards, and their own grade stays. Members who have left the course are skipped. Clearing the group's grade removes it from every member still holding the group's grade. With a [criterion sheet](criterion-sheets.md#teams) you grade groups on the sheet itself.
 
-**Exams** linked to the course appear on their own, with the grade from each exam's grading key. The pen in the exam's column header sets its category, weight and term; its title opens the exam. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
+**Exams** linked to the course appear on their own, with the grade from each exam's grading key. The first time the grades page shows a newly linked exam, it asks which category the exam counts in; the exam category is suggested only for a Schulaufgabe, other exams start in the other category. **Later** asks again on the next visit. The pen in the exam's column header sets its category, weight and term; its title opens the exam. Grades of exams not yet fully graded show in italics and do not count yet. Students must be linked to the course (taken over or synced on the exam's Students page) for their grade to appear.
 
 ## Entering grades {#entry}
 
@@ -87,7 +93,8 @@ Grades you already have elsewhere, for example in a spreadsheet, a notes app or 
 **Preview.** Nothing is saved before you confirm:
 
 - **Every grade column becomes its own graded work.** Choose its type (nothing is preselected); the column header is the title, which you can change. A list without a header is named after the type ("Oral participation", "Oral participation 2"). The date is today; change it later in the item's settings. Started from an item's class list, the first column fills that item and further columns become new ones.
-- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same) or by the class-list number. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Students** are found by name (in any order: "Anna Berg" and "Berg, Anna" are the same); if a row has a class-list number, the number must fit that student too, otherwise the row stays unmatched. The preview lists every matched pair. Rows that match nobody or several students get a student list to choose from, or are skipped.
+- **Columns you don't want** can be switched off with **Don't import this column**.
 - **Grades are read on the course's scale**, as if typed: `2-`, `2+`, `11` or a symbol. Cells that don't fit the scale are listed and not imported.
 - **Existing grades** stay unless you switch on **Overwrite existing grades**; the preview lists each change ("3 → 2").
 

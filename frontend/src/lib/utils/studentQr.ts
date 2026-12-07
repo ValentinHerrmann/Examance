@@ -23,6 +23,31 @@ export function givenName(name: string): string {
   return given.trim().split(/\s+/)[0] ?? '';
 }
 
+/** The surname of "Lastname, Firstname" or "Firstname Lastname"; empty for a single word. */
+function surnameOf(name: string): string {
+  const comma = name.indexOf(',');
+  if (comma >= 0) return name.slice(0, comma).trim();
+  const words = name.trim().split(/\s+/);
+  return words.length < 2 ? '' : (words.at(-1) ?? '');
+}
+
+/** A seat's short label (issue #389): the given name, plus as much of the surname as tells a classmate with the same given name apart (`Anna M.`, `Anna Ma.`). *classmates* may include *name* itself. */
+export function seatLabel(name: string, classmates: readonly string[]): string {
+  const given = givenName(name);
+  const key = given.toLocaleLowerCase();
+  const others = classmates.filter((other) => givenName(other).toLocaleLowerCase() === key);
+  const own = others.indexOf(name);
+  if (own >= 0) others.splice(own, 1);
+  const surname = surnameOf(name);
+  if (!others.length || !surname) return given;
+  const rivals = others.map((other) => surnameOf(other).toLocaleLowerCase());
+  const lower = surname.toLocaleLowerCase();
+  for (let n = 1; n < surname.length; n++) {
+    if (!rivals.some((r) => r.startsWith(lower.slice(0, n)))) return `${given} ${surname.slice(0, n)}.`;
+  }
+  return `${given} ${surname}`;
+}
+
 /** A name with its given names cut to initials (`Anna-Lena Maier` → `A.-L. Maier`, `Maier, Anna` → `Maier, A.`), so a long name printed in little room (the copies' corner tab) keeps its surname whole; the name itself if nothing shortens. */
 export function abbreviateGivenNames(name: string): string {
   const initials = (given: string) => given.split(/\s+/).filter(Boolean).map((w) => w.split('-').map((p) => `${p.charAt(0)}.`).join('-')).join(' ');

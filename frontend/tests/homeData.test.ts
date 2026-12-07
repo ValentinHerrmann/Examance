@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GradeEntryRecord, GradeItemRecord, RubricContent } from '../src/lib/db/schema';
-import { sheetUseTasks } from '../src/lib/home/homeData';
+import { objectionTasks, sheetUseTasks } from '../src/lib/home/homeData';
 import type { RosterData } from '../src/lib/courses/courseRoster';
+
+vi.mock('../src/lib/sharing/reviewOverview', () => ({
+  loadReviewOverview: vi.fn(async (id: string) => (id === 'bad' ? Promise.reject(new Error('x')) : [{ status: 'open' }, { status: 'answered' }])),
+}));
 
 const content: RubricContent = { mode: 'points', levels: [0, 1, 2], grades: [{ id: 'g', title: 'Note', sections: [{ id: 's', title: 'A', rows: [{ id: 'r', kind: 'criterion', title: 'K' }] }] }] };
 const roster: RosterData = {
@@ -29,6 +33,10 @@ describe('sheetUseTasks', () => {
     const [task] = sheetUseTasks([item()], [graded('a')], roster, TODAY);
     expect(task).toMatchObject({ kind: 'partlyGraded', count: 2, href: '/courses/c/grades/sheets/u?tab=grade' });
   });
+  it('lists a criterion sheet used for another kind of work, but not a plain one', () => {
+    expect(sheetUseTasks([item({ type: 'practical' })], [graded('a')], roster, TODAY)).toMatchObject([{ kind: 'partlyGraded', count: 2 }]);
+    expect(sheetUseTasks([item({ type: 'practical', rubric: undefined, rubricGroup: undefined })], [graded('a')], roster, TODAY)).toEqual([]);
+  });
   it('drops a fully graded one and one of an archived course', () => {
     expect(sheetUseTasks([item()], ['a', 'b', 'c'].map(graded), roster, TODAY)).toEqual([]);
     expect(sheetUseTasks([item({ courseId: 'old' })], [graded('a')], roster, TODAY)).toEqual([]);
@@ -38,5 +46,13 @@ describe('sheetUseTasks', () => {
     expect(sheetUseTasks([item({ schedule })], [graded('a')], roster, TODAY)).toMatchObject([{ kind: 'today', count: 1 }]);
     const later = schedule.slice(1);
     expect(sheetUseTasks([item({ schedule: later })], [], roster, TODAY)).toMatchObject([{ kind: 'week', count: 1, date: '2027-01-15', href: '/courses/c/grades/sheets/u?tab=plan' }]);
+  });
+});
+
+describe('objectionTasks', () => {
+  it('scans every given exam, not only the newest four, and skips one whose read fails', async () => {
+    const exams = ['a', 'b', 'c', 'd', 'e', 'bad', 'f'].map((id) => ({ id, title: id }) as never);
+    const tasks = await objectionTasks(exams);
+    expect(tasks.map((t) => t.title)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 });

@@ -146,8 +146,14 @@ export class StrokeInput {
   end = (e: PointerEvent) => {
     const { endedDraw, endedPinch } = this.pointers.up(e.pointerId);
     if (endedPinch) this.view.zoom.pinchEnd();
-    if (endedDraw) this.finish();
+    // A cancel or lost capture is no release: a tap on a text mark must not open its editor then.
+    if (endedDraw) this.finish(e.type !== 'pointercancel' && e.type !== 'lostpointercapture');
   };
+
+  /** The pages scrolled or zoomed under a resting pointer: the shadow's page position is stale until the next move. */
+  viewChanged() {
+    if (this.hoverPoint && !this.drag && !this.live && !this.erasing) this.clearHover();
+  }
 
   /** The pointer left the pages: no shadow stays behind. */
   leave = () => this.clearHover();
@@ -192,6 +198,7 @@ export class StrokeInput {
     this.pointers.reset();
     this.view.zoom.pinchEnd();
     this.finish();
+    this.clearHover();
   };
 
   /** Drops the stroke in progress without committing it (a new student loads). */
@@ -200,10 +207,10 @@ export class StrokeInput {
     this.reset();
   }
 
-  /** Commits the stroke in progress to the store (one update per stroke) and ends the gesture. */
-  finish() {
+  /** Commits the stroke in progress to the store (one update per stroke) and ends the gesture; `release`: the pointer lifted, so a tap or a move takes effect (else a drag is dropped). */
+  finish(release = false) {
     if (this.drag) {
-      this.endDrag();
+      this.endDrag(release);
       return;
     }
     this.erasing = false;
@@ -381,33 +388,48 @@ export class StrokeInput {
     this.view.redraw(drag.page);
   }
 
-  /** Ends a drag: a moved stamp landing in another exercise's area asks like a new one; a text mark tapped with the text tool opens its words. */
-  private endDrag() {
+  /** Ends a drag: a moved stamp landing in another exercise's area asks like a new one; a tap (no travel past the slop) edits a text mark with the text tool, else places a new mark. */
+  private endDrag(release: boolean) {
     const drag = this.drag!;
     const moving = this.moving;
-    const before = this.before;
     this.drag = null;
     this.before = null;
     this.view.setCursor('move');
+    if (!release) {
+      if (moving) this.dropMoving(moving, drag.page);
+      return;
+    }
     if (!moving) {
-      if (drag.origin.tool === 'text' && get(gradingStore).drawTool === 'text') this.editText(drag.origin, drag.at);
+      this.tapOnMark(drag);
       return;
     }
     const at = moving.stroke.points[0];
-    const asking = moving.stroke.tool === 'text' ? null : this.view.askTarget(drag.page, at);
+    const isText = moving.stroke.tool === 'text';
+    const asking = isText ? null : this.view.askTarget(drag.page, at);
+    // A stamp now counts for the active target (the chosen one after a question), as a new stamp there would.
+    const retarget = () => {
+      if (isText) return moving.stroke;
+      const target = newStroke(get(gradingStore), this.view.exercises(), at, drag.page);
+      return { ...moving.stroke, exerciseId: target.exerciseId, partLabel: target.partLabel };
+    };
     if (!asking) {
-      this.commitMove(moving, moving.stroke, before);
+      this.commitMove(moving, retarget());
       return;
     }
-    void asking.then((go) => {
-      if (!go) {
-        this.dropMoving(moving, drag.page);
-        return;
-      }
-      // The question made the chosen exercise (or part) the active target; the stamp now counts there.
-      const target = newStroke(get(gradingStore), this.view.exercises(), at, drag.page);
-      this.commitMove(moving, { ...moving.stroke, exerciseId: target.exerciseId, partLabel: target.partLabel }, before);
-    });
+    void asking.then((go) => (go ? this.commitMove(moving, retarget()) : this.dropMoving(moving, drag.page)));
+  }
+
+  /** A press on a placed mark that never travelled past the slop: a text mark under the text tool is edited, anything else places a new mark where it was pressed. */
+  private tapOnMark(drag: Drag) {
+    const tool = get(gradingStore).drawTool;
+    if (tool === 'text' && drag.origin.tool === 'text') {
+      this.editText(drag.origin, drag.at);
+      return;
+    }
+    const place = () => (tool === 'text' ? this.placeText(drag.start, drag.page, drag.at) : this.placeAnsweredStamp(drag.start, drag.page));
+    const asking = this.view.askTarget(drag.page, drag.start);
+    if (asking) void asking.then((go) => go && place());
+    else place();
   }
 
   private dropMoving(moving: NonNullable<StrokeInput['moving']>, page: number) {
@@ -415,17 +437,17 @@ export class StrokeInput {
     this.view.redraw(page);
   }
 
-  /** Swaps the dragged stroke for its moved copy, found by identity: the list may have changed during the drag (undo, a merge). */
-  private commitMove(moving: NonNullable<StrokeInput['moving']>, stroke: VectorStroke, before: VectorStroke[] | null) {
+  /** Swaps the dragged stroke for its moved copy, found by identity: the list may have changed during the drag (undo, a merge), so Undo returns to the list as it is now. A moved AI mark stays an unconfirmed AI mark. */
+  private commitMove(moving: NonNullable<StrokeInput['moving']>, stroke: VectorStroke) {
     const page = stroke.pageNumber ?? this.page;
     this.dropMoving(moving, page);
     const strokes = this.view.strokes();
     const index = strokes.indexOf(moving.origin);
     if (index < 0) return;
-    this.view.persist(strokes.map((st, i) => (i === index ? adoptStroke(stroke) : st)));
+    this.view.persist(strokes.map((st, i) => (i === index ? stroke : st)));
     this.view.recalcScores();
     gradingStore.markDirty();
-    this.before = before ?? strokes;
+    this.before = strokes;
     this.endGesture();
   }
 

@@ -43,13 +43,18 @@ describe('parseGradeTable', () => {
 });
 
 describe('matchRows', () => {
-  it('matches by number first, then by order-free name, and leaves ambiguous or double claims open', () => {
+  it('matches by order-free name (a given number must agree), and leaves ambiguous or double claims open', () => {
     const rows = parseGradeTable('Max Muster 2\n2 Wrong Name 3\nUnknown Person 1\nKim Lee 4', symbols).rows;
     const m = matchRows(rows, members);
-    expect(m.map((x) => x.studentId)).toEqual(['a', 'b', null, null]);
+    expect(m.map((x) => x.studentId)).toEqual(['a', null, null, null]);
     expect(m[3].candidates).toEqual(['c', 'd']);
     const picked = matchRows(rows, members, new Map([[3, 'c'], [4, null]]));
-    expect(picked.map((x) => x.studentId)).toEqual(['a', 'b', 'c', null]);
+    expect(picked.map((x) => x.studentId)).toEqual(['a', null, 'c', null]);
+  });
+
+  it('uses the number to tell same-named students apart, but never over a different name', () => {
+    const rows = parseGradeTable('3 Kim Lee 2\n4 Kim Lee 3\n1 Berg Anna 1', symbols).rows;
+    expect(matchRows(rows, members).map((x) => x.studentId)).toEqual(['c', 'd', null]);
   });
 });
 

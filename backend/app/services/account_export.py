@@ -1,4 +1,4 @@
-"""GDPR Art. 15/20 export: the machine-readable copy of what the server holds about a teacher. Only the account holder's own data: account fields, authored exams, audit trail. Student payloads are excluded (the server cannot read them); the client-side export covers them."""
+"""GDPR Art. 15/20 export: the machine-readable copy of what the server holds about a teacher. Only the account holder's own data: account fields, authored exams, courses, criterion sheets, audit trail. Student payloads are excluded (the server cannot read them); the client-side export covers them."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit_log import AuditLog
 from app.models.course import Course
+from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
 from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
@@ -95,6 +96,15 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
         )
     ).scalars().all()
 
+    # The account's own rubric library (issue #387): plaintext teaching material, shared ones visible to other accounts.
+    criterion_sheets = (
+        await db.execute(
+            select(CriterionSheet)
+            .where(CriterionSheet.teacher_id == teacher.id)
+            .order_by(CriterionSheet.created_at.asc())
+        )
+    ).scalars().all()
+
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "courses": [
@@ -170,6 +180,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "cut_corner": exam.cut_corner,
                 "fold_strip": exam.fold_strip,
                 "dotted_fields": exam.dotted_fields,
+                "font_size": exam.font_size,
                 "extra_notes": exam.extra_notes,
                 "step_checks": exam.step_checks,
             }
@@ -185,6 +196,18 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "shared_at": _iso(ex.shared_at),
             }
             for ex in shared
+        ],
+        "criterion_sheets": [
+            {
+                "id": str(sheet.id),
+                "name": sheet.name,
+                "content": sheet.content,
+                "is_public": sheet.is_public,
+                "copied_from_id": str(sheet.copied_from_id) if sheet.copied_from_id else None,
+                "created_at": _iso(sheet.created_at),
+                "updated_at": _iso(sheet.updated_at),
+            }
+            for sheet in criterion_sheets
         ],
         # Proposals this account sent; content is kept only while undecided.
         "contributions_submitted": [

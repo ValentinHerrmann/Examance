@@ -21,6 +21,13 @@ describe('buildExamLatex subject packages (issue #341)', () => {
   });
 });
 
+describe('buildExamLatex font size (issue #402)', () => {
+  it('passes a larger base size to the article class and keeps 10pt sources unchanged', () => {
+    expect(buildExamLatex(base, '', 'sans,punkte', [])).toContain('\\documentclass[a4paper]{article}');
+    expect(buildExamLatex({ ...base, fontSize: 12 }, '', 'sans,punkte', [])).toContain('\\documentclass[a4paper,12pt]{article}');
+  });
+});
+
 describe('buildExamLatex extra notes', () => {
   it('ends the body with \\ExamNotes, after the exercises', () => {
     const exam = { ...base, extraNotes: { title: 'Platz & mehr_', description: 'Hinweis', minHeightCm: 4, maxHeightCm: 12 } };

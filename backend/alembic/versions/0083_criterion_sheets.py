@@ -40,5 +40,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # A trashed sheet would outlive its table.
+    trash = sa.table("trash_items", sa.column("kind", sa.String()))
+    op.execute(trash.delete().where(trash.c.kind == "criterion_sheet"))
     op.drop_index("ix_criterion_sheets_teacher_id", table_name="criterion_sheets")
     op.drop_table("criterion_sheets")

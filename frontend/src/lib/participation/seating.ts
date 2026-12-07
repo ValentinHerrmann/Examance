@@ -1,0 +1,204 @@
+/** Seating plans (issue #389, docs/dev/participation.md): a grid of toggled one-seat cells, touching cells form one table, one student per cell, and a seat map for today only. Pure; every function returns a new plan. */
+import type { SeatingPlan } from '#lib/db/schema';
+
+/** Largest grid side, so a sealed course stays far below the payload cap. */
+export const MAX_GRID = 20;
+/** Most plans per course. */
+export const MAX_PLANS = 10;
+
+export type Seats = Record<string, string>;
+
+export const cellKey = (c: number, r: number): string => `${c},${r}`;
+
+/** Column and row of a "c,r" key; null for anything else. */
+export function parseCell(key: string): { c: number; r: number } | null {
+  const m = /^(\d+),(\d+)$/.exec(key);
+  return m ? { c: Number.parseInt(m[1], 10), r: Number.parseInt(m[2], 10) } : null;
+}
+
+/** Row-major order of cell keys (unparseable keys last). */
+function compareCells(a: string, b: string): number {
+  const x = parseCell(a);
+  const y = parseCell(b);
+  if (!x || !y) return Number(!x) - Number(!y);
+  return x.r - y.r || x.c - y.c;
+}
+
+const neighbours = ({ c, r }: { c: number; r: number }): string[] => [cellKey(c + 1, r), cellKey(c - 1, r), cellKey(c, r + 1), cellKey(c, r - 1)];
+
+/** Cells of one table: everything reachable from *start* over 4-neighbours; taken cells are removed from *left*. */
+function component(start: string, left: Set<string>): string[] {
+  const table = [start];
+  left.delete(start);
+  // for...of visits the cells pushed during the walk too (breadth-first search).
+  for (const cell of table) {
+    const at = parseCell(cell);
+    for (const next of at ? neighbours(at) : []) {
+      if (left.delete(next)) table.push(next);
+    }
+  }
+  return table.sort(compareCells);
+}
+
+/** The tables of a plan: connected groups of toggled cells, each in row-major order, ordered by their first cell. */
+export function tablesOf(cells: readonly string[]): string[][] {
+  const left = new Set(cells);
+  const tables: string[][] = [];
+  for (const cell of [...cells].sort(compareCells)) {
+    if (left.has(cell)) tables.push(component(cell, left));
+  }
+  return tables;
+}
+
+/** *seats* without *cell*. */
+function without(seats: Seats, cell: string): Seats {
+  const { [cell]: _gone, ...rest } = seats;
+  return rest;
+}
+
+/** Applies *change* to the plan's seats and to its day change. */
+function mapSeats(plan: SeatingPlan, change: (seats: Seats) => Seats): SeatingPlan {
+  const next = { ...plan, seats: change(plan.seats) };
+  if (plan.dayChange) next.dayChange = { ...plan.dayChange, seats: change(plan.dayChange.seats) };
+  return next;
+}
+
+const inGrid = (plan: Pick<SeatingPlan, 'cols' | 'rows'>, cell: string): boolean => {
+  const at = parseCell(cell);
+  return !!at && at.c < plan.cols && at.r < plan.rows;
+};
+
+/** Switches a cell on or off; switching off frees its seat, also in the day change. A cell outside the grid is ignored. */
+export function toggleCell(plan: SeatingPlan, cell: string): SeatingPlan {
+  if (plan.cells.includes(cell)) return mapSeats({ ...plan, cells: plan.cells.filter((c) => c !== cell) }, (s) => without(s, cell));
+  if (!inGrid(plan, cell)) return plan;
+  return { ...plan, cells: [...plan.cells, cell] };
+}
+
+/** A student picked up in the editor: from a seat (`from` = its cell) or from the list (`from` null). */
+export interface SeatPick {
+  id: string;
+  from: string | null;
+}
+
+/** Drops *pick* onto *cell*: a pick from a seat moves there and swaps with the occupant; a pick from the list takes the seat and its occupant becomes the next pick. Tapping the pick's own seat cancels. */
+export function dropPick(seats: Seats, cell: string, pick: SeatPick): { seats: Seats; pick: SeatPick | null } {
+  if (cell === pick.from) return { seats, pick: null };
+  const occupant = seats[cell];
+  const next: Seats = { ...seats, [cell]: pick.id };
+  if (pick.from === null) return { seats: next, pick: occupant && occupant !== pick.id ? { id: occupant, from: null } : null };
+  const moved = occupant ? { ...next, [pick.from]: occupant } : without(next, pick.from);
+  return { seats: moved, pick: null };
+}
+
+/** Students seated at two or more cells (allowed, e.g. computer rooms; the editor warns). */
+export function doubleSeated(seats: Seats): Set<string> {
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const id of Object.values(seats)) {
+    if (seen.has(id)) twice.add(id);
+    seen.add(id);
+  }
+  return twice;
+}
+
+/** The seats that hold on *today* (ISO date): the day change on its own day, else the plan's. */
+export function effectiveSeats(plan: SeatingPlan, today: string): Seats {
+  return plan.dayChange?.date === today ? plan.dayChange.seats : plan.seats;
+}
+
+/** Sets the seats for *today* only. */
+export function withDayChange(plan: SeatingPlan, today: string, seats: Seats): SeatingPlan {
+  return { ...plan, dayChange: { date: today, seats } };
+}
+
+/** Drops a day change of another day (call before every save). */
+export function pruneDayChange(plan: SeatingPlan, today: string): SeatingPlan {
+  if (!plan.dayChange || plan.dayChange.date === today) return plan;
+  const { dayChange: _old, ...rest } = plan;
+  return rest;
+}
+
+const clampSide = (n: number): number => Math.min(MAX_GRID, Math.max(1, Math.floor(n) || 1));
+
+/** A new grid size (1…`MAX_GRID`); cells outside are dropped with their seats. */
+export function resize(plan: SeatingPlan, cols: number, rows: number): SeatingPlan {
+  const size = { cols: clampSide(cols), rows: clampSide(rows) };
+  const keep = (cell: string) => inGrid(size, cell);
+  const onlyInside = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([cell]) => keep(cell)));
+  return mapSeats({ ...plan, ...size, cells: plan.cells.filter(keep) }, onlyInside);
+}
+
+/** An empty plan, board at the top. */
+export function newPlan(name: string, cols: number, rows: number): SeatingPlan {
+  return { id: crypto.randomUUID(), name, cols: clampSide(cols), rows: clampSide(rows), front: 'top', cells: [], seats: {} };
+}
+
+/** Seats with every student id replaced through *map*; ids missing from it (students that did not arrive) lose their seat. */
+function remapped(seats: Seats, map: ReadonlyMap<string, string>): Seats {
+  return Object.fromEntries(Object.entries(seats).flatMap(([cell, id]) => (map.has(id) ? [[cell, map.get(id)!]] : [])));
+}
+
+/** Plans with their student ids moved onto new ones (backup import, like `remapTeams`). */
+export function remapSeats(plans: readonly SeatingPlan[] | undefined, map: ReadonlyMap<string, string>): SeatingPlan[] {
+  return (plans ?? []).map((plan) => mapSeats(plan, (s) => remapped(s, map)));
+}
+
+/** Plans without *studentId* in any seat or day change (GDPR erasure). */
+export function stripStudent(plans: readonly SeatingPlan[] | undefined, studentId: string): SeatingPlan[] {
+  const strip = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([, id]) => id !== studentId));
+  return (plans ?? []).map((plan) => mapSeats(plan, strip));
+}
+
+/** Plans with only the seats of *ids* (the course's current students): a student who left or was removed gives up the seat. */
+export function keepStudents(plans: readonly SeatingPlan[], ids: ReadonlySet<string>): SeatingPlan[] {
+  const keep = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([, id]) => ids.has(id)));
+  return plans.map((plan) => mapSeats(plan, keep));
+}
+
+/** The editor's plans laid over the *stored* ones: only plans the editor changed (against *opened*) or added replace theirs, deleted ones go, plans changed elsewhere meanwhile stay as stored. */
+export function mergePlans(stored: readonly SeatingPlan[], local: readonly SeatingPlan[], opened: readonly SeatingPlan[]): SeatingPlan[] {
+  const before = new Map(opened.map((p) => [p.id, JSON.stringify(p)]));
+  const changed = new Map(local.filter((p) => before.get(p.id) !== JSON.stringify(p)).map((p) => [p.id, p]));
+  const kept = new Set(local.map((p) => p.id));
+  const deleted = new Set(opened.filter((p) => !kept.has(p.id)).map((p) => p.id));
+  const known = new Set(stored.map((p) => p.id));
+  return [...stored.filter((p) => !deleted.has(p.id)).map((p) => changed.get(p.id) ?? p), ...local.filter((p) => changed.has(p.id) && !known.has(p.id))];
+}
+
+/** Plans without seats or day changes (rollover into a new school year). */
+export function emptySeats(plans: readonly SeatingPlan[] | undefined): SeatingPlan[] {
+  return (plans ?? []).map(({ dayChange: _day, ...plan }) => ({ ...plan, seats: {} }));
+}
+
+/** Every cell of the grid, row by row. */
+export function gridCells(plan: Pick<SeatingPlan, 'cols' | 'rows'> | undefined): { c: number; r: number }[] {
+  if (!plan) return [];
+  return Array.from({ length: plan.rows * plan.cols }, (_, i) => ({ c: i % plan.cols, r: Math.floor(i / plan.cols) }));
+}
+
+/** The cells inside the tables' bounding box, with its column count: the view leaves out empty outer rows and columns; empty without tables. */
+export function usedCells(plan: Pick<SeatingPlan, 'cols' | 'rows' | 'cells'> | undefined): { cols: number; cells: { c: number; r: number }[] } {
+  const all = gridCells(plan);
+  const toggled = new Set(plan?.cells ?? []);
+  const used = all.filter(({ c, r }) => toggled.has(cellKey(c, r)));
+  if (!used.length) return { cols: 0, cells: [] };
+  const [cs, rs] = [used.map((p) => p.c), used.map((p) => p.r)];
+  const [c0, c1, r0, r1] = [Math.min(...cs), Math.max(...cs), Math.min(...rs), Math.max(...rs)];
+  return { cols: c1 - c0 + 1, cells: all.filter(({ c, r }) => c >= c0 && c <= c1 && r >= r0 && r <= r1) };
+}
+
+/** The table index (`tablesOf` order) of every toggled cell. */
+export function tableIndex(cells: readonly string[]): Map<string, number> {
+  return new Map(tablesOf(cells).flatMap((table, i) => table.map((cell) => [cell, i] as const)));
+}
+
+export type Edge = 'top' | 'bottom' | 'start' | 'end';
+
+/** The sides of a table cell that are its table's outer edge: where the neighbour belongs to no or another table. */
+export function outerEdges(tables: ReadonlyMap<string, number>, c: number, r: number): Edge[] {
+  const own = tables.get(cellKey(c, r));
+  const open = (cc: number, rr: number) => tables.get(cellKey(cc, rr)) !== own;
+  const sides: [Edge, boolean][] = [['top', open(c, r - 1)], ['bottom', open(c, r + 1)], ['start', open(c - 1, r)], ['end', open(c + 1, r)]];
+  return sides.filter(([, isOpen]) => isOpen).map(([edge]) => edge);
+}

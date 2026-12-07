@@ -3,6 +3,7 @@
   import { faFileCsv } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Field, Textarea } from "#lib/components/ui";
+  import { decodeText } from "#lib/utils/decodeText";
   import { contactsFromLines, contactsFromMebisCsv, type Contact } from "#lib/lms/contacts";
 
   interface Props {
@@ -29,7 +30,7 @@
     if (!file) return;
     error = "";
     try {
-      const text = await file.text();
+      const text = decodeText(await file.arrayBuffer());
       if (onText) {
         if (text.trim()) onText(text, file.name);
         else error = $t("lms.file.empty");

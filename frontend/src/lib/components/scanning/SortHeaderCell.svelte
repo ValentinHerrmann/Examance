@@ -8,15 +8,16 @@
     label: string;
     direction: "asc" | "desc" | null;
     onToggle: () => void;
+    class?: string;
   }
 
-  let { label, direction, onToggle }: Props = $props();
+  let { label, direction, onToggle, class: className = "" }: Props = $props();
 
   const ARIA = { asc: "ascending", desc: "descending" } as const;
   const ICON = { asc: faSortUp, desc: faSortDown } as const;
 </script>
 
-<th scope="col" aria-sort={direction ? ARIA[direction] : "none"}>
+<th scope="col" class={className} aria-sort={direction ? ARIA[direction] : "none"}>
   <button
     type="button"
     class="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-[inherit] text-inherit hover:text-accent"

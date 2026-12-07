@@ -32,6 +32,11 @@
   let picks = $state.raw<ReadonlyMap<number, string | null>>(new Map());
   let types = $state<(GradeItemType | "")[]>([]);
   let titles = $state<string[]>([]);
+  let skipped = $state<boolean[]>([]);
+  /** Columns already written by a failed run: kept so a retry neither duplicates items nor loses their undos. */
+  let written = $state.raw(new Map<number, { item: GradeItemRecord; undo: Undo; count: number }>());
+  /** The item a column created, reused on retry so a failed write never leaves two items. */
+  let created = new Map<number, GradeItemRecord>();
   let overwrite = $state(false);
   let saving = $state(false);
   let error = $state("");
@@ -42,11 +47,26 @@
     table = null;
     readError = "";
     error = "";
+    written = new Map();
+    created = new Map();
     isOpen = true;
   }
 
+  /** Hands over the undo of columns a failed run did write, so closing never loses them. */
+  function finish() {
+    isOpen = false;
+    const done = [...written.values()];
+    const count = done.reduce((n, w) => n + w.count, 0);
+    written = new Map();
+    if (!done.length) return;
+    onDone(done.map((w) => w.item), async () => {
+      for (const w of [...done].reverse()) await w.undo(); // NOSONAR: undone in reverse order
+    }, count);
+  }
+
   function close() {
-    if (!saving) isOpen = false;
+    if (saving) return;
+    finish();
   }
 
   function received(text: string, from: string) {
@@ -62,6 +82,9 @@
     overwrite = false;
     types = parsed.columns.map(() => "");
     titles = [...parsed.columns];
+    skipped = parsed.columns.map(() => false);
+    written = new Map();
+    created = new Map();
     table = parsed;
   }
 
@@ -75,7 +98,7 @@
   let auto = $derived(table ? matchRows(table.rows, members) : []);
   let matches = $derived(table ? matchRows(table.rows, members, picks) : []);
   let plans = $derived(table ? table.columns.map((_, i) => planColumn(table!, i, matches, itemAt(i), scheme, writer.entries)) : []);
-  let writes = $derived(plans.map((cells) => marksToWrite(cells, overwrite)));
+  let writes = $derived(plans.map((cells, i) => (skipped[i] || written.has(i) ? [] : marksToWrite(cells, overwrite))));
   let total = $derived(writes.reduce((n, w) => n + w.length, 0));
   let open_ = $derived(auto.filter((m) => !m.studentId));
   let conflicts = $derived(plans.flatMap((cells, i) => cells.filter((c) => c.status === "conflict").map((c) => ({ c, i }))));
@@ -103,24 +126,18 @@
   async function apply() {
     saving = true;
     error = "";
-    const undos: Undo[] = [];
-    const items: GradeItemRecord[] = [];
     try {
       for (const [i, marks] of writes.entries()) {
         if (!marks.length) continue;
-        const item = isTarget(i) ? target! : newGradeItem(courseId, types[i] as GradeItemType, titleOf(i), scheme, today());
+        const item = isTarget(i) ? target! : (created.get(i) ?? newGradeItem(courseId, types[i] as GradeItemType, titleOf(i), scheme, today()));
+        created.set(i, item);
         const undo = await writer.importMarks(item, marks); // NOSONAR: one column after another, in the writer's queue
         if (!undo) throw new Error(writer.status.error);
-        undos.push(undo);
-        items.push(item);
+        written = new Map(written).set(i, { item, undo, count: marks.length });
       }
-      const done = total;
-      isOpen = false;
-      onDone(items, async () => {
-        for (const undo of [...undos].reverse()) await undo(); // NOSONAR: undone in reverse order
-      }, done);
+      finish();
     } catch (err) {
-      error = `${$t("gradebook.import.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = `${$t("gradebook.import.failed")} ${written.size ? $t("gradebook.import.partial") : ""} ${err instanceof Error ? err.message : ""}`.replace(/\s+/g, " ").trim();
     } finally {
       saving = false;
     }
@@ -140,6 +157,7 @@
         <p class="m-0 text-sm text-muted">{source}</p>
         {#each table.columns as column, i (i)}
           <section class="flex flex-col gap-2 rounded-md border border-line p-3">
+            {#if !isTarget(i)}<Switch bind:checked={skipped[i]} label={$t("gradebook.import.skipColumn")} />{/if}
             {#if isTarget(i)}
               <p class="m-0 font-semibold">{$t("gradebook.import.into", { title: target?.title ?? "" })}</p>
             {:else}
@@ -161,6 +179,15 @@
             <p class="m-0 text-sm">{$t("gradebook.import.counts", { new: count(plans[i], "new"), conflict: count(plans[i], "conflict"), same: count(plans[i], "same"), invalid: count(plans[i], "invalid") })}</p>
           </section>
         {/each}
+
+        {#if matches.some((m) => m.studentId)}
+          <section class="flex flex-col gap-2">
+            <h3 class="m-0 text-base font-semibold">{$t("gradebook.import.matchedTitle")}</h3>
+            <ul class="m-0 max-h-40 list-none overflow-auto p-0 text-sm">
+              {#each matches.filter((m) => m.studentId) as m (m.row.line)}<li>{$t("gradebook.import.matchedPair", { row: m.row.name, student: nameOf(m.studentId!) })}</li>{/each}
+            </ul>
+          </section>
+        {/if}
 
         {#if open_.length}
           <section class="flex flex-col gap-2">

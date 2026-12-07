@@ -38,3 +38,4 @@ export { default as Textarea } from "./Textarea.svelte";
 export { default as Tooltip } from "./Tooltip.svelte";
 export { controlClass, controlCompactClass, controlSmClass } from "./inputStyles";
 export { actionIcons } from "./actionIcons";
+export { faCropRotate } from "./customIcons";

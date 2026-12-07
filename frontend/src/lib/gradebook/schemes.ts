@@ -1,4 +1,5 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
+import { convert } from './scales';
 import type { CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 
 export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_oral' | 'simple';
@@ -11,10 +12,22 @@ export const ITEM_TYPES: readonly GradeItemType[] = ['oral', 'presentation', 'pr
 /** Translated names a template needs: categories, terms, symbols stay text in the scheme once chosen. */
 export type SchemeLabel = (key: 'large' | 'small' | 'written' | 'oral' | 'all' | 'exams' | 'term1' | 'term2') => string;
 
+const DEFAULT_SYMBOLS = ['++', '+', 'o', '-', '--'];
+const DEFAULT_POINTS = [2, 1, 0, -1, -2];
+const defaultValues = (scale: CourseScale): number[] => (scale === 'grades' ? [1, 2, 3, 4, 5] : [14, 11, 8, 5, 2]);
+
+/** The template symbols, with points for a points-mode participation scheme (issue #389). */
 const symbolsFor = (scale: CourseScale): GradeSymbol[] => {
-  const values = scale === 'grades' ? [1, 2, 3, 4, 5] : [14, 11, 8, 5, 2];
-  return ['++', '+', 'o', '-', '--'].map((symbol, i) => ({ symbol, value: values[i] }));
+  const values = defaultValues(scale);
+  return DEFAULT_SYMBOLS.map((symbol, i) => ({ symbol, value: values[i], points: DEFAULT_POINTS[i] }));
 };
+
+/** Still a scale's template symbols: the current ones, or those saved before symbols had points. */
+function isDefaultSymbols(symbols: readonly GradeSymbol[], scale: CourseScale): boolean {
+  const json = JSON.stringify(symbols);
+  const legacy = defaultValues(scale).map((value, i) => ({ symbol: DEFAULT_SYMBOLS[i], value }));
+  return json === JSON.stringify(symbolsFor(scale)) || json === JSON.stringify(legacy);
+}
 
 /** Two half-years; the second starts on 15 February (Bavarian Zwischenzeugnis), editable per course. */
 const halfYears = (label: SchemeLabel): GradeTerm[] => [
@@ -58,11 +71,38 @@ export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): Gr
   }
 }
 
-/** Symbols that fit a new scale: the defaults when the old ones were the old scale's defaults, else kept. */
+/** A scheme value (symbol, participation threshold) on the other scale by the official table: whole points, grades with two decimals. */
+function onScale(value: number, from: CourseScale, to: CourseScale): number {
+  const converted = convert(value, from, to);
+  return to === 'points15' ? Math.round(converted) : Math.round(converted * 100) / 100;
+}
+
+/** A scheme on a new scale: the template symbols when the old ones were the old scale's, else the own symbols and the participation thresholds converted, so they keep counting the same. */
 export function withScale(scheme: GradingScheme, scale: CourseScale): GradingScheme {
   if (scale === scheme.scale) return scheme;
-  const untouched = JSON.stringify(scheme.symbols) === JSON.stringify(symbolsFor(scheme.scale));
-  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols: untouched ? symbolsFor(scale) : scheme.symbols };
+  const from = scheme.scale;
+  const untouched = isDefaultSymbols(scheme.symbols, from);
+  const symbols = untouched ? symbolsFor(scale) : scheme.symbols.map((s) => (typeof s.value === 'number' ? { ...s, value: onScale(s.value, from, scale) } : s));
+  const thresholds = scheme.participation?.thresholds?.map((t) => ({ ...t, value: onScale(t.value, from, scale) }));
+  const participation = scheme.participation && thresholds ? { ...scheme.participation, thresholds } : scheme.participation;
+  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols, participation };
+}
+
+/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms, participation settings and edited symbols stay (converted to the template's scale). */
+export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, label: SchemeLabel): GradingScheme {
+  const fresh = schemeFromTemplate(id, label);
+  const rescaled = withScale(current, fresh.scale);
+  return { ...fresh, symbols: rescaled.symbols, terms: current.terms, participation: rescaled.participation };
+}
+
+/** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
+export function symbolRenames(origins: readonly (string | null)[], symbols: readonly Pick<GradeSymbol, 'symbol'>[]): Map<string, string> {
+  const renames = new Map<string, string>();
+  symbols.forEach((s, i) => {
+    const from = origins[i];
+    if (from && from !== s.symbol.trim()) renames.set(from, s.symbol.trim());
+  });
+  return renames;
 }
 
 /** Days since 1 August of a MM-DD, so terms order within a school year. */
@@ -79,6 +119,39 @@ export function termOf(date: string | undefined, terms: readonly GradeTerm[]): s
   const day = schoolDay(date.slice(5, 10));
   const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
   return [...ordered].reverse().find((t) => schoolDay(t.start) <= day)?.id ?? ordered[0].id;
+}
+
+/** The date (ISO) of a MM-DD in the school year starting on 1 August of *startYear*. */
+function schoolDate(monthDay: string, startYear: number): string {
+  const [m, d] = monthDay.split('-').map(Number);
+  const month = m || 8;
+  return isoDay(month >= 8 ? startYear : startYear + 1, month, d || 1);
+}
+
+/** An ISO date from parts; overflowing days roll over (02-29 in a common year is 1 March). */
+function isoDay(year: number, month: number, day: number): string {
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+}
+
+/** The ISO date one day before *iso*. */
+function dayBefore(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDay(y, m, d - 1);
+}
+
+/** The dates (ISO, inclusive) of the term that holds *date*, as `termOf` picks it: from its start to the day before the next term starts (the last term runs to 31 July). Without terms the whole school year; a date before the first start belongs to the first term, which then starts on 1 August. */
+export function termRange(date: string, terms: readonly GradeTerm[]): { from: string; to: string } {
+  const [y, m] = date.split('-').map(Number);
+  const startYear = m >= 8 ? y : y - 1;
+  const yearStart = isoDay(startYear, 8, 1);
+  const yearEnd = isoDay(startYear + 1, 7, 31);
+  if (!terms.length) return { from: yearStart, to: yearEnd };
+  const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
+  const index = ordered.findIndex((t) => t.id === termOf(date, terms));
+  const start = schoolDate(ordered[index].start, startYear);
+  const next = ordered[index + 1];
+  const to = next ? dayBefore(schoolDate(next.start, startYear)) : yearEnd;
+  return { from: start <= date ? start : yearStart, to };
 }
 
 /** The term an item counts in: its own when still in the scheme, else by its date. */
@@ -99,6 +172,11 @@ export function defaultCategory(type: GradeItemType, scheme: Pick<GradingScheme,
   return (scheme.categories.find((c) => c.id !== exam?.id) ?? exam)?.id;
 }
 
+/** The category a newly linked exam is offered with: the exam category only for a Schulaufgabe, else where the other grades go. */
+export function examCategory(testart: string | undefined, scheme: Pick<GradingScheme, 'categories'>): string | undefined {
+  return testart?.trim().toLowerCase() === 'schulaufgabe' ? defaultCategory('exam', scheme) : defaultCategory('other', scheme);
+}
+
 /** A new category id that the scheme does not use yet. */
 export function newCategoryId(scheme: Pick<GradingScheme, 'categories'>): string {
   let n = scheme.categories.length + 1;
@@ -111,4 +189,13 @@ export function newTermId(scheme: Pick<GradingScheme, 'terms'>): string {
   let n = scheme.terms.length + 1;
   while (scheme.terms.some((t) => t.id === `t${n}`)) n++;
   return `t${n}`;
+}
+
+/** Whether a scheme draft cannot be saved: symbols always (both focuses show them); `participation` skips the hidden categories and terms. */
+export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols'>, focus?: 'participation'): boolean {
+  const names = draft.symbols.map((s) => s.symbol.trim());
+  // Grades and notes find their symbol by its text: a blank or doubled one would lose them.
+  if (names.some((n) => !n) || new Set(names).size !== names.length) return true;
+  if (focus) return false;
+  return draft.categories.length === 0 || draft.terms.length === 0 || draft.categories.some((c) => !c.name.trim() || c.weight <= 0) || draft.terms.some((term) => !term.name.trim());
 }

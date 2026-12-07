@@ -111,10 +111,14 @@ Below them the options are grouped:
 - **Grading and scan aids**: corner markers, cut corner, [page codes](#multi-sheet) and the booklet's fold strip, each on or off, see [below](#digital-grading).
 - **Print form**: [stickers or personalised copies](#multi-sheet-print), double-sided A4 or booklet, and the stickers per student (stickers only, and only with a QR box on the cover).
 - **Cover**: the [name choice](#name-line), info text and the [logo](#logo-packages).
-- **Every page**: the [multiple choice correction hint](#mc-hint).
+- **Every page**: the [multiple choice correction hint](#mc-hint) and the [font size](#font-size).
 - **Writing space**: paper, [extra notes and extra pages](#extra-paper).
 
 ![Layout step with templates and the preview](../screenshots/pitch/04c-exam-layout.jpg)
+
+### Font size {#font-size}
+
+**Font size** sets the base size of the whole exam and its solution: **10 pt** (default), **11 pt** or **12 pt**, for example for students with extra accommodations. Headings and smaller text grow with it. Exercises are written and previewed at 10 pt, so a larger size can break their layout: lines wrap differently, and tables, figures and answer fields can grow wider or move to the next page. Check the preview of the whole exam before you print.
 
 ### Grading outside Examance {#digital-grading}
 

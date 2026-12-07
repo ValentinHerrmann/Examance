@@ -4,8 +4,8 @@ import { PDFDocument } from 'pdf-lib';
 import { test, expect } from './helpers/guards';
 import { label, text } from './helpers/i18n';
 import { chooseTheme, header, openHelp, openWorkspaceMenu, settleLayout } from './helpers/nav';
-import { exerciseEditor, signInFirstTime, unfoldEditorDetails } from './helpers/flows';
-import { THEMES, mainRoutes, pinTheme, seedWorkspace, visit } from './helpers/seed';
+import { exerciseEditor, signInFirstTime, t, unfoldEditorDetails } from './helpers/flows';
+import { THEMES, mainRoutes, pinTheme, seedCourse, seedWorkspace, visit } from './helpers/seed';
 
 const projectName = () => test.info().project.name;
 /** Desktop heights with the browser bar subtracted, where a page must fit or scroll by at least `SLIVER_MIN` px. */
@@ -20,8 +20,9 @@ const viewportWidth = (page: Page) => page.viewportSize()!.width;
 
 for (const theme of THEMES) {
   test(`[layout] routes do not scroll the document or overflow (${theme})`, async ({ page }) => {
+    test.setTimeout(240_000); // one test visits every main route after a sign-in; the default 120 s ran out on slow CI runners
     await pinTheme(page, theme);
-    const examId = await seedWorkspace(page);
+    const examId = await seedWorkspace(page, { course: true });
 
     for (const route of mainRoutes(examId)) {
       await visit(page, route.path);
@@ -201,7 +202,8 @@ test('[layout] every step of an exam with two versions opens', async ({ page }) 
   const examId = await seedWorkspace(page);
   // Version B linked to the same exercise, written the way the Exam step saves it (one PATCH with versions and links).
   await page.evaluate(async (exam) => {
-    const { api } = await import(/* @vite-ignore */ '/src/lib/api/client.ts');
+    const specifier: string = '/src/lib/api/client.ts';
+    const { api } = (await import(/* @vite-ignore */ specifier)) as typeof import('#lib/api/client');
     const current = await api.get<any>(`/exams/${exam}`);
     const versionA = current.versions[0];
     const versionB = { id: crypto.randomUUID(), kind: 'group', label: 'B', order_index: 1, datum: null, page_breaks: null };
@@ -616,6 +618,97 @@ test('[layout] main dialogs are as wide as their size token and have no nested s
   const library = page.getByRole('dialog', { name: label('exam.libraryModal.header', undefined, 'en') });
   await expect(library).toBeVisible();
   await expectDialogFits(page, library, 'large', 'exam library');
+});
+
+test('[layout] the seating editor and the seating plan fit without clipping (issue #389)', async ({ page }) => {
+  await signInFirstTime(page);
+  const courseId = await seedCourse(page);
+  await visit(page, `/courses/${courseId}/participation`);
+  await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
+  const editor = page.getByRole('dialog', { name: await t(page, 'participation.editor.title') });
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.add') }).click();
+  const cell = (col: number) => editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 1, col }).source}(,|$)`, 'i') });
+  // Tables at both edges and in the middle of the default 6 columns, with everyone seated (one has a long given name).
+  for (const col of [1, 3, 4, 6]) await cell(col).click(); // NOSONAR: UI steps run in order in one browser
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.seats') }).click();
+  const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
+  for (const [who, col] of [['Berg', 1], ['Muster', 4], ['Sample', 6]] as const) {
+    await list.getByRole('button', { name: new RegExp(`^${who},`) }).click(); // NOSONAR: UI steps run in order in one browser
+    await cell(col).click();
+  }
+  await settleLayout(page);
+
+  // The grid once got squashed to a sliver by a clipping (overflow-y hidden) scroller on phones.
+  const grid = editor.getByRole('region');
+  const clip = await grid.evaluate((el) => (getComputedStyle(el).overflowY === 'hidden' ? el.scrollHeight - el.clientHeight : 0));
+  expect(clip, 'seating grid clipped vertically').toBeLessThanOrEqual(1);
+  const [g, l] = [await grid.boundingBox(), await list.boundingBox()];
+  expect(g && l, 'grid and student list rendered').toBeTruthy();
+  const overlaps = !!g && !!l && g.x < l.x + l.width && l.x < g.x + g.width && g.y < l.y + l.height && l.y < g.y + g.height;
+  expect(overlaps, 'student list overlaps the grid').toBe(false);
+  // Mobile first: the default 6-column grid fits the narrowest phone even with seated names, and the pick list never scrolls inside the scrolling dialog.
+  expect(await grid.evaluate((el) => el.scrollWidth - el.clientWidth), 'seating editor grid scrolls sideways').toBeLessThanOrEqual(1);
+  const narrow = (page.viewportSize()?.width ?? 0) < 768;
+  if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
+
+  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  const exitLabel = await t(page, 'participation.fullscreen.exit');
+  const fullscreen = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: exitLabel }) });
+  await expect(fullscreen).toBeVisible();
+  await settleLayout(page);
+  // Every seat lies inside the screen: the plan scales to both width and height and never scrolls.
+  const seatsOnScreen = async () => {
+    const size = page.viewportSize();
+    const boxes = await Promise.all(['Berg', 'Muster', 'Sample'].map((who) => fullscreen.getByRole('button', { name: new RegExp(`^${who}`) }).first().boundingBox()));
+    return !!size && boxes.every((b) => !!b && b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width + 1 && b.y + b.height <= size.height + 1);
+  };
+  expect(await seatsOnScreen(), 'seated 6-column plan leaves the screen').toBe(true);
+
+  // A big room (12 columns, 10 rows, tables at the corners) still fits the screen: it scales instead of scrolling.
+  await fullscreen.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).fill('10');
+  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).press('Tab');
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
+  await cell(12).click();
+  await editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 10, col: 12 }).source}(,|$)`, 'i') }).click();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  // Escape closed only the editor, not the fullscreen plan below it.
+  await expect(fullscreen).toBeVisible();
+  await settleLayout(page);
+  expect(await seatsOnScreen(), 'big seating plan leaves the screen').toBe(true);
+  // A larger text size widens the seats; the scale follows the measured seat instead of a size read once.
+  await page.evaluate(() => (document.documentElement.style.fontSize = '22px'));
+  await settleLayout(page);
+  expect(await seatsOnScreen(), 'seating plan leaves the screen after a text size change').toBe(true);
+
+  // Back leaves the fullscreen plan for the class list; a reload with the stored seating view opens it again.
+  await page.goBack();
+  await expect(fullscreen).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await expect(fullscreen).toBeVisible();
+  // Browsers without CSS zoom (Firefox before 126) scale with a transform and still show the whole room.
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string, string?]) => (args[0] === 'zoom' ? false : supports(...(args as [string, string])))) as typeof CSS.supports;
+  });
+  await page.reload();
+  await expect(fullscreen).toBeVisible();
+  await settleLayout(page);
+  expect(await seatsOnScreen(), 'seating plan without CSS zoom leaves the screen').toBe(true);
+  // A reload keeps the plan's history entry instead of stacking a second one, so one Back still leaves it.
+  await page.goBack();
+  await expect(fullscreen).toBeHidden();
+  await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
+  await fullscreen.getByRole('button', { name: exitLabel }).click();
+  await expect(fullscreen).toBeHidden();
+  await expect(page.getByRole('button', { name: text('participation.view.list'), exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test.describe('German labels', () => {

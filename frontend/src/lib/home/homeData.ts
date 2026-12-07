@@ -1,7 +1,7 @@
 /** The home page's figures (issue #375, docs/dev/ui_shell.md): courses by their last grade, the newest exams, and open tasks. Each read that fails leaves its part out instead of failing the page. */
 
 import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
-import { rubricProgress } from '#lib/gradebook/rubrics';
+import { courseOpenSets, entryLookup, gradeUnits, studentDone, type OpenSet } from '#lib/gradebook/openSets';
 import { columnDate, planRows } from '#lib/gradebook/sheetPlan';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { isActive, loadRoster, membersOf, today, type RosterData } from '#lib/courses/courseRoster';
@@ -17,6 +17,7 @@ import { compareText, sortExams } from '#lib/utils/listSort';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
+const OBJECTION_BATCH = 4;
 
 export interface HomeCourse {
   course: CourseRecord;
@@ -24,6 +25,8 @@ export interface HomeCourse {
   left: number;
   /** ISO date of the newest graded work. */
   lastGrade?: string;
+  /** Unfinished grade sets of today's term, newest first. */
+  open: OpenSet[];
 }
 
 export type HomeTaskKind = 'ungraded' | 'objections' | 'retention' | 'former' | 'partlyGraded' | 'today' | 'week';
@@ -46,7 +49,11 @@ export interface HomeData {
   stats: Map<string, ExamStats> | null;
   studentCounts: Map<string, number> | null;
   tasks: HomeTask[];
+  /** Every live exam, for the objection scan (the exam block shows only the newest). */
+  liveExams: ExamRecord[];
   examsFailed: boolean;
+  /** The course, grade or roster read failed: its figures are missing, not zero. */
+  rosterFailed: boolean;
 }
 
 async function orNull<T>(read: Promise<T>): Promise<T | null> {
@@ -58,8 +65,9 @@ async function orNull<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Live courses, the ones graded most recently first. */
-export function homeCourses(roster: RosterData, items: readonly GradeItemRecord[]): HomeCourse[] {
+/** Live courses, the ones graded most recently first; without *entries* no open sets are listed. */
+export function homeCourses(roster: RosterData, items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[] | null = null, on = today()): HomeCourse[] {
+  const open = entries ? courseOpenSets(roster, items, entries, on) : new Map<string, OpenSet[]>();
   const last = new Map<string, string>();
   for (const item of items) if (item.date && item.date > (last.get(item.courseId) ?? '')) last.set(item.courseId, item.date);
   return roster.courses
@@ -67,7 +75,7 @@ export function homeCourses(roster: RosterData, items: readonly GradeItemRecord[
     .map((course) => {
       const list = roster.enrolments.filter((e) => e.courseId === course.id);
       const active = list.filter((e) => isActive(e)).length;
-      return { course, active, left: list.length - active, lastGrade: last.get(course.id) };
+      return { course, active, left: list.length - active, lastGrade: last.get(course.id), open: open.get(course.id) ?? [] };
     })
     .sort((a, b) => (b.lastGrade ?? '').localeCompare(a.lastGrade ?? '') || compareText(a.course.title, b.course.title));
 }
@@ -100,16 +108,11 @@ function weekEnd(day: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Presentations and projects of live courses, one line each (issue #387): talks planned for *today*, else partly graded (started, not finished), else talks later this week. */
+/** Presentations, projects and every criterion sheet use of live courses, one line each (issue #387): talks planned for *today*, else partly graded (started, not finished), else talks later this week. */
 export function sheetUseTasks(items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[], roster: RosterData, today: string): HomeTask[] {
   const live = new Map(roster.courses.filter((c) => !c.archivedAt).map((c) => [c.id, c]));
-  const units = new Map<string, GradeItemRecord[]>();
-  for (const item of items) {
-    if ((item.type !== 'presentation' && item.type !== 'project') || !live.has(item.courseId)) continue;
-    const key = item.rubricGroup ?? item.id;
-    units.set(key, [...(units.get(key) ?? []), item]);
-  }
-  const entryOf = (itemId: string, sid: string) => entries.find((e) => e.itemId === itemId && e.studentId === sid);
+  const units = gradeUnits(items.filter((i) => (!!i.rubric || i.type === 'presentation' || i.type === 'project') && live.has(i.courseId)));
+  const entryOf = entryLookup(entries);
   const end = weekEnd(today);
   const tasks: HomeTask[] = [];
   for (const [group, unit] of units) {
@@ -124,9 +127,7 @@ export function sheetUseTasks(items: readonly GradeItemRecord[], entries: readon
       continue;
     }
     const started = active.some((sid) => unit.some((i) => { const e = entryOf(i.id, sid); return !!e && (e.value !== undefined || !!e.symbol || !!e.criteria); }));
-    const done = (sid: string) =>
-      first.rubric ? rubricProgress(unit, (itemId) => { const e = entryOf(itemId, sid); return e?.override ? null : e?.criteria; }) === 'done' : unit.every((i) => { const e = entryOf(i.id, sid); return e?.value !== undefined || !!e?.symbol; });
-    const open = active.filter((sid) => !done(sid)).length;
+    const open = active.filter((sid) => !studentDone(unit, entryOf, sid)).length;
     if (started && open) {
       tasks.push({ kind: 'partlyGraded', count: open, href: page('grade'), title });
       continue;
@@ -147,7 +148,7 @@ export async function loadHome(key: CryptoKey | null, reminderMonths: number | n
     studentCounts = new Map();
     for (const st of students) studentCounts.set(st.examId, (studentCounts.get(st.examId) ?? 0) + 1);
   }
-  const courses = roster ? homeCourses(roster, items ?? []) : [];
+  const courses = roster ? homeCourses(roster, items ?? [], entries) : [];
   return {
     courses: courses.slice(0, HOME_COURSES),
     courseCount: courses.length,
@@ -156,17 +157,22 @@ export async function loadHome(key: CryptoKey | null, reminderMonths: number | n
     stats,
     studentCounts,
     tasks: [...baseTasks(exams, stats, roster, reminderMonths), ...(roster && items && entries ? sheetUseTasks(items, entries, roster, today()) : [])],
+    liveExams: exams.filter((e) => !e.archivedAt),
     examsFailed: !synced || synced.failed,
+    rosterFailed: !roster || !items || !entries,
   };
 }
 
-/** Unanswered objections of the given exams; loaded after the page shows, since each exam opens its threads. */
+/** Unanswered objections of the given exams; loaded after the page shows, since each exam opens its threads (a few at a time). */
 export async function objectionTasks(exams: readonly ExamRecord[]): Promise<HomeTask[]> {
   const tasks: HomeTask[] = [];
-  for (const exam of exams) {
-    const rows = await orNull(loadReviewOverview(exam.id)); // NOSONAR: a few exams, one after another
-    const open = rows?.filter((r) => r.status !== 'answered').length ?? 0;
-    if (open) tasks.push({ kind: 'objections', count: open, href: reviewsHref(exam.id), title: exam.title });
+  for (let i = 0; i < exams.length; i += OBJECTION_BATCH) {
+    const batch = exams.slice(i, i + OBJECTION_BATCH);
+    const reads = await Promise.all(batch.map((exam) => orNull(loadReviewOverview(exam.id)))); // NOSONAR: bounded batches, not one request per exam at once
+    batch.forEach((exam, k) => {
+      const open = reads[k]?.filter((r) => r.status !== 'answered').length ?? 0;
+      if (open) tasks.push({ kind: 'objections', count: open, href: reviewsHref(exam.id), title: exam.title });
+    });
   }
   return tasks;
 }

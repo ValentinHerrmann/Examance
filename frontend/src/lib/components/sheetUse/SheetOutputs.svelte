@@ -2,7 +2,9 @@
   /** Everything a presentation or project prints or exports, in one menu (issue #387): the sheet of the one graded now, all sheets, a blank sheet, the plan, and the Artemis team file. */
   import { faCalendarDays, faFile, faFileExport, faFileLines, faPrint, faUsers } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
+  import { get } from "svelte/store";
   import { fmt } from "#lib/utils/format";
+  import { sessionStore } from "#lib/stores/session";
   import { Menu, MenuItem } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
@@ -48,7 +50,7 @@
     }
   }
 
-  const printFor = (ids: readonly string[], name: string) => run(() => downloadRubricPdf(filledSheets(items, students(ids), (i, s) => writer.entryOf(i, s), scheme), name));
+  const printFor = (ids: readonly string[], name: string) => run(() => downloadRubricPdf(filledSheets(items, students(ids), (i, s) => writer.entryOf(i, s), scheme), name, { targetId: items[0]?.courseId ?? "", key: get(sessionStore).sessionKey }));
   const printBlank = () => run(async () => {
     if (sheet) await downloadRubricPdf([{ title: sheet.sheetName, content: sheet.content, gradeIds: items.map((i) => i.rubric?.gradeId ?? "") }], sheet.sheetName);
   });
@@ -77,4 +79,4 @@
   {/snippet}
 </Menu>
 {#if error}<span class="text-sm text-danger-fg" role="alert">{error}</span>{/if}
-<ArtemisExport bind:this={exporter} teams={items[0]?.teams ?? []} students={teamStudents} name={title} />
+<ArtemisExport bind:this={exporter} teams={items[0]?.teams ?? []} students={teamStudents} name={title} courseId={items[0]?.courseId} />

@@ -1,5 +1,5 @@
 /** Loading and writing one course's gradebook (issue #375, docs/dev/gradebook.md): stored items, grades, the course's exams as generated items with their live grades, and the writes the gradebook page makes. */
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
+import type { CourseRecord, CourseScale, ExamRecord, GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { ApiError } from '#lib/api/client';
 import { loadRoster, membersOf, type CourseMember, type RosterData } from '#lib/courses/courseRoster';
@@ -7,12 +7,13 @@ import { loadResults } from '#lib/export/examExport';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { examRepository } from '#lib/repositories/examRepository';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
+import { participationNoteRepository } from '#lib/repositories/participationRepository';
 import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
-import { convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
-import { defaultCategory, termOf } from './schemes';
+import { convert, convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
+import { defaultCategory, examCategory, termOf } from './schemes';
 import { hasCells, rubricMax, rubricValue } from './rubrics';
 import type { ValueOf } from './averages';
 import { columnDate, type SheetPlan } from './sheetPlan';
@@ -36,11 +37,12 @@ export function isoFromDatum(datum: string | undefined): string | null {
 }
 
 /** The item of a linked exam: its stored settings, else defaults; title and date always come from the exam, so moving the exam moves it between terms. */
-async function examItem(courseId: string, exam: ExamRecord, stored: Map<string, GradeItemRecord>): Promise<GradeItemRecord> {
+async function examItem(courseId: string, exam: ExamRecord, stored: Map<string, GradeItemRecord>, scheme: GradingScheme | undefined): Promise<GradeItemRecord> {
   const id = await examItemId(courseId, exam.id);
   const own = stored.get(id);
+  // Until the teacher confirms it (`ExamCategoryPrompt`), a linked exam counts where its testart puts it.
   return {
-    ...(own ?? { id, courseId }),
+    ...(own ?? { id, courseId, categoryId: scheme ? examCategory(exam.testart, scheme) : undefined }),
     type: 'exam',
     examId: exam.id,
     title: exam.title,
@@ -49,7 +51,11 @@ async function examItem(courseId: string, exam: ExamRecord, stored: Map<string, 
 }
 
 /** Everything the gradebook page shows except the exam grades (`loadExamGrades`). */
-export async function loadGradebook(courseId: string, key: CryptoKey | null): Promise<GradebookData | null> {
+export function loadGradebook(courseId: string, key: CryptoKey | null): Promise<GradebookData | null> {
+  return readGradebook(courseId, key, true);
+}
+
+async function readGradebook(courseId: string, key: CryptoKey | null, resume: boolean): Promise<GradebookData | null> {
   const [roster, allExams, storedItems, entries] = await Promise.all([
     loadRoster(key),
     examRepository.getAll(key),
@@ -58,14 +64,14 @@ export async function loadGradebook(courseId: string, key: CryptoKey | null): Pr
   ]);
   const course = roster.courses.find((c) => c.id === courseId);
   if (!course) return null;
-  if (course.gradingScheme && storedItems.some((i) => i.convertFrom)) {
-    // A scale change stopped half-way: finish it, then read again.
+  if (resume && course.gradingScheme && storedItems.some((i) => i.convertFrom)) {
+    // A scale change stopped half-way: finish it, then read again once (a queued offline write would still read as marked and loop).
     await finishScaleConversion(storedItems, entries, course.gradingScheme, key);
-    return loadGradebook(courseId, key);
+    return readGradebook(courseId, key, false);
   }
   const exams = allExams.filter((e) => e.courseId === courseId);
   const byId = new Map(storedItems.map((i) => [i.id, i]));
-  const examItems = await Promise.all(exams.map((exam) => examItem(courseId, exam, byId)));
+  const examItems = await Promise.all(exams.map((exam) => examItem(courseId, exam, byId, course.gradingScheme)));
   const generated = new Set(examItems.map((i) => i.id));
   // An exam item whose exam left the course stays stored but out of sight.
   const rest = storedItems.filter((i) => !generated.has(i.id) && i.type !== 'exam');
@@ -115,7 +121,7 @@ export function gradesToConvert(data: Pick<GradebookData, 'items' | 'stored' | '
   return data.entries.filter((e) => converted.has(e.itemId) && typeof e.value === 'number').length;
 }
 
-/** Saves the course's scheme onto its stored details (a course save replaces the whole sealed record); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
+/** Saves the scheme onto the re-read stored course (`courseRepository.update`, so a stale copy never wipes seating plans); a new scale converts the stored grades: items are marked with the old scale first, so an interrupted run resumes in `loadGradebook`. */
 export async function saveScheme(course: CourseRecord, scheme: GradingScheme, key: CryptoKey | null, data?: Pick<GradebookData, 'items' | 'stored' | 'entries'>): Promise<CourseRecord> {
   const from = course.gradingScheme?.scale;
   const pinned: GradeItemRecord[] = [];
@@ -126,8 +132,7 @@ export async function saveScheme(course: CourseRecord, scheme: GradingScheme, ke
       pinned.push(marked);
     }
   }
-  const next = { ...course, gradingScheme: scheme };
-  await courseRepository.save(next, key);
+  const next = await courseRepository.update(course, (stored) => ({ ...stored, gradingScheme: scheme }), key);
   if (data) await finishScaleConversion([...pinned, ...data.items.filter((i) => i.convertFrom)], data.entries, scheme, key);
   return next;
 }
@@ -140,8 +145,8 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
     if (!from) continue;
     const to = targetScale(item, scheme);
     if (isCourseScale(to)) {
-      for (const entry of now.filter((e) => e.itemId === item.id && typeof e.value === 'number' && e.convertedTo !== to)) {
-        const converted = { ...entry, ...convertMark(entry, from, to, scheme.tendencies), convertedTo: to };
+      for (const entry of now.filter((e) => e.itemId === item.id && (typeof e.value === 'number' || hasCells(e.criteria)) && e.convertedTo !== to)) {
+        const converted = { ...entry, ...convertEntry(entry, item, from, to, scheme.tendencies), convertedTo: to, takenFrom: undefined };
         await gradeEntryRepository.save(converted, key); // NOSONAR: one at a time, each marked as done
         now = now.map((e) => (e === entry ? converted : e));
       }
@@ -149,6 +154,16 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
     await gradeItemRepository.save({ ...item, convertFrom: undefined }, key); // NOSONAR: as above
   }
   return now;
+}
+
+/** A grade on the other course scale: criterion-sheet rows too, so the next row edit does not mix scales; a result that follows its rows is computed again from them. */
+export function convertEntry(entry: GradeEntryRecord, item: GradeItemRecord, from: CourseScale, to: CourseScale, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency' | 'criteria'> {
+  if (!entry.criteria || !item.rubric) return { ...convertMark(entry, from, to, tendencies), criteria: entry.criteria };
+  const criteria = Object.fromEntries(
+    Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: Math.round(convert(cell.value, from, to) * 100) / 100 } : cell])
+  );
+  if (entry.override) return { ...convertMark(entry, from, to, tendencies), criteria };
+  return { value: rubricEntryValue(item, criteria, undefined), tendency: undefined, criteria };
 }
 
 /** Whether an item may move from one scale to another: freely without grades, with grades only between grades and 0–15 points, which are converted. */
@@ -246,12 +261,12 @@ export function rubricEntryValue(item: GradeItemRecord, criteria: Readonly<Recor
   return rubricValue(item.rubric.content, item.rubric.gradeId, criteria) ?? undefined;
 }
 
-/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade. Returns the grade as stored, or null when removed. */
+/** Writes a grade (and its item first while it is only generated); an empty mark deletes the stored grade, and a mark without `takenFrom` clears it. Returns the grade as stored, or null when removed. */
 export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'note' | 'criteria' | 'override'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom' | 'note' | 'criteria' | 'override'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
@@ -262,7 +277,7 @@ export async function saveMark(
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;
@@ -271,9 +286,37 @@ export async function saveMark(
     // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
     const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
     if (!stored) throw err;
-    const moved = { ...entry, id: stored.id };
+    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria });
     await gradeEntryRepository.save(moved, key);
     return moved;
+  }
+}
+
+/** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
+export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
+  return { ...stored, value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
+}
+
+/** The scheme symbols a course's grades or live participation notes still use: deleting one would orphan them. */
+export async function symbolsInUse(courseId: string, key: CryptoKey | null): Promise<Set<string>> {
+  const [entries, notes] = await Promise.all([gradeEntryRepository.getByCourse(courseId, key), participationNoteRepository.getByCourse(courseId, key)]);
+  return new Set([...entries.map((e) => e.symbol), ...notes.filter((n) => !n.deletedAt).map((n) => n.symbol)].filter((s): s is string => !!s));
+}
+
+/** Rewrites the grades and participation notes (with their history) of a course that use a renamed symbol; each record maps by its stored text once, so swapped names stay right. Runs before the scheme is saved, so a stopped run leaves nothing under a name the saved scheme lacks for long: saving again finishes it. */
+export async function renameSymbols(courseId: string, renames: ReadonlyMap<string, string>, key: CryptoKey | null): Promise<void> {
+  if (!renames.size) return;
+  const to = (symbol: string | undefined) => (symbol && renames.get(symbol)) || symbol;
+  const [entries, notes] = await Promise.all([gradeEntryRepository.getByCourse(courseId, key), participationNoteRepository.getByCourse(courseId, key)]);
+  for (const entry of entries) {
+    if (entry.decryptFailed || to(entry.symbol) === entry.symbol) continue;
+    await gradeEntryRepository.save({ ...entry, symbol: to(entry.symbol) }, key); // NOSONAR: one grade at a time
+  }
+  for (const note of notes) {
+    if (note.decryptFailed) continue;
+    const history = note.history?.map((v) => ({ ...v, symbol: to(v.symbol) }));
+    if (to(note.symbol) === note.symbol && JSON.stringify(history) === JSON.stringify(note.history)) continue;
+    await participationNoteRepository.save({ ...note, symbol: to(note.symbol), history }, key, { expectedUpdatedAt: note.updatedAt }); // NOSONAR: one note at a time
   }
 }
 

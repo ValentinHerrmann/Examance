@@ -1,13 +1,13 @@
 /** Gradebook (issue #375, docs/dev/gradebook.md): grade items and grades follow the results mode like the roster: the server in `all-server`, this browser (`db.gradeItems`, `db.gradeEntries`) in `hybrid`. The only reader and writer of those rows. */
-import { api } from '#lib/api/client';
+import { api, ApiError } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { decryptGradeEntry, decryptGradeItem, encryptGradeEntry, encryptGradeItem } from '#lib/db/dbEncryption';
 import type { GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import type { DeleteOptions } from '#lib/trash/group';
+import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { withoutTeamMember } from '#lib/gradebook/teams';
-import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
+import { resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
 
 interface ItemApi extends SealedApi {
@@ -38,6 +38,18 @@ const entryPath = (id: string) => `/gradebook/entries/${id}`;
 const itemBody = (row: GradeItemRecord) => ({ ...sealedApi(row), course_id: row.courseId });
 const entryBody = (row: GradeEntryRecord) => ({ ...sealedApi(row), item_id: row.itemId, student_id: row.studentId });
 const courseQuery = (courseId?: string) => (courseId ? `?course_id=${encodeURIComponent(courseId)}` : '');
+const pairOf = (e: Pick<GradeEntryRecord, 'itemId' | 'studentId'>) => `${e.itemId}|${e.studentId}`;
+
+/** One grade per (item, student) like the server's unique key: the newest `updatedAt` wins (the later row on a tie); `dropped` are the others. */
+export function newestPerStudent<T extends Pick<GradeEntryRecord, 'itemId' | 'studentId' | 'updatedAt'>>(entries: readonly T[]): { kept: T[]; dropped: T[] } {
+  const best = new Map<string, T>();
+  for (const e of entries) {
+    const held = best.get(pairOf(e));
+    if (!held || (e.updatedAt ?? '') >= (held.updatedAt ?? '')) best.set(pairOf(e), e);
+  }
+  const kept = new Set(best.values());
+  return { kept: entries.filter((e) => kept.has(e)), dropped: entries.filter((e) => !kept.has(e)) };
+}
 
 /** Raw server reads, still sealed: the repositories below, the mover and the backup. */
 export const gradebookServerReads = {
@@ -118,7 +130,14 @@ export const gradeEntryRepository = {
 
   async save(entry: GradeEntryRecord, key: CryptoKey | null): Promise<void> {
     const sealed = await encryptGradeEntry({ ...entry, updatedAt: new Date().toISOString() }, key);
-    if (resultsAreLocal()) await db.gradeEntries.put(sealed);
+    if (resultsAreLocal()) {
+      // The server's unique (item, student) key, kept here too: a second grade for the pair breaks the move to the server.
+      await db.transaction('rw', db.gradeEntries, async () => {
+        const twin = await db.gradeEntries.where('itemId').equals(entry.itemId).filter((e) => e.studentId === entry.studentId && e.id !== entry.id).first();
+        if (twin) throw new ApiError(409, 'ERR_GRADE_ENTRY_EXISTS', 'The student already has a grade on this item.');
+        await db.gradeEntries.put(sealed);
+      });
+    }
     // A stale view's second grade for the pair: `saveMark` moves onto the stored grade instead.
     else await serverWrite('PUT', entryPath(entry.id), entryBody(sealed), { quietCodes: ['ERR_GRADE_ENTRY_EXISTS'] });
   },
@@ -142,6 +161,10 @@ export const gradebookServerWriters = {
   async entry(row: GradeEntryRecord): Promise<void> {
     await api.put(entryPath(row.id), entryBody(row), { silentError: true });
   },
+  /** A server grade that the moved one replaces (same item and student, another id), into the trash of *group*. */
+  async replacedEntry(id: string, group: string): Promise<void> {
+    await api.delete(entryPath(id), { silentError: true, headers: trashHeaders({ group }) });
+  },
 };
 
 /** GDPR erasure: drops a student from the teams of every grade item in this browser and on the server, whichever the mode, since an old copy can outlive a move. */
@@ -152,6 +175,16 @@ export async function eraseTeamMember(studentId: string, key: CryptoKey): Promis
   }
   for (const row of await gradebookServerReads.items()) {
     const next = withoutTeamMember(await decryptGradeItem(row, key), studentId); // NOSONAR: as above
-    if (next) await gradebookServerWriters.item(await encryptGradeItem(next, key)); // NOSONAR: as above
+    if (next) await eraseFromServerItem(next, key); // NOSONAR: as above
+  }
+}
+
+/** Rewrites a server item without the student; an account that may not write results there (a hybrid old copy) loses the item instead, since deletes are never gated. */
+async function eraseFromServerItem(next: GradeItemRecord, key: CryptoKey): Promise<void> {
+  try {
+    await gradebookServerWriters.item(await encryptGradeItem(next, key));
+  } catch (err) {
+    if (!resultWriteRefused(err)) throw err;
+    await api.delete(deleteUrl(itemPath(next.id), { permanent: true }), { silentError: true });
   }
 }

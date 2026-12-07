@@ -2,7 +2,7 @@
 
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
-import { db } from '#lib/db/db';
+import { courseResultTables, db, examResultTables } from '#lib/db/db';
 import {
   decryptReview,
   decryptScore,
@@ -14,12 +14,14 @@ import {
   encryptSubmission,
 } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
-import { applyMode, rememberMode } from '#lib/db/workspace';
+import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
-import { gradebookServerReads, gradebookServerWriters } from '#lib/repositories/gradebookRepository';
+import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
+import { newTrashGroup } from '#lib/trash/group';
+import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
 import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
@@ -168,7 +170,8 @@ export const serverResultWriters = {
     await api.post(`/exams/${examId}/students`, await studentServerPayload(student, k), { silentError: true });
   },
   async submission(examId: string, submission: SubmissionRecord): Promise<void> {
-    await api.post(`/exams/${examId}/submissions`, await submissionServerPayload(submission), { silentError: true });
+    // A copy carries the count as stored.
+    await api.post(`/exams/${examId}/submissions`, await submissionServerPayload(submission, { tilt: submission.tiltedPages ?? null }), { silentError: true });
   },
   async scores(examId: string, submissionId: string, scores: ExerciseScoreRecord[], k: CryptoKey | null): Promise<void> {
     const sealed = await Promise.all(scores.map((s) => encryptScore(s, k)));
@@ -244,6 +247,7 @@ async function moveRoster(direction: MoveDirection): Promise<number> {
       throw new MoveVerificationError('roster', 'students');
     }
     await moveGradebook(direction);
+    await moveParticipation(direction);
     return students.length;
   }
   const [details, students, enrolments] = await Promise.all([db.courseDetails.toArray(), db.rosterStudents.toArray(), db.courseEnrolments.toArray()]);
@@ -257,6 +261,7 @@ async function moveRoster(direction: MoveDirection): Promise<number> {
   const enrolled = new Set(enrolledOnServer.map((e) => e.id));
   if (students.some((s) => !ids.has(s.id)) || kept.some((e) => !enrolled.has(e.id))) throw new MoveVerificationError('roster', 'students');
   await moveGradebook(direction, live);
+  await moveParticipation(direction, live);
   return students.length;
 }
 
@@ -275,8 +280,17 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
-  const keptEntries = entries.filter((e) => itemIds.has(e.itemId));
+  // The server takes one grade per (item, student): a browser that stored two sends the newest.
+  const keptEntries = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId))).kept;
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
+  // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
+  const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));
+  const replaced = (await gradebookServerReads.entries()).filter((e) => {
+    const moving = pairs.get(`${e.itemId}|${e.studentId}`);
+    return moving !== undefined && moving !== e.id;
+  });
+  const group = newTrashGroup();
+  for (const row of replaced) await gradebookServerWriters.replacedEntry(row.id, group); // NOSONAR: as above
   for (const row of keptEntries) await gradebookServerWriters.entry(row); // NOSONAR: as above
   const [onServer, gradedOnServer] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
   const itemsOnServer = new Set(onServer.map((i) => i.id));
@@ -284,9 +298,28 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   if (keptItems.some((i) => !itemsOnServer.has(i.id)) || keptEntries.some((e) => !graded.has(e.id))) throw new MoveVerificationError('roster', 'grades');
 }
 
+/** True when any of *ids* is not in this browser's notes; by id like the other steps, since a count lets notes already here stand in for missing ones. */
+export async function notesMissingLocally(ids: readonly string[]): Promise<boolean> {
+  return (await db.participationNotes.bulkGet([...ids])).some((n) => !n);
+}
+
+/** Participation notes (issue #389) as stored rows, after the students they point at; notes of a course gone from the server stay behind. The server's `created_at` restarts with the move, so `recordedAt` stays the reference. */
+async function moveParticipation(direction: MoveDirection, liveCourses?: Set<string>): Promise<void> {
+  if (direction === 'to-browser') {
+    const notes = await participationServerReads.notes();
+    await db.participationNotes.bulkPut(notes);
+    if (await notesMissingLocally(notes.map((n) => n.id))) throw new MoveVerificationError('roster', 'participation');
+    return;
+  }
+  const kept = (await db.participationNotes.toArray()).filter((n) => liveCourses?.has(n.courseId));
+  for (const row of kept) await participationServerWriters.note(row); // NOSONAR: one row at a time keeps the server load flat
+  const onServer = new Set((await participationServerReads.notes()).map((n) => n.id));
+  if (kept.some((n) => !onServer.has(n.id))) throw new MoveVerificationError('roster', 'participation');
+}
+
 /** True when the move has anything to carry (decides whether the choice dialog must move at all). */
 export async function hasResultsToMove(direction: MoveDirection): Promise<boolean> {
-  if (direction === 'to-server') return (await db.submissions.count()) + (await db.examStudents.count()) + (await db.rosterStudents.count()) + (await db.courseDetails.count()) + (await db.gradeItems.count()) > 0;
+  if (direction === 'to-server') return (await localResultCount()) > 0;
   if ((await rosterServerReads.students()).length > 0 || (await gradebookServerReads.items()).length > 0) return true;
   const examIds = await examIdsToMove('to-browser');
   for (const examId of examIds) {
@@ -388,10 +421,11 @@ export async function deleteOldCopy(
     return { students: res.purged_student_identities, submissions: res.purged_submissions };
   }
   // Only exams that moved: a skipped exam's results exist nowhere else.
-  await db.transaction('rw', [db.courseDetails, db.rosterStudents, db.courseEnrolments, db.gradeItems, db.gradeEntries], async () => {
-    await Promise.all([db.courseDetails.clear(), db.rosterStudents.clear(), db.courseEnrolments.clear(), db.gradeItems.clear(), db.gradeEntries.clear()]);
+  const courseTables = courseResultTables();
+  await db.transaction('rw', courseTables, async () => {
+    await Promise.all(courseTables.map((t) => t.clear()));
   });
-  return db.transaction('rw', [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews], async () => {
+  return db.transaction('rw', examResultTables(), async () => {
     const submissionIds = await db.submissions.where('examId').anyOf(movedExams).primaryKeys();
     const students = await db.examStudents.where('examId').anyOf(movedExams).delete();
     await db.exerciseScores.where('submissionId').anyOf(submissionIds).delete();

@@ -182,13 +182,13 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">{@render action()}</div>
     </header>
-    <div class="flex min-h-8 flex-wrap items-center gap-2 text-sm">{@render controls()}</div>
+    <div class="flex min-h-8 flex-wrap items-center gap-2 text-sm empty:hidden">{@render controls()}</div>
     <div class="flex min-h-0 flex-1 flex-col gap-3">{@render body()}</div>
   </section>
 {/snippet}
 
 {#snippet pdfPane(busy: boolean, busyText: string, url: string | null, empty: string)}
-  <div class="min-h-72 flex-1 overflow-hidden rounded-md border border-line bg-surface-inset lg:min-h-[28rem]">
+  <div class="flex-1 overflow-hidden rounded-md border border-line bg-surface-inset {busy || url ? 'min-h-72 lg:min-h-[28rem] 2xl:min-h-0' : 'min-h-24'}">
     {#if busy}
       <div class="flex h-full items-center justify-center gap-2 p-4 text-center text-sm text-muted"><Spinner />{busyText}</div>
     {:else if url}
@@ -227,7 +227,7 @@
 {#snippet gradedControls()}
   <!-- Two cases with a word each, as tiles (issue #228). -->
   <div class="@container w-full" role="radiogroup" aria-label={$t("exam.archive.gradedTitle")}>
-    <div class="grid grid-cols-1 gap-2 @xs:grid-cols-2">
+    <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
       <OptionTile compact name="graded-sides" value="simplex" checked={!duplex} disabled={gradedBusy} icon={faFile} title={$t("exam.archive.gradedSimplex")} text={$t("exam.archive.gradedSimplexText")} onchange={() => (duplex = false)} />
       <OptionTile compact name="graded-sides" value="duplex" checked={duplex} disabled={gradedBusy} icon={faCopy} title={$t("exam.archive.gradedDuplex")} text={$t("exam.archive.gradedDuplexText")} onchange={() => (duplex = true)} />
     </div>
@@ -240,7 +240,7 @@
   {#if gradedBusy}<ExportProgressBar step={$t("exam.archive.gradedBusy")} fraction={gradedFraction} />{/if}
   {#if !gradedUrl && !gradedBusy && !gradedNone}
     <!-- Before the first run the pane itself offers the labelled button. -->
-    <div class="flex min-h-72 flex-1 flex-col items-center justify-center gap-3 rounded-md border border-dashed border-line-strong p-4 text-center text-sm text-muted lg:min-h-[28rem]">
+    <div class="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-line-strong p-6 text-center text-sm text-muted">
       {$t("exam.archive.gradedEmpty")}
       <Button size="sm" icon={faArrowsRotate} onClick={renderGraded}>{$t("exam.archive.gradedCreate")}</Button>
     </div>

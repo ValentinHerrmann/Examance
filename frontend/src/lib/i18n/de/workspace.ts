@@ -59,6 +59,7 @@ export const workspace = {
             courses: 'Kurse',
             rosterStudents: 'Schüler in Kursen',
             grades: 'Noten',
+            participationNotes: 'Mitarbeit-Einträge',
         },
         outcome: {
             included: 'Enthalten',
