@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { faArrowDownUpAcrossLine, faCodeMerge, faEraser, faEye, faPenToSquare, faRotateLeft, faScissors } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowDownUpAcrossLine, faClockRotateLeft, faCodeMerge, faEraser, faEye, faPenToSquare, faRotateLeft, faScissors } from "@fortawesome/free-solid-svg-icons";
+  import { hasInk } from "#lib/scan/scanActions";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { gradeHref } from "#lib/utils/links";
@@ -18,6 +19,8 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    /** Server mode lists only this flag, never the marks layer itself. */
+    hasAnnotations?: boolean;
     /** Pages tilted by 1° or more; null when not measured yet (docs/dev/omr.md "Tilted pages"). */
     tiltedPages?: number | null;
   }
@@ -28,6 +31,8 @@
     /** True while the submissions list is still loading — suppresses the empty state so a slow fetch cannot look like "nothing here yet". */
     loading?: boolean;
     exportingId?: string | null;
+    /** An upload is saving: every action that changes a scan waits, or the upload would overwrite it. */
+    busy?: boolean;
     isGraded: (item: ScannedSubmissionItem) => boolean;
     onPreview: (item: ScannedSubmissionItem) => void;
     onExportPdf: (item: ScannedSubmissionItem) => void;
@@ -39,6 +44,8 @@
     onStraighten: (item: ScannedSubmissionItem) => void;
     /** Opens the straighten dialog for every scan that may hold tilted pages. */
     onStraightenAll: (items: ScannedSubmissionItem[]) => void;
+    /** Puts the scan's straightened pages back as scanned. */
+    onRestore: (item: ScannedSubmissionItem) => void;
     onDeleteGrading: (item: ScannedSubmissionItem) => void;
     onDelete: (item: ScannedSubmissionItem) => void;
     onDeleteAll: () => void;
@@ -49,6 +56,7 @@
     scannedSubmissions = [],
     loading = false,
     exportingId = null,
+    busy = false,
     isGraded,
     onPreview,
     onExportPdf,
@@ -57,6 +65,7 @@
     onMerge,
     onStraighten,
     onStraightenAll,
+    onRestore,
     onDeleteGrading,
     onDelete,
     onDeleteAll
@@ -86,7 +95,8 @@
   const directionOf = (column: SortColumn) => (sort?.column === column ? sort.dir : null);
 
   // Hand-marked scans cannot be straightened (their ink would move off the writing), so they are never marked or offered.
-  const straightenable = (item: ScannedSubmissionItem) => !item.annotationCt;
+  const straightenable = (item: ScannedSubmissionItem) => !hasInk(item);
+  const busyTitle = $derived(busy ? $t("scanning.submissionsTable.busy") : undefined);
   // Unmeasured scans (from before the count existed) join "Straighten all", which measures them once.
   let straightenCandidates = $derived(scannedSubmissions.filter((item) => straightenable(item) && item.tiltedPages !== 0));
 </script>
@@ -97,11 +107,11 @@
     {#if scannedSubmissions.length > 0}
       <div class="flex flex-wrap items-center gap-2">
         {#if straightenCandidates.length}
-          <Button variant="outlined" severity="secondary" icon={faCropRotate} onClick={() => onStraightenAll(straightenCandidates)}>
+          <Button variant="outlined" severity="secondary" icon={faCropRotate} disabled={busy} title={busyTitle} onClick={() => onStraightenAll(straightenCandidates)}>
             {$t("scanning.submissionsTable.straightenAll")}
           </Button>
         {/if}
-        <Button severity="danger" variant="outlined" icon={actionIcons.delete} onClick={onDeleteAll}>
+        <Button severity="danger" variant="outlined" icon={actionIcons.delete} disabled={busy} title={busyTitle} onClick={onDeleteAll}>
           {$t("scanning.submissionsTable.deleteAll")}
         </Button>
       </div>
@@ -120,19 +130,19 @@
         <thead>
           <tr>
             <SortHeaderCell label={$t("scanning.submissionsTable.colStudentName")} direction={directionOf("studentName")} onToggle={() => toggleSort("studentName")} />
-            <SortHeaderCell label={$t("scanning.submissionsTable.colStudentId")} direction={directionOf("studentNumber")} onToggle={() => toggleSort("studentNumber")} />
+            <SortHeaderCell label={$t("scanning.submissionsTable.colStudentId")} direction={directionOf("studentNumber")} onToggle={() => toggleSort("studentNumber")} class="hidden sm:table-cell" />
             <th scope="col">{$t("scanning.submissionsTable.colFallbackCode")}</th>
-            <SortHeaderCell label={$t("scanning.submissionsTable.colDateIngested")} direction={directionOf("createdAt")} onToggle={() => toggleSort("createdAt")} />
+            <SortHeaderCell label={$t("scanning.submissionsTable.colDateIngested")} direction={directionOf("createdAt")} onToggle={() => toggleSort("createdAt")} class="hidden md:table-cell" />
             <th scope="col">{$t("scanning.submissionsTable.colAction")}</th>
           </tr>
         </thead>
         <tbody>
           {#each rows as item}
             <tr>
-              <td class="max-w-60 truncate font-semibold" title={$t("scanning.submissionsTable.submissionIdTitle", { id: item.id })}>
+              <td class="max-w-40 truncate font-semibold sm:max-w-60" title={$t("scanning.submissionsTable.submissionIdTitle", { id: item.id })}>
                 <CrossLink href={gradeHref(examId, { submissionId: item.id })} class="text-content">{item.studentName || $t("scanning.submissionsTable.unmatchedStudent")}</CrossLink>
               </td>
-              <td class="font-mono font-semibold text-accent" title={$t("scanning.submissionsTable.pseudonymTitle", { hash: item.pseudonymHmac })}>
+              <td class="hidden font-mono font-semibold text-accent sm:table-cell" title={$t("scanning.submissionsTable.pseudonymTitle", { hash: item.pseudonymHmac })}>
                 {item.studentNumber || "—"}
               </td>
               <td>
@@ -144,9 +154,10 @@
                     {@const label = $t("scanning.submissionsTable.tilted", { count: item.tiltedPages })}
                     <button
                       type="button"
-                      class="relative inline-flex size-8 items-center justify-center rounded-md text-warning-fg hover:bg-surface-sunken pointer-coarse:size-11"
+                      class="relative inline-flex size-8 items-center justify-center rounded-md text-warning-fg hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:size-11"
                       aria-label={label}
-                      title={label}
+                      title={busyTitle ?? label}
+                      disabled={busy}
                       onclick={() => onStraighten(item)}
                     >
                       <Icon icon={faCropRotate} class="text-lg" />
@@ -155,12 +166,13 @@
                   {/if}
                 </div>
               </td>
-              <td class="whitespace-nowrap text-muted">{$fmt.dateTime(item.createdAt)}</td>
+              <td class="hidden whitespace-nowrap text-muted md:table-cell">{$fmt.dateTime(item.createdAt)}</td>
               <td>
                 <!-- Everyday actions as buttons, rare and destructive ones behind ⋯, so a row stays one line (issue #212). -->
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <Button size="sm" variant="outlined" severity="secondary" icon={faEye} onClick={() => onPreview(item)}>{$t("scanning.submissionsTable.preview")}</Button>
-                  <Button size="sm" icon={faPenToSquare} href={gradeHref(examId, { submissionId: item.id })}>{$t("scanning.submissionsTable.goToGrading")}</Button>
+                  <!-- On a phone the labels go: four icons keep the row inside the screen. -->
+                  <Button size="sm" variant="outlined" severity="secondary" icon={faEye} title={$t("scanning.submissionsTable.preview")} onClick={() => onPreview(item)}><span class="sr-only sm:not-sr-only">{$t("scanning.submissionsTable.preview")}</span></Button>
+                  <Button size="sm" icon={faPenToSquare} title={$t("scanning.submissionsTable.goToGrading")} href={gradeHref(examId, { submissionId: item.id })}><span class="sr-only sm:not-sr-only">{$t("scanning.submissionsTable.goToGrading")}</span></Button>
                   <Button
                     size="sm"
                     variant="outlined"
@@ -175,12 +187,13 @@
                   />
                   <Menu label={$t("scanning.submissionsTable.more")} icon={actionIcons.more} align="end">
                     {#snippet children({ close })}
-                      <MenuItem icon={faArrowDownUpAcrossLine} onSelect={() => { close(); onRearrange(item); }}>{$t("scanning.submissionsTable.rearrange")}</MenuItem>
-                      <MenuItem icon={faRotateLeft} onSelect={() => { close(); onStraighten(item); }}>{$t("scanning.submissionsTable.straighten")}</MenuItem>
-                      <MenuItem icon={faScissors} onSelect={() => { close(); onSplit(item); }}>{$t("scanning.submissionsTable.split")}</MenuItem>
-                      <MenuItem icon={faCodeMerge} onSelect={() => { close(); onMerge(item); }}>{$t("scanning.merge.menu")}</MenuItem>
-                      <MenuItem icon={faEraser} disabled={!isGraded(item)} onSelect={() => { close(); onDeleteGrading(item); }}>{$t("scanning.submissionsTable.deleteGrading")}</MenuItem>
-                      <MenuItem icon={actionIcons.delete} danger onSelect={() => { close(); onDelete(item); }}>{$t("scanning.submissionsTable.delete")}</MenuItem>
+                      <MenuItem icon={faArrowDownUpAcrossLine} disabled={busy} onSelect={() => { close(); onRearrange(item); }}>{$t("scanning.submissionsTable.rearrange")}</MenuItem>
+                      <MenuItem icon={faRotateLeft} disabled={busy || !straightenable(item)} onSelect={() => { close(); onStraighten(item); }}>{$t("scanning.submissionsTable.straighten")}</MenuItem>
+                      <MenuItem icon={faClockRotateLeft} disabled={busy || !straightenable(item)} onSelect={() => { close(); onRestore(item); }}>{$t("scanning.submissionsTable.restoreScanned")}</MenuItem>
+                      <MenuItem icon={faScissors} disabled={busy} onSelect={() => { close(); onSplit(item); }}>{$t("scanning.submissionsTable.split")}</MenuItem>
+                      <MenuItem icon={faCodeMerge} disabled={busy} onSelect={() => { close(); onMerge(item); }}>{$t("scanning.merge.menu")}</MenuItem>
+                      <MenuItem icon={faEraser} disabled={busy || !isGraded(item)} onSelect={() => { close(); onDeleteGrading(item); }}>{$t("scanning.submissionsTable.deleteGrading")}</MenuItem>
+                      <MenuItem icon={actionIcons.delete} danger disabled={busy} onSelect={() => { close(); onDelete(item); }}>{$t("scanning.submissionsTable.delete")}</MenuItem>
                     {/snippet}
                   </Menu>
                 </div>

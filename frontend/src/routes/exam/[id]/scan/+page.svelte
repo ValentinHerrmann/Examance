@@ -46,7 +46,7 @@
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
   import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, splitScan, SplitRefused } from "#lib/scan/scanActions";
+  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -87,6 +87,8 @@
   });
   let monitor: PipelineMonitor | undefined = $state.raw();
   let isProcessing = $state(false);
+  /** True only while `ingestScans` runs; plain, as only `refreshUnmatched` reads it. */
+  let ingesting = false;
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
 
@@ -103,6 +105,7 @@
     totalScore?: number;
     annotationCt?: Uint8Array;
     annotationIv?: Uint8Array;
+    hasAnnotations?: boolean;
     tiltedPages?: number | null;
     /** The student came from the Students page: deleting the scan keeps them. */
     fromList?: boolean;
@@ -282,6 +285,7 @@
           totalScore: sub.totalScore,
           annotationCt: sub.annotationCt,
           annotationIv: sub.annotationIv,
+          hasAnnotations: sub.hasAnnotations,
           tiltedPages: sub.tiltedPages,
           fromList: st?.fromList,
         });
@@ -383,7 +387,7 @@
   }
 
   function isGraded(item: ScannedSubmissionItem): boolean {
-    return item.totalScore !== undefined || item.annotationCt !== undefined;
+    return item.totalScore !== undefined || hasInk(item);
   }
 
   async function handleDeleteGrading(item: ScannedSubmissionItem) {
@@ -458,30 +462,15 @@
 
   /** A failed read stops before the orphan cleanup below, which would otherwise delete students still linked. */
   async function refreshUnmatched() {
+    // An upload saves a student before its submission: a cleanup in between would delete that student (C4).
+    if (ingesting) return;
     try {
-      await doRefreshUnmatched();
+      await awaitSessionReady();
+      await removeOrphanedUnmatched(examId, get(sessionStore).sessionKey);
       readError = "";
     } catch (err) {
       console.error("Failed to refresh unmatched students:", err);
       readError = translate("scanning.errorLoadSubmissions", { message: errorText(err) });
-    }
-  }
-
-  async function doRefreshUnmatched() {
-    await awaitSessionReady();
-    const key = get(sessionStore).sessionKey;
-    const students = await studentRepository.getByExamId(examId, key);
-    const submissions = await submissionRepository.getByExamId(examId, key);
-
-    const activeKeys = new Set<string>();
-    for (const sub of submissions) {
-      if (sub.pseudonymHmac) activeKeys.add(await joinKey(sub));
-    }
-
-    for (const s of students) {
-      if (!s.fallbackCode || !(s.fallbackCode.startsWith("UNMATCHED-") || idOfFallbackCode(s.fallbackCode)) || !s.pseudonymHmac) continue;
-      // Clean up orphaned unmatched student identity: housekeeping, not a teacher's delete, so no trash entry.
-      if (!activeKeys.has(await joinKey(s))) await studentRepository.delete(s, { permanent: true });
     }
   }
 
@@ -521,6 +510,7 @@
     uploadWarnings = [];
     uploadReport = null;
     try {
+      ingesting = true;
       const result = await ingestScans(files, {
         examId,
         getSessionKey: () => get(sessionStore).sessionKey,
@@ -533,7 +523,7 @@
         monitor,
         onProgress: showIngestProgress,
         pageCodes: get(examNavContext)?.exam?.pageCodes === true,
-      });
+      }).finally(() => (ingesting = false));
       prepareScoreBoxTemplate();
       await refreshUnmatched();
       await loadScannedSubmissions();
@@ -620,7 +610,7 @@
     <Alert severity="danger" class="my-2 xl:my-4" onDismiss={() => (readError = "")}>{readError}</Alert>
   {/if}
 
-  <UnmatchedScans items={unmatchedScans} onAssign={(id) => openMerge(id)} />
+  <UnmatchedScans items={unmatchedScans} disabled={isProcessing} onAssign={(id) => openMerge(id)} />
 
   {#if submissionsLoadError}
     <Alert severity="danger" class="my-2 xl:my-4">
@@ -635,12 +625,14 @@
       {scannedSubmissions}
       loading={isLoadingSubmissions}
       {exportingId}
+      busy={isProcessing}
       {isGraded}
       onPreview={openPreview}
       onExportPdf={handleExportPdf}
       onSplit={handleSplitSubmission}
       onStraighten={(item) => straightenDialog?.open([{ id: item.id, label: item.studentName || item.fallbackCode }])}
       onStraightenAll={(items) => straightenDialog?.open(items.map((item) => ({ id: item.id, label: item.studentName || item.fallbackCode })))}
+      onRestore={(item) => straightenDialog?.restore({ id: item.id, label: item.studentName || item.fallbackCode })}
       onRearrange={(item) => rearrangeDialog?.open(item.id, item.studentName || item.fallbackCode)}
       onMerge={(item) => openMerge(item.id)}
       onDeleteGrading={handleDeleteGrading}

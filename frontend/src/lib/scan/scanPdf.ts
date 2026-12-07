@@ -49,6 +49,19 @@ export async function straightenPage(lib: PdfLib, into: PDFDocument, page: PDFPa
   return into.getPageCount() - 1;
 }
 
+/** Turns a straightened page of *doc* back as scanned, in place: it draws only the scan `straightenPage` embedded unchanged, unturned, and keeps its size and /Rotate. False when the page holds not exactly one embedded page (left as it is). */
+export function restoreScannedPage(lib: PdfLib, doc: PDFDocument, page: PDFPage): boolean {
+  if (straightenedOf(lib, page) === null) return false;
+  const xobjects = page.node.Resources()?.lookupMaybe(lib.PDFName.of('XObject'), lib.PDFDict);
+  const forms = (xobjects?.keys() ?? []).filter((name) => xobjects?.lookupMaybe(name, lib.PDFStream)?.dict.get(lib.PDFName.of('Subtype')) === lib.PDFName.of('Form'));
+  if (forms.length !== 1) return false;
+  // The form's matrix already moves the scan's media box to the origin, where the straightened page's box starts.
+  const content = doc.context.contentStream([lib.pushGraphicsState(), lib.drawObject(forms[0]), lib.popGraphicsState()]);
+  page.node.set(lib.PDFName.of('Contents'), doc.context.register(content));
+  page.node.delete(lib.PDFName.of(STRAIGHTENED_KEY));
+  return true;
+}
+
 /** The tilt a page was straightened by, or null for a page stored as scanned. */
 export function straightenedOf(lib: PdfLib, page: PDFPage): number | null {
   const value = page.node.lookupMaybe(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber);

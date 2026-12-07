@@ -19,7 +19,7 @@ export interface JoinedScan {
   tiltedPages: number | null;
 }
 
-/** A submission of this student that new pages join instead of starting a second one: the first whose scan still has placeholders (they get filled), else with *anyScan* (a booklet of only extra paper, issue #228, or coded pages scanned again, issue #283) the newest with a scan (the pages are appended). *graded*: it has an annotation layer, so it cannot be split. *submissions* are the exam's, read once per upload. */
+/** A submission of this student that new pages join instead of starting a second one: the first whose scan still has placeholders (they get filled), else with *anyScan* (a booklet of only extra paper, issue #228, or coded pages scanned again, issue #283) the newest with a scan (the pages are appended). *graded*: it has an annotation layer, so it cannot be split. *submissions* are the exam's, read once per upload; each candidate is read fresh. */
 export async function submissionToJoin(
   examId: string,
   pseudonymHmac: string,
@@ -33,8 +33,9 @@ export async function submissionToJoin(
   const own = submissions.filter((s) => s.pseudonymHmac === pseudonymHmac && sameVersion(s)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   let newest: JoinedScan | null = null;
   for (const summary of own) {
-    const sub = summary.scanCt ? summary : await submissionRepository.getById(examId, summary.id, key);
-    if (!sub?.scanCt || !sub.scanIv) continue;
+    // Read again, never from the upload's list: a merge, straighten, rearrange or assign done since would be overwritten (C1).
+    const sub = await submissionRepository.getById(examId, summary.id, key); // NOSONAR: newest first, stops at the first scan with placeholders
+    if (!sub?.scanCt || !sub.scanIv || sub.pseudonymHmac !== pseudonymHmac || !sameVersion(sub)) continue;
     const doc = await lib.PDFDocument.load(await openScan(sub.id, sub.scanCt, sub.scanIv, key), { ignoreEncryption: true });
     const found = { id: sub.id, createdAt: sub.createdAt, doc, graded: Boolean(sub.annotationCt || sub.hasAnnotations), tiltedPages: sub.tiltedPages ?? null };
     if (doc.getPages().some((p) => placeholderOf(lib, p) !== null)) return found;

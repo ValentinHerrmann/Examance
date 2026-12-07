@@ -77,4 +77,16 @@ describe('merge plan', () => {
   it('only appends a source without slots (a split-off tail)', () => {
     expect(mergePlan([null, 2, 3, null], [null], 4)).toMatchObject({ filled: [], appended: 1 });
   });
+
+  // Regression (C3): a split-off part keeps placeholder 2 at index 0; filling by position put printed page 1 there.
+  it('fills a placeholder with the source page of its printed page number, wherever the placeholder sits', () => {
+    const plan = mergePlan([2, null, null], [null, null], 2);
+    expect(plan.pages).toEqual([
+      { from: 'source', index: 1 },
+      { from: 'target', index: 1 },
+      { from: 'target', index: 2 },
+      { from: 'source', index: 0 },
+    ]);
+    expect(plan).toMatchObject({ filled: [2], appended: 1 });
+  });
 });

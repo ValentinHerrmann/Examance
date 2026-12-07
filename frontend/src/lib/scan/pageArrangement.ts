@@ -86,15 +86,19 @@ export interface MergePlan {
   appended: number;
 }
 
-/** Merging scan *source* into scan *target* (each given as its pages' placeholder numbers, null for a scanned page): a source page in slot i fills the target's placeholder there, every other scanned source page follows the target's pages, source placeholders go. Target pages never move, so its marks stay on their pages. A source without slots (no placeholder and shorter than the exam, e.g. a split-off tail) only appends. */
+/** Merging scan *source* into scan *target* (each given as its pages' placeholder numbers, null for a scanned page): the source page in slot i (printed page i + 1) fills the target's placeholder for that page wherever it sits, every other scanned source page follows the target's pages, source placeholders go. Target pages never move, so its marks stay on their pages. A source without slots (no placeholder and shorter than the exam, e.g. a split-off tail) only appends. */
 export function mergePlan(target: readonly (number | null)[], source: readonly (number | null)[], slotCount: number): MergePlan {
   const slotted = source.length >= slotCount || source.some((p) => p !== null);
+  // Target index -> source index; matched by printed page number, since a split-off part keeps its placeholders off their slot positions.
   const fills = new Map<number, number>();
-  source.forEach((missing, i) => {
-    if (missing === null && slotted && i < slotCount && typeof target[i] === 'number') fills.set(i, i);
+  const taken = new Set<number>();
+  target.forEach((missing, t) => {
+    const i = missing === null ? -1 : missing - 1;
+    if (!slotted || i < 0 || i >= slotCount || source[i] !== null || taken.has(i)) return;
+    fills.set(t, i);
+    taken.add(i);
   });
   const pages = target.map((_, i): MergedPage => (fills.has(i) ? { from: 'source', index: fills.get(i)! } : { from: 'target', index: i }));
-  const used = new Set(fills.values());
-  const rest = source.flatMap((missing, i): MergedPage[] => (missing === null && !used.has(i) ? [{ from: 'source', index: i }] : []));
+  const rest = source.flatMap((missing, i): MergedPage[] => (missing === null && !taken.has(i) ? [{ from: 'source', index: i }] : []));
   return { pages: [...pages, ...rest], filled: [...fills.keys()].map((i) => target[i] as number), appended: rest.length };
 }

@@ -8,7 +8,7 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { randomCode } from '#lib/utils/randomCode';
-import { addPlaceholderPage, carryAttachments, placeholderOf, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
+import { addPlaceholderPage, carryAttachments, placeholderOf, restoreScannedPage, straightenedOf, straightenPage } from '#lib/scan/scanPdf';
 import { shouldStraighten, TILT_NOTICE_DEG } from '#lib/scan/straighten';
 import { mergePlan, missingPagesOf, orderOf, scannedSources, slotCountOf, type Arrangement, type MergePlan } from '#lib/scan/pageArrangement';
 import { renderScanPage, rereadWithVersionTemplates, spawnOmrRunner } from '#lib/grading/mcRerun';
@@ -16,6 +16,7 @@ import { createOmrRun } from '#lib/grading/omrSettings';
 import { versionCandidatesLoader } from '#lib/grading/omrTemplatePins';
 import { versionIdOf } from '#lib/exam/versions';
 import { versionMismatch, type VersionedExam } from '#lib/scan/scanVersions';
+import { idOfFallbackCode } from '#lib/scan/pageGrouping';
 import { omrSettingsStore } from '#lib/stores/omrSettings';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { get } from 'svelte/store';
@@ -63,6 +64,23 @@ export async function deleteScans(examId: string, items: readonly ScanRef[], opt
   );
 }
 
+/** Removes unmatched students (`UNMATCHED-…`, `ID-x`) no scan uses, for good (housekeeping, no trash entry). An upload saves a student before its submission: the submissions are read again before any delete, so a scan saved in between keeps its student (C4). */
+export async function removeOrphanedUnmatched(examId: string, key: CryptoKey | null): Promise<void> {
+  // Read before any delete: a failed read must stop here, never delete a student still in use.
+  const students = await studentRepository.getByExamId(examId, key);
+  const unmatched = students.filter((s) => s.pseudonymHmac && s.fallbackCode && (s.fallbackCode.startsWith('UNMATCHED-') || idOfFallbackCode(s.fallbackCode)));
+  if (!unmatched.length) return;
+  const usedKeys = async () => new Set(await Promise.all((await submissionRepository.getByExamId(examId, key)).filter((sub) => sub.pseudonymHmac).map((sub) => joinKey(sub))));
+  const studentKeys = await Promise.all(unmatched.map((s) => joinKey(s)));
+  const used = await usedKeys();
+  const orphans = unmatched.flatMap((s, i) => (used.has(studentKeys[i]) ? [] : [{ s, k: studentKeys[i] }]));
+  if (!orphans.length) return;
+  const usedNow = await usedKeys();
+  for (const { s, k } of orphans) {
+    if (!usedNow.has(k)) await studentRepository.delete(s, { permanent: true }); // NOSONAR: one at a time, a failure leaves the rest
+  }
+}
+
 /** An MC row read from a page at or after *firstMoved* (0-based scan page), rebased onto the second part; null when it stays. */
 function movedRow(row: ExerciseScoreRecord, firstMoved: number, part2Id: string): ExerciseScoreRecord | null {
   const detections = row.omrMeta?.detections;
@@ -89,8 +107,11 @@ async function loadScan(examId: string, id: string, key: CryptoKey) {
   return { stored, scores, ct: stored.scanCt, iv: stored.scanIv };
 }
 
+/** The submission has a marks layer; a server-mode list row carries only the `hasAnnotations` flag, never the bytes. */
+export const hasInk = (sub: Pick<SubmissionRecord, 'annotationCt' | 'hasAnnotations'>) => Boolean(sub.annotationCt || sub.hasAnnotations);
+
 /** Hand grading: marks or typed points (an MC row without OMR data). */
-const handGraded = (stored: SubmissionRecord, scores: readonly ExerciseScoreRecord[]) => Boolean(stored.annotationCt || stored.hasAnnotations || scores.some((row) => !row.omrMeta));
+const handGraded = (stored: SubmissionRecord, scores: readonly ExerciseScoreRecord[]) => hasInk(stored) || scores.some((row) => !row.omrMeta);
 
 /** `loadScan` of a submission that may be changed by hand; refuses hand grading with *gradedKey* (split, rearrange, straighten and a merge's source share the rule). */
 async function loadUngradedScan(examId: string, id: string, key: CryptoKey, gradedKey: TranslationKey) {
@@ -222,8 +243,9 @@ export async function rearrangeScan(
     if (!detections || to === undefined || to === detections.pageIndex) return [];
     return [{ ...row, omrMeta: { ...row.omrMeta!, detections: { ...detections, pageIndex: to } } }];
   });
-  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey);
-  if (moved.length) await scoreRepository.saveMany(examId, id, moved, activeKey);
+  // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true });
+  if (moved.length) await scoreRepository.saveMany(examId, id, moved, activeKey, { noQueue: true });
 
   const saved = await submissionRepository.getById(examId, id, activeKey);
   const reread = saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false;
@@ -338,11 +360,34 @@ export async function straightenScanPages(
   await carryAttachments(lib, src, out);
   const sealed = await sealScan(id, await out.save(), activeKey);
   // The teacher has reviewed every page: unticked ones stay as scanned and stop being marked.
-  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { tilt: 0 });
+  // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true, tilt: 0 });
 
   // Detections were made on the tilted pages: read the MC answers again on the straight ones.
   const saved = await submissionRepository.getById(examId, id, activeKey);
   return { reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
+}
+
+/** Puts every straightened page back as scanned (`restoreScannedPage`: the scan was embedded unchanged, so nothing is lost), then reads its MC answers again. Refuses a scan with hand grading, whose marks sit on the straight pages. The tilt count is cleared, so the scan is measured again. */
+export async function restoreScanPages(examId: string, id: string, keys: { key: CryptoKey | null; fallbackKey?: CryptoKey | null }): Promise<{ restored: number; reread: boolean }> {
+  const activeKey = keys.key ?? keys.fallbackKey ?? null;
+  if (!activeKey) throw new SplitRefused('scanning.errorNoSessionKey');
+  const { stored, ct, iv } = await loadUngradedScan(examId, id, activeKey, 'scanning.straighten.restoreGraded');
+  const lib = await import('pdf-lib');
+  const src = await lib.PDFDocument.load(await openScan(id, ct, iv, activeKey, keys.fallbackKey ?? null), { ignoreEncryption: true });
+  const out = await lib.PDFDocument.create();
+  let restored = 0;
+  for (const page of await out.copyPages(src, src.getPageIndices())) {
+    if (restoreScannedPage(lib, out, page)) restored++;
+    out.addPage(page);
+  }
+  if (!restored) return { restored, reread: false };
+  await carryAttachments(lib, src, out);
+  const sealed = await sealScan(id, await out.save(), activeKey);
+  // Never queued: a queued scan would land later over whatever changed the scan meanwhile.
+  await submissionRepository.save({ ...stored, scanCt: sealed.ct, scanIv: sealed.iv }, activeKey, { noQueue: true, tilt: null });
+  const saved = await submissionRepository.getById(examId, id, activeKey);
+  return { restored, reread: saved ? await rereadWithVersionTemplates(examId, saved, stored.versionId, activeKey) : false };
 }
 
 /** *exam* lets an unset version and the default version's id count as the same version. */
@@ -413,7 +458,10 @@ export async function mergeScans(examId: string, source: ScanRef, target: ScanRe
 
   // 1. The target with every page; never queued, so a failure stops before anything is deleted. Its marks are left out, so the repository keeps them (a grading tab may have newer ones).
   const { annotationCt: _ink, annotationIv: _inkIv, ...rest } = dst.stored;
-  await submissionRepository.save({ ...rest, scanCt: sealed.ct, scanIv: sealed.iv, totalScore: moved.length ? undefined : rest.totalScore }, activeKey, { noQueue: true, clearTotal: moved.length > 0, tilt: mergedTilt(dst.stored.tiltedPages, src.stored.tiltedPages, handGraded(dst.stored, dst.scores)) });
+  const graded = handGraded(dst.stored, dst.scores);
+  // Moved rows never replace a target row, so a graded target's total stays; an ungraded one is counted again.
+  const clearTotal = moved.length > 0 && !graded;
+  await submissionRepository.save({ ...rest, scanCt: sealed.ct, scanIv: sealed.iv, totalScore: clearTotal ? undefined : rest.totalScore }, activeKey, { noQueue: true, clearTotal, tilt: mergedTilt(dst.stored.tiltedPages, src.stored.tiltedPages, graded) });
   // 2. The source's MC rows on their new pages.
   if (moved.length) await scoreRepository.saveMany(examId, target.id, moved, activeKey, { noQueue: true });
   // 3. The source scan (and its student, when only it used them) to the trash.
