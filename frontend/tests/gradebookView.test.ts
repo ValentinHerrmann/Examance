@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
 import type { StudentAverages } from '../src/lib/gradebook/averages';
-import { defaultOpen, headlineAverage, nextSort, parseOpen, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
+import { YEAR, columnWidths, defaultOpen, headlineAverage, nextSort, parseOpen, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
 import { schemeFromTemplate } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -58,5 +58,17 @@ describe('nextSort', () => {
     expect(nextSort(null, 'overall')).toEqual({ key: 'overall', dir: 'best' });
     expect(nextSort({ key: 'overall', dir: 'best' }, 'overall')).toEqual({ key: 'overall', dir: 'worst' });
     expect(nextSort({ key: 'overall', dir: 'worst' }, 'overall')).toBeNull();
+  });
+});
+
+describe('columnWidths', () => {
+  const one = { ...sek1, categories: sek1.categories.slice(0, 1), yearAverage: true };
+  const [h1, h2] = one.terms;
+  it('widens a lone Ø column so the term name fits', () => {
+    const widths = columnWidths(one, new Set([h1.id, h2.id]), 2);
+    expect(widths).toEqual([12, null, null, 5, 4.5, 7.5, 7.5]);
+  });
+  it('gives the open year its Ø, report grade and the development', () => {
+    expect(columnWidths(one, new Set([YEAR]), 0)).toEqual([12, 2, 2, 5, 4.5, 7]);
   });
 });

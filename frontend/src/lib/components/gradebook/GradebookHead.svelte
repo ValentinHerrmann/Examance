@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The grade table's two header rows (docs/dev/gradebook.md "Visualisation"): terms over the year's grade columns (a dashed edge where a term starts), then each term's averages block and the year block. A slim item header (type icon, date) sorts; its info icon opens the item's details. A collapsed term is one narrow toggle column; the collapsed year shows only its average, the open one adds its report grade and the development. Category columns only with two or more categories. */
+  /** The grade table's two header rows (docs/dev/gradebook.md "Visualisation"): terms over the year's grade columns (a dashed edge where a term starts), then each term's averages block and the year block. A slim item header (type icon, date) sorts; its info icon opens the item's details. A collapsed term is one narrow toggle column; every block header toggles it and the Ø beneath sorts; the collapsed year shows only its average, the open one adds its report grade and the development. Category columns only with two or more categories. */
   import { t } from "#lib/i18n";
   import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
   import { Icon } from "#lib/components/ui";
@@ -41,7 +41,7 @@
     {#each scheme.terms as term (term.id)}
       {#if open.has(term.id)}
         {@const label = $t("gradebook.table.collapseTerm", { term: $t("gradebook.table.termAverages", { term: term.name }) })}
-        <th colspan={categories.length + (term.id === yearTerm ? 1 : 2)} class="text-center {blockEdge}"><button type="button" class={toggleClass} title={label} aria-label={label} aria-expanded="true" onclick={() => onToggle(term.id)}><Icon icon={faChevronLeft} class="text-xs text-subtle" />{$t("gradebook.table.termAverages", { term: term.name })}</button></th>
+        <th colspan={categories.length + (term.id === yearTerm ? 1 : 2)} class="text-center whitespace-normal {blockEdge}"><button type="button" class={toggleClass} title={label} aria-label={label} aria-expanded="true" onclick={() => onToggle(term.id)}><Icon icon={faChevronLeft} class="shrink-0 text-xs text-subtle" />{term.name}</button></th>
       {:else}
         {@const label = $t("gradebook.table.expandTerm", { term: term.name })}
         <th rowspan="2" class="w-7 px-0.5 text-center {blockEdge}">
@@ -52,17 +52,8 @@
       {/if}
     {/each}
     {#if scheme.yearAverage}
-      {#if yearOpen}
-        {@const label = $t("gradebook.table.collapseTerm", { term: $t("gradebook.table.year") })}
-        <th colspan={categories.length + 2} class="text-center {blockEdge}"><button type="button" class={toggleClass} title={label} aria-label={label} aria-expanded="true" onclick={() => onToggle(YEAR)}><Icon icon={faChevronLeft} class="text-xs text-subtle" />{$t("gradebook.table.year")}</button></th>
-      {:else}
-        <SortHeaderCell label={$t("gradebook.table.year")} rowspan={2} class="text-center whitespace-nowrap {blockEdge}" direction={directionOf("overall")} onToggle={() => onSort("overall")}>
-          {#snippet after()}
-            {@const label = $t("gradebook.table.expandTerm", { term: $t("gradebook.table.year") })}
-            <button type="button" class="{toggleClass} ms-1" title={label} aria-label={label} aria-expanded="false" onclick={() => onToggle(YEAR)}><Icon icon={faChevronRight} class="text-xs text-subtle" /></button>
-          {/snippet}
-        </SortHeaderCell>
-      {/if}
+      {@const label = $t(yearOpen ? "gradebook.table.collapseTerm" : "gradebook.table.expandTerm", { term: $t("gradebook.table.year") })}
+      <th colspan={yearOpen ? categories.length + 2 : 1} class="text-center whitespace-normal {blockEdge}"><button type="button" class={toggleClass} title={label} aria-label={label} aria-expanded={yearOpen} onclick={() => onToggle(YEAR)}><Icon icon={yearOpen ? faChevronLeft : faChevronRight} class="shrink-0 text-xs text-subtle" />{$t("gradebook.table.year")}</button></th>
     {/if}
     {#if developmentShown(scheme, open)}<th rowspan="2" class="text-center">{$t("gradebook.table.development")}</th>{/if}
   </tr>
@@ -86,14 +77,14 @@
         {#if term.id !== yearTerm}<th class="text-center text-sm">{$t("gradebook.table.final")}</th>{/if}
       {/if}
     {/each}
-    {#if scheme.yearAverage && yearOpen}
-      {#each categories as cat, ci (cat.id)}
+    {#if scheme.yearAverage}
+      {#each yearOpen ? categories : [] as cat, ci (cat.id)}
         <SortHeaderCell label={`${$t("gradebook.table.average")} ${cat.name} ${$t("gradebook.table.year")}`} class="text-center text-sm font-normal {ci === 0 ? blockEdge : ''}" direction={directionOf(`cat:${YEAR}:${cat.id}`)} onToggle={() => onSort(`cat:${YEAR}:${cat.id}`)}
           >{$t("gradebook.table.average")} <span class="block max-w-20 truncate text-xs">{cat.name} ({cat.weight})</span></SortHeaderCell
         >
       {/each}
       <SortHeaderCell label={`${$t("gradebook.table.average")} ${$t("gradebook.table.year")}`} class="text-center text-sm {categories.length ? '' : blockEdge}" direction={directionOf("overall")} onToggle={() => onSort("overall")}>{$t("gradebook.table.average")}</SortHeaderCell>
-      <th class="text-center text-sm">{$t("gradebook.table.final")}</th>
+      {#if yearOpen}<th class="text-center text-sm">{$t("gradebook.table.final")}</th>{/if}
     {/if}
   </tr>
 </thead>
