@@ -9,6 +9,7 @@ import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { bindContext, buildExamItems } from '#lib/exam/examContext';
 import { compileExamPreview, prepareExamSources } from '#lib/exam/examPreview';
 import { printSettingsOf } from '#lib/exam/printLayout';
+import { pickVersions } from './examExportOptions';
 import { exercisesOfVersion, uniqueExercises, versionIdOf, versionsOf } from '#lib/exam/versions';
 import { unbindVersion } from '#lib/exam/versionPrint';
 import { translate, type TranslationKey } from '#lib/i18n';
@@ -86,7 +87,7 @@ export async function runExamExport(
     await part('export.exam.options.latex', async () => {
       progress(translate('export.exam.steps.latex'));
       // One LaTeX project per version; the file name carries its label.
-      for (const input of versionInputs(compileInput)) zip.add(examFileName(input.exam, [FILE_KIND.latex], 'zip'), await buildLatexZip(input)); // NOSONAR: one version at a time
+      for (const input of versionInputs(compileInput, selected)) zip.add(examFileName(input.exam, [FILE_KIND.latex], 'zip'), await buildLatexZip(input)); // NOSONAR: one version at a time
       // The exam and its exercises in importable form: this ZIP can be imported again (issue #145).
       warnings.push(...(await addReimportData(zip, compileInput)));
     });
@@ -94,7 +95,7 @@ export async function runExamExport(
   if (has('pdf')) {
     await part('export.exam.options.pdf', async () => {
       progress(translate('export.exam.steps.compiling'));
-      warnings.push(...(await addCompiledPdfs(zip, compileInput)));
+      warnings.push(...(await addCompiledPdfs(zip, compileInput, selected)));
     });
   }
   if (has('graded') || has('gradedCombined') || has('summary') || has('csv')) {
@@ -244,17 +245,17 @@ async function buildLatexZip(input: CompileInput): Promise<Uint8Array> {
 }
 
 /** One compile input per version (a single exam: the one version, unlabelled), each bound so its sheets carry its label and breaks. */
-function versionInputs(input: CompileInput): CompileInput[] {
-  return versionsOf(input.exam).map((v) => {
+function versionInputs(input: CompileInput, selected: ReadonlySet<string>): CompileInput[] {
+  return pickVersions(versionsOf(input.exam), selected).map((v) => {
     const bound = bindContext(input, v.id);
     return { ...bound, allExercises: input.allExercises, examItems: buildExamItems(bound.exercises, bound.mcGroups), key: input.key };
   });
 }
 
 /** One PDF set (task sheet and solution) per version; file names carry the version label. */
-async function addCompiledPdfs(zip: ZipBuilder, input: CompileInput): Promise<string[]> {
+async function addCompiledPdfs(zip: ZipBuilder, input: CompileInput, selected: ReadonlySet<string>): Promise<string[]> {
   const missing: string[] = [];
-  for (const one of versionInputs(input)) {
+  for (const one of versionInputs(input, selected)) {
     const res = await compileExamPreview(one); // NOSONAR: one version at a time
     zip.add(`pdf/${examFileName(one.exam, [FILE_KIND.exam], 'pdf')}`, res.angabe.pdfBytes);
     zip.add(`pdf/${examFileName(one.exam, [FILE_KIND.solution], 'pdf')}`, res.loesung.pdfBytes);

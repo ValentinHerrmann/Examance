@@ -6,7 +6,7 @@
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { db } from "#lib/db/db";
-  import type { ExamRecord, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
+  import type { ExamRecord, ExamVersion, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
   import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
   import type { ExamItemRef } from "#lib/exam/examContext";
@@ -15,6 +15,7 @@
   import { bindVersion, defaultVersion, findVersion, newVersion, nextGroupLabel, nextRetakeLabel, versionIdOf, versionsOf, type VersionContent } from "#lib/exam/versions";
   import { buildExamLinkPayload, deriveVersion, splitByVersion } from "#lib/exam/versionContent";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
+  import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
   import VersionTabs from "#lib/components/exam/VersionTabs.svelte";
   import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
   import { loadExamData, loadLibraryExercises, type ExamLoadTarget } from "#lib/exam/loadExam";
@@ -141,9 +142,22 @@
     afterLayoutChange();
   }
 
-  /** A new group or retake, filled from the active version with other variants of equal points (issues #339, #348). */
+  let retakeDialog: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
+
+  /** A new group, filled from the active version with other variants of equal points (issues #339, #348); a retake opens the shared dialog, which also assigns the students (#405). */
   async function addVersion(kind: ExamVersionKind) {
     if (!exam) return;
+    if (kind === "retake") {
+      // The dialog reads the saved links: flush the open edits first, and never open it on a failed save (the reload would drop them).
+      try {
+        await linksSave.track(writeExerciseLinks());
+      } catch (err) {
+        versionError = err instanceof Error ? err.message : String(err);
+        return;
+      }
+      await retakeDialog?.open(exam);
+      return;
+    }
     const version = newVersion(exam, kind);
     if (!version) return;
     stashActive();
@@ -156,6 +170,12 @@
     switchVersion(version.id);
     versionNotice = translate("versions.added", { label: version.label });
     await saveExerciseLinks();
+  }
+
+  /** The dialog saved the retake and its students; reload and show it. */
+  async function retakeCreated(version: ExamVersion) {
+    await loadExam(examId);
+    switchVersion(version.id);
   }
 
   /** Deletes the active version; only one without results (the server checks its own, hybrid results are counted here). */
@@ -417,6 +437,8 @@
     </div>
   {/if}
 </PageShell>
+
+<CreateRetakeDialog bind:this={retakeDialog} onDone={retakeCreated} />
 
 <ExamExercisePicker
   bind:this={picker}
