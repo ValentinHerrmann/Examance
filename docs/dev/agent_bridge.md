@@ -72,6 +72,12 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `scans:read` | same | scans and annotations |
 | `scores:write` | same + legal warning | write score **suggestions** |
 | `annotations:write` | same (needs `scans:read`, `scores:write`) | mark scans: the annotation layer by compare-and-set (`PUT …/submissions/{id}/annotations`) |
+| `gradebook:read` | same | courses, roster names, criterion sheet uses with plan and grades (issue #387, `criterion_sheets.md`) |
+| `gradebook:write` | same (needs `gradebook:read`, `rubrics:read`) | create sheet uses and edit their plan (grade items) |
+| `grades:suggest` | same (needs `gradebook:read`) + legal warning | criterion **suggestions** on grade entries, confirmed per student |
+| `seating:read` | same | courses, roster names, seating plans and the room library (`GET /rooms`; issue #389, `participation.md` "Agent tools") |
+| `seating:write` | same (needs `seating:read`) | reseal a course's details (`PATCH /courses/{id}`, only `details` and always with `expected_updated_at`), `PUT`/`DELETE /rooms/{id}` |
+| `participation:read` | same | courses, roster names, participation periods (grade items) and notes; read only |
 
 `scans:read` also reads `GET /exams/{id}/omr-template-pins` (sealed print layouts, opened locally) so the connector can say where exercises sit.
 
@@ -276,6 +282,7 @@ State at the seventh hand-off (2026-11-30).
 | Agent suggestions, incl. the Verify queue | done |
 | Bridge, content and compile | done; a real compile is still untried |
 | Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
+| Seating and participation tools (#389) | done (`seating:read`/`seating:write`/`participation:read`, see `participation.md` "Agent tools"); pure parts unit-tested, never run against a real account |
 | AI marks on scans (round 6) | done; geometry, merge and snippets checked in Node, never run against a real account or in a browser |
 | Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
 | Grading fit (round 8) | done; free zones, overlap warnings and the preview PDF (rendered and looked at) checked in Node; the LaTeX field links never compiled here |
@@ -287,6 +294,7 @@ State at the seventh hand-off (2026-11-30).
 2. **Owner, on preview (round 8):** print a new exam with gap lines, lined and squared fields and a code exercise (or change an exam so its layout is captured again), scan it, then let the agent run `scan_layout` (fields and free zones in the right places, `printed` covering instructions and code), `annotations_set` with a `text` mark and a stamp on purpose on instruction text (a warning with a suggestion), `annotations_get` and `scan_preview` with a `region`; check that the printed sheet looks exactly as before the update (the field links must not move anything). In the app, try the Text tool (sizes, Enter, Escape, undo, eraser, the handwriting font in the viewer and in a graded PDF) on a pen device and with a mouse.
 3. **Owner, on preview (round 9):** in grading, write a 3-line text mark (Shift+Enter, the line count), type, change and clear the closing remark (undo, the graded PDF); let the agent run with the grading guide (`remark_set`, short German comments, its style matching yours), then try a graded PDF while its remark is open (refused) and after Confirm.
 4. **Owner, on preview:** create a token with all five student scopes and paste the dialog's command (only the path replaced). Let the agent call `scan_layout` and `annotations_set` on a free-text exercise; check the marks are orange on the grade page, listed in Check MC, missing from the graded PDF and blocked from sharing; confirm and check they turn red and release works; grade the same student while the agent marks and check nothing is lost. Then, as before, with `--allow-student-data` call `results_list`, `results_get`, `students_list`, `scan_get` and `scores_suggest` on a test exam; then check the suggestion shows in "Check MC" and the grade page, that sharing and export stay blocked until it is confirmed, and that a results-only token gets no scan. Also try `compile_exercise` with `save_pdf`, then `compile_exam`, and check the cache dir fills and a second compile is fast.
+4b. **Owner, on preview (criterion sheets, #387):** create a token with `gradebook:read`, `gradebook:write`, `rubrics:read` and `grades:suggest` (the legal warning must show). Let the agent call `courses_list`, `sheet_use_create` from a library sheet, `sheet_use_plan` (`make_groups` with shuffle, a date, a topic), then `sheet_grades_suggest` for a group slot and a single student. Check: the robot icon on the Grade tab, the AI badge with Confirm under the result, grey italic cells in the gradebook without effect on the averages, printing a filled sheet refused until confirmed, a grade you typed before the agent left untouched (skipped `teacher_grade`), and Undo after Confirm. Also `rubric_resync` on a copied sheet.
 5. **Known gap:** a grade page open on a student while `scores_suggest` (without marks) writes can still overwrite or delete that fresh suggestion on its next save, since score rows have no precondition; marks are protected by the layer's compare-and-set.
 6. **Follow-up issues:** OAuth plus a remote MCP endpoint; a hybrid-mode browser relay (only if wanted); a local `xelatex` fallback.
 7. **Before pushing,** run `make sonar-check`, `npx svelte-check --threshold error`, `npm run lint`, and `cd docs && npm run docs:build`.

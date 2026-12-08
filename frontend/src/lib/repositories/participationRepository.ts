@@ -6,15 +6,8 @@ import type { ParticipationNoteRecord } from '#lib/db/schema';
 import { get } from 'svelte/store';
 import { enqueueOrThrow, enqueueRequest, isTransientError, offlineQueue } from '#lib/services/offlineQueue';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
-
-interface NoteApi extends SealedApi {
-  id: string;
-  course_id: string;
-  student_id: string;
-  created_at?: string;
-  updated_at?: string;
-}
+import { sealedApi } from '#lib/repositories/rosterRepository';
+import { mapApiToParticipationNote, type NoteApi } from '#lib/repositories/sealedMapping';
 
 /** The stored note changed since the caller read it: re-read it and apply the edit again, so no version is lost. */
 export class NoteConflictError extends Error {
@@ -24,14 +17,6 @@ export class NoteConflictError extends Error {
   }
 }
 
-const mapApiToParticipationNote = (row: NoteApi): ParticipationNoteRecord => ({
-  id: row.id,
-  courseId: row.course_id,
-  studentId: row.student_id,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-  ...sealedFields(row),
-});
 
 const notePath = (id: string) => `/participation/notes/${id}`;
 

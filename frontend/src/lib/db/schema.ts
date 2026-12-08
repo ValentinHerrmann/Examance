@@ -399,6 +399,8 @@ export interface CourseRecord extends MaybeUndecryptable {
   /** Seating plans of the course (issue #389, `lib/participation/seating.ts`). Decrypted only. */
   seatingPlans?: SeatingPlan[];
   activeSeatingPlanId?: string;
+  /** Names shown on a seat instead of the student's name, by student id, for every plan of the course (nicknames, twins). Decrypted only. */
+  seatNames?: Record<string, string>;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -407,6 +409,8 @@ export interface CourseRecord extends MaybeUndecryptable {
 export interface SeatingPlan {
   id: string;
   name: string;
+  /** The room (`GET /rooms`) whose tables the plan uses; cols, rows, front and cells are its last known copy. */
+  roomId?: string;
   cols: number;
   rows: number;
   /** Where the board is. */
@@ -498,7 +502,8 @@ export interface GradingScheme {
   /** Also show the whole-year average (Sek I: Jahreszeugnis). */
   yearAverage: boolean;
   /** How participation notes suggest a grade (issue #389); absent = the mean of valued notes. */
-  participation?: ParticipationCalc;
+  participation?: ParticipationCalc;  /** Overall average that flags a student as at risk in the table (at or worse than it); absent = grade 4.5 / below 5 points (`riskThresholdOf`). */
+  riskThreshold?: number;
 }
 
 /** One step of a points-mode participation scheme: a points sum of at least `minPoints` suggests `value` on the course scale. */
@@ -667,8 +672,22 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   override?: boolean;
   /** The participation suggestion this grade was taken over from (issue #389); a typed grade clears it. */
   takenFrom?: number;
+  /** Written by an AI agent through the connector (issue #387, `lib/gradebook/agentGrades.ts`): counts nowhere until `confirmedAt`, and stays afterwards so the provenance shows. */
+  agent?: GradeEntryAgent;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
+}
+
+/** An AI agent's criterion suggestion on a grade (GDPR Art. 22: the teacher confirms each student). */
+export interface GradeEntryAgent {
+  /** The agent's short reason, shown beside the suggestion. */
+  note: string;
+  /** When the agent last wrote it (ISO timestamp). */
+  at: string;
+  /** When the teacher confirmed it (ISO timestamp); absent while open. */
+  confirmedAt?: string;
+  /** When the teacher last changed the open suggestion: from then on the agent may no longer write it. */
+  editedAt?: string;
 }
 
 /** One earlier version of a participation note, kept for the legal log. */

@@ -7,13 +7,16 @@
   import type { SeatingPlan } from "#lib/db/schema";
   import type { StudentStats } from "#lib/participation/notes";
   import { cellKey, effectiveSeats, tableIndex, usedCells } from "#lib/participation/seating";
-  import { seatLabel } from "#lib/utils/studentQr";
+  import { fitLabel } from "#lib/utils/fitLabel";
+  import { seatLabels } from "#lib/utils/studentQr";
   import FrontMarker from "./FrontMarker.svelte";
   import MarkChips from "./MarkChips.svelte";
   import { edgeClass, gridStyle } from "./seatGrid";
 
   interface Props {
     plan: SeatingPlan | undefined;
+    /** Nicknames by student id (the course's `seatNames`), shown instead of the name. */
+    seatNames?: Record<string, string>;
     members: readonly CourseMember[];
     statsOf: (studentId: string) => StudentStats;
     readonly: boolean;
@@ -25,7 +28,7 @@
     fit?: "width" | "screen";
   }
 
-  let { plan, members, statsOf, readonly, padded = false, onOpen, onEdit, fit = "width" }: Props = $props();
+  let { plan, seatNames, members, statsOf, readonly, padded = false, onOpen, onEdit, fit = "width" }: Props = $props();
 
   /** Re-read when the page comes back, so a one-day change left open overnight reverts. */
   let day = $state(today());
@@ -47,15 +50,20 @@
   let height = $state(0);
   /** The plan's unscaled height (its drawn height divided by the zoom it was drawn at). */
   let naturalHeight = $state(0);
-  /** Columns plus the plan's `p-1` padding (0.5 rem in all). */
-  let natural = $derived(seatPx * (used.cols + 0.5 / SEAT_REM));
+  /** Columns plus the plan's `p-1` padding (0.5 rem in all), at the base seat width. */
+  let base = $derived(seatPx * (used.cols + 0.5 / SEAT_REM));
   /** How far the fullscreen plan may grow, so a small room gets bigger seats without turning into a poster. */
   const MAX_SCALE = 2;
   let screen = $derived(fit === "screen");
-  let widthScale = $derived(width > 0 && seatPx > 0 && (screen || natural > width - SLACK_PX) ? (width - SLACK_PX) / natural : 1);
+  /** How much wider than the base a fullscreen seat may get, so longer names fit where the screen is wider than the plan. */
+  const MAX_STRETCH = 2.5;
+  let widthScale = $derived(width > 0 && seatPx > 0 && (screen || base > width - SLACK_PX) ? (width - SLACK_PX) / base : 1);
   let heightScale = $derived(screen && height > 0 && naturalHeight > 0 ? (height - SLACK_PX) / naturalHeight : 1);
   /** Fullscreen also grows a small room to fill the screen; elsewhere the plan only shrinks. */
   let scale = $derived(screen ? Math.min(widthScale, heightScale, MAX_SCALE) : Math.min(widthScale, 1));
+  /** Fullscreen width the scale leaves unused goes into wider seats (the height stays). */
+  let stretch = $derived(screen && scale > 0 ? Math.min(Math.max(widthScale / scale, 1), MAX_STRETCH) : 1);
+  let natural = $derived(base * stretch);
 
   /** Measured a frame later and only on a real change, so the new scale never re-triggers the observer in the same frame. */
   function measureHeight(node: HTMLElement) {
@@ -102,7 +110,7 @@
       <div style={scale !== 1 && !zoomable ? `height: ${innerHeight * scale}px; width: ${natural * scale}px; overflow: hidden` : undefined} class={screen && scale === 1 ? "w-full" : ""}>
         <div class="flex flex-col gap-2 p-1 {scale !== 1 ? '' : 'w-full'}" style={planStyle} bind:offsetHeight={innerHeight} use:measureHeight>
           {#if plan.front === "top"}<FrontMarker />{/if}
-          <div class="grid" style={gridStyle(used.cols, `${SEAT_REM}rem`)}>
+          <div class="grid" style={gridStyle(used.cols, `${SEAT_REM * stretch}rem`)}>
             {#each used.cells as { c, r } (cellKey(c, r))}
               {@const key = cellKey(c, r)}
               {@const studentId = tableOf.has(key) ? seats[key] : undefined}
@@ -119,7 +127,7 @@
                     disabled={readonly}
                     onclick={() => onOpen(studentId)}
                   >
-                    <span class="max-w-full truncate text-sm font-medium">{seatLabel(name, classmates)}</span>
+                    <span class="max-w-full truncate text-sm font-medium" use:fitLabel={seatLabels(name, classmates, seatNames?.[studentId])}></span>
                     <Badge severity={stats.suggestion?.belowMin ? "warning" : "secondary"} size="xs" class="tabular-nums">{stats.count}</Badge>
                     <MarkChips marks={stats.marks} commented={stats.commented} max={3} class="max-w-full justify-center" />
                   </button>

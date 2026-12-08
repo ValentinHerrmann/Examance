@@ -7,6 +7,7 @@ import { downloadBlob } from '#lib/utils/download';
 import { renderRubricPdf, type RubricPdfLabels, type RubricPdfSheet } from './rubricPdf';
 import { renderSchedulePdf, type ScheduleDay } from './schedulePdf';
 import { entryValue, formatAverage } from './scales';
+import { isUnconfirmedAgentEntry } from './agentGrades';
 
 function labels(): RubricPdfLabels {
   const l = (key: string) => translate(`rubrics.pdf.${key}` as TranslationKey);
@@ -35,7 +36,7 @@ export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name:
   savePdf(await renderRubricPdf(sheets, labels()), name, 'criterion_sheet');
 }
 
-/** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic. */
+/** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */
 export function filledSheets(
   items: readonly GradeItemRecord[],
   students: readonly { id: string; name: string; date?: string; topic?: string }[],
@@ -44,6 +45,8 @@ export function filledSheets(
 ): RubricPdfSheet[] {
   const sheet = items[0]?.rubric;
   if (!sheet) return [];
+  const open = students.filter((s) => items.some((i) => isUnconfirmedAgentEntry(entryOf(i.id, s.id))));
+  if (open.length) throw new Error(translate('gradebook.sheetUse.aiBlocked', { names: open.map((s) => s.name).join(', ') }));
   return students.map((s) => {
     const cells: Record<string, Record<string, RubricCell>> = {};
     const results: Record<string, { total?: string; grade?: string }> = {};

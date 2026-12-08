@@ -112,6 +112,12 @@ def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def require_unchanged(stored: datetime | None, expected: datetime) -> None:
+    """412 `ERR_SEALED_ROW_STALE` when the row is gone or its `updated_at` is not the one the writer read."""
+    if stored is None or _utc(stored) != _utc(expected):
+        raise stale("The row changed since it was read.", "ERR_SEALED_ROW_STALE")
+
+
 async def course_label(db: AsyncSession, course_id: uuid.UUID) -> dict[str, Any]:
     """The course id and title, so the browser can show the course in the trash."""
     course = await db.get(Course, course_id)
@@ -141,8 +147,8 @@ async def upsert_sealed[R: (RosterStudent, CourseEnrolment, GradeItem, GradeEntr
     ):
         raise not_found(*missing)
     # A row gone since it was read (erased on another device) is stale too, so an edit never resurrects it.
-    if expected_updated_at is not None and (row is None or _utc(row.updated_at) != _utc(expected_updated_at)):
-        raise stale("The row changed since it was read.", "ERR_SEALED_ROW_STALE")
+    if expected_updated_at is not None:
+        require_unchanged(row.updated_at if row is not None else None, expected_updated_at)
     if row is None:
         row = model(id=row_id, teacher_id=teacher.id, **keys)
         db.add(row)

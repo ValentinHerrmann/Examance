@@ -4,22 +4,25 @@
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { faChair, faList, faPlus, faSliders, faTableCells } from "@fortawesome/free-solid-svg-icons";
+  import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, SaveStatus, Select, type Notice } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, FloatingNotice, SaveStatus, type Notice } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import FinalGradeSelect from "#lib/components/participation/FinalGradeSelect.svelte";
   import LessonDateBar from "#lib/components/participation/LessonDateBar.svelte";
   import NoteSheet from "#lib/components/participation/NoteSheet.svelte";
+  import ParticipationControls from "#lib/components/participation/ParticipationControls.svelte";
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
+  import SeatingExportDialog from "#lib/components/participation/SeatingExportDialog.svelte";
   import SeatingFullscreen, { enterPhoneFullscreen } from "#lib/components/participation/SeatingFullscreen.svelte";
   import SeatingView from "#lib/components/participation/SeatingView.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
-  import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
-  import { loadGradebook, newGradeItem, type GradebookData } from "#lib/gradebook/gradebookData";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, SeatingPlan } from "#lib/db/schema";
+  import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { newGradeItem } from "#lib/gradebook/sheetUse";
   import { MarkWriter, type Mark, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry } from "#lib/gradebook/scales";
   import { termOf, termRange } from "#lib/gradebook/schemes";
@@ -33,9 +36,10 @@
   import { fmt } from "#lib/utils/format";
   import { courseGradesHref, courseHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { safeLocalStorage } from "#lib/utils/storage";
+  import type { Room } from "#lib/participation/rooms";
+  import { fetchRooms } from "#lib/participation/roomsApi";
+  import { applyRoom } from "#lib/participation/seating";
 
-  const VIEW_KEY = "participation_view";
   const NOTICE_MS = 6000;
 
   let courseId = $derived(page.params.id ?? "");
@@ -44,7 +48,9 @@
   let loadError = $state("");
   let actionError = $state("");
   let creating = $state(false);
-  let view = $state<"list" | "seating">(safeLocalStorage.getItem(VIEW_KEY) === "seating" ? "seating" : "list");
+  /** Always opens on the seating plan; the list is only a switch for this visit (nothing is remembered). */
+  let view = $state<"list" | "seating">("seating");
+  let rooms = $state.raw<Room[]>([]);
   let schemeOpen = $state(false);
   let lessonDate = $state(today());
   let chosenPlanId = $state<string | undefined>(undefined);
@@ -54,6 +60,7 @@
   let sheet: ReturnType<typeof NoteSheet> | undefined = $state();
   let log: ReturnType<typeof StudentLog> | undefined = $state();
   let editor: ReturnType<typeof SeatingEditor> | undefined = $state();
+  let exporter: ReturnType<typeof SeatingExportDialog> | undefined = $state();
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new NoteWriter(key);
@@ -68,8 +75,13 @@
   let periods = $derived(periodsOf(data?.items ?? []));
   let period = $derived(currentPeriod(periods, page.url.searchParams.get("item"), today()));
   let stats = $derived(scheme ? statsByStudent(writer.notes, scheme, period?.participation) : new Map<string, StudentStats>());
-  let plans = $derived(course?.seatingPlans ?? []);
+  // Plans show their room's current tables; an archived course keeps the tables it had.
+  let plans = $derived((course?.seatingPlans ?? []).map((p) => (readonly ? p : applyRoom(p, rooms.find((r) => r.id === p.roomId)))));
   let plan = $derived(plans.find((p) => p.id === (chosenPlanId ?? course?.activeSeatingPlanId)) ?? plans[0]);
+
+  let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
+  /** Export of the shown plan, once it has tables. */
+  let exportShown = $derived(plan?.cells.length ? () => exportPlan(plan) : undefined);
 
   const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [], scale: "grades", tendencies: false }, period?.participation);
   const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "";
@@ -81,14 +93,17 @@
     if (clear) {
       data = null;
       chosenPlanId = undefined;
+      view = "seating";
     }
     lessonDate = today();
     loadError = "";
     missing = false;
     try {
       await awaitSessionReady();
-      const [loaded] = await Promise.all([loadGradebook(id, key()), writer.load(id)]);
+      // Without the room library the plans show their cached tables.
+      const [loaded, , library] = await Promise.all([loadGradebook(id, key()), writer.load(id), fetchRooms().catch(() => null)]);
       if (isStale()) return;
+      if (library) rooms = library;
       if (!loaded) {
         missing = true;
         return;
@@ -102,20 +117,20 @@
 
   const reload = () => load(courseId, false);
 
-  function setView(next: "list" | "seating") {
-    view = next;
-    safeLocalStorage.setItem(VIEW_KEY, next);
+  /** The editor passes its unsaved seat names; elsewhere the course's stored ones. */
+  function exportPlan(p: SeatingPlan | undefined, seatNames = course?.seatNames) {
+    if (p) exporter?.open(p, rooms.find((r) => r.id === p.roomId)?.name, seatNames);
   }
 
   /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
   function openSeating() {
     enterPhoneFullscreen();
-    setView("seating");
+    view = "seating";
   }
 
   /** Back to the class list, dropping the plan's history entry (or the one still landing), so the next Back leaves the page as expected. */
   function leaveSeating() {
-    setView("list");
+    view = "list";
     if (page.state.seatingFullscreen) history.back();
     else if (entryPending) backWhenLanded = true;
   }
@@ -243,7 +258,7 @@
       if (on && backWhenLanded) {
         backWhenLanded = false;
         history.back();
-      } else if (!on && fullscreenSeen && view === "seating") setView("list");
+      } else if (!on && fullscreenSeen && view === "seating") view = "list";
       else if (!on && shown && !linkPending && !entryPending) {
         entryPending = true;
         void goto(page.url.href, { state: { ...page.state, seatingFullscreen: true }, shallow: true, persistState: true });
@@ -264,6 +279,11 @@
     });
   });
 </script>
+
+<!-- Period, view switch, seating plans and symbols: above the list and in the fullscreen plan's header. -->
+{#snippet controls()}
+  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
+{/snippet}
 
 <CoursePageFrame
   {courseId}
@@ -294,25 +314,7 @@
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
     {:else if view === "list"}
       <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-        {#if period}
-          <Field compact label={$t("participation.period.label")} class="w-full min-w-0 sm:w-56">
-            {#snippet children({ id })}
-              <Select {id} size="sm" value={period?.id ?? ""} onchange={(e) => selectPeriod(e.currentTarget.value)}>
-                {#each periods as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-              </Select>
-            {/snippet}
-          </Field>
-        {/if}
-        <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
-          <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={() => setView("list")} />
-          <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={false} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={openSeating} />
-        </div>
-        {#if !readonly}
-          <div class="flex gap-1">
-            <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
-            <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={() => (schemeOpen = true)} />
-          </div>
-        {/if}
+        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
       </div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
@@ -345,15 +347,15 @@
     {plans}
     planId={plan?.id}
     onChoosePlan={(id) => void choosePlan(id)}
-    onEdit={readonly ? undefined : () => editor?.open()}
     onExit={leaveSeating}
+    tools={controls}
     error={actionError}
   >
     {#snippet status()}
       <SaveStatus status={writer.status} />
       {#if period}<SaveStatus status={marks.status} />{/if}
     {/snippet}
-    <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => editor?.open()} fit="screen" />
+    <SeatingView {plan} seatNames={course.seatNames} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => void editor?.open()} fit="screen" />
     <!-- Inside the cover dialog, so the Undo button is within its focus trap. -->
     <FloatingNotice bind:this={notice} placement="bottom" />
   </SeatingFullscreen>
@@ -366,7 +368,8 @@
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
-  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} />
+  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
+  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
 {/if}
 {#if !(course && scheme && view === "seating" && activeMembers.length)}
   <FloatingNotice bind:this={notice} placement="bottom" />

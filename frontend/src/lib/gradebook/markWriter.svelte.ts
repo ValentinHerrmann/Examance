@@ -3,10 +3,12 @@ import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/sche
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
-import { rubricEntryValue, saveMark } from './gradebookData';
+import { saveMark } from './gradebookData';
+import { rubricEntryValue } from './sheetUse';
 import { compactCells, teamCells, teamModes } from './rubrics';
 import type { Mark } from './scales';
 import { markIsEmpty, teamEntries, teamTargets } from './teams';
+import { confirmedAgent, isUnconfirmedAgentEntry } from './agentGrades';
 
 export type { Mark } from './scales';
 
@@ -16,7 +18,7 @@ export type Undo = () => Promise<void>;
 type Before = { studentId: string; entry: GradeEntryRecord | undefined };
 
 /** What one write stores: a mark plus its note and, on a criterion sheet, the rows and whether the result was typed. */
-type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override'>;
+type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override' | 'agent'>;
 
 /** Row changes of a criterion sheet: a cell to set, or null to clear the row. */
 export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
@@ -38,6 +40,9 @@ function patched(current: Readonly<Record<string, RubricCell>> | undefined, patc
   }
   return compactCells(next);
 }
+
+/** Everything a write keeps of a grade, the AI mark included. */
+const kept = (entry: GradeEntryRecord | undefined): Written => ({ value: entry?.value, symbol: entry?.symbol, tendency: entry?.tendency, takenFrom: entry?.takenFrom, note: entry?.note, criteria: entry?.criteria, override: entry?.override, agent: entry?.agent });
 
 export class MarkWriter {
   entries = $state.raw<GradeEntryRecord[]>([]);
@@ -123,6 +128,12 @@ export class MarkWriter {
     });
   }
 
+  /** Confirms the AI suggestion on one student's grade (GDPR Art. 22: one by one, never in bulk); the grade then counts, and keeps its AI mark. */
+  confirmAgent(item: GradeItemRecord, studentId: string): Promise<Undo | null> {
+    if (!isUnconfirmedAgentEntry(this.entryOf(item.id, studentId))) return Promise.resolve(null);
+    return this.#write(item, studentId, (current) => ({ ...kept(current), agent: current?.agent && confirmedAgent(current.agent) }));
+  }
+
   /** Rows of a criterion sheet for a whole team: common rows reach every member in *memberIds* (as in `markTeam`), shared-but-changeable rows only members still on the team's value, individual rows nobody. */
   rubricTeam(item: GradeItemRecord, teamId: string, patch: RubricPatch, memberIds?: readonly string[]): Promise<Undo | null> {
     return this.#writes.run(async () => {
@@ -172,7 +183,7 @@ export class MarkWriter {
       await this.#writes.run(async () => {
         for (const { studentId, entry } of before) {
           const now = this.entryOf(item.id, studentId);
-          const back = entry ? { value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, note: entry.note, criteria: entry.criteria, override: entry.override } : {};
+          const back = entry ? kept(entry) : {};
           await this.#apply(item, studentId, back, now); // NOSONAR: one grade at a time
           if (entry?.fromTeam) await this.#keepTeamMark(item, studentId, entry.fromTeam); // NOSONAR: as above
         }

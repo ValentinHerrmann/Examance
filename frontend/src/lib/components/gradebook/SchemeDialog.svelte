@@ -8,6 +8,7 @@
   import { SCHEME_TEMPLATES, applyTemplate, newCategoryId, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
+  import { riskThresholdOf } from "#lib/gradebook/insights";
 
   interface Props {
     course: CourseRecord;
@@ -96,6 +97,17 @@
     setThresholds(thresholds.map((th, j) => (j === i ? { ...th, [field]: n } : th)));
   }
 
+  /** Empty goes back to the default; text that is no number to the stored value. */
+  function setRiskThreshold(input: HTMLInputElement) {
+    if (!input.value.trim()) {
+      draft.riskThreshold = undefined;
+      return;
+    }
+    const n = parseDecimal(input.value);
+    if (n === null) input.value = draft.riskThreshold === undefined ? "" : String(draft.riskThreshold);
+    else draft.riskThreshold = n;
+  }
+
   let invalid = $derived(schemeInvalid(draft, focus));
 
   let confirmConvert = $state(0);
@@ -163,6 +175,11 @@
           {/if}
           <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
         </div>
+        <Field label={$t("gradebook.scheme.riskThreshold")} hint={$t(draft.scale === "points15" ? "gradebook.scheme.riskHintPoints" : "gradebook.scheme.riskHintGrades")}>
+          {#snippet children({ id })}
+            <TextInput {id} value={draft.riskThreshold === undefined ? "" : String(draft.riskThreshold)} placeholder={String(riskThresholdOf(draft))} inputmode="decimal" class="w-28" onchange={(e: Event) => setRiskThreshold(e.currentTarget as HTMLInputElement)} />
+          {/snippet}
+        </Field>
       </section>
 
       <section>

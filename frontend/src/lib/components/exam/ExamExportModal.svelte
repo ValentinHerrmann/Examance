@@ -4,7 +4,8 @@
   import { t } from "#lib/i18n";
   import { Alert } from "#lib/components/ui";
   import ExportOptionsModal, { type ExportOption } from "#lib/components/export/ExportOptionsModal.svelte";
-  import { loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import type { ExamVersion } from "#lib/db/schema";
   import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { runExamsExport } from "#lib/export/examExport";
   import { examFileBase, type ExamFileFields } from "#lib/export/fileName";
@@ -24,6 +25,8 @@
   // Null until known: ExportOptionsModal reads its options once, when it mounts.
   let withheld: boolean | null = $state(null);
   let hasReviews: boolean | null = $state(null);
+  // A single exam offers its versions as tiles, so a retake can be exported on its own (#405).
+  let versions = $state.raw<ExamVersion[]>([]);
 
   onMount(async () => {
     try {
@@ -31,6 +34,8 @@
       const key = get(sessionStore).sessionKey;
       const lists = await Promise.all(exams.map((exam) => loadExamExercisesEncrypted(exam.id, key)));
       withheld = lists.some((list) => examHasWithheldCode(list));
+      // Without its versions the export simply has no tiles; a failed read never touches `withheld`.
+      if (exams.length === 1) versions = (await loadExamEncrypted(exams[0].id, key).catch(() => null))?.versions ?? [];
       const found = await Promise.all(exams.map((exam) => examHasReviews(exam.id)));
       hasReviews = found.includes(null) ? null : found.includes(true);
     } catch {
@@ -38,7 +43,7 @@
     }
   });
 
-  let options: ExportOption[] = $derived(examExportOptions(!!withheld, $t));
+  let options: ExportOption[] = $derived(examExportOptions(!!withheld, $t, versions));
 </script>
 
 {#if withheld !== null}

@@ -5,7 +5,7 @@ import { sessionStore } from '#lib/stores/session';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { decryptRosterStudent, decryptStudent } from '#lib/db/dbEncryption';
 import type { LocalTrashRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
-import { mapApiToRosterStudent } from '#lib/repositories/rosterRepository';
+import { mapApiToRosterStudent } from '#lib/repositories/sealedMapping';
 import { examRepository } from '#lib/repositories/examRepository';
 import { mapApiToStudentRecord } from '#lib/repositories/resultMapping';
 import { listServerTrash, purgeServerGroup, restoreServerGroup, type RestoreResult, type ServerTrashEntry, type ServerTrashList } from './api';

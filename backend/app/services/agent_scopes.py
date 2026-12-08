@@ -1,4 +1,5 @@
 """Agent token scopes and the default-deny route table (issue #361, docs/dev/agent_bridge.md). An agent token reaches only the routes listed here; never add an /auth, /keys, /user, /admin, trash purge, sharing/delivery or agent-token route."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -19,6 +20,12 @@ STUDENTS_READ = "students:read"
 SCANS_READ = "scans:read"
 SCORES_WRITE = "scores:write"
 ANNOTATIONS_WRITE = "annotations:write"
+GRADEBOOK_READ = "gradebook:read"
+GRADEBOOK_WRITE = "gradebook:write"
+GRADES_SUGGEST = "grades:suggest"
+SEATING_READ = "seating:read"
+SEATING_WRITE = "seating:write"
+PARTICIPATION_READ = "participation:read"
 
 # Display order of the token dialog; student scopes need `allow_agent_student_data` and "all-server".
 CONTENT_SCOPES = (
@@ -31,7 +38,19 @@ CONTENT_SCOPES = (
     LIBRARY_SHARED,
     COMPILE_SERVER,
 )
-STUDENT_SCOPES = (RESULTS_READ, STUDENTS_READ, SCANS_READ, SCORES_WRITE, ANNOTATIONS_WRITE)
+STUDENT_SCOPES = (
+    RESULTS_READ,
+    STUDENTS_READ,
+    SCANS_READ,
+    SCORES_WRITE,
+    ANNOTATIONS_WRITE,
+    GRADEBOOK_READ,
+    GRADEBOOK_WRITE,
+    GRADES_SUGGEST,
+    SEATING_READ,
+    SEATING_WRITE,
+    PARTICIPATION_READ,
+)
 ALL_SCOPES = CONTENT_SCOPES + STUDENT_SCOPES
 # Scopes that only make sense with others: every edit reads the row first (issue #378: MC answer keys, exam item lists), suggestions sit in sealed rows the bridge must read first, and marks on a scan come with the score row they add up to.
 SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
@@ -40,10 +59,16 @@ SCOPE_REQUIRES: dict[str, tuple[str, ...]] = {
     RUBRICS_WRITE: (RUBRICS_READ,),
     SCORES_WRITE: (RESULTS_READ,),
     ANNOTATIONS_WRITE: (SCANS_READ, SCORES_WRITE),
+    # A sheet use is built from a library sheet; criterion suggestions sit in sealed rows the bridge reads first.
+    GRADEBOOK_WRITE: (GRADEBOOK_READ, RUBRICS_READ),
+    GRADES_SUGGEST: (GRADEBOOK_READ,),
+    # Reseating re-reads the course record it rewrites.
+    SEATING_WRITE: (SEATING_READ,),
 }
 
 _V1 = "/api/v1"
 _LATEX_READ = frozenset({EXERCISES_READ, EXAMS_READ})
+_COURSE_READ = frozenset({GRADEBOOK_READ, SEATING_READ, PARTICIPATION_READ})
 
 # (method, full route `path_format`, so no `:path` convertors) -> scopes of which the token needs any one.
 ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
@@ -118,6 +143,21 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exams/{{exam_id}}/omr-template-pins"): frozenset({SCANS_READ}),
     ("GET", f"{_V1}/statistics"): frozenset({RESULTS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/statistics"): frozenset({RESULTS_READ}),
+    # Courses and gradebook (criterion sheet uses, issue #387), ciphertext only; no deletes, and grades only as suggestions.
+    ("GET", f"{_V1}/courses"): _COURSE_READ,
+    ("GET", f"{_V1}/roster/students"): _COURSE_READ,
+    ("GET", f"{_V1}/roster/enrolments"): _COURSE_READ,
+    ("GET", f"{_V1}/gradebook/items"): frozenset({GRADEBOOK_READ, PARTICIPATION_READ}),
+    ("GET", f"{_V1}/gradebook/entries"): frozenset({GRADEBOOK_READ}),
+    ("PUT", f"{_V1}/gradebook/items/{{item_id}}"): frozenset({GRADEBOOK_WRITE}),
+    ("PUT", f"{_V1}/gradebook/entries/{{entry_id}}"): frozenset({GRADES_SUGGEST}),
+    # Seating plans (issue #389): sealed in the course record, resealed only with expected_updated_at; rooms are plaintext geometry.
+    ("PATCH", f"{_V1}/courses/{{course_id}}"): frozenset({SEATING_WRITE}),
+    ("GET", f"{_V1}/rooms"): frozenset({SEATING_READ}),
+    ("PUT", f"{_V1}/rooms/{{room_id}}"): frozenset({SEATING_WRITE}),
+    ("DELETE", f"{_V1}/rooms/{{room_id}}"): frozenset({SEATING_WRITE}),
+    # Oral participation, read only.
+    ("GET", f"{_V1}/participation/notes"): frozenset({PARTICIPATION_READ}),
 }
 
 # Never reachable with an agent token, whatever the table says; checked at import and by the tests.

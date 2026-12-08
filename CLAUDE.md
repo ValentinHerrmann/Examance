@@ -44,8 +44,8 @@ Prefer `make` over hand-rolled `cd backend && ...`. Deps: `uv` backend, `npm` fr
 
 ## Workflow
 
-- **Phases:** Plan → compact → Implement → compact → owner tests by hand → (fix findings → compact) → code review → (compact) → fix findings.
-- **Phase end:** write a handoff to the plan file (done, next, open findings with their decisions), then end with `Ready for /compact → next: <phase>`.
+- **Phases:** Plan → Implement → owner tests by hand → (fix findings) → code review → fix findings. Go straight on to the next phase; don't stop to ask for a compaction.
+- **Phase end:** write a short handoff to the plan file (done, next, open findings with their decisions).
 - **Grilling:** in plan mode, before ExitPlanMode, question every open choice (wording, placement, scope, edge cases) with AskUserQuestion; same before fixing findings from manual testing or code review. During implementation ask only when blocked on a decision that is the owner's and has no safe default; otherwise pick, note it in the handoff and go on.
 - **Plan mode is strict:** never edit files there, don't even ask; just make the plan.
 - **Branch names:** `<issue>-<2-3 kebab words>` (e.g. `374-course-rollover-fix`); without an issue just the words. A branch assigned by the harness (cloud sessions) wins.

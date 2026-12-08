@@ -19,6 +19,9 @@ import { registerScanTools } from './tools/scans';
 import { registerScoreTools } from './tools/scores';
 import { registerAnnotationTools } from './tools/annotations';
 import { registerStudentTools } from './tools/students';
+import { registerGradebookTools } from './tools/gradebook';
+import { registerParticipationTools } from './tools/participation';
+import { registerSeatingTools } from './tools/seating';
 import { KeyRing } from './keys';
 import { UpdateWatch } from './updates';
 import { registerStatusTool } from './tools/status';
@@ -49,16 +52,16 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
-const STUDENT_SCOPES = ['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write'];
+const STUDENT_SCOPES = new Set(['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write', 'gradebook:read', 'gradebook:write', 'grades:suggest', 'seating:read', 'seating:write', 'participation:read']);
 
 /** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
 function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
-  const wanted = requested.some((s) => STUDENT_SCOPES.includes(s));
+  const wanted = requested.some((s) => STUDENT_SCOPES.has(s));
   if (!wanted) return '';
   if (!allowed) return 'Student data tools are off because the connector was started without --allow-student-data. Fix: add --allow-student-data after the path of examance-mcp.mjs in the MCP configuration (Settings → AI agents (MCP) → "With student data" shows the command), then restart the AI client. Only with a local or self-hosted model.';
   if (!hasKey) return 'Student data tools are off because the token has only two parts (exa_….…). Fix: put in the whole token with all three parts (exa_….….…) exactly as the dialog showed it when it was created; if it is lost, create a new token in Settings → AI agents (MCP). Then restart the AI client.';
   const grading = requested.includes('scores:write') || requested.includes('annotations:write') ? ' Read the resource examance://guide/grading before grading or marking scans.' : '';
-  return `Student data tools are on. Use them only with a local or self-hosted model. Point suggestions and marks are never final: the teacher confirms each exercise in the app.${grading}`;
+  return `Student data tools are on. Use them only with a local or self-hosted model. Point suggestions, criterion suggestions and marks are never final: the teacher confirms each exercise or student in the app.${grading}`;
 }
 
 async function main(): Promise<void> {
@@ -107,6 +110,9 @@ async function main(): Promise<void> {
     registerScanTools(student);
     registerScoreTools(student);
     registerAnnotationTools(student);
+    registerGradebookTools(student);
+    registerSeatingTools(student);
+    registerParticipationTools(student);
     if (student.requested.has('scores:write') || student.requested.has('annotations:write')) {
       server.registerResource(
         'grading-guide',

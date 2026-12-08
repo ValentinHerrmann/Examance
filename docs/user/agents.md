@@ -79,7 +79,7 @@ Print layout, students, scanning and grading stay in the app.
 
 ## Student data {#student-data}
 
-The five student-data permissions (results, names, reading scans, suggesting points, marking scans) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
+The eleven student-data permissions (results, names, reading scans, suggesting points, marking scans, courses and criterion sheets, using criterion sheets, suggesting criteria, reading seating plans, editing seating plans, reading oral participation) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
 
 These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
 
@@ -92,12 +92,22 @@ What each permission lets the agent see, decrypted only on your computer:
 | Read scans | Save a student's scan as a PDF file on your computer, together with a count of the marks per exercise and page (yours, open and confirmed AI marks). The file goes to a private temporary folder that is deleted when the connector stops, unless you ask the agent to save it somewhere in your working folder; such a copy stays until you delete it. |
 | Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
 | Mark scans | Mark free-text exercises on the scan as you do: every stamp (ticks, half and quarter ticks, deductions, f, missing, WF, FF, ?), pen and line (see below); needs **Read scans** and **Suggest points** |
+| Read courses and criterion sheets | Your courses with the names and class-list numbers of their students, every use of a [criterion sheet](./criterion-sheets) with groups, order, dates and topics, and the criteria and results given (yours and the agent's). Contact data is never handed to the agent. |
+| Use criterion sheets | Put a sheet of your library into a course and plan it: groups (also random ones of a size), who presents alone, order, dates and topics. Nothing can be deleted. Needs **Read courses and criterion sheets** and **Read criterion sheets** |
+| Suggest criteria | Propose values and comments for the criteria of a sheet (see below); needs **Read courses and criterion sheets** |
+| Read seating plans | Read your courses with student names, their [seating plans](./participation#seating) and your rooms |
+| Edit seating plans | Create, rename and delete seating plans, seat students (also for today only), pick the active plan, and create, change and delete rooms. A room change that would take students' tables is only saved after the agent asked you. No other course data changes. Needs **Read seating plans** |
+| Read oral participation | Read the [participation](./participation) periods, notes and suggested grades. The agent logs nothing and gives no grades |
 
 The connector never suggests points for multiple-choice questions: those are read from the scan.
 
 ## Point suggestions {#suggestions}
 
 With **Suggest points** an agent may propose scores; it never grades on its own. A suggestion shows in grading with an **AI** badge and the agent's reason, and counts only after you **confirm** it. In the step **Digital grading**, tab **By exercise**, every exercise shows how many suggestions are open; **Start with next ungraded submission** opens the exercise's pass at the first exam that still needs it (an open suggestion counts), with the exercise's part of the scan and every grading tool (see [Grading by exercise](./grading#by-exercise)): check the agent's marks and points, change what does not fit, and click **Confirm & next** (or press **Enter**) to confirm it and move on to the next exam, one by one. The agent can replace its own unconfirmed suggestions, never points you set or a suggestion you confirmed. Exercises with parts get points per part. While any suggestion is open, results cannot be shared, sent or exported, not even as a single graded PDF. Under the EU AI Act, AI that evaluates learning outcomes is high-risk AI, and under Art. 22 GDPR no grade may be decided by automated means alone: check every suggestion yourself.
+
+## Criterion suggestions {#criterion-suggestions}
+
+With **Suggest criteria** an agent may fill in a [criterion sheet](./criterion-sheets) as a suggestion, for example from your notes on a talk: a level per criterion (or a grade in a sheet that grades), and texts in comment rows. It never grades on its own. For a group it suggests the rows the group shares once; they reach every member as in the app. On the sheet's **Grade** tab a student with an open suggestion shows a robot icon; the result shows an **AI** badge with the agent's reason. Check every criterion, change what does not fit and click **AI · Confirm**, one student at a time. Until you confirm, the grade counts nowhere: not in the gradebook averages (the cell shows it in grey italics), not as graded on the course card or the start page, and filled sheets cannot be printed for that student. The agent can replace its own unconfirmed suggestions, never a grade you gave or a suggestion you confirmed. The same legal note as for point suggestions applies: check every suggestion yourself.
 
 ## AI marks on the scan {#marks}
 

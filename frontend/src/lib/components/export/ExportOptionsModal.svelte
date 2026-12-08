@@ -17,6 +17,7 @@
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { loadReviewPrint } from "#lib/export/reviewPrintPrefs";
   import { runZipExport } from "#lib/export/runZipExport";
+  import { hasExportPart } from "#lib/export/examExportOptions";
   import ExportOptionList from "./ExportOptionList.svelte";
   import ExportProgressBar from "./ExportProgressBar.svelte";
   import BackupFields, { backupReady } from "./BackupFields.svelte";
@@ -95,7 +96,7 @@
       {$t("export.backup.download")}
     </Button>
   {:else}
-    <Button icon={faFileZipper} loading={running} disabled={running || (options.length > 0 && selected.size === 0)} onClick={start}>
+    <Button icon={faFileZipper} loading={running} disabled={running || (options.length > 0 && !hasExportPart(selected))} onClick={start}>
       {$t("export.dialog.download")}
     </Button>
   {/if}

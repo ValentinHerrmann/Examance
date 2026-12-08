@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The frame of every course page (issues #374, #375, #389): page title, the load error with retry, the spinner, the missing-course notice, then the header, the route tabs and the archived note; `children` gets the loaded course. */
+  /** The frame of every course page (issues #374, #375, #389): page title, the load error with retry, the spinner, the missing-course notice, then the slim header (title and subtitle on one line), the route tabs with the page's buttons beside them and the archived note; `children` gets the loaded course. */
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
   import { Alert, Button, PageHeader, PageShell, Spinner } from "#lib/components/ui";
@@ -22,17 +22,19 @@
     helpTopic: HelpTopicId;
     onRetry: () => void;
     actions?: Snippet;
+    /** The page fills the screen itself (the grade table): no bottom padding from md up, so it reaches the footer. */
+    fill?: boolean;
     children: Snippet<[CourseRecord]>;
   }
 
-  let { courseId, course, loading, loadError, errorTitle, fallbackTitle, active, subtitle = undefined, helpTopic, onRetry, actions, children }: Props = $props();
+  let { courseId, course, loading, loadError, errorTitle, fallbackTitle, active, subtitle = undefined, helpTopic, onRetry, actions, fill = false, children }: Props = $props();
 </script>
 
 <svelte:head>
   <title>{course?.title ?? fallbackTitle} — Examance</title>
 </svelte:head>
 
-<PageShell width="fluid">
+<PageShell width="fluid" class={fill ? "md:pb-0!" : ""}>
   {#if loadError}
     <Alert severity="danger" title={errorTitle}>
       <p class="m-0">{loadError}</p>
@@ -45,8 +47,8 @@
       <a href="/courses" class="text-accent">{$t("courses.detail.back")}</a>
     </Alert>
   {:else}
-    <PageHeader level="h1" title={course.title} {subtitle} back={{ href: "/courses", label: $t("courses.detail.back") }} {helpTopic} {actions} />
-    <CourseTabs {courseId} {active} />
+    <PageHeader level="h1" title={course.title} {subtitle} subtitleInline back={{ href: "/courses", label: $t("courses.detail.back") }} {helpTopic} />
+    <CourseTabs {courseId} {active} {actions} />
     {#if course.archivedAt}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
     {@render children(course)}
   {/if}

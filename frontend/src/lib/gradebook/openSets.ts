@@ -5,6 +5,7 @@ import { isActive, membersOf, type RosterData } from '#lib/courses/courseRoster'
 import { rubricProgress } from '#lib/gradebook/rubrics';
 import { termOf, termRange } from '#lib/gradebook/schemes';
 import { courseGradesHref, courseParticipationHref, sheetUseHref } from '#lib/utils/links';
+import { isUnconfirmedAgentEntry } from './agentGrades';
 
 export interface OpenSet {
   /** The item id, or the criterion sheet use's group. */
@@ -27,10 +28,11 @@ export function entryLookup(entries: readonly GradeEntryRecord[]): EntryOf {
   return (itemId, studentId) => byKey.get(`${itemId}\u0000${studentId}`);
 }
 
-/** Whether a student is fully graded in one unit: a criterion sheet use by its filled rows (a typed override counts as open), else a value or symbol on every item. */
+/** Whether a student is fully graded in one unit: a criterion sheet use by its filled rows (a typed override counts as open), else a value or symbol on every item; an unconfirmed AI suggestion counts as not graded. */
 export function studentDone(unit: readonly GradeItemRecord[], entryOf: EntryOf, studentId: string): boolean {
-  if (unit[0]?.rubric) return rubricProgress(unit, (itemId) => { const e = entryOf(itemId, studentId); return e?.override ? null : e?.criteria; }) === 'done';
-  return unit.every((i) => { const e = entryOf(i.id, studentId); return e?.value !== undefined || !!e?.symbol; });
+  const counted = (itemId: string) => { const e = entryOf(itemId, studentId); return isUnconfirmedAgentEntry(e) ? undefined : e; };
+  if (unit[0]?.rubric) return rubricProgress(unit, (itemId) => { const e = counted(itemId); return e?.override ? null : e?.criteria; }) === 'done';
+  return unit.every((i) => { const e = counted(i.id); return e?.value !== undefined || !!e?.symbol; });
 }
 
 /** Items in units: a criterion sheet use is one unit, every other item its own. */

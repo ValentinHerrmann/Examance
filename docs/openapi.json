@@ -1951,6 +1951,175 @@
         }
       }
     },
+    "/api/v1/rooms": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "List Rooms",
+        "description": "The account's rooms.",
+        "operationId": "list_rooms_api_v1_rooms_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rooms"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rooms/{room_id}": {
+      "put": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Save Room",
+        "description": "Create or replace one room.",
+        "operationId": "save_room_api_v1_rooms__room_id__put",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Room"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Room"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Delete Room",
+        "description": "Delete one room; seating plans keep their copy of its tables. Deleting a missing room succeeds.",
+        "operationId": "delete_room_api_v1_rooms__room_id__delete",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/user/logo": {
       "get": {
         "tags": [
@@ -4958,7 +5127,7 @@
           "courses"
         ],
         "summary": "Update Course",
-        "description": "Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details.",
+        "description": "Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details; a stale `expected_updated_at` answers 412. An agent token only reseals the details, always with `expected_updated_at`.",
         "operationId": "update_course_api_v1_courses__course_id__patch",
         "parameters": [
           {
@@ -5535,7 +5704,7 @@
           "gradebook"
         ],
         "summary": "Put Grade Item",
-        "description": "Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row.",
+        "description": "Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row; a stale `expected_updated_at` answers 412.",
         "operationId": "put_grade_item_api_v1_gradebook_items__item_id__put",
         "parameters": [
           {
@@ -5741,7 +5910,7 @@
           "gradebook"
         ],
         "summary": "Put Grade Entry",
-        "description": "Upsert by id; item and student must both be the teacher's and never change on an existing row.",
+        "description": "Upsert by id; item and student must both be the teacher's and never change on an existing row; a stale `expected_updated_at` answers 412.",
         "operationId": "put_grade_entry_api_v1_gradebook_entries__entry_id__put",
         "parameters": [
           {
@@ -14884,6 +15053,18 @@
                 "type": "null"
               }
             ]
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,
@@ -18110,6 +18291,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Student Id"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,
@@ -18190,6 +18383,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Course Id"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,
@@ -21307,6 +21512,75 @@
         ],
         "title": "ReviewSubmit",
         "description": "A student's objection (issue #226), sealed under a key only the link yields."
+      },
+      "Room": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "cols": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Cols"
+          },
+          "rows": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Rows"
+          },
+          "front": {
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom"
+            ],
+            "title": "Front",
+            "default": "top"
+          },
+          "cells": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 400,
+            "title": "Cells"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "cols",
+          "rows"
+        ],
+        "title": "Room",
+        "description": "One room: grid size, board side and the cells that hold a table (\"col,row\", zero-based)."
+      },
+      "Rooms": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Rooms"
+          }
+        },
+        "type": "object",
+        "title": "Rooms"
       },
       "RosterReminderUpdate": {
         "properties": {

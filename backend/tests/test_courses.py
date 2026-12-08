@@ -63,6 +63,21 @@ async def test_course_details_and_archive_round_trip(client: AsyncClient, db: As
     assert cleared.json()["details"] is None
 
 
+async def test_course_reseal_with_stale_expected_updated_at_is_refused(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """A writer that read an older version gets 412, so its sealed copy never overwrites newer seating plans."""
+    await sign_in(client, db, unique_email("course-stale"))
+    course_id = await _course(client)
+    url = f"/api/v1/courses/{course_id}"
+    read = next(c for c in (await client.get("/api/v1/courses")).json() if c["id"] == course_id)
+    first = await client.patch(url, json={"details": SEALED, "expected_updated_at": read["updated_at"]})
+    assert first.status_code == 200, first.text
+    second = await client.patch(url, json={"details": SEALED, "expected_updated_at": read["updated_at"]})
+    assert second.status_code == 412, second.text
+    assert second.headers["code"] == "ERR_SEALED_ROW_STALE"
+
+
 async def test_enrolment_needs_own_course_and_student(
     client_factory, db: AsyncSession
 ) -> None:

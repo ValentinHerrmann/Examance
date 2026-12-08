@@ -1,6 +1,7 @@
 <script lang="ts">
   /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
+  import { contentHref } from "#lib/utils/links";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -119,7 +120,7 @@
           {#if exam && hasSeveralVersions(exam)}
             <Button size="sm" variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
           {/if}
-          <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
+          <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         </div>
       </div>
       {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}
@@ -130,7 +131,7 @@
 </PageShell>
 
 <ExamTimerDialog bind:this={timer} />
-<CreateRetakeDialog bind:this={retake} onDone={load} />
+<CreateRetakeDialog bind:this={retake} onDone={(version) => goto(`${contentHref(examId)}?v=${encodeURIComponent(version.label)}`)} />
 <AssignVersionsDialog bind:this={assign} onDone={load} />
 
 {#if adding}

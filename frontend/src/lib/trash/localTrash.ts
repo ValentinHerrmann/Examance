@@ -5,7 +5,7 @@ import { db } from '#lib/db/db';
 import { decryptCourse, decryptGradeItem, decryptSubmission, encryptCourse, encryptGradeItem } from '#lib/db/dbEncryption';
 import { withoutTeamMember } from '#lib/gradebook/teams';
 import type { CourseRecord, ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
-import { stripStudent } from '#lib/participation/seating';
+import { seatingWithout } from '#lib/participation/seating';
 import type { RestoreResult } from './api';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
 import { newTrashGroup, type DeleteOptions } from './group';
@@ -309,11 +309,11 @@ async function seatsWithout(rows: CourseRecord[] | undefined, studentId: string,
   const next = await Promise.all(
     rows.map(async (row) => {
       const course = await decryptCourse(row, key);
-      if (course.decryptFailed || !course.seatingPlans?.length) return row;
-      const plans = stripStudent(course.seatingPlans, studentId);
-      if (JSON.stringify(plans) === JSON.stringify(course.seatingPlans)) return row;
+      if (course.decryptFailed) return row;
+      const seating = seatingWithout(course, new Set([studentId]));
+      if (JSON.stringify(seating) === JSON.stringify({ seatingPlans: course.seatingPlans, seatNames: course.seatNames })) return row;
       changed = true;
-      return encryptCourse({ ...course, seatingPlans: plans }, key);
+      return encryptCourse({ ...course, ...seating }, key);
     })
   );
   return changed ? next : null;
