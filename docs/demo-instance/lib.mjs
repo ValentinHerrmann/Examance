@@ -252,7 +252,7 @@ const API = process.env.DEMO_BACKEND ?? 'http://localhost:8000';
 
 /** Minimal MCP client over the connector's stdio (newline-delimited JSON-RPC). */
 export function connector(token, { studentData = true } = {}) {
-  const proc = spawn(process.execPath, [path.join(ROOT, 'frontend/static/agent/examance-mcp.mjs'), '--allow-student-data'], {
+  const proc = spawn(process.execPath, [path.join(ROOT, 'frontend/static/agent/examance-mcp.mjs'), ...(studentData ? ['--allow-student-data'] : [])], {
     env: { ...process.env, EXAMANCE_URL: BASE, EXAMANCE_API_URL: API, EXAMANCE_TOKEN: token },
     stdio: ['pipe', 'pipe', 'inherit'],
   });

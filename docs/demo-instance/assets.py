@@ -1,4 +1,4 @@
-"""Turn .state/shots (capture.mjs, capture-year.mjs) into docs/screenshots/pitch/ and guide/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set."""
+"""Turn .state/shots (capture.mjs, capture-year.mjs, capture-story.mjs) into docs/screenshots/pitch/, guide/ and story/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set, `assets.py story` only the story set."""
 import sys
 from pathlib import Path
 
@@ -21,6 +21,36 @@ def save(src: str, dest: Path, quality: int = 86) -> None:
 def pdf_clip(pdf: Path, page: int, rect, dest: Path, dpi: int = 220) -> None:
     pm = pymupdf.open(pdf)[page].get_pixmap(dpi=dpi, clip=rect)
     Image.frombytes("RGB", (pm.width, pm.height), pm.samples).save(dest, quality=84, optimize=True)
+
+
+# Story deck and posters (capture-story.mjs): crop boxes in CSS px of the 1280 x 800 window (2x shots), chosen so app text prints at about its real size on a slide.
+STORY_OUT = HERE.parent / "screenshots/story"
+STORY = {
+    "library": ("library-full", (300, 140, 1260, 630)),
+    "ai-exercise": ("ai-exercise-full", (30, 80, 1200, 480)),
+    "grading": ("grading-full", (150, 40, 930, 640)),
+    "grading-pass": ("grading-pass-full", (75, 0, 1265, 480)),
+    "results": ("results-full", (248, 100, 816, 610)),
+    "student": ("student-full", (25, 60, 635, 710)),
+    "share": ("share-full", (862, 200, 1256, 720)),
+    "home": ("home-full", (0, 60, 1280, 470)),
+    "gradebook": ("gradebook-full", (20, 190, 1260, 745)),
+    "rubric-ai": ("rubric-ai-full", (15, 30, 1265, 480)),
+    "rubric-grading": ("rubric-grading-full", (0, 180, 1280, 600)),
+    "seating": ("seating-full", (0, 0, 1280, 720)),
+}
+if sys.argv[1:] == ["story"]:
+    STORY_OUT.mkdir(exist_ok=True)
+    for name, (src, box) in STORY.items():
+        im = Image.open(SHOTS / "story" / f"{src}.png").convert("RGB")
+        im.crop(tuple(v * 2 for v in box)).save(STORY_OUT / f"{name}.jpg", quality=88, optimize=True, progressive=True)
+    # The phone (Pixel 7, 2.625x): the note sheet over the class list, top part.
+    phone = Image.open(SHOTS / "story" / "phone-note.png").convert("RGB")
+    phone.crop((0, 0, phone.width, round(phone.width * 1.45))).save(STORY_OUT / "phone.jpg", quality=88, optimize=True)
+    # The printed exam: page 1 of 10b's print file, sharper than any screenshot of the preview.
+    pdf_clip(HERE / ".state/exam-10b.pdf", 0, pymupdf.Rect(20, 15, 575, 330), STORY_OUT / "exam-pdf.jpg", dpi=200)
+    print("story", len(STORY) + 2)
+    sys.exit()
 
 
 # User-guide details (capture.mjs guide-*), referenced from docs/user/ and docs/de/user/.

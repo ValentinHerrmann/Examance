@@ -12,13 +12,13 @@ Gegeben sind die Tabellen \texttt{Schueler(id, name, klasse)} und \texttt{Auslei
 \begin{Teilaufgabe}{Verbund}
 Gib die Namen aller Schüler der Klasse ${a} zusammen mit den Titeln der Bücher aus, die sie ausgeliehen haben.
 
-\LoesungLinien{\texttt{SELECT s.name, a.buch} \BE \\ \texttt{FROM Schueler s JOIN Ausleihe a ON a.schueler\_id = s.id} \BE \\ \texttt{WHERE s.klasse = '${a}'} \BE}{4}
+\LoesungLine{\texttt{SELECT s.name, a.buch} \BE \\ \texttt{FROM Schueler s JOIN Ausleihe a ON a.schueler\_id = s.id} \BE \\ \texttt{WHERE s.klasse = '${a}'} \BE}{4}
 \end{Teilaufgabe}
 
 \begin{Teilaufgabe}{Gruppieren}
 Gib für jede Klasse die Anzahl der Ausleihen seit dem ${b} aus, absteigend sortiert.
 
-\LoesungLinien{\texttt{SELECT s.klasse, COUNT(*) AS anzahl} \BE \\ \texttt{\ldots\ WHERE a.datum >= '${b}' GROUP BY s.klasse} \BE \\ \texttt{ORDER BY anzahl DESC} \BE}{4}
+\LoesungLine{\texttt{SELECT s.klasse, COUNT(*) AS anzahl} \BE \\ \texttt{\ldots\ WHERE a.datum >= '${b}' GROUP BY s.klasse} \BE \\ \texttt{ORDER BY anzahl DESC} \BE}{4}
 \end{Teilaufgabe}
 \end{Aufgabe}`;
 
@@ -51,11 +51,19 @@ const ids = readState('content.json', {});
 if (!ids.exercise) {
   const r = await mcp.call('exercise_create', { name: 'SQL-Abfragen mit JOIN', latex_body: join('10b', '01.09.2026'), topic_tag: 'Datenbanken', grade: '10', subject: 'Informatik' });
   ids.exercise = r.id ?? r.exercise_id;
+  ids.fixed = true;
   writeState('content.json', ids);
 }
 if (!ids.variant) {
   const r = await mcp.call('exercise_create_variant', { exercise_id: ids.exercise, variant_key: 'B', latex_body: join('10a', '15.09.2026') });
   ids.variant = r.id ?? r.exercise_id;
+  writeState('content.json', ids);
+}
+// Runs before this fix used a macro that does not exist; the agent's update leaves the broken text in the version history.
+if (!ids.fixed) {
+  await mcp.call('exercise_update', { exercise_id: ids.exercise, latex_body: join('10b', '01.09.2026') });
+  await mcp.call('exercise_update', { exercise_id: ids.variant, latex_body: join('10a', '15.09.2026') });
+  ids.fixed = true;
   writeState('content.json', ids);
 }
 if (!ids.sheet) {
