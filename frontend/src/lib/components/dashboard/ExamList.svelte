@@ -14,7 +14,6 @@
   import { examDateUnclear, schoolYearLabel, sectionExams, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import ExamSummary from "#lib/components/exam/ExamSummary.svelte";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import type { ExamLogoPreview } from "#lib/latex/logo";
 
   interface Props {
@@ -182,5 +181,8 @@
 {/snippet}
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onExerciseSaved?.()} />
+  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
+  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
+    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onExerciseSaved?.()} />
+  {/await}
 {/if}

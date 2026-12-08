@@ -12,7 +12,6 @@
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
   import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
@@ -672,7 +671,10 @@
 />
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => {}} />
+  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
+  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
+    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => {}} />
+  {/await}
 {/if}
 
 <style>

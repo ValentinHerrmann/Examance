@@ -23,7 +23,6 @@
   import KpiSummaryBar from '#lib/components/analytics/KpiSummaryBar.svelte';
   import OverallScoreHistogram from '#lib/components/analytics/OverallScoreHistogram.svelte';
   import VariantFairnessTable from '#lib/components/analytics/VariantFairnessTable.svelte';
-  import ExerciseEditorModal from '#lib/components/ExerciseEditorModal.svelte';
   import ExerciseQualityTable from '#lib/components/analytics/ExerciseQualityTable.svelte';
   import { Alert, Button, Card, ConfirmDialog, PageShell, PageHeader, actionIcons } from '#lib/components/ui';
   import { mergeKeptStatistics } from '#lib/analytics/keptStatistics';
@@ -535,5 +534,8 @@
 />
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => loadAnalytics()} />
+  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
+  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
+    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => loadAnalytics()} />
+  {/await}
 {/if}

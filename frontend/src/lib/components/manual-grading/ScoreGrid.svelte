@@ -13,7 +13,6 @@
   import { createAutosave } from "#lib/utils/autosave";
   import { gradeHref } from "#lib/utils/links";
   import { createSubmissionResolver } from "#lib/grading/submissionResolver";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import ScoreInputCell from "./ScoreInputCell.svelte";
 
   interface Props {
@@ -439,5 +438,8 @@
 </div>
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
+  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
+  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
+    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
+  {/await}
 {/if}
