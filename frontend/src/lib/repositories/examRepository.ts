@@ -2,6 +2,7 @@ import type { CourseExamFields } from '#lib/courses/courseExamFields';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
+import { deleteSubmissionRows } from '#lib/db/submissionRows';
 import { resultsAreLocal, storagePolicyStore } from '#lib/stores/storagePolicy';
 import { decryptExam } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, mapExamRecordToApi, NEW_EXAM } from '#lib/exam/examMapping';
@@ -174,9 +175,7 @@ export const examRepository = {
       await captureLocal(opts, { kind: 'exam', examId: id, rows: await storedExamRows(id) });
     }
 
-    const submissionIds = (await db.submissions.where('examId').equals(id).toArray()).map(
-      (s) => s.id
-    );
+    const submissionIds = (await db.submissions.where('examId').equals(id).primaryKeys()) as string[];
     const exerciseIds = (await db.exercises.where('examId').equals(id).toArray()).map((e) => e.id);
 
     await db.transaction(
@@ -187,6 +186,7 @@ export const examRepository = {
         db.examExercises,
         db.examMcGroups,
         db.submissions,
+        db.submissionBlobs,
         db.students,
         db.examStudents,
         db.exerciseScores,
@@ -203,7 +203,7 @@ export const examRepository = {
         await db.exercises.where('examId').equals(id).delete();
         await db.examExercises.where('examId').equals(id).delete();
         await db.examMcGroups.where('examId').equals(id).delete();
-        await db.submissions.where('examId').equals(id).delete();
+        await deleteSubmissionRows((await db.submissions.where('examId').equals(id).primaryKeys()) as string[]);
         await db.examStudents.where('examId').equals(id).delete();
         await db.students.where('examId').equals(id).delete();
         // One template per version, all under the exam's id index.

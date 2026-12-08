@@ -1,5 +1,6 @@
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
+import { deleteSubmissionRows, getSubmissionRow, getSubmissionRows, putSubmissionRows, type BlobParts } from '#lib/db/submissionRows';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptSubmission, decryptSubmission } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
@@ -13,9 +14,27 @@ import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 
 
-/** Query-string suffix for the list endpoint's scan-bytes opt-in. */
-const includeScansQS = (includeScans: boolean | undefined) =>
-  includeScans ? '?include_scans=true' : '';
+/**
+ * What a list read carries besides the metadata, the same in both modes (issue #414); `hasScan`/`hasAnnotations` are always set.
+ * `includeScans`: every scan's sealed bytes (`scanCt`/`scanIv`). `includeAnnotations`: every annotation layer (`annotationCt`/`annotationIv`).
+ * Off by default: only export/archive, MC re-runs and the grading session's strokes need them; a single record comes whole from `getById`.
+ */
+export type SubmissionListOpts = { includeScans?: boolean; includeAnnotations?: boolean };
+
+/** Query string of the list endpoint's opt-ins. */
+function listQS(opts: SubmissionListOpts): string {
+  const params = [opts.includeScans && 'include_scans=true', opts.includeAnnotations && 'include_annotations=true'].filter(Boolean);
+  return params.length ? `?${params.join('&')}` : '';
+}
+
+const blobParts = (opts: SubmissionListOpts): BlobParts => ({ scans: opts.includeScans, annotations: opts.includeAnnotations });
+
+/** Decrypts stored rows; the presence flags are not codec fields, so they are carried over. */
+function openRows(rows: SubmissionRecord[], key: CryptoKey | null): Promise<SubmissionRecord[]> {
+  return Promise.all(
+    rows.map(async (row) => ({ ...(await decryptSubmission(row, key)), hasScan: row.hasScan, hasAnnotations: row.hasAnnotations }))
+  );
+}
 
 /** The stored annotation layer changed since this tab read it (412 `ERR_ANNOTATIONS_CHANGED`, issue #361): an AI agent marked the scan meanwhile. Nothing was written; merge and save again. */
 export class AnnotationsChangedError extends Error {
@@ -92,14 +111,14 @@ async function saveLocal(submission: SubmissionRecord, key: CryptoKey | null, op
   // This browser stores keyed rows only, so a record read before the re-key cannot write its old value back.
   const keyed: SubmissionRecord =
     submission.pseudonymVersion === 2 ? submission : { ...submission, pseudonymHmac: await joinKey(submission), pseudonymVersion: 2 };
-  const stored = await db.submissions.get(submission.id);
+  const stored = await getSubmissionRow(submission.id);
   // A legacy plaintext row holds its total in the clear, so it moves into the new sealed payload.
   const legacyTotal = stored && !stored.payloadCt && keyed.totalScore === undefined && !opts.clearTotal ? stored.totalScore : undefined;
   const encrypted = await encryptSubmission(legacyTotal === undefined ? keyed : { ...keyed, totalScore: legacyTotal }, key);
   const row = mergeStoredRow(stored, encrypted, keyed, opts);
   // Like the server: only an explicit write changes the count.
   row.tiltedPages = opts.tilt === undefined ? (stored?.tiltedPages ?? null) : opts.tilt;
-  await db.submissions.put(row);
+  await putSubmissionRows([row]);
 }
 
 /** All-server write: the upsert, then the total clear it cannot express. */
@@ -125,20 +144,14 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
 }
 
 export const submissionRepository = {
-    /** @param knownExams exams the caller already has, avoiding a second `/exams` fetch. */
-    /**
-     * @param opts.includeScans Ship every submission's scan PDF too. Off by default (a list is metadata;
-     *   `hasScan` says whether one exists): only export/archive and bulk scan flows needing all bytes
-     *   should set it; otherwise load lazily via `getById`. Ignored in local mode (Dexie has it all decrypted).
-     */
+  /** @param knownExams exams the caller already has, avoiding a second `/exams` fetch. @param opts see `SubmissionListOpts`. */
   async getAll(
     key: CryptoKey | null,
     knownExams?: { id: string }[],
-    opts: { includeScans?: boolean } = {}
+    opts: SubmissionListOpts = {}
   ): Promise<SubmissionRecord[]> {
     if (resultsAreLocal()) {
-      const raw = await db.submissions.toArray();
-      return Promise.all(raw.map((sub) => decryptSubmission(sub, key)));
+      return openRows(await getSubmissionRows(null, blobParts(opts)), key);
     } else {
       // Remote mode: backend has no /submissions endpoint, so fetch per-exam
       const exams = knownExams ?? (await examRepository.getAll(key));
@@ -146,7 +159,7 @@ export const submissionRepository = {
       const perExam = await Promise.all(
         exams.map(async (exam) => {
           const rawList = await api.get<any[]>(
-            `/exams/${exam.id}/submissions${includeScansQS(opts.includeScans)}`,
+            `/exams/${exam.id}/submissions${listQS(opts)}`,
             { silentError: true }
           );
           return rawList.map((s: any) => mapApiToSubmissionRecord(s, exam.id));
@@ -156,28 +169,29 @@ export const submissionRepository = {
     }
   },
 
+  /** @param opts see `SubmissionListOpts`. */
   async getByExamId(
     examId: string,
     key: CryptoKey | null,
-    opts: { includeScans?: boolean } = {}
+    opts: SubmissionListOpts = {}
   ): Promise<SubmissionRecord[]> {
     if (resultsAreLocal()) {
-      const raw = await db.submissions.where('examId').equals(examId).toArray();
-      return Promise.all(raw.map((sub) => decryptSubmission(sub, key)));
+      return openRows(await getSubmissionRows(examId, blobParts(opts)), key);
     } else {
       // silentError: a failed read throws and the caller reports it; never "no submissions".
       const rawList = await api.get<any[]>(
-        `/exams/${examId}/submissions${includeScansQS(opts.includeScans)}`,
+        `/exams/${examId}/submissions${listQS(opts)}`,
         { silentError: true }
       );
       return rawList.map((s: any) => mapApiToSubmissionRecord(s, examId));
     }
   },
 
+  /** One submission whole: scan and annotation layer included in both modes. */
   async getById(examId: string, id: string, key: CryptoKey | null): Promise<SubmissionRecord | null> {
     if (resultsAreLocal()) {
-      const raw = await db.submissions.get(id);
-      return raw ? decryptSubmission(raw, key) : null;
+      const raw = await getSubmissionRow(id);
+      return raw ? (await openRows([raw], key))[0] : null;
     } else {
       try {
         const s = await api.get<any>(`/exams/${examId}/submissions/${id}`, { silentError: true });
@@ -215,7 +229,7 @@ export const submissionRepository = {
       });
       await db.exerciseScores.where('submissionId').equals(id).delete();
       await db.gradingReviews.where('submissionId').equals(id).delete();
-      await db.submissions.delete(id);
+      await deleteSubmissionRows([id]);
     } else {
       // The server deletes (and trashes) the scores with the submission; the local mirror goes too, so a fallback read cannot resurrect them.
       await db.exerciseScores.where('submissionId').equals(id).delete();
@@ -234,7 +248,7 @@ export const submissionRepository = {
     markStatisticsDirty(examId);
 
     if (resultsAreLocal()) {
-      const raw = await db.submissions.get(id);
+      const raw = await getSubmissionRow(id);
       const { exerciseScores } = await storedSubmissionRows(id);
       await captureLocal(opts, {
         kind: 'grading',
@@ -254,7 +268,7 @@ export const submissionRepository = {
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
       const encrypted = await encryptSubmission(sub, key);
-      await db.submissions.put(encrypted);
+      await putSubmissionRows([encrypted]);
     } else {
       // all-server mode: use dedicated DELETE /grading endpoint which atomically clears total_score, annotations and the per-exercise scores in a single request. The local mirror goes too, so a fallback read cannot resurrect them.
       await db.exerciseScores.where('submissionId').equals(id).delete();

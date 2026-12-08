@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { scoreToWrite } from "#lib/grading/scoreInput";
   import { contentHref } from "#lib/utils/links";
@@ -438,8 +439,5 @@
 </div>
 
 {#if editEx}
-  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
-  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
-    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
-  {/await}
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
 {/if}

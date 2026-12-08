@@ -121,6 +121,7 @@ def auth_response(
     outcome: Literal["ok", "factor_required", "enroll_required", "approval_pending"],
     amr: list[str],
     available: list[str] | None = None,
+    access_expires_at: datetime | None = None,
 ) -> AuthResponse:
     return AuthResponse(
         id=teacher.id,
@@ -129,6 +130,7 @@ def auth_response(
         status=outcome,
         satisfied=amr,
         available=available or [],
+        access_expires_at=access_expires_at,
     )
 
 
@@ -141,8 +143,8 @@ async def issue_pending(response: Response, teacher: Teacher, scope: str, amr: l
 
 def _issue_session(
     db: AsyncSession, response: Response, teacher: Teacher, amr: list[str]
-) -> None:
-    """Start a full session: access + refresh token, the revocable refresh row, both cookies."""
+) -> datetime:
+    """Start a full session: access + refresh token, the revocable refresh row, both cookies; returns when the access token expires."""
     access_token = create_access_token(
         teacher.id, teacher.email, teacher.role, scope="full", amr=amr
     )
@@ -160,6 +162,7 @@ def _issue_session(
         refresh_jwt,
         refresh_max_age=settings.REFRESH_TOKEN_TTL_DAYS * 86400,
     )
+    return datetime.fromtimestamp(decode_token(access_token)["exp"], tz=UTC)
 
 
 @router.post(
@@ -214,10 +217,10 @@ async def change_password(
         .where(RefreshToken.teacher_id == teacher.id, RefreshToken.revoked.is_(False))
         .values(revoked=True)
     )
-    _issue_session(db, response, teacher, session.amr)
+    access_expires_at = _issue_session(db, response, teacher, session.amr)
     await audit_svc.log(db, request, teacher, "PASSWORD_CHANGED")
 
-    return {"message": "Password changed."}
+    return {"message": "Password changed.", "access_expires_at": access_expires_at.isoformat()}
 
 
 async def advance_sign_in(
@@ -269,9 +272,9 @@ async def advance_sign_in(
     await maintenance.ensure_sign_in_allowed(db, teacher.role)
     await login_throttle.register_success(db, teacher.email, teacher, session_issued=True)
 
-    _issue_session(db, response, teacher, amr)
+    access_expires_at = _issue_session(db, response, teacher, amr)
     await audit_svc.log(db, request, teacher, "LOGIN")
-    return auth_response(teacher, "ok", amr)
+    return auth_response(teacher, "ok", amr, access_expires_at=access_expires_at)
 
 
 def _factor_already_presented() -> HTTPException:
@@ -595,8 +598,8 @@ async def refresh(
             [] if scope == "enroll" else await auth_policy.remaining_factors(db, teacher, amr),
         )
 
-    _issue_session(db, response, teacher, amr)
-    return auth_response(teacher, "ok", amr)
+    access_expires_at = _issue_session(db, response, teacher, amr)
+    return auth_response(teacher, "ok", amr, access_expires_at=access_expires_at)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

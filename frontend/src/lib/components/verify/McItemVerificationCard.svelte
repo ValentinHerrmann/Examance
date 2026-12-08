@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { onMount, untrack } from "svelte";
   import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from "#lib/db/schema";
   import {
@@ -671,10 +672,7 @@
 />
 
 {#if editEx}
-  <!-- Lazy: the editor pulls CodeMirror and the PDF preview, which list routes must not load up front. -->
-  {#await import("#lib/components/ExerciseEditorModal.svelte") then { default: ExerciseEditorModal }}
-    <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => {}} />
-  {/await}
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} />
 {/if}
 
 <style>

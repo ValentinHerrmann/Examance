@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import delete, select, update
+from sqlalchemy.orm import defer
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +34,13 @@ from app.services import scan_storage, trash
 from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
-from app.services.scan_storage import has_scan, load_scan, store_scan
+from app.services.scan_storage import (
+    SCAN_IV_HEADER,
+    SEALED_MEDIA_TYPE,
+    has_scan,
+    load_scan,
+    store_scan,
+)
 from app.services.tokens import rowcount
 
 
@@ -106,9 +113,11 @@ def _to_response(
     *,
     pseudonym_version: int,
     scan_present: bool | None = None,
+    annotations_present: bool | None = None,
     **overrides: Any,
 ) -> SubmissionResponse:
-    """A submission without scan bytes; *overrides* add them or replace a field. Pass *scan_present* when known: `has_scan` reads a deferred column, which a fresh row lacks. *pseudonym_version* is the exam's, so a client never guesses how the value was keyed."""
+    """A submission without scan bytes; *overrides* add them or replace a field. Pass *scan_present* when known: `has_scan` reads a deferred column, which a fresh row lacks. *annotations_present* given means the layer was deferred and is left out. *pseudonym_version* is the exam's, so a client never guesses how the value was keyed."""
+    layer = sub.annotation_ciphertext if annotations_present is None else None
     return SubmissionResponse(
         id=sub.id,
         exam_id=sub.exam_id,
@@ -118,11 +127,11 @@ def _to_response(
         version_id=sub.version_id,
         tilted_pages=sub.tilted_pages,
         scan_iv_b64=encode_b64_or_none(sub.scan_iv),
-        annotation_ciphertext_b64=encode_b64_or_none(sub.annotation_ciphertext),
+        annotation_ciphertext_b64=encode_b64_or_none(layer),
         annotation_iv_b64=encode_b64_or_none(sub.annotation_iv),
         created_at=sub.created_at,
         has_scan=has_scan(sub) if scan_present is None else scan_present,
-        has_annotations=bool(sub.annotation_ciphertext),
+        has_annotations=bool(layer) if annotations_present is None else annotations_present,
     ).model_copy(update=overrides)
 
 
@@ -150,32 +159,40 @@ async def list_submissions(
             "default: the scan PDF is the bulk of a submission's payload, so an "
             "overview listing all of an exam's submissions must not ship every "
             "scan just to show a table. Use has_scan for a presence indicator, "
-            "and GET /exams/{id}/submissions/{sub_id} to fetch one scan's bytes "
+            "and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes "
             "on demand."
+        ))] = False,
+    include_annotations: Annotated[bool, Query(description=(
+            "Include annotation_ciphertext_b64 for every submission. Off by default "
+            "(issue #414): has_annotations tells whether a layer exists and "
+            "annotation_iv_b64 which one, so a client fetches a layer only when it "
+            "opens that submission (GET /exams/{id}/submissions/{sub_id})."
         ))] = False,
 ) -> list[SubmissionResponse]:
     """List all non-deleted submissions for an exam."""
     # A `results:read` agent token reaches this list too; scans and annotations stay `scans:read` (issue #361).
     no_scans = agent_lacks(request, SCANS_READ)
-    if include_scans and no_scans:
+    if (include_scans or include_annotations) and no_scans:
         raise agent_scope_refused("This agent token lacks the permission to read scans.")
-    result = await db.execute(
-        select(ScanSubmission).where(
-            ScanSubmission.exam_id == exam.id,
-            ScanSubmission.deleted_at.is_(None),
-        )
+    query = select(ScanSubmission, ScanSubmission.annotation_ciphertext.is_not(None)).where(
+        ScanSubmission.exam_id == exam.id,
+        ScanSubmission.deleted_at.is_(None),
     )
-    subs = result.scalars().all()
-    scans = {s.id: await load_scan(db, s) for s in subs} if include_scans else {}
+    if not include_annotations:
+        # The layers are the bulk of a list without scans; never read them from the database.
+        query = query.options(defer(ScanSubmission.annotation_ciphertext))
+    rows = (await db.execute(query)).tuples().all()
+    scans = {s.id: await load_scan(db, s) for s, _ in rows} if include_scans else {}
     return [
         _to_response(
             s,
             pseudonym_version=exam.pseudonym_version,
+            annotations_present=None if include_annotations else layered,
             scan_ciphertext_b64=encode_b64_or_none(scans.get(s.id)),
             scan_iv_b64=encode_b64_or_none(s.scan_iv) if include_scans else None,
             **({"annotation_ciphertext_b64": None, "annotation_iv_b64": None} if no_scans else {}),
         )
-        for s in subs
+        for s, layered in rows
     ]
 
 
@@ -397,14 +414,39 @@ async def upload_submission(
 async def get_submission(
     db: DB,
     sub: Annotated[ScanSubmission, Depends(_live_submission)],
+    include_scan: Annotated[bool, Query(description=(
+            "Include scan_ciphertext_b64. Pass false to read only the annotation layer "
+            "and fetch the scan as raw bytes from GET .../{sub_id}/scan (issue #414)."
+        ))] = True,
 ) -> SubmissionResponse:
     """Download encrypted scan submission by ID."""
     return _to_response(
         sub,
         pseudonym_version=await _exam_pseudonym_version(db, sub),
-        scan_ciphertext_b64=encode_b64_or_none(await load_scan(db, sub)),
+        scan_ciphertext_b64=encode_b64_or_none(await load_scan(db, sub)) if include_scan else None,
         scan_iv_b64=encode_b64(sub.scan_iv),
     )
+
+
+@router.get(
+    "/{sub_id}/scan",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {SEALED_MEDIA_TYPE: {}},
+            "description": f"The sealed scan as raw bytes; its AES-GCM IV (base64) is in `{SCAN_IV_HEADER}`.",
+        },
+        404: {"description": "No such live submission in an own exam, or it has no scan."},
+    },
+)
+async def get_submission_scan(db: DB, sub: LiveSubmission) -> Response:
+    """The sealed scan as raw bytes (issue #414): a third smaller than base64 in JSON and never parsed."""
+    data = await load_scan(db, sub)
+    if data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This submission has no scan.")
+    # Personal data: never in a shared or disk cache.
+    headers = {SCAN_IV_HEADER: encode_b64(sub.scan_iv), "Cache-Control": "no-store"}
+    return Response(content=data, media_type=SEALED_MEDIA_TYPE, headers=headers)
 
 
 @router.patch(

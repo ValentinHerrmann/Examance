@@ -75,7 +75,8 @@ export async function workspaceIsEmpty(): Promise<boolean> {
 /** Result rows held in this browser (what `hybrid` keeps local: exam results, courses, gradebook, participation); what a move carries. */
 export async function localResultCount(): Promise<number> {
   if (!db.examStudents) return 0;
-  const counts = await Promise.all(localResultTables().map((t) => t.count()));
+  // A blob row is part of its submission's entry, not an entry of its own.
+  const counts = await Promise.all(localResultTables().filter((t) => t !== db.submissionBlobs).map((t) => t.count()));
   return counts.reduce((a, b) => a + b, 0);
 }
 

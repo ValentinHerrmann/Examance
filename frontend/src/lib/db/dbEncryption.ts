@@ -257,7 +257,7 @@ export function openCompiledPdf(slotKey: string, ct: Uint8Array, iv: Uint8Array,
 import { examRepository } from '#lib/repositories/examRepository';
 import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
-import { submissionRepository } from '#lib/repositories/submissionRepository';
+import { submissionRepository, type SubmissionListOpts } from '#lib/repositories/submissionRepository';
 
 export async function loadExamsEncrypted(key: CryptoKey | null): Promise<ExamRecord[]> {
   return examRepository.getAll(key);
@@ -296,7 +296,7 @@ export async function saveStudentEncrypted(student: StudentRecord, key: CryptoKe
 
 export async function loadSubmissionsEncrypted(
   key: CryptoKey | null,
-  opts: { includeScans?: boolean } = {}
+  opts: SubmissionListOpts = {}
 ): Promise<SubmissionRecord[]> {
   return submissionRepository.getAll(key, undefined, opts);
 }

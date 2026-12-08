@@ -16,7 +16,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Graded PDFs of a whole exam → `export/examExport.ts` (`loadResults`, `forEachGradedPdf`; the ZIP export and result sharing both use them).
 - Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).
 - Combined graded print PDF → `renderCombinedGradedPdf`.
-- Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts).
+- Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts); `DEFAULT_REVIEW_PRINT` lives in `export/reviewPrintDefaults.ts` so eager UI does not import the PDF code.
 - An SVG drawing as PNG, SVG or vector PDF → `components/stats/chartExport.ts` (`svgToPng(markup, fit)` with `PNG_FIT` or `PNG_4K`, `svgToPdf(markup, title, { paper?, fonts? })` onto a page, `fonts: embedUnicodeFonts` from `lib/pdf/unicodeFont.ts` for any Unicode text (its `boldMeasure()` measures in that font); only `rect`/`line`/`path`/`text`); text for the standard PDF fonts → its `makeSafeText`. Charts and seating plans use it.
 - Review print choice → `components/export/ReviewPrintOptions` + `export/reviewPrintPrefs.ts` (export dialog, Archive, Scan page, Share page; `docs/dev/grading_review.md`).
 - Examtimer file and link → `lib/export/examTimer.ts` + `exam/ExamTimerDialog` (#265, `docs/dev/time_extensions.md`).
@@ -62,6 +62,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Dialogs and UI primitives
 
+- Exercise editor from a list or grading page → `exercises/LazyExerciseEditorModal` (loads CodeMirror on open, #414).
 - Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
