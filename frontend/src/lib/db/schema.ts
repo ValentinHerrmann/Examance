@@ -500,7 +500,8 @@ export interface GradingScheme {
   /** Also show the whole-year average (Sek I: Jahreszeugnis). */
   yearAverage: boolean;
   /** How participation notes suggest a grade (issue #389); absent = the mean of valued notes. */
-  participation?: ParticipationCalc;
+  participation?: ParticipationCalc;  /** Overall average that flags a student as at risk in the table (at or worse than it); absent = grade 4.5 / below 5 points (`riskThresholdOf`). */
+  riskThreshold?: number;
 }
 
 /** One step of a points-mode participation scheme: a points sum of at least `minPoints` suggests `value` on the course scale. */
