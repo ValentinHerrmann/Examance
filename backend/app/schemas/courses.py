@@ -38,6 +38,8 @@ class CourseUpdate(BaseModel):
     archived: bool | None = None
     # Absent keeps the stored details; null clears them (the move to hybrid).
     details: SealedIn | None = None
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE`. Agent tokens must send it.
+    expected_updated_at: datetime | None = None
 
 
 class CourseResponse(BaseModel):

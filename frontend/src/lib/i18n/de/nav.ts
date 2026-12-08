@@ -1,7 +1,7 @@
 export const nav = {
     home: 'Start',
     dashboard: 'Prüfungen',
-    exerciseLibrary: 'Aufgabenbibliothek',
+    exerciseLibrary: 'Aufgaben',
     courses: 'Kurse',
     rubrics: 'Bewertungsbögen',
     analytics: 'Auswertung',

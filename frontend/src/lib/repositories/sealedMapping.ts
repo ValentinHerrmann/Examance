@@ -1,6 +1,6 @@
 /** API rows of courses, the roster and the gradebook as records and back (issues #374, #375). Pure: the agent connector maps with it too, so it never imports a store, Dexie or the API client. */
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
-import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, RosterStudentRecord } from '#lib/db/schema';
+import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, ParticipationNoteRecord, RosterStudentRecord } from '#lib/db/schema';
 
 /** A sealed payload as the API carries it (roster and gradebook rows). */
 export interface SealedApi {
@@ -14,6 +14,8 @@ export interface CourseApi {
   title: string;
   archived_at?: string | null;
   created_at?: string;
+  /** Sent back as `expected_updated_at` by writers that must not overwrite a newer copy (the agent connector). */
+  updated_at?: string;
   details?: SealedApi | null;
 }
 
@@ -57,6 +59,23 @@ export function sealedFields(row: SealedApi | null | undefined): { payloadCt?: U
   if (!row) return {};
   return { payloadCt: base64ToUint8Array(row.payload_ciphertext_b64), payloadIv: base64ToUint8Array(row.payload_iv_b64) };
 }
+
+export interface NoteApi extends SealedApi {
+  id: string;
+  course_id: string;
+  student_id: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const mapApiToParticipationNote = (row: NoteApi): ParticipationNoteRecord => ({
+  id: row.id,
+  courseId: row.course_id,
+  studentId: row.student_id,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  ...sealedFields(row),
+});
 
 export function mapApiToCourse(row: CourseApi): CourseRecord {
   return { id: row.id, title: row.title, archivedAt: row.archived_at ?? null, createdAt: row.created_at, ...sealedFields(row.details) };
