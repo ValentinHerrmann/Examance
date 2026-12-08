@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -266,6 +266,25 @@ async def list_for_exam(
         .order_by(ResultShare.created_at)
     )
     return [(share, review) for share, review in rows.all()]
+
+
+async def open_objection_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Per exam, the students whose objection on a live share awaits an answer (issue #226): the exam sidebar's badge."""
+    if not exam_ids:
+        return {}
+    rows = await db.execute(
+        select(ResultShare.exam_id, func.count(distinct(ResultShare.student_key)))
+        .join(ResultShareReview, ResultShareReview.share_id == ResultShare.id)
+        .where(
+            ResultShare.exam_id.in_(exam_ids),
+            ResultShare.expires_at > datetime.now(UTC),
+            ResultShareReview.submitted_at.is_not(None),
+            # A reply without the flag (null) predates it and counts as complete, as in the client.
+            or_(ResultShareReview.replied_at.is_(None), ResultShareReview.reply_complete.is_(False)),
+        )
+        .group_by(ResultShare.exam_id)
+    )
+    return {exam_id: count for exam_id, count in rows.tuples().all()}
 
 
 async def revoke(db: AsyncSession, exam_id: uuid.UUID, share_ids: Iterable[uuid.UUID] | None) -> int:

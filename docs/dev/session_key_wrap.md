@@ -63,3 +63,7 @@ Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_fl
 - Any server-side password write (admin reset, `cli.py set-password`, completing a reset) must call `invalidate_password_wrap`: the server cannot re-wrap a key it has never seen, and marking the wrap stale sends the teacher to the recovery code instead of a vault of blank fields.
 - Credential IDs arrive as standard or base64url (the passkey list and `rawId` use base64url): decode only with `schemas/binary.decode_credential_id` and compare decoded bytes.
 - `encryption_salt_b64` on student uploads carries the `key_id`, not a salt (historical name).
+
+## Argon2 off the main thread (#414)
+
+The Argon2id hash of `deriveArgon2Key` runs in a per-call module worker (`lib/workers/argon2Worker.ts`, spawned by `spawnArgon2Worker`), with the same parameters (`ARGON2_PARAMS` in `crypto/argon2Core.ts`, the one core shared with the fallback) and output. The worker is terminated after each derivation, so no secret outlives the call. If it cannot start (no `Worker`, script blocked) the identical hash runs on the main thread; an error reported by a started worker surfaces as `Argon2UnavailableError`, never a retry. `vite.config.ts` gives worker bundles the argon2 UMD fix and the `.wasm` external of the app build.

@@ -10,7 +10,7 @@ vi.mock('#lib/repositories/reviewRepository', () => ({ reviewRepository: { listB
 vi.mock('#lib/grading/scoreBoxes', () => ({ loadScoreBoxContext: vi.fn(async () => null) }));
 
 const { addGradedScans, forEachGradedPdf } = await import('#lib/export/examExport');
-const { DEFAULT_REVIEW_PRINT } = await import('#lib/export/reviewPrint');
+const { DEFAULT_REVIEW_PRINT } = await import('#lib/export/reviewPrintDefaults');
 
 const sub = (id: string) => ({ id, examId: 'exam-1', pseudonymHmac: id, createdAt: '', hasScan: true });
 

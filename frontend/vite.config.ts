@@ -163,6 +163,10 @@ export default defineConfig(({ mode }) => {
     },
     worker: {
       format: 'es',
+      // The Argon2 worker bundles the same UMD build; worker bundles do not inherit `plugins`.
+      plugins: () => [argon2BundlePlugin()],
+      // Same as the app build: the unbundled argon2-browser fallback must not pull argon2.wasm (top-level await) into the worker.
+      rolldownOptions: { external: [/\.wasm$/] },
     },
     optimizeDeps: {
       exclude: ['argon2-browser'],

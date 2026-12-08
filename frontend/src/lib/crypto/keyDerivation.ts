@@ -2,41 +2,10 @@
 
 import { toArrayBuffer } from './aesGcm';
 
-export const ArgonType = {
-  Argon2d: 0,
-  Argon2i: 1,
-  Argon2id: 2,
-};
+import { Argon2UnavailableError, argon2idHash } from './argon2Core';
+import { spawnArgon2Worker } from '#lib/workers/spawn';
 
-async function getArgon2(): Promise<any> {
-  // Never a pre-existing global: any script on the page could have planted a fake `argon2` there.
-  const planted = (globalThis as any).argon2;
-  try {
-    // @ts-expect-error — argon2-browser ships no types for the bundled build
-    const argon2Module = await import('argon2-browser/dist/argon2-bundled.min.js');
-    const mod: any = (argon2Module as any).default || argon2Module;
-    if (mod && typeof mod.hash === 'function') {
-      return mod;
-    }
-    // The UMD build may only register itself globally; accept that object, not one found before the import.
-    const registered = (globalThis as any).argon2;
-    if (registered && registered !== planted && typeof registered.hash === 'function') {
-      return registered;
-    }
-  } catch {
-    // Try main package export as secondary fallback
-  }
-  try {
-    const argon2Module = await import('argon2-browser');
-    const mod: any = (argon2Module as any).default || argon2Module;
-    if (mod && typeof mod.hash === 'function') {
-      return mod;
-    }
-  } catch {
-    // Ignore resolution errors
-  }
-  throw new Error('Argon2 library could not be resolved');
-}
+export { Argon2UnavailableError, ArgonType } from './argon2Core';
 
 /** 16-byte random salt for Argon2id key derivation. */
 export function generateSalt(): Uint8Array {
@@ -114,12 +83,46 @@ export async function derivePbkdf2Key(
   return { masterKey, rawKey };
 }
 
-/** Argon2 could not be loaded, and the caller cannot silently use something else. */
-export class Argon2UnavailableError extends Error {
-  constructor(cause?: unknown) {
-    super(`Argon2 is not available in this browser right now: ${String(cause)}`);
-    this.name = 'Argon2UnavailableError';
+/** Argon2id off the UI thread; a throwaway worker per derivation, so no secret outlives the call. A worker that cannot start (no `Worker`, blocked script) falls back to the identical main-thread hash; an error reported by a started worker is final, never retried. */
+async function argon2idOffMainThread(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  if (typeof Worker !== 'undefined') {
+    try {
+      return await hashInWorker(password, salt);
+    } catch (err) {
+      if (!(err instanceof WorkerStartError)) throw new Argon2UnavailableError(err);
+    }
   }
+  try {
+    return await argon2idHash(password, salt);
+  } catch (err) {
+    throw new Argon2UnavailableError(err);
+  }
+}
+
+/** The worker never ran the hash (creation or script load failed). */
+class WorkerStartError extends Error {}
+
+function hashInWorker(password: string, salt: Uint8Array): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker;
+    try {
+      worker = spawnArgon2Worker();
+    } catch (err) {
+      reject(new WorkerStartError(String(err)));
+      return;
+    }
+    const finish = (settle: () => void) => {
+      worker.terminate();
+      settle();
+    };
+    worker.onmessage = (e: MessageEvent<{ hash: Uint8Array } | { error: string }>) =>
+      finish(() => ('hash' in e.data ? resolve(e.data.hash) : reject(new Error(e.data.error))));
+    worker.onerror = (e) => finish(() => reject(new WorkerStartError(e.message)));
+    const pass = new TextEncoder().encode(password);
+    const saltCopy = salt.slice();
+    // Transferred: the main-thread copy of the password bytes is detached, not merely unreferenced.
+    worker.postMessage({ pass, salt: saltCopy }, [pass.buffer, saltCopy.buffer]);
+  });
 }
 
 /** Argon2id, or an error; never a different KDF. Key *wrapping* must use this, not `deriveKey`: a wrap records its KDF, and a silent substitution writes an envelope only the other KDF can open, unrecoverable once the transient condition passes. */
@@ -127,28 +130,7 @@ export async function deriveArgon2Key(
   password: string,
   salt: Uint8Array
 ): Promise<DerivedKeyResult> {
-  let argon2: any;
-  try {
-    argon2 = await getArgon2();
-  } catch (err) {
-    throw new Argon2UnavailableError(err);
-  }
-
-  let rawKey: Uint8Array;
-  try {
-    const result = await argon2.hash({
-      pass: password,
-      salt,
-      type: ArgonType.Argon2id,
-      time: 3,
-      mem: 65536, // 64 MB
-      parallelism: 4,
-      hashLen: 32,
-    });
-    rawKey = new Uint8Array(result.hash);
-  } catch (err) {
-    throw new Argon2UnavailableError(err);
-  }
+  const rawKey = await argon2idOffMainThread(password, salt);
 
   const masterKey = await crypto.subtle.importKey(
     'raw',

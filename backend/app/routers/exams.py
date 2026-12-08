@@ -6,7 +6,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import Select, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from app.schemas.exam import (
     ExamCreate,
     ExamDuplicate,
     ExamResponse,
+    ExamSummaryResponse,
     ExamUpdate,
     ExerciseLinkCreate,
     ExerciseResponse,
@@ -48,6 +49,7 @@ from app.services.exam_queries import (
     find_own_exercise,
     load_exam_response,
     load_exam_responses,
+    load_exam_summaries,
 )
 from app.services.exam_versions import (
     apply_page_code_rule,
@@ -160,17 +162,12 @@ def _dedupe_exercise_links(
     return [kept[k] for k in order]
 
 
-@router.get("")
-async def list_exams(
-    db: DB,
-    teacher: CurrentTeacher,
-    grade: str | None = None,
-    subject: str | None = None,
-    search: str | None = None,
-) -> list[ExamResponse]:
-    """List all non-deleted exams belonging to the authenticated teacher."""
+def _own_exams(
+    teacher_id: uuid.UUID, grade: str | None, subject: str | None, search: str | None
+) -> Select[tuple[Exam]]:
+    """The teacher's live exams with the list filters, newest first."""
     query = select(Exam).where(
-        Exam.teacher_id == teacher.id,
+        Exam.teacher_id == teacher_id,
         Exam.deleted_at.is_(None),
     )
 
@@ -192,9 +189,33 @@ async def list_exams(
             )
         )
 
-    query = query.order_by(Exam.created_at.desc())
-    result = await db.execute(query)
+    return query.order_by(Exam.created_at.desc())
+
+
+@router.get("")
+async def list_exams(
+    db: DB,
+    teacher: CurrentTeacher,
+    grade: str | None = None,
+    subject: str | None = None,
+    search: str | None = None,
+) -> list[ExamResponse]:
+    """List all non-deleted exams belonging to the authenticated teacher."""
+    result = await db.execute(_own_exams(teacher.id, grade, subject, search))
     return await load_exam_responses(list(result.scalars().all()), db)
+
+
+@router.get("/summaries")
+async def list_exam_summaries(
+    db: DB,
+    teacher: CurrentTeacher,
+    grade: str | None = None,
+    subject: str | None = None,
+    search: str | None = None,
+) -> list[ExamSummaryResponse]:
+    """The same exams as `GET /exams` without LaTeX, exercises and MC groups, plus their counts: for overviews (issue #414)."""
+    result = await db.execute(_own_exams(teacher.id, grade, subject, search))
+    return await load_exam_summaries(list(result.scalars().all()), db)
 
 
 class _Versions:

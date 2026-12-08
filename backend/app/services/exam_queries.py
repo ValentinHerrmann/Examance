@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import Select, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.course import Course
@@ -12,14 +12,19 @@ from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
+from app.models.scan_submission import ScanSubmission
+from app.models.student_identity import StudentIdentity
 from app.schemas.exam import (
+    ExamFields,
     ExamMcGroupResponse,
     ExamResponse,
+    ExamSummaryResponse,
     ExamVersionResponse,
     ExerciseResponse,
     ExtraNotes,
 )
 from app.services.exam_versions import fetch_exam_versions, fetch_versions_for_exams
+from app.services.result_shares import open_objection_counts
 
 # (exercise, order_index, mc_group_id, sub_index, version_id): the exercise with its place in the exam; version None only for legacy links.
 ExerciseRow = tuple[Exercise, int, uuid.UUID | None, int | None, uuid.UUID | None]
@@ -31,6 +36,7 @@ _EXAM_COLUMNS = ExamResponse.model_fields.keys() - {
     "mc_groups",
     "versions",
 }
+_SUMMARY_COLUMNS = ExamFields.model_fields.keys() - {"extra_notes", "versions"}
 
 
 async def find_own_exam(db: AsyncSession, teacher_id: uuid.UUID, exam_id: uuid.UUID) -> Exam | None:
@@ -176,3 +182,67 @@ async def load_exam_responses(exams: list[Exam], db: AsyncSession) -> list[ExamR
     groups = await fetch_mc_groups_for_exams(ids, db)
     versions = await fetch_versions_for_exams(ids, db)
     return [exam_response(e, exercises[e.id], groups[e.id], versions[e.id]) for e in exams]
+
+
+async def _counts(db: AsyncSession, query: Select[tuple[uuid.UUID, int]]) -> dict[uuid.UUID, int]:
+    return {exam_id: count for exam_id, count in (await db.execute(query)).tuples().all()}
+
+
+async def _exercise_counts(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[uuid.UUID, int]:
+    """Distinct exercises per exam, so one linked in groups A and B counts once; legacy exams link via exercise.exam_id."""
+    linked = await _counts(
+        db,
+        select(ExamExercise.exam_id, func.count(distinct(ExamExercise.exercise_id)))
+        .where(ExamExercise.exam_id.in_(exam_ids))
+        .group_by(ExamExercise.exam_id),
+    )
+    legacy_ids = [exam_id for exam_id in exam_ids if exam_id not in linked]
+    if not legacy_ids:
+        return linked
+    legacy = await _counts(
+        db,
+        select(Exercise.exam_id, func.count(Exercise.id))  # type: ignore[arg-type]
+        .where(Exercise.exam_id.in_(legacy_ids))
+        .group_by(Exercise.exam_id),
+    )
+    return {**legacy, **linked}
+
+
+async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamSummaryResponse]:
+    """Overview rows for several exams: one grouped query per count, never one per exam (issue #414)."""
+    ids = [e.id for e in exams]
+    if not ids:
+        return []
+    versions = await fetch_versions_for_exams(ids, db)
+    exercises = await _exercise_counts(ids, db)
+    students = await _counts(
+        db,
+        select(StudentIdentity.exam_id, func.count())
+        .where(StudentIdentity.exam_id.in_(ids), StudentIdentity.deleted_at.is_(None))
+        .group_by(StudentIdentity.exam_id),
+    )
+    live_subs = (ScanSubmission.exam_id.in_(ids), ScanSubmission.deleted_at.is_(None))
+    submissions = await _counts(
+        db,
+        select(ScanSubmission.exam_id, func.count()).where(*live_subs).group_by(ScanSubmission.exam_id),
+    )
+    graded = await _counts(
+        db,
+        select(ScanSubmission.exam_id, func.count())
+        .where(*live_subs, ScanSubmission.total_score.is_not(None))
+        .group_by(ScanSubmission.exam_id),
+    )
+    objections = await open_objection_counts(db, ids)
+    return [
+        ExamSummaryResponse(
+            **{name: getattr(e, name) for name in _SUMMARY_COLUMNS},
+            extra_notes=ExtraNotes.model_validate(e.extra_notes) if e.extra_notes else None,
+            versions=[ExamVersionResponse.model_validate(v, from_attributes=True) for v in versions[e.id]],
+            exercise_count=exercises.get(e.id, 0),
+            student_count=students.get(e.id, 0),
+            submission_count=submissions.get(e.id, 0),
+            graded_count=graded.get(e.id, 0),
+            open_objection_count=objections.get(e.id, 0),
+        )
+        for e in exams
+    ]

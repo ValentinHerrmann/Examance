@@ -394,11 +394,12 @@ class ExamUpdate(BaseModel):
     _check_versions = field_validator("versions")(check_versions)
 
 
-class ExamResponse(BaseModel):
+class ExamFields(BaseModel):
+    """The exam's own columns and versions: shared by the full response and the dashboard summary."""
+
     id: uuid.UUID
     teacher_id: uuid.UUID
     title: str
-    latex_template: str
     compilation_status: str
     created_at: datetime
     retention_until: date
@@ -438,9 +439,28 @@ class ExamResponse(BaseModel):
     pseudonym_version: int = 1
     # Set once retention erased the exam's results; the client then never rebuilds its kept statistics (issue #238).
     results_purged_at: datetime | None = None
+    versions: list[ExamVersionResponse] = []
+
+
+class ExamResponse(ExamFields):
+    latex_template: str
     exercises: list[ExerciseResponse] = []
     mc_groups: list[ExamMcGroupResponse] = []
-    versions: list[ExamVersionResponse] = []
+
+
+_HYBRID_NOTE = " Server rows only: in hybrid storage mode results live in the browser, so this may be 0."
+
+
+class ExamSummaryResponse(ExamFields):
+    """An exam for overviews (issue #414): no LaTeX, exercises or MC groups, plus the counts the dashboard shows."""
+
+    exercise_count: int = Field(0, description="Exercises linked to the exam, each counted once across versions.")
+    student_count: int = Field(0, description="Live student identities." + _HYBRID_NOTE)
+    submission_count: int = Field(0, description="Live submissions." + _HYBRID_NOTE)
+    graded_count: int = Field(0, description="Live submissions with a total score." + _HYBRID_NOTE)
+    open_objection_count: int = Field(
+        0, description="Students with an unanswered objection on a live result link (as the exam sidebar counts them)."
+    )
 
 
 class ExamUsageItem(BaseModel):

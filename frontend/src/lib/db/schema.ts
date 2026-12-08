@@ -752,7 +752,7 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   annotationCt?: Uint8Array;
   annotationIv?: Uint8Array;
   createdAt: string;
-    /** Presence flags from the server's list endpoint (see `submissionRepository.getByExamId` `includeScans`): true even when `scanCt`/`annotationCt` were omitted. Undefined for local records, where the bytes are known directly. */
+  /** Presence flags, set in both modes even when a list read left `scanCt`/`annotationCt` out (`submissionRepository.getByExamId` options); hybrid keeps them on the `submissions` row (issue #414). */
   hasScan?: boolean;
   hasAnnotations?: boolean;
   /** AES-256-GCM encrypted payload containing totalScore. */
@@ -760,6 +760,9 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   /** 12-byte GCM IV for payloadCt. */
   payloadIv?: Uint8Array;
 }
+
+/** A hybrid submission's sealed scan and annotation layer, apart from its row so list reads never load them (issue #414); keyed by the submission id, bytes as sealed (`sealScan`/`sealAnnotation`). */
+export type SubmissionBlobRecord = Pick<SubmissionRecord, 'id' | 'scanCt' | 'scanIv' | 'annotationCt' | 'annotationIv'>;
 
 /** One MC option bubble's location on a compiled exam page, in PDF points (72/in). */
 export interface OmrBubbleRect {

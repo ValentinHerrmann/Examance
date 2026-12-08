@@ -35,11 +35,6 @@
     ADMIN_HOME,
   } from "#lib/stores/navigationStore";
   import { IMPORT_ACCEPT } from "#lib/archive/format";
-  import {
-    importArchiveInteractively,
-    clearWorkspace,
-    confirmWorkspaceClear,
-  } from "#lib/services/archiveService";
   import ImportConflictModal from "#lib/components/storage/ImportConflictModal.svelte";
   import ArchiveReportModal from "#lib/components/storage/ArchiveReportModal.svelte";
   import ExportOptionsModal from "#lib/components/export/ExportOptionsModal.svelte";
@@ -229,10 +224,12 @@
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (file && (await importArchiveInteractively(file))) window.location.href = "/";
+    // Lazy: archiveService pulls the unpacker and fflate, which most visits never need.
+    if (file && (await (await import("#lib/services/archiveService")).importArchiveInteractively(file))) window.location.href = "/";
   }
 
   async function handleCloseWorkspace() {
+    const { clearWorkspace, confirmWorkspaceClear } = await import("#lib/services/archiveService");
     if (!confirmWorkspaceClear()) {
       return;
     }

@@ -1,6 +1,5 @@
 /** Client-side LaTeX compiler: the browser engine (compiler.worker.ts, issue #346) or a server compile job (POST /api/v1/compile/latex/jobs). */
 
-import { writable } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { translate } from '#lib/i18n';
 import { featureEnabled } from '#lib/stores/capabilities';
@@ -10,7 +9,7 @@ import { loadLatexAssets } from './assets';
 import type { CompileLogo } from './logo';
 import { LatexCompileError, withSourceLocations } from './compileError';
 import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
-import { latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
+import { engineFallbackStore, latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
 import { lowMemoryDevice } from '#lib/hardware/detect';
 
 /** "Exercise “X”, line n" or "generated document, line n". */
@@ -83,9 +82,6 @@ export class LocalEngineUnavailableError extends LocalEngineFailedError {
     this.name = 'LocalEngineUnavailableError';
   }
 }
-
-/** Set when an engine failure was compiled on the server instead; `LocalLatexNotice` then offers to compile there from now on. */
-export const engineFallbackStore = writable(false);
 
 /** One compiler worker, created on first use and kept for the session. Compiles are serialised via `compileQueue`; the worker keeps a few engine sessions with their checkpoints, so a second worker would only double them. */
 let worker: Worker | null = null;
