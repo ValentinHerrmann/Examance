@@ -33,8 +33,9 @@
       await awaitSessionReady();
       const key = get(sessionStore).sessionKey;
       const lists = await Promise.all(exams.map((exam) => loadExamExercisesEncrypted(exam.id, key)));
-      if (exams.length === 1) versions = (await loadExamEncrypted(exams[0].id, key))?.versions ?? [];
       withheld = lists.some((list) => examHasWithheldCode(list));
+      // Without its versions the export simply has no tiles; a failed read never touches `withheld`.
+      if (exams.length === 1) versions = (await loadExamEncrypted(exams[0].id, key).catch(() => null))?.versions ?? [];
       const found = await Promise.all(exams.map((exam) => examHasReviews(exam.id)));
       hasReviews = found.includes(null) ? null : found.includes(true);
     } catch {

@@ -102,7 +102,7 @@ export const exportNs: Translations['export'] = {
             summaryHint: 'Key facts, grading key, statistics, chart and student table.',
             csv: 'Grades (CSV)',
             csvHint: 'Excel-compatible grade list.',
-            versionHint: 'Limits the LaTeX and PDF parts to the ticked versions (none ticked: all).',
+            versionHint: 'Limits the LaTeX and PDF parts to the ticked versions (none ticked: all); graded PDFs, summary and grades always cover every version.',
             withheld: 'Not available: the exercises were imported without their code (results only).',
         },
         manyHint: '{count} exams are exported together: the ZIP holds one folder per exam. To import several exams again, choose the password-protected backup.',

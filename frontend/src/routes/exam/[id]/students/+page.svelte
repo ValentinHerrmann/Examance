@@ -120,7 +120,7 @@
           {#if exam && hasSeveralVersions(exam)}
             <Button size="sm" variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
           {/if}
-          <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !students.length || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
+          <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         </div>
       </div>
       {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}

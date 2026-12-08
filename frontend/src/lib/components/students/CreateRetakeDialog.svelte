@@ -110,8 +110,10 @@
       created ??= await saveRetake(exam.id, key);
       const { version, baseId } = created;
       // A student save replaces the whole sealed record: each keeps everything else.
-      const changes = retakeAssignments(students, chosen, version.id, baseId);
-      for (const st of students.filter((s) => changes.has(s.pseudonymHmac))) await studentRepository.save({ ...st, versionId: changes.get(st.pseudonymHmac) }, key); // NOSONAR: one row at a time
+      // Fresh rows: a save replaces the whole sealed record, and the list read at open may be outdated by now.
+      const fresh = await studentRepository.getByExamId(exam.id, key);
+      const changes = retakeAssignments(fresh, chosen, version.id, baseId);
+      for (const st of fresh.filter((s) => changes.has(s.pseudonymHmac))) await studentRepository.save({ ...st, versionId: changes.get(st.pseudonymHmac) }, key); // NOSONAR: one row at a time
       exam = null;
       onDone(version);
     } catch (err) {

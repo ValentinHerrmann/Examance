@@ -28,7 +28,7 @@
   import { Alert, Button, PageShell } from "#lib/components/ui";
   import { faRotate } from "@fortawesome/free-solid-svg-icons";
   import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
-  import { contentHref } from "#lib/utils/links";
+  import type { ExamVersion } from "#lib/db/schema";
   import OmrPinList from "#lib/components/exam/OmrPinList.svelte";
   import { computeOmrTemplateHash } from "#lib/grading/omrTemplatePrep";
   import { deleteOmrTemplatePin, listOmrTemplatePins, pinOmrTemplate, pinsOfVersion } from "#lib/grading/omrTemplatePins";
@@ -271,6 +271,12 @@
     void goto(url, { state: page.state, shallow: true, replace: true });
   }
 
+  /** The dialog saved a retake: reload and show it here, ready to print. */
+  async function retakeCreated(version: ExamVersion) {
+    await load(examId);
+    showVersion(version.id);
+  }
+
   /** One version's current compiled sheet (personalised copies need those of all their students' versions); never compiles: a version not compiled yet asks for it. */
   async function versionSheet(versionId: string, variant: "angabe" | "loesung" = "angabe"): Promise<Uint8Array> {
     if (!ctx) throw new Error(translate("exam.page.examNotFoundOrDeleted"));
@@ -332,7 +338,7 @@
       {/if}
     {/snippet}
   </ExamPageHeader>
-  <CreateRetakeDialog bind:this={retakeDialog} onDone={(version) => goto(`${contentHref(examId)}?v=${encodeURIComponent(version.label)}`)} />
+  <CreateRetakeDialog bind:this={retakeDialog} onDone={retakeCreated} />
 
   {#if loadError}
     <Alert severity="danger" class="mb-6">{loadError}</Alert>
