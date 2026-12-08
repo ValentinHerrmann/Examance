@@ -1,6 +1,6 @@
 /** Weighted averages of the gradebook (issue #375): items within a category by their weight, categories by theirs, per term or the whole year. Two decimals for display, never rounded to a final grade. Pure. */
 import type { GradeItemRecord, GradingScheme } from '#lib/db/schema';
-import { itemCategory, itemTerm, termOf } from './schemes';
+import { itemCategory, itemTerm } from './schemes';
 
 /** A student's value on an item in the course's scale, or null when there is none that counts. */
 export type ValueOf = (itemId: string, studentId: string) => number | null;
@@ -14,12 +14,6 @@ export interface StudentAverages {
 /** The items that count in *scope* (a term id, or "year" for every term): not excluded, no final grades. */
 export function countingItems(items: readonly GradeItemRecord[], scheme: GradingScheme, scope: string): GradeItemRecord[] {
   return items.filter((i) => !i.excluded && i.type !== 'final' && (scope === 'year' || itemTerm(i, scheme) === scope));
-}
-
-/** The shown scope survives a reload unless the scheme dropped it (a removed term, a switched-off year average); then today's term, else the first one. */
-export function keptScope(current: string, scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>, on: string): string {
-  if (current === 'year' ? scheme.yearAverage : scheme.terms.some((x) => x.id === current)) return current;
-  return termOf(on, scheme.terms) ?? scheme.terms[0]?.id ?? 'year';
 }
 
 function weighted(pairs: readonly [number, number][]): number | null {

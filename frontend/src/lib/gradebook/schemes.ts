@@ -77,7 +77,7 @@ function onScale(value: number, from: CourseScale, to: CourseScale): number {
   return to === 'points15' ? Math.round(converted) : Math.round(converted * 100) / 100;
 }
 
-/** A scheme on a new scale: the template symbols when the old ones were the old scale's, else the own symbols and the participation thresholds converted, so they keep counting the same. */
+/** A scheme on a new scale: the template symbols when the old ones were the old scale's, else the own symbols, the participation thresholds and the risk threshold converted, so they keep counting the same. */
 export function withScale(scheme: GradingScheme, scale: CourseScale): GradingScheme {
   if (scale === scheme.scale) return scheme;
   const from = scheme.scale;
@@ -85,14 +85,15 @@ export function withScale(scheme: GradingScheme, scale: CourseScale): GradingSch
   const symbols = untouched ? symbolsFor(scale) : scheme.symbols.map((s) => (typeof s.value === 'number' ? { ...s, value: onScale(s.value, from, scale) } : s));
   const thresholds = scheme.participation?.thresholds?.map((t) => ({ ...t, value: onScale(t.value, from, scale) }));
   const participation = scheme.participation && thresholds ? { ...scheme.participation, thresholds } : scheme.participation;
-  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols, participation };
+  const riskThreshold = scheme.riskThreshold === undefined ? undefined : onScale(scheme.riskThreshold, from, scale);
+  return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols, participation, riskThreshold };
 }
 
-/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms, participation settings and edited symbols stay (converted to the template's scale). */
+/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms, participation settings, risk threshold and edited symbols stay (converted to the template's scale). */
 export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, label: SchemeLabel): GradingScheme {
   const fresh = schemeFromTemplate(id, label);
   const rescaled = withScale(current, fresh.scale);
-  return { ...fresh, symbols: rescaled.symbols, terms: current.terms, participation: rescaled.participation };
+  return { ...fresh, symbols: rescaled.symbols, terms: current.terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
 }
 
 /** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
