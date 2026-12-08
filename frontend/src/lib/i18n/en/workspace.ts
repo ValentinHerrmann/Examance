@@ -62,6 +62,8 @@ export const workspace: Translations['workspace'] = {
             rosterStudents: 'Course students',
             grades: 'Grades',
             participationNotes: 'Participation entries',
+            criterionSheets: 'Criterion sheets',
+            rooms: 'Rooms',
         },
         outcome: {
             included: 'Included',
@@ -82,6 +84,7 @@ export const workspace: Translations['workspace'] = {
             logoUnavailable: 'Exam logo not transferred',
             resourceUnavailable: 'Image or resource file could not be read',
             statisticsUnavailable: 'Personal statistics could not be read and are missing from the backup',
+            libraryUnavailable: 'Criterion sheets or rooms could not be read and are missing from the backup',
         },
         withheldItem: {
             exerciseCode: 'LaTeX code of the exercises',

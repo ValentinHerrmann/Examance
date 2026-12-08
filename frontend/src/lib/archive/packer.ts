@@ -25,6 +25,7 @@ import { deriveSessionKey } from '#lib/crypto/sessionKey';
 import { encryptJson, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { archiveKeyId } from './pseudonyms';
+import { loadArchivedLibrary } from './libraryImport';
 import {
   loadExamsEncrypted,
   loadExercisesEncrypted,
@@ -253,6 +254,8 @@ export async function packProject(
 
   // Courses and persistent students travel with a whole-workspace archive only (issue #374); a single exam keeps just its course link.
   const roster = await loadArchivedRoster(key, onlyExams);
+  // The criterion sheet and room libraries travel with a whole-workspace archive only (issues #387, #389).
+  const sheetsAndRooms = onlyExams ? { criterionSheets: [], rooms: [] } : await loadArchivedLibrary(report);
 
   // Exercise links and MC groups, per exam, through the repository for the same reason: the local Dexie tables can be empty in server-backed modes.
   const structures = await Promise.all(exams.map((e) => examRepository.getStructure(e.id)));
@@ -327,6 +330,7 @@ export async function packProject(
     auditLogs,
     examStatistics,
     ...roster,
+    ...sheetsAndRooms,
   };
 
   // 5. Encrypt payload with fresh archive session key using header nonce as IV. Bytes are encoded
@@ -377,6 +381,8 @@ export async function packProject(
   bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
   bump(report, 'grades', 'included', roster.gradeEntries.length);
   bump(report, 'participationNotes', 'included', roster.participationNotes.length);
+  bump(report, 'criterionSheets', 'included', sheetsAndRooms.criterionSheets.length);
+  bump(report, 'rooms', 'included', sheetsAndRooms.rooms.length);
   if (!includeExerciseCode) report.withheld.push('exerciseCode', 'resourceFiles');
   // Answer-sheet templates are rebuilt from the exercises when needed; they never travel.
   report.withheld.push('omrTemplates');

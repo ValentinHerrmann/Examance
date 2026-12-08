@@ -1,6 +1,7 @@
 /** Import a .bgproj archive. `decryptArchive()` only opens the envelope (touches no tables, session or stores), so a wrong password costs nothing; `applyArchive()` writes only after decryption succeeded and every conflict has a decision. Never call `sessionStore.unlock()` with the archive key; records are re-encrypted under the live session key. */
 
 import { importExamGradeItems, importRoster } from './rosterImport';
+import { importLibrary } from './libraryImport';
 import { get } from 'svelte/store';
 import { db } from '#lib/db/db';
 import { sessionStore } from '#lib/stores/session';
@@ -532,7 +533,9 @@ export async function applyArchive(
   const examLabel = new Map<string, string>(exams.map((e) => [e.id, e.title || e.id]));
 
   dropRetiredPackages(exams);
-  // Courses first: the exams created next link them (issue #374).
+  // Sheets and rooms first: grade items and seating plans link them (issues #387, #389).
+  await importLibrary(payload, report, errors);
+  // Courses next: the exams created then link them (issue #374).
   const pendingExamItems = await importRoster(payload, activeKey, report, errors);
 
   const result = await importPayloadToServer(payload, { report, decided });
