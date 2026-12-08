@@ -109,6 +109,8 @@ class Teacher(Base):
     )
     # The account's changes to the four layout templates of the exam Layout step (issue #279); null = all built-in.
     layout_templates: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    # Room layouts (tables and board side) the seating plans link to; plaintext, no pupil data. Null = none.
+    room_layouts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

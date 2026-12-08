@@ -75,6 +75,9 @@ Security, privacy and authentication come first. Every feature is off until it i
 | `gradebook:read` | same | courses, roster names, criterion sheet uses with plan and grades (issue #387, `criterion_sheets.md`) |
 | `gradebook:write` | same (needs `gradebook:read`, `rubrics:read`) | create sheet uses and edit their plan (grade items) |
 | `grades:suggest` | same (needs `gradebook:read`) + legal warning | criterion **suggestions** on grade entries, confirmed per student |
+| `seating:read` | same | courses, roster names, seating plans and the room library (`GET /rooms`; issue #389, `participation.md` "Agent tools") |
+| `seating:write` | same (needs `seating:read`) | reseal a course's details (`PATCH /courses/{id}`, only `details` and always with `expected_updated_at`), `PUT`/`DELETE /rooms/{id}` |
+| `participation:read` | same | courses, roster names, participation periods (grade items) and notes; read only |
 
 `scans:read` also reads `GET /exams/{id}/omr-template-pins` (sealed print layouts, opened locally) so the connector can say where exercises sit.
 
@@ -279,6 +282,7 @@ State at the seventh hand-off (2026-11-30).
 | Agent suggestions, incl. the Verify queue | done |
 | Bridge, content and compile | done; a real compile is still untried |
 | Bridge, student tools | done; key round trip and guards checked in Node, never run against a real account |
+| Seating and participation tools (#389) | done (`seating:read`/`seating:write`/`participation:read`, see `participation.md` "Agent tools"); pure parts unit-tested, never run against a real account |
 | AI marks on scans (round 6) | done; geometry, merge and snippets checked in Node, never run against a real account or in a browser |
 | Self-updating launcher (round 7, PR #366 into #365) | done: launcher, signed manifest, update notice and `connector_status`; tried against a local static server (install, cache, tampered file, tampered signature, offline fallback) |
 | Grading fit (round 8) | done; free zones, overlap warnings and the preview PDF (rendered and looked at) checked in Node; the LaTeX field links never compiled here |

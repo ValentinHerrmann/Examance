@@ -16,7 +16,7 @@ import type { DeleteOptions } from '#lib/trash/group';
 import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { isTransientError } from '#lib/services/offlineQueue';
 import { captureLocal } from '#lib/trash/localTrash';
-import { stripStudent } from '#lib/participation/seating';
+import { seatingWithout } from '#lib/participation/seating';
 import { mapApiToCourse, mapApiToEnrolment, mapApiToRosterStudent, sealedApiWith, type CourseApi, type EnrolmentApi, type SealedApi, type StudentApi } from '#lib/repositories/sealedMapping';
 
 /** A sealed record's payload as the API carries it, under the current data-key generation. */
@@ -80,12 +80,12 @@ export const courseRepository = {
     return run;
   },
 
-  /** Removes *studentIds* from every seat and day change of the account's live courses (student delete and erasure), so no seat outlives the student. */
+  /** Removes *studentIds* from every seat, day change and seat name of the account's live courses (student delete and erasure), so no seat outlives the student. */
   async dropFromSeats(studentIds: readonly string[], key: CryptoKey | null): Promise<void> {
     const ids = new Set(studentIds);
-    const holds = (c: CourseRecord) => (c.seatingPlans ?? []).some((p) => [...Object.values(p.seats), ...Object.values(p.dayChange?.seats ?? {})].some((id) => ids.has(id)));
+    const holds = (c: CourseRecord) => JSON.stringify(seatingWithout(c, ids)) !== JSON.stringify({ seatingPlans: c.seatingPlans, seatNames: c.seatNames });
     for (const course of (await courseRepository.getAll(key)).filter((c) => !c.decryptFailed && holds(c))) {
-      await courseRepository.update(course, (stored) => ({ ...stored, seatingPlans: studentIds.reduce((plans, id) => stripStudent(plans, id), stored.seatingPlans ?? []) }), key); // NOSONAR: one course at a time
+      await courseRepository.update(course, (stored) => ({ ...stored, ...seatingWithout(stored, ids) }), key); // NOSONAR: one course at a time
     }
   },
 

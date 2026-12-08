@@ -635,3 +635,71 @@ async def test_gradebook_write_scopes_need_their_read_scopes(
     assert info["gradebook:write"]["requires"] == ["gradebook:read", "rubrics:read"]
     assert info["grades:suggest"]["requires"] == ["gradebook:read"]
     assert info["gradebook:read"]["student_data"] is True
+
+
+async def test_seating_scopes_reseal_courses_and_edit_rooms_only_as_allowed(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    """Seating plans (issue #389): `seating:read` reads courses and rooms; `seating:write` reseals a course's details only with `expected_updated_at`, never its title or archive state."""
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    course_id = await _course(cookie)
+    course_url = f"{V1}/courses/{course_id}"
+    stored = next(c for c in (await cookie.get(f"{V1}/courses")).json() if c["id"] == course_id)
+    room = {"id": "r1", "name": "Room", "cols": 2, "rows": 2, "front": "top", "cells": ["0,0"]}
+
+    reader, _ = await _insert_token(db, teacher, ["seating:read"], envelope=True)
+    for path in ("/courses", "/roster/students", "/roster/enrolments", "/rooms"):
+        res = await bare.get(f"{V1}{path}", headers=_bearer(reader))
+        assert res.status_code == 200, (path, res.text)
+    assert (await bare.get(f"{V1}/gradebook/items", headers=_bearer(reader))).status_code == 403
+    assert (await bare.put(f"{V1}/rooms/r1", json=room, headers=_bearer(reader))).status_code == 403
+    reseal = {"details": SEALED, "expected_updated_at": stored["updated_at"]}
+    assert (await bare.patch(course_url, json=reseal, headers=_bearer(reader))).status_code == 403
+
+    writer, _ = await _insert_token(db, teacher, ["seating:read", "seating:write"], envelope=True)
+    assert (await bare.put(f"{V1}/rooms/r1", json=room, headers=_bearer(writer))).status_code == 200
+    assert (await bare.delete(f"{V1}/rooms/r1", headers=_bearer(writer))).status_code == 204
+    for refused in (
+        {"details": SEALED},
+        {**reseal, "title": "Renamed"},
+        {**reseal, "archived": True},
+        {"details": None, "expected_updated_at": stored["updated_at"]},
+    ):
+        res = await bare.patch(course_url, json=refused, headers=_bearer(writer))
+        assert res.status_code == 403, (refused, res.text)
+    stale = await bare.patch(
+        course_url,
+        json={**reseal, "expected_updated_at": "2000-01-01T00:00:00Z"},
+        headers=_bearer(writer),
+    )
+    assert stale.status_code == 412, stale.text
+    assert _code(stale) == "ERR_SEALED_ROW_STALE"
+    fresh = await bare.patch(course_url, json=reseal, headers=_bearer(writer))
+    assert fresh.status_code == 200, fresh.text
+    assert (await bare.delete(course_url, headers=_bearer(writer))).status_code == 403
+
+
+async def test_participation_read_scope_reads_notes_but_never_writes(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    token, _ = await _insert_token(db, teacher, ["participation:read"], envelope=True)
+    for path in ("/courses", "/roster/students", "/gradebook/items", "/participation/notes"):
+        res = await bare.get(f"{V1}{path}", headers=_bearer(token))
+        assert res.status_code == 200, (path, res.text)
+    note_url = f"{V1}/participation/notes/{uuid.uuid4()}"
+    assert (await bare.put(note_url, json=SEALED, headers=_bearer(token))).status_code == 403
+    assert (await bare.delete(note_url, headers=_bearer(token))).status_code == 403
+    assert (await bare.get(f"{V1}/gradebook/entries", headers=_bearer(token))).status_code == 403
+
+
+async def test_seating_write_needs_seating_read(
+    client_factory: ClientFactory, db: AsyncSession
+) -> None:
+    (cookie,) = await client_factory(1)
+    await _teacher(cookie, db, student_data=True)
+    info = {s["scope"]: s for s in (await cookie.get(TOKENS)).json()["scopes"]}
+    assert info["seating:write"]["requires"] == ["seating:read"]
+    assert info["participation:read"]["student_data"] is True

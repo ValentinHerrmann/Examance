@@ -43,6 +43,8 @@ export const errors: Translations['errors'] = {
         ERR_ANNOTATIONS_CHANGED: 'The marks on the scan were changed meanwhile. Reload the page.',
         ERR_AGENT_SCOPE_UNKNOWN: 'Unknown permission.',
         ERR_AGENT_TOKEN_LIMIT: 'You hold the maximum number of agent tokens. Revoke one first.',
+        ERR_ROOM_LIMIT: 'You hold the maximum number of rooms. Delete one first.',
+        ERR_ROOM_ID_MISMATCH: 'The room could not be saved.',
         ERR_AGENT_ENVELOPE_STALE: 'Your key has changed. Reload the page and create the token again.',
         ERR_AGENT_ENVELOPE_REQUIRED: 'The key copy for student data is missing. Please try again.',
         ERR_AGENT_ENVELOPE_UNEXPECTED: 'A key copy is needed only for student data.',
