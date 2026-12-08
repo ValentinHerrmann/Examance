@@ -37,17 +37,17 @@ If a note is changed on another device at the same time, Examance reads it again
 
 In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you seat the class. The tables belong to a **room**, which you set up once and reuse in every course taught there.
 
-- **Plans, Seats and Room**: at the top you choose the plan, name it, make it the active one, add one or delete it. Below, two tabs: **Seats** places the students, **Room** sets up the tables.
-- **Room tab**: each plan uses a room from your room list; pick it there, or **+ New room …** to set up a new one, which the plan then uses. Every cell you tap is a table with one seat, cells that touch form one **table** with several seats, and you choose the grid size (up to 20 × 20) and the **board** side. **Save room** stores the change; leaving the tab with unsaved changes asks first. You manage all rooms in [Settings](settings.md#rooms) under **Rooms** as well.
+- **Plans, Seats and Room**: at the top you choose the plan, **Rename** it, make it the active one, add one or delete it. Below, two tabs: **Seats** places the students, **Room** sets up the tables. Changes to plans and seats are kept until you press **Save seating plans**; **Cancel** (or closing) asks before it drops them.
+- **Room tab**: it shows the room this plan uses. **Change room …** puts the plan in another room from your list and names first who would lose their seat; **New room** sets up a new one, which the plan then uses. **Rename** changes the room's name. Every cell you tap is a table with one seat, cells that touch form one **table** with several seats, and you choose the grid size (up to 20 × 20) and the **board** side. **Save room** stores the change; leaving the tab with unsaved changes asks first. You manage all rooms in [Settings](settings.md#rooms) under **Rooms** as well.
 - **Changing a room's tables** changes them for every plan that uses it. If another plan uses the room, the Room tab names those courses and stays locked until you choose **Edit anyway**. If students would lose their table, Examance lists them before saving (named for the current course, counted for others); seats at removed tables become free.
 - **Deleting a room** leaves the plans that used it with a copy of its tables.
 - **Seating**: tap a person in the list, then the seat. Tap a seated person to move them: tapping a taken seat swaps the two. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
 - **Several plans**: up to ten plans per course (for example classroom and computer room); name them and pick the active one.
 - **Export**: the download icon at the top of the full-screen seating plan (or **Export** on the Seats tab) saves the plan with its title and today's seats: as a **PNG** in 4K for a projector, as an **SVG** that scales to any size (both without a border, in the shape of the room), or as an A4 **PDF** to print. For the PDF, Examance suggests portrait or landscape from the room's shape; you can pick the other.
 - **Today only**: "Change for today only" swaps seats for this day. Tomorrow the normal plan applies again.
-- Equal given names are told apart on the seat by the surname's initial ("Anna M.").
+- **Names on seats**: where a seat has room (a wide screen, the projector, the export) it shows the full name; on a phone the given name, with the surname's initial when a classmate shares it ("Anna M."). The pencil beside a student in the list sets a **name on the seat** instead, such as a nickname or a way to tell twins apart; it applies to every plan of the course and is saved with the plans.
 
-Seats are saved automatically. The plan is stored encrypted like all student data, and deleting a student also removes their seat. Rooms hold only tables and names; they are stored unencrypted in your account so every course can use them.
+Seats are saved with **Save seating plans**, rooms with **Save room**. The plan and the names on seats are stored encrypted like all student data, and deleting a student also removes their seat and their name on the seat. Rooms hold only tables and names; they are stored unencrypted in your account so every course can use them.
 
 ## Own symbols and calculation {#symbols}
 

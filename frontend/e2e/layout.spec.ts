@@ -654,8 +654,18 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   const narrow = (page.viewportSize()?.width ?? 0) < 768;
   if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
-  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
+  // A seat name (nickname) is set in its own dialog; Escape with unsaved seats asks first, Save keeps them.
+  await list.getByRole('button', { name: label('participation.editor.seatNameTitle', { name: 'Sample' }) }).first().click();
+  const namer = page.getByRole('dialog', { name: label('participation.editor.seatNameTitle', { name: 'Sample' }) });
+  await namer.getByRole('textbox').fill('Sam');
+  await namer.getByRole('button', { name: await t(page, 'common.save') }).click();
+  await expect(list.getByRole('button', { name: /^Sam \(Sample/ })).toBeVisible();
   await page.keyboard.press('Escape');
+  const discard = page.getByRole('alertdialog', { name: await t(page, 'participation.editor.discardTitle') });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: await t(page, 'common.cancel') }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.save') }).click();
+  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
   const exitLabel = await t(page, 'participation.fullscreen.exit');
@@ -696,7 +706,7 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await cellIn(room, 10, 12).click();
   await room.getByRole('button', { name: await t(page, 'participation.rooms.save') }).click();
   await expect(room.getByRole('button', { name: await t(page, 'participation.rooms.save') })).toBeDisabled();
-  await page.keyboard.press('Escape');
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.save') }).click();
   await expect(editor).toBeHidden();
   // Escape closed only the editor, not the fullscreen plan below it.
   await expect(fullscreen).toBeVisible();
