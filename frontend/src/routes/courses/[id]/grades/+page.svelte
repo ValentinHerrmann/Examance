@@ -21,6 +21,7 @@
   import { classOrder, isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
+  import { yearReportTerm } from "#lib/gradebook/gradebookView";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
@@ -297,7 +298,8 @@
         return;
       }
       try {
-        const found = await Promise.all(terms.map((term) => finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items)));
+        const yearTerm = d.course.gradingScheme ? yearReportTerm(d.course.gradingScheme) : null;
+        const found = await Promise.all(terms.map((term) => finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.id === yearTerm ? $t("gradebook.table.year") : term.name }), d.items)));
         if (!isStale()) finals = new Map(found.map((item, i) => [terms[i].id, item]));
       } catch {
         if (!isStale()) finals = new Map();

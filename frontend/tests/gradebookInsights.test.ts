@@ -1,7 +1,7 @@
 // Gradebook visualisation: orientation, trends, distributions, missing marks, risk, quartiles and sorting.
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
-import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, fillSegments, trendOf } from '../src/lib/gradebook/insights';
+import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, fillSegments, trendOf, type FillPiece, type FillSegment } from '../src/lib/gradebook/insights';
 import { schemeFromTemplate, withScale } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -133,21 +133,38 @@ describe('reportSuggestion', () => {
 });
 
 describe('fillSegments', () => {
-  it('fills nothing before the first or after the last value; edges meet at the neighbours\' mean', () => {
-    expect(fillSegments([null, 2, 4, null])).toEqual([null, { left: null, mid: 2, right: 3, own: true }, { left: 3, mid: 4, right: null, own: true }, null]);
+  const slopeIn = (p: FillPiece) => (3 * (p.c1 - p.y0)) / (p.x1 - p.x0);
+  const slopeOut = (p: FillPiece) => (3 * (p.y1 - p.c2)) / (p.x1 - p.x0);
+  it('fills nothing before the first or after the last value', () => {
+    const fill = fillSegments([null, 2, 4, null]);
+    expect(fill[0]).toBeNull();
+    expect(fill[3]).toBeNull();
+    expect(fill[1]?.value).toBe(2);
+  });
+  it('meets at the neighbours\' mean with the same slope on both sides of a border', () => {
+    const [a, b] = fillSegments([2, 4]) as FillSegment[];
+    const out = a.pieces[a.pieces.length - 1];
+    const into = b.pieces[0];
+    expect(out.x1).toBe(100);
+    expect(into.x0).toBe(0);
+    expect(out.y1).toBeCloseTo(3);
+    expect(into.y0).toBeCloseTo(3);
+    expect(slopeOut(out)).toBeCloseTo(slopeIn(into));
+    expect(a.pieces[0]).toMatchObject({ x0: 0, x1: 75, y0: 2, y1: 2 });
   });
   it('keeps equal neighbours flat', () => {
-    expect(fillSegments([3, 3])).toEqual([{ left: null, mid: 3, right: 3, own: true }, { left: 3, mid: 3, right: null, own: true }]);
+    const fill = fillSegments([3, 3]) as FillSegment[];
+    expect(fill.flatMap((f) => f.pieces.flatMap((p) => [p.y0, p.c1, p.c2, p.y1]))).toEqual(Array(16).fill(3));
   });
-  it('bridges an empty cell between two values with an interpolated fill', () => {
-    expect(fillSegments([1, null, 3])).toEqual([
-      { left: null, mid: 1, right: 1.5, own: true },
-      { left: 1.5, mid: 2, right: 2.5, own: false },
-      { left: 2.5, mid: 3, right: null, own: true },
-    ]);
+  it('bridges an empty cell with one smooth stretch and no value', () => {
+    const gap = fillSegments([1, null, 3])[1] as FillSegment;
+    expect(gap.value).toBeNull();
+    expect(gap.pieces).toHaveLength(1);
+    expect(gap.pieces[0].y0).toBeLessThan(2);
+    expect(gap.pieces[0].y1).toBeGreaterThan(2);
   });
   it('leaves a single value flat across its cell', () => {
-    expect(fillSegments([null, 5])).toEqual([null, { left: null, mid: 5, right: null, own: true }]);
+    expect(fillSegments([null, 5])[1]).toEqual({ pieces: [{ x0: 0, x1: 100, y0: 5, c1: 5, c2: 5, y1: 5 }], value: 5 });
   });
 });
 

@@ -47,7 +47,7 @@
 </script>
 
 {#if $isPhone}
-  <GradebookCards {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {sort} onSortChange={(next) => (sort = next)} {onCell} {onStudent} />
+  <GradebookCards {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {sort} onSortChange={(next) => (sort = next)} {onCell} {onEditItem} {onStudent} />
   <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
 {:else}
   <GradebookTable {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {directionOf} onSort={(key) => (sort = nextSort(sort, key))} {onCell} {onEditItem} {onStudent} legend={$t("gradebook.legend")} />

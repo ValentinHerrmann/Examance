@@ -14,9 +14,11 @@
     /** The student's counting marks of the year in time order, for the trend. */
     values: readonly number[];
     formatValue: (v: number) => string;
+    /** Show the distance to the class beneath; off in the collapsed year, which shows only the average. */
+    distance?: boolean;
   }
 
-  let { scheme, value, classHeadline, values, formatValue }: Props = $props();
+  let { scheme, value, classHeadline, values, formatValue, distance = true }: Props = $props();
 
   const TREND = {
     up: { icon: faArrowTrendUp, class: "text-success-fg", key: "gradebook.table.trendUp" },
@@ -47,7 +49,7 @@
       <span class="text-xs {look.class}" title={tip}><Icon icon={look.icon} label={tip} /></span>
     {/if}
   </span>
-  {#if delta !== null}
+  {#if distance && delta !== null}
     {@const tip = $t("gradebook.table.delta", { value: formatAverage(classHeadline ?? 0) })}
     <span class="block text-xs leading-tight font-normal {deltaClass}" title={tip} aria-label={`${deltaText}, ${tip}`}>{deltaText}</span>
   {/if}

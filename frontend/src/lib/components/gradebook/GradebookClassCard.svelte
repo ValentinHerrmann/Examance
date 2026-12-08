@@ -4,9 +4,10 @@
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { itemAverage, type ValueOf } from "#lib/gradebook/averages";
   import { classSeries } from "#lib/gradebook/insights";
-  import { edgeStyle, valueFormatter, type GradebookView } from "#lib/gradebook/gradebookView";
+  import { edgeStyle, shownCategories, valueFormatter, type GradebookView } from "#lib/gradebook/gradebookView";
   import { formatAverage } from "#lib/gradebook/scales";
-  import GradeChipTitle from "./GradeChipTitle.svelte";
+  import GradeItemInfo from "./GradeItemInfo.svelte";
+  import GradeItemLabel from "./GradeItemLabel.svelte";
   import GradeDistribution from "./GradeDistribution.svelte";
   import GradeLineChart from "./GradeLineChart.svelte";
 
@@ -15,10 +16,10 @@
     items: readonly GradeItemRecord[];
     view: GradebookView;
     valueOf: ValueOf;
-    courseId: string;
+    onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, valueOf, courseId }: Props = $props();
+  let { scheme, items, view, valueOf, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let active = $derived(view.rows.filter((r) => !r.left));
@@ -41,7 +42,7 @@
           <li class="mt-1 basis-full border-t border-dashed border-line-strong pt-1 text-xs text-muted">{termName(col.termId)}</li>
         {/if}
         <li class="w-18 rounded-md border border-line pb-1 text-center text-sm text-muted tabular-nums">
-          <GradeChipTitle {scheme} item={col.item} {courseId} />
+          <span class="flex items-start justify-center gap-0.5 pt-0.5"><GradeItemLabel item={col.item} /><GradeItemInfo item={col.item} {onInfo} /></span>
           <GradeDistribution scale={scheme.scale} values={view.ids.map((id) => valueOf(col.item.id, id))} mean={shown(itemAverage(col.item.id, view.ids, valueOf), formatValue)} />
         </li>
       {/each}
@@ -53,7 +54,7 @@
       {@const overall = avg?.overall ?? null}
       <div class="flex flex-wrap items-end gap-x-3 gap-y-1 border-t border-line pt-2 text-sm">
         <dt class="basis-full text-xs font-semibold text-muted">{term.name}</dt>
-        {#each scheme.categories as cat (cat.id)}
+        {#each shownCategories(scheme) as cat (cat.id)}
           {@const c = avg?.categories.get(cat.id) ?? null}
           <dd class="m-0 rounded border-s-4 px-1.5 text-center tabular-nums" style={edgeStyle(c, scheme.scale)}>
             <span class="block text-xs text-muted">{$t("gradebook.table.average")} {cat.name}</span>

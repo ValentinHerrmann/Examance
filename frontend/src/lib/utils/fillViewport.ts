@@ -34,6 +34,9 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
     const next = Math.max(min, Math.floor(main.clientHeight - top - below - bottomChrome(node, main)));
     if (cap) {
       if (node.style.maxHeight !== `${next}px`) node.style.maxHeight = `${next}px`;
+      // Whatever the sums above miss (margins, borders of wrappers) would leave the page a sliver to scroll; take it off the box.
+      const over = main.scrollHeight - main.clientHeight;
+      if (over > 0 && next > min) node.style.maxHeight = `${Math.max(min, next - over)}px`;
     } else if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
   };
 

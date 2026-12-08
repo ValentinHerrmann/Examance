@@ -69,6 +69,28 @@ export const YEAR = 'year';
 /** The averages blocks a scheme has: every term, then the year when it has a year average. */
 export const blockIds = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string[] => [...scheme.terms.map((term) => term.id), ...(scheme.yearAverage ? [YEAR] : [])];
 
+/** With a year average, the last term's report grade is the year's (Jahreszeugnis) and shows in the year block; returns that term's id. */
+export const yearReportTerm = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string | null => (scheme.yearAverage ? (scheme.terms.at(-1)?.id ?? null) : null);
+
+/** The development sparkline belongs to the year block: hidden while the year is collapsed; always there without a year average. */
+export const developmentShown = (scheme: Pick<GradingScheme, 'yearAverage'>, open: ReadonlySet<string>) => !scheme.yearAverage || open.has(YEAR);
+
+/** Fixed column widths in rem, in table order (student, grade columns, averages blocks, development); null = a grade column, which shares the rest of the width equally. Keep in step with `GradebookHead`. */
+export function columnWidths(scheme: Pick<GradingScheme, 'terms' | 'yearAverage' | 'categories'>, open: ReadonlySet<string>, gradeColumns: number): (number | null)[] {
+  const cats = shownCategories(scheme).map(() => 5);
+  const yearTerm = yearReportTerm(scheme);
+  const terms = scheme.terms.flatMap((term) => (open.has(term.id) ? [...cats, 5, ...(term.id === yearTerm ? [] : [4.5])] : [2]));
+  let year: number[] = [];
+  if (scheme.yearAverage) year = open.has(YEAR) ? [...cats, 5, 4.5] : [7.5];
+  return [12, ...Array<null>(gradeColumns).fill(null), ...terms, ...year, ...(developmentShown(scheme, open) ? [7] : [])];
+}
+
+/** The narrowest a grade column gets before the table scrolls sideways, in rem. */
+export const GRADE_COLUMN_MIN = 3;
+
+/** Category average columns only add something with two or more categories; with one they repeat Ø. */
+export const shownCategories = (scheme: Pick<GradingScheme, 'categories'>) => (scheme.categories.length > 1 ? scheme.categories : []);
+
 export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord[], members: readonly CourseMember[], valueOf: ValueOf): GradebookRow[] {
   return members.map((member) => {
     const sid = member.student.id;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The course's grade table on wider screens (issue #375, docs/dev/gradebook.md "Visualisation"): students down; the year's grades across by date with a dashed edge where a term starts and the row's development as the cells' fill; then each term's averages and report grade (collapsible, remembered per course in this browser), the year average and the development sparkline. The class average is the first row. The table scrolls inside a box that fills the screen, the legend at its bottom. A tap on a cell edits it in place (`GradeCellEditor`). */
+  /** The course's grade table on wider screens (issue #375, docs/dev/gradebook.md "Visualisation"): students down; the year's grades across by date with a dashed edge where a term starts and the row's development as the cells' fill; then each term's averages and report grade (collapsible, remembered per course in this browser), the year average, opened with the year's report grade and the development sparkline. Fixed widths for every column but the grade columns, which share the rest equally. The class average is the first row. The table scrolls inside a box that fills the screen, the legend at its bottom. A tap on a cell edits it in place (`GradeCellEditor`). */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
   import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
@@ -7,7 +7,7 @@
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
   import { atRisk, classSeries, fillSegments, studentSeries } from "#lib/gradebook/insights";
-  import { classHeadlineFor, defaultOpen, describeCell, openStorageKey, parseOpen, valueFormatter, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
+  import { GRADE_COLUMN_MIN, classHeadlineFor, columnWidths, defaultOpen, describeCell, openStorageKey, parseOpen, valueFormatter, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
   import { safeLocalStorage } from "#lib/utils/storage";
   import GradebookHead from "./GradebookHead.svelte";
   import GradebookClassRow from "./GradebookClassRow.svelte";
@@ -49,6 +49,9 @@
     stored = next;
     safeLocalStorage.setItem(openStorageKey(courseId), JSON.stringify([...next]));
   }
+  /** Fixed widths for every column that is always there; the grade columns share the rest equally, down to `GRADE_COLUMN_MIN`, then the box scrolls sideways. */
+  let widths = $derived(columnWidths(scheme, open, view.columns.length));
+  let minWidth = $derived(widths.reduce<number>((sum, w) => sum + (w ?? GRADE_COLUMN_MIN), 0));
   /** The item whose details popover is open, with where its icon was clicked. */
   let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
   function showInfo(item: GradeItemRecord, el: HTMLElement) {
@@ -67,7 +70,10 @@
 </script>
 
 <TableScroller fill class="rounded-md border border-line bg-surface-raised">
-  <table class="data-table data-table-compact data-table-hover">
+  <table class="data-table data-table-compact data-table-hover table-fixed" style="min-width: {minWidth}rem">
+    <colgroup>
+      {#each widths as w, i (i)}<col style={w === null ? undefined : `width: ${w}rem`} />{/each}
+    </colgroup>
     <GradebookHead {scheme} columns={view.columns} {open} {directionOf} {onSort} onToggle={toggleBlock} onInfo={showInfo} />
     <tbody>
       <GradebookClassRow {scheme} {view} {items} {valueOf} {formatValue} {open} />
@@ -78,7 +84,7 @@
         {@const fill = fillSegments(values)}
         <tr class={left ? "text-muted" : ""}>
           <th scope="row" class="sticky start-0 z-1 bg-surface-raised align-middle text-start font-medium whitespace-nowrap">
-            <span class="flex max-w-44 items-center gap-1">
+            <span class="flex items-center gap-1">
               {#if risky}<span class="shrink-0 text-danger-fg" title={$t("gradebook.table.atRisk")}><Icon icon={faTriangleExclamation} label={$t("gradebook.table.atRisk")} /></span>{/if}
               {#if onStudent}
                 <button type="button" class="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-start font-[inherit] text-inherit underline decoration-dotted underline-offset-2 hover:text-accent hover:decoration-solid" title={$t("gradebook.table.openStudent", { student: name })} onclick={() => onStudent?.(sid)}>{name}</button>

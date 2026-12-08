@@ -1,14 +1,15 @@
 <script lang="ts">
-  /** One student on a phone (docs/dev/gradebook.md "Visualisation"): everything the table row shows. The head stays scannable while scrolling (risk, name, headline average with trend and distance, sparkline); below, the year's grades as chips by date with a divider per term, then each term's averages and report grade. */
+  /** One student on a phone (docs/dev/gradebook.md "Visualisation"): everything the table row shows. The head stays scannable while scrolling (risk, name, headline average with trend and distance, sparkline); below, the year's grades as chips by date with a divider per term, then each term's averages and report grade, and the year's average and report grade. Category averages only with two or more categories. */
   import { t } from "#lib/i18n";
   import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Icon } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
   import { atRisk, studentSeries, type SeriesPoint } from "#lib/gradebook/insights";
-  import { classHeadlineFor, describeCell, edgeStyle, tintStyle, valueFormatter, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
+  import { classHeadlineFor, describeCell, edgeStyle, shownCategories, tintStyle, valueFormatter, yearReportTerm, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
   import { formatAverage } from "#lib/gradebook/scales";
-  import GradeChipTitle from "./GradeChipTitle.svelte";
+  import GradeItemInfo from "./GradeItemInfo.svelte";
+  import GradeItemLabel from "./GradeItemLabel.svelte";
   import GradeLineChart from "./GradeLineChart.svelte";
   import GradeMark from "./GradeMark.svelte";
   import HeadlineAverage from "./HeadlineAverage.svelte";
@@ -23,17 +24,20 @@
     classMeans: ReadonlyMap<string, number>;
     finals: ReadonlyMap<string, GradeItemRecord>;
     readonly: boolean;
-    courseId: string;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
     onStudent?: (studentId: string) => void;
+    onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, row, valueOf, classMeans, finals, readonly, courseId, onCell, onStudent = undefined }: Props = $props();
+  let { scheme, items, view, row, valueOf, classMeans, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let risky = $derived(!row.left && atRisk(row.headline, scheme));
   let series: SeriesPoint[] = $derived(studentSeries(scheme, items, row.sid, valueOf, "year"));
   let chartRows = $derived(series.map((p) => ({ label: p.item.title ?? "", value: p.value, ref: classMeans.get(p.item.id) ?? null })));
+  let categories = $derived(shownCategories(scheme));
+  let yearTerm = $derived(yearReportTerm(scheme));
+  let yearFinal = $derived(yearTerm ? finals.get(yearTerm) : undefined);
   const termName = (id: string | undefined) => scheme.terms.find((x) => x.id === id)?.name ?? "–";
   const hatch = "bg-[repeating-linear-gradient(135deg,var(--color-line-strong)_0_1px,transparent_1px_6px)]";
 </script>
@@ -69,7 +73,7 @@
           <li class="mt-1 basis-full border-t border-dashed border-line-strong pt-1 text-xs text-muted">{termName(col.termId)}</li>
         {/if}
         <li class="w-18 rounded-md border border-line text-center text-sm tabular-nums {missing ? hatch : ''}" style={tintStyle(value, scheme.scale)}>
-          <GradeChipTitle {scheme} item={col.item} {courseId} />
+          <span class="flex items-start justify-center gap-0.5 pt-0.5"><GradeItemLabel item={col.item} /><GradeItemInfo item={col.item} {onInfo} /></span>
           <GradeMark item={col.item} sid={row.sid} studentName={row.name} {cell} {missing} {readonly} {onCell} />
         </li>
       {/each}
@@ -82,18 +86,21 @@
       {@const overall = avg?.overall ?? null}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2 text-sm">
         <dt class="basis-full text-xs font-semibold text-muted">{term.name}</dt>
-        {#each scheme.categories as cat (cat.id)}
+        {#each categories as cat (cat.id)}
           {@const c = avg?.categories.get(cat.id) ?? null}
           <dd class="m-0 rounded border-s-4 px-1.5 tabular-nums" style={edgeStyle(c, scheme.scale)}><span class="text-xs text-muted">{$t("gradebook.table.average")} {cat.name}</span> {c === null ? "–" : formatAverage(c)}</dd>
         {/each}
         <dd class="m-0 rounded border-s-4 px-1.5 font-bold tabular-nums" style={edgeStyle(overall, scheme.scale)}><span class="text-xs font-normal text-muted">{$t("gradebook.table.average")}</span> {overall === null ? "–" : formatAverage(overall)}</dd>
-        <dd class="m-0 ms-auto flex items-center gap-1"><span class="text-xs text-muted">{$t("gradebook.table.final")}</span><span class="w-14"><ReportGrade {scheme} item={final} entry={final ? view.ctx.entryMap.get(`${final.id}|${row.sid}`) : undefined} average={overall} sid={row.sid} studentName={row.name} {readonly} {onCell} /></span></dd>
+        {#if term.id !== yearTerm}
+          <dd class="m-0 ms-auto flex items-center gap-1"><span class="text-xs text-muted">{$t("gradebook.table.final")}</span><span class="w-14"><ReportGrade {scheme} item={final} entry={final ? view.ctx.entryMap.get(`${final.id}|${row.sid}`) : undefined} average={overall} sid={row.sid} studentName={row.name} {readonly} {onCell} /></span></dd>
+        {/if}
       </div>
     {/each}
     {#if scheme.yearAverage}
       <div class="flex items-center gap-3 border-t border-line pt-2 text-sm">
         <dt class="text-xs font-semibold text-muted">{$t("gradebook.table.year")}</dt>
         <dd class="m-0 rounded border-s-4 px-1.5 font-bold tabular-nums" style={edgeStyle(row.year, scheme.scale)}>{row.year === null ? "–" : formatAverage(row.year)}</dd>
+        <dd class="m-0 ms-auto flex items-center gap-1"><span class="text-xs text-muted">{$t("gradebook.table.final")}</span><span class="w-14"><ReportGrade {scheme} item={yearFinal} entry={yearFinal ? view.ctx.entryMap.get(`${yearFinal.id}|${row.sid}`) : undefined} average={row.year} sid={row.sid} studentName={row.name} {readonly} {onCell} /></span></dd>
       </div>
     {/if}
   </dl>

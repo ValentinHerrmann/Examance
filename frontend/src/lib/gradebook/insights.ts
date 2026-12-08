@@ -137,30 +137,53 @@ export function reportSuggestion(average: number, scale: CourseScale): ReportSug
   return fraction >= 51 && fraction <= 55 && grade > 1 ? { grade, alternative: grade - 1 } : { grade };
 }
 
-export interface FillSegment {
-  /** Heights where the fill meets the cell's start edge, its flat middle half and its end edge; an edge is null where the graph starts or ends. */
-  left: number | null;
-  mid: number;
-  right: number | null;
-  /** The cell has its own value; otherwise the fill only bridges a gap. */
-  own: boolean;
+/** A stretch of a fill cell's top edge as a cubic with x controls at thirds (so y follows x exactly): x in 0–100 across the cell, y as values. */
+export interface FillPiece {
+  x0: number;
+  x1: number;
+  y0: number;
+  c1: number;
+  c2: number;
+  y1: number;
 }
 
-/** The fill graph across a row of cells: each edge sits at the mean of its two neighbours (equal neighbours stay flat), empty cells between two values are interpolated, nothing before the first or after the last value. */
+export interface FillSegment {
+  /** The top edge from left to right, contiguous. */
+  pieces: FillPiece[];
+  /** The cell's own value; null where the fill only bridges a gap. */
+  value: number | null;
+}
+
+/** The fill graph across a row of cells: flat over each value's middle half, an S-curve (smoothstep) from one value to the next that runs across any empty cells between, so the edge is smooth at every cell border; nothing before the first or after the last value. */
 export function fillSegments(values: readonly (number | null)[]): (FillSegment | null)[] {
   const known = values.flatMap((v, i) => (v === null ? [] : [i]));
-  const at = (pos: number): number | null => {
-    let j: number | undefined;
-    for (const n of known) if (n <= pos) j = n;
-    const k = known.find((n) => n >= pos);
-    if (j === undefined || k === undefined) return null;
-    const [vj, vk] = [values[j] as number, values[k] as number];
-    return j === k ? vj : vj + ((vk - vj) * (pos - j)) / (k - j);
-  };
-  return values.map((v, i) => {
-    const mid = v ?? at(i);
-    if (mid === null) return null;
-    return { left: at(i - 0.5), mid, right: at(i + 0.5), own: v !== null };
+  if (!known.length) return values.map(() => null);
+  const first = known[0];
+  const last = known[known.length - 1];
+  // Spans in column units (cell i covers i..i+1): flat ones where a = b.
+  const spans: { from: number; to: number; a: number; b: number }[] = [];
+  known.forEach((i, n) => {
+    const v = values[i] as number;
+    spans.push({ from: i === first ? i : i + 0.25, to: i === last ? i + 1 : i + 0.75, a: v, b: v });
+    if (n + 1 < known.length) spans.push({ from: i + 0.75, to: known[n + 1] + 0.25, a: v, b: values[known[n + 1]] as number });
+  });
+  return values.map((v, c) => {
+    if (c < first || c > last) return null;
+    const pieces: FillPiece[] = [];
+    for (const span of spans) {
+      const u0 = Math.max(span.from, c);
+      const u1 = Math.min(span.to, c + 1);
+      if (u1 - u0 < 1e-9) continue;
+      const len = span.to - span.from;
+      const s0 = (u0 - span.from) / len;
+      const s1 = (u1 - span.from) / len;
+      const d = span.b - span.a;
+      const p = (s: number) => span.a + d * s * s * (3 - 2 * s);
+      const dp = (s: number) => d * 6 * s * (1 - s);
+      const h = s1 - s0;
+      pieces.push({ x0: (u0 - c) * 100, x1: (u1 - c) * 100, y0: p(s0), c1: p(s0) + (h * dp(s0)) / 3, c2: p(s1) - (h * dp(s1)) / 3, y1: p(s1) });
+    }
+    return { pieces, value: v };
   });
 }
 

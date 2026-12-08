@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The grade table on phones (docs/dev/gradebook.md "Visualisation"): the class card first, then one card per student in the chosen order; the order is picked from a list instead of the table's column headers. */
+  /** The grade table on phones (docs/dev/gradebook.md "Visualisation"): the class card first, then one card per student in the chosen order; the order is picked from a list instead of the table's column headers; each grade's info icon opens the same details popover as in the table. */
   import { t } from "#lib/i18n";
   import { Field, Select } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
@@ -8,6 +8,7 @@
   import type { GradebookRow, GradebookSort, GradebookView } from "#lib/gradebook/gradebookView";
   import GradebookCard from "./GradebookCard.svelte";
   import GradebookClassCard from "./GradebookClassCard.svelte";
+  import GradeItemPopover from "./GradeItemPopover.svelte";
 
   interface Props {
     scheme: GradingScheme;
@@ -21,10 +22,18 @@
     sort: GradebookSort;
     onSortChange: (sort: GradebookSort) => void;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
+    onEditItem: (item: GradeItemRecord) => void;
     onStudent?: (studentId: string) => void;
   }
 
-  let { scheme, items, view, rows, valueOf, finals, readonly, courseId, sort, onSortChange, onCell, onStudent = undefined }: Props = $props();
+  let { scheme, items, view, rows, valueOf, finals, readonly, courseId, sort, onSortChange, onCell, onEditItem, onStudent = undefined }: Props = $props();
+
+  /** The item whose details popover is open, with where its icon was tapped. */
+  let info = $state.raw<{ item: GradeItemRecord; at: { x: number; y: number } } | null>(null);
+  function showInfo(item: GradeItemRecord, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    info = { item, at: { x: r.left, y: r.bottom } };
+  }
 
   let classMeans = $derived(new Map(classSeries(scheme, items, view.ids, valueOf, "year").map((p) => [p.item.id, p.mean])));
   const ORDERS = ["", "name:best", "overall:best", "overall:worst"] as const;
@@ -46,8 +55,10 @@
       </Select>
     {/snippet}
   </Field>
-  <GradebookClassCard {scheme} {items} {view} {valueOf} {courseId} />
+  <GradebookClassCard {scheme} {items} {view} {valueOf} onInfo={showInfo} />
   {#each rows as row (row.sid)}
-    <GradebookCard {scheme} {items} {view} {row} {valueOf} {classMeans} {finals} {readonly} {courseId} {onCell} {onStudent} />
+    <GradebookCard {scheme} {items} {view} {row} {valueOf} {classMeans} {finals} {readonly} {onCell} {onStudent} onInfo={showInfo} />
   {/each}
 </div>
+
+<GradeItemPopover {info} {scheme} {courseId} {readonly} {onEditItem} onClose={() => (info = null)} />
