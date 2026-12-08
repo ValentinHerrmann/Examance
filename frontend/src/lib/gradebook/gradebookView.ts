@@ -263,7 +263,10 @@ export function parseOpen(raw: string | null): Set<string> | null {
 /** The entered report grade when it differs from the suggestion the average gives (the phone cards show only those), else null. */
 export function changedReport(entry: GradeEntryRecord | undefined, item: GradeItemRecord | undefined, scheme: GradingScheme, average: number | null): string | null {
   if (!entry || !item) return null;
-  const value = entryValue(entry, item, scheme);
-  if (value !== null && average !== null && value === reportSuggestion(average, scheme.scale).grade) return null;
-  return formatEntry(entry, item, scheme) || null;
+  const text = formatEntry(entry, item, scheme);
+  if (average === null) return text || null;
+  const grade = reportSuggestion(average, scheme.scale).grade;
+  const suggested = scheme.scale === 'grades' ? formatGrade(grade) : String(grade);
+  // Compared as text so a tendency (2- against 2) counts as a change.
+  return text === suggested ? null : text || null;
 }

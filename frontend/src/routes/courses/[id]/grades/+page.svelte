@@ -6,6 +6,7 @@
   import { page } from "$app/state";
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
+  import { isPhone } from "#lib/stores/viewport";
   import { Alert, Button, EmptyState, FloatingNotice, actionIcons, Panel } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
@@ -308,7 +309,7 @@
   });
 </script>
 
-<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" fill subtitle={course?.schoolYear} helpTopic="gradebook" onRetry={reload}>
+<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" fill={!$isPhone} subtitle={course?.schoolYear} helpTopic="gradebook" onRetry={reload}>
   {#snippet actions()}
     {#if scheme && !readonly}
       <Button size="sm" icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>

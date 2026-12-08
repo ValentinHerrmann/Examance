@@ -12,7 +12,7 @@
     missing: boolean;
     readonly: boolean;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
-    /** Phone chips: a shorter touch target so a card stays small. */
+    /** Phone chips: no minimum width, so a chip stays narrow. */
     dense?: boolean;
   }
 
@@ -51,7 +51,7 @@
 {:else}
   <button
     type="button"
-    class="relative w-full cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset/70 {dense ? 'min-h-8' : 'min-h-8 min-w-9 pointer-coarse:min-h-11'}"
+    class="relative w-full cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset/70 {dense ? 'min-h-8 pointer-coarse:min-h-11' : 'min-h-8 min-w-9 pointer-coarse:min-h-11'}"
     title={buttonTitle()}
     aria-label={label}
     data-cell="{item.id}|{sid}"

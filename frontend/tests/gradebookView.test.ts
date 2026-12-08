@@ -83,4 +83,7 @@ describe('changedReport', () => {
   it('is the entered grade when it differs from the suggestion', () => {
     expect(changedReport(entry(3), final, sek1, 2.4)).toBe('3');
   });
+  it('counts a tendency as a change', () => {
+    expect(changedReport({ ...entry(2), tendency: '-' as const }, final, { ...sek1, tendencies: true }, 2.4)).toBe('2-');
+  });
 });

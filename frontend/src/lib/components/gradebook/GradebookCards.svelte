@@ -4,7 +4,6 @@
   import { Field, Select } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
-  import { classSeries } from "#lib/gradebook/insights";
   import type { GradebookRow, GradebookSort, GradebookView } from "#lib/gradebook/gradebookView";
   import GradebookCard from "./GradebookCard.svelte";
   import GradebookClassCard from "./GradebookClassCard.svelte";
@@ -35,7 +34,6 @@
     info = { item, at: { x: r.left, y: r.bottom } };
   }
 
-  let classMeans = $derived(new Map(classSeries(scheme, items, view.ids, valueOf, "year").map((p) => [p.item.id, p.mean])));
   const ORDERS = ["", "name:best", "overall:best", "overall:worst"] as const;
   let order = $derived(sort ? `${sort.key}:${sort.dir}` : "");
   function pick(value: string) {
@@ -55,9 +53,9 @@
       </Select>
     {/snippet}
   </Field>
-  <GradebookClassCard {scheme} {items} {view} {valueOf} onInfo={showInfo} />
+  <GradebookClassCard {scheme} {view} {valueOf} onInfo={showInfo} />
   {#each rows as row (row.sid)}
-    <GradebookCard {scheme} {items} {view} {row} {valueOf} {classMeans} {finals} {readonly} {onCell} {onStudent} onInfo={showInfo} />
+    <GradebookCard {scheme} {items} {view} {row} {valueOf} {finals} {readonly} {onCell} {onStudent} onInfo={showInfo} />
   {/each}
 </div>
 

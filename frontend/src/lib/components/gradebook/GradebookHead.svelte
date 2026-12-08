@@ -83,7 +83,7 @@
           >{$t("gradebook.table.average")} <span class="block max-w-20 truncate text-xs">{cat.name} ({cat.weight})</span></SortHeaderCell
         >
       {/each}
-      <SortHeaderCell label={`${$t("gradebook.table.average")} ${$t("gradebook.table.year")}`} class="text-center text-sm {categories.length ? '' : blockEdge}" direction={directionOf("overall")} onToggle={() => onSort("overall")}>{$t("gradebook.table.average")}</SortHeaderCell>
+      <SortHeaderCell label={`${$t("gradebook.table.average")} ${$t("gradebook.table.year")}`} class="text-center text-sm {yearOpen && categories.length ? '' : blockEdge}" direction={directionOf("overall")} onToggle={() => onSort("overall")}>{$t("gradebook.table.average")}</SortHeaderCell>
       {#if yearOpen}<th class="text-center text-sm">{$t("gradebook.table.final")}</th>{/if}
     {/if}
   </tr>

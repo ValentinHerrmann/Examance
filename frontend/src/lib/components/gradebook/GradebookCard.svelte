@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** One student on a phone (docs/dev/gradebook.md "Visualisation"): everything the table row shows. The head stays scannable while scrolling (risk, name, headline average with trend and distance, sparkline); below, the year's grades as one strip of small chips by date carrying the table's fill graph (dashed edge where a term starts; the caption opens the details), then the sparkline, then one line with each term's average. A report grade shows in brackets only where it differs from the suggestion; tapping an average (the year's at the top) opens its report grade. Kept compact so several cards fit on a screen. Category averages only with two or more categories. */
+  /** One student on a phone (docs/dev/gradebook.md "Visualisation"): everything the table row shows. The head stays scannable while scrolling (risk, name, headline average with trend and distance); below, the year's grades as one strip of small chips by date carrying the table's fill graph (dashed edge where a term starts; the caption opens the details), then one line with each other term's average (no line chart: it confused on phones). A report grade shows in brackets only where it differs from the suggestion; tapping an average (the headline at the top: the year's, or the latest term's) opens its report grade. Kept compact so several cards fit on a screen. Category averages only with two or more categories. */
   import { t } from "#lib/i18n";
   import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Icon } from "#lib/components/ui";
@@ -10,8 +10,7 @@
   import { formatAverage } from "#lib/gradebook/scales";
   import GradeCellFill from "./GradeCellFill.svelte";
   import GradeItemLabel from "./GradeItemLabel.svelte";
-  import GradeLineChart from "./GradeLineChart.svelte";
-  import GradeMark from "./GradeMark.svelte";
+    import GradeMark from "./GradeMark.svelte";
   import HeadlineAverage from "./HeadlineAverage.svelte";
 
   interface Props {
@@ -20,7 +19,6 @@
     view: GradebookView;
     row: GradebookRow;
     valueOf: ValueOf;
-    classMeans: ReadonlyMap<string, number>;
     finals: ReadonlyMap<string, GradeItemRecord>;
     readonly: boolean;
     onCell: (item: GradeItemRecord, studentId: string, cell: HTMLElement) => void;
@@ -28,18 +26,19 @@
     onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, row, valueOf, classMeans, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
+  let { scheme, items, view, row, valueOf, finals, readonly, onCell, onStudent = undefined, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let risky = $derived(!row.left && atRisk(row.headline, scheme));
   let series: SeriesPoint[] = $derived(studentSeries(scheme, items, row.sid, valueOf, "year"));
-  let chartRows = $derived(series.map((p) => ({ label: p.item.title ?? "", value: p.value, ref: classMeans.get(p.item.id) ?? null })));
   let categories = $derived(shownCategories(scheme));
   let yearTerm = $derived(yearReportTerm(scheme));
-  /** The year's report-grade item, reached by tapping the year average at the top. */
-  let yearReport = $derived(scheme.yearAverage && yearTerm ? finals.get(yearTerm) : undefined);
-  let yearChanged = $derived(changedReport(yearReport ? view.ctx.entryMap.get(`${yearReport.id}|${row.sid}`) : undefined, yearReport, scheme, row.year));
-  const headBox = "flex shrink-0 items-baseline gap-1.5 rounded-md border-0 border-s-4 bg-transparent px-1.5 py-0.5 font-bold tabular-nums";
+  /** The report-grade item behind the headline (the year's, or without a year average the headline term's), reached by tapping the headline at the top. */
+  let headReport = $derived(finals.get(row.headlineTerm ?? yearTerm ?? ""));
+  let headChanged = $derived(changedReport(headReport ? view.ctx.entryMap.get(`${headReport.id}|${row.sid}`) : undefined, headReport, scheme, row.headline));
+  /** The terms in the averages line: every one but the headline's, which shows at the top. */
+  let lineTerms = $derived(scheme.terms.filter((term) => term.id !== row.headlineTerm));
+  const headBox = "flex shrink-0 items-baseline gap-1.5 rounded-md border-0 border-s-4 bg-transparent px-1.5 py-0.5 font-bold tabular-nums pointer-coarse:min-h-11 pointer-coarse:items-center";
   const termName = (id: string | undefined) => scheme.terms.find((x) => x.id === id)?.name ?? "–";
   let values = $derived(view.columns.map((c) => valueOf(c.item.id, row.sid)));
   let fill = $derived(fillSegments(values));
@@ -58,18 +57,12 @@
       {/if}
       {#if row.left}<span class="text-xs">{$t("gradebook.table.left")}</span>{/if}
     </div>
-    {#if yearReport}
-      <button type="button" class="{headBox} cursor-pointer text-inherit disabled:cursor-default" style={edgeStyle(row.headline, scheme.scale)} disabled={readonly} aria-label={$t("gradebook.table.finalLabel", { student: row.name })} data-cell="{yearReport.id}|{row.sid}" onclick={(e) => onCell(yearReport, row.sid, e.currentTarget)}>
-        <span class="text-xs font-normal text-muted">{$t("gradebook.table.year")}</span>
-        <HeadlineAverage {scheme} value={row.headline} classHeadline={classHeadlineFor(view, row)} values={series.map((p) => p.value)} {formatValue} />
-        {#if yearChanged}<span title={$t("gradebook.table.final")}>({yearChanged})</span>{/if}
-      </button>
-    {:else}
-      <div class={headBox} style={edgeStyle(row.headline, scheme.scale)}>
-        <span class="text-xs font-normal text-muted">{row.headlineTerm === null ? $t("gradebook.table.year") : termName(row.headlineTerm)}</span>
-        <HeadlineAverage {scheme} value={row.headline} classHeadline={classHeadlineFor(view, row)} values={series.map((p) => p.value)} {formatValue} />
-      </div>
-    {/if}
+    <button type="button" class="{headBox} cursor-pointer text-inherit disabled:cursor-default" style={edgeStyle(row.headline, scheme.scale)} disabled={readonly || !headReport} data-cell={headReport ? `${headReport.id}|${row.sid}` : undefined} onclick={(e) => headReport && onCell(headReport, row.sid, e.currentTarget)}>
+      <span class="text-xs font-normal text-muted">{row.headlineTerm === null ? $t("gradebook.table.year") : termName(row.headlineTerm)}</span>
+      <HeadlineAverage {scheme} value={row.headline} classHeadline={classHeadlineFor(view, row)} values={series.map((p) => p.value)} {formatValue} />
+      {#if headChanged}<span title={$t("gradebook.table.final")}><span class="sr-only">{$t("gradebook.table.final")}</span>({headChanged})</span>{/if}
+      {#if headReport && !readonly}<span class="sr-only">– {$t("gradebook.table.finalLabel", { student: row.name })}</span>{/if}
+    </button>
   </header>
   {#if view.columns.length}
     <ul class="m-0 mt-1 flex list-none flex-wrap p-0">
@@ -84,24 +77,22 @@
       {/each}
     </ul>
   {/if}
-  {#if chartRows.length > 1}
-    <GradeLineChart compact compactWidth={280} rows={chartRows} scale={scheme.scale} format={formatValue} ariaLabel={$t("gradebook.table.sparkline", { student: row.name, values: chartRows.map((r) => formatValue(r.value)).join(", ") })} />
-  {/if}
   <ul class="m-0 mt-1 flex list-none flex-wrap gap-1.5 border-t border-line p-0 pt-1.5 text-sm" aria-label={$t("gradebook.table.termAveragesLabel")}>
-    {#each scheme.terms as term (term.id)}
+    {#each lineTerms as term (term.id)}
       {@const avg = row.terms.get(term.id)}
       {@const final = term.id === yearTerm ? undefined : finals.get(term.id)}
       {@const overall = avg?.overall ?? null}
       {@const changed = changedReport(final ? view.ctx.entryMap.get(`${final.id}|${row.sid}`) : undefined, final, scheme, overall)}
       <li>
-        <button type="button" class="inline-flex cursor-pointer items-baseline gap-1 rounded border-0 border-s-4 bg-transparent px-1 text-inherit tabular-nums disabled:cursor-default" style={edgeStyle(overall, scheme.scale)} disabled={readonly || !final} aria-label={final ? `${term.name}: ${$t("gradebook.table.finalLabel", { student: row.name })}` : term.name} data-cell={final ? `${final.id}|${row.sid}` : undefined} onclick={(e) => final && onCell(final, row.sid, e.currentTarget)}>
+        <button type="button" class="inline-flex cursor-pointer items-baseline gap-1 rounded border-0 border-s-4 bg-transparent px-1 text-inherit tabular-nums disabled:cursor-default pointer-coarse:min-h-11 pointer-coarse:items-center" style={edgeStyle(overall, scheme.scale)} disabled={readonly || !final} data-cell={final ? `${final.id}|${row.sid}` : undefined} onclick={(e) => final && onCell(final, row.sid, e.currentTarget)}>
           <span class="text-xs text-muted">{term.name}</span>
           {#each categories as cat (cat.id)}
             {@const c = avg?.categories.get(cat.id) ?? null}
-            <span class="text-xs" title={cat.name}>{cat.name.slice(0, 1)} {c === null ? "–" : formatAverage(c)}</span>
+            <span class="text-xs"><span class="inline-block max-w-[7ch] truncate align-bottom text-muted" title={cat.name}>{cat.name}</span> {c === null ? "–" : formatAverage(c)}</span>
           {/each}
           <span class="font-bold">{overall === null ? "–" : formatAverage(overall)}</span>
-          {#if changed}<span title={$t("gradebook.table.final")}>({changed})</span>{/if}
+          {#if changed}<span title={$t("gradebook.table.final")}><span class="sr-only">{$t("gradebook.table.final")}</span>({changed})</span>{/if}
+          {#if final && !readonly}<span class="sr-only">– {$t("gradebook.table.finalLabel", { student: row.name })}</span>{/if}
         </button>
       </li>
     {/each}

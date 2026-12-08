@@ -24,17 +24,15 @@
     boundaries?: readonly { at: number; label: string }[];
     format?: (value: number) => string;
     refLabel?: string;
-    /** The compact chart's width in pixels. */
-    compactWidth?: number;
   }
 
-  let { rows, scale, ariaLabel, compact = false, boundaries = [], format = String, refLabel = "", compactWidth = 84 }: Props = $props();
+  let { rows, scale, ariaLabel, compact = false, boundaries = [], format = String, refLabel = "" }: Props = $props();
 
   let padL = $derived(compact ? 3 : 28);
   let padR = $derived(compact ? 3 : 10);
   let padT = $derived(compact ? 3 : 18);
   let padB = $derived(compact ? 3 : 10);
-  let width = $derived(compact ? compactWidth : Math.max(320, rows.length * 36 + 38));
+  let width = $derived(compact ? 84 : Math.max(320, rows.length * 36 + 38));
   let height = $derived(compact ? 26 : 180);
   let plotW = $derived(width - padL - padR);
   let plotH = $derived(height - padT - padB);

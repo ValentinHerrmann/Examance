@@ -17,7 +17,7 @@
 </script>
 
 {#if onInfo}
-  <button type="button" class="relative flex w-full cursor-pointer flex-col items-center border-0 bg-transparent p-0 pt-0.5 leading-tight text-inherit" title={tip} aria-label={tip} onclick={(e) => onInfo?.(item, e.currentTarget)}>
+  <button type="button" class="relative flex w-full cursor-pointer flex-col items-center justify-center border-0 bg-transparent p-0 pt-0.5 leading-tight text-inherit pointer-coarse:min-h-11" title={tip} aria-label={tip} onclick={(e) => onInfo?.(item, e.currentTarget)}>
     <Icon icon={ITEM_TYPE_ICONS[item.type ?? "other"]} class="text-xs text-accent" />
     <span class="text-[10px] text-muted tabular-nums {item.excluded ? 'line-through' : ''}">{date}</span>
   </button>

@@ -1,29 +1,26 @@
 <script lang="ts">
-  /** The class on a phone, first above the student cards (docs/dev/gradebook.md "Visualisation"): the class row of the table as a card, as compact as the student cards: each grade's mean and distribution on the class fill graph, then the class development with its best-to-worst band, then one line with each term's and the year's class average and distribution. */
+  /** The class on a phone, first above the student cards (docs/dev/gradebook.md "Visualisation"): the class row of the table as a card, as compact as the student cards: each grade's mean and distribution on the class fill graph, then one line with each term's and the year's class average and distribution. */
   import { t } from "#lib/i18n";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { itemAverage, type ValueOf } from "#lib/gradebook/averages";
-  import { classSeries, fillSegments } from "#lib/gradebook/insights";
+  import { fillSegments } from "#lib/gradebook/insights";
   import { edgeStyle, shownCategories, valueFormatter, type GradebookView } from "#lib/gradebook/gradebookView";
   import { formatAverage } from "#lib/gradebook/scales";
   import GradeCellFill from "./GradeCellFill.svelte";
   import GradeItemLabel from "./GradeItemLabel.svelte";
   import GradeDistribution from "./GradeDistribution.svelte";
-  import GradeLineChart from "./GradeLineChart.svelte";
 
   interface Props {
     scheme: GradingScheme;
-    items: readonly GradeItemRecord[];
     view: GradebookView;
     valueOf: ValueOf;
     onInfo: (item: GradeItemRecord, el: HTMLElement) => void;
   }
 
-  let { scheme, items, view, valueOf, onInfo }: Props = $props();
+  let { scheme, view, valueOf, onInfo }: Props = $props();
 
   let formatValue = $derived(valueFormatter(scheme));
   let active = $derived(view.rows.filter((r) => !r.left));
-  let chartRows = $derived(classSeries(scheme, items, view.ids, valueOf, "year").map((p) => ({ label: p.item.title ?? "", value: p.mean, min: p.min, max: p.max })));
   let means = $derived(view.columns.map((c) => itemAverage(c.item.id, view.ids, valueOf)));
   let fill = $derived(fillSegments(means));
   const termEdge = "[border-inline-start:2px_dashed_var(--color-line-strong)]";
@@ -44,9 +41,6 @@
       {/each}
     </ul>
   {/if}
-  {#if chartRows.length > 1}
-    <GradeLineChart compact compactWidth={280} rows={chartRows} scale={scheme.scale} format={formatValue} ariaLabel={$t("gradebook.table.classSparkline", { values: chartRows.map((r) => formatValue(r.value)).join(", ") })} />
-  {/if}
   <ul class="m-0 mt-1.5 flex list-none flex-wrap gap-1.5 border-t border-line p-0 pt-1.5 text-sm" aria-label={$t("gradebook.table.termAveragesLabel")}>
     {#each scheme.terms as term (term.id)}
       {@const avg = view.classTerms.get(term.id)}
@@ -55,7 +49,7 @@
         <span class="text-xs text-muted">{term.name}</span>
         {#each shownCategories(scheme) as cat (cat.id)}
           {@const c = avg?.categories.get(cat.id) ?? null}
-          <span class="text-xs" title={cat.name}>{cat.name.slice(0, 1)} {shown(c, formatAverage) || "–"}</span>
+          <span class="text-xs"><span class="inline-block max-w-[7ch] truncate align-bottom text-muted" title={cat.name}>{cat.name}</span> {shown(c, formatAverage) || "–"}</span>
         {/each}
         <span class="font-bold">{shown(overall, formatAverage) || "–"}</span>
         <GradeDistribution scale={scheme.scale} values={active.map((r) => r.terms.get(term.id)?.overall ?? null)} mean="" />
