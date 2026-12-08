@@ -45,7 +45,7 @@
   let loadError = $state("");
   let actionError = $state("");
   let creating = $state(false);
-  let view = $state<"list" | "seating">(safeLocalStorage.getItem(VIEW_KEY) === "seating" ? "seating" : "list");
+  let view = $state<"list" | "seating">(safeLocalStorage.getItem(VIEW_KEY) === "list" ? "list" : "seating");
   let schemeOpen = $state(false);
   let lessonDate = $state(today());
   let chosenPlanId = $state<string | undefined>(undefined);
@@ -266,6 +266,29 @@
   });
 </script>
 
+<!-- Period, view switch, seating plans and symbols: above the list and in the fullscreen plan's header. -->
+{#snippet controls()}
+  {#if period}
+    <Field compact label={$t("participation.period.label")} class="w-full min-w-0 sm:w-56">
+      {#snippet children({ id })}
+        <Select {id} size="sm" value={period?.id ?? ""} onchange={(e) => selectPeriod(e.currentTarget.value)}>
+          {#each periods as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
+        </Select>
+      {/snippet}
+    </Field>
+  {/if}
+  <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
+    <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={view === "list"} ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={leaveSeating} />
+    <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={view === "seating"} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={openSeating} />
+  </div>
+  {#if !readonly}
+    <div class="flex gap-1">
+      <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
+      <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={() => (schemeOpen = true)} />
+    </div>
+  {/if}
+{/snippet}
+
 <CoursePageFrame
   {courseId}
   {course}
@@ -294,27 +317,7 @@
     {:else if !activeMembers.length}
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
     {:else if view === "list"}
-      <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-        {#if period}
-          <Field compact label={$t("participation.period.label")} class="w-full min-w-0 sm:w-56">
-            {#snippet children({ id })}
-              <Select {id} size="sm" value={period?.id ?? ""} onchange={(e) => selectPeriod(e.currentTarget.value)}>
-                {#each periods as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-              </Select>
-            {/snippet}
-          </Field>
-        {/if}
-        <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
-          <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={() => setView("list")} />
-          <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={false} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={openSeating} />
-        </div>
-        {#if !readonly}
-          <div class="flex gap-1">
-            <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
-            <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={() => (schemeOpen = true)} />
-          </div>
-        {/if}
-      </div>
+      <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">{@render controls()}</div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
           {$t("participation.period.range", { from: day(period.participation.from), to: day(period.participation.to) })}
@@ -346,10 +349,10 @@
     {plans}
     planId={plan?.id}
     onChoosePlan={(id) => void choosePlan(id)}
-    onEdit={readonly ? undefined : () => editor?.open()}
     onExit={leaveSeating}
     error={actionError}
   >
+    {#snippet tools()}{@render controls()}{/snippet}
     {#snippet status()}
       <SaveStatus status={writer.status} />
       {#if period}<SaveStatus status={marks.status} />{/if}
