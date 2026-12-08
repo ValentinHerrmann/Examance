@@ -21,7 +21,7 @@
   import type { ExamVersion } from "#lib/db/schema";
   import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { renderCombinedGradedPdf, renderExamSummaryPdf, runExamExport } from "#lib/export/examExport";
-  import { examExportOptions } from "#lib/export/examExportOptions";
+  import { examExportOptions, hasExportPart } from "#lib/export/examExportOptions";
   import { loadReviewPrint } from "#lib/export/reviewPrintPrefs";
   import { runZipExport } from "#lib/export/runZipExport";
   import { examHasReviews } from "#lib/sharing/reviewService";
@@ -70,7 +70,7 @@
     const below = box ? el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom : 0;
     if (box && below > 0) box.scrollTop += below;
   };
-  let canDownload = $derived((selected.size > 0 || backup) && (!backup || backupReady(password, passwordRepeat)));
+  let canDownload = $derived((hasExportPart(selected) || backup) && (!backup || backupReady(password, passwordRepeat)));
 
   function revoke() {
     if (sheetUrl) URL.revokeObjectURL(sheetUrl);
@@ -148,7 +148,7 @@
     error = "";
     warnings = [];
     try {
-      if (selected.size > 0) {
+      if (hasExportPart(selected)) {
         warnings = await runZipExport((sel, progress) => runExamExport(examId, sel, progress, zipReview), selected, (s, d, total) => {
           step = s;
           fraction = total ? Math.min(1, (d ?? 0) / total) : null;

@@ -1,6 +1,6 @@
 <script lang="ts">
   /** "Create retake", the one way to make a retake (issues #339, #348, #405): the next retake version, filled from the first version with other variants of equal points, for the chosen students (preselected: those without a paper); everyone else without a planned version stays on the base version. Opened through `open()` from the Content, Students and Print steps. */
-    import { get } from "svelte/store";
+  import { get } from "svelte/store";
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox, Field, Modal, Spinner, TableScroller, TextInput, actionIcons } from "#lib/components/ui";
   import { db } from "#lib/db/db";
@@ -16,7 +16,7 @@
   import { sessionStore } from "#lib/stores/session";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { formatStudentName } from "#lib/utils/studentQr";
-  
+
   interface Props {
     /** Called with the new version once it is saved and the students are assigned; the caller reloads or navigates. */
     onDone?: (version: ExamVersion) => void;
@@ -31,6 +31,10 @@
   let loading = $state(false);
   let busy = $state(false);
   let error = $state("");
+  // Without knowing the students nothing is assigned: Create stays off.
+  let readFailed = $state(false);
+  // Set once the retake is saved: a retry after a failed student save only repeats the assignment, never makes a second retake.
+  let created = $state.raw<{ version: ExamVersion; baseId: string | null } | null>(null);
 
   let label = $derived(exam ? nextRetakeLabel(exam) : null);
 
@@ -41,6 +45,8 @@
     chosen = new Set();
     datum = "";
     error = "";
+    readFailed = false;
+    created = null;
     loading = true;
     try {
       const key = get(sessionStore).sessionKey;
@@ -49,6 +55,7 @@
       chosen = new Set(students.filter((st) => !map.has(st.pseudonymHmac)).map((st) => st.pseudonymHmac));
     } catch (err) {
       error = `${$t("lms.students.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      readFailed = true;
     } finally {
       loading = false;
     }
@@ -61,35 +68,49 @@
     chosen = next;
   };
 
+  /** Derives and saves the next retake. Unplanned students go to the base version only when this is the exam's first retake (scanned papers cannot be re-assigned later, #405). */
+  async function saveRetake(examId: string, key: CryptoKey | null): Promise<{ version: ExamVersion; baseId: string | null }> {
+    const ctx = await loadExamCompileContext(examId, key);
+    if (!ctx) throw new Error($t("exam.page.examNotFoundOrDeleted"));
+    const stored = unbindVersion(ctx.exam);
+    const version = newVersion(stored, "retake", datum.trim() || null);
+    if (!version) throw new Error($t("versions.retakesFull"));
+    const contents = splitByVersion(stored, ctx.allExercises ?? ctx.exercises, ctx.allMcGroups ?? ctx.mcGroups);
+    const source = contents.get(defaultVersion(stored).id);
+    if (!source) throw new Error($t("versions.print.retake.noSource"));
+    const used = [...contents.values()].flatMap((c) => c.exercises.map((ex) => ex.id));
+    contents.set(version.id, deriveVersion(source, version.id, ctx.libraryExercises, used));
+    // Several versions are told apart only by their page codes; the server forces them on too.
+    const next: ExamRecord = { ...stored, versions: [...versionsOf(stored), version], pageCodes: true };
+    const { body, mcGroupRecords, examExerciseRecords } = buildExamLinkPayload(next, contents);
+    // One transaction: the links are deleted and written again, and an interruption between would leave the exam empty.
+    await db.transaction("rw", [db.examExercises, db.examMcGroups], async () => {
+      await db.examExercises.where("examId").equals(next.id).delete();
+      await db.examExercises.bulkPut(examExerciseRecords);
+      await db.examMcGroups.where("examId").equals(next.id).delete();
+      if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
+    });
+    await api.patch(`/exams/${next.id}`, { ...body, page_codes: true }, { silentError: true });
+    return { version, baseId: versionsOf(stored).length === 1 ? defaultVersion(stored).id : null };
+  }
+
+  /** Closing after the retake was saved still tells the caller, so it shows the new version. */
+  function close() {
+    const done = created;
+    exam = null;
+    if (done) onDone(done.version);
+  }
+
   async function create() {
     if (!exam) return;
     busy = true;
     error = "";
     try {
       const key = get(sessionStore).sessionKey;
-      const ctx = await loadExamCompileContext(exam.id, key);
-      if (!ctx) throw new Error($t("exam.page.examNotFoundOrDeleted"));
-      const stored = unbindVersion(ctx.exam);
-      const version = newVersion(stored, "retake", datum.trim() || null);
-      if (!version) throw new Error($t("versions.retakesFull"));
-      const contents = splitByVersion(stored, ctx.allExercises ?? ctx.exercises, ctx.allMcGroups ?? ctx.mcGroups);
-      const source = contents.get(defaultVersion(stored).id);
-      if (!source) throw new Error($t("versions.print.retake.noSource"));
-      const used = [...contents.values()].flatMap((c) => c.exercises.map((ex) => ex.id));
-      contents.set(version.id, deriveVersion(source, version.id, ctx.libraryExercises, used));
-      // Several versions are told apart only by their page codes; the server forces them on too.
-      const next: ExamRecord = { ...stored, versions: [...versionsOf(stored), version], pageCodes: true };
-      const { body, mcGroupRecords, examExerciseRecords } = buildExamLinkPayload(next, contents);
-      // One transaction: the links are deleted and written again, and an interruption between would leave the exam empty.
-      await db.transaction("rw", [db.examExercises, db.examMcGroups], async () => {
-        await db.examExercises.where("examId").equals(next.id).delete();
-        await db.examExercises.bulkPut(examExerciseRecords);
-        await db.examMcGroups.where("examId").equals(next.id).delete();
-        if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
-      });
-      await api.patch(`/exams/${next.id}`, { ...body, page_codes: true }, { silentError: true });
-      // A student save replaces the whole sealed record: each keeps everything else. Unplanned students go to the base version (scanned papers cannot be re-assigned later, #405).
-      const changes = retakeAssignments(students, chosen, version.id, defaultVersion(stored).id);
+      created ??= await saveRetake(exam.id, key);
+      const { version, baseId } = created;
+      // A student save replaces the whole sealed record: each keeps everything else.
+      const changes = retakeAssignments(students, chosen, version.id, baseId);
       for (const st of students.filter((s) => changes.has(s.pseudonymHmac))) await studentRepository.save({ ...st, versionId: changes.get(st.pseudonymHmac) }, key); // NOSONAR: one row at a time
       exam = null;
       onDone(version);
@@ -102,7 +123,7 @@
 </script>
 
 {#if exam}
-  <Modal open={true} size="medium" title={$t("versions.print.retake.title")} onClose={busy ? undefined : () => (exam = null)} {error}>
+  <Modal open={true} size="medium" title={$t("versions.print.retake.title")} onClose={busy ? undefined : close} {error}>
     <div class="flex min-w-0 flex-col gap-4">
       <p class="m-0 text-sm text-muted">{$t("versions.print.retake.intro", { label: label ?? "" })}</p>
       {#if !label}
@@ -131,8 +152,8 @@
       {/if}
     </div>
     {#snippet footer()}
-      <Button variant="outlined" severity="secondary" icon={actionIcons.remove} disabled={busy} onClick={() => (exam = null)}>{$t("common.cancel")}</Button>
-      <Button icon={actionIcons.add} loading={busy} disabled={busy || loading || !label} onClick={create}>{$t("versions.print.retake.create", { label: label ?? "" })}</Button>
+      <Button variant="outlined" severity="secondary" icon={actionIcons.remove} disabled={busy} onClick={close}>{$t("common.cancel")}</Button>
+      <Button icon={actionIcons.add} loading={busy} disabled={busy || loading || readFailed || (!label && !created)} onClick={create}>{$t("versions.print.retake.create", { label: label ?? "" })}</Button>
     {/snippet}
   </Modal>
 {/if}

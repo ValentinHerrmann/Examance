@@ -148,8 +148,13 @@
   async function addVersion(kind: ExamVersionKind) {
     if (!exam) return;
     if (kind === "retake") {
-      // The dialog reads the saved links: flush the open edits first.
-      await saveExerciseLinks();
+      // The dialog reads the saved links: flush the open edits first, and never open it on a failed save (the reload would drop them).
+      try {
+        await linksSave.track(writeExerciseLinks());
+      } catch (err) {
+        versionError = err instanceof Error ? err.message : String(err);
+        return;
+      }
       await retakeDialog?.open(exam);
       return;
     }

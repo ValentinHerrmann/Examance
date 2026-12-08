@@ -34,3 +34,10 @@ describe('students of a new retake (#405)', () => {
     expect(retakeAssignments([st('a', 'N'), st('b', 'A')], new Set(['a']), 'N', 'A').size).toBe(0);
   });
 });
+
+describe('retakes of an exam that already has groups (#405)', () => {
+  it('keeps unplanned students unplanned without a base version', () => {
+    const changes = retakeAssignments([{ pseudonymHmac: 'a' }, { pseudonymHmac: 'b' }], new Set(['a']), 'N', null);
+    expect(changes).toEqual(new Map([['a', 'N']]));
+  });
+});

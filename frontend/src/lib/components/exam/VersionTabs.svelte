@@ -36,7 +36,7 @@
       <Tabs class="min-w-0" {items} {value} label={$t("versions.tabsLabel")} onChange={onChange} />
     {/if}
     {#if onAdd}
-      <Menu label={$t("versions.add")} icon={faPlus} showLabel align="start">
+      <Menu label={$t("versions.add")} icon={faPlus} showLabel={versions.length <= 1} labelClass="hidden sm:inline" align="start">
         {#snippet children({ close })}
           <MenuItem icon={faLayerGroup} disabled={!canAddGroup} onSelect={() => { close(); onAdd("group"); }}>
             {canAddGroup ? $t("versions.addGroup") : $t("versions.groupsFull")}
