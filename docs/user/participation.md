@@ -37,11 +37,13 @@ If a note is changed on another device at the same time, Examance reads it again
 
 In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you seat the class. The tables belong to a **room**, which you set up once and reuse in every course taught there.
 
-- **Room**: each plan uses a room from your room list; pick it at the top of the editor. **Edit tables** opens the room: every cell you tap is a table with one seat, cells that touch form one **table** with several seats, and you choose the grid size (up to 20 × 20) and the **board** side. **New room** adds a room. You manage all rooms in [Settings](settings.md#rooms) under **Rooms** as well.
-- **Changing a room's tables** changes them for every plan that uses it. If another plan uses the room, Examance tells you which courses before you edit (you can edit anyway). If students would lose their table, it lists them before saving (named for the current course, counted for others); seats at removed tables become free.
+- **Plans, Seats and Room**: at the top you choose the plan, name it, make it the active one, add one or delete it. Below, two tabs: **Seats** places the students, **Room** sets up the tables.
+- **Room tab**: each plan uses a room from your room list; pick it there, or **+ New room …** to set up a new one, which the plan then uses. Every cell you tap is a table with one seat, cells that touch form one **table** with several seats, and you choose the grid size (up to 20 × 20) and the **board** side. **Save room** stores the change; leaving the tab with unsaved changes asks first. You manage all rooms in [Settings](settings.md#rooms) under **Rooms** as well.
+- **Changing a room's tables** changes them for every plan that uses it. If another plan uses the room, the Room tab names those courses and stays locked until you choose **Edit anyway**. If students would lose their table, Examance lists them before saving (named for the current course, counted for others); seats at removed tables become free.
 - **Deleting a room** leaves the plans that used it with a copy of its tables.
 - **Seating**: tap a person in the list, then the seat. Tap a seated person to move them: tapping a taken seat swaps the two. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
 - **Several plans**: up to ten plans per course (for example classroom and computer room); name them and pick the active one.
+- **Export**: the download icon at the top of the full-screen seating plan (or **Export** on the Seats tab) saves the plan with its title and today's seats: as a **PNG** in 4K for a projector, as an **SVG** that scales to any size (both without a border, in the shape of the room), or as an A4 **PDF** to print. For the PDF, Examance suggests portrait or landscape from the room's shape; you can pick the other.
 - **Today only**: "Change for today only" swaps seats for this day. Tomorrow the normal plan applies again.
 - Equal given names are told apart on the seat by the surname's initial ("Anna M.").
 

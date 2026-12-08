@@ -407,7 +407,7 @@ export interface CourseRecord extends MaybeUndecryptable {
 export interface SeatingPlan {
   id: string;
   name: string;
-  /** The room (`GET /user/rooms`) whose tables the plan uses; cols, rows, front and cells are its last known copy. */
+  /** The room (`GET /rooms`) whose tables the plan uses; cols, rows, front and cells are its last known copy. */
   roomId?: string;
   cols: number;
   rows: number;

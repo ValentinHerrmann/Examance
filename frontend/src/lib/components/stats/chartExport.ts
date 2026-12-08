@@ -1,5 +1,7 @@
 /** Chart export as SVG, PDF and PNG. `var(--color-*)` tokens mean nothing outside the app's stylesheet, so each is swapped for a literal light-palette colour. The PDF redraws only `line`, `rect`, `path` and `text` (`svgToPdf`): a new element type in `ColumnChart` must be added there too; unknown elements throw rather than silently vanishing. */
 
+import type { PDFFont } from 'pdf-lib';
+
 /** Token name (without `--color-`) → literal colour. */
 export type ChartPalette = Record<string, string>;
 
@@ -22,6 +24,8 @@ export const CHART_PALETTE: ChartPalette = {
 
 /** PNG target: the largest size that fits a Full HD screen, at four times its resolution per side. */
 export const PNG_FIT = { width: 7680, height: 4320 };
+/** A 4K projector (UHD): exports that fill a screen rather than a print. */
+export const PNG_4K = { width: 3840, height: 2160 };
 
 const FONT_STACK = "Helvetica, Arial, 'Segoe UI', system-ui, sans-serif";
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -58,11 +62,11 @@ export function serializeChartSvg(svg: SVGSVGElement, title: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${applyPalette(markup)}`;
 }
 
-/** Rasterise a serialised chart to a transparent PNG that fits `PNG_FIT`. */
-export async function svgToPng(markup: string): Promise<Blob> {
+/** Rasterise a serialised chart to a PNG as large as fits *fit*, aspect kept (transparent unless the drawing paints a background). */
+export async function svgToPng(markup: string, fit: { width: number; height: number } = PNG_FIT): Promise<Blob> {
   const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
   const { width, height } = viewBoxSize(doc.documentElement);
-  const scale = Math.min(PNG_FIT.width / width, PNG_FIT.height / height);
+  const scale = Math.min(fit.width / width, fit.height / height);
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const img = new Image();
@@ -87,6 +91,29 @@ export function toWinAnsi(text: string): string {
   return text.replaceAll('\u202f', '\u00a0').replaceAll('\u2212', '-');
 }
 
+/** Letters outside WinAnsi (Helvetica's encoding) would make pdf-lib throw, so they become "?". */
+export function makeSafeText(font: PDFFont): (text: string) => string {
+  const ok = new Map<string, boolean>();
+  const encodable = (ch: string) => {
+    let known = ok.get(ch);
+    if (known === undefined) {
+      try {
+        font.encodeText(ch);
+        known = true;
+      } catch {
+        known = false;
+      }
+      ok.set(ch, known);
+    }
+    return known;
+  };
+  return (text) =>
+    Array.from(toWinAnsi(text.normalize('NFC')))
+      .map((ch) => (encodable(ch) ? ch : '?'))
+      .join('');
+}
+
+
 function hexToRgb01(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) throw new Error(`chartExport: unsupported colour ${hex}`);
@@ -100,13 +127,20 @@ function labelRotation(el: Element): number {
   return rot ? -Number(rot[1]) : 0;
 }
 
-/** Redraw a serialised chart as a one-page vector PDF (1 SVG unit = 1 pt). */
-export async function svgToPdf(markup: string, title: string): Promise<Blob> {
-  return new Blob([(await svgToPdfBytes(markup, title)) as BlobPart], { type: 'application/pdf' });
+/** A paper page the drawing is scaled onto, centred inside *margin* (pt). */
+export interface PdfPage {
+  width: number;
+  height: number;
+  margin: number;
 }
 
-export async function svgToPdfBytes(markup: string, title: string): Promise<Uint8Array> {
-  const { PDFDocument, StandardFonts, LineCapStyle, rgb, degrees } = await import('pdf-lib');
+/** Redraw a serialised chart as a one-page vector PDF (1 SVG unit = 1 pt, or scaled onto *paper*). */
+export async function svgToPdf(markup: string, title: string, paper?: PdfPage): Promise<Blob> {
+  return new Blob([(await svgToPdfBytes(markup, title, paper)) as BlobPart], { type: 'application/pdf' });
+}
+
+export async function svgToPdfBytes(markup: string, title: string, paper?: PdfPage): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, LineCapStyle, rgb, degrees, concatTransformationMatrix, pushGraphicsState, popGraphicsState } = await import('pdf-lib');
   const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
   const root = doc.documentElement;
   const { width: W, height: H } = viewBoxSize(root);
@@ -114,9 +148,14 @@ export async function svgToPdfBytes(markup: string, title: string): Promise<Uint
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
   pdf.setCreator('Examance');
-  const page = pdf.addPage([W, H]);
+  const page = pdf.addPage(paper ? [paper.width, paper.height] : [W, H]);
+  if (paper) {
+    const scale = Math.min((paper.width - 2 * paper.margin) / W, (paper.height - 2 * paper.margin) / H);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(scale, 0, 0, scale, (paper.width - W * scale) / 2, (paper.height - H * scale) / 2));
+  }
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const safe = new Map([regular, bold].map((f) => [f, makeSafeText(f)]));
 
   const num = (el: Element, name: string, fallback = 0) => {
     const v = el.getAttribute(name);
@@ -183,13 +222,13 @@ export async function svgToPdfBytes(markup: string, title: string): Promise<Uint
       case 'text': {
         // A caption may be split into <tspan> runs of different colours (static vs. dynamic values); draw them one after another along the baseline.
         const tspans = Array.from(el.children).filter((c) => c.tagName === 'tspan');
+        const size = num(el, 'font-size', 10);
+        const font = num(el, 'font-weight', 400) >= 600 ? bold : regular;
         const runs = (tspans.length ? tspans : [el]).map((r) => ({
-          text: toWinAnsi(r.textContent ?? ''),
+          text: safe.get(font)?.(r.textContent ?? '') ?? '',
           fill: r.getAttribute('fill') ?? el.getAttribute('fill'),
         }));
         if (!runs.some((r) => r.text.trim())) return;
-        const size = num(el, 'font-size', 10);
-        const font = num(el, 'font-weight', 400) >= 600 ? bold : regular;
         const widths = runs.map((r) => font.widthOfTextAtSize(r.text, size));
         const total = widths.reduce((a, b) => a + b, 0);
         const shift = { start: 0, middle: 0.5, end: 1 }[el.getAttribute('text-anchor') ?? 'start'] ?? 0;
@@ -217,6 +256,7 @@ export async function svgToPdfBytes(markup: string, title: string): Promise<Uint
     }
   };
   walk(root, 1);
+  if (paper) page.pushOperators(popGraphicsState());
 
   return pdf.save();
 }

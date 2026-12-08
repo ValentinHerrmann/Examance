@@ -6,7 +6,8 @@
   import { Alert, Button, Card, actionIcons } from "#lib/components/ui";
   import RoomEditor from "#lib/components/participation/RoomEditor.svelte";
   import type { CourseRecord } from "#lib/db/schema";
-  import { MAX_ROOMS, fetchRooms, newRoom, roomUsage, type Room } from "#lib/participation/rooms";
+  import { MAX_ROOMS, newRoom, roomUsage, type Room } from "#lib/participation/rooms";
+  import { fetchRooms } from "#lib/participation/roomsApi";
   import { tablesOf } from "#lib/participation/seating";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";

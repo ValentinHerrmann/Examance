@@ -71,7 +71,7 @@ export interface FakeApiState {
   latexPackages: any[];
   /** The account's edited layout templates (`/user/layout-templates`, issue #279). */
   layoutTemplates: any[];
-  /** The account's room layouts for seating plans (`/user/rooms`). */
+  /** The account's room layouts for seating plans (`/rooms`). */
   rooms: any[];
   /** Result shares a student can open (`POST /shares/:id/open`, issue #207): the expected `lookup_b64` and the content the server answers with. */
   resultShares: Map<string, { lookupB64: string; content: any }>;
@@ -629,7 +629,6 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     }
     if (action === 'latex-packages') return latexPackagesRoute(method, body);
     if (action === 'layout-templates') return layoutTemplatesRoute(method, body);
-    if (action === 'rooms') return roomsRoute(method, parts[2] && decodeURIComponent(parts[2]), body);
     if (action === 'logo') return logoRoute(method, parts, body);
     if (method === 'PUT' && action === 'storage-mode') return setStorageMode(body);
     if (method === 'PUT') {
@@ -1891,6 +1890,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return statisticsRoute(verb, parts, payload);
       case 'courses':
         return coursesRoute(verb, parts, payload);
+      case 'rooms':
+        return roomsRoute(verb, parts[1] && decodeURIComponent(parts[1]), payload);
       case 'roster':
         return rosterRoute(verb, parts, payload);
       case 'gradebook':

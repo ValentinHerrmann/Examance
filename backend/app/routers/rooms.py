@@ -1,4 +1,4 @@
-"""Room layouts of the seating plans — /api/v1/user/rooms. Plaintext per account; seats stay in the sealed course record."""
+"""Room layouts of the seating plans — /api/v1/rooms. Plaintext per account; seats stay in the sealed course record."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -26,13 +26,13 @@ async def _locked(db: DB, teacher: Teacher) -> Teacher:
     return (await db.execute(query.execution_options(populate_existing=True))).scalar_one()
 
 
-@router.get("/user/rooms")
+@router.get("/rooms")
 async def list_rooms(teacher: CurrentTeacher) -> Rooms:
     """The account's rooms."""
     return Rooms(rooms=_stored(teacher))
 
 
-@router.put("/user/rooms/{room_id}")
+@router.put("/rooms/{room_id}")
 async def save_room(room_id: str, body: Room, teacher: CurrentTeacher, db: DB) -> Room:
     """Create or replace one room."""
     if body.id != room_id:
@@ -59,7 +59,7 @@ async def save_room(room_id: str, body: Room, teacher: CurrentTeacher, db: DB) -
     return body
 
 
-@router.delete("/user/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_room(room_id: str, teacher: CurrentTeacher, db: DB) -> None:
     """Delete one room; seating plans keep their copy of its tables. Deleting a missing room succeeds."""
     row = await _locked(db, teacher)

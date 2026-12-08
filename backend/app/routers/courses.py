@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select, update
 
-from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
+from app.dependencies import DB, TeachingTeacher, agent_scope_refused, get_teaching_teacher
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.exam import Exam
 from app.schemas.binary import encode_b64
@@ -108,10 +108,23 @@ async def create_course(body: CourseCreate, db: DB, teacher: TeachingTeacher) ->
 
 @router.patch("/courses/{course_id}")
 async def update_course(
-    course_id: uuid.UUID, body: CourseUpdate, db: DB, teacher: TeachingTeacher
+    course_id: uuid.UUID, body: CourseUpdate, request: Request, db: DB, teacher: TeachingTeacher
 ) -> CourseResponse:
-    """Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details."""
+    """Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details; a stale `expected_updated_at` answers 412. An agent token only reseals the details, always with `expected_updated_at`."""
+    if getattr(request.state, "agent_token", None) is not None and (
+        body.title is not None
+        or body.archived is not None
+        or body.details is None
+        or body.expected_updated_at is None
+    ):
+        raise agent_scope_refused(
+            "An agent may only reseal a course's details, with expected_updated_at."
+        )
     course = await sealed_rows.own_course(db, teacher, course_id)
+    if body.expected_updated_at is not None:
+        # Locked, so two writers that read the same version never both pass the check.
+        await db.refresh(course, with_for_update=True)
+        sealed_rows.require_unchanged(course.updated_at, body.expected_updated_at)
     if body.title is not None:
         course.title = body.title.strip()
     if body.archived is not None:

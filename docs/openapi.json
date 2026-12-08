@@ -1951,14 +1951,14 @@
         }
       }
     },
-    "/api/v1/user/rooms": {
+    "/api/v1/rooms": {
       "get": {
         "tags": [
           "rooms"
         ],
         "summary": "List Rooms",
         "description": "The account's rooms.",
-        "operationId": "list_rooms_api_v1_user_rooms_get",
+        "operationId": "list_rooms_api_v1_rooms_get",
         "parameters": [
           {
             "name": "access_token",
@@ -2001,14 +2001,14 @@
         }
       }
     },
-    "/api/v1/user/rooms/{room_id}": {
+    "/api/v1/rooms/{room_id}": {
       "put": {
         "tags": [
           "rooms"
         ],
         "summary": "Save Room",
         "description": "Create or replace one room.",
-        "operationId": "save_room_api_v1_user_rooms__room_id__put",
+        "operationId": "save_room_api_v1_rooms__room_id__put",
         "parameters": [
           {
             "name": "room_id",
@@ -2075,7 +2075,7 @@
         ],
         "summary": "Delete Room",
         "description": "Delete one room; seating plans keep their copy of its tables. Deleting a missing room succeeds.",
-        "operationId": "delete_room_api_v1_user_rooms__room_id__delete",
+        "operationId": "delete_room_api_v1_rooms__room_id__delete",
         "parameters": [
           {
             "name": "room_id",
@@ -5127,7 +5127,7 @@
           "courses"
         ],
         "summary": "Update Course",
-        "description": "Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details.",
+        "description": "Rename, archive or reseal; absent fields stay, `details: null` clears the sealed details; a stale `expected_updated_at` answers 412. An agent token only reseals the details, always with `expected_updated_at`.",
         "operationId": "update_course_api_v1_courses__course_id__patch",
         "parameters": [
           {
@@ -15053,6 +15053,18 @@
                 "type": "null"
               }
             ]
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,

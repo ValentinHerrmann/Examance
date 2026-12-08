@@ -628,13 +628,12 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   const editor = page.getByRole('dialog', { name: await t(page, 'participation.editor.title') });
   const cellIn = (dialog: Locator, row: number, col: number) => dialog.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row, col }).source}(,|$)`, 'i') });
   const cell = (col: number) => cellIn(editor, 1, col);
-  // A fresh account has no room: the room editor opens first. Tables at both edges and in the middle of the default 6 columns.
-  const newRoom = page.getByRole('dialog', { name: await t(page, 'participation.rooms.newTitle') });
-  await expect(newRoom).toBeVisible();
-  for (const col of [1, 3, 4, 6]) await cellIn(newRoom, 1, col).click(); // NOSONAR: UI steps run in order in one browser
-  await newRoom.getByRole('button', { name: await t(page, 'common.save') }).click();
-  await expect(newRoom).toBeHidden();
-  // The first plan uses the new room and is edited for seats at once; everyone is seated (one has a long given name).
+  // A fresh account has no room: the editor opens on the Room tab. Tables at both edges and in the middle of the default 6 columns.
+  await expect(editor.getByRole('tab', { name: await t(page, 'participation.editor.roomTab') })).toHaveAttribute('aria-selected', 'true');
+  for (const col of [1, 3, 4, 6]) await cell(col).click(); // NOSONAR: UI steps run in order in one browser
+  await editor.getByRole('button', { name: await t(page, 'participation.rooms.save') }).click();
+  // The first plan uses the new room and the Seats tab opens; everyone is seated (one has a long given name).
+  await expect(editor.getByRole('tab', { name: await t(page, 'participation.editor.seatsTab') })).toHaveAttribute('aria-selected', 'true');
   const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
   for (const [who, col] of [['Berg', 1], ['Muster', 4], ['Sample', 6]] as const) {
     await list.getByRole('button', { name: new RegExp(`^${who},`) }).click(); // NOSONAR: UI steps run in order in one browser
@@ -671,18 +670,32 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   };
   expect(await seatsOnScreen(), 'seated 6-column plan leaves the screen').toBe(true);
 
+  // Export: a wide room suggests landscape for the PDF, and every format downloads.
+  await fullscreen.getByRole('button', { name: await t(page, 'participation.export.title') }).click();
+  const exporter = page.getByRole('dialog', { name: await t(page, 'participation.export.title') });
+  await expect(exporter).toBeVisible();
+  for (const format of ['PNG', 'SVG', 'PDF']) {
+    await exporter.getByText(format, { exact: true }).click(); // NOSONAR: UI steps run in order in one browser
+    if (format === 'PDF') await expect(exporter.getByRole('radio', { name: new RegExp(await t(page, 'participation.export.landscape')) })).toBeChecked();
+    const download = page.waitForEvent('download');
+    await exporter.getByRole('button', { name: await t(page, 'participation.export.download') }).click();
+    expect((await download).suggestedFilename()).toMatch(new RegExp(`\\.${format.toLowerCase()}$`));
+    if (format !== 'PDF') await fullscreen.getByRole('button', { name: await t(page, 'participation.export.title') }).click();
+  }
+  await expect(exporter).toBeHidden();
+
   // A big room (12 columns, 10 rows, tables at the corners) still fits the screen: it scales instead of scrolling.
   await fullscreen.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.editTables') }).click();
-  const room = page.getByRole('dialog', { name: await t(page, 'participation.rooms.title') });
+  await editor.getByRole('tab', { name: await t(page, 'participation.editor.roomTab') }).click();
+  const room = editor;
   await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.cols') }).fill('12');
   await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.cols') }).press('Tab');
   await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.rows') }).fill('10');
   await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.rows') }).press('Tab');
   await cellIn(room, 1, 12).click();
   await cellIn(room, 10, 12).click();
-  await room.getByRole('button', { name: await t(page, 'common.save') }).click();
-  await expect(room).toBeHidden();
+  await room.getByRole('button', { name: await t(page, 'participation.rooms.save') }).click();
+  await expect(room.getByRole('button', { name: await t(page, 'participation.rooms.save') })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
   // Escape closed only the editor, not the fullscreen plan below it.

@@ -1,0 +1,104 @@
+<script lang="ts">
+  /** Seating plan export (docs/dev/participation.md "Export"): PNG at 4K for projectors, SVG, or PDF on A4 with the orientation the plan's shape suggests (the teacher may switch it). Every format carries the title; PNG and SVG hug the drawing, the PDF centres it inside the page margin. Opened through `open`. */
+  import { faFileImage, faFilePdf, faImage } from "@fortawesome/free-solid-svg-icons";
+  import { t } from "#lib/i18n";
+  import { Button, Modal, OptionTile } from "#lib/components/ui";
+  import { PNG_4K, svgToPdf, svgToPng } from "#lib/components/stats/chartExport";
+  import { today } from "#lib/courses/courseRoster";
+  import type { SeatingPlan } from "#lib/db/schema";
+  import { slug } from "#lib/export/zip";
+  import { effectiveSeats } from "#lib/participation/seating";
+  import { estimateWidth, recommendedOrientation, seatingSvg, type Measure } from "#lib/participation/seatingSvg";
+  import { downloadBlob } from "#lib/utils/download";
+
+  type Format = "png" | "svg" | "pdf";
+  type Orientation = "portrait" | "landscape";
+
+  interface Props {
+    courseTitle: string;
+    /** Student names by id. */
+    names: ReadonlyMap<string, string>;
+  }
+
+  let { courseTitle, names }: Props = $props();
+
+  const A4 = { short: 595.28, long: 841.89, margin: 36 };
+
+  let plan = $state.raw<SeatingPlan | null>(null);
+  let roomName = $state("");
+  let format = $state<Format>("png");
+  let orientation = $state<Orientation>("portrait");
+  let busy = $state(false);
+  let error = $state("");
+
+  let title = $derived(plan ? `${courseTitle} · ${plan.name}` : "");
+  let markup = $derived(plan ? seatingSvg(plan, effectiveSeats(plan, today()), names, { title, subtitle: roomName || undefined, front: $t("participation.seating.front"), measure: canvasMeasure() }) : "");
+  let recommended = $derived(markup ? recommendedOrientation(markup) : "portrait");
+
+  /** Opens on *plan* as shown (its room's tables, today's seats). */
+  export function open(next: SeatingPlan, room?: string): void {
+    plan = next;
+    roomName = room ?? "";
+    error = "";
+    format = "png";
+    orientation = recommended;
+  }
+
+  /** Text widths in the export font, so names shrink to their seat as they will be drawn. */
+  function canvasMeasure(): Measure {
+    const ctx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    if (!ctx) return estimateWidth;
+    return (text, size) => {
+      ctx.font = `700 ${size}px Helvetica, Arial, sans-serif`;
+      return ctx.measureText(text).width;
+    };
+  }
+
+  async function download() {
+    if (!plan) return;
+    busy = true;
+    error = "";
+    try {
+      const paper = orientation === "portrait" ? { width: A4.short, height: A4.long, margin: A4.margin } : { width: A4.long, height: A4.short, margin: A4.margin };
+      let blob: Blob;
+      if (format === "svg") blob = new Blob([markup], { type: "image/svg+xml;charset=utf-8" });
+      else if (format === "pdf") blob = await svgToPdf(markup, title, paper);
+      else blob = await svgToPng(markup, PNG_4K);
+      downloadBlob(blob, `${slug(courseTitle + "-" + plan.name, "seating-plan")}.${format}`);
+      plan = null;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function orientationTitle(o: Orientation): string {
+    const name = $t(o === "portrait" ? "participation.export.portrait" : "participation.export.landscape");
+    return o === recommended ? `${name} (${$t("participation.export.recommended")})` : name;
+  }
+</script>
+
+{#if plan}
+  <Modal open size="medium" title={$t("participation.export.title")} {error} onClose={() => (plan = null)}>
+    <div class="flex flex-col gap-3">
+      <p class="m-0 text-sm text-muted">{$t("participation.export.hint")}</p>
+      <div class="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={$t("participation.export.format")}>
+        <OptionTile compact name="seating-export-format" value="png" checked={format === "png"} icon={faImage} title="PNG" text={$t("participation.export.png")} onToggle={() => (format = "png")} />
+        <OptionTile compact name="seating-export-format" value="svg" checked={format === "svg"} icon={faFileImage} title="SVG" text={$t("participation.export.svg")} onToggle={() => (format = "svg")} />
+        <OptionTile compact name="seating-export-format" value="pdf" checked={format === "pdf"} icon={faFilePdf} title="PDF" text={$t("participation.export.pdf")} onToggle={() => (format = "pdf")} />
+      </div>
+      {#if format === "pdf"}
+        <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={$t("participation.export.orientation")}>
+          {#each ["portrait", "landscape"] as const as o (o)}
+            <OptionTile compact dense name="seating-export-orientation" value={o} checked={orientation === o} title={orientationTitle(o)} onToggle={() => (orientation = o)} />
+          {/each}
+        </div>
+      {/if}
+    </div>
+    {#snippet footer()}
+      <Button variant="outlined" severity="secondary" onClick={() => (plan = null)}>{$t("common.cancel")}</Button>
+      <Button loading={busy} disabled={busy} onClick={() => void download()}>{$t("participation.export.download")}</Button>
+    {/snippet}
+  </Modal>
+{/if}

@@ -77,7 +77,7 @@ Print layout, students, scanning and grading stay in the app.
 
 ## Student data {#student-data}
 
-The eight student-data permissions (results, names, reading scans, suggesting points, marking scans, courses and criterion sheets, using criterion sheets, suggesting criteria) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
+The eleven student-data permissions (results, names, reading scans, suggesting points, marking scans, courses and criterion sheets, using criterion sheets, suggesting criteria, reading seating plans, editing seating plans, reading oral participation) appear only when your administrators allow them and your results are stored **on the server**. In "results only in this browser" mode an agent cannot reach student data.
 
 These permissions are meant **only for a local or self-hosted AI**: student data must not reach a cloud AI service. The dialog asks you to confirm this and highlights the permissions it applies to. The connector itself passes on student data only when started with `--allow-student-data`.
 
@@ -93,6 +93,9 @@ What each permission lets the agent see, decrypted only on your computer:
 | Read courses and criterion sheets | Your courses with the names and class-list numbers of their students, every use of a [criterion sheet](./criterion-sheets) with groups, order, dates and topics, and the criteria and results given (yours and the agent's). Contact data is never handed to the agent. |
 | Use criterion sheets | Put a sheet of your library into a course and plan it: groups (also random ones of a size), who presents alone, order, dates and topics. Nothing can be deleted. Needs **Read courses and criterion sheets** and **Read criterion sheets** |
 | Suggest criteria | Propose values and comments for the criteria of a sheet (see below); needs **Read courses and criterion sheets** |
+| Read seating plans | Read your courses with student names, their [seating plans](./participation#seating) and your rooms |
+| Edit seating plans | Create, rename and delete seating plans, seat students (also for today only), pick the active plan, and create, change and delete rooms. A room change that would take students' tables is only saved after the agent asked you. No other course data changes. Needs **Read seating plans** |
+| Read oral participation | Read the [participation](./participation) periods, notes and suggested grades. The agent logs nothing and gives no grades |
 
 The connector never suggests points for multiple-choice questions: those are read from the scan.
 

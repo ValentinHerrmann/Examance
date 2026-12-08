@@ -5,7 +5,7 @@ import type { GradeRow, GradingState } from '#lib/analytics/examResults';
 import { buildGradeChartModel } from '#lib/analytics/gradeChartModel';
 import { cutoffThreshold, effectiveGradingKey } from '#lib/analytics/gradingKey';
 import type { ExamStats } from '#lib/analytics/stats';
-import { svgToPdfBytes, toWinAnsi } from '#lib/components/stats/chartExport';
+import { makeSafeText, svgToPdfBytes } from '#lib/components/stats/chartExport';
 import { renderChartSvg } from '#lib/components/stats/renderChart';
 import type { ExamRecord } from '#lib/db/schema';
 import { t, translate } from '#lib/i18n';
@@ -29,28 +29,6 @@ const ROW_HEIGHT = 17;
 const GREY = [0.35, 0.35, 0.35] as const;
 const LINE = [0.8, 0.8, 0.8] as const;
 const PARTIAL_FILL = [1, 0.95, 0.78] as const;
-
-/** Letters outside WinAnsi (Helvetica's encoding) would make pdf-lib throw, so they become "?". */
-export function makeSafeText(font: PDFFont): (text: string) => string {
-  const ok = new Map<string, boolean>();
-  const encodable = (ch: string) => {
-    let known = ok.get(ch);
-    if (known === undefined) {
-      try {
-        font.encodeText(ch);
-        known = true;
-      } catch {
-        known = false;
-      }
-      ok.set(ch, known);
-    }
-    return known;
-  };
-  return (text) =>
-    Array.from(toWinAnsi(text.normalize('NFC')))
-      .map((ch) => (encodable(ch) ? ch : '?'))
-      .join('');
-}
 
 /** The merged grade chart as a one-page vector PDF (same model and renderer as the stats page). */
 async function gradeChartPdf(stats: ExamStats, docTitle: string): Promise<Uint8Array> {

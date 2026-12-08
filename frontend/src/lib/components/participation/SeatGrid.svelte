@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The editable seating grid (issue #389): in `tables` mode a tap toggles a table cell (`RoomEditor`), in `seats` mode only tables are tappable and show who sits there (`SeatingEditor`). */
+  /** The editable seating grid (issue #389): in `tables` mode a tap toggles a table cell (`RoomForm`), in `seats` mode only tables are tappable and show who sits there (`SeatingEditor`). */
   import { faChair } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Icon, TableScroller } from "#lib/components/ui";

@@ -1,6 +1,6 @@
 <script lang="ts">
-  /** The participation page's controls, above the class list and in the fullscreen seating plan's header: period, list/seating switch, seating plans and symbols. */
-  import { faChair, faList, faSliders, faTableCells } from "@fortawesome/free-solid-svg-icons";
+  /** The participation page's controls, above the class list and in the fullscreen seating plan's header: period, list/seating switch, seating plans, export and symbols. */
+  import { faChair, faDownload, faList, faSliders, faTableCells } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Field, Select } from "#lib/components/ui";
   import type { GradeItemRecord } from "#lib/db/schema";
@@ -15,9 +15,11 @@
     onSeating: () => void;
     onSeatingPlans: () => void;
     onSymbols: () => void;
+    /** Exports the shown seating plan; absent while there is nothing to export. */
+    onExport?: () => void;
   }
 
-  let { periods, period, view, readonly, onPeriod, onList, onSeating, onSeatingPlans, onSymbols }: Props = $props();
+  let { periods, period, view, readonly, onPeriod, onList, onSeating, onSeatingPlans, onSymbols, onExport }: Props = $props();
 </script>
 
 {#if period}
@@ -33,9 +35,10 @@
   <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={view === "list"} ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={onList} />
   <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={view === "seating"} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={onSeating} />
 </div>
-{#if !readonly}
+{#if !readonly || onExport}
   <div class="flex gap-1">
-    <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={onSeatingPlans} />
-    <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={onSymbols} />
+    {#if !readonly}<Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={onSeatingPlans} />{/if}
+    {#if onExport}<Button iconOnly variant="outlined" severity="secondary" icon={faDownload} ariaLabel={$t("participation.export.title")} title={$t("participation.export.title")} onClick={onExport} />{/if}
+    {#if !readonly}<Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={onSymbols} />{/if}
   </div>
 {/if}

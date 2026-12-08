@@ -11,7 +11,7 @@ from .factors import sign_in, unique_email
 
 pytestmark = pytest.mark.asyncio
 
-URL = "/api/v1/user/rooms"
+URL = "/api/v1/rooms"
 
 
 def _room(room_id: str = "r1", **extra: object) -> dict[str, object]:

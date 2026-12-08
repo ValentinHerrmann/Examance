@@ -1,5 +1,4 @@
-/** Room layouts of the seating plans (docs/dev/participation.md "Rooms"): stored per account on the server in plain (`/user/rooms`), linked from plans through `roomId`. */
-import { api } from '#lib/api/client';
+/** Room layouts of the seating plans (docs/dev/participation.md "Rooms"): stored per account on the server in plain (`/rooms`, calls in `roomsApi.ts`), linked from plans through `roomId`. Pure, so the agent connector shares it. */
 import type { CourseRecord, SeatingPlan } from '#lib/db/schema';
 import { geometryOf, sameGeometry, type Geometry, type Seats } from './seating';
 
@@ -10,20 +9,6 @@ export interface Room extends Geometry {
 
 /** Most rooms per account (mirrors `MAX_ROOMS` in `app/schemas/rooms.py`). */
 export const MAX_ROOMS = 100;
-
-const QUIET = { silentError: true } as const;
-
-export async function fetchRooms(): Promise<Room[]> {
-  return (await api.get<{ rooms: Room[] }>('/user/rooms', QUIET)).rooms;
-}
-
-export async function saveRoom(room: Room): Promise<Room> {
-  return api.put<Room>(`/user/rooms/${encodeURIComponent(room.id)}`, { id: room.id, name: room.name, ...geometryOf(room) }, QUIET);
-}
-
-export async function deleteRoom(id: string): Promise<void> {
-  await api.delete(`/user/rooms/${encodeURIComponent(id)}`, QUIET);
-}
 
 /** A new room on *layout* (an empty 6×5 grid by default). */
 export function newRoom(name: string, layout?: Geometry): Room {

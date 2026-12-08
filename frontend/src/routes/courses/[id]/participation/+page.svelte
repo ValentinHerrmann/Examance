@@ -15,11 +15,12 @@
   import ParticipationControls from "#lib/components/participation/ParticipationControls.svelte";
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
+  import SeatingExportDialog from "#lib/components/participation/SeatingExportDialog.svelte";
   import SeatingFullscreen, { enterPhoneFullscreen } from "#lib/components/participation/SeatingFullscreen.svelte";
   import SeatingView from "#lib/components/participation/SeatingView.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
-  import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, SeatingPlan } from "#lib/db/schema";
   import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
   import { newGradeItem } from "#lib/gradebook/sheetUse";
   import { MarkWriter, type Mark, type Undo } from "#lib/gradebook/markWriter.svelte";
@@ -35,7 +36,8 @@
   import { fmt } from "#lib/utils/format";
   import { courseGradesHref, courseHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { fetchRooms, type Room } from "#lib/participation/rooms";
+  import type { Room } from "#lib/participation/rooms";
+  import { fetchRooms } from "#lib/participation/roomsApi";
   import { applyRoom } from "#lib/participation/seating";
 
   const NOTICE_MS = 6000;
@@ -58,6 +60,7 @@
   let sheet: ReturnType<typeof NoteSheet> | undefined = $state();
   let log: ReturnType<typeof StudentLog> | undefined = $state();
   let editor: ReturnType<typeof SeatingEditor> | undefined = $state();
+  let exporter: ReturnType<typeof SeatingExportDialog> | undefined = $state();
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new NoteWriter(key);
@@ -75,6 +78,10 @@
   // Plans show their room's current tables; an archived course keeps the tables it had.
   let plans = $derived((course?.seatingPlans ?? []).map((p) => (readonly ? p : applyRoom(p, rooms.find((r) => r.id === p.roomId)))));
   let plan = $derived(plans.find((p) => p.id === (chosenPlanId ?? course?.activeSeatingPlanId)) ?? plans[0]);
+
+  let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
+  /** Export of the shown plan, once it has tables. */
+  let exportShown = $derived(plan?.cells.length ? () => exportPlan(plan) : undefined);
 
   const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [], scale: "grades", tendencies: false }, period?.participation);
   const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "";
@@ -109,6 +116,10 @@
   }
 
   const reload = () => load(courseId, false);
+
+  function exportPlan(p: SeatingPlan | undefined) {
+    if (p) exporter?.open(p, rooms.find((r) => r.id === p.roomId)?.name);
+  }
 
   /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
   function openSeating() {
@@ -270,7 +281,7 @@
 
 <!-- Period, view switch, seating plans and symbols: above the list and in the fullscreen plan's header. -->
 {#snippet controls()}
-  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} />
+  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
 {/snippet}
 
 <CoursePageFrame
@@ -302,7 +313,7 @@
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
     {:else if view === "list"}
       <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} />
+        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
       </div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
@@ -356,7 +367,8 @@
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
-  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} />
+  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
+  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
 {/if}
 {#if !(course && scheme && view === "seating" && activeMembers.length)}
   <FloatingNotice bind:this={notice} placement="bottom" />
