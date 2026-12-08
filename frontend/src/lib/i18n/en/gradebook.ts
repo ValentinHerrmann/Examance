@@ -403,6 +403,7 @@ export const gradebook: Translations['gradebook'] = {
         sparkline: 'Development of {student}: {values}',
         year: 'School year',
         termAverages: 'Avg {term}',
+        termAveragesLabel: 'Term averages',
         expandTerm: 'Show the averages of {term}',
         collapseTerm: 'Hide the averages of {term}',
         suggestion: 'Suggested from the average; not entered yet',

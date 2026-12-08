@@ -401,6 +401,7 @@ export const gradebook = {
         sparkline: 'Verlauf von {student}: {values}',
         year: 'Schuljahr',
         termAverages: 'Ø {term}',
+        termAveragesLabel: 'Halbjahresschnitte',
         expandTerm: 'Schnitte von {term} zeigen',
         collapseTerm: 'Schnitte von {term} ausblenden',
         suggestion: 'Vorschlag aus dem Schnitt; noch nicht eingetragen',

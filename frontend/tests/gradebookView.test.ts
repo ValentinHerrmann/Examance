@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
 import type { StudentAverages } from '../src/lib/gradebook/averages';
-import { YEAR, columnWidths, defaultOpen, headlineAverage, nextSort, parseOpen, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
+import { YEAR, changedReport, columnWidths, defaultOpen, headlineAverage, nextSort, parseOpen, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
 import { schemeFromTemplate } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -70,5 +70,17 @@ describe('columnWidths', () => {
   });
   it('gives the open year its Ø, report grade and the development', () => {
     expect(columnWidths(one, new Set([YEAR]), 0)).toEqual([12, 2, 2, 5, 4.5, 7]);
+  });
+});
+
+describe('changedReport', () => {
+  const final = item('final', '2027-07-01', { type: 'final' });
+  const entry = (value: number) => ({ id: 'e', itemId: 'final', studentId: 's', value });
+  it('is null without an entry or when the entry matches the suggestion', () => {
+    expect(changedReport(undefined, final, sek1, 2.4)).toBeNull();
+    expect(changedReport(entry(2), final, sek1, 2.4)).toBeNull();
+  });
+  it('is the entered grade when it differs from the suggestion', () => {
+    expect(changedReport(entry(3), final, sek1, 2.4)).toBe('3');
   });
 });

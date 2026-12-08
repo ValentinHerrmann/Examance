@@ -10,6 +10,8 @@
   interface Props {
     title: string;
     subtitle?: string | undefined;
+    /** Puts the subtitle muted on the title's line instead of below it (saves a row). */
+    subtitleInline?: boolean;
     level?: "h1" | "h2";
     /** Renders a subtle "?" next to the title that opens the help panel there. */
     helpTopic?: HelpTopicId | undefined;
@@ -26,6 +28,7 @@
   let {
     title,
     subtitle = undefined,
+    subtitleInline = false,
     level = "h1",
     helpTopic = undefined,
     back = undefined,
@@ -52,7 +55,7 @@
         {/if}
         {#if level === "h1"}
           <h1 class="m-0 flex min-w-0 items-baseline gap-2 text-xl font-normal xl:text-2xl text-content">
-            {#if context}<span class="sr-only max-w-[24ch] truncate text-base text-muted sm:not-sr-only" title={context}>{context}</span><span class="hidden text-base text-muted sm:inline" aria-hidden="true">/</span>{/if}<span class="min-w-0 break-normal">{title}</span>
+            {#if context}<span class="sr-only max-w-[24ch] truncate text-base text-muted sm:not-sr-only" title={context}>{context}</span><span class="hidden text-base text-muted sm:inline" aria-hidden="true">/</span>{/if}<span class="min-w-0 break-normal">{title}</span>{#if subtitle && subtitleInline}<span class="text-sm text-muted">{subtitle}</span>{/if}
           </h1>
         {:else}
           <h2 class="m-0 min-w-0 text-xl font-semibold break-words text-content">{title}</h2>
@@ -62,7 +65,7 @@
           <HelpButton topic={helpTopic} />
         {/if}
       </div>
-      {#if subtitle}
+      {#if subtitle && !subtitleInline}
         <p class="mt-1 mb-0 text-sm text-muted">{subtitle}</p>
       {/if}
       {@render meta?.()}

@@ -36,7 +36,11 @@ export function fillViewport(node: HTMLElement, options: { min?: number; sticky?
       if (node.style.maxHeight !== `${next}px`) node.style.maxHeight = `${next}px`;
       // Whatever the sums above miss (margins, borders of wrappers) would leave the page a sliver to scroll; take it off the box.
       const over = main.scrollHeight - main.clientHeight;
-      if (over > 0 && next > min) node.style.maxHeight = `${Math.max(min, next - over)}px`;
+      if (over > 0 && next > min) {
+        node.style.maxHeight = `${Math.max(min, next - over)}px`;
+        // Overflow the box doesn't cause (a stray positioned element) must not shrink it, or a gap opens below.
+        if (main.scrollHeight - main.clientHeight >= over) node.style.maxHeight = `${next}px`;
+      }
     } else if (Math.abs(node.offsetHeight - next) > 1) node.style.height = `${next}px`;
   };
 

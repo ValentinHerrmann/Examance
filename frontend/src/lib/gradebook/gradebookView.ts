@@ -5,7 +5,7 @@ import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/s
 import { studentAverages, type StudentAverages, type ValueOf } from './averages';
 import type { ExamGrades } from './examGrades';
 import { isUnconfirmedAgentEntry } from './agentGrades';
-import { mostlyFilled, sortRows, type SortDirection } from './insights';
+import { mostlyFilled, reportSuggestion, sortRows, type SortDirection } from './insights';
 import { entryValue, formatEntry, formatGrade, gradeStep, itemScale } from './scales';
 import { itemCategory, itemTerm } from './schemes';
 import { planRows, slotOf, type PlanRow } from './sheetPlan';
@@ -258,4 +258,12 @@ export function parseOpen(raw: string | null): Set<string> | null {
   } catch {
     return null;
   }
+}
+
+/** The entered report grade when it differs from the suggestion the average gives (the phone cards show only those), else null. */
+export function changedReport(entry: GradeEntryRecord | undefined, item: GradeItemRecord | undefined, scheme: GradingScheme, average: number | null): string | null {
+  if (!entry || !item) return null;
+  const value = entryValue(entry, item, scheme);
+  if (value !== null && average !== null && value === reportSuggestion(average, scheme.scale).grade) return null;
+  return formatEntry(entry, item, scheme) || null;
 }

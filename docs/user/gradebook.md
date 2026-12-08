@@ -117,7 +117,7 @@ The **Report** column takes the grade you decide yourself for the term; it does 
 - **Scrolling**: the table scrolls inside its own box that fills the screen; the explanation is at its bottom.
 - **Sorting**: click a column header to sort best first, again for worst first, a third time for the class list order. Students who left always stay at the bottom.
 - **A student's school year**: click a name for the whole year in one chart, the term and category averages beside the class's, and which quarter of the class the student is in.
-- **On a phone** every student is a small card: the name, average and trend at the top (they stay in view while you scroll through the card), a small chart, then the grades as a strip of tiles by date filled like the table cells (a dashed line where a term starts), then one line per term with its averages and report grade, and the year's. Tap a tile's icon and date for the same details as in the table. The class card comes first. Tap a tile to change the grade; the list above the cards picks the order.
+- **On a phone** every student is a small card: the name, average and trend at the top (they stay in view while you scroll through the card), then the grades as a strip of tiles by date filled like the table cells (a dashed line where a term starts), a small chart, and one line with each term's average. A report grade shows in brackets behind its average only where you set it differently from the suggestion; tap an average (the school year's at the top) to set the report grade. Tap a tile's icon and date for the same details as in the table. The class card comes first. Tap a tile to change the grade; the list above the cards picks the order.
 
 ## Privacy {#privacy}
 

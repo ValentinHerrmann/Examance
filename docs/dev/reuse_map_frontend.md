@@ -126,7 +126,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Exam-only changes of course rows → `courses/examOverrides.ts` `markAllOverrides`; reset per field by `courses/OverrideReset` + `examSync.resetOverrides`.
 - Rollover → `courses/rollover.ts`; deletion reminder → `courses/retentionReminder.ts`.
 - Course details edits → only `courseRepository.update` (read-modify-write).
-- Course pages → `components/courses/CoursePageFrame`; course tabs → `courses/CourseTabs`; course card on Courses and home → one `courses/CourseCard`.
+- Course pages → `components/courses/CoursePageFrame` (slim header: `PageHeader` `subtitleInline`; `fill` drops the bottom padding for a page that fills the screen); course tabs → `courses/CourseTabs` (the page's `actions` sit right of the tabs); course card on Courses and home → one `courses/CourseCard`.
 - Where a course opens and its "Enter grade" link → `utils/links.ts` `courseStartHref`/`newGradeHref`.
 - Students page (`routes/exam/[id]/students`): import plan → `lib/students/classList.ts` `planImport` (written by the course through `StudentImport` `apply`); duplicates → `duplicateCandidates`; class-list numbers (#266) → `numberStudents`/`renumberStudents`/`moveStudent` and `students/StudentOrderMenu`.
 - Time extensions → `lib/students/timeExtension.ts` (rounding, printed form); the exam's working time → `durationMinutes` + `printedDatum` (`utils/examLabel.ts`); `docs/dev/time_extensions.md`.
