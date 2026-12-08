@@ -51,7 +51,7 @@ Both modes now seal under the same account data key, and only the results move. 
 
 1. **Preconditions.** Flush the offline queue; refuse while writes for this workspace are still pending (`PendingWritesError`, "send now"). Record the move in `bg_pending_mode_switch`, so other tabs show a blocking overlay (`stores/workspaceSync.ts`).
 2. **Copy, per exam.** Read the results from the source side, then write them to the destination:
-   - **Server → browser:** `GET` students, `submissions?include_scans=true`, and scores.
+   - **Server → browser:** `GET` students, `submissions?include_scans=true&include_annotations=true`, and scores.
    - **Browser → server:** students by `POST` (upsert on pseudonym), submissions by `POST` with id (upsert), scores by `PUT` (upsert on submission+exercise).
 
    A record that fails to decrypt aborts the move rather than being re-sealed as blanks.
@@ -83,6 +83,11 @@ Both modes now seal under the same account data key, and only the results move. 
 - Unbound offline-queue entries are stamped only after the owner check passes.
 
 **The offline queue** (`services/offlineQueue.ts`) lives in IndexedDB (`db.offlineQueue`, Dexie v11) with an in-memory mirror, so queued writes survive a reload. Tabs share it; a Web Lock (`examance-offline-queue`) serializes their flushes, so one write is never replayed twice.
+
+**Submission blobs** (issue #414). A hybrid submission is stored in two tables: the `submissions` row (metadata, the sealed total, plain `hasScan`/`hasAnnotations` flags) and its `submissionBlobs` row (same id; `scanCt`, `scanIv`, `annotationCt`, `annotationIv`, sealed as before). List reads (dashboards, sidebars, statistics) used to structured-clone every scan out of IndexedDB just to read totals.
+- Only `db/submissionRows.ts` reads, writes and deletes the two together, each in one Dexie transaction; a transaction that writes submissions must cover `submissionTables()`. `putSubmissionRows` writes whole rows (an absent blob field erases it, as the former single-row put did) and refuses a row read without its blobs (flags set, bytes missing).
+- `submissionRepository` list reads (`getAll`, `getByExamId`) carry no scan and no annotation layer in **either** mode unless asked: `includeScans` adds `scanCt`/`scanIv`, `includeAnnotations` adds `annotationCt`/`annotationIv` (server: `include_scans=true`, `include_annotations=true`). The flags are always set. `getById` returns the whole record in both modes. The mover, archive export and trash capture read everything.
+- Dexie v21 moves existing rows in its upgrade transaction, ten rows at a time, ciphertext as is (no key needed). A throw aborts the whole upgrade and leaves v20 intact. IndexedDB has no downgrade: once a browser has opened v21, an older build cannot open the database, so this bump is one-way.
 
 **Resetting the workspace** (`replaceWorkspace`) is one transaction: every data table is cleared and the new manifest written. It also clears the offline queue and the compile cache.
 
@@ -125,5 +130,5 @@ Legacy local data is never opened. The blocked screen (`legacy-local`) offers on
 
 ## Tests
 
-- **Unit tests:** `frontend/tests/storageModeSwitch.test.ts`, `storagePolicy.test.ts`, `archive.test.ts` (round trips, linking, reports; `tests/helpers/fakeServer.ts` logs requests), `archiveBinary.test.ts`, `backend/tests/test_storage_mode.py`.
+- **Unit tests:** `frontend/tests/storageModeSwitch.test.ts`, `submissionBlobs*.test.ts` (v21 upgrade, list/whole reads, the move), `storagePolicy.test.ts`, `archive.test.ts` (round trips, linking, reports; `tests/helpers/fakeServer.ts` logs requests), `archiveBinary.test.ts`, `backend/tests/test_storage_mode.py`.
 - **The e2e suite** (`frontend/e2e/`) still signs in through the removed passphrase vault and runs without a backend. It needs a backend or API-mock fixture before it can run again; it is not part of CI.

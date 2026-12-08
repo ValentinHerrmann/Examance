@@ -23,6 +23,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
 - Delete dialogs' keep choice for statistics → `stats/KeepStatisticsOption`.
 - Direct result writes to the server → `services/resultsMover.ts` `serverResultWriters` (the mover and the archive import).
+- Stored hybrid submissions (row plus scan/annotation blob, #414) → only `db/submissionRows.ts` (`getSubmissionRow(s)`, `putSubmissionRows`, `deleteSubmissionRows`, `submissionTables()` for a transaction scope); callers go through `submissionRepository` (list option `SubmissionListOpts`, `docs/dev/storage_modes.md` "Submission blobs").
 - A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `resultWriteRefused` for a results write the `server_results` gate refused; the older repositories still hand-roll it).
 - GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
 - CSV bytes → `csvBytes` (`analytics/csvExport.ts`).

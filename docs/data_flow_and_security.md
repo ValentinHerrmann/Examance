@@ -824,4 +824,4 @@ SvelteKit `beforeNavigate` in `+layout.svelte` checks `sessionStore.isDirty`:
 In `exam/[id]/grade/+page.svelte`:
 - Drawn pen strokes (`currentStrokes`) are tracked in component state.
 - Navigating between student booklets (`prevStudent()` / `nextStudent()`) prompts the user if unsaved canvas annotations exist.
-- Saving updates `db.submissions` with encrypted `annotationCt` and resets dirty state.
+- Saving writes the encrypted `annotationCt` through `submissionRepository` (hybrid: into `db.submissionBlobs`, issue #414) and resets dirty state.
