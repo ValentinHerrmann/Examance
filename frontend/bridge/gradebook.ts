@@ -48,7 +48,7 @@ export async function loadCourses(ctx: ToolContext, keys: KeyRing): Promise<Cour
 }
 
 /** The course's members with their opened student and enrolment rows, in class-list order. */
-async function loadMembers(ctx: ToolContext, keys: KeyRing, courseId: string): Promise<Member[]> {
+export async function loadMembers(ctx: ToolContext, keys: KeyRing, courseId: string): Promise<Member[]> {
   const [students, enrolments] = await Promise.all([ctx.api.get<StudentApi[]>('/roster/students'), ctx.api.get<EnrolmentApi[]>('/roster/enrolments')]);
   const own = enrolments.map(mapApiToEnrolment).filter((e) => e.courseId === courseId);
   const wanted = new Set(own.map((e) => e.studentId));

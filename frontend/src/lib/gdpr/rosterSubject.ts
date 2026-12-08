@@ -3,11 +3,11 @@
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { decryptCourse, encryptCourse } from '#lib/db/dbEncryption';
-import type { CourseRecord, ParticipationNoteRecord, ParticipationNoteVersion, SeatingPlan } from '#lib/db/schema';
+import type { CourseRecord, ParticipationNoteRecord, ParticipationNoteVersion } from '#lib/db/schema';
 import { courseRepository, enrolmentRepository, rosterServerReads, rosterServerWriters, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { eraseTeamMember, gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { participationNoteRepository } from '#lib/repositories/participationRepository';
-import { stripStudent } from '#lib/participation/seating';
+import { seatingWithout, type CourseSeating } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
 import { resultWriteRefused } from '#lib/repositories/serverWrite';
@@ -35,6 +35,8 @@ export interface RosterSubjectExport {
   participation: ParticipationExport[];
   /** The cells the student sits at in each seating plan, the one-day change included. */
   seats: { course: string; plan: string; cells: string[]; dayChange: { date: string; cells: string[] } | null }[];
+  /** The name shown on the student's seat instead of their own, per course. */
+  seatNames: { course: string; name: string }[];
   notes: string[];
 }
 
@@ -145,15 +147,16 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
     }),
     participation: participation.map((n) => participationRow(n, byId.get(n.courseId)?.title ?? '')),
     seats: seatsOf(courses, studentId),
+    seatNames: courses.flatMap((c) => (c.seatNames?.[studentId] ? [{ course: c.title, name: c.seatNames[studentId] }] : [])),
     notes: ['Exam results are exported per exam from the exam\'s Students page.'],
   };
 }
 
-/** Plans that still seat the student, stripped; null when no seat held them. */
-function plansWithout(plans: SeatingPlan[] | undefined, studentId: string): SeatingPlan[] | null {
-  if (!plans?.length) return null;
-  const next = stripStudent(plans, studentId);
-  return JSON.stringify(next) === JSON.stringify(plans) ? null : next;
+/** The course's seating without the student; null when no seat or seat name held them. */
+function seatingOf(course: CourseRecord, studentId: string): CourseSeating | null {
+  if (course.decryptFailed) return null;
+  const next = seatingWithout(course, new Set([studentId]));
+  return JSON.stringify(next) === JSON.stringify({ seatingPlans: course.seatingPlans, seatNames: course.seatNames }) ? null : next;
 }
 
 /** Drops the student from the seating plans of every course in the results' home, and from the other place's copy, which can outlive a move (like `eraseTeamMember`). */
@@ -167,8 +170,8 @@ async function eraseSeats(studentId: string, key: CryptoKey): Promise<void> {
 async function eraseServerCopySeats(studentId: string, key: CryptoKey): Promise<void> {
   for (const row of (await rosterServerReads.courses()).filter((c) => c.payloadCt)) {
     const course = await decryptCourse(row, key); // NOSONAR: one course at a time
-    const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
-    if (plans) await eraseFromServerCourse({ ...course, seatingPlans: plans }, key); // NOSONAR: as above
+    const seating = seatingOf(course, studentId);
+    if (seating) await eraseFromServerCourse({ ...course, ...seating }, key); // NOSONAR: as above
   }
 }
 
@@ -186,8 +189,8 @@ async function eraseFromServerCourse(course: CourseRecord, key: CryptoKey): Prom
 async function eraseBrowserCopySeats(studentId: string, key: CryptoKey): Promise<void> {
   for (const row of await db.courseDetails.toArray()) {
     const course = await decryptCourse(row, key); // NOSONAR: one course at a time
-    const plans = course.decryptFailed ? null : plansWithout(course.seatingPlans, studentId);
-    if (plans) await db.courseDetails.put(await encryptCourse({ ...course, seatingPlans: plans }, key)); // NOSONAR: as above
+    const seating = seatingOf(course, studentId);
+    if (seating) await db.courseDetails.put(await encryptCourse({ ...course, ...seating }, key)); // NOSONAR: as above
   }
 }
 

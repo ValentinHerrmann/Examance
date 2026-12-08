@@ -143,6 +143,8 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
             "latex_all_subject_packages": teacher.latex_all_subject_packages,
             # The account's edited layout templates (issue #279); null means the built-in ones.
             "layout_templates": teacher.layout_templates,
+            # Room layouts of the seating plans; null means none.
+            "room_layouts": teacher.room_layouts,
         },
         "exams": [
             {

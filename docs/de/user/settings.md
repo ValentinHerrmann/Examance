@@ -100,6 +100,10 @@ Der Schalter **Alle Fachpakete immer laden** (wird sofort gespeichert) lässt je
 - **Immer teilen**: Neue Aufgaben werden ohne Nachfrage geteilt. Dafür bestätigen Sie, dass Ihre Aufgaben keine personenbezogenen Daten von Schülerinnen und Schülern enthalten und Sie sie weitergeben dürfen.
 - **Nie teilen**: Es wird nicht gefragt; teilen können Sie weiterhin in der Bibliothek.
 
+## Räume {#rooms}
+
+*Unverschlüsselt mit Ihrem Konto gespeichert; enthält keine Schülerdaten.* Die Tischanordnungen Ihrer Klassenzimmer für die [Sitzpläne](participation.md#seating). Zu jedem Raum sehen Sie, wie viele Tische er hat und welche Kurse ihn verwenden. **Neuer Raum** legt einen an; **Bearbeiten** öffnet seine Tische, dort können Sie ihn auch löschen. Eine Änderung der Tische gilt in jedem Kurs, der den Raum verwendet, mit denselben Warnungen wie im Sitzplan-Editor.
+
 ## MC-Erkennung verbessern (freiwillig) {#donation}
 
 *Wird in diesem Browser gespeichert, standardmäßig aus.* Schalten Sie sie ein, sendet der Browser für jedes Kästchen einer Ankreuzfrage, die Sie **geprüft oder korrigiert** haben, einen kleinen Bildausschnitt an den Server Ihrer Installation: 80 × 48 Pixel, Graustufen, nur das Kästchen und sein Korrekturfeld, kein Fragetext. Dazu kommen Ihre Entscheidung (angekreuzt oder nicht), die ursprüngliche Erkennung und einige Messwerte.

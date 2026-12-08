@@ -23,7 +23,7 @@ import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { fitText, type PdfLib } from '#lib/pdf/labelKit';
 import { formatStudentName } from '#lib/utils/studentQr';
 import { assertNoOpenAgentRemark } from '#lib/grading/closingRemark';
-import { makeSafeText } from './summaryPdf';
+import { makeSafeText } from '#lib/components/stats/chartExport';
 import { anyReviewPrint, NO_REVIEW_PRINT, drawBottomStrip, drawShortNotes, drawStrip, finishReview, placeReviewItems, printableItems, reviewLabels, stripGeometry, type PlacedItem, type ReviewLabels, type StripGeometry, type ReviewPrint, type ReviewPrintOptions } from './reviewPrint';
 
 /** Same scale as the grading viewer, so stroke coordinates map 1:1. */

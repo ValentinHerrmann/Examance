@@ -53,6 +53,9 @@ export const agents: Translations['agents'] = {
         'gradebook:read': { title: 'Read courses and criterion sheets', text: 'Your courses with the names of your students, uses of criterion sheets with groups and schedule, and the criteria and grades given.' },
         'gradebook:write': { title: 'Use criterion sheets', text: 'Use a criterion sheet in a course and edit its plan: groups, order, dates and topics. Deleting is not possible.' },
         'grades:suggest': { title: 'Suggest criteria', text: 'The agent suggests values and comments for the criteria of a criterion sheet. They count only once you have confirmed them for each student; it never changes your own entries.' },
+        'seating:read': { title: 'Read seating plans', text: 'The agent reads your courses with student names, the seating plans and the rooms.' },
+        'seating:write': { title: 'Edit seating plans', text: 'The agent creates seating plans, reseats students, deletes plans and edits rooms. It changes no other course data.' },
+        'participation:read': { title: 'Read oral participation', text: 'The agent reads the periods, notes and suggested grade of oral participation. It logs nothing and gives no grades.' },
     },
     groups: {
         content: 'Exercises, exams and criterion sheets',

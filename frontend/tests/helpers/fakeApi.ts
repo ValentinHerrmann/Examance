@@ -71,6 +71,8 @@ export interface FakeApiState {
   latexPackages: any[];
   /** The account's edited layout templates (`/user/layout-templates`, issue #279). */
   layoutTemplates: any[];
+  /** The account's room layouts for seating plans (`/rooms`). */
+  rooms: any[];
   /** Result shares a student can open (`POST /shares/:id/open`, issue #207): the expected `lookup_b64` and the content the server answers with. */
   resultShares: Map<string, { lookupB64: string; content: any }>;
   /** Stored grading review records (issue #226) by submission id: `{ id, submission_id, payload_ciphertext_b64, payload_iv_b64 }`. */
@@ -417,6 +419,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     unhandled: [],
     latexPackages: [],
     layoutTemplates: [],
+    rooms: [],
     resultShares: new Map(),
     gradingReviews: new Map(),
     courses: new Map(),
@@ -456,6 +459,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.unhandled.length = 0;
     state.latexPackages = [];
     state.layoutTemplates = [];
+    state.rooms = [];
     state.resultShares.clear();
     state.gradingReviews.clear();
     state.courses.clear();
@@ -599,6 +603,19 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       state.submissions.delete(examId);
     }
     return ok({ status: 'ok', purged_student_identities: students, purged_submissions: submissions });
+  }
+
+  function roomsRoute(method: string, roomId: string | undefined, body: any): Handled {
+    if (method === 'GET' && !roomId) return ok({ rooms: state.rooms });
+    if (method === 'PUT' && roomId) {
+      state.rooms = state.rooms.some((r) => r.id === roomId) ? state.rooms.map((r) => (r.id === roomId ? body : r)) : [...state.rooms, body];
+      return ok(body);
+    }
+    if (method === 'DELETE' && roomId) {
+      state.rooms = state.rooms.filter((r) => r.id !== roomId);
+      return noContent();
+    }
+    return undefined;
   }
 
   function user(method: string, parts: string[], body: any): Handled {
@@ -1873,6 +1890,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
         return statisticsRoute(verb, parts, payload);
       case 'courses':
         return coursesRoute(verb, parts, payload);
+      case 'rooms':
+        return roomsRoute(verb, parts[1] && decodeURIComponent(parts[1]), payload);
       case 'roster':
         return rosterRoute(verb, parts, payload);
       case 'gradebook':

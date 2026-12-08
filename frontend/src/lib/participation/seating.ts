@@ -1,5 +1,5 @@
-/** Seating plans (issue #389, docs/dev/participation.md): a grid of toggled one-seat cells, touching cells form one table, one student per cell, and a seat map for today only. Pure; every function returns a new plan. */
-import type { SeatingPlan } from '#lib/db/schema';
+/** Seating plans (issue #389, docs/dev/participation.md): a grid of toggled one-seat cells (the room's tables, cached on the plan), touching cells form one table, one student per cell, and a seat map for today only. Pure; every function returns a new plan. */
+import type { CourseRecord, SeatingPlan } from '#lib/db/schema';
 
 /** Largest grid side, so a sealed course stays far below the payload cap. */
 export const MAX_GRID = 20;
@@ -7,6 +7,8 @@ export const MAX_GRID = 20;
 export const MAX_PLANS = 10;
 
 export type Seats = Record<string, string>;
+/** Seat names (nicknames) by student id, one set per course. */
+export type SeatNames = Record<string, string>;
 
 export const cellKey = (c: number, r: number): string => `${c},${r}`;
 
@@ -63,16 +65,21 @@ function mapSeats(plan: SeatingPlan, change: (seats: Seats) => Seats): SeatingPl
   return next;
 }
 
-const inGrid = (plan: Pick<SeatingPlan, 'cols' | 'rows'>, cell: string): boolean => {
+/** The table layout of a plan or room: grid size and the cells that hold a table. */
+export type Grid = Pick<SeatingPlan, 'cols' | 'rows' | 'cells'>;
+/** A grid with the board side: what a room stores and a plan caches. */
+export type Geometry = Grid & Pick<SeatingPlan, 'front'>;
+
+const inGrid = (grid: Pick<Grid, 'cols' | 'rows'>, cell: string): boolean => {
   const at = parseCell(cell);
-  return !!at && at.c < plan.cols && at.r < plan.rows;
+  return !!at && at.c < grid.cols && at.r < grid.rows;
 };
 
-/** Switches a cell on or off; switching off frees its seat, also in the day change. A cell outside the grid is ignored. */
-export function toggleCell(plan: SeatingPlan, cell: string): SeatingPlan {
-  if (plan.cells.includes(cell)) return mapSeats({ ...plan, cells: plan.cells.filter((c) => c !== cell) }, (s) => without(s, cell));
-  if (!inGrid(plan, cell)) return plan;
-  return { ...plan, cells: [...plan.cells, cell] };
+/** Switches a cell on or off; a cell outside the grid is ignored. Seats follow through `applyRoom`. */
+export function toggleCell<T extends Grid>(grid: T, cell: string): T {
+  if (grid.cells.includes(cell)) return { ...grid, cells: grid.cells.filter((c) => c !== cell) };
+  if (!inGrid(grid, cell)) return grid;
+  return { ...grid, cells: [...grid.cells, cell] };
 }
 
 /** A student picked up in the editor: from a seat (`from` = its cell) or from the list (`from` null). */
@@ -121,17 +128,35 @@ export function pruneDayChange(plan: SeatingPlan, today: string): SeatingPlan {
 
 const clampSide = (n: number): number => Math.min(MAX_GRID, Math.max(1, Math.floor(n) || 1));
 
-/** A new grid size (1…`MAX_GRID`); cells outside are dropped with their seats. */
-export function resize(plan: SeatingPlan, cols: number, rows: number): SeatingPlan {
+/** A new grid size (1…`MAX_GRID`); cells outside are dropped. */
+export function resize<T extends Grid>(grid: T, cols: number, rows: number): T {
   const size = { cols: clampSide(cols), rows: clampSide(rows) };
-  const keep = (cell: string) => inGrid(size, cell);
-  const onlyInside = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([cell]) => keep(cell)));
-  return mapSeats({ ...plan, ...size, cells: plan.cells.filter(keep) }, onlyInside);
+  return { ...grid, ...size, cells: grid.cells.filter((cell) => inGrid(size, cell)) };
 }
 
-/** An empty plan, board at the top. */
-export function newPlan(name: string, cols: number, rows: number): SeatingPlan {
-  return { id: crypto.randomUUID(), name, cols: clampSide(cols), rows: clampSide(rows), front: 'top', cells: [], seats: {} };
+/** Just the geometry of a plan or room. */
+export function geometryOf(g: Geometry): Geometry {
+  return { cols: g.cols, rows: g.rows, front: g.front, cells: [...g.cells] };
+}
+
+/** Whether two layouts have the same grid, board side and tables. */
+export function sameGeometry(a: Geometry, b: Geometry): boolean {
+  if (a.cols !== b.cols || a.rows !== b.rows || a.front !== b.front || a.cells.length !== b.cells.length) return false;
+  const cells = new Set(a.cells);
+  return b.cells.every((cell) => cells.has(cell));
+}
+
+/** The plan with *room*'s geometry; seats (and today's) on cells the room no longer has are dropped. Without a room the plan's cached copy stays. */
+export function applyRoom(plan: SeatingPlan, room: Geometry | undefined): SeatingPlan {
+  if (!room || sameGeometry(plan, room)) return plan;
+  const cells = new Set(room.cells);
+  const keep = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([cell]) => cells.has(cell)));
+  return mapSeats({ ...plan, ...geometryOf(room) }, keep);
+}
+
+/** An empty plan on *room*'s tables. */
+export function newPlan(name: string, room: Geometry & { id: string }): SeatingPlan {
+  return { id: crypto.randomUUID(), name, ...geometryOf(room), roomId: room.id, seats: {} };
 }
 
 /** Seats with every student id replaced through *map*; ids missing from it (students that did not arrive) lose their seat. */
@@ -148,6 +173,46 @@ export function remapSeats(plans: readonly SeatingPlan[] | undefined, map: Reado
 export function stripStudent(plans: readonly SeatingPlan[] | undefined, studentId: string): SeatingPlan[] {
   const strip = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([, id]) => id !== studentId));
   return (plans ?? []).map((plan) => mapSeats(plan, strip));
+}
+
+/** A course's seating: its plans and its seat names. */
+export type CourseSeating = Pick<CourseRecord, 'seatingPlans' | 'seatNames'>;
+
+/** Seat names of only the students *keep* accepts; undefined when none is left. */
+function filterSeatNames(names: SeatNames | undefined, keep: (id: string) => boolean): SeatNames | undefined {
+  const next = Object.fromEntries(Object.entries(names ?? {}).filter(([id]) => keep(id)));
+  return Object.keys(next).length ? next : undefined;
+}
+
+/** The course's seating without *studentIds* in any seat, day change or seat name (student delete, GDPR erasure). */
+export function seatingWithout(course: CourseSeating, studentIds: ReadonlySet<string>): CourseSeating {
+  const plans = [...studentIds].reduce((p, id) => stripStudent(p, id), course.seatingPlans ?? []);
+  return { seatingPlans: course.seatingPlans ? plans : undefined, seatNames: filterSeatNames(course.seatNames, (id) => !studentIds.has(id)) };
+}
+
+/** The course's seating with student ids moved onto new ones (backup import); students that did not arrive lose seat and seat name. */
+export function remapSeating(course: CourseSeating, map: ReadonlyMap<string, string>): CourseSeating {
+  const names = Object.entries(course.seatNames ?? {}).flatMap(([id, name]) => (map.has(id) ? [[map.get(id)!, name]] : []));
+  return { seatingPlans: course.seatingPlans ? remapSeats(course.seatingPlans, map) : undefined, seatNames: names.length ? Object.fromEntries(names) : undefined };
+}
+
+/** The editor's seat names laid over the *stored* ones: only names changed against *opened* replace theirs (an emptied one goes), so names edited elsewhere meanwhile stay; only students in *ids* keep one. */
+export function mergeSeatNames(stored: SeatNames | undefined, local: SeatNames | undefined, opened: SeatNames | undefined, ids: ReadonlySet<string>): SeatNames | undefined {
+  const next: SeatNames = { ...stored };
+  for (const id of new Set([...Object.keys(local ?? {}), ...Object.keys(opened ?? {})])) {
+    if (local?.[id] === opened?.[id]) continue;
+    const name = local?.[id]?.trim();
+    if (name) next[id] = name;
+    else delete next[id];
+  }
+  return filterSeatNames(next, (id) => ids.has(id));
+}
+
+/** Students (ids, once each) seated in the usual seats or today's change at a table not in *cells*. */
+export function freedStudents(plan: SeatingPlan, cells: readonly string[]): string[] {
+  const kept = new Set(cells);
+  const lost = (seats: Seats) => Object.entries(seats).flatMap(([cell, id]) => (kept.has(cell) ? [] : [id]));
+  return [...new Set([...lost(plan.seats), ...lost(plan.dayChange?.seats ?? {})])];
 }
 
 /** Plans with only the seats of *ids* (the course's current students): a student who left or was removed gives up the seat. */

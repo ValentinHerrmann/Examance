@@ -7,7 +7,7 @@ import { countsRow, gradeOf, levelsOf, rowsOf, rubricProgress, teamCells, teamMo
 import { formatEntry } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
-import { activeIds, entryOf, isMember, loadCourseBook, loadCourses, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
+import { activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -215,24 +215,39 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
 
 const RUBRIC_TYPES = ['presentation', 'project', 'practical', 'abfrage', 'other'] as const;
 
-function registerReadTools(ctx: StudentContext): void {
+/** Scopes that read courses and their students (gradebook, seating plans, participation). */
+const COURSE_SCOPES = ['gradebook:read', 'seating:read', 'participation:read'] as const;
+
+/** Throws the reason unless one of the course scopes is in effect. */
+function requireCourseScope(ctx: StudentContext): void {
+  const held = COURSE_SCOPES.filter((s) => ctx.requested.has(s));
+  if (held.some((s) => ctx.scopes.has(s))) return;
+  requireStudentScope(ctx, held[0] ?? 'gradebook:read');
+}
+
+function registerCourseTools(ctx: StudentContext): void {
   const { server } = ctx;
-  server.registerTool('courses_list', { title: 'List courses', description: `The teacher's courses with their number of students and criterion sheet uses. ${LOCAL_ONLY}`, inputSchema: { include_archived: z.boolean().optional() }, ...READ_TOOL }, (args) =>
+  server.registerTool('courses_list', { title: 'List courses', description: `The teacher's courses (title, subject, school year). ${LOCAL_ONLY}`, inputSchema: { include_archived: z.boolean().optional() }, ...READ_TOOL }, (args) =>
     answer(ctx, 'courses_list', async () => {
-      requireStudentScope(ctx, 'gradebook:read');
+      requireCourseScope(ctx);
       const courses = (await loadCourses(ctx, ctx.keys)).filter((c) => args.include_archived || !c.archivedAt);
       return courses.map((c) => ({ course_id: c.id, title: c.title, subject: c.subject, school_year: c.schoolYear, archived: c.archivedAt ? true : undefined, unreadable: c.decryptFailed || undefined }));
     }),
   );
   server.registerTool('course_students', { title: "A course's students", description: `Active students in class-list order (name, class position, student_id); never contact data. ${LOCAL_ONLY}`, inputSchema: { course_id: z.string(), include_left: z.boolean().optional() }, ...READ_TOOL }, (args) =>
     answer(ctx, 'course_students', async () => {
-      requireStudentScope(ctx, 'gradebook:read');
-      const book = await loadCourseBook(ctx, ctx.keys, args.course_id);
-      return book.members
+      requireCourseScope(ctx);
+      const [courses, members] = await Promise.all([loadCourses(ctx, ctx.keys), loadMembers(ctx, ctx.keys, args.course_id)]);
+      if (!courses.some((c) => c.id === args.course_id)) throw new Error(`No course ${args.course_id}. Call courses_list.`);
+      return members
         .filter((m) => args.include_left || isMember(m))
         .map((m) => ({ student_id: m.student.id, name: m.student.studentName, class_position: m.enrolment.classPosition, left_on: m.enrolment.leftOn, unreadable: m.student.decryptFailed || undefined }));
     }),
   );
+}
+
+function registerReadTools(ctx: StudentContext): void {
+  const { server } = ctx;
   server.registerTool('sheet_uses_list', { title: 'Criterion sheet uses of a course', description: 'Each use of a criterion sheet in the course (a presentation or project series): its columns, date and grading progress.', inputSchema: { course_id: z.string() }, ...READ_TOOL }, (args) =>
     answer(ctx, 'sheet_uses_list', async () => {
       requireStudentScope(ctx, 'gradebook:read');
@@ -369,6 +384,7 @@ function registerSuggestTool(ctx: StudentContext): void {
 }
 
 export function registerGradebookTools(ctx: StudentContext): void {
+  if (COURSE_SCOPES.some((s) => ctx.requested.has(s))) registerCourseTools(ctx);
   if (ctx.requested.has('gradebook:read')) registerReadTools(ctx);
   if (ctx.requested.has('gradebook:write')) registerWriteTools(ctx);
   if (ctx.requested.has('grades:suggest')) registerSuggestTool(ctx);

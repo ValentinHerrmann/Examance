@@ -51,6 +51,9 @@ export const agents = {
         'gradebook:read': { title: 'Kurse und Bewertungsbögen lesen', text: 'Ihre Kurse mit Namen der Schülerinnen und Schüler, Einsätze von Bewertungsbögen mit Gruppen und Terminplan sowie die vergebenen Kriterien und Noten.' },
         'gradebook:write': { title: 'Bewertungsbögen einsetzen', text: 'Einen Bewertungsbogen in einem Kurs einsetzen und den Plan bearbeiten: Gruppen, Reihenfolge, Termine und Themen. Löschen ist nicht möglich.' },
         'grades:suggest': { title: 'Kriterien vorschlagen', text: 'Der Agent schlägt Werte und Kommentare für die Kriterien eines Bewertungsbogens vor. Sie zählen erst, wenn Sie sie je Schülerin oder Schüler bestätigt haben; Ihre eigenen Einträge ändert er nie.' },
+        'seating:read': { title: 'Sitzpläne lesen', text: 'Der Agent liest Ihre Kurse mit Schülernamen, die Sitzpläne und die Räume.' },
+        'seating:write': { title: 'Sitzpläne bearbeiten', text: 'Der Agent legt Sitzpläne an, setzt Schüler:innen um, löscht Pläne und bearbeitet Räume. Andere Kursdaten ändert er nicht.' },
+        'participation:read': { title: 'Mündliche Mitarbeit lesen', text: 'Der Agent liest Zeiträume, Einträge und den Notenvorschlag der mündlichen Mitarbeit. Er trägt nichts ein und vergibt keine Noten.' },
     },
     groups: {
         content: 'Aufgaben, Prüfungen und Bewertungsbögen',

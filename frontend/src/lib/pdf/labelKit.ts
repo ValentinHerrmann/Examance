@@ -2,7 +2,7 @@
 
 import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
-import { makeSafeText } from '#lib/export/summaryPdf';
+import { makeSafeText } from '#lib/components/stats/chartExport';
 
 export type PdfLib = typeof import('pdf-lib');
 

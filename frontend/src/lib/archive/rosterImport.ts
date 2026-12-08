@@ -4,7 +4,7 @@ import type { CourseRecord, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, 
 import { examItemId, finalItemId } from '#lib/gradebook/itemIds';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { participationNoteRepository } from '#lib/repositories/participationRepository';
-import { remapSeats } from '#lib/participation/seating';
+import { remapSeating } from '#lib/participation/seating';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { bump, type ArchiveReport } from './report';
 
@@ -56,12 +56,12 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
 /** Points the seating plans of the courses this import created at the student ids written (courses are written before the students); seats of students that did not arrive are dropped. */
 async function remapCourseSeats(created: readonly CourseRecord[], students: ReadonlyMap<string, string>, key: CryptoKey, errors: string[]): Promise<void> {
   for (const course of created) {
-    if (!course.seatingPlans?.length) continue;
-    const seatingPlans = remapSeats(course.seatingPlans, students);
-    if (JSON.stringify(seatingPlans) === JSON.stringify(course.seatingPlans)) continue;
+    if (!course.seatingPlans?.length && !course.seatNames) continue;
+    const seating = remapSeating(course, students);
+    if (JSON.stringify(seating) === JSON.stringify({ seatingPlans: course.seatingPlans, seatNames: course.seatNames })) continue;
     try {
       // The course was just created from this record, so nothing newer can be lost.
-      await courseRepository.save({ ...course, seatingPlans }, key); // NOSONAR: one at a time, in archive order
+      await courseRepository.save({ ...course, ...seating }, key); // NOSONAR: one at a time, in archive order
     } catch (err) {
       errors.push(`Seating plan of ${course.title}: ${(err as Error).message}`);
     }

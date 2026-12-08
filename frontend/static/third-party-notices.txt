@@ -29,3 +29,12 @@ Patrick Hand by Patrick Wagesreiter, published through Google Fonts.
 Licensed under the SIL Open Font License, Version 1.1
 (https://openfontlicense.org). The Latin subset is bundled unmodified, as
 distributed by Fontsource (@fontsource/patrick-hand 5.2.5).
+
+
+Liberation Sans (font of seating plan PDFs)
+-------------------------------------------
+Liberation Sans 2.1.5. Digitized data copyright (c) 2010 Google Corporation
+with Reserved Font Arimo; copyright (c) 2012 Red Hat, Inc. with Reserved Font
+Name Liberation. Licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). Regular and Bold are bundled unmodified and
+embedded as a subset into the PDFs they print.

@@ -206,7 +206,7 @@ export const STUDENT_CODEC: RecordCodec<StudentRecord> = {
 export const COURSE_CODEC: RecordCodec<CourseRecord> = {
   kind: 'course',
   plain: ['id', 'title', 'archivedAt', 'createdAt'],
-  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme', 'seatingPlans', 'activeSeatingPlanId'],
+  sealed: ['subject', 'schoolYear', 'grade', 'notes', 'predecessorId', 'gradingScheme', 'seatingPlans', 'activeSeatingPlanId', 'seatNames'],
   aad: (r) => aadFor('courseDetails', r.id),
 };
 
