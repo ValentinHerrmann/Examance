@@ -2,11 +2,12 @@
 
 How the info material is made and maintained. Readers find the PDFs on the [Info material](user/material.md) page.
 
-Two sets of material in German, each a deck (16:9) and a poster (A3 portrait), written as [Marp](https://marp.app) Markdown: sources in [`pitches/`](pitches/) and [`posters/`](posters/). All share the theme in [`pitches/examance-theme.css`](pitches/examance-theme.css), which reuses the app's dark-theme colour tokens, navbar, chips and step markers so the material reads as part of the product. Screenshots are taken in the app's dark theme to match. Keep it at these two sets; adapt them instead of adding audience variants.
+Two sets of material in German, each a deck (16:9) and a poster (A3 portrait), written as [Marp](https://marp.app) Markdown: sources in [`pitches/`](pitches/) and [`posters/`](posters/). All share the theme in [`pitches/examance-theme.css`](pitches/examance-theme.css), which reuses the app's dark-theme colour tokens, navbar, chips and step markers so the material reads as part of the product. Screenshots are taken in the app's dark theme to match. A third, promotional set has posters only, on a light theme of its own. Keep it at these three sets; adapt them instead of adding audience variants.
 
 | Set | Deck | Poster | Audience and focus |
 |---|---|---|---|
 | UI | [PDF](pitches/examance-ui.pdf) · [source](pitches/examance-ui.md) | [PDF](posters/examance-ui.pdf) · [source](posters/examance-ui.md) (2 pages) | Everyone; the main selling material. One invented teacher's school year as a story in five chapters (write, grade anonymously, give back, the whole year, trust): each chapter opens with a pain point, then real screens with the benefit; privacy in one diagram and one card |
+| Promotion | – | A2, one page each, three variants until the owner picks one or keeps them as a set: [Sonntag](posters/examance-story-sonntag.md) (before/after), [Schuljahr](posters/examance-story-schuljahr.md) (timeline), [Stimmen](posters/examance-story-stimmen.md) (quotes); PDFs beside them | Staff rooms and notice boards. Few words, big headline, real screens in device frames, the invented persona labelled as such in the footer, a QR code to examance.de and the beta note |
 | Information | [PDF](pitches/examance-info.pdf) · [source](pitches/examance-info.md) | [PDF](posters/examance-info.pdf) · [source](posters/examance-info.md) (2 pages) | People who evaluate critically: computer science teachers, school leadership, data protection officer, IT. Workflow, architecture, what the server can read, key hierarchy, sign-in, storage modes, admin role, operating models, known limits, open decisions, pilot |
 
 ## Rules for these materials
@@ -34,6 +35,8 @@ npx @marp-team/marp-cli <source.md> --pdf --html --allow-local-files \
 
 Layouts depend on the screenshots' aspect ratios: after retaking screenshots, update the poster's `flex-grow` values, re-render all four PDFs and compare every page with the previous PDF (no blank bands, nothing running into the footer) before committing.
 
-Posters use the `examance-poster` theme (A3, `size: a3`), which imports the slide theme and overrides the colours with a higher-contrast print palette (dark greys print muddy on office printers).
+The promotional posters use `posters/examance-promo.css` (`examance-promo`, A2 at 1587 × 2245 px, `size: a2`; add it to `--theme-set`): a light palette re-implementing the app's light tokens on warm paper, CSS device frames (`.laptop`, `.phone`, `.duo`) around the whole-window shots in `screenshots/promo/` (`python assets.py promo`), and icons plus the QR code from `posters/make-promo-assets.mjs` (Font Awesome Free and `qrcode` from `frontend/node_modules`; writes `posters/promo/`). Check one page each with `pdfinfo` and look at the page at 25 % as well, the distance it is read from.
+
+The other posters use the `examance-poster` theme (A3, `size: a3`), which imports the slide theme and overrides the colours with a higher-contrast print palette (dark greys print muddy on office printers).
 
 The app ships the two committed poster PDFs on its public posters page (`/about`, linked from the sign-in page as "Posters: features & privacy"; `frontend/src/lib/about/posters.ts`, issue #119). They are bundled at build time, so re-render and commit the PDF whenever a poster's `.md` changes; the next deployment picks it up.

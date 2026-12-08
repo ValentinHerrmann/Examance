@@ -1,6 +1,6 @@
 export const about = {
     title: 'Examance kennenlernen',
-    subtitle: 'Zwei Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie Ihre Daten geschützt sind.',
+    subtitle: 'Die Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie Ihre Daten geschützt sind.',
     tabsLabel: 'Poster',
     posters: {
         info: {
@@ -10,6 +10,18 @@ export const about = {
         ui: {
             title: 'Ein Schuljahr mit Examance',
             description: 'Von der Aufgabe über die anonyme Korrektur bis zum Notenbuch: die echte Oberfläche mit erfundenen Demodaten.',
+        },
+        sonntag: {
+            title: 'Sonntagabend, diesmal frei',
+            description: 'Ein Sonntag mit 26 Kurzarbeiten, ohne und mit Examance. Großformat (A2) zum Aushängen.',
+        },
+        schuljahr: {
+            title: 'Ein Schuljahr, kein Abtippen',
+            description: 'Von September bis Dezember: schreiben, anonym korrigieren, zurückgeben, Noten im Notenbuch. Großformat (A2) zum Aushängen.',
+        },
+        stimmen: {
+            title: '„Ich korrigiere wieder gern.“',
+            description: 'Vier Sätze einer erfundenen Lehrerin, jeder mit der echten Oberfläche dazu. Großformat (A2) zum Aushängen.',
         },
     },
     germanOnly: 'Die Poster gibt es nur auf Deutsch.',

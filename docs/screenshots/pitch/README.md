@@ -32,6 +32,7 @@ Real captures of the current UI (German, dark theme to match the decks, 1600×10
 | `44-exam-font-size.jpg`, `45-stamp-preview.jpg` | Exam printed in 12 pt; the "?" stamp previewed under the pointer before it lands |
 | `mc-editor.jpg` | The structured MC editor from a narrower 1280 px window (`capture.mjs mc-editor`), for the info deck |
 | `../story/*.jpg` | Story crops for the UI deck and posters (`capture-story.mjs` plus three `capture.mjs` element shots: proposal, objection reply, exam students; then `assets.py story`): whole 1280 × 800 windows at 2x cut to the slide slot so app text prints near its real size; the start page and the 10b gradebook (term filled as a development graph) live only here |
+| `../promo/*.jpg` | Whole 1280 × 800 windows (2x, max 2000 px wide) and the Pixel 7 note screen for the device frames of the promotional posters (`assets.py promo`, from the `capture-story.mjs` shots) |
 | `examance-logo.png` | App logo (from `frontend/static/favicon.png`) |
 
 Never use real pupil data or a production account.

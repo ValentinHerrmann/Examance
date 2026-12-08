@@ -1,4 +1,4 @@
-"""Turn .state/shots (capture.mjs, capture-year.mjs, capture-story.mjs) into docs/screenshots/pitch/, guide/ and story/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set, `assets.py story` only the story set."""
+"""Turn .state/shots (capture.mjs, capture-year.mjs, capture-story.mjs) into docs/screenshots/pitch/, guide/ and story/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set, `assets.py story` only the story set, `assets.py promo` the whole windows for the promotional posters."""
 import sys
 from pathlib import Path
 
@@ -54,6 +54,19 @@ if sys.argv[1:] == ["story"]:
     # The printed exam: page 1 of 10b's print file, sharper than any screenshot of the preview.
     pdf_clip(HERE / ".state/exam-10b.pdf", 0, pymupdf.Rect(20, 15, 575, 330), STORY_OUT / "exam-pdf.jpg", dpi=200)
     print("story", len(STORY) + 2)
+    sys.exit()
+
+# Promotional posters: whole windows and phone screens for the CSS device frames, no crop.
+PROMO_OUT = HERE.parent / "screenshots/promo"
+PROMO = ["ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
+if sys.argv[1:] == ["promo"]:
+    PROMO_OUT.mkdir(exist_ok=True)
+    for name in PROMO:
+        im = Image.open(SHOTS / "story" / f"{name if name == 'phone-note' else name + '-full'}.png").convert("RGB")
+        if im.width > 2000:
+            im = im.resize((2000, round(im.height * 2000 / im.width)), Image.LANCZOS)
+        im.save(PROMO_OUT / f"{name}.jpg", quality=84, optimize=True, progressive=True)
+    print("promo", len(PROMO))
     sys.exit()
 
 
