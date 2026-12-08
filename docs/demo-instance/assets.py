@@ -23,26 +23,30 @@ def pdf_clip(pdf: Path, page: int, rect, dest: Path, dpi: int = 220) -> None:
     Image.frombytes("RGB", (pm.width, pm.height), pm.samples).save(dest, quality=84, optimize=True)
 
 
-# Story deck and posters (capture-story.mjs): crop boxes in CSS px of the 1280 x 800 window (2x shots), chosen so app text prints at about its real size on a slide.
+# Story deck and posters (capture-story.mjs, plus three capture.mjs shots): crop boxes in CSS px of the 2x shots, chosen so app text prints at about its real size on a slide.
 STORY_OUT = HERE.parent / "screenshots/story"
 STORY = {
-    "library": ("library-full", (300, 140, 1260, 630)),
-    "ai-exercise": ("ai-exercise-full", (30, 80, 1200, 480)),
-    "grading": ("grading-full", (150, 40, 930, 640)),
-    "grading-pass": ("grading-pass-full", (75, 0, 1265, 480)),
-    "results": ("results-full", (248, 100, 816, 610)),
-    "student": ("student-full", (25, 60, 635, 710)),
-    "share": ("share-full", (862, 200, 1256, 720)),
-    "home": ("home-full", (0, 60, 1280, 470)),
-    "gradebook": ("gradebook-full", (20, 190, 1260, 745)),
-    "rubric-ai": ("rubric-ai-full", (15, 30, 1265, 480)),
-    "rubric-grading": ("rubric-grading-full", (0, 180, 1280, 600)),
-    "seating": ("seating-full", (0, 0, 1280, 720)),
+    "library": ("story/library-full", (300, 140, 1260, 630)),
+    "ai-exercise": ("story/ai-exercise-full", (30, 80, 1200, 480)),
+    "grading": ("story/grading-full", (150, 40, 930, 640)),
+    "grading-pass": ("story/grading-pass-full", (75, 0, 1265, 480)),
+    "results": ("story/results-full", (248, 100, 816, 610)),
+    "student": ("story/student-full", (25, 60, 635, 710)),
+    "share": ("story/share-full", (862, 200, 1256, 720)),
+    "home": ("story/home-full", (0, 60, 1280, 470)),
+    "gradebook": ("story/gradebook-full", (20, 190, 1260, 745)),
+    "rubric-ai": ("story/rubric-ai-full", (15, 30, 1265, 480)),
+    "rubric-grading": ("story/rubric-grading-full", (0, 180, 1280, 600)),
+    "seating": ("story/seating-full", (0, 0, 1280, 720)),
+    # Element shots of capture.mjs (2x as well): a colleague's proposal, an objection answered, the exam's students with their time extensions.
+    "sharing": ("proposal", (12, 10, 1165, 612)),
+    "objection": ("objection-reply", (12, 10, 1165, 290)),
+    "extensions": ("exam-students", (232, 150, 1580, 690)),
 }
 if sys.argv[1:] == ["story"]:
     STORY_OUT.mkdir(exist_ok=True)
     for name, (src, box) in STORY.items():
-        im = Image.open(SHOTS / "story" / f"{src}.png").convert("RGB")
+        im = Image.open(SHOTS / f"{src}.png").convert("RGB")
         im.crop(tuple(v * 2 for v in box)).save(STORY_OUT / f"{name}.jpg", quality=88, optimize=True, progressive=True)
     # The phone (Pixel 7, 2.625x): the note sheet over the class list, top part.
     phone = Image.open(SHOTS / "story" / "phone-note.png").convert("RGB")
@@ -153,37 +157,6 @@ Image.frombytes("RGB", (pm.width, pm.height), pm.samples).save(OUT / "17-scanned
 show = HERE / ".state/scan-10b-showcase.pdf"
 pdf_clip(show, 0, pymupdf.Rect(25, top - 4, 570, top + 256), OUT / "18-scanned-sheet-mc.jpg")
 
-# UI tour posters: captures from the 1280 px window (capture.mjs tour-*).
-TOUR = {
-    "t-exercise-editor": "tour-editor",
-    "t-mc-editor": "tour-editor-mc",
-    "t-exam-builder": "tour-exam-new",
-    "t-exam-setup": "tour-exam-setup",
-    "t-layout": "tour-layout",
-    "t-grading": "tour-grading",
-    "t-ai-review": "tour-ai-review",
-    "t-mc-review": "tour-mc-review",
-    "t-paper-entry": "tour-paper",
-    "t-results": "tour-results",
-    "t-share": "tour-share",
-    "t-courses": "tour-courses",
-    "t-variant-diff": "tour-variant-diff",
-    "t-proposal": "tour-proposal",
-    "t-home": "tour-home",
-    "t-gradebook": "tour-gradebook",
-    "t-rubric": "tour-rubric",
-    "t-participation": "participation-phone",
-}
-(OUT / "tour").mkdir(exist_ok=True)
-for name, src in TOUR.items():
-    save(src, OUT / "tour" / f"{name}.jpg", quality=88)
-# Score boxes: the top of the scanned page (through part a's grid) beside the score card's rows (without remark and pager), both clipped by capture.mjs "grading".
-page, card = (Image.open(SHOTS / f"{n}.png").convert("RGB") for n in ("boxes-page", "boxes-card"))
-page = page.crop((0, 0, page.width, round(page.height * 0.72)))
-card = card.crop((0, 0, card.width, round(card.height * 0.80)))
-card = card.resize((round(card.width * page.height / card.height), page.height))
-boxes = Image.new("RGB", (page.width + 20 + card.width, page.height), (14, 15, 19))
-boxes.paste(page, (0, 0))
-boxes.paste(card, (page.width + 20, 0))
-boxes.save(OUT / "tour" / "t-score-boxes.jpg", quality=88, optimize=True)
-print("assets", len(SPEC) + 2 + len(TOUR) + 1)
+# The MC editor of the info deck (capture.mjs mc-editor, 1280 px window).
+save("mc-editor", OUT / "mc-editor.jpg", quality=88)
+print("assets", len(SPEC) + 3)

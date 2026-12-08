@@ -10,8 +10,8 @@ export const about: Translations['about'] = {
             description: 'What Examance does, why the server only stores results encrypted, and what a school should settle before using it.',
         },
         ui: {
-            title: 'Tour of the interface',
-            description: 'Creating exercises, building exams, grading and analysing results, shown in screenshots of a demo instance.',
+            title: 'A school year with Examance',
+            description: 'From the exercise through anonymous grading to the gradebook: the real interface with invented demo data.',
         },
     },
     germanOnly: 'The posters are available in German only.',

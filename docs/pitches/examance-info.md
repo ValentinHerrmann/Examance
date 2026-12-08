@@ -33,7 +33,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <h3>Ein Werkzeug für Prüfungen auf Papier</h3>
 <dl class="facts">
 <dt>Version</dt><dd>0.10.1, Beta – für einen begrenzten, begleiteten Einsatz</dd>
-<dt>Lizenz</dt><dd>MIT, Quellcode vollständig einsehbar, selbst betreibbar</dd>
+<dt>Lizenz</dt><dd>GPL-3.0, Quellcode vollständig einsehbar, selbst betreibbar</dd>
 <dt>Frontend</dt><dd>SvelteKit / Svelte 5, läuft komplett im Browser</dd>
 <dt>Backend</dt><dd>FastAPI, PostgreSQL, Redis, Docker</dd>
 <dt>LaTeX</dt><dd>XeLaTeX im Browser (WebAssembly) oder TeX Live auf dem Server</dd>
@@ -41,8 +41,8 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 </dl>
 </div>
 <div class="stack">
-<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export; dazu ein Notenbuch je Kurs mit Bewertungsbögen für Referate und Mitarbeit am Handy.</p></div>
-<div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine automatische Bewertung. Ein KI-Assistent hilft beim Schreiben von Aufgaben und Bewertungsbögen; bewerten tut die Lehrkraft.</p></div>
+<div class="card ok"><h3>Was es tut</h3><p>Aufgabenbibliothek, Kurse über Schuljahre, Klausursatz mit Layout- und Druckschritt, Scan-Import mit QR-Zuordnung, anonyme Korrektur (ganze Arbeiten oder Aufgabe für Aufgabe), MC-Erkennung mit Prüfansicht, Auswertung, Rückgabe an die Schüler mit Einsprüchen, Export; dazu ein Notenbuch je Kurs mit Bewertungsbögen für Referate, Sitzplänen und Mitarbeit am Handy.</p></div>
+<div class="card warn"><h3>Was es nicht ist</h3><p>Keine Online-Prüfung, kein Schulverwaltungsprogramm, keine automatische Bewertung. Examance enthält keine KI und spricht mit keinem KI-Anbieter; den eigenen KI-Agenten der Lehrkraft kann man für Aufgaben und Bewertungsbögen anbinden. Bewerten tut die Lehrkraft.</p></div>
 </div>
 </div>
 
@@ -80,7 +80,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <span class="kicker">Erstellen · Multiple Choice und Klausursatz</span>
 
 <div class="cols" style="gap: 24px">
-<figure class="shot"><img src="../screenshots/pitch/tour/t-mc-editor.jpg"><figcaption>Strukturierter MC-Editor, ohne LaTeX-Kenntnisse</figcaption></figure>
+<figure class="shot"><img src="../screenshots/pitch/mc-editor.jpg"><figcaption>Strukturierter MC-Editor, ohne LaTeX-Kenntnisse</figcaption></figure>
 <figure class="shot"><img src="../screenshots/pitch/04c-exam-layout.jpg"><figcaption>Layout-Schritt: Vorlage, Scanhilfen, Druckform, mit Skizze</figcaption></figure>
 </div>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
@@ -112,13 +112,13 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 ---
 
-<span class="kicker">Erstellen · KI-Assistent für Inhalte</span>
+<span class="kicker">Erstellen · KI-Agent für Inhalte</span>
 
-## Die KI schreibt mit, die Lehrkraft entscheidet
+## Der KI-Agent schreibt mit, die Lehrkraft entscheidet
 
-<figure class="shot"><img style="height:330px; width:auto; max-width:100%" src="../screenshots/story/ai-exercise.jpg"><figcaption>Vom KI-Assistenten über den Connector angelegt: Aufgabe „SQL-Abfragen mit JOIN“ mit Erwartungshorizont, dazu Variante B (Chat nachgestellt, Ergebnis echt)</figcaption></figure>
+<figure class="shot"><img style="height:330px; width:auto; max-width:100%" src="../screenshots/story/ai-exercise.jpg"><figcaption>Von einem KI-Agenten über den Connector angelegt: Aufgabe „SQL-Abfragen mit JOIN“ mit Erwartungshorizont, dazu Variante B</figcaption></figure>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
-<li>Der Examance-Connector (MCP) verbindet jede passende KI mit der Bibliothek: Aufgaben, Varianten und Bewertungsbögen anlegen und ändern, in der LaTeX-Vorlage der Schule.</li>
+<li>Examance selbst enthält keine KI. Der Examance-Connector (MCP, Node.js 22) läuft auf dem Rechner der Lehrkraft und verbindet ihren KI-Agenten, etwa Claude Code, Claude Desktop oder LM Studio, mit der Bibliothek: Aufgaben, Varianten und Bewertungsbögen anlegen und ändern, im LaTeX-Format von Examance.</li>
 <li>Jede Änderung wird eine neue Version; nichts geht verloren. Für Inhalte braucht der Zugang keine Schülerdaten, die gibt es nur gesondert (siehe Teil 2).</li>
 </ul>
 
@@ -132,7 +132,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 ## Ein Stapel, ein PDF, sechsundzwanzig Abgaben
 
-<figure class="shot h300 bottom"><img src="../screenshots/pitch/05-scan-import.jpg"><figcaption>Nach dem Einlesen: jede Abgabe nur mit Pseudonym-Code</figcaption></figure>
+<figure class="shot h300 bottom"><img src="../screenshots/pitch/05-scan-import.jpg"><figcaption>Nach dem Einlesen: Der Browser ordnet die Codes den Namen zu; der Server kennt nur das Pseudonym</figcaption></figure>
 <ul class="small">
 <li>Statt des Namens klebt der QR-Aufkleber im Feld auf dem Deckblatt; der Browser macht daraus ein Pseudonym je Klausur, nur das erreicht den Server.</li>
 <li>Seiten ohne Aufkleber führt man mit dem Scan des Schülers zusammen, zusammengerutschte trennt man; schiefe Seiten richtet Examance erst nach einer Vorschau gerade aus.</li>
@@ -215,9 +215,9 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <figure class="shot"><img style="height:350px; width:auto; max-width:100%" src="../screenshots/story/grading-pass.jpg"><figcaption>Aufgabe 3 bei allen Schülern hintereinander, daneben die Musterlösung</figcaption></figure>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
 <li>Korrektur nach Aufgaben zeigt nur den Ausschnitt der Antwort; „Nächste unkorrigierte“ springt weiter, Einsprüche bekommen eigene Durchgänge.</li>
-<li>Nachschreiber bekommen eine eigene Version im selben Ablauf: drucken, scannen, korrigieren, zurückgeben.</li>
+<li>Ein Nachtermin wird eine eigene Version im selben Ablauf: drucken, scannen, korrigieren, zurückgeben.</li>
 </ul>
-<p class="small muted" style="margin-top:6px">Für Schulen, die es freischalten, kann ein lokaler KI-Agent Punkte vorschlagen; sie zählen erst, wenn die Lehrkraft sie bestätigt.</p>
+<p class="small muted" style="margin-top:6px">Wo die Administration es freischaltet, kann ein lokaler oder selbst betriebener KI-Agent Punkte vorschlagen; sie zählen erst, wenn die Lehrkraft sie bestätigt.</p>
 
 ---
 
@@ -243,7 +243,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <span class="kicker">Noten im Schuljahr · Notenbuch</span>
 
 <div class="cols" style="grid-template-columns: 8fr 4fr">
-<figure class="shot"><img src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch der 10b: die Zellen füllen sich wie ein Verlauf, rechts der Zeugnisvorschlag</figcaption></figure>
+<figure class="shot"><img src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch der 10b: die Zellen füllen sich wie ein Verlauf, rechts Schuljahresschnitt und Trend</figcaption></figure>
 <div class="stack">
 
 ## Jede Note an einem Ort
@@ -251,7 +251,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <ul class="small">
 <li>Bewertungsschema je Kurs aus Vorlagen (etwa Bayern Sek I oder Oberstufe): Kategorien mit Gewicht, Halbjahre, Noten 1–6 mit Tendenz oder 0–15 Punkte.</li>
 <li>Prüfungen des Kurses zählen von selbst mit; Abfragen tippt man ein, Listen fügt man ein oder liest CSV- und Mebis-Bewertungstabellen.</li>
-<li>Jede Zeile zeigt den Verlauf, die letzte Spalte einen Zeugnisvorschlag mit Tendenz; der Klassenvergleich zeigt die Kurse nebeneinander.</li>
+<li>Jede Zeile zeigt den Verlauf, die Spalte je Halbjahr einen Zeugnisvorschlag mit Tendenz; der Klassenvergleich zeigt die Kurse nebeneinander.</li>
 <li>Die Startseite zeigt offene Aufgaben und Kurse mit fehlenden Noten.</li>
 <li>Noten, Titel und Notizen sind verschlüsselt wie die Prüfungsergebnisse und liegen dort, wo das Konto seine Ergebnisse speichert.</li>
 </ul>
@@ -367,10 +367,11 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 ## Ein Agent bekommt nur, was der Zugang erlaubt
 
 <ul class="small">
-<li>Ein kleiner Connector (MCP) läuft auf dem Rechner der Lehrkraft und verbindet Claude Code, LM Studio & Co. mit dem Konto; er aktualisiert sich nur mit vom eigenen Server signierten Versionen.</li>
-<li>Jeder Zugang hat eigene Rechte (Aufgaben, Prüfungen, Ergebnisse, Namen, Scans, Punktvorschläge, Markierungen), läuft nach höchstens 90 Tagen ab und ist jederzeit widerrufbar. Anlegen nur mit erneuter Passwortbestätigung.</li>
-<li>Schülerdaten nur, wenn die Administration es für das Konto freischaltet, Ergebnisse auf dem Server liegen, die Lehrkraft einen lokalen oder selbst betriebenen KI-Client bestätigt und der Connector mit <code>--allow-student-data</code> startet.</li>
-<li>Anmeldung, Schlüssel, Administration, Teilen mit Schülern und Löschen sind für Agenten gesperrt.</li>
+<li>Ab Werk aus: Die Administration schaltet KI-Agenten je Konto frei, Schülerdaten gesondert.</li>
+<li>Ein Connector (MCP, Node.js 22) auf dem Rechner der Lehrkraft verbindet ihren KI-Agenten (Claude Code, Claude Desktop, LM Studio, Cline) mit dem Konto; Updates nur vom eigenen Server signiert.</li>
+<li>Rechte je Zugang: 8 für Inhalte, 11 für Schülerdaten (u. a. Namen, Scans, Punktvorschläge, Kurse, Sitzpläne, Mitarbeit); höchstens 90 Tage gültig, jederzeit widerrufbar. Anlegen nach Bestätigung mit Passwort, Authenticator-Code oder Passkey.</li>
+<li>Schülerdaten nur mit Freigabe, Ergebnissen auf dem Server, bestätigter lokaler oder selbst betriebener KI und Connector-Start mit <code>--allow-student-data</code>.</li>
+<li>Gesperrt: Anmeldung, Schlüssel, Administration, Teilen mit Schülern, Prüfungen löschen, Papierkorb leeren. Aufgaben und Bögen löscht ein Agent nur in den Papierkorb.</li>
 </ul>
 </div>
 <figure class="shot"><img style="height:470px; object-fit:cover; object-position:top" src="../screenshots/pitch/29-agent-access.jpg"><figcaption>Neuer Zugang: Rechte einzeln wählbar, Schülerdaten gesondert</figcaption></figure>

@@ -11,7 +11,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 # Klausuren in LaTeX setzen, auf Papier schreiben, anonym bewerten.
 
-<p class="lead">Aufgabenbibliothek, Kurse mit Notenbuch, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – eine Web-Anwendung unter MIT-Lizenz (Beta 0.10.1). Korrigiert wird auf Papier oder anonym am Bildschirm; Schülerdaten verschlüsselt der Browser, bevor sie gespeichert werden.</p>
+<p class="lead">Aufgabenbibliothek, Kurse mit Notenbuch, Klausursatz, anonyme Korrektur und Rückgabe an die Schüler in einem – eine Web-Anwendung unter GPL-3.0 (Beta 0.10.1). Korrigiert wird auf Papier oder anonym am Bildschirm; Schülerdaten verschlüsselt der Browser, bevor sie gespeichert werden.</p>
 
 <figure class="diagram" style="margin-top:14px"><img src="../pitches/diagrams/pipeline.svg"></figure>
 
@@ -25,7 +25,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <div class="card"><span class="tag teal">Kurse und Noten</span><h3>Das ganze Schuljahr</h3><p>Mebis-Listen, Zeitzuschläge, Übergang ins nächste Schuljahr; Notenbuch mit Verlauf und Zeugnisvorschlag, Bewertungsbögen für Referate, Mitarbeit im Sitzplan am Handy.</p></div>
 <div class="card"><span class="tag teal">Gemeinsam</span><h3>Teilen und Vorschläge</h3><p>Nur Aufgabentexte, nie Schülerdaten. Kopien übernehmen, Verbesserungen vorschlagen, die Autorin entscheidet.</p></div>
 <div class="card"><span class="tag amber">Korrigieren</span><h3>Papier oder Scan</h3><p>Punkte eintippen oder aus Excel einfügen – oder ein Scan-PDF: QR-Zuordnung, Stempel je Teilaufgabe, nach Aufgaben mit Musterlösung, MC-Erkennung mit Prüfansicht.</p></div>
-<div class="card"><span class="tag blue">KI-Assistent</span><h3>Aufgaben und Bögen entwerfen</h3><p>Über den Examance-Connector legt jede MCP-fähige KI Aufgaben, Varianten und Bewertungsbögen an; Schülerdaten nur mit eigener Freigabe, lokal.</p></div>
+<div class="card"><span class="tag blue">KI-Agent</span><h3>Aufgaben und Bögen entwerfen</h3><p>Examance enthält keine KI. Ihr KI-Agent (z. B. Claude Code, LM Studio) legt über den Examance-Connector Aufgaben, Varianten und Bewertungsbögen an; Schülerdaten nur mit Freigabe der Administration, nur für lokale oder selbst betriebene KI.</p></div>
 <div class="card"><span class="tag green">Zurückgeben</span><h3>Link je Schüler</h3><p>Korrigierte Arbeit und Musterlösung verschlüsselt per Zettel, E-Mail, Artemis oder Mebis; Einsprüche je Aufgabe.</p></div>
 <div class="card"><span class="tag green">Auswerten</span><h3>Statistik im Browser</h3><p>Notenspiegel, Grenzfälle, Aufgabenqualität, Variantenvergleich; Namen nur in Notenliste und Export.</p></div>
 <div class="card"><span class="tag red">Betrieb</span><h3>Offen und selbst betreibbar</h3><p>SvelteKit im Browser; FastAPI, PostgreSQL, Redis in Docker. LaTeX als WASM oder mit TeX Live auf dem Server.</p></div>
@@ -33,10 +33,10 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 </div>
 
 <div class="cols band" style="gap:14px; grid-template-columns: repeat(4, 1fr)">
-<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>Aufgabeneditor: LaTeX links, Satz rechts</figcaption></figure>
-<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/story/grading.jpg"><figcaption>Korrektur ohne Namen, Punkte je Teilaufgabe</figcaption></figure>
-<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch: Prüfungen zählen mit</figcaption></figure>
-<figure class="shot"><img style="height:185px; object-fit:cover; object-position:top left" src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Rückgabe: korrigierte Arbeit per Link</figcaption></figure>
+<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>Aufgabeneditor: LaTeX links, Satz rechts</figcaption></figure>
+<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/story/grading.jpg"><figcaption>Korrektur ohne Namen, Punkte je Teilaufgabe</figcaption></figure>
+<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch: Prüfungen zählen mit</figcaption></figure>
+<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Rückgabe: korrigierte Arbeit per Link</figcaption></figure>
 </div>
 
 ---

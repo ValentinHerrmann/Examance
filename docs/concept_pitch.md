@@ -6,19 +6,21 @@ Two sets of material in German, each a deck (16:9) and a poster (A3 portrait), w
 
 | Set | Deck | Poster | Audience and focus |
 |---|---|---|---|
-| UI | [PDF](pitches/examance-ui.pdf) · [source](pitches/examance-ui.md) | [PDF](posters/examance-ui.pdf) · [source](posters/examance-ui.md) (2 pages) | Everyone. A screenshot tour: creating exams, grading on paper or screen, results; privacy in one card |
+| UI | [PDF](pitches/examance-ui.pdf) · [source](pitches/examance-ui.md) | [PDF](posters/examance-ui.pdf) · [source](posters/examance-ui.md) (2 pages) | Everyone; the main selling material. One invented teacher's school year as a story in five chapters (write, grade anonymously, give back, the whole year, trust): each chapter opens with a pain point, then real screens with the benefit; privacy in one diagram and one card |
 | Information | [PDF](pitches/examance-info.pdf) · [source](pitches/examance-info.md) | [PDF](posters/examance-info.pdf) · [source](posters/examance-info.md) (2 pages) | People who evaluate critically: computer science teachers, school leadership, data protection officer, IT. Workflow, architecture, what the server can read, key hierarchy, sign-in, storage modes, admin role, operating models, known limits, open decisions, pilot |
 
 ## Rules for these materials
 
-- Inform, don't advertise: state what the product does, what it does not do and what is still open. Every claim must match the code and [`data_flow_and_security.md`](data_flow_and_security.md) / [`legal_audit_dsgvo.md`](legal_audit_dsgvo.md); update the decks and diagrams when those change.
-- Screenshots are real captures of the current UI with demo data only ([inventory](screenshots/pitch/README.md)), produced by the reproducible [demo instance](demo-instance/README.md). No mock-ups, no real pupil data.
-- Teachers mostly care about creating exams and may keep grading on paper: lead with the library, editor and exam builder, and present scanning as an option.
+- The UI set sells, the information set informs: the UI set tells a story and shows only what makes Examance special; the information set states what the product does, what it does not do and what is still open. In both, every claim must match the code and [`data_flow_and_security.md`](data_flow_and_security.md) / [`legal_audit_dsgvo.md`](legal_audit_dsgvo.md), with no unmeasured numbers ("half the time"); update the decks and diagrams when those change.
+- Screenshots are real captures of the current UI with demo data only ([inventory](screenshots/pitch/README.md)), produced by the reproducible [demo instance](demo-instance/README.md), cut so app text prints near its real size. No real pupil data. The only reenactments are the agent chats, labelled as such in the footer, beside a real screenshot of what the connector made.
+- Say "KI-Agent" as the app does, never "die KI": Examance contains no AI and never talks to an AI provider; the teacher's own agent (Claude Code, Claude Desktop, LM Studio, …) works through the Examance connector on their computer. Name the conditions for student data in full (admin switch, results on the server, local or self-hosted AI). Show agents for writing content; grading by AI stays a footnote.
+- Teachers mostly care about creating exams: lead with the library, editor and exam builder.
+- A poster never has more than two pages; check the page count (`pdfinfo`) after every render.
 - The legal documents are working templates; the decks say so and must keep saying so.
 
 ## Generated sources
 
-- `posters/make-ui.py` writes both UI sources (poster and deck) from one caption list. The poster layout is sized to the page: justified rows (each figure's `flex-grow` is its aspect ratio) or two columns whose widths make both fill the height, whichever leaves less blank space. Captions are one line of what is shown plus the benefit in green.
+- The UI deck and poster are written by hand. Their images come from `docs/screenshots/story/` (`demo-instance/capture-story.mjs`, then `python assets.py story`, which crops each capture to its slot). Poster rows are justified: each figure's `flex-grow` is its image's aspect ratio, so recompute it when an image changes. Captions are one line of what is shown plus the benefit in green.
 - `pitches/diagrams/make-diagrams.py` writes the SVG diagrams of the information set (pipeline, pseudonymisation, key hierarchy, sign-in, what the server sees, storage modes, roles, deployment). They use the poster's print palette, so they work in both deck and poster.
 
 ## Rendering
@@ -30,7 +32,7 @@ npx @marp-team/marp-cli <source.md> --pdf --html --allow-local-files \
   --theme-set ../pitches/examance-theme.css --theme-set ../posters/examance-poster.css -o <source.pdf>
 ```
 
-Layouts depend on the screenshots' aspect ratios: after retaking screenshots, rerun `posters/make-ui.py`, re-render all four PDFs and compare every page with the previous PDF (no blank bands, nothing running into the footer) before committing.
+Layouts depend on the screenshots' aspect ratios: after retaking screenshots, update the poster's `flex-grow` values, re-render all four PDFs and compare every page with the previous PDF (no blank bands, nothing running into the footer) before committing.
 
 Posters use the `examance-poster` theme (A3, `size: a3`), which imports the slide theme and overrides the colours with a higher-contrast print palette (dark greys print muddy on office printers).
 

@@ -61,7 +61,7 @@ h2 { font-size: 27px; margin-bottom: 12px; }
 .card { border-width: 1.5px; border-color: var(--line-strong); }
 .shot figcaption, .cap, .steps span, .lead { color: var(--muted); }
 
-/* UI tour posters: justified rows; each figure's flex-grow is its image's aspect ratio,
+/* UI poster: justified rows; each figure's flex-grow is its image's aspect ratio,
    so images in a row share one height and fill the width without gaps. */
 .jrow { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
 .jrow figure { margin: 0; min-width: 0; }

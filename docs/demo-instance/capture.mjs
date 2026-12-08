@@ -1,5 +1,5 @@
 // Capture the screenshots from the seeded demo instance into .state/shots/ (dark theme, 2x).
-// Usage: node capture.mjs [name ...]   (no names = all; "tour-…" and "guide-…" names pick from those sets). assets.py turns them into docs/screenshots/.
+// Usage: node capture.mjs [name ...]   (no names = all; "guide-…" names pick from that set). assets.py turns them into docs/screenshots/.
 // Each capture clips to the element it shows (snap), so assets.py only resizes and a layout change needs no new pixel boxes.
 import { open, login, shot, BASE, readState, writeState, openBooklet, pickRow, scoreRow, solution, snap, scrollTo, go, dialog } from './lib.mjs';
 
@@ -155,9 +155,6 @@ async function teacher() {
     await pickRow(page, 'Teilaufgabe a)');
     await page.waitForTimeout(800);
     await shot(page, 'grading');
-    // Halves of the poster's score-box image (assets.py joins them): the scanned page and the score card.
-    await snap(page, 'boxes-page', page.locator('[data-page="1"]'), 0);
-    await snap(page, 'boxes-card', page.locator('section[aria-label="Bewertung"]'), 0);
   }
   if (want('grading-start')) {
     await page.setViewportSize({ width: 1600, height: 560 });
@@ -345,127 +342,14 @@ async function admin() {
   await ctx.close();
 }
 
-async function zoomIn(page, steps = 2) {
-  for (let i = 0; i < steps; i++) { await page.getByRole('button', { name: /Vergrößern/ }).first().click(); await page.waitForTimeout(500); } // NOSONAR: UI steps run in order in one browser
-}
-
-async function tourGrading(page) {
-  // The annotated showcase booklet (seed-results.mjs: stamps on exercise 2 that add up to its points), zoomed onto the stamps.
-  await openBooklet(page, ids['10b'], 'F7A9BG');
-  await solution(page, false);
-  await pickRow(page, 'Teilaufgabe a)');
-  await zoomIn(page);
-  await page.mouse.move(700, 450);
-  await page.mouse.wheel(0, 520);
-  await page.waitForTimeout(1500);
-  await shot(page, 'tour-grading');
-}
-
-/** Narrower window for the UI tour posters: larger text once printed. Saved as tour-<name>.png. */
-async function tour() {
-  const T = ['variant-diff', 'editor', 'editor-mc', 'exam-new', 'exam-setup', 'layout', 'grading', 'ai-review', 'mc-review', 'paper', 'results', 'share', 'courses', 'library', 'proposal'];
-  if (!T.some((n) => want('tour-' + n))) return;
-  const t = (n) => want('tour-' + n);
+/** The MC editor of the info deck, from a narrower 1280 px window: larger text once printed. */
+async function mcEditor() {
+  if (!want('mc-editor')) return;
   const { ctx, page } = await open({ profile: 'berger', width: 1280, height: 800 });
   await login(page, 'berger');
-  if (t('editor')) {
-    await page.setViewportSize({ width: 1280, height: 1000 });
-    const ed = await editExercise(page, 'Bubblesort nachvollziehen');
-    await previewExercisePdf(page, ed);
-    await shot(page, 'tour-editor');
-    await page.keyboard.press('Escape');
-    await page.setViewportSize({ width: 1280, height: 800 });
-  }
-  if (t('editor-mc')) {
-    await editExercise(page, 'Personenbezogene Daten');
-    await shot(page, 'tour-editor-mc');
-    await page.keyboard.press('Escape');
-  }
-  if (t('exam-new')) {
-    await snap(page, 'tour-exam-new', await newExamDialog(page));
-    await page.keyboard.press('Escape');
-  }
-  if (t('exam-setup')) {
-    await page.setViewportSize({ width: 1280, height: 1000 });
-    await examContent(page, '10b');
-    await shot(page, 'tour-exam-setup');
-    await page.setViewportSize({ width: 1280, height: 800 });
-  }
-  if (t('layout')) {
-    await page.setViewportSize({ width: 1280, height: 1000 });
-    await go(page, `/exam/${ids['10b']}/layout`);
-    await page.getByText(/Beispielarbeit wird erstellt/).waitFor({ state: 'detached', timeout: 300000 }).catch(() => {});
-    await page.waitForTimeout(3000);
-    await shot(page, 'tour-layout');
-    await page.setViewportSize({ width: 1280, height: 800 });
-  }
-  if (t('grading')) await tourGrading(page);
-  if (t('ai-review')) {
-    await go(page, `/exam/${ids['10a']}/grade/exercises`, 6000);
-    await page.getByRole('link', { name: /Mit nächster unkorrigierter Arbeit beginnen/ }).click();
-    await page.waitForTimeout(12000);
-    await shot(page, 'tour-ai-review');
-  }
-  if (t('results')) {
-    await go(page, `/exam/${ids['10b']}/results`, 6000);
-    await shot(page, 'tour-results');
-  }
-  if (t('share')) {
-    await go(page, `/exam/${ids['10b']}/review`, 6000);
-    await shot(page, 'tour-share');
-  }
-  if (t('courses')) {
-    await go(page, `/courses/${courses['10b']}`);
-    await shot(page, 'tour-courses');
-  }
-  if (t('variant-diff')) {
-    await go(page, '/exercises');
-    await page.getByRole('heading', { name: 'Binärzahlen umrechnen', level: 3 }).click();
-    await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: /^Bearbeiten$/, disabled: false }).first().locator('xpath=following-sibling::*[1]').click();
-    await page.waitForTimeout(800);
-    await page.getByText('LaTeX-Diff vergleichen').first().click();
-    await page.waitForTimeout(3000);
-    await snap(page, 'tour-variant-diff', dialog(page));
-    await page.keyboard.press('Escape');
-  }
-  if (t('library')) {
-    await go(page, '/exercises');
-    await page.getByRole('heading', { name: 'Binärzahlen umrechnen', level: 3 }).click();
-    await page.waitForTimeout(1500);
-    await shot(page, 'tour-library');
-  }
+  await editExercise(page, 'Personenbezogene Daten');
+  await shot(page, 'mc-editor');
   await ctx.close();
-  if (t('mc-review')) {
-    // Showcase booklet (mkscans.py CFG.showcase), in a landscape window as the poster's rows expect.
-    const c = await open({ profile: 'berger', width: 1100, height: 900, scale: 2 });
-    await login(c.page, 'berger');
-    await go(c.page, `/exam/${ids['10b']}/grade/mc`, 7000);
-    // Its question a) (cancelled and faint marks) is the only unsure item, listed first.
-    await c.page.getByRole('link', { name: /Element überprüfen/ }).first().click();
-    await c.page.waitForTimeout(15000);
-    await shot(c.page, 'tour-mc-review');
-    await c.ctx.close();
-  }
-  if (t('paper')) {
-    // Narrow window: the points column holds one number.
-    const c = await open({ profile: 'berger', width: 900, height: 800 });
-    await login(c.page, 'berger');
-    await go(c.page, `/exam/${ids['9c']}/manual`, 5000);
-    await shot(c.page, 'tour-paper');
-    await c.ctx.close();
-  }
-  if (t('proposal')) {
-    const c = await open({ profile: 'yilmaz', width: 1280, height: 800 });
-    await login(c.page, 'yilmaz');
-    await go(c.page, '/exercises');
-    await c.page.getByRole('button', { name: /Vorschläge/ }).or(c.page.getByRole('tab', { name: /Vorschläge/ })).first().click();
-    await c.page.waitForTimeout(2500);
-    await c.page.getByRole('button', { name: /^Prüfen/ }).first().click();
-    await c.page.waitForTimeout(2500);
-    await snap(c.page, 'tour-proposal', dialog(c.page));
-    await c.ctx.close();
-  }
 }
 
 /** Detail screenshots for the user guide (docs/screenshots/guide/). Saved as guide-<name>.png. */
@@ -555,7 +439,7 @@ async function guide() {
   await ctx.close();
 }
 
-await tour();
+await mcEditor();
 await teacher();
 await student();
 await colleague();

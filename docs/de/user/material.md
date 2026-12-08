@@ -4,11 +4,11 @@ editLink: false
 
 # Infomaterial
 
-Foliensätze und Poster zu Examance, auf Deutsch, erstellt aus echten Screenshots der App mit erfundenen Demodaten. Jeder Link öffnet das PDF in Ihrem Browser, wo Sie es auch speichern oder drucken können. Die beiden Poster finden Sie auch in der App: „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.
+Foliensätze und Poster zu Examance, auf Deutsch, erstellt aus echten Screenshots der App mit erfundenen Demodaten; nur die Chats mit einem KI-Agenten sind nachgestellt. Jeder Link öffnet das PDF in Ihrem Browser, wo Sie es auch speichern oder drucken können. Die beiden Poster finden Sie auch in der App: „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.
 
 ## Für alle: die App auf einen Blick
 
-Ein Rundgang in Screenshots: Prüfungen erstellen, auf Papier oder am Bildschirm korrigieren, Ergebnisse und der Datenschutz auf einer Karte.
+Ein Schuljahr als Geschichte: Eine Lehrerin schreibt Klausuren mit der Fachschaft und ihrem KI-Agenten, korrigiert anonym, gibt die Arbeiten digital zurück und hat jede Note bis zum Zeugnis an einem Ort. Dazu, was der Server sieht und was nicht.
 
 - [Foliensatz (16:9)](../../pitches/examance-ui.pdf)
 - [Poster (A3, 2 Seiten)](../../posters/examance-ui.pdf)

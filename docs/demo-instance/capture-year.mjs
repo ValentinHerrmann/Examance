@@ -142,30 +142,5 @@ async function phone() {
   await ctx.close();
 }
 
-/** The 1280 px window of the UI tour posters. */
-async function tour() {
-  const T = ['home', 'gradebook', 'rubric'];
-  if (!T.some((n) => want('tour-' + n))) return;
-  const t = (n) => want('tour-' + n);
-  const { ctx, page } = await open({ profile: 'berger', width: 1280, height: 800 });
-  await login(page, 'berger');
-  if (t('home')) {
-    await go(page, '/', 6000);
-    await shot(page, 'tour-home');
-  }
-  if (t('gradebook')) {
-    await go(page, `/courses/${courses['10b']}/grades`, 6000);
-    await shot(page, 'tour-gradebook');
-  }
-  if (t('rubric')) {
-    await go(page, sheet('grade'), 6000);
-    await page.getByText('Martin, Nina', { exact: true }).first().click();
-    await page.waitForTimeout(2000);
-    await shot(page, 'tour-rubric');
-  }
-  await ctx.close();
-}
-
 await desktop();
 await phone();
-await tour();

@@ -8,8 +8,8 @@ export const about = {
             description: 'Was Examance tut, warum der Server Ergebnisse nur verschlüsselt speichert und was vor einem Einsatz an der Schule zu klären ist.',
         },
         ui: {
-            title: 'Rundgang durch die Oberfläche',
-            description: 'Aufgaben erstellen, Prüfungen zusammenstellen, korrigieren und auswerten, gezeigt an Bildschirmfotos einer Beispielinstanz.',
+            title: 'Ein Schuljahr mit Examance',
+            description: 'Von der Aufgabe über die anonyme Korrektur bis zum Notenbuch: die echte Oberfläche mit erfundenen Demodaten.',
         },
     },
     germanOnly: 'Die Poster gibt es nur auf Deutsch.',

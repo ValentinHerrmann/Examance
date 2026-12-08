@@ -30,8 +30,8 @@ Real captures of the current UI (German, dark theme to match the decks, 1600×10
 | `38-participation-phone.jpg`, `39-participation-note.jpg`, `40-participation-list.jpg`, `41-seating-plan.jpg` | Participation on a phone; logging a note with one tap; suggested grades with three taken over; seating plan with group tables |
 | `42-scan-merge.jpg`, `43-scan-tilt.jpg` | A scan without sticker joined to the student's scan; a tilted page beside its straightened preview |
 | `44-exam-font-size.jpg`, `45-stamp-preview.jpg` | Exam printed in 12 pt; the "?" stamp previewed under the pointer before it lands |
-| `tour/t-*.jpg` | UI tour poster crops from a narrower 1280 px window (`capture.mjs tour-*`, `capture-year.mjs tour-*`; `t-participation` is the phone capture); `t-mc-review` is the showcase booklet (A crossed, D cancelled and re-crossed and flagged unsure: 0.5 of 2 points); `t-variant-diff` compares Gruppe A and B; `t-score-boxes` joins the booklet with its filled score boxes and the part rows of `06-grading` |
-| `../story/*.jpg` | Story crops for the UI deck and posters (`capture-story.mjs`, then `assets.py story`): whole 1280 × 800 windows at 2x cut to the slide slot so app text prints near its real size; the start page and the 10b gradebook (term filled as a development graph) live only here |
+| `mc-editor.jpg` | The structured MC editor from a narrower 1280 px window (`capture.mjs mc-editor`), for the info deck |
+| `../story/*.jpg` | Story crops for the UI deck and posters (`capture-story.mjs` plus three `capture.mjs` element shots: proposal, objection reply, exam students; then `assets.py story`): whole 1280 × 800 windows at 2x cut to the slide slot so app text prints near its real size; the start page and the 10b gradebook (term filled as a development graph) live only here |
 | `examance-logo.png` | App logo (from `frontend/static/favicon.png`) |
 
 Never use real pupil data or a production account.
