@@ -61,14 +61,20 @@
   /** Derived from the terms, so it turns off once every term is back in the first year; the switch only turns it on, so no term moves silently. */
   let twoYears = $derived(courseYears(draft) > 1);
 
-  /** The last term moves into the second school year, which then has a term. */
+  /** The last term moves into the second school year; a lone term gets a copy there instead, so each year keeps a term. */
   function setTwoYears(on: boolean) {
-    if (on && !twoYears && draft.terms.length) draft.terms[draft.terms.length - 1].yearOffset = 1;
+    if (!on || twoYears || !draft.terms.length) return;
+    const last = draft.terms[draft.terms.length - 1];
+    if (draft.terms.length === 1) draft.terms = [...draft.terms, { id: newTermId(draft), name: label("term2"), start: last.start, yearOffset: 1 }];
+    else last.yearOffset = 1;
+    // The year average would span both school years under a "whole school year" label.
+    draft.yearAverage = false;
     draft.templateId = "custom";
   }
 
   function setTermYear(i: number, offset: number) {
     draft.terms[i].yearOffset = offset || undefined;
+    if (offset) draft.yearAverage = false;
     draft.templateId = "custom";
   }
 
@@ -142,6 +148,7 @@
       next.symbols = next.symbols.map((s) => ({ ...s, symbol: s.symbol.trim() }));
       // Stored in course order, so every list of the terms reads first to last.
       next.terms = orderedTerms(next.terms);
+      if (courseYears(next) > 1) next.yearAverage = false;
       const renames = symbolRenames(symbolFrom, next.symbols);
       await renameSymbols(course.id, renames, key);
       const saved = await saveScheme(course, next, key, gradebook);
@@ -189,7 +196,9 @@
           {#if draft.scale === "grades"}
             <Switch bind:checked={draft.tendencies} label={$t("gradebook.scheme.tendencies")} onChange={() => (draft.templateId = "custom")} />
           {/if}
-          <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
+          {#if !twoYears}
+            <Switch bind:checked={draft.yearAverage} label={$t("gradebook.scheme.yearAverage")} onChange={() => (draft.templateId = "custom")} />
+          {/if}
         </div>
         <Field label={$t("gradebook.scheme.riskThreshold")} hint={$t(draft.scale === "points15" ? "gradebook.scheme.riskHintPoints" : "gradebook.scheme.riskHintGrades")}>
           {#snippet children({ id })}

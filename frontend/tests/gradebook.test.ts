@@ -185,6 +185,8 @@ describe('courses over two school years (issue #408)', () => {
     expect(termRange('2026-12-01', oberstufe.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
     expect(termRange('2027-05-01', oberstufe.terms, 2025)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
     expect(termRange('2026-12-01', sek1.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    // After the course has ended a date keeps to the course's real last terms.
+    expect(termRange('2027-10-01', oberstufe.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
   });
 
   it('places an item without a term by its date in the course', () => {

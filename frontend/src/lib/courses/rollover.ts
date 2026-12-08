@@ -23,10 +23,11 @@ export function courseYearsText(course: Pick<CourseRecord, 'schoolYear' | 'creat
 }
 
 /** The school year a course is listed under: its typed one, for a course over several years the current one while it runs (clamped to its first and last). */
-export function courseSectionYear(course: Pick<CourseRecord, 'schoolYear' | 'gradingScheme'>, now = new Date()): number | null {
-  const start = parseSchoolYear(course.schoolYear);
+export function courseSectionYear(course: Pick<CourseRecord, 'schoolYear' | 'createdAt' | 'gradingScheme'>, now = new Date()): number | null {
+  const span = courseSpan(course);
+  const start = span > 1 ? courseStartYear(course) : parseSchoolYear(course.schoolYear);
   if (start === null) return null;
-  return Math.min(Math.max(schoolYearOf(now), start), start + courseSpan(course) - 1);
+  return Math.min(Math.max(schoolYearOf(now), start), start + span - 1);
 }
 
 /** The year after "2025/26" (also "2025/2026" and "2025"); empty text gives the current school year. */

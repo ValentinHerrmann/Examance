@@ -49,6 +49,7 @@ describe('courses over two school years (issue #408)', () => {
     expect(courseSectionYear(q12, new Date(2028, 9, 1))).toBe(2026);
     expect(courseSectionYear(sek1, new Date(2026, 9, 1))).toBe(2025);
     expect(courseSectionYear({})).toBeNull();
+    expect(courseSectionYear({ createdAt: '2025-09-15T10:00:00Z', gradingScheme: q12.gradingScheme }, new Date(2026, 9, 1))).toBe(2026);
   });
 });
 

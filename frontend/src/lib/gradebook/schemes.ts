@@ -1,6 +1,6 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
 import { convert } from './scales';
-import { parseSchoolYear, schoolYearOf } from '#lib/utils/listSections';
+import { parseSchoolYear, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
 import type { CourseRecord, CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 
 export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_oral' | 'simple';
@@ -147,16 +147,10 @@ export function courseStartYear(course: Pick<CourseRecord, 'schoolYear' | 'creat
   return created && !Number.isNaN(created.getTime()) ? schoolYearOf(created) : null;
 }
 
-/** The first calendar year of the school year an ISO date falls in. */
-const startYearOf = (date: string): number => {
-  const [y, m] = date.split('-').map(Number);
-  return m >= 8 ? y : y - 1;
-};
-
 /** A date's school year in the course (0 = first), held inside the course; 0 without a start year. */
 function dateOffset(date: string, terms: readonly GradeTerm[], startYear: number | null | undefined): number {
   if (startYear === null || startYear === undefined) return 0;
-  return Math.min(Math.max(startYearOf(date) - startYear, 0), courseYears({ terms }) - 1);
+  return Math.min(Math.max(schoolYearOfIso(date) - startYear, 0), courseYears({ terms }) - 1);
 }
 
 /** The term a date (ISO) falls in: the last one started by then, the first before any start; *startYear* (the course's) places the date in a course over several school years. */
@@ -188,10 +182,10 @@ function dayBefore(iso: string): string {
 
 /** The dates (ISO, inclusive) of the term that holds *date*, as `termOf` picks it: from its start to the day before the next term starts (the last term runs to 31 July of the course's last school year). Without terms the whole school year; a date before the first start belongs to the first term, which then starts on 1 August. */
 export function termRange(date: string, terms: readonly GradeTerm[], startYear?: number | null): { from: string; to: string } {
-  const own = startYearOf(date);
+  const own = schoolYearOfIso(date);
   if (!terms.length) return { from: isoDay(own, 8, 1), to: isoDay(own + 1, 7, 31) };
-  // The course's first school year as seen from *date*: without a start year every term is in the date's own year.
-  const first = own - dateOffset(date, terms, startYear);
+  // A course over several years has fixed years, so a date outside it gets its nearest real term; one-year terms repeat every school year.
+  const first = startYear !== null && startYear !== undefined && courseYears({ terms }) > 1 ? startYear : own;
   const ordered = orderedTerms(terms);
   const index = ordered.findIndex((t) => t.id === termOf(date, terms, startYear));
   const yearOf = (t: GradeTerm) => first + offsetOf(t);

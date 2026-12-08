@@ -24,7 +24,7 @@
   import { courseYearsText } from "#lib/courses/rollover";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { yearReportTerm } from "#lib/gradebook/gradebookView";
-  import { courseStartYear } from "#lib/gradebook/schemes";
+  import { courseStartYear, orderedTerms } from "#lib/gradebook/schemes";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
@@ -64,7 +64,8 @@
   const noteWriter = new NoteWriter(key);
 
   let course = $derived(data?.course);
-  let scheme = $derived(course?.gradingScheme);
+  // Terms in course order, so every block, header and width lists them alike (schemes saved before #408 may be unsorted).
+  let scheme = $derived(course?.gradingScheme && { ...course.gradingScheme, terms: orderedTerms(course.gradingScheme.terms) });
   let startYear = $derived(course ? courseStartYear(course) : null);
   let readonly = $derived(!!course?.archivedAt);
   let members = $derived(classOrder(data?.members ?? []));
