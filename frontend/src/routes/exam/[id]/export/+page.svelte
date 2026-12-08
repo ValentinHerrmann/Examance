@@ -18,6 +18,7 @@
   import { exportBgprojArchive } from "#lib/services/archiveService";
   import { showArchiveReport } from "#lib/stores/archiveReport";
   import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import type { ExamVersion } from "#lib/db/schema";
   import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { renderCombinedGradedPdf, renderExamSummaryPdf, runExamExport } from "#lib/export/examExport";
   import { examExportOptions } from "#lib/export/examExportOptions";
@@ -55,7 +56,8 @@
   let warnings = $state<string[]>([]);
   let done = $state(false);
 
-  let options = $derived(examExportOptions(withheld, $t));
+  let versions = $state.raw<ExamVersion[]>([]);
+  let options = $derived(examExportOptions(withheld, $t, versions));
   let selected = $derived(new Set(options.filter((o) => !o.disabled && checked[o.key]).map((o) => o.key)));
   // The re-importable, password-protected backup: its own file next to the ZIP.
   let backup = $state(false);
@@ -90,8 +92,9 @@
     try {
       const exam = await loadExamEncrypted(id, key);
       fileExam = exam ?? {};
+      versions = exam?.versions ?? [];
       withheld = examHasWithheldCode(await loadExamExercisesEncrypted(id, key));
-      checked = Object.fromEntries(examExportOptions(withheld, (k) => k).map((o) => [o.key, !o.disabled]));
+      checked = Object.fromEntries(examExportOptions(withheld, (k) => k, versions).map((o) => [o.key, !o.disabled]));
       hasReviews = await examHasReviews(id);
       ready = true;
     } catch (err) {

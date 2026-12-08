@@ -101,6 +101,7 @@ export const exportNs = {
             summaryHint: 'Eckdaten, Notenschlüssel, Statistik, Diagramm und Schülertabelle.',
             csv: 'Noten (CSV)',
             csvHint: 'Excel-kompatible Notenliste.',
+            versionHint: 'Nur diese Version(en) in LaTeX und PDFs (keine gewählt: alle).',
             withheld: 'Nicht verfügbar: Die Aufgaben wurden ohne Code importiert (nur Ergebnisse).',
         },
         manyHint: '{count} Prüfungen werden zusammen exportiert: Die ZIP-Datei enthält einen Ordner pro Prüfung. Zum erneuten Importieren mehrerer Prüfungen wählen Sie das passwortgeschützte Backup.',

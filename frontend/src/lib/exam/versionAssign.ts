@@ -29,3 +29,18 @@ export function versionSequence(count: number, versionIds: readonly string[], me
   }
   return cycle;
 }
+
+/** The planned version each student gets when a retake is created: the chosen ones the retake, every other one without a planned version the base version (their papers were written on it; several versions block copies for unassigned students). Only changed students are returned, keyed by `pseudonymHmac`. */
+export function retakeAssignments(
+  students: readonly { pseudonymHmac: string; versionId?: string | null }[],
+  chosen: ReadonlySet<string>,
+  retakeId: string,
+  baseId: string
+): Map<string, string> {
+  const changes = new Map<string, string>();
+  for (const st of students) {
+    const target = chosen.has(st.pseudonymHmac) ? retakeId : st.versionId || baseId;
+    if (target !== st.versionId) changes.set(st.pseudonymHmac, target);
+  }
+  return changes;
+}

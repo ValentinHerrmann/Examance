@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versionSequence } from '#lib/exam/versionAssign';
+import { retakeAssignments, versionSequence } from '#lib/exam/versionAssign';
 
 describe('assigning versions to many students (issues #339, #348)', () => {
   it('alternates in list order', () => {
@@ -19,5 +19,18 @@ describe('assigning versions to many students (issues #339, #348)', () => {
   it('gives nothing without versions or students', () => {
     expect(versionSequence(3, [], 'alternate')).toEqual([]);
     expect(versionSequence(0, ['A'], 'blocks')).toEqual([]);
+  });
+});
+
+describe('students of a new retake (#405)', () => {
+  const st = (id: string, versionId?: string) => ({ pseudonymHmac: id, versionId });
+
+  it('puts the chosen on the retake and unplanned others on the base version', () => {
+    const changes = retakeAssignments([st('a'), st('b'), st('c', 'B')], new Set(['a']), 'N', 'A');
+    expect(changes).toEqual(new Map([['a', 'N'], ['b', 'A']]));
+  });
+
+  it('leaves students who already hold the target untouched', () => {
+    expect(retakeAssignments([st('a', 'N'), st('b', 'A')], new Set(['a']), 'N', 'A').size).toBe(0);
   });
 });

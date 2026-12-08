@@ -1,6 +1,7 @@
 <script lang="ts">
   /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
+  import { contentHref } from "#lib/utils/links";
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -130,7 +131,7 @@
 </PageShell>
 
 <ExamTimerDialog bind:this={timer} />
-<CreateRetakeDialog bind:this={retake} onDone={load} />
+<CreateRetakeDialog bind:this={retake} onDone={(version) => goto(`${contentHref(examId)}?v=${encodeURIComponent(version.label)}`)} />
 <AssignVersionsDialog bind:this={assign} onDone={load} />
 
 {#if adding}
