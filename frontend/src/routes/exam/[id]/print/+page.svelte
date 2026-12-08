@@ -25,18 +25,22 @@
   import { printSettingsOf } from "#lib/exam/printLayout";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { t, translate } from "#lib/i18n";
-  import { Alert, PageShell } from "#lib/components/ui";
+  import { Alert, Button, PageShell } from "#lib/components/ui";
+  import { faRotate } from "@fortawesome/free-solid-svg-icons";
+  import CreateRetakeDialog from "#lib/components/students/CreateRetakeDialog.svelte";
+  import type { ExamVersion } from "#lib/db/schema";
   import OmrPinList from "#lib/components/exam/OmrPinList.svelte";
   import { computeOmrTemplateHash } from "#lib/grading/omrTemplatePrep";
   import { deleteOmrTemplatePin, listOmrTemplatePins, pinOmrTemplate, pinsOfVersion } from "#lib/grading/omrTemplatePins";
   import PrintVersionsTable from "#lib/components/exam/PrintVersionsTable.svelte";
-  import { bindVersion, boundVersion, defaultVersion, findVersion, hasSeveralVersions, versionsOf } from "#lib/exam/versions";
+  import { bindVersion, boundVersion, defaultVersion, findVersion, hasSeveralVersions, nextRetakeLabel, versionsOf } from "#lib/exam/versions";
   import { versionsToCompile, type VersionSheets } from "#lib/exam/versionCompile";
   import { splitByVersion } from "#lib/exam/versionContent";
   import { unbindVersion } from "#lib/exam/versionPrint";
   import type { OmrPinSource, OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 
   let examId = $derived(page.params.id || "");
+  let retakeDialog: ReturnType<typeof CreateRetakeDialog> | undefined = $state();
   // Bound to the version shown in the preview (issues #339, #348); `allExercises` holds every version's.
   let ctx = $state.raw<ExamCompileContext | null>(null);
   let activeVersionId = $derived(ctx ? boundVersion(ctx.exam).id : "");
@@ -267,6 +271,12 @@
     void goto(url, { state: page.state, shallow: true, replace: true });
   }
 
+  /** The dialog saved a retake: reload and show it here, ready to print. */
+  async function retakeCreated(version: ExamVersion) {
+    await load(examId);
+    showVersion(version.id);
+  }
+
   /** One version's current compiled sheet (personalised copies need those of all their students' versions); never compiles: a version not compiled yet asks for it. */
   async function versionSheet(versionId: string, variant: "angabe" | "loesung" = "angabe"): Promise<Uint8Array> {
     if (!ctx) throw new Error(translate("exam.page.examNotFoundOrDeleted"));
@@ -321,7 +331,14 @@
 </script>
 
 <PageShell width="fluid">
-  <ExamPageHeader {examId} step="print" title={$t("exam.sidebar.print")} helpTopic="examCreation" />
+  <ExamPageHeader {examId} step="print" title={$t("exam.sidebar.print")} helpTopic="examCreation">
+    {#snippet actions()}
+      {#if ctx && !resultsOnly}
+        <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!nextRetakeLabel(ctx.exam)} onClick={() => ctx && retakeDialog?.open(ctx.exam)}>{$t("versions.print.retake.action")}</Button>
+      {/if}
+    {/snippet}
+  </ExamPageHeader>
+  <CreateRetakeDialog bind:this={retakeDialog} onDone={retakeCreated} />
 
   {#if loadError}
     <Alert severity="danger" class="mb-6">{loadError}</Alert>

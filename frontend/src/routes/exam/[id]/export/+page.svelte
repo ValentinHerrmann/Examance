@@ -18,9 +18,10 @@
   import { exportBgprojArchive } from "#lib/services/archiveService";
   import { showArchiveReport } from "#lib/stores/archiveReport";
   import { loadExamEncrypted, loadExamExercisesEncrypted } from "#lib/db/dbEncryption";
+  import type { ExamVersion } from "#lib/db/schema";
   import { examHasWithheldCode } from "#lib/exam/examDocument";
   import { renderCombinedGradedPdf, renderExamSummaryPdf, runExamExport } from "#lib/export/examExport";
-  import { examExportOptions } from "#lib/export/examExportOptions";
+  import { examExportOptions, hasExportPart } from "#lib/export/examExportOptions";
   import { loadReviewPrint } from "#lib/export/reviewPrintPrefs";
   import { runZipExport } from "#lib/export/runZipExport";
   import { examHasReviews } from "#lib/sharing/reviewService";
@@ -55,7 +56,8 @@
   let warnings = $state<string[]>([]);
   let done = $state(false);
 
-  let options = $derived(examExportOptions(withheld, $t));
+  let versions = $state.raw<ExamVersion[]>([]);
+  let options = $derived(examExportOptions(withheld, $t, versions));
   let selected = $derived(new Set(options.filter((o) => !o.disabled && checked[o.key]).map((o) => o.key)));
   // The re-importable, password-protected backup: its own file next to the ZIP.
   let backup = $state(false);
@@ -68,7 +70,7 @@
     const below = box ? el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom : 0;
     if (box && below > 0) box.scrollTop += below;
   };
-  let canDownload = $derived((selected.size > 0 || backup) && (!backup || backupReady(password, passwordRepeat)));
+  let canDownload = $derived((hasExportPart(selected) || backup) && (!backup || backupReady(password, passwordRepeat)));
 
   function revoke() {
     if (sheetUrl) URL.revokeObjectURL(sheetUrl);
@@ -90,8 +92,9 @@
     try {
       const exam = await loadExamEncrypted(id, key);
       fileExam = exam ?? {};
+      versions = exam?.versions ?? [];
       withheld = examHasWithheldCode(await loadExamExercisesEncrypted(id, key));
-      checked = Object.fromEntries(examExportOptions(withheld, (k) => k).map((o) => [o.key, !o.disabled]));
+      checked = Object.fromEntries(examExportOptions(withheld, (k) => k, versions).map((o) => [o.key, !o.disabled]));
       hasReviews = await examHasReviews(id);
       ready = true;
     } catch (err) {
@@ -145,7 +148,7 @@
     error = "";
     warnings = [];
     try {
-      if (selected.size > 0) {
+      if (hasExportPart(selected)) {
         warnings = await runZipExport((sel, progress) => runExamExport(examId, sel, progress, zipReview), selected, (s, d, total) => {
           step = s;
           fraction = total ? Math.min(1, (d ?? 0) / total) : null;
