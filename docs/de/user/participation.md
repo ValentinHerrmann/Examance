@@ -53,7 +53,7 @@ Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschir
 
 Plätze speichern Sie mit **Sitzpläne speichern**, Räume mit **Raum speichern**. Sitzplan und Namen am Platz sind wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Schülerin oder eines Schülers](courses.md) verschwinden auch Platz und Name am Platz. Räume enthalten nur Tische und Namen; sie liegen unverschlüsselt in Ihrem Konto, damit jeder Kurs sie verwenden kann.
 
-![Sitzplan mit den Einträgen auf jedem Platz](../../screenshots/pitch/41-seating-plan.jpg)
+![Sitzplan mit den Einträgen auf jedem Platz](../../screenshots/story/seating.jpg)
 
 ## Eigene Symbole und Berechnung {#symbols}
 

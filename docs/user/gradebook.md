@@ -6,7 +6,7 @@ editLink: false
 
 Every [course](courses.md) has a **Grades and assessments** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
 
-![Gradebook of a course: exams, oral quizzes and presentations by category, with averages](../screenshots/pitch/31-gradebook.jpg)
+![Gradebook of a course: exams, oral quizzes and presentations by category, with averages](../screenshots/story/gradebook.jpg)
 
 ## Choose a grading structure {#scheme}
 

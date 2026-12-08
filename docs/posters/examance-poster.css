@@ -85,3 +85,9 @@ section.tour h1 { margin-bottom: 4px; }
 .privacy ul { margin: 4px 0 0; padding-left: 18px; }
 .privacy li { font-size: 14.5px; line-height: 1.38; margin: 0 0 8px; color: var(--content); }
 .privacy li b { display: block; color: var(--heading); font-size: 15px; }
+.jrow > figure:only-child { flex: 1 1 0; }
+.jrow > .chat { align-self: center; }
+.jrow .msg { font-size: 15px; }
+.why ul { margin: 6px 0 0; padding-left: 18px; }
+.why li { font-size: 15px; line-height: 1.38; margin: 0 0 9px; }
+.why li b { display: block; color: var(--heading); }

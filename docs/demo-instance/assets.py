@@ -128,8 +128,6 @@ SPEC = {
     "28-settings-agents": "agents",
     "29-agent-access": "agent-token",
     # School year (capture-year.mjs).
-    "30-home": "home",
-    "31-gradebook": "gradebook",
     "32-grade-import": "grade-import",
     "33-grade-scheme": "grade-scheme",
     "34-rubric-editor": "rubric-editor",

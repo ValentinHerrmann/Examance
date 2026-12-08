@@ -6,7 +6,7 @@ editLink: false
 
 Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten und Leistungsnachweise**. Dort sammeln Sie alles, was Sie außer schriftlichen Prüfungen bewerten (mündliche Mitarbeit, Referate, Projekte, Abfragen, praktische Leistungen), zusammen mit den Noten der Prüfungen des Kurses, und sehen gewichtete Durchschnitte je Halbjahr. Schriftliche Tests wie eine Stegreifaufgabe sind Prüfungen: Legen Sie sie unter **Prüfungen** an und verknüpfen Sie den Kurs, dann erscheinen ihre Noten hier von selbst.
 
-![Notenbuch eines Kurses: Prüfungen, Abfragen und Referate nach Kategorien, mit Durchschnitten](../../screenshots/pitch/31-gradebook.jpg)
+![Notenbuch eines Kurses: Prüfungen, Abfragen und Referate nach Kategorien, mit Durchschnitten](../../screenshots/story/gradebook.jpg)
 
 ## Bewertungsschema wählen {#scheme}
 

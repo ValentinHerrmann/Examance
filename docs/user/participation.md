@@ -53,7 +53,7 @@ In the seating plan editor (chair icon beside the view switch, and at the top of
 
 Seats are saved with **Save seating plans**, rooms with **Save room**. The plan and the names on seats are stored encrypted like all student data, and deleting a student also removes their seat and their name on the seat. Rooms hold only tables and names; they are stored unencrypted in your account so every course can use them.
 
-![Seating plan with the notes on each seat](../screenshots/pitch/41-seating-plan.jpg)
+![Seating plan with the notes on each seat](../screenshots/story/seating.jpg)
 
 ## Own symbols and calculation {#symbols}
 
