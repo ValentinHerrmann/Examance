@@ -29,7 +29,7 @@ export const dashboard = {
         importArchive: 'Oder Archiv bzw. ZIP-Export importieren',
     },
     exampleData: {
-        text: 'Erst einmal ausprobieren? Beispieldaten legen Aufgaben, zwei Prüfungen und bereits korrigierte, teils gescannte Bögen erfundener Schülerinnen und Schüler an. Sie sind nicht geteilt und lassen sich jederzeit wieder löschen.',
+        text: 'Erst einmal ausprobieren? Beispieldaten legen Aufgaben, zwei Prüfungen mit bereits korrigierten, teils gescannten Arbeiten und drei Kurse mit Notenbuch, Referaten, Mitarbeit und Sitzplan an, dazu Bewertungsbögen und einen Raum; alle Schülerinnen und Schüler sind erfunden. Sie sind nicht geteilt und lassen sich jederzeit wieder löschen.',
         button: 'Beispieldaten hinzufügen',
         adding: 'Beispieldaten werden angelegt…',
         failed: 'Die Beispieldaten konnten nicht angelegt werden: {message}',

@@ -26,6 +26,8 @@ node seed-extras.mjs           # last year's 9b exam deleted with kept statistic
 DEMO_PYTHON="$PY" node seed-share.mjs   # 10b shared with slips, two student objections, one answered
 node seed-agent.mjs            # agent token; the scripted AI connector marks exercise 4 on six 10a booklets
 node seed-grades.mjs           # gradebooks, criterion sheet and Q11 presentations, 9c participation and seating, 10a late scans, Q11 in 12 pt
+node seed-year.mjs             # 10b's first term dated and consistent per student (grade table as a development graph), 9c's room
+node seed-content.mjs          # a content-only AI token writes an SQL exercise with variant B and a criterion sheet over the connector
 node capture.mjs               # dark-theme captures into .state/shots
 node capture-year.mjs          # the same for gradebook, criterion sheets, participation (phone), scan repair, font size
 "$PY" -I assets.py             # crop into docs/screenshots/pitch

@@ -1,5 +1,6 @@
 // Export the in-app example data (issue #120) from a seeded demo instance: m.berger's own library, exam 10b
-// (a few scanned, graded booklets incl. the annotated showcase) and the paper-graded 9c, as a plain archive
+// (a few scanned, graded booklets incl. the annotated showcase) and the paper-graded 9c, the courses 10b, 9c and Q11 with
+// gradebooks, presentations, participation and seating, the criterion sheets and the rooms, as a plain archive
 // payload in frontend/static/example-data/. Run after setup.sh (or at least seed-results.mjs for 10b and 9c).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,9 +8,12 @@ import { open, login, BASE, ROOT, readState } from './lib.mjs';
 
 const OUT = path.join(ROOT, 'frontend/static/example-data');
 const KEEP_EXAMS = ['10b', '9c'];
+const KEEP_COURSES = ['10b', '9c', 'q11'];
 const SCANNED_BOOKLETS = 8;
 
 const ids = readState('exams.json', {});
+const courseIds = readState('courses.json', {});
+const keepCourseIds = new Set(KEEP_COURSES.map((k) => courseIds[k]).filter(Boolean));
 const keepExamIds = new Set(KEEP_EXAMS.map((k) => ids[k]).filter(Boolean));
 if (keepExamIds.size !== KEEP_EXAMS.length) throw new Error(`exams not seeded: ${KEEP_EXAMS.join(', ')}`);
 
@@ -72,6 +76,12 @@ const strip = ({ teacherId, isPublic, isShared, sharedAt, groupCopied, accountLa
 // The demo account's ciphertexts are useless to anyone else: the importer re-seals from the plain fields.
 const plain = ({ payloadCt, payloadIv, ...rest }) => rest;
 const blankPii = { piiCt: { $b64: '' }, piiIv: { $b64: Buffer.alloc(12).toString('base64') } };
+// The courses with their invented class lists; exam items only for the exams that ship, so no column points at a missing exam.
+const courses = (all.courses ?? []).filter((c) => keepCourseIds.has(c.id));
+const enrolments = (all.courseEnrolments ?? []).filter((e) => keepCourseIds.has(e.courseId));
+const members = new Set(enrolments.map((e) => e.studentId));
+const gradeItems = (all.gradeItems ?? []).filter((i) => keepCourseIds.has(i.courseId) && (i.type !== 'exam' || keepExamIds.has(i.examId)));
+const keptItems = new Set(gradeItems.map((i) => i.id));
 const payload = {
   payloadVersion: all.payloadVersion,
   codeWithheld: false,
@@ -85,9 +95,19 @@ const payload = {
   exerciseResources: (all.exerciseResources ?? []).filter((r) => exerciseIds.has(r.exerciseId)),
   // Only exams with their own logo carry one; the rest follow the importing account's logo.
   examLogos: (all.examLogos ?? []).filter((l) => keepExamIds.has(l.examId) && l.mode !== 'account'),
+  courses: courses.map(plain),
+  rosterStudents: (all.rosterStudents ?? []).filter((s) => members.has(s.id)).map(plain),
+  courseEnrolments: enrolments.map(plain),
+  gradeItems: gradeItems.map(plain),
+  gradeEntries: (all.gradeEntries ?? []).filter((e) => keptItems.has(e.itemId) && members.has(e.studentId)).map(plain),
+  participationNotes: (all.participationNotes ?? []).filter((n) => keepCourseIds.has(n.courseId) && members.has(n.studentId)).map(plain),
+  criterionSheets: all.criterionSheets ?? [],
+  rooms: all.rooms ?? [],
 };
 fs.writeFileSync(path.join(OUT, 'example.json'), JSON.stringify(payload) + '\n');
 console.log(
   `example data: ${payload.exams.length} exams, ${payload.exercises.length} exercises, ${students.length} students, ` +
-    `${submissions.length} submissions (${n} scanned), ${exerciseScores.length} scores -> ${path.relative(ROOT, OUT)}`
+    `${submissions.length} submissions (${n} scanned), ${exerciseScores.length} scores, ${payload.courses.length} courses, ` +
+    `${payload.gradeEntries.length} grades, ${payload.participationNotes.length} participation notes, ${payload.criterionSheets.length} sheets, ` +
+    `${payload.rooms.length} rooms -> ${path.relative(ROOT, OUT)}`
 );
