@@ -33,6 +33,8 @@
   let draft = $state<Room>(structuredClone(untrack(() => initial)));
   /** Courses whose plans use the room (archived ones keep their copy and are left out). */
   let courses = $state.raw<CourseRecord[]>([]);
+  /** The usage is known: until then (or after a failed read) nothing is editable or saved, so the warnings can never be skipped. */
+  let loaded = $state(untrack(() => isNew));
   let unlocked = $state(false);
   let asking = $state<"" | "lost" | "delete">("");
   let lostText = $state("");
@@ -43,7 +45,7 @@
   let allUsage = $derived(roomUsage(courses, draft.id));
   /** Other plans that use the room; until "Edit anyway" the form stays read-only. */
   let usage = $derived(allUsage.map((u) => ({ ...u, plans: u.plans.filter((p) => p.id !== planId) })).filter((u) => u.plans.length));
-  let locked = $derived(!isNew && usage.length > 0 && !unlocked);
+  let locked = $derived(!loaded || (!isNew && usage.length > 0 && !unlocked));
   let dirty = $derived(JSON.stringify($state.snapshot(draft)) !== JSON.stringify(initial));
 
   const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -52,7 +54,10 @@
   onMount(() => {
     if (isNew) return;
     courseRepository.getAll(key).then(
-      (all) => (courses = all.filter((c) => !c.archivedAt)),
+      (all) => {
+        courses = all.filter((c) => !c.archivedAt);
+        loaded = true;
+      },
       (err: unknown) => (error = errorText(err)),
     );
   });
@@ -63,7 +68,7 @@
 
   /** Students losing their table: named for this course, counted for others. */
   function describeLost(): string {
-    return lostSeats(courses, draft.id, draft.cells)
+    return lostSeats(courses, draft.id, draft.cells, initial)
       .map(({ course, studentIds }) => course.id === courseId
         ? $t("participation.rooms.lostThis", { course: course.title, names: studentIds.map((id) => names.get(id) ?? "?").join(", ") })
         : $t("participation.rooms.lostOther", { course: course.title, count: studentIds.length }))
@@ -122,7 +127,7 @@
 
 <div class="flex flex-col gap-3 {className}">
   {#if error}<Alert severity="danger">{error}</Alert>{/if}
-  {#if locked}
+  {#if loaded && locked}
     <Alert severity="warning">
       <p class="m-0">{$t("participation.rooms.usedMessage", { courses: usageText(usage) })}</p>
       <Button size="sm" variant="outlined" class="mt-2" onClick={() => (unlocked = true)}>{$t("participation.rooms.editAnyway")}</Button>
@@ -152,7 +157,7 @@
     <SeatGrid grid={draft} mode="tables" label={draft.name} class="@md:min-h-0 @md:flex-1 @md:overflow-y-auto" onTap={(c, r) => { if (!locked) draft = toggleCell(draft, cellKey(c, r)); }} />
   </fieldset>
   <div class="flex flex-wrap items-center justify-end gap-2">
-    {#if !isNew}<Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" disabled={busy} onClick={() => (asking = "delete")}>{$t("participation.rooms.delete")}</Button>{/if}
+    {#if !isNew}<Button variant="text" severity="danger" icon={actionIcons.delete} class="me-auto" disabled={busy || !loaded} onClick={() => (asking = "delete")}>{$t("participation.rooms.delete")}</Button>{/if}
     <Button variant="outlined" severity="secondary" disabled={busy || (!dirty && !onCancel)} onClick={cancel}>{$t("common.cancel")}</Button>
     <Button loading={busy} disabled={busy || nameMissing || locked || !(dirty || isNew)} onClick={() => void save()}>{$t("participation.rooms.save")}</Button>
   </div>

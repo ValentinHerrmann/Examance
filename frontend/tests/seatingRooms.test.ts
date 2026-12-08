@@ -30,4 +30,11 @@ describe('rooms', () => {
     expect(lostSeats([a, b, other], 'r1', ['0,0']).map((l) => [l.course.id, l.studentIds])).toEqual([['a', ['s2', 's3']]]);
     expect(lostSeats([a], 'r1', ['0,0', '1,0'])).toEqual([]);
   });
+
+  it('does not count again a seat at a table the room already dropped', () => {
+    const stale = course('a', [plan({ roomId: 'r1', cells: ['0,0', '1,0'], seats: { '0,0': 's1', '1,0': 's2' } })]);
+    const current = { ...room, cells: ['0,0', '2,0'] };
+    expect(lostSeats([stale], 'r1', ['0,0', '2,0'], current)).toEqual([]);
+    expect(lostSeats([stale], 'r1', ['2,0'], current).map((l) => l.studentIds)).toEqual([['s1']]);
+  });
 });

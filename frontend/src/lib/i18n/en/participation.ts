@@ -130,7 +130,7 @@ export const participation: Translations['participation'] = {
         seatsTab: 'Seats',
         roomTab: 'Room',
         inRoom: 'Room: {room}',
-        newRoomOption: '+ New room …',
+        newRoomOption: 'New room …',
         newRoomHint: 'New room: once saved, this seating plan uses it.',
         firstRoomHint: 'Set up the room; once saved, the first seating plan is made in it.',
         discardTitle: 'Discard changes to the room?',

@@ -45,3 +45,38 @@ describe('seating connector', () => {
     expect(() => roomFrom({ name: 'X', rows: 1, cols: 1, board: 'top', tables: [{ row: 2, col: 1 }] }, () => 'x')).toThrow(/outside/);
   });
 });
+
+const COURSE = '0b7e9a52-0000-4000-8000-000000000001';
+
+describe('seating_plan_save after a conflicting edit', () => {
+  it('reads the course again once and still creates the new plan', async () => {
+    const { COURSE_CODEC, openRecord, sealRecord } = await import('../src/lib/crypto/recordCodec');
+    const { mapApiToCourse, sealedApiWith } = await import('../src/lib/repositories/sealedMapping');
+    const { ApiError } = await import('../bridge/api');
+    const { saveSeatingPlan } = await import('../bridge/tools/seating');
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const keyId = new Uint8Array(16);
+    const sealed = await sealRecord({ id: COURSE, title: '10a', archivedAt: null, seatingPlans: [] }, key, COURSE_CODEC);
+    const courseRow = { id: COURSE, title: '10a', updated_at: 't1', details: sealedApiWith(sealed, keyId) };
+    const patches: { details: Parameters<typeof mapApiToCourse>[0]['details']; expected_updated_at: string }[] = [];
+    const api = {
+      requests: 0,
+      get: async (path: string) => {
+        if (path === '/courses') return [courseRow];
+        if (path === '/rooms') return { rooms: [room({ id: 'r1', cols: 2, rows: 1, cells: ['0,0', '1,0'] })] };
+        return [];
+      },
+      patch: async (_path: string, body: (typeof patches)[number]) => {
+        patches.push(body);
+        if (patches.length === 1) throw new ApiError(412, 'ERR_SEALED_ROW_STALE', 'stale');
+        return {};
+      },
+    };
+    const keys = { get: async () => ({ key, keyId, fallbackKeys: [] }) };
+    const ctx = { api } as unknown as Parameters<typeof saveSeatingPlan>[0];
+    const { planId } = await saveSeatingPlan(ctx, keys as unknown as Parameters<typeof saveSeatingPlan>[1], { course_id: COURSE, name: 'Lab' });
+    expect(patches).toHaveLength(2);
+    const stored = await openRecord(mapApiToCourse({ id: COURSE, title: '10a', details: patches[1].details }), key, COURSE_CODEC);
+    expect(stored.seatingPlans?.map((p) => [p.id, p.name, p.roomId])).toEqual([[planId, 'Lab', 'r1']]);
+  });
+});

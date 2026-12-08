@@ -1,6 +1,6 @@
 /** Chart export as SVG, PDF and PNG. `var(--color-*)` tokens mean nothing outside the app's stylesheet, so each is swapped for a literal light-palette colour. The PDF redraws only `line`, `rect`, `path` and `text` (`svgToPdf`): a new element type in `ColumnChart` must be added there too; unknown elements throw rather than silently vanishing. */
 
-import type { PDFFont } from 'pdf-lib';
+import type { PDFDocument as PdfDoc, PDFFont } from 'pdf-lib';
 
 /** Token name (without `--color-`) → literal colour. */
 export type ChartPalette = Record<string, string>;
@@ -134,12 +134,19 @@ export interface PdfPage {
   margin: number;
 }
 
-/** Redraw a serialised chart as a one-page vector PDF (1 SVG unit = 1 pt, or scaled onto *paper*). */
-export async function svgToPdf(markup: string, title: string, paper?: PdfPage): Promise<Blob> {
-  return new Blob([(await svgToPdfBytes(markup, title, paper)) as BlobPart], { type: 'application/pdf' });
+export interface PdfOptions {
+  /** Scale the drawing onto this page instead of a page of its own size. */
+  paper?: PdfPage;
+  /** Embedded fonts (e.g. `pdf/unicodeFont.ts`) instead of the standard Helvetica, whose WinAnsi letters print others as "?". */
+  fonts?: (pdf: PdfDoc) => Promise<{ regular: PDFFont; bold: PDFFont }>;
 }
 
-export async function svgToPdfBytes(markup: string, title: string, paper?: PdfPage): Promise<Uint8Array> {
+/** Redraw a serialised chart as a one-page vector PDF (1 SVG unit = 1 pt, or scaled onto `paper`). */
+export async function svgToPdf(markup: string, title: string, options: PdfOptions = {}): Promise<Blob> {
+  return new Blob([(await svgToPdfBytes(markup, title, options)) as BlobPart], { type: 'application/pdf' });
+}
+
+export async function svgToPdfBytes(markup: string, title: string, { paper, fonts }: PdfOptions = {}): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, LineCapStyle, rgb, degrees, concatTransformationMatrix, pushGraphicsState, popGraphicsState } = await import('pdf-lib');
   const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
   const root = doc.documentElement;
@@ -153,8 +160,7 @@ export async function svgToPdfBytes(markup: string, title: string, paper?: PdfPa
     const scale = Math.min((paper.width - 2 * paper.margin) / W, (paper.height - 2 * paper.margin) / H);
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(scale, 0, 0, scale, (paper.width - W * scale) / 2, (paper.height - H * scale) / 2));
   }
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const { regular, bold } = fonts ? await fonts(pdf) : { regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) };
   const safe = new Map([regular, bold].map((f) => [f, makeSafeText(f)]));
 
   const num = (el: Element, name: string, fallback = 0) => {

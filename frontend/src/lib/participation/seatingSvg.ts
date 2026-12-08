@@ -3,7 +3,7 @@ import type { SeatingPlan } from '#lib/db/schema';
 import { seatLabel } from '#lib/utils/studentQr';
 import { cellKey, outerEdges, tableIndex, usedCells, type Edge, type Seats } from './seating';
 
-/** Width of *text* at font *size* (px); the browser passes a canvas measure, tests an estimate. */
+/** Width of *text* at font *size* (px); the export passes the embedded font's metrics (`pdf/unicodeFont.ts`), tests an estimate. */
 export type Measure = (text: string, size: number) => number;
 
 export interface SeatingSvgOptions {
@@ -115,7 +115,7 @@ export function seatingSvg(plan: Pick<SeatingPlan, 'cols' | 'rows' | 'front' | '
   }
   const height = Math.ceil(y);
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Helvetica, Arial, sans-serif">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Liberation Sans, Arial, Helvetica, sans-serif">`,
     `<title>${escapeXml(options.title)}</title>`,
     `<rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`,
     ...parts,

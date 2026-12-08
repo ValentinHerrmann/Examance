@@ -8,7 +8,8 @@
   import type { SeatingPlan } from "#lib/db/schema";
   import { slug } from "#lib/export/zip";
   import { effectiveSeats } from "#lib/participation/seating";
-  import { estimateWidth, recommendedOrientation, seatingSvg, type Measure } from "#lib/participation/seatingSvg";
+  import { recommendedOrientation, seatingSvg, type Measure } from "#lib/participation/seatingSvg";
+  import { boldMeasure, embedUnicodeFonts } from "#lib/pdf/unicodeFont";
   import { downloadBlob } from "#lib/utils/download";
 
   type Format = "png" | "svg" | "pdf";
@@ -30,28 +31,28 @@
   let orientation = $state<Orientation>("portrait");
   let busy = $state(false);
   let error = $state("");
+  /** Text widths of the font the PDF embeds (Liberation Sans, metric-compatible with the Arial or Helvetica an SVG viewer uses), so names fit their seat in every format. */
+  let measure = $state.raw<Measure | null>(null);
 
   let title = $derived(plan ? `${courseTitle} · ${plan.name}` : "");
-  let markup = $derived(plan ? seatingSvg(plan, effectiveSeats(plan, today()), names, { title, subtitle: roomName || undefined, front: $t("participation.seating.front"), measure: canvasMeasure() }) : "");
+  let markup = $derived(plan && measure ? seatingSvg(plan, effectiveSeats(plan, today()), names, { title, subtitle: roomName || undefined, front: $t("participation.seating.front"), measure }) : "");
   let recommended = $derived(markup ? recommendedOrientation(markup) : "portrait");
 
-  /** Opens on *plan* as shown (its room's tables, today's seats). */
+  /** Opens on *plan* as shown (its room's tables, today's seats); the font loads first, then the suggested orientation is set. */
   export function open(next: SeatingPlan, room?: string): void {
     plan = next;
     roomName = room ?? "";
     error = "";
     format = "png";
-    orientation = recommended;
-  }
-
-  /** Text widths in the export font, so names shrink to their seat as they will be drawn. */
-  function canvasMeasure(): Measure {
-    const ctx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-    if (!ctx) return estimateWidth;
-    return (text, size) => {
-      ctx.font = `700 ${size}px Helvetica, Arial, sans-serif`;
-      return ctx.measureText(text).width;
-    };
+    if (measure) orientation = recommended;
+    else
+      boldMeasure().then(
+        (m) => {
+          measure = m;
+          orientation = recommended;
+        },
+        (err: unknown) => (error = err instanceof Error ? err.message : String(err)),
+      );
   }
 
   async function download() {
@@ -62,7 +63,7 @@
       const paper = orientation === "portrait" ? { width: A4.short, height: A4.long, margin: A4.margin } : { width: A4.long, height: A4.short, margin: A4.margin };
       let blob: Blob;
       if (format === "svg") blob = new Blob([markup], { type: "image/svg+xml;charset=utf-8" });
-      else if (format === "pdf") blob = await svgToPdf(markup, title, paper);
+      else if (format === "pdf") blob = await svgToPdf(markup, title, { paper, fonts: embedUnicodeFonts });
       else blob = await svgToPng(markup, PNG_4K);
       downloadBlob(blob, `${slug(courseTitle + "-" + plan.name, "seating-plan")}.${format}`);
       plan = null;
@@ -98,7 +99,7 @@
     </div>
     {#snippet footer()}
       <Button variant="outlined" severity="secondary" onClick={() => (plan = null)}>{$t("common.cancel")}</Button>
-      <Button loading={busy} disabled={busy} onClick={() => void download()}>{$t("participation.export.download")}</Button>
+      <Button loading={busy || !markup} disabled={busy || !markup} onClick={() => void download()}>{$t("participation.export.download")}</Button>
     {/snippet}
   </Modal>
 {/if}

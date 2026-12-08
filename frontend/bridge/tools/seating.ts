@@ -6,8 +6,9 @@ import { today } from '#lib/courses/enrolment';
 import { lostSeats, roomUsage, type Room } from '#lib/participation/rooms';
 import { MAX_GRID, MAX_PLANS, applyRoom, newPlan, withDayChange } from '#lib/participation/seating';
 import { isMember, loadCourses } from '../gradebook';
+import type { KeyRing } from '../keys';
 import { loadRooms, loadSeating, planOut, roomFrom, roomOut, savePlans, seatsFromList, shownPlans, type SeatingCourse } from '../seating';
-import { answer, idPart, READ_TOOL } from './common';
+import { answer, idPart, READ_TOOL, type ToolContext } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 const namesOf = (seating: Pick<SeatingCourse, 'members'>) => new Map(seating.members.filter(isMember).map((m) => [m.student.id, m.student.studentName ?? `Student ${m.student.id.slice(0, 8)}`]));
@@ -53,6 +54,8 @@ function registerReadTools(ctx: StudentContext): void {
   );
 }
 
+type PlanArgs = { course_id: string; plan_id?: string; name?: string; room_id?: string; seats?: z.infer<typeof seatSchema>[]; today_only?: boolean; active?: boolean };
+
 const planInput = {
   course_id: z.string(),
   plan_id: z.string().optional().describe('Omit to create a new plan.'),
@@ -79,6 +82,32 @@ export function changedPlan(base: SeatingPlan, args: { name?: string; room_id?: 
   return plan;
 }
 
+/** The `seating_plan_save` write: create or change one plan through `savePlans`, which retries once after a 412. */
+export async function saveSeatingPlan(ctx: ToolContext, keys: KeyRing, args: PlanArgs): Promise<{ saved: SeatingCourse; planId: string | undefined }> {
+  let planId = args.plan_id;
+  const day = today();
+  const saved = await savePlans(ctx, keys, args.course_id, (stored, activeId, seating) => {
+    const shown = shownPlans(seating.course, seating.rooms);
+    const ids = new Set(seating.members.filter(isMember).map((m) => m.student.id));
+    // Every attempt starts from the request: a retry after a 412 creates the new plan again rather than looking for the one that was never stored.
+    planId = args.plan_id;
+    let base = shown.find((p) => p.id === planId);
+    let plans = stored;
+    if (!planId) {
+      if (stored.length >= MAX_PLANS) throw new Error(`A course holds at most ${MAX_PLANS} seating plans.`);
+      const room = seating.rooms.find((r) => r.id === args.room_id) ?? seating.rooms[seating.rooms.length - 1];
+      if (!room) throw new Error('There is no room yet. Create one with room_save first.');
+      base = newPlan(args.name?.trim() || `Plan ${stored.length + 1}`, room);
+      planId = base.id;
+      plans = [...stored, base];
+    }
+    if (!base) throw new Error(`No seating plan ${planId} in this course. Call seating_plans_get.`);
+    const next = changedPlan(base, args, seating.rooms, ids, day);
+    return { plans: plans.map((p) => (p.id === planId ? next : p)), activeId: args.active ? planId : activeId };
+  });
+  return { saved, planId };
+}
+
 function registerWriteTools(ctx: StudentContext): void {
   ctx.server.registerTool(
     'seating_plan_save',
@@ -91,25 +120,7 @@ function registerWriteTools(ctx: StudentContext): void {
     (args) =>
       answer(ctx, 'seating_plan_save', async () => {
         requireStudentScope(ctx, 'seating:write');
-        let planId = args.plan_id;
-        const day = today();
-        const saved = await savePlans(ctx, ctx.keys, args.course_id, (stored, activeId, seating) => {
-          const shown = shownPlans(seating.course, seating.rooms);
-          const ids = new Set(seating.members.filter(isMember).map((m) => m.student.id));
-          let base = shown.find((p) => p.id === planId);
-          let plans = stored;
-          if (!planId) {
-            if (stored.length >= MAX_PLANS) throw new Error(`A course holds at most ${MAX_PLANS} seating plans.`);
-            const room = seating.rooms.find((r) => r.id === args.room_id) ?? seating.rooms[seating.rooms.length - 1];
-            if (!room) throw new Error('There is no room yet. Create one with room_save first.');
-            base = newPlan(args.name?.trim() || `Plan ${stored.length + 1}`, room);
-            planId = base.id;
-            plans = [...stored, base];
-          }
-          if (!base) throw new Error(`No seating plan ${planId} in this course. Call seating_plans_get.`);
-          const next = changedPlan(base, args, seating.rooms, ids, day);
-          return { plans: plans.map((p) => (p.id === planId ? next : p)), activeId: args.active ? planId : activeId };
-        });
+        const { saved, planId } = await saveSeatingPlan(ctx, ctx.keys, args);
         return plansOut(saved).plans.find((p) => p.plan_id === planId);
       }),
   );
@@ -147,8 +158,9 @@ function registerWriteTools(ctx: StudentContext): void {
         requireStudentScope(ctx, 'seating:write');
         const room = roomFrom(args, randomUUID);
         if (args.room_id && !args.force) {
-          const courses = (await loadCourses(ctx, ctx.keys)).filter((c) => !c.archivedAt && !c.decryptFailed);
-          const lost = lostSeats(courses, room.id, room.cells);
+          const [all, rooms] = await Promise.all([loadCourses(ctx, ctx.keys), loadRooms(ctx)]);
+          const courses = all.filter((c) => !c.archivedAt && !c.decryptFailed);
+          const lost = lostSeats(courses, room.id, room.cells, rooms.find((r) => r.id === room.id));
           if (lost.length) {
             return {
               saved: false,

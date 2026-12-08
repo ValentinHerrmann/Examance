@@ -128,7 +128,7 @@ export const participation = {
         seatsTab: 'Plätze',
         roomTab: 'Raum',
         inRoom: 'Raum: {room}',
-        newRoomOption: '+ Neuer Raum …',
+        newRoomOption: 'Neuer Raum …',
         newRoomHint: 'Neuer Raum: Nach dem Speichern verwendet dieser Sitzplan ihn.',
         firstRoomHint: 'Richten Sie den Raum ein; nach dem Speichern entsteht der erste Sitzplan darin.',
         discardTitle: 'Änderungen am Raum verwerfen?',

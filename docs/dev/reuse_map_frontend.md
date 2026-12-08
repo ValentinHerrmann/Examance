@@ -17,7 +17,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).
 - Combined graded print PDF → `renderCombinedGradedPdf`.
 - Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts).
-- An SVG drawing as PNG, SVG or vector PDF → `components/stats/chartExport.ts` (`svgToPng(markup, fit)` with `PNG_FIT` or `PNG_4K`, `svgToPdf(markup, title, paper?)` onto a page; only `rect`/`line`/`path`/`text`); text for the standard PDF fonts → its `makeSafeText`. Charts and seating plans use it.
+- An SVG drawing as PNG, SVG or vector PDF → `components/stats/chartExport.ts` (`svgToPng(markup, fit)` with `PNG_FIT` or `PNG_4K`, `svgToPdf(markup, title, { paper?, fonts? })` onto a page, `fonts: embedUnicodeFonts` from `lib/pdf/unicodeFont.ts` for any Unicode text (its `boldMeasure()` measures in that font); only `rect`/`line`/`path`/`text`); text for the standard PDF fonts → its `makeSafeText`. Charts and seating plans use it.
 - Review print choice → `components/export/ReviewPrintOptions` + `export/reviewPrintPrefs.ts` (export dialog, Archive, Scan page, Share page; `docs/dev/grading_review.md`).
 - Examtimer file and link → `lib/export/examTimer.ts` + `exam/ExamTimerDialog` (#265, `docs/dev/time_extensions.md`).
 - Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
