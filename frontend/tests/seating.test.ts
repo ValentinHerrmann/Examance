@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatingPlan } from '../src/lib/db/schema';
 import {
+  applyRoom,
   cellKey,
   doubleSeated,
   dropPick,
@@ -15,6 +16,7 @@ import {
   pruneDayChange,
   remapSeats,
   resize,
+  sameGeometry,
   stripStudent,
   tablesOf,
   toggleCell,
@@ -39,15 +41,12 @@ describe('cells and tables', () => {
     expect(tablesOf([])).toEqual([]);
   });
 
-  it('toggles cells inside the grid only, and a cell switched off frees its seat, also for today', () => {
-    let p = toggleCell(plan(), '1,1');
-    expect(p.cells).toEqual(['1,1']);
-    expect(toggleCell(p, '9,9')).toBe(p);
-    p = withDayChange({ ...p, seats: { ...p.seats, '1,1': 's1' } }, '2026-12-06', { '1,1': 's2' });
-    p = toggleCell(p, '1,1');
-    expect(p.cells).toEqual([]);
-    expect(p.seats).toEqual({});
-    expect(p.dayChange?.seats).toEqual({});
+  it('toggles cells inside the grid only', () => {
+    const room = { cols: 6, rows: 4, cells: [] as string[] };
+    const on = toggleCell(room, '1,1');
+    expect(on.cells).toEqual(['1,1']);
+    expect(toggleCell(on, '9,9')).toBe(on);
+    expect(toggleCell(on, '1,1').cells).toEqual([]);
   });
 });
 
@@ -79,18 +78,33 @@ describe('seats', () => {
 });
 
 describe('plans', () => {
-  it('resizes within bounds and drops cells and seats outside', () => {
-    const p = withDayChange(plan({ cells: ['0,0', '5,3'], seats: { '0,0': 's1', '5,3': 's2' } }), '2026-12-06', { '5,3': 's1' });
-    const small = resize(p, 3, 2);
-    expect(small).toMatchObject({ cols: 3, rows: 2, cells: ['0,0'], seats: { '0,0': 's1' } });
-    expect(small.dayChange?.seats).toEqual({});
-    expect(resize(p, 99, 0)).toMatchObject({ cols: MAX_GRID, rows: 1 });
+  it('resizes within bounds and drops cells outside', () => {
+    const room = { cols: 6, rows: 4, front: 'top' as const, cells: ['0,0', '5,3'] };
+    expect(resize(room, 3, 2)).toMatchObject({ cols: 3, rows: 2, cells: ['0,0'] });
+    expect(resize(room, 99, 0)).toMatchObject({ cols: MAX_GRID, rows: 1 });
   });
 
-  it('creates an empty plan with the board at the top', () => {
-    const p = newPlan('Lab', 8, 5);
-    expect(p).toMatchObject({ name: 'Lab', cols: 8, rows: 5, front: 'top', cells: [], seats: {} });
+  it('creates an empty plan on a room', () => {
+    const p = newPlan('Lab', { id: 'r1', cols: 8, rows: 5, front: 'bottom', cells: ['0,0'] });
+    expect(p).toMatchObject({ name: 'Lab', roomId: 'r1', cols: 8, rows: 5, front: 'bottom', cells: ['0,0'], seats: {} });
     expect(p.id).toBeTruthy();
+  });
+
+  it("takes a room's tables and drops seats, also today's, at tables the room lost", () => {
+    const p = withDayChange(plan({ roomId: 'r1', cells: ['0,0', '1,0'], seats: { '0,0': 's1', '1,0': 's2' } }), '2026-12-06', { '1,0': 's1' });
+    const room = { cols: 4, rows: 3, front: 'bottom' as const, cells: ['0,0', '2,2'] };
+    const applied = applyRoom(p, room);
+    expect(applied).toMatchObject({ cols: 4, rows: 3, front: 'bottom', cells: ['0,0', '2,2'], seats: { '0,0': 's1' } });
+    expect(applied.dayChange?.seats).toEqual({});
+    expect(applyRoom(p, undefined)).toBe(p);
+    expect(applyRoom(p, { cols: 6, rows: 4, front: 'top', cells: ['1,0', '0,0'] })).toBe(p);
+  });
+
+  it('compares layouts regardless of cell order', () => {
+    const a = { cols: 2, rows: 2, front: 'top' as const, cells: ['0,0', '1,1'] };
+    expect(sameGeometry(a, { ...a, cells: ['1,1', '0,0'] })).toBe(true);
+    expect(sameGeometry(a, { ...a, front: 'bottom' })).toBe(false);
+    expect(sameGeometry(a, { ...a, cells: ['0,0', '1,0'] })).toBe(false);
   });
 
   it('remaps student ids and drops seats of students that did not arrive', () => {

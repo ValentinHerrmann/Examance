@@ -46,6 +46,7 @@ from app.routers import (
     participation,
     privacy,
     result_shares,
+    rooms,
     students,
     submissions,
     texlive_tree,
@@ -281,6 +282,7 @@ def create_app() -> FastAPI:
     app.include_router(texlive_tree.router, prefix=API_PREFIX)
     app.include_router(latex_packages.router, prefix=API_PREFIX)
     app.include_router(layout_templates.router, prefix=API_PREFIX)
+    app.include_router(rooms.router, prefix=API_PREFIX)
     app.include_router(logos.router, prefix=API_PREFIX)
     # Before exercises: its /{exercise_id} would capture /exercises/contributions.
     app.include_router(exercise_contributions.router, prefix=API_PREFIX)

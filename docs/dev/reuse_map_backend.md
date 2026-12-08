@@ -29,6 +29,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Sealed rows keyed by client ids (roster, gradebook) → upsert only through `services/sealed_rows.py` (`upsert_sealed`, 409s through `flush_or_conflict`, `own_course`, `own_student`); pass a `clash` wherever two first writes of one id can race (grade items), or the insert clash is a 500.
 - Gradebook (issue #375) → `routers/gradebook.py` (`grade_items`, `grade_entries`); `docs/dev/gradebook.md`.
 - Criterion sheets (issue #387, plaintext library) → `routers/criterion_sheets.py`, `services/criterion_sheets.py` (`own_sheet`, `shared_with_clause`, `copy_of`, `resync`); `docs/dev/criterion_sheets.md`.
+- Room layouts of seating plans → `routers/rooms.py` (`/user/rooms`, plaintext list in `teachers.room_layouts`, per-room upsert under `with_for_update`); account-level JSON settings follow `routers/layout_templates.py`.
 - Participation notes (issue #389) → `routers/participation.py` (`participation_notes`, permanent delete only); 412 `ERR_SEALED_ROW_STALE` compare-and-set through `upsert_sealed(expected_updated_at=)`, a racing first write answers 412 too through `stale_clash=True`; `docs/dev/participation.md`.
 
 ## Result sharing and delivery

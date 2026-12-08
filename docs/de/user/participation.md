@@ -17,7 +17,7 @@ In den Einstellungen des Zeitraums legen Sie auch eine **Mindestzahl an Einträg
 Tippen Sie eine Schülerin oder einen Schüler an, in der Klassenliste oder am Platz im Sitzplan. Es öffnet sich ein kleines Fenster mit Ihren Symbolen: **Ein Tipp** auf ein Symbol speichert den Eintrag sofort und schließt das Fenster. Unten erscheint kurz ein Hinweis mit **Rückgängig**.
 
 - **Kommentar**: Schreiben Sie zuerst den Kommentar, wählen Sie dann ein Symbol oder eine Note (oder keins) und **Speichern** Sie.
-- **Liste oder Sitzplan**: Die Seite öffnet mit dem [Sitzplan](#seating), außer Sie haben zuletzt zur Klassenliste gewechselt; oben wechseln Sie die Ansicht. Der Sitzplan füllt den ganzen Bildschirm (am Handy auch ohne Browserleiste), darüber stehen dieselben Schaltflächen wie über der Liste (Zeitraum, Ansichtswechsel, Sitzpläne, Symbole) sowie Unterrichtsdatum, Planauswahl und Speicherstatus, und der Raum wird so groß dargestellt, dass jeder Platz hineinpasst. Die Listen-Schaltfläche, die Pfeile oben rechts, Escape oder die Zurück-Taste des Handys führen zurück zur Liste.
+- **Liste oder Sitzplan**: Die Seite öffnet immer mit dem [Sitzplan](#seating); oben wechseln Sie zur Klassenliste. Der Sitzplan füllt den ganzen Bildschirm (am Handy auch ohne Browserleiste), darüber stehen dieselben Schaltflächen wie über der Liste (Zeitraum, Ansichtswechsel, Sitzpläne, Symbole) sowie Unterrichtsdatum, Planauswahl und Speicherstatus, und der Raum wird so groß dargestellt, dass jeder Platz hineinpasst. Die Listen-Schaltfläche, die Pfeile oben rechts, Escape oder die Zurück-Taste des Handys führen zurück zur Liste.
 - **Unterrichtsdatum**: Über der Liste steht das Datum, standardmäßig heute. Für nachgetragene Beobachtungen stellen Sie es um; es ist hervorgehoben, solange es nicht heute ist (auch im Fenster), und springt beim nächsten Öffnen wieder auf heute zurück.
 - **Was eingetragen ist**: Jede Zeile und jeder Platz zeigt die Einträge der Person als kleine Kürzel (am Platz die neuesten), mit einer Sprechblase, wenn ein Eintrag einen Kommentar hat.
 - **Anzahl der Einträge**: Jede Zeile zeigt, wie viele Einträge die Person im Zeitraum hat. Alle Einträge zählen, auch solche, die für die Note nichts bedeuten (zum Beispiel ein reiner Kommentar). Liegt die Anzahl unter der Mindestzahl, ist sie hervorgehoben.
@@ -35,15 +35,17 @@ Wird ein Eintrag gleichzeitig auf einem anderen Gerät geändert, liest Examance
 
 ## Sitzplan {#seating}
 
-Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschirmfüllenden Sitzplan) bauen Sie das Klassenzimmer nach.
+Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschirmfüllenden Sitzplan) setzen Sie die Klasse. Die Tische gehören zu einem **Raum**, den Sie einmal anlegen und in jedem Kurs verwenden, der dort unterrichtet wird.
 
-- **Raster**: Jedes Feld, das Sie antippen, ist ein Tisch mit einem Platz. Aneinanderstoßende Felder bilden zusammen einen **Tisch** mit mehreren Plätzen. Wählen Sie die Rastergröße (bis 20 × 20) und mit der **Vorderseite**, wo die Tafel ist.
+- **Raum**: Jeder Plan verwendet einen Raum aus Ihrer Raumliste; Sie wählen ihn oben im Editor. **Tische bearbeiten** öffnet den Raum: Jedes Feld, das Sie antippen, ist ein Tisch mit einem Platz, aneinanderstoßende Felder bilden zusammen einen **Tisch** mit mehreren Plätzen, und Sie wählen die Rastergröße (bis 20 × 20) und wo die **Tafel** ist. **Neuer Raum** legt einen Raum an. Alle Räume verwalten Sie auch in den [Einstellungen](settings.md#rooms) unter **Räume**.
+- **Tische eines Raums ändern** ändert sie für jeden Plan, der ihn verwendet. Verwendet ein anderer Plan den Raum, nennt Examance vor dem Bearbeiten die Kurse (Sie können trotzdem bearbeiten). Verlieren Schüler:innen dadurch ihren Tisch, listet Examance sie vor dem Speichern auf (im aktuellen Kurs mit Namen, sonst als Anzahl); Plätze an entfernten Tischen werden frei.
+- **Einen Raum löschen**: Die Pläne, die ihn verwendet haben, behalten eine Kopie seiner Tische.
 - **Setzen**: Tippen Sie eine Person in der Liste an und dann den Platz. Zum Umsetzen tippen Sie eine sitzende Person an; auf einem besetzten Platz tauschen die beiden. Pro Platz sitzt eine Person, Plätze dürfen leer bleiben. Eine Person darf an **zwei Plätzen** sitzen (etwa im Computerraum); der Editor warnt, erlaubt es aber, und der Sitzplan zeigt sie an beiden.
 - **Mehrere Pläne**: Legen Sie bis zu zehn Pläne je Kurs an (zum Beispiel Klassenzimmer und Computerraum), benennen Sie sie und wählen Sie den aktiven.
 - **Nur für heute**: Mit „Nur für heute ändern“ tauschen Sie Plätze für diesen Tag. Am nächsten Tag gilt wieder der normale Plan.
 - Gleiche Vornamen werden am Platz mit dem Anfangsbuchstaben des Nachnamens unterschieden („Anna M.“).
 
-Änderungen werden automatisch gespeichert. Der Sitzplan ist wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Schülerin oder eines Schülers](courses.md) verschwindet auch ihr Platz.
+Plätze werden automatisch gespeichert. Der Sitzplan ist wie alle Schülerdaten verschlüsselt gespeichert, und beim [Löschen einer Schülerin oder eines Schülers](courses.md) verschwindet auch ihr Platz. Räume enthalten nur Tische und Namen; sie liegen unverschlüsselt in Ihrem Konto, damit jeder Kurs sie verwenden kann.
 
 ## Eigene Symbole und Berechnung {#symbols}
 

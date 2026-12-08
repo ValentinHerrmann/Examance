@@ -222,6 +222,7 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "latex_packages",
         "latex_all_subject_packages",
         "layout_templates",
+        "room_layouts",
     }
     (exam,) = [e for e in first["exams"] if e["id"] == exam_id]
     assert exam["retention_until"] == "2027-12-31"

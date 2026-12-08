@@ -17,7 +17,7 @@ The period's settings also hold an optional **minimum number of entries**. Delet
 Tap a student, in the class list or on their seat in the seating plan. A small sheet opens with your symbols: **one tap** on a symbol saves the note at once and closes the sheet. A notice at the bottom shows it for a moment with **Undo**.
 
 - **Comment**: type the comment first, then choose a symbol or grade (or none) and **Save**.
-- **List or seating plan**: the page opens on the [seating plan](#seating) unless you last switched to the class list; switch at the top. The seating plan fills the whole screen (on phones also without the browser bar), with the same controls as the list above it (period, view switch, seating plans, symbols) plus the lesson date, the plan choice and the save status, and the room is sized so every seat fits. The list button, the arrows at the top right, Escape or your phone's back button return to the list.
+- **List or seating plan**: the page always opens on the [seating plan](#seating); switch to the class list at the top. The seating plan fills the whole screen (on phones also without the browser bar), with the same controls as the list above it (period, view switch, seating plans, symbols) plus the lesson date, the plan choice and the save status, and the room is sized so every seat fits. The list button, the arrows at the top right, Escape or your phone's back button return to the list.
 - **Lesson date**: the date above the list is today by default. Change it for observations you enter later; it is highlighted while it is not today (the sheet says so too) and jumps back to today the next time you open the page.
 - **What is logged**: every row and seat shows the person's notes as small chips (the newest few on a seat), with a speech bubble when a note has a comment.
 - **Entry count**: every row shows how many notes the person has in the period. Every note counts, including ones that mean nothing for the grade (a plain comment, say). Below the minimum the count is highlighted.
@@ -35,15 +35,17 @@ If a note is changed on another device at the same time, Examance reads it again
 
 ## Seating plan {#seating}
 
-In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you rebuild the classroom.
+In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you seat the class. The tables belong to a **room**, which you set up once and reuse in every course taught there.
 
-- **Grid**: every cell you tap is a table with one seat. Cells that touch form one **table** with several seats. Choose the grid size (up to 20 × 20) and the **front** side where the board is.
+- **Room**: each plan uses a room from your room list; pick it at the top of the editor. **Edit tables** opens the room: every cell you tap is a table with one seat, cells that touch form one **table** with several seats, and you choose the grid size (up to 20 × 20) and the **board** side. **New room** adds a room. You manage all rooms in [Settings](settings.md#rooms) under **Rooms** as well.
+- **Changing a room's tables** changes them for every plan that uses it. If another plan uses the room, Examance tells you which courses before you edit (you can edit anyway). If students would lose their table, it lists them before saving (named for the current course, counted for others); seats at removed tables become free.
+- **Deleting a room** leaves the plans that used it with a copy of its tables.
 - **Seating**: tap a person in the list, then the seat. Tap a seated person to move them: tapping a taken seat swaps the two. One person per seat; seats may stay empty. A person may have **two seats** (a computer room, say); the editor warns but allows it, and the plan shows them at both.
 - **Several plans**: up to ten plans per course (for example classroom and computer room); name them and pick the active one.
 - **Today only**: "Change for today only" swaps seats for this day. Tomorrow the normal plan applies again.
 - Equal given names are told apart on the seat by the surname's initial ("Anna M.").
 
-Changes are saved automatically. The plan is stored encrypted like all student data, and deleting a student also removes their seat.
+Seats are saved automatically. The plan is stored encrypted like all student data, and deleting a student also removes their seat. Rooms hold only tables and names; they are stored unencrypted in your account so every course can use them.
 
 ## Own symbols and calculation {#symbols}
 

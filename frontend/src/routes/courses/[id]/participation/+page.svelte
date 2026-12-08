@@ -4,14 +4,15 @@
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { faChair, faList, faPlus, faSliders, faTableCells } from "@fortawesome/free-solid-svg-icons";
+  import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, SaveStatus, Select, type Notice } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, FloatingNotice, SaveStatus, type Notice } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import FinalGradeSelect from "#lib/components/participation/FinalGradeSelect.svelte";
   import LessonDateBar from "#lib/components/participation/LessonDateBar.svelte";
   import NoteSheet from "#lib/components/participation/NoteSheet.svelte";
+  import ParticipationControls from "#lib/components/participation/ParticipationControls.svelte";
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
   import SeatingFullscreen, { enterPhoneFullscreen } from "#lib/components/participation/SeatingFullscreen.svelte";
@@ -34,9 +35,9 @@
   import { fmt } from "#lib/utils/format";
   import { courseGradesHref, courseHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { safeLocalStorage } from "#lib/utils/storage";
+  import { fetchRooms, type Room } from "#lib/participation/rooms";
+  import { applyRoom } from "#lib/participation/seating";
 
-  const VIEW_KEY = "participation_view";
   const NOTICE_MS = 6000;
 
   let courseId = $derived(page.params.id ?? "");
@@ -45,7 +46,9 @@
   let loadError = $state("");
   let actionError = $state("");
   let creating = $state(false);
-  let view = $state<"list" | "seating">(safeLocalStorage.getItem(VIEW_KEY) === "list" ? "list" : "seating");
+  /** Always opens on the seating plan; the list is only a switch for this visit (nothing is remembered). */
+  let view = $state<"list" | "seating">("seating");
+  let rooms = $state.raw<Room[]>([]);
   let schemeOpen = $state(false);
   let lessonDate = $state(today());
   let chosenPlanId = $state<string | undefined>(undefined);
@@ -69,7 +72,8 @@
   let periods = $derived(periodsOf(data?.items ?? []));
   let period = $derived(currentPeriod(periods, page.url.searchParams.get("item"), today()));
   let stats = $derived(scheme ? statsByStudent(writer.notes, scheme, period?.participation) : new Map<string, StudentStats>());
-  let plans = $derived(course?.seatingPlans ?? []);
+  // Plans show their room's current tables; an archived course keeps the tables it had.
+  let plans = $derived((course?.seatingPlans ?? []).map((p) => (readonly ? p : applyRoom(p, rooms.find((r) => r.id === p.roomId)))));
   let plan = $derived(plans.find((p) => p.id === (chosenPlanId ?? course?.activeSeatingPlanId)) ?? plans[0]);
 
   const statsOf = (id: string): StudentStats => stats.get(id) ?? studentStats([], scheme ?? { symbols: [], scale: "grades", tendencies: false }, period?.participation);
@@ -82,14 +86,17 @@
     if (clear) {
       data = null;
       chosenPlanId = undefined;
+      view = "seating";
     }
     lessonDate = today();
     loadError = "";
     missing = false;
     try {
       await awaitSessionReady();
-      const [loaded] = await Promise.all([loadGradebook(id, key()), writer.load(id)]);
+      // Without the room library the plans show their cached tables.
+      const [loaded, , library] = await Promise.all([loadGradebook(id, key()), writer.load(id), fetchRooms().catch(() => null)]);
       if (isStale()) return;
+      if (library) rooms = library;
       if (!loaded) {
         missing = true;
         return;
@@ -103,20 +110,15 @@
 
   const reload = () => load(courseId, false);
 
-  function setView(next: "list" | "seating") {
-    view = next;
-    safeLocalStorage.setItem(VIEW_KEY, next);
-  }
-
   /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
   function openSeating() {
     enterPhoneFullscreen();
-    setView("seating");
+    view = "seating";
   }
 
   /** Back to the class list, dropping the plan's history entry (or the one still landing), so the next Back leaves the page as expected. */
   function leaveSeating() {
-    setView("list");
+    view = "list";
     if (page.state.seatingFullscreen) history.back();
     else if (entryPending) backWhenLanded = true;
   }
@@ -244,7 +246,7 @@
       if (on && backWhenLanded) {
         backWhenLanded = false;
         history.back();
-      } else if (!on && fullscreenSeen && view === "seating") setView("list");
+      } else if (!on && fullscreenSeen && view === "seating") view = "list";
       else if (!on && shown && !linkPending && !entryPending) {
         entryPending = true;
         void goto(page.url.href, { state: { ...page.state, seatingFullscreen: true }, shallow: true, persistState: true });
@@ -268,25 +270,7 @@
 
 <!-- Period, view switch, seating plans and symbols: above the list and in the fullscreen plan's header. -->
 {#snippet controls()}
-  {#if period}
-    <Field compact label={$t("participation.period.label")} class="w-full min-w-0 sm:w-56">
-      {#snippet children({ id })}
-        <Select {id} size="sm" value={period?.id ?? ""} onchange={(e) => selectPeriod(e.currentTarget.value)}>
-          {#each periods as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
-        </Select>
-      {/snippet}
-    </Field>
-  {/if}
-  <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
-    <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={view === "list"} ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={leaveSeating} />
-    <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={view === "seating"} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={openSeating} />
-  </div>
-  {#if !readonly}
-    <div class="flex gap-1">
-      <Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={() => editor?.open()} />
-      <Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={() => (schemeOpen = true)} />
-    </div>
-  {/if}
+  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} />
 {/snippet}
 
 <CoursePageFrame
@@ -317,7 +301,9 @@
     {:else if !activeMembers.length}
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
     {:else if view === "list"}
-      <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">{@render controls()}</div>
+      <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
+        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} />
+      </div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
           {$t("participation.period.range", { from: day(period.participation.from), to: day(period.participation.to) })}
@@ -350,14 +336,14 @@
     planId={plan?.id}
     onChoosePlan={(id) => void choosePlan(id)}
     onExit={leaveSeating}
+    tools={controls}
     error={actionError}
   >
-    {#snippet tools()}{@render controls()}{/snippet}
     {#snippet status()}
       <SaveStatus status={writer.status} />
       {#if period}<SaveStatus status={marks.status} />{/if}
     {/snippet}
-    <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => editor?.open()} fit="screen" />
+    <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => void editor?.open()} fit="screen" />
     <!-- Inside the cover dialog, so the Undo button is within its focus trap. -->
     <FloatingNotice bind:this={notice} placement="bottom" />
   </SeatingFullscreen>
@@ -370,7 +356,7 @@
   <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
-  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} />
+  <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} />
 {/if}
 {#if !(course && scheme && view === "seating" && activeMembers.length)}
   <FloatingNotice bind:this={notice} placement="bottom" />

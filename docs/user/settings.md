@@ -100,6 +100,10 @@ The switch **Always load all subject packages** (saved at once) makes every docu
 - **Always share**: new exercises are shared without asking. Choosing it needs the confirmation that your exercises contain no personal data of pupils and that you may pass them on.
 - **Never share**: you are not asked; you can still share from the library.
 
+## Rooms {#rooms}
+
+*Stored unencrypted with your account; holds no pupil data.* The table layouts of your classrooms for the [seating plans](participation.md#seating). Each room shows how many tables it has and which courses use it. **New room** adds one; **Edit** opens its tables, where you can also delete it. Changing a room's tables changes them in every course that uses it, with the same warnings as in the seating plan editor.
+
 ## Help improve MC detection (optional) {#donation}
 
 *Stored in this browser, off by default.* When you switch it on, the browser sends a small crop for every box of a tick-box question you **verified or corrected**: 80 × 48 pixels, grayscale, only the box and its correction field, no question text. Along with it go your decision (ticked or not), the original detection and a few measurements, to the server of your installation.
