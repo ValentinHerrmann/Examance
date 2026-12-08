@@ -77,7 +77,7 @@ Drucklayout, Schülerinnen und Schüler, Scannen und Korrigieren bleiben in der 
 
 ## Schülerdaten {#student-data}
 
-Die acht Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren, Kurse und Bewertungsbögen lesen, Bewertungsbögen einsetzen, Kriterien vorschlagen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
+Die elf Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren, Kurse und Bewertungsbögen lesen, Bewertungsbögen einsetzen, Kriterien vorschlagen, Sitzpläne lesen, Sitzpläne bearbeiten, mündliche Mitarbeit lesen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
 
 Diese Berechtigungen sind **nur für eine lokale oder selbst betriebene KI** gedacht: Schülerdaten dürfen keinen Cloud-KI-Dienst erreichen. Der Dialog lässt Sie das bestätigen und markiert die betroffenen Berechtigungen. Der Connector gibt Schülerdaten außerdem nur weiter, wenn er mit `--allow-student-data` gestartet wird.
 
@@ -93,6 +93,9 @@ Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rec
 | Kurse und Bewertungsbögen lesen | Ihre Kurse mit Namen und Nummern der Schülerinnen und Schüler, jeden Einsatz eines [Bewertungsbogens](./criterion-sheets) mit Gruppen, Reihenfolge, Terminen und Themen sowie die vergebenen Kriterien und Ergebnisse (Ihre und die des Agenten). Kontaktdaten erhält der Agent nie. |
 | Bewertungsbögen einsetzen | Einen Bogen Ihrer Sammlung in einem Kurs einsetzen und planen: Gruppen (auch zufällige einer Größe), wer allein vorträgt, Reihenfolge, Termine und Themen. Löschen ist nicht möglich. Setzt **Kurse und Bewertungsbögen lesen** und **Bewertungsbögen lesen** voraus |
 | Kriterien vorschlagen | Werte und Kommentare für die Kriterien eines Bogens vorschlagen (siehe unten); setzt **Kurse und Bewertungsbögen lesen** voraus |
+| Sitzpläne lesen | Ihre Kurse mit Schülernamen, deren [Sitzpläne](./participation#seating) und Ihre Räume lesen |
+| Sitzpläne bearbeiten | Sitzpläne anlegen, umbenennen und löschen, Schüler:innen setzen (auch nur für heute), den aktiven Plan wählen sowie Räume anlegen, ändern und löschen. Eine Raumänderung, die Schüler:innen ihren Tisch nimmt, speichert der Agent erst, nachdem er Sie gefragt hat. Andere Kursdaten ändern sich nicht. Setzt **Sitzpläne lesen** voraus |
+| Mündliche Mitarbeit lesen | Zeiträume, Einträge und Notenvorschläge der [mündlichen Mitarbeit](./participation) lesen. Der Agent trägt nichts ein und vergibt keine Noten |
 
 Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.
 

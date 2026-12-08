@@ -626,11 +626,14 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await visit(page, `/courses/${courseId}/participation`);
   await page.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
   const editor = page.getByRole('dialog', { name: await t(page, 'participation.editor.title') });
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.add') }).click();
-  const cell = (col: number) => editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 1, col }).source}(,|$)`, 'i') });
-  // Tables at both edges and in the middle of the default 6 columns, with everyone seated (one has a long given name).
+  const cellIn = (dialog: Locator, row: number, col: number) => dialog.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row, col }).source}(,|$)`, 'i') });
+  const cell = (col: number) => cellIn(editor, 1, col);
+  // A fresh account has no room: the editor opens on the Room tab. Tables at both edges and in the middle of the default 6 columns.
+  await expect(editor.getByRole('tab', { name: await t(page, 'participation.editor.roomTab') })).toHaveAttribute('aria-selected', 'true');
   for (const col of [1, 3, 4, 6]) await cell(col).click(); // NOSONAR: UI steps run in order in one browser
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.seats') }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.rooms.save') }).click();
+  // The first plan uses the new room and the Seats tab opens; everyone is seated (one has a long given name).
+  await expect(editor.getByRole('tab', { name: await t(page, 'participation.editor.seatsTab') })).toHaveAttribute('aria-selected', 'true');
   const list = editor.getByRole('list', { name: await t(page, 'participation.editor.students') });
   for (const [who, col] of [['Berg', 1], ['Muster', 4], ['Sample', 6]] as const) {
     await list.getByRole('button', { name: new RegExp(`^${who},`) }).click(); // NOSONAR: UI steps run in order in one browser
@@ -651,9 +654,18 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   const narrow = (page.viewportSize()?.width ?? 0) < 768;
   if (narrow) expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight), 'student pick list scrolls inside the dialog').toBeLessThanOrEqual(1);
 
-  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.setActive') }).click();
+  // A seat name (nickname) is set in its own dialog; Escape with unsaved seats asks first, Save keeps them.
+  await list.getByRole('button', { name: label('participation.editor.seatNameTitle', { name: 'Sample' }) }).first().click();
+  const namer = page.getByRole('dialog', { name: label('participation.editor.seatNameTitle', { name: 'Sample' }) });
+  await namer.getByRole('textbox').fill('Sam');
+  await namer.getByRole('button', { name: await t(page, 'common.save') }).click();
+  await expect(list.getByRole('button', { name: /^Sam \(Sample/ })).toBeVisible();
   await page.keyboard.press('Escape');
+  const discard = page.getByRole('alertdialog', { name: await t(page, 'participation.editor.discardTitle') });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: await t(page, 'common.cancel') }).click();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.save') }).click();
+  // The seating view opens on the whole screen; seated names once widened its seats past the screen when the plan "fit" without scaling.
   await expect(editor).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
   const exitLabel = await t(page, 'participation.fullscreen.exit');
@@ -668,16 +680,33 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   };
   expect(await seatsOnScreen(), 'seated 6-column plan leaves the screen').toBe(true);
 
+  // Export: a wide room suggests landscape for the PDF, and every format downloads.
+  await fullscreen.getByRole('button', { name: await t(page, 'participation.export.title') }).click();
+  const exporter = page.getByRole('dialog', { name: await t(page, 'participation.export.title') });
+  await expect(exporter).toBeVisible();
+  for (const format of ['PNG', 'SVG', 'PDF']) {
+    await exporter.getByText(format, { exact: true }).click(); // NOSONAR: UI steps run in order in one browser
+    if (format === 'PDF') await expect(exporter.getByRole('radio', { name: new RegExp(await t(page, 'participation.export.landscape')) })).toBeChecked();
+    const download = page.waitForEvent('download');
+    await exporter.getByRole('button', { name: await t(page, 'participation.export.download') }).click();
+    expect((await download).suggestedFilename()).toMatch(new RegExp(`\\.${format.toLowerCase()}$`));
+    if (format !== 'PDF') await fullscreen.getByRole('button', { name: await t(page, 'participation.export.title') }).click();
+  }
+  await expect(exporter).toBeHidden();
+
   // A big room (12 columns, 10 rows, tables at the corners) still fits the screen: it scales instead of scrolling.
   await fullscreen.getByRole('button', { name: await t(page, 'participation.seatingPlans') }).click();
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).fill('12');
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.cols') }).press('Tab');
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).fill('10');
-  await editor.getByRole('spinbutton', { name: await t(page, 'participation.editor.rows') }).press('Tab');
-  await editor.getByRole('button', { name: await t(page, 'participation.editor.tables') }).click();
-  await cell(12).click();
-  await editor.getByRole('button', { name: new RegExp(`^${label('participation.editor.cell', { row: 10, col: 12 }).source}(,|$)`, 'i') }).click();
-  await page.keyboard.press('Escape');
+  await editor.getByRole('tab', { name: await t(page, 'participation.editor.roomTab') }).click();
+  const room = editor;
+  await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.cols') }).fill('12');
+  await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.cols') }).press('Tab');
+  await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.rows') }).fill('10');
+  await room.getByRole('spinbutton', { name: await t(page, 'participation.rooms.rows') }).press('Tab');
+  await cellIn(room, 1, 12).click();
+  await cellIn(room, 10, 12).click();
+  await room.getByRole('button', { name: await t(page, 'participation.rooms.save') }).click();
+  await expect(room.getByRole('button', { name: await t(page, 'participation.rooms.save') })).toBeDisabled();
+  await editor.getByRole('button', { name: await t(page, 'participation.editor.save') }).click();
   await expect(editor).toBeHidden();
   // Escape closed only the editor, not the fullscreen plan below it.
   await expect(fullscreen).toBeVisible();
@@ -688,7 +717,7 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await settleLayout(page);
   expect(await seatsOnScreen(), 'seating plan leaves the screen after a text size change').toBe(true);
 
-  // Back leaves the fullscreen plan for the class list; a reload with the stored seating view opens it again.
+  // Back leaves the fullscreen plan for the class list; the seating view opens again from the switch.
   await page.goBack();
   await expect(fullscreen).toBeHidden();
   await page.getByRole('button', { name: text('participation.view.seating'), exact: true }).click();
@@ -709,6 +738,9 @@ test('[layout] the seating editor and the seating plan fit without clipping (iss
   await fullscreen.getByRole('button', { name: exitLabel }).click();
   await expect(fullscreen).toBeHidden();
   await expect(page.getByRole('button', { name: text('participation.view.list'), exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Leaving the plan is not remembered: the page opens on the seating plan again (it once stayed on the list).
+  await page.reload();
+  await expect(fullscreen).toBeVisible();
 });
 
 test.describe('German labels', () => {

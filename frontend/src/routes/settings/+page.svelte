@@ -24,6 +24,7 @@
   import ShareDefaultCard from "#lib/components/settings/ShareDefaultCard.svelte";
   import ReviewMailCard from "#lib/components/settings/ReviewMailCard.svelte";
   import RosterReminderCard from "#lib/components/settings/RosterReminderCard.svelte";
+  import RoomsCard from "#lib/components/settings/RoomsCard.svelte";
   import AgentAccessCard from "#lib/components/settings/AgentAccessCard.svelte";
   import AccountLogoCard from "#lib/components/logo/AccountLogoCard.svelte";
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
@@ -160,6 +161,7 @@
       { id: "storage-policy", label: $t("settings.storage.heading") },
       ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }] : []),
       { id: "roster-reminder", label: $t("courses.settings.reminderLabel") },
+      { id: "rooms", label: $t("participation.rooms.heading") },
       ...(donationAvailable || $trainingDonationStore.enabled
         ? [{ id: "donation", label: $t("settings.donation.heading") }]
         : []),
@@ -251,6 +253,8 @@
         <ReviewMailCard />
 
         <RosterReminderCard />
+
+        <RoomsCard />
 
         <OmrDonationCard
           enabled={$trainingDonationStore.enabled}

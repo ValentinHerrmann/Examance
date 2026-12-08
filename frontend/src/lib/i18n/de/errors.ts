@@ -44,6 +44,8 @@ export const errors = {
         ERR_ANNOTATIONS_CHANGED: 'Die Markierungen auf dem Scan wurden inzwischen geändert. Laden Sie die Seite neu.',
         ERR_AGENT_SCOPE_UNKNOWN: 'Unbekannte Berechtigung.',
         ERR_AGENT_TOKEN_LIMIT: 'Sie haben die Höchstzahl an Agenten-Zugängen erreicht. Widerrufen Sie zuerst einen.',
+        ERR_ROOM_LIMIT: 'Sie haben die Höchstzahl an Räumen erreicht. Löschen Sie zuerst einen.',
+        ERR_ROOM_ID_MISMATCH: 'Der Raum konnte nicht gespeichert werden.',
         ERR_AGENT_ENVELOPE_STALE: 'Ihr Schlüssel hat sich geändert. Laden Sie die Seite neu und erstellen Sie den Zugang noch einmal.',
         ERR_AGENT_ENVELOPE_REQUIRED: 'Für Schülerdaten fehlt die Schlüsselkopie. Bitte erneut versuchen.',
         ERR_AGENT_ENVELOPE_UNEXPECTED: 'Eine Schlüsselkopie ist nur für Schülerdaten nötig.',

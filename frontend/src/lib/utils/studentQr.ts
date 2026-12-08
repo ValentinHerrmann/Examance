@@ -48,6 +48,16 @@ export function seatLabel(name: string, classmates: readonly string[]): string {
   return `${given} ${surname}`;
 }
 
+/** Seat labels from longest to shortest, for the first that fits its seat: a nickname alone, else the full name given name first (`Anna Maier`), then `seatLabel`. */
+export function seatLabels(name: string, classmates: readonly string[], nickname?: string): string[] {
+  const own = nickname?.trim();
+  if (own) return [own];
+  const comma = name.indexOf(',');
+  const full = comma >= 0 ? `${name.slice(comma + 1).trim()} ${name.slice(0, comma).trim()}`.trim() : name.trim();
+  const short = seatLabel(name, classmates);
+  return short && short !== full ? [full, short] : [full];
+}
+
 /** A name with its given names cut to initials (`Anna-Lena Maier` → `A.-L. Maier`, `Maier, Anna` → `Maier, A.`), so a long name printed in little room (the copies' corner tab) keeps its surname whole; the name itself if nothing shortens. */
 export function abbreviateGivenNames(name: string): string {
   const initials = (given: string) => given.split(/\s+/).filter(Boolean).map((w) => w.split('-').map((p) => `${p.charAt(0)}.`).join('-')).join(' ');

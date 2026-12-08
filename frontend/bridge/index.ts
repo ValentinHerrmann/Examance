@@ -20,6 +20,8 @@ import { registerScoreTools } from './tools/scores';
 import { registerAnnotationTools } from './tools/annotations';
 import { registerStudentTools } from './tools/students';
 import { registerGradebookTools } from './tools/gradebook';
+import { registerParticipationTools } from './tools/participation';
+import { registerSeatingTools } from './tools/seating';
 import { KeyRing } from './keys';
 import { UpdateWatch } from './updates';
 import { registerStatusTool } from './tools/status';
@@ -50,7 +52,7 @@ function newer(a: string, b: string): boolean {
   return false;
 }
 
-const STUDENT_SCOPES = new Set(['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write', 'gradebook:read', 'gradebook:write', 'grades:suggest']);
+const STUDENT_SCOPES = new Set(['results:read', 'students:read', 'scans:read', 'scores:write', 'annotations:write', 'gradebook:read', 'gradebook:write', 'grades:suggest', 'seating:read', 'seating:write', 'participation:read']);
 
 /** The instructions line about student tools: why they are missing (with the exact fix, which the teacher copies from Settings), or the rules for using them. */
 function studentNote(allowed: boolean, hasKey: boolean, requested: string[]): string {
@@ -109,6 +111,8 @@ async function main(): Promise<void> {
     registerScoreTools(student);
     registerAnnotationTools(student);
     registerGradebookTools(student);
+    registerSeatingTools(student);
+    registerParticipationTools(student);
     if (student.requested.has('scores:write') || student.requested.has('annotations:write')) {
       server.registerResource(
         'grading-guide',

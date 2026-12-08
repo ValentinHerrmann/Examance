@@ -10,11 +10,11 @@
 </script>
 
 <script lang="ts">
-  /** The seating plan on the whole screen for quick logging (participation page): a `Modal` of size `cover` whose header holds the seating editor, course and period, the lesson date, the plan choice and the save status. It sits below other dialogs and notices, so the quick sheet and Undo open on top; Escape, the close button and leaving browser fullscreen exit. */
+  /** The seating plan on the whole screen for quick logging (participation page): a `Modal` of size `cover` whose header holds the page's controls (period, view switch, seating plans, symbols), course and period, the lesson date, the plan choice and the save status. It sits below other dialogs and notices, so the quick sheet and Undo open on top; Escape, the close button and leaving browser fullscreen exit. */
   import { onDestroy, onMount, type Snippet } from "svelte";
-  import { faChair, faCompress } from "@fortawesome/free-solid-svg-icons";
+  import { faCompress } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Modal, Select } from "#lib/components/ui";
+  import { Modal, Select } from "#lib/components/ui";
   import type { SeatingPlan } from "#lib/db/schema";
   import LessonDateBar from "./LessonDateBar.svelte";
 
@@ -26,18 +26,18 @@
     plans: readonly SeatingPlan[];
     planId: string | undefined;
     onChoosePlan: (id: string) => void;
-    /** Opens the seating editor; absent when read-only. */
-    onEdit: (() => void) | undefined;
     onExit: () => void;
     /** A failed action of the page (e.g. storing the chosen plan); the page's own alert is hidden under this layer. */
     error?: string;
+    /** The page's controls, shared with the list view. */
+    tools?: Snippet;
     /** Save statuses. */
     status?: Snippet;
     /** The plan, filling the rest of the screen. */
     children: Snippet;
   }
 
-  let { title, date = $bindable(), plans, planId, onChoosePlan, onEdit, onExit, error = "", status, children }: Props = $props();
+  let { title, date = $bindable(), plans, planId, onChoosePlan, onExit, error = "", status, tools, children }: Props = $props();
 
   /** Set once the browser went fullscreen, so leaving it (Android back, system gesture) also leaves the plan. */
   let wentFull = false;
@@ -62,12 +62,8 @@
 <Modal open size="cover" bare focusField={false} {title} {error} {status} closeIcon={faCompress} closeLabel={$t("participation.fullscreen.exit")} onClose={onExit}>
   {#snippet header()}
     <div class="flex flex-wrap items-end gap-x-2 gap-y-1">
-      <div class="flex min-w-0 flex-1 basis-40 items-center gap-1 self-center">
-        {#if onEdit}
-          <Button iconOnly variant="text" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={onEdit} />
-        {/if}
-        <h2 class="m-0 min-w-0 truncate text-base font-medium">{title}</h2>
-      </div>
+      <h2 class="m-0 min-w-0 flex-1 basis-40 self-center truncate text-base font-medium">{title}</h2>
+      {@render tools?.()}
       <LessonDateBar bind:date inline>
         {#if plans.length > 1}
           <div class="w-32 min-w-0">

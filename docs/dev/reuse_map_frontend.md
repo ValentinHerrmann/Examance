@@ -17,6 +17,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).
 - Combined graded print PDF → `renderCombinedGradedPdf`.
 - Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts).
+- An SVG drawing as PNG, SVG or vector PDF → `components/stats/chartExport.ts` (`svgToPng(markup, fit)` with `PNG_FIT` or `PNG_4K`, `svgToPdf(markup, title, { paper?, fonts? })` onto a page, `fonts: embedUnicodeFonts` from `lib/pdf/unicodeFont.ts` for any Unicode text (its `boldMeasure()` measures in that font); only `rect`/`line`/`path`/`text`); text for the standard PDF fonts → its `makeSafeText`. Charts and seating plans use it.
 - Review print choice → `components/export/ReviewPrintOptions` + `export/reviewPrintPrefs.ts` (export dialog, Archive, Scan page, Share page; `docs/dev/grading_review.md`).
 - Examtimer file and link → `lib/export/examTimer.ts` + `exam/ExamTimerDialog` (#265, `docs/dev/time_extensions.md`).
 - Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
@@ -136,7 +137,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Class lists (Mebis CSV, pasted, Artemis) → `lib/lms/contacts.ts` (`Contact`, `matchContacts`) and pickers `lms/ClassListFile` (`mode`: file, or `paste` for a text box; `onText` hands over raw text, `texts` overrides labels) and `lms/ArtemisConnect`.
 - Mebis and Artemis ids → only `mebisIdOf`/`artemisIdOf` (stored fields only, never the sticker's id, #284; matching a Mebis list also takes a DiRueLei sticker's prefixed id, `mebisStickerId`; never compare one kind with the other).
 - Pasted name lists → `utils/rosterLines.ts`.
-- Seat labels → `seatLabel` (`utils/studentQr.ts`).
+- Seat labels → `seatLabels` (longest first) / `seatLabel` (`utils/studentQr.ts`); the first label that fits an element → `utils/fitLabel.ts` (action).
 
 ## Gradebook, criterion sheets and participation
 
@@ -155,8 +156,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Sheet tiles → `rubrics/SheetPicker`; PDFs → `gradebook/rubricPdf.ts` and `gradebook/schedulePdf.ts`.
 - A sheet use's plan (groups, order, dates, topics) → only the pure `gradebook/sheetPlan.ts` and `gradebookData.ts` `saveSheetPlan`; library edits taken over only through `resheetItems`.
 - Every group editor → `gradebook/PlanBoard` (`schedule` for a sheet use); Artemis team files → only the pure `gradebook/artemisTeams.ts` and `gradebook/ArtemisExport` (logins stored as `artemisLogin`).
-- Participation (#389, `docs/dev/participation.md`) → only `repositories/participationRepository.ts` and `lib/participation/`: `notes.ts` (suggestion and legal log), `seating.ts`, `periods.ts`, `suggestions.ts` (take-over values and changed cells), `notesExport.ts` `exportNotesCsv`, page-owned `noteWriter.svelte.ts` `NoteWriter`; member order through `courseRoster` `classOrder`.
-- Participation UI `components/participation/*`: `LessonDateBar`, `ParticipationList`, `SeatingView` (`fit="screen"` inside `SeatingFullscreen`, the seating view's only form), `SeatingEditor` `open()`, `NoteSheet` (tap-first quick sheet), `StudentLog` `open(studentId)`, `MarkPicker` (the one symbol+grade chooser), `MarkChips`, `FinalGradeSelect` over `finalGrade.ts`; symbols through `gradebook/SchemeDialog` `focus="participation"`.
+- Participation (#389, `docs/dev/participation.md`) → only `repositories/participationRepository.ts` and `lib/participation/`: `notes.ts` (suggestion and legal log), `seating.ts` (`applyRoom`, `sameGeometry`, `toggleCell`/`resize` on any grid, `freedStudents`, seat names `mergeSeatNames`, a student leaving or remapped `seatingWithout`/`remapSeating`), `rooms.ts` (pure: `roomUsage`, `lostSeats`, `matchRoom`; the `/rooms` calls in `roomsApi.ts`), `seatingSvg.ts` (export drawing; dialog `components/participation/SeatingExportDialog`), `RoomForm` (the one room form; `RoomEditor` is its Settings dialog), `periods.ts`, `suggestions.ts` (take-over values and changed cells), `notesExport.ts` `exportNotesCsv`, page-owned `noteWriter.svelte.ts` `NoteWriter`; member order through `courseRoster` `classOrder`.
+- Participation UI `components/participation/*`: `LessonDateBar`, `ParticipationControls`, `ParticipationList`, `SeatingView` (`fit="screen"` inside `SeatingFullscreen`, the seating view's only form), `SeatingEditor` `open()` (plans as a draft with Save/Cancel), `NameDialog` `open(name)` (rename or set one name), `RoomEditor` `open()` (a room's tables, with the usage and lost-seat warnings; also in `settings/RoomsCard`), `SeatGrid` (the editable grid), `NoteSheet` (tap-first quick sheet), `StudentLog` `open(studentId)`, `MarkPicker` (the one symbol+grade chooser), `MarkChips`, `FinalGradeSelect` over `finalGrade.ts`; symbols through `gradebook/SchemeDialog` `focus="participation"`.
 
 ## Exam editor and previews
 
