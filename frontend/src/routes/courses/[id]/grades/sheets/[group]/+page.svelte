@@ -10,7 +10,8 @@
   import type { CriterionSheet } from "#lib/api/criterionSheets";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
-  import { loadGradebook, resheetItems, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { resheetItems } from "#lib/gradebook/sheetUse";
   import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
   import { planRows } from "#lib/gradebook/sheetPlan";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";

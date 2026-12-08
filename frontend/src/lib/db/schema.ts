@@ -668,8 +668,22 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   override?: boolean;
   /** The participation suggestion this grade was taken over from (issue #389); a typed grade clears it. */
   takenFrom?: number;
+  /** Written by an AI agent through the connector (issue #387, `lib/gradebook/agentGrades.ts`): counts nowhere until `confirmedAt`, and stays afterwards so the provenance shows. */
+  agent?: GradeEntryAgent;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
+}
+
+/** An AI agent's criterion suggestion on a grade (GDPR Art. 22: the teacher confirms each student). */
+export interface GradeEntryAgent {
+  /** The agent's short reason, shown beside the suggestion. */
+  note: string;
+  /** When the agent last wrote it (ISO timestamp). */
+  at: string;
+  /** When the teacher confirmed it (ISO timestamp); absent while open. */
+  confirmedAt?: string;
+  /** When the teacher last changed the open suggestion: from then on the agent may no longer write it. */
+  editedAt?: string;
 }
 
 /** One earlier version of a participation note, kept for the legal log. */

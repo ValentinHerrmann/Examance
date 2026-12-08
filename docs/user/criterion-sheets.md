@@ -34,6 +34,8 @@ The **Plan** tab sets everything up before the first talk. Each row is a group o
 
 The **Grade** tab lists the plan by day, with each group's members below it and every entry's progress (fully graded, partly, not yet) and result. It opens on today's first talk that is not fully graded. Choose someone on the left (or with ↑/↓), tap a level or a grade for each criterion and write the comments; **Next** follows the plan. On a phone the list is a dropdown with arrows. The heading shows the topic, the day and the position in the plan. The result is shown below each grade. **Set the grade yourself** (points sheets: **Set the points yourself**) replaces the computed result; clear the field to use the computed one again.
 
+An AI agent you allowed to [suggest criteria](./agents#criterion-suggestions) fills in sheets as suggestions: a robot icon marks who has one open, and the result shows an **AI** badge with the agent's reason. Such a grade counts only once you click **AI · Confirm**.
+
 **Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation.
 
 The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).

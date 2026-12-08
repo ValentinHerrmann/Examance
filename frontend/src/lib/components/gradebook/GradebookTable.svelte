@@ -18,6 +18,7 @@
   import { compareText } from "#lib/utils/listSort";
   import { fmt } from "#lib/utils/format";
   import { planRows, slotOf } from "#lib/gradebook/sheetPlan";
+  import { isUnconfirmedAgentEntry } from "#lib/gradebook/agentGrades";
 
   interface Props {
     scheme: GradingScheme;
@@ -110,14 +111,27 @@
     return grade === null ? { text: shown } : { text: formatValue(grade), sub: shown };
   }
 
-  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; note?: string; tip?: string; changed?: boolean } {
+  function cellText(item: GradeItemRecord, sid: string): { text: string; sub?: string; provisional?: boolean; aiOpen?: boolean; note?: string; tip?: string; changed?: boolean } {
     if (item.type === "exam" && item.examId) {
       const g = examGrades.get(item.examId)?.byStudent.get(sid);
       return g ? { text: g.label, provisional: g.provisional } : { text: "" };
     }
     const entry = entryMap.get(`${item.id}|${sid}`);
     const tip = [entry?.note, slotNote(item, sid)].filter(Boolean).join(" · ") || undefined;
-    return entry ? { ...markText(entry, item), note: entry.note, tip, changed: changed.has(`${item.id}|${sid}`) } : { text: "", tip };
+    return entry ? { ...markText(entry, item), aiOpen: isUnconfirmedAgentEntry(entry), note: entry.note, tip, changed: changed.has(`${item.id}|${sid}`) } : { text: "", tip };
+  }
+
+  /** The cell's tooltip: why it does not count yet, else the points beneath the grade. */
+  function cellTitle(cell: { aiOpen?: boolean; provisional?: boolean; sub?: string }): string | undefined {
+    if (cell.aiOpen) return $t("gradebook.table.aiOpen");
+    return cell.provisional ? $t("gradebook.table.provisional") : cell.sub;
+  }
+
+  /** The editable cell's tooltip: unconfirmed agent mark first, then note/plan, else the missing hint. */
+  function buttonTitle(cell: { aiOpen?: boolean; tip?: string }, missing: boolean): string | undefined {
+    if (cell.aiOpen) return [$t("gradebook.table.aiOpen"), cell.tip].filter(Boolean).join(" · ");
+    if (cell.tip) return cell.tip;
+    return missing ? $t("gradebook.table.missing") : undefined;
   }
 
   /** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
@@ -213,16 +227,16 @@
               {@const missing = !left && value === null && !cell.text && filled.has(item.id)}
               <td class="text-center tabular-nums {missing ? hatch : ''}" style={tint(value)}>
                 {#if item.type === "exam" || readonly}
-                  <span class={cell.provisional ? "text-muted italic" : ""} title={cell.provisional ? $t("gradebook.table.provisional") : cell.sub}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
+                  <span class={cell.provisional || cell.aiOpen ? "text-muted italic" : ""} title={cellTitle(cell)}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
                 {:else}
                   <button
                     type="button"
                     class="min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset pointer-coarse:min-h-11"
-                    title={cell.tip ?? (missing ? $t("gradebook.table.missing") : undefined)}
-                    aria-label={cellLabel(name, item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "") + (missing ? `, ${$t("gradebook.table.missing")}` : "")}
+                    title={buttonTitle(cell, missing)}
+                    aria-label={cellLabel(name, item.title ?? "", cell.changed) + (cell.sub ? ` (${$t("gradebook.table.pointsOf", { points: cell.sub })})` : "") + (cell.aiOpen ? ` (${$t("gradebook.table.aiOpen")})` : "") + (missing ? `, ${$t("gradebook.table.missing")}` : "")}
                     data-cell="{item.id}|{sid}"
                     onclick={(e) => onCell(item, sid, e.currentTarget)}
-                    ><span class="leading-tight">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
+                    ><span class="leading-tight {cell.aiOpen ? 'text-muted italic' : ''}">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
                   >
                 {/if}
               </td>

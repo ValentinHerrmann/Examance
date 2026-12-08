@@ -7,7 +7,7 @@
   import SheetPicker from "#lib/components/rubrics/SheetPicker.svelte";
   import { today } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
-  import { newGradeItem, newRubricItems } from "#lib/gradebook/gradebookData";
+  import { newGradeItem, newRubricItems } from "#lib/gradebook/sheetUse";
   import { createCriterionSheet, listCriterionSheets, type CriterionSheet } from "#lib/api/criterionSheets";
   import { emptyRubric } from "#lib/gradebook/rubrics";
   import { termOf, termRange } from "#lib/gradebook/schemes";

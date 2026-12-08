@@ -1,6 +1,5 @@
 /** Courses, persistent students and enrolments (issue #374, docs/dev/courses.md). Course titles always live on the server; details, students and enrolments follow the results mode like exam students: the server in `all-server`, this browser (`db.courseDetails`, `db.rosterStudents`, `db.courseEnrolments`) in `hybrid`. The only reader and writer of those rows. */
 import { api } from '#lib/api/client';
-import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { db } from '#lib/db/db';
 import {
   decryptCourse,
@@ -18,61 +17,10 @@ import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { isTransientError } from '#lib/services/offlineQueue';
 import { captureLocal } from '#lib/trash/localTrash';
 import { stripStudent } from '#lib/participation/seating';
+import { mapApiToCourse, mapApiToEnrolment, mapApiToRosterStudent, sealedApiWith, type CourseApi, type EnrolmentApi, type SealedApi, type StudentApi } from '#lib/repositories/sealedMapping';
 
-/** A sealed payload as the API carries it (roster and gradebook rows). */
-export interface SealedApi {
-  payload_ciphertext_b64: string;
-  payload_iv_b64: string;
-  key_id_b64: string;
-}
-
-interface CourseApi {
-  id: string;
-  title: string;
-  archived_at?: string | null;
-  created_at?: string;
-  details?: SealedApi | null;
-}
-
-interface StudentApi extends SealedApi {
-  id: string;
-  updated_at?: string;
-}
-
-interface EnrolmentApi extends SealedApi {
-  id: string;
-  course_id: string;
-  student_id: string;
-  updated_at?: string;
-}
-
-/** A sealed record's payload as the API carries it. */
-export function sealedApi(record: { payloadCt?: Uint8Array; payloadIv?: Uint8Array }): SealedApi {
-  if (!record.payloadCt || !record.payloadIv) throw new Error('Record is not sealed.');
-  return {
-    payload_ciphertext_b64: uint8ArrayToBase64(record.payloadCt),
-    payload_iv_b64: uint8ArrayToBase64(record.payloadIv),
-    key_id_b64: uint8ArrayToBase64(currentKeyId()),
-  };
-}
-
-/** A sealed payload from the API as a record's fields. */
-export function sealedFields(row: SealedApi | null | undefined): { payloadCt?: Uint8Array; payloadIv?: Uint8Array } {
-  if (!row) return {};
-  return { payloadCt: base64ToUint8Array(row.payload_ciphertext_b64), payloadIv: base64ToUint8Array(row.payload_iv_b64) };
-}
-
-export function mapApiToCourse(row: CourseApi): CourseRecord {
-  return { id: row.id, title: row.title, archivedAt: row.archived_at ?? null, createdAt: row.created_at, ...sealedFields(row.details) };
-}
-
-export function mapApiToRosterStudent(row: StudentApi): RosterStudentRecord {
-  return { id: row.id, updatedAt: row.updated_at, ...sealedFields(row) };
-}
-
-export function mapApiToEnrolment(row: EnrolmentApi): EnrolmentRecord {
-  return { id: row.id, courseId: row.course_id, studentId: row.student_id, updatedAt: row.updated_at, ...sealedFields(row) };
-}
+/** A sealed record's payload as the API carries it, under the current data-key generation. */
+export const sealedApi = (record: { payloadCt?: Uint8Array; payloadIv?: Uint8Array }): SealedApi => sealedApiWith(record, currentKeyId());
 
 const studentPath = (id: string) => `/roster/students/${id}`;
 const enrolmentPath = (id: string) => `/roster/enrolments/${id}`;

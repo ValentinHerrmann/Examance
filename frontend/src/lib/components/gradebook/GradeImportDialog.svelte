@@ -6,7 +6,7 @@
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
   import { today, type CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
-  import { newGradeItem } from "#lib/gradebook/gradebookData";
+  import { newGradeItem } from "#lib/gradebook/sheetUse";
   import { marksToWrite, matchRows, parseGradeTable, planColumn, type GradeTable, type PlannedCell } from "#lib/gradebook/gradeImport";
   import type { MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry } from "#lib/gradebook/scales";

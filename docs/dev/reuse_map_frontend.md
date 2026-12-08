@@ -147,6 +147,10 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Unfinished sets of today's term, and whether a student is fully graded in a set or sheet use → only `gradebook/openSets.ts` `courseOpenSets`/`studentDone`/`gradeUnits` (also used by the home tasks).
 - Home page blocks → `components/home/*` over `lib/home/homeData.ts`.
 - Criterion sheets (#387, `docs/dev/criterion_sheets.md`) → only the pure `gradebook/rubrics.ts` (results, team copies, `rubricProgress`, validation; `DEFAULT_TEAM_MODE`), API `api/criterionSheets.ts`, editor `rubrics/RubricEditor` (full screen, each section a paper-like table `rubrics/RubricSectionTable`).
+- Who is in a course today (`isActive`, `today`) → pure `courses/enrolment.ts` (re-exported by `courseRoster.ts`; the connector imports it).
+- Sheet uses built anywhere (app or connector) → pure `gradebook/sheetUse.ts` (`newGradeItem`, `newRubricItems`, `resheetItems`, `withPlan`, `rubricEntryValue`); AI suggestions on grades → `gradebook/agentGrades.ts`.
+- API rows of courses, roster and gradebook ↔ records → pure `repositories/sealedMapping.ts` (`sealedApiWith`, `mapApiTo*`); the repositories add the current key id (`sealedApi`).
+- The "AI" badge of an agent suggestion (score rows, closing remark, criterion results) → `grading/AgentBadge`.
 - Each sheet use's own page → `routes/courses/[id]/grades/sheets/[group]` (`sheetUseHref`; tabs `components/sheetUse/*`: `SheetTab`, `PlanTab`, `GradeTab` (writes via `MarkWriter.rubric`/`rubricTeam`; who is graded through `gradebook/RubricTargetList`, result and override through `gradebook/RubricResult`), `ResultsTab`, `SettingsTab` (`GradeItemDialog inline`), the one output menu `SheetOutputs`); never a sheet dialog on the grades page.
 - Sheet tiles → `rubrics/SheetPicker`; PDFs → `gradebook/rubricPdf.ts` and `gradebook/schedulePdf.ts`.
 - A sheet use's plan (groups, order, dates, topics) → only the pure `gradebook/sheetPlan.ts` and `gradebookData.ts` `saveSheetPlan`; library edits taken over only through `resheetItems`.
