@@ -15,6 +15,8 @@
   interface Props {
     courseId: string;
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`), so dates find their term in a course over several years. */
+    startYear?: number | null;
     /** Everyone who may get a grade, in class-list order. */
     members: readonly CourseMember[];
     writer: MarkWriter;
@@ -22,7 +24,7 @@
     onDone: (items: GradeItemRecord[], undo: Undo, count: number) => void;
   }
 
-  let { courseId, scheme, members, writer, onDone }: Props = $props();
+  let { courseId, scheme, startYear = null, members, writer, onDone }: Props = $props();
 
   let isOpen = $state(false);
   let target = $state.raw<GradeItemRecord | null>(null);
@@ -129,7 +131,7 @@
     try {
       for (const [i, marks] of writes.entries()) {
         if (!marks.length) continue;
-        const item = isTarget(i) ? target! : (created.get(i) ?? newGradeItem(courseId, types[i] as GradeItemType, titleOf(i), scheme, today()));
+        const item = isTarget(i) ? target! : (created.get(i) ?? newGradeItem(courseId, types[i] as GradeItemType, titleOf(i), scheme, today(), startYear));
         created.set(i, item);
         const undo = await writer.importMarks(item, marks); // NOSONAR: one column after another, in the writer's queue
         if (!undo) throw new Error(writer.status.error);

@@ -1,14 +1,32 @@
 /** Moving a course into the next school year (issue #374): a new course with the chosen students, the scheme and the empty seating plans, the old one archived on request, both linked through `predecessorId`; the persistent students and their history stay the same. */
 
 import type { CourseRecord } from '#lib/db/schema';
+import { courseStartYear, courseYears } from '#lib/gradebook/schemes';
 import { emptySeats } from '#lib/participation/seating';
 import { courseRepository } from '#lib/repositories/rosterRepository';
-import { schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
+import { parseSchoolYear, schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
 import { enrol, isActive, type CourseMember } from './courseRoster';
 
 /** The school year a date falls in, as course text: "2026/27". */
 export function schoolYearText(date = new Date()): string {
   return schoolYearLabel(schoolYearOf(date));
+}
+
+/** How many school years a course runs (issue #408): those of its scheme's terms, 1 without a scheme. */
+export const courseSpan = (course: Pick<CourseRecord, 'gradingScheme'>): number => (course.gradingScheme ? courseYears(course.gradingScheme) : 1);
+
+/** A course's school year as shown: "2025/26–2026/27" for a course over two years, else the typed text. */
+export function courseYearsText(course: Pick<CourseRecord, 'schoolYear' | 'createdAt' | 'gradingScheme'>): string | undefined {
+  const span = courseSpan(course);
+  const start = span > 1 ? courseStartYear(course) : null;
+  return start === null ? course.schoolYear : `${schoolYearLabel(start)}–${schoolYearLabel(start + span - 1)}`;
+}
+
+/** The school year a course is listed under: its typed one, for a course over several years the current one while it runs (clamped to its first and last). */
+export function courseSectionYear(course: Pick<CourseRecord, 'schoolYear' | 'gradingScheme'>, now = new Date()): number | null {
+  const start = parseSchoolYear(course.schoolYear);
+  if (start === null) return null;
+  return Math.min(Math.max(schoolYearOf(now), start), start + courseSpan(course) - 1);
 }
 
 /** The year after "2025/26" (also "2025/2026" and "2025"); empty text gives the current school year. */

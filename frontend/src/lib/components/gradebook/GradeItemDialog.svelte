@@ -20,6 +20,8 @@
     courseId: string;
     courseTitle: string;
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`), so dates find their term in a course over several years. */
+    startYear?: number | null;
     /** Absent: a new item. */
     item?: GradeItemRecord;
     members: readonly CourseMember[];
@@ -34,7 +36,7 @@
     inline?: boolean;
   }
 
-  let { courseId, courseTitle, scheme, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose = undefined, inline = false }: Props = $props();
+  let { courseId, courseTitle, scheme, startYear = null, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose = undefined, inline = false }: Props = $props();
 
   type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
   const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
@@ -42,13 +44,14 @@
   // Local edit buffer, snapshotted on save; a snapshot, since structuredClone (and IndexedDB) refuse Svelte proxies.
   const start: GradeItemRecord = untrack(() => $state.snapshot(item) ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
   const initialScheme = untrack(() => scheme);
+  const initialStartYear = untrack(() => startYear);
   let draft = $state({
     title: start.title ?? "",
     type: start.type ?? "oral",
     customType: start.customType ?? "",
     categoryId: itemCategory(start, initialScheme) ?? "",
     date: start.date ?? "",
-    termId: itemTerm(start, initialScheme) ?? "",
+    termId: itemTerm(start, initialScheme, initialStartYear) ?? "",
     scale: start.scale ?? "course",
     maxPoints: start.maxPoints ? String(start.maxPoints) : "",
     keyPreset: (start.gradingKey?.preset && start.gradingKey.preset !== "custom" ? start.gradingKey.preset : "linear_50") as KeyPreset,
@@ -96,18 +99,18 @@
 
   function setDate(date: string) {
     draft.date = date;
-    if (!termTouched) draft.termId = termOf(date, scheme.terms) ?? draft.termId;
+    if (!termTouched) draft.termId = termOf(date, scheme.terms, startYear) ?? draft.termId;
   }
 
   /** Turning collection on starts with the term of the item's date (or today). */
   function setCollect(on: boolean) {
     draft.collect = on;
-    if (on && !draft.from) Object.assign(draft, termRange(draft.date || today(), scheme.terms));
+    if (on && !draft.from) Object.assign(draft, termRange(draft.date || today(), scheme.terms, startYear));
   }
 
   /** A collecting item sits in the term of its start; an exam's term stays derived from its date until one is chosen here. */
   function termToSave(chosen: string, from: string | undefined): string | undefined {
-    if (from) return termOf(from, scheme.terms) || undefined;
+    if (from) return termOf(from, scheme.terms, startYear) || undefined;
     return (isExam && !termTouched ? start.termId : chosen) || undefined;
   }
 

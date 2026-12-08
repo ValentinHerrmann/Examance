@@ -4,6 +4,7 @@
   import { t } from "#lib/i18n";
   import { Badge, Button, Card, Icon } from "#lib/components/ui";
   import type { CourseRecord } from "#lib/db/schema";
+  import { courseYearsText } from "#lib/courses/rollover";
   import type { OpenSet } from "#lib/gradebook/openSets";
   import { fmt } from "#lib/utils/format";
   import { courseGradesHref, courseStartHref, newGradeHref } from "#lib/utils/links";
@@ -29,7 +30,7 @@
 <Card class="flex h-full flex-col gap-2 transition-colors hover:border-line-hover">
   <a href={courseStartHref(course.id, active)} class="flex min-w-0 flex-1 flex-col gap-1 rounded-md no-underline focus-visible:outline-2">
     <span class="truncate text-base font-semibold text-content">{course.title}</span>
-    <span class="text-sm text-muted">{[course.subject, course.schoolYear].filter(Boolean).join(" · ") || " "}</span>
+    <span class="text-sm text-muted">{[course.subject, courseYearsText(course)].filter(Boolean).join(" · ") || " "}</span>
     <span class="flex flex-wrap gap-1">
       <Badge severity="info" size="xs">{$t("courses.studentsCount", { count: active })}</Badge>
       {#if left}<Badge severity="secondary" size="xs">{$t("courses.leftCount", { count: left })}</Badge>{/if}

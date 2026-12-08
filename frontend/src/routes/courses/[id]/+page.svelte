@@ -14,6 +14,7 @@
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import StudentImport from "#lib/components/students/StudentImport.svelte";
   import type { CourseRecord, ExamRecord, StudentRecord } from "#lib/db/schema";
+  import { courseSpan, courseYearsText } from "#lib/courses/rollover";
   import { addTypedStudent, applyCourseImport, asListRow, loadRoster, membersOf, type RosterData } from "#lib/courses/courseRoster";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { examRepository } from "#lib/repositories/examRepository";
@@ -43,7 +44,7 @@
   let readonly = $derived(!!course?.archivedAt);
   let predecessor = $derived(course?.predecessorId ? data?.courses.find((c) => c.id === course?.predecessorId) : undefined);
   let successors = $derived(data?.courses.filter((c) => c.predecessorId === courseId) ?? []);
-  let subtitle = $derived([course?.subject, course?.schoolYear, course?.grade && $t("courses.detail.grade", { grade: course.grade })].filter(Boolean).join(" · ") || undefined);
+  let subtitle = $derived([course?.subject, course && courseYearsText(course), course?.grade && $t("courses.detail.grade", { grade: course.grade })].filter(Boolean).join(" · ") || undefined);
 
   const key = () => get(sessionStore).sessionKey;
 
@@ -112,7 +113,8 @@
   {#snippet actions()}
     {#if !readonly}
       <Button variant="outlined" icon={faUserPlus} onClick={() => (adding = true)}>{$t("courses.detail.addStudent")}</Button>
-      <Button variant="outlined" icon={faForward} onClick={() => (rolling = true)}>{$t("courses.detail.rollover")}</Button>
+      <!-- A course over several school years ends with them (Oberstufe, issue #408): no next year to move into. -->
+      {#if course && courseSpan(course) === 1}<Button variant="outlined" icon={faForward} onClick={() => (rolling = true)}>{$t("courses.detail.rollover")}</Button>{/if}
     {/if}
     <Menu label={$t("courses.detail.more")} icon={actionIcons.more} align="end">
       <MenuItem icon={actionIcons.edit} disabled={busy} onSelect={() => (editing = true)}>{$t("courses.detail.edit")}</MenuItem>
@@ -152,8 +154,8 @@
       {#if predecessor || successors.length}
         <Panel title={$t("courses.detail.years")}>
           <ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-            {#if predecessor}<li>{$t("courses.detail.previous")}: <a href={courseHref(predecessor.id)} class="text-accent">{predecessor.title}</a> {predecessor.schoolYear ?? ""}</li>{/if}
-            {#each successors as next (next.id)}<li>{$t("courses.detail.next")}: <a href={courseHref(next.id)} class="text-accent">{next.title}</a> {next.schoolYear ?? ""}</li>{/each}
+            {#if predecessor}<li>{$t("courses.detail.previous")}: <a href={courseHref(predecessor.id)} class="text-accent">{predecessor.title}</a> {courseYearsText(predecessor) ?? ""}</li>{/if}
+            {#each successors as next (next.id)}<li>{$t("courses.detail.next")}: <a href={courseHref(next.id)} class="text-accent">{next.title}</a> {courseYearsText(next) ?? ""}</li>{/each}
           </ul>
         </Panel>
       {/if}

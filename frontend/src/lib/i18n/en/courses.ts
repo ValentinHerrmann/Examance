@@ -15,6 +15,7 @@ export const courses: Translations['courses'] = {
         titleHint: 'For example “10a Maths”. Like the class on an exam, the name is stored unencrypted.',
         subject: 'Subject',
         schoolYear: 'School year',
+        schoolYearFirst: 'The course runs over two school years: enter the first one.',
         grade: 'Grade',
         notes: 'Notes',
     },

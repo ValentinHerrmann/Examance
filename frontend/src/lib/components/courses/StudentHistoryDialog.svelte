@@ -5,6 +5,7 @@
   import { t } from "#lib/i18n";
   import { Alert, Button, Modal, Spinner, actionIcons } from "#lib/components/ui";
   import type { CourseRecord, EnrolmentRecord, ExamRecord, RosterStudentRecord } from "#lib/db/schema";
+  import { courseYearsText } from "#lib/courses/rollover";
   import { examRepository } from "#lib/repositories/examRepository";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { sessionStore } from "#lib/stores/session";
@@ -71,7 +72,7 @@
         {#each memberships as { course, enrolment } (enrolment.id)}
           <li class="flex flex-wrap gap-x-2">
             <a href={courseHref(course.id)} class="text-accent">{course.title}</a>
-            {#if course.schoolYear}<span class="text-muted">{course.schoolYear}</span>{/if}
+            {#if course.schoolYear}<span class="text-muted">{courseYearsText(course)}</span>{/if}
             {#if enrolment.leftOn}<span class="text-muted">{$t("courses.roster.leftOn", { date: $fmt.date(enrolment.leftOn) })}</span>{/if}
           </li>
         {/each}

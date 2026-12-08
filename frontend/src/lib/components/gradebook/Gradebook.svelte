@@ -13,6 +13,8 @@
 
   interface Props {
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`), so dates find their term in a course over several years. */
+    startYear?: number | null;
     items: readonly GradeItemRecord[];
     members: readonly CourseMember[];
     entries: readonly GradeEntryRecord[];
@@ -32,9 +34,9 @@
     courseId: string;
   }
 
-  let { scheme, items, members, entries, examGrades, valueOf, finals, readonly = false, changed = new Set<string>(), onCell, onEditItem, onStudent = undefined, courseId }: Props = $props();
+  let { scheme, startYear = null, items, members, entries, examGrades, valueOf, finals, readonly = false, changed = new Set<string>(), onCell, onEditItem, onStudent = undefined, courseId }: Props = $props();
 
-  let view = $derived(buildView({ scheme, items, members, entries, examGrades, valueOf, changed, formatDate: (d) => $fmt.date(d) }));
+  let view = $derived(buildView({ scheme, items, members, entries, examGrades, valueOf, changed, formatDate: (d) => $fmt.date(d), startYear }));
   /** Sorting: best first, worst first, then the class order again; never remembered. */
   let sort = $state.raw<GradebookSort>(null);
   let rows = $derived(sortedRows(view.rows, sort, scheme, valueOf));

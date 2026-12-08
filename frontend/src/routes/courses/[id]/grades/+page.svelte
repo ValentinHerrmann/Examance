@@ -21,8 +21,10 @@
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
+  import { courseYearsText } from "#lib/courses/rollover";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
   import { yearReportTerm } from "#lib/gradebook/gradebookView";
+  import { courseStartYear } from "#lib/gradebook/schemes";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
@@ -63,6 +65,7 @@
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
+  let startYear = $derived(course ? courseStartYear(course) : null);
   let readonly = $derived(!!course?.archivedAt);
   let members = $derived(classOrder(data?.members ?? []));
   let activeMembers = $derived(members.filter((m) => isActive(m.enrolment)));
@@ -309,7 +312,7 @@
   });
 </script>
 
-<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" fill={!$isPhone} subtitle={course?.schoolYear} helpTopic="gradebook" onRetry={reload}>
+<CoursePageFrame {courseId} course={data?.course} loading={!data && !missing} {loadError} errorTitle={$t("gradebook.loadFailed")} fallbackTitle={$t("gradebook.title")} active="grades" fill={!$isPhone} subtitle={course && courseYearsText(course)} helpTopic="gradebook" onRetry={reload}>
   {#snippet actions()}
     {#if scheme && !readonly}
       <Button size="sm" icon={faPlus} onClick={() => (newGradeOpen = true)} disabled={!activeMembers.length}>{$t("gradebook.newGrade.title")}</Button>
@@ -346,6 +349,7 @@
       {:else}
         <Gradebook
           {scheme}
+          {startYear}
           items={data.items}
           {members}
           entries={data.entries}
@@ -375,6 +379,7 @@
     courseId={course.id}
     courseTitle={course.title}
     {scheme}
+    {startYear}
     item={itemDialog.item}
     members={activeMembers}
     key={key()}
@@ -385,7 +390,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} {startYear} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}
@@ -431,7 +436,7 @@
 {/if}
 {#if course && scheme}
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} writer={noteWriter} {readonly} />
-  <StudentInsight bind:this={insight} {scheme} items={data?.items ?? []} {members} {valueOf} />
-  <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {members} {writer} onDone={imported} />
+  <StudentInsight bind:this={insight} {scheme} {startYear} items={data?.items ?? []} {members} {valueOf} />
+  <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {startYear} {members} {writer} onDone={imported} />
 {/if}
 <FloatingNotice bind:this={notice} placement="bottom" />

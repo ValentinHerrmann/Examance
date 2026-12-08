@@ -7,7 +7,7 @@
   import type { CourseRecord } from "#lib/db/schema";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { sessionStore } from "#lib/stores/session";
-  import { schoolYearText } from "#lib/courses/rollover";
+  import { courseSpan, schoolYearText } from "#lib/courses/rollover";
 
   interface Props {
     /** The course to edit; none creates one. */
@@ -64,7 +64,7 @@
       <Field label={$t("courses.fields.subject")}>
         {#snippet children({ id })}<TextInput {id} bind:value={subject} disabled={busy} />{/snippet}
       </Field>
-      <Field label={$t("courses.fields.schoolYear")}>
+      <Field label={$t("courses.fields.schoolYear")} hint={initial && courseSpan(initial) > 1 ? $t("courses.fields.schoolYearFirst") : undefined}>
         {#snippet children({ id })}<TextInput {id} bind:value={schoolYear} placeholder="2026/27" disabled={busy} />{/snippet}
       </Field>
       <Field label={$t("courses.fields.grade")}>

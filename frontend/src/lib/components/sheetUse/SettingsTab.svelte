@@ -12,6 +12,8 @@
   interface Props {
     courseTitle: string;
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`). */
+    startYear?: number | null;
     items: readonly GradeItemRecord[];
     members: readonly CourseMember[];
     entries: readonly GradeEntryRecord[];
@@ -20,7 +22,7 @@
     onDeleted: () => void;
   }
 
-  let { courseTitle, scheme, items, members, entries, keyOf, onSaved, onDeleted }: Props = $props();
+  let { courseTitle, scheme, startYear = null, items, members, entries, keyOf, onSaved, onDeleted }: Props = $props();
 
   let chosenId = $state("");
   let item = $derived(items.find((i) => i.id === chosenId) ?? items[0]);
@@ -56,7 +58,7 @@
   {/if}
   {#if item}
     {#key item.id}
-      <GradeItemDialog inline courseId={item.courseId} {courseTitle} {scheme} {item} {members} key={keyOf()} {entries} {onSaved} />
+      <GradeItemDialog inline courseId={item.courseId} {courseTitle} {scheme} {startYear} {item} {members} key={keyOf()} {entries} {onSaved} />
     {/key}
   {/if}
   <section class="mt-4 border-t border-line pt-4">

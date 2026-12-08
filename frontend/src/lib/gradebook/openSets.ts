@@ -3,7 +3,7 @@
 import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeItemType } from '#lib/db/schema';
 import { isActive, membersOf, type RosterData } from '#lib/courses/courseRoster';
 import { rubricProgress } from '#lib/gradebook/rubrics';
-import { termOf, termRange } from '#lib/gradebook/schemes';
+import { courseStartYear, termOf, termRange } from '#lib/gradebook/schemes';
 import { courseGradesHref, courseParticipationHref, sheetUseHref } from '#lib/utils/links';
 import { isUnconfirmedAgentEntry } from './agentGrades';
 
@@ -55,9 +55,10 @@ function hrefOf(courseId: string, key: string, first: GradeItemRecord): Pick<Ope
 export function openSets(course: CourseRecord, items: readonly GradeItemRecord[], entryOf: EntryOf, activeIds: readonly string[], today: string): OpenSet[] {
   const terms = course.gradingScheme?.terms;
   if (!terms || !activeIds.length) return [];
-  const term = termOf(today, terms);
+  const startYear = courseStartYear(course);
+  const term = termOf(today, terms, startYear);
   // Term ids repeat every school year: a dated set counts only inside today's term range, so last year's term never shows as open.
-  const { from, to } = termRange(today, terms);
+  const { from, to } = termRange(today, terms, startYear);
   const inTerm = (i: GradeItemRecord) => (i.date ? i.date >= from && i.date <= to : i.termId === term);
   const own = items.filter((i) => i.courseId === course.id && i.type !== 'exam' && i.type !== 'final' && inTerm(i));
   const sets: OpenSet[] = [];

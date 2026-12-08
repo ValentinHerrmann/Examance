@@ -44,6 +44,19 @@ describe('defaultOpen', () => {
   });
 });
 
+describe('four half-years (issue #408)', () => {
+  it('heads with the latest half-year that has a value, the 2nd school year included', () => {
+    const [h1, , h3, h4] = oberstufe.terms;
+    expect(headlineAverage(oberstufe, new Map([[h1.id, avg(11)], [h3.id, avg(7)], [h4.id, avg(null)]]), null)).toEqual({ value: 7, termId: h3.id });
+    expect(defaultOpen(oberstufe, [{ terms: new Map([[h1.id, avg(11)], [h3.id, avg(7)]]) }])).toEqual(new Set([h3.id]));
+  });
+  it('places exams of the second school year by the course start year', () => {
+    const cols = yearColumns(oberstufe, [item('a', '2025-10-01', { termId: undefined }), item('b', '2026-10-01', { termId: undefined })], 2025);
+    expect(cols.map((c) => c.termId)).toEqual(['h1', 'h3']);
+    expect(cols.map((c) => c.termStart)).toEqual([false, true]);
+  });
+});
+
 describe('parseOpen', () => {
   it('reads a stored list of block ids and ignores anything else', () => {
     expect(parseOpen('["h1","year"]')).toEqual(new Set(['h1', 'year']));

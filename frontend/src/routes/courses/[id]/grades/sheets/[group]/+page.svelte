@@ -12,6 +12,7 @@
   import type { GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
   import { resheetItems } from "#lib/gradebook/sheetUse";
+  import { courseStartYear } from "#lib/gradebook/schemes";
   import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
   import { planRows } from "#lib/gradebook/sheetPlan";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -159,7 +160,7 @@
       {:else if tab === "results"}
         <ResultsTab {scheme} {items} {members} {rows} {writer} onOpen={(student) => setTab("grade", { student })} />
       {:else}
-        <SettingsTab courseTitle={course.title} {scheme} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
+        <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
       {/if}
     </div>
   {/if}

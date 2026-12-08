@@ -5,21 +5,21 @@ import { defaultCategory, termOf } from './schemes';
 import { rubricMax, rubricValue } from './rubrics';
 import { columnDate, type SheetPlan } from './sheetPlan';
 
-/** A fresh item of *type* dated *date* with the scheme's defaults (category, term, course scale, weight 1); stored with its first grade. */
-export function newGradeItem(courseId: string, type: GradeItemType, title: string, scheme: GradingScheme, date: string): GradeItemRecord {
-  return { id: crypto.randomUUID(), courseId, type, title, date, termId: termOf(date, scheme.terms), categoryId: defaultCategory(type, scheme), weight: 1 };
+/** A fresh item of *type* dated *date* with the scheme's defaults (category, term in the course starting in *startYear*, course scale, weight 1); stored with its first grade. */
+export function newGradeItem(courseId: string, type: GradeItemType, title: string, scheme: GradingScheme, date: string, startYear?: number | null): GradeItemRecord {
+  return { id: crypto.randomUUID(), courseId, type, title, date, termId: termOf(date, scheme.terms, startYear), categoryId: defaultCategory(type, scheme), weight: 1 };
 }
 
 /** A deep copy of plain JSON data; unlike structuredClone it also takes a Svelte state proxy. */
 const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T; // NOSONAR: structuredClone throws on Svelte state proxies
 
 /** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
-export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string): GradeItemRecord[] {
+export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string, startYear?: number | null): GradeItemRecord[] {
   const group = crypto.randomUUID();
   const content = plainCopy(sheet.content);
   return content.grades.map((grade) => {
     const title = content.grades.length > 1 ? `${sheet.name}: ${grade.title}` : sheet.name;
-    const base = newGradeItem(courseId, type, title, scheme, date);
+    const base = newGradeItem(courseId, type, title, scheme, date, startYear);
     const points = content.mode === 'points';
     return {
       ...base,

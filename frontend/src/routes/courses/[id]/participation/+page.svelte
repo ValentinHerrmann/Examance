@@ -19,11 +19,12 @@
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
+  import { courseYearsText } from "#lib/courses/rollover";
   import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
   import { newGradeItem } from "#lib/gradebook/sheetUse";
   import { MarkWriter, type Mark, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry } from "#lib/gradebook/scales";
-  import { termOf, termRange } from "#lib/gradebook/schemes";
+  import { courseStartYear, termOf, termRange } from "#lib/gradebook/schemes";
   import { statsByStudent, studentStats, type StudentStats } from "#lib/participation/notes";
   import { takeOverMarks } from "#lib/participation/suggestions";
   import { NoteWriter, type NoteOutcome } from "#lib/participation/noteWriter.svelte";
@@ -133,10 +134,11 @@
     creating = true;
     actionError = "";
     try {
-      const range = termRange(today(), scheme.terms);
-      const term = scheme.terms.find((x) => x.id === termOf(today(), scheme?.terms ?? []))?.name;
+      const startYear = courseStartYear(data.course);
+      const range = termRange(today(), scheme.terms, startYear);
+      const term = scheme.terms.find((x) => x.id === termOf(today(), scheme?.terms ?? [], startYear))?.name;
       const title = term ? $t("participation.period.titleTerm", { term }) : $t("participation.period.title");
-      const item = { ...newGradeItem(data.course.id, "oral", title, scheme, range.from), participation: range };
+      const item = { ...newGradeItem(data.course.id, "oral", title, scheme, range.from, startYear), participation: range };
       await gradeItemRepository.save(item, key());
       data = { ...data, items: [...data.items, item], stored: new Set([...data.stored, item.id]) };
       selectPeriod(item.id);
@@ -274,7 +276,7 @@
   errorTitle={$t("participation.loadFailed")}
   fallbackTitle={$t("participation.title")}
   active="participation"
-  subtitle={course?.schoolYear}
+  subtitle={course && courseYearsText(course)}
   helpTopic="participation"
   onRetry={reload}
 >

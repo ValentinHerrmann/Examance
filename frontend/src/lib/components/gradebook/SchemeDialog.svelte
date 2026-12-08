@@ -5,7 +5,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, ConfirmDialog, Field, Modal, OptionTile, Radio, Select, Switch, TextInput } from "#lib/components/ui";
   import type { CourseRecord, CourseScale, GradingScheme, ParticipationThreshold } from "#lib/db/schema";
-  import { SCHEME_TEMPLATES, applyTemplate, newCategoryId, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
+  import { SCHEME_TEMPLATES, applyTemplate, courseYears, newCategoryId, orderedTerms, newTermId, schemeFromTemplate, schemeInvalid, symbolRenames, withScale, type SchemeLabel, type SchemeTemplateId } from "#lib/gradebook/schemes";
   import { gradesToConvert, renameSymbols, saveScheme, symbolsInUse, type GradebookData } from "#lib/gradebook/gradebookData";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { riskThresholdOf } from "#lib/gradebook/insights";
@@ -56,6 +56,20 @@
   function removeSymbol(i: number) {
     draft.symbols = draft.symbols.filter((_, j) => j !== i);
     symbolFrom = symbolFrom.filter((_, j) => j !== i);
+  }
+
+  /** Derived from the terms, so it turns off once every term is back in the first year; the switch only turns it on, so no term moves silently. */
+  let twoYears = $derived(courseYears(draft) > 1);
+
+  /** The last term moves into the second school year, which then has a term. */
+  function setTwoYears(on: boolean) {
+    if (on && !twoYears && draft.terms.length) draft.terms[draft.terms.length - 1].yearOffset = 1;
+    draft.templateId = "custom";
+  }
+
+  function setTermYear(i: number, offset: number) {
+    draft.terms[i].yearOffset = offset || undefined;
+    draft.templateId = "custom";
   }
 
   function setScale(scale: CourseScale) {
@@ -126,6 +140,8 @@
     try {
       const next = $state.snapshot(draft) as GradingScheme;
       next.symbols = next.symbols.map((s) => ({ ...s, symbol: s.symbol.trim() }));
+      // Stored in course order, so every list of the terms reads first to last.
+      next.terms = orderedTerms(next.terms);
       const renames = symbolRenames(symbolFrom, next.symbols);
       await renameSymbols(course.id, renames, key);
       const saved = await saveScheme(course, next, key, gradebook);
@@ -237,6 +253,12 @@
                   draft.templateId = "custom";
                 }}
               />
+              {#if twoYears}
+                <Select size="sm" class="w-40" value={String(term.yearOffset ?? 0)} aria-label={$t("gradebook.scheme.termYear")} onchange={(e: Event) => setTermYear(i, Number((e.currentTarget as HTMLSelectElement).value))}>
+                  <option value="0">{$t("gradebook.scheme.firstYear")}</option>
+                  <option value="1">{$t("gradebook.scheme.secondYear")}</option>
+                </Select>
+              {/if}
               <Button
                 iconOnly
                 size="sm"
@@ -253,6 +275,10 @@
         <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(draft), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
           {$t("gradebook.scheme.addTerm")}
         </Button>
+        <div class="mt-3">
+          <Switch checked={twoYears} disabled={twoYears} label={$t("gradebook.scheme.twoYears")} onChange={setTwoYears} />
+          <p class="mt-1 mb-0 text-sm text-muted">{$t(twoYears ? "gradebook.scheme.twoYearsLocked" : "gradebook.scheme.twoYearsHint")}</p>
+        </div>
       </section>
     {/if}
 
