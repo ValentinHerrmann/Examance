@@ -11,7 +11,7 @@ export function newGradeItem(courseId: string, type: GradeItemType, title: strin
 }
 
 /** A deep copy of plain JSON data; unlike structuredClone it also takes a Svelte state proxy. */
-const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T; // NOSONAR: structuredClone throws on Svelte state proxies
 
 /** The items of one use of a criterion sheet (issue #387): one per grade of the sheet, sharing a `rubricGroup`, titled by the grade when the sheet has several. Points sheets are raw points with the sheet's maximum. */
 export function newRubricItems(courseId: string, type: GradeItemType, sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme, date: string): GradeItemRecord[] {

@@ -26,9 +26,9 @@ export async function loadRoster(key: CryptoKey | null): Promise<RosterData> {
   return { courses, students, enrolments };
 }
 
-import { isActive, today } from './enrolment';
+import { today } from './enrolment';
 
-export { isActive, today };
+export { isActive, today } from './enrolment';
 
 /** The members of one course; enrolments whose student is gone are left out. */
 export function membersOf(courseId: string, data: Pick<RosterData, 'students' | 'enrolments'>): CourseMember[] {

@@ -58,7 +58,7 @@ function gradesOf(book: CourseBook, items: GradeItemRecord[], scheme: GradingSch
     return {
       item_id: item.id,
       rows: e?.criteria,
-      result: e && e.value !== undefined ? formatEntry(e, item, scheme) : undefined,
+      result: e?.value === undefined ? undefined : formatEntry(e, item, scheme),
       typed_by_teacher: e?.override || undefined,
       ai: e?.agent ? { note: e.agent.note, confirmed: !!e.agent.confirmedAt } : undefined,
       unreadable: e?.decryptFailed || undefined,
@@ -156,7 +156,7 @@ function columnOf(items: GradeItemRecord[], itemId: string | undefined): GradeIt
 
 /** The slot of the suggestion's target, and the group it writes for (only through slot_id). */
 function targetOf(rows: PlanRow[], s: Suggestion): { slot: PlanRow; team: PlanRow['team'] } {
-  if (!s.student_id === !s.slot_id) throw new Error('give either student_id or slot_id');
+  if (Boolean(s.student_id) === Boolean(s.slot_id)) throw new Error('give either student_id or slot_id');
   if (s.slot_id) {
     const slot = rows.find((r) => r.slot.id === s.slot_id);
     if (!slot) throw new Error(`no slot ${s.slot_id}`);
