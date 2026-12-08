@@ -106,6 +106,17 @@ The table shows per term (and, when the structure has it, for the whole year) th
 
 The **Report** column takes the grade you decide yourself for the term; it does not change the averages.
 
+## Reading the table {#reading}
+
+- **Colours**: every grade and average is tinted in its grade colour (green good, red poor). Provisional exam grades stay uncoloured.
+- **Hatched cells**: a grade is missing although at least half of the class already has one.
+- **Overall**: the arrow compares the latest three grades with the earlier ones (up = improving); the small number beneath is the distance to the class average, green when better. A red outline and a warning sign at the name mark students at risk. Set the threshold in the grading structure (empty: 4.5 or worse, or below 5 points).
+- **Development**: a small line of the student's grades over time; the dashed line is the class average.
+- **Class average row**: the six small bars show how many grades fall on each grade step.
+- **Sorting**: click a column header to sort best first, again for worst first, a third time for the class list order. Students who left always stay at the bottom.
+- **A student's school year**: click a name for the whole year in one chart, the term and category averages beside the class's, and which quarter of the class the student is in.
+- **Class development**: the chart above the table shows the class average per grade over time with the range from the best to the worst mark; click its title to fold it away.
+
 ## Privacy {#privacy}
 
 Grades, notes, titles and groups are encrypted and stored where your results live: on the server in “everything on the server” mode, only in this browser in hybrid mode. They move along when you [switch the storage mode](settings.md#switching), are part of a workspace [backup](backup.md), go to the [trash](trash.md) when deleted, and are part of a student's data export and erasure in **History**.

@@ -106,6 +106,17 @@ Die Tabelle zeigt je Halbjahr (und, wenn das Schema es vorsieht, für das ganze 
 
 In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr selbst festlegen; sie ändert die Durchschnitte nicht.
 
+## Die Tabelle lesen {#reading}
+
+- **Farben**: Jede Note und jeder Durchschnitt ist in der Farbe der Notenstufe hinterlegt (grün gut, rot schwach). Vorläufige Prüfungsnoten bleiben ohne Farbe.
+- **Schraffierte Zellen**: Eine Note fehlt, obwohl mindestens die Hälfte der Klasse schon eine hat.
+- **Gesamt**: Der Pfeil vergleicht die letzten drei Noten mit den früheren (nach oben = besser); die kleine Zahl darunter ist der Abstand zum Klassenschnitt, grün, wenn besser. Ein roter Rahmen und ein Warndreieck am Namen markieren gefährdete Schüler. Die Schwelle legen Sie im Bewertungsschema fest (leer: 4,5 oder schlechter bzw. unter 5 Punkten).
+- **Verlauf**: eine kleine Linie der Noten über die Zeit; gestrichelt der Klassenschnitt.
+- **Zeile Klassendurchschnitt**: Die sechs kleinen Balken zeigen, wie viele Noten auf jede Notenstufe fallen.
+- **Sortieren**: Ein Klick auf eine Spaltenüberschrift sortiert die Besten nach oben, ein zweiter die Schwächsten, ein dritter stellt die Klassenliste wieder her. Ausgetretene Schüler bleiben immer unten.
+- **Schuljahr eines Schülers**: Ein Klick auf den Namen zeigt das ganze Schuljahr in einem Diagramm, die Halbjahres- und Kategorienschnitte neben denen der Klasse und in welchem Viertel der Klasse der Schüler liegt.
+- **Verlauf der Klasse**: Das Diagramm über der Tabelle zeigt den Klassenschnitt je Note über die Zeit mit der Spanne von der besten bis zur schlechtesten Note; ein Klick auf den Titel klappt es ein.
+
 ## Datenschutz {#privacy}
 
 Noten, Notizen, Titel und Gruppen werden verschlüsselt und dort gespeichert, wo Ihre Ergebnisse liegen: auf dem Server im Modus „alles auf dem Server“, nur in diesem Browser im Hybrid-Modus. Beim [Wechsel des Speichermodus](settings.md#switching) ziehen sie mit um, sie sind Teil einer [Sicherung](backup.md) des ganzen Arbeitsbereichs, kommen beim Löschen in den [Papierkorb](trash.md) und gehören zum Datenexport und zur Löschung eines Schülers unter **Verlauf**.

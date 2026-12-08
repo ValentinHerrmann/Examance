@@ -10,6 +10,8 @@
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
+  import ClassTrend from "#lib/components/gradebook/ClassTrend.svelte";
+  import StudentInsight from "#lib/components/gradebook/StudentInsight.svelte";
   import ExamCategoryPrompt from "#lib/components/gradebook/ExamCategoryPrompt.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
   import GradeImportDialog from "#lib/components/gradebook/GradeImportDialog.svelte";
@@ -49,6 +51,7 @@
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   let importer: ReturnType<typeof GradeImportDialog> | undefined = $state();
   let log: ReturnType<typeof StudentLog> | undefined = $state();
+  let insight: ReturnType<typeof StudentInsight> | undefined = $state();
   let notesFailed = $state(false);
   /** "Later" on the exam category question: asked again on the next visit. */
   let examPromptLater = $state(false);
@@ -337,6 +340,7 @@
         <Alert severity="info" class="mb-4">{$t("gradebook.unlinked", { count: unlinked })}</Alert>
       {/if}
 
+      <ClassTrend {scheme} items={data.items} ids={activeMembers.map((m) => m.student.id)} {valueOf} {scope} />
       <Panel bare>
         {#snippet actions()}
           <Field compact label={$t("gradebook.scope")} class="w-48">
@@ -365,6 +369,7 @@
             onCell={openCell}
             {courseId}
             onEditItem={editItem}
+            onStudent={(id) => insight?.open(id)}
           />
         {/if}
       </Panel>
@@ -440,6 +445,7 @@
 {/if}
 {#if course && scheme}
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} writer={noteWriter} {readonly} />
+  <StudentInsight bind:this={insight} {scheme} items={data?.items ?? []} {members} {valueOf} />
   <GradeImportDialog bind:this={importer} courseId={course.id} {scheme} {members} {writer} onDone={imported} />
 {/if}
 <FloatingNotice bind:this={notice} placement="bottom" />
