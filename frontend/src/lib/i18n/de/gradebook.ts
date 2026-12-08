@@ -1,13 +1,12 @@
 export const gradebook = {
     title: 'Notenbuch',
     loadFailed: 'Das Notenbuch konnte nicht geladen werden.',
-    scope: 'Zeitraum',
     wholeYear: 'Ganzes Schuljahr',
     examsFailed: 'Die Noten dieser Prüfungen konnten nicht geladen werden:',
     unlinked: '{count} bewertete Prüfungsarbeit(en) gehören zu keinem Schüler des Kurses. Gleichen Sie die Prüfung auf ihrer Seite „Schüler“ mit dem Kurs ab, damit ihre Noten hier erscheinen.',
     noStudents: 'Dieser Kurs hat noch keine Schüler.',
     toStudents: 'Zur Schülerliste',
-    legend: 'Durchschnitte auf zwei Stellen, nicht gerundet. Kursiv: vorläufige Prüfungsnoten (noch nicht alle Aufgaben bewertet), sie zählen noch nicht. * = mit Notiz. Zellfarbe = Notenstufe; schraffiert = fehlt, obwohl die meisten schon eine Note haben; Warndreieck = gefährdet; der Pfeil vergleicht die letzten drei Noten mit den früheren, die Zahl unter dem Gesamtschnitt zeigt den Abstand zum Klassenschnitt. Ein Klick auf eine Spaltenüberschrift sortiert, ein Klick auf den Namen zeigt das Schuljahr der Schülerin oder des Schülers.',
+    legend: 'Das ganze Schuljahr: alle Noten nach Datum (gestrichelte Linie = neues Halbjahr), danach je Halbjahr die Schnitte und die Zeugnisnote. Durchschnitte auf zwei Stellen, nicht gerundet. Kursiv: vorläufige Prüfungsnoten (noch nicht alle Aufgaben bewertet), sie zählen noch nicht. * = mit Notiz. Zellfarbe = Notenstufe; die feine Linie hinter den Noten zeigt den Verlauf; schraffiert = fehlt, obwohl die meisten schon eine Note haben; Warndreieck = gefährdet; der Pfeil vergleicht die letzten drei Noten mit den früheren, die Zahl darunter zeigt den Abstand zum Klassenschnitt. Zeugnisnote ohne Hintergrund = Vorschlag aus dem Schnitt (x,51–x,55: der Pfeil zeigt, dass auch die bessere Note möglich ist); mit Hintergrund = eingetragen. Ein Klick auf eine Spaltenüberschrift sortiert, ein Klick auf den Namen zeigt das Schuljahr der Schülerin oder des Schülers.',
     enterGrade: 'Note eintragen',
     openSets: {
         label: 'Offene Noten in diesem Halbjahr',
@@ -401,7 +400,21 @@ export const gradebook = {
         trendDetail: 'letzte drei: {recent}, davor: {before}',
         delta: 'Abstand zum Klassenschnitt {value}',
         sparkline: 'Verlauf von {student}: {values}',
+        year: 'Schuljahr',
+        termAverages: 'Ø {term}',
+        categoryTag: 'Kategorie: {category}',
+        suggestion: 'Vorschlag aus dem Schnitt; noch nicht eingetragen',
+        suggestionLabel: 'Vorschlag {grade}',
+        couldAlsoBe: 'Könnte auch eine {grade} sein',
+        classSparkline: 'Verlauf des Klassenschnitts: {values}',
         distribution: 'Verteilung nach Notenstufe: {counts}',
+    },
+    cards: {
+        sort: 'Reihenfolge',
+        classOrder: 'Klassenliste',
+        byName: 'Name A–Z',
+        bestFirst: 'Bester Schnitt zuerst',
+        worstFirst: 'Schwächster Schnitt zuerst',
     },
     insight: {
         quartile: '{quartile}. Viertel der Klasse',
@@ -412,10 +425,5 @@ export const gradebook = {
         classShort: 'Klasse',
         student: 'Schüler/in',
         noGrades: 'Noch keine Noten in diesem Schuljahr.',
-    },
-    classTrend: {
-        title: 'Verlauf der Klasse',
-        legend: 'Klassenschnitt je Note; die Fläche reicht von der besten bis zur schlechtesten Note.',
-        chartLabel: 'Klassenschnitt je Note: {values}',
     },
 } as const;

@@ -1,0 +1,207 @@
+/** The course grade table's shared row model (docs/dev/gradebook.md "Visualisation"): the year's columns by date, each student's per-term and year averages, sorting and the cell descriptions, read alike by the table (md and up) and the phone cards. Pure. */
+import type { CourseMember } from '#lib/courses/courseRoster';
+import { isActive } from '#lib/courses/courseRoster';
+import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
+import { studentAverages, type StudentAverages, type ValueOf } from './averages';
+import type { ExamGrades } from './examGrades';
+import { isUnconfirmedAgentEntry } from './agentGrades';
+import { mostlyFilled, sortRows, type SortDirection } from './insights';
+import { entryValue, formatEntry, formatGrade, gradeStep, itemScale } from './scales';
+import { itemCategory, itemTerm } from './schemes';
+import { planRows, slotOf, type PlanRow } from './sheetPlan';
+import { compareText } from '#lib/utils/listSort';
+
+export interface YearColumn {
+  item: GradeItemRecord;
+  termId: string | undefined;
+  /** The first column of a new term (a dashed border in the table, a divider on the cards). */
+  termStart: boolean;
+}
+
+/** Every graded item of the year (no final grades, only categories still in the scheme) by date, then title. */
+export function yearColumns(scheme: GradingScheme, items: readonly GradeItemRecord[]): YearColumn[] {
+  const known = new Set(scheme.categories.map((c) => c.id));
+  const ordered = items
+    .filter((i) => i.type !== 'final' && known.has(itemCategory(i, scheme) ?? ''))
+    .sort((a, b) => compareText(a.date ?? '', b.date ?? '') || compareText(a.title ?? '', b.title ?? ''));
+  return ordered.map((item, i) => {
+    const termId = itemTerm(item, scheme);
+    return { item, termId, termStart: i > 0 && itemTerm(ordered[i - 1], scheme) !== termId };
+  });
+}
+
+/** Consecutive columns of one term, for the table's term headers. */
+export function termRuns(columns: readonly YearColumn[]): { termId: string | undefined; span: number }[] {
+  const runs: { termId: string | undefined; span: number }[] = [];
+  columns.forEach((c, i) => {
+    const last = runs.at(-1);
+    if (last && i > 0 && !c.termStart) last.span++;
+    else runs.push({ termId: c.termId, span: 1 });
+  });
+  return runs;
+}
+
+export interface GradebookRow {
+  member: CourseMember;
+  sid: string;
+  name: string;
+  left: boolean;
+  /** Per term id: category averages and the term average. */
+  terms: Map<string, StudentAverages>;
+  /** The year average, only when the scheme has one. */
+  year: number | null;
+  /** What sort, risk, trend and distance read: the year average, else the latest term with a value. */
+  headline: number | null;
+  /** The term whose average is the headline; null when it is the year average. */
+  headlineTerm: string | null;
+}
+
+/** The headline average: the year average when the scheme has one, else the latest term that has a value. */
+export function headlineAverage(scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>, terms: ReadonlyMap<string, StudentAverages>, year: number | null): { value: number | null; termId: string | null } {
+  if (scheme.yearAverage) return { value: year, termId: null };
+  const latest = [...scheme.terms].reverse().find((term) => (terms.get(term.id)?.overall ?? null) !== null);
+  return latest ? { value: terms.get(latest.id)?.overall ?? null, termId: latest.id } : { value: null, termId: scheme.terms.at(-1)?.id ?? null };
+}
+
+export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord[], members: readonly CourseMember[], valueOf: ValueOf): GradebookRow[] {
+  return members.map((member) => {
+    const sid = member.student.id;
+    const terms = new Map(scheme.terms.map((term) => [term.id, studentAverages(scheme, items, sid, valueOf, term.id)]));
+    const year = scheme.yearAverage ? studentAverages(scheme, items, sid, valueOf, 'year').overall : null;
+    const head = headlineAverage(scheme, terms, year);
+    return { member, sid, name: member.student.studentName ?? '', left: !isActive(member.enrolment), terms, year, headline: head.value, headlineTerm: head.termId };
+  });
+}
+
+/** Mean of the values present, null without any. */
+export function meanOf(values: readonly (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;
+}
+
+export type GradebookSort = { key: string; dir: SortDirection } | null;
+
+/** Sort keys: `name`, `item:<id>`, `cat:<term>:<cat>`, `term:<id>`, `overall` (the headline). */
+export function sortValue(row: GradebookRow, key: string, valueOf: ValueOf): number | null {
+  const [kind, a, b] = key.split(':');
+  if (kind === 'item') return valueOf(a, row.sid);
+  if (kind === 'cat') return row.terms.get(a)?.categories.get(b) ?? null;
+  if (kind === 'term') return row.terms.get(a)?.overall ?? null;
+  return row.headline;
+}
+
+/** Rows in the chosen order; names A–Z on "best", students who left always last. */
+export function sortedRows(rows: readonly GradebookRow[], sort: GradebookSort, scheme: Pick<GradingScheme, 'scale'>, valueOf: ValueOf): readonly GradebookRow[] {
+  if (!sort) return rows;
+  if (sort.key === 'name') return [...rows].sort((a, b) => Number(a.left) - Number(b.left) || (sort.dir === 'best' ? 1 : -1) * compareText(a.name, b.name));
+  return sortRows(rows, (r) => sortValue(r, sort.key, valueOf), (r) => r.left, sort.dir, scheme.scale);
+}
+
+/** Best first, worst first, then the class order again. */
+export function nextSort(current: GradebookSort, key: string): GradebookSort {
+  if (current?.key !== key) return { key, dir: 'best' };
+  return current.dir === 'best' ? { key, dir: 'worst' } : null;
+}
+
+export interface CellDescription {
+  text: string;
+  /** The points beneath a grade. */
+  sub?: string;
+  provisional?: boolean;
+  aiOpen?: boolean;
+  note?: string;
+  tip?: string;
+  changed?: boolean;
+}
+
+export interface CellContext {
+  scheme: GradingScheme;
+  examGrades: ReadonlyMap<string, ExamGrades>;
+  entryMap: ReadonlyMap<string, GradeEntryRecord>;
+  changed: ReadonlySet<string>;
+  plans: ReadonlyMap<string, PlanRow[]>;
+  formatDate: (date: string) => string;
+}
+
+/** Points on the 15-point scale to two decimals, grades as grades. */
+export const valueFormatter = (scheme: Pick<GradingScheme, 'scale'>) => (v: number) => (scheme.scale === 'grades' ? formatGrade(v) : String(Math.round(v * 100) / 100));
+
+/** A points column shows its grade, the points go beneath; without a grade (no maximum) only the points. */
+export function markText(entry: GradeEntryRecord, item: GradeItemRecord, scheme: GradingScheme): { text: string; sub?: string } {
+  const shown = formatEntry(entry, item, scheme);
+  if (itemScale(item, scheme) !== 'raw') return { text: shown };
+  const grade = entryValue(entry, item, scheme);
+  return grade === null ? { text: shown } : { text: valueFormatter(scheme)(grade), sub: shown };
+}
+
+/** A presentation's plan per sheet use (issue #387), for the cell tip: the student's day and topic. */
+export function slotNote(ctx: CellContext, item: GradeItemRecord, sid: string): string | undefined {
+  const slot = slotOf(ctx.plans.get(item.id) ?? [], sid)?.slot;
+  if (!slot) return undefined;
+  return [slot.date && ctx.formatDate(slot.date), slot.topic].filter(Boolean).join(', ') || undefined;
+}
+
+export function describeCell(ctx: CellContext, item: GradeItemRecord, sid: string): CellDescription {
+  if (item.type === 'exam' && item.examId) {
+    const g = ctx.examGrades.get(item.examId)?.byStudent.get(sid);
+    return g ? { text: g.label, provisional: g.provisional } : { text: '' };
+  }
+  const entry = ctx.entryMap.get(`${item.id}|${sid}`);
+  const tip = [entry?.note, slotNote(ctx, item, sid)].filter(Boolean).join(' · ') || undefined;
+  if (!entry) return { text: '', tip };
+  return { ...markText(entry, item, ctx.scheme), aiOpen: isUnconfirmedAgentEntry(entry), note: entry.note, tip, changed: ctx.changed.has(`${item.id}|${sid}`) };
+}
+
+export interface GradebookView {
+  columns: YearColumn[];
+  rows: GradebookRow[];
+  /** Active students. */
+  ids: string[];
+  /** Items most of the class has a value on: an empty cell there is marked as missing. */
+  filled: Set<string>;
+  ctx: CellContext;
+  /** The class means of each term's category averages and term averages (active students). */
+  classTerms: Map<string, StudentAverages>;
+  classYear: number | null;
+}
+
+/** The class mean a row's headline compares with: of the same term, or of the year. */
+export const classHeadlineFor = (view: Pick<GradebookView, 'classTerms' | 'classYear'>, row: Pick<GradebookRow, 'headlineTerm'>): number | null =>
+  row.headlineTerm === null ? view.classYear : (view.classTerms.get(row.headlineTerm)?.overall ?? null);
+
+export interface ViewInput {
+  scheme: GradingScheme;
+  items: readonly GradeItemRecord[];
+  members: readonly CourseMember[];
+  entries: readonly GradeEntryRecord[];
+  examGrades: ReadonlyMap<string, ExamGrades>;
+  valueOf: ValueOf;
+  changed: ReadonlySet<string>;
+  formatDate: (date: string) => string;
+}
+
+export function buildView(input: ViewInput): GradebookView {
+  const { scheme, items, members, valueOf } = input;
+  const columns = yearColumns(scheme, items);
+  const rows = buildRows(scheme, items, members, valueOf);
+  const ids = rows.filter((r) => !r.left).map((r) => r.sid);
+  const plans = new Map(items.filter((i) => i.schedule).map((i) => [i.id, planRows({ teams: i.teams ?? [], schedule: i.schedule ?? [] }, ids)]));
+  const ctx: CellContext = { scheme, examGrades: input.examGrades, entryMap: new Map(input.entries.map((e) => [`${e.itemId}|${e.studentId}`, e])), changed: input.changed, plans, formatDate: input.formatDate };
+  const filled = new Set(columns.filter((c) => mostlyFilled(c.item.id, ids, valueOf)).map((c) => c.item.id));
+  const active = rows.filter((r) => !r.left);
+  const classTerms = new Map(
+    scheme.terms.map((term) => {
+      const of = active.map((r) => r.terms.get(term.id));
+      const categories = new Map(scheme.categories.map((cat) => [cat.id, meanOf(of.map((a) => a?.categories.get(cat.id) ?? null))]));
+      return [term.id, { categories, overall: meanOf(of.map((a) => a?.overall ?? null)) }];
+    })
+  );
+  return { columns, rows, ids, filled, ctx, classTerms, classYear: meanOf(active.map((r) => r.year)) };
+}
+
+/** A soft background in the grade colour; none without a counting value. */
+export const tintStyle = (v: number | null, scale: GradingScheme['scale']) => (v === null ? '' : `background-color: color-mix(in oklab, var(--color-grade-${gradeStep(v, scale)}) 22%, transparent)`);
+/** An average cell: the same 4px start edge everywhere (transparent without a value) so the columns line up, plus the tint. */
+export const edgeStyle = (v: number | null, scale: GradingScheme['scale']) => 'border-inline-start-color: ' + (v === null ? 'transparent' : `var(--color-grade-${gradeStep(v, scale)})`) + '; ' + tintStyle(v, scale);
+/** Text in the grade colour, darkened toward the text colour so light steps stay readable. */
+export const gradeTextStyle = (v: number, scale: GradingScheme['scale']) => `color: color-mix(in oklab, var(--color-grade-${gradeStep(v, scale)}) 70%, var(--color-content))`;

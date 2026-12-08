@@ -6,11 +6,10 @@
   import { page } from "$app/state";
   import { faPlus, faSliders } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, EmptyState, Field, FloatingNotice, actionIcons, Panel, Select } from "#lib/components/ui";
+  import { Alert, Button, EmptyState, FloatingNotice, actionIcons, Panel } from "#lib/components/ui";
   import CoursePageFrame from "#lib/components/courses/CoursePageFrame.svelte";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
-  import GradebookTable from "#lib/components/gradebook/GradebookTable.svelte";
-  import ClassTrend from "#lib/components/gradebook/ClassTrend.svelte";
+  import Gradebook from "#lib/components/gradebook/Gradebook.svelte";
   import StudentInsight from "#lib/components/gradebook/StudentInsight.svelte";
   import ExamCategoryPrompt from "#lib/components/gradebook/ExamCategoryPrompt.svelte";
   import GradeEntry from "#lib/components/gradebook/GradeEntry.svelte";
@@ -19,10 +18,9 @@
   import NewGradeSheet from "#lib/components/gradebook/NewGradeSheet.svelte";
   import SchemeDialog from "#lib/components/gradebook/SchemeDialog.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
-  import { classOrder, isActive, today } from "#lib/courses/courseRoster";
-  import type { CourseRecord, GradeEntryRecord, GradeItemRecord, GradeTerm } from "#lib/db/schema";
+  import { classOrder, isActive } from "#lib/courses/courseRoster";
+  import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import type { ExamGrades } from "#lib/gradebook/examGrades";
-  import { keptScope } from "#lib/gradebook/averages";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
@@ -39,8 +37,8 @@
   let loadError = $state("");
   let examGrades = $state.raw<Map<string, ExamGrades>>(new Map());
   let failedExams = $state.raw<string[]>([]);
-  let scope = $state("");
-  let finalForScope = $state.raw<GradeItemRecord | undefined>(undefined);
+  /** Each term's report-grade item, generated until it gets its first grade. */
+  let finals = $state.raw<Map<string, GradeItemRecord>>(new Map());
   let schemeOpen = $state(false);
   let itemDialog = $state.raw<{ item?: GradeItemRecord } | null>(null);
   let entry = $state<{ itemId?: string; studentId?: string } | null>(null);
@@ -69,10 +67,10 @@
   /** Exams linked since the last visit: their category is asked once (never stored yet). */
   let newExamItems = $derived(data && scheme && !readonly ? data.items.filter((i) => i.type === "exam" && !data?.stored.has(i.id)) : []);
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
-  /** Items that take typed grades: everything but the exams, plus the shown term's final grades. */
+  /** Items that take typed grades: everything but the exams, plus each term's report grades. */
   let entryItems = $derived([
     ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final" && !i.rubric) ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
-    ...(finalForScope ? [finalForScope] : []),
+    ...finals.values(),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
   /** Participation suggestions per item and student, and the taken-over grades they have moved away from. */
@@ -119,7 +117,6 @@
       await loadNotes(id, loaded.items);
       if (isStale()) return;
       const s = loaded.course.gradingScheme;
-      if (s) scope = keptScope(scope, s, today());
       if (!s || !loaded.exams.length) {
         // A reload keeps the old exam grades until new ones arrive; with none to load they go.
         examGrades = new Map();
@@ -289,22 +286,21 @@
     });
   });
 
-  // The term's final-grade item, generated until it gets its first grade.
+  // Each term's report-grade item, generated until it gets its first grade.
   $effect.pre(() => {
-    const s = scope;
     const d = data;
     untrack(async () => {
       const isStale = finalGuard.begin();
-      const term = d?.course.gradingScheme?.terms.find((x) => x.id === s);
-      if (!d || !term) {
-        finalForScope = undefined;
+      const terms = d?.course.gradingScheme?.terms ?? [];
+      if (!d || !terms.length) {
+        finals = new Map();
         return;
       }
       try {
-        const found = await finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items);
-        if (!isStale()) finalForScope = found;
+        const found = await Promise.all(terms.map((term) => finalItem(d.course.id, term.id, $t("gradebook.table.finalTitle", { term: term.name }), d.items)));
+        if (!isStale()) finals = new Map(found.map((item, i) => [terms[i].id, item]));
       } catch {
-        if (!isStale()) finalForScope = undefined;
+        if (!isStale()) finals = new Map();
       }
     });
   });
@@ -340,39 +336,27 @@
         <Alert severity="info" class="mb-4">{$t("gradebook.unlinked", { count: unlinked })}</Alert>
       {/if}
 
-      <ClassTrend {scheme} items={data.items} ids={activeMembers.map((m) => m.student.id)} {valueOf} {scope} />
-      <Panel bare>
-        {#snippet actions()}
-          <Field compact label={$t("gradebook.scope")} class="w-48">
-            {#snippet children({ id })}
-              <Select {id} size="sm" bind:value={scope}>
-                {#each scheme.terms as term (term.id)}<option value={term.id}>{term.name}</option>{/each}
-                {#if scheme.yearAverage}<option value="year">{$t("gradebook.wholeYear")}</option>{/if}
-              </Select>
-            {/snippet}
-          </Field>
-        {/snippet}
-        {#if members.length === 0}
+      {#if members.length === 0}
+        <Panel bare>
           <p class="m-4 text-muted">{$t("gradebook.noStudents")} <a href={courseHref(courseId)} class="text-accent">{$t("gradebook.toStudents")}</a></p>
-        {:else}
-          <GradebookTable
-            {scheme}
-            items={data.items}
-            {members}
-            entries={data.entries}
-            {examGrades}
-            {valueOf}
-            {scope}
-            finalItem={scope === "year" ? undefined : finalForScope}
-            {readonly}
-            {changed}
-            onCell={openCell}
-            {courseId}
-            onEditItem={editItem}
-            onStudent={(id) => insight?.open(id)}
-          />
-        {/if}
-      </Panel>
+        </Panel>
+      {:else}
+        <Gradebook
+          {scheme}
+          items={data.items}
+          {members}
+          entries={data.entries}
+          {examGrades}
+          {valueOf}
+          {finals}
+          {readonly}
+          {changed}
+          onCell={openCell}
+          {courseId}
+          onEditItem={editItem}
+          onStudent={(id) => insight?.open(id)}
+        />
+      {/if}
       <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
     {/if}
   {/if}

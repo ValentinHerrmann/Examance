@@ -102,20 +102,20 @@ After the import a notice at the bottom offers **Undo** for the whole import. Th
 
 ## Averages and report grades {#averages}
 
-The table shows per term (and, when the structure has it, for the whole year) the weighted average of each category and the overall average, to two decimals and never rounded. The class average of each item is in the last row. Students who left the course are greyed out.
+The table always shows the whole school year: every grade by date, with a dashed line where a new term starts. After the grades come, for each term, the weighted average of each category, the term average and the report grade, and, when the structure has it, the average of the whole year. Averages have two decimals and are never rounded. The class average is the first row. Students who left the course are greyed out.
 
-The **Report** column takes the grade you decide yourself for the term; it does not change the averages.
+The **Report** column takes the grade you decide yourself for the term; it does not change the averages. Until you enter one, it shows a suggestion from the term average in muted coloured text: on grades, up to x.50 suggests x and from x.56 x+1; between x.51 and x.55 it suggests x+1 with a small arrows icon, because x is still possible. On points it rounds plainly. A report grade you entered has a coloured background.
 
 ## Reading the table {#reading}
 
 - **Colours**: every grade and average is tinted in its grade colour (green good, red poor). Provisional exam grades stay uncoloured.
 - **Hatched cells**: a grade is missing although at least half of the class already has one.
-- **Overall**: the arrow compares the latest three grades with the earlier ones (up = improving); the small number beneath is the distance to the class average, green when better. A red outline and a warning sign at the name mark students at risk. Set the threshold in the grading structure (empty: 4.5 or worse, or below 5 points).
-- **Development**: a small line of the student's grades over time; the dashed line is the class average.
-- **Class average row**: the six small bars show how many grades fall on each grade step.
+- **Year average** (or, without one, the latest term's average): the arrow compares the latest three grades with the earlier ones (up = improving); the small number beneath is the distance to the class average, green when better. A red outline and a warning sign at the name mark students at risk. Set the threshold in the grading structure (empty: 4.5 or worse, or below 5 points).
+- **Development**: a faint line runs behind the grade cells from grade to grade (up = better), straight across empty cells. The last column shows the same as a small chart; the dashed line is the class average.
+- **Class average row**: the first row. The six small bars show how many grades fall on each grade step; its chart shows the class average over time with the range from the best to the worst mark.
 - **Sorting**: click a column header to sort best first, again for worst first, a third time for the class list order. Students who left always stay at the bottom.
 - **A student's school year**: click a name for the whole year in one chart, the term and category averages beside the class's, and which quarter of the class the student is in.
-- **Class development**: the chart above the table shows the class average per grade over time with the range from the best to the worst mark; click its title to fold it away.
+- **On a phone** every student is a card: the name, average, trend and a small chart at the top, then the grades as small tiles by date (a dashed line between terms), then each term's averages and report grade. The class card comes first. Tap a tile to change the grade; the list above the cards picks the order.
 
 ## Privacy {#privacy}
 

@@ -121,3 +121,50 @@ export function termStarts(scheme: GradingScheme, ordered: readonly GradeItemRec
   });
   return starts;
 }
+
+export interface ReportSuggestion {
+  grade: number;
+  /** The better grade the average still allows (x.51–x.55 on grades). */
+  alternative?: number;
+}
+
+/** The report grade an average suggests, read at the two decimals shown: on grades x.50 is still x and x.51–x.55 may go either way; points round plainly. */
+export function reportSuggestion(average: number, scale: CourseScale): ReportSuggestion {
+  const hundredths = Math.round(average * 100);
+  if (scale === 'points15') return { grade: Math.min(15, Math.max(0, Math.round(hundredths / 100))) };
+  const grade = Math.min(6, Math.max(1, Math.ceil((hundredths - 50) / 100)));
+  const fraction = ((hundredths % 100) + 100) % 100;
+  return fraction >= 51 && fraction <= 55 && grade > 1 ? { grade, alternative: grade - 1 } : { grade };
+}
+
+export interface TraceSegment {
+  /** Values where the line crosses the cell's start edge, its middle and its end edge; null where the line starts or ends. */
+  left: number | null;
+  mid: number;
+  right: number | null;
+  /** The cell has its own value (a dot); otherwise the line only passes through. */
+  own: boolean;
+}
+
+/** The line behind a row of cells: through every value, straight across empty cells between two values, nothing before the first or after the last. */
+export function traceSegments(values: readonly (number | null)[]): (TraceSegment | null)[] {
+  const known = values.flatMap((v, i) => (v === null ? [] : [i]));
+  const at = (pos: number): number | null => {
+    const j = [...known].reverse().find((n) => n <= pos);
+    const k = known.find((n) => n >= pos);
+    if (j === undefined || k === undefined) return null;
+    const [vj, vk] = [values[j] as number, values[k] as number];
+    return j === k ? vj : vj + ((vk - vj) * (pos - j)) / (k - j);
+  };
+  return values.map((v, i) => {
+    const mid = v ?? at(i);
+    if (mid === null) return null;
+    return { left: at(i - 0.5), mid, right: at(i + 0.5), own: v !== null };
+  });
+}
+
+/** Where a value sits on a chart's height, 0 = best (grade 1, 15 points) to 1 = worst, clamped; better marks are always up. */
+export function chartDepth(value: number, scale: CourseScale): number {
+  const t = scale === 'points15' ? (15 - value) / 15 : (value - 1) / 5;
+  return Math.min(1, Math.max(0, t));
+}

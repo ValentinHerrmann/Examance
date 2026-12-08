@@ -1,7 +1,7 @@
 // Gradebook visualisation: orientation, trends, distributions, missing marks, risk, quartiles and sorting.
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
-import { atRisk, better, classSeries, distribution, mostlyFilled, quartileOf, riskThresholdOf, sortRows, studentSeries, termStarts, trendOf } from '../src/lib/gradebook/insights';
+import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, traceSegments, trendOf } from '../src/lib/gradebook/insights';
 import { schemeFromTemplate, withScale } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -103,5 +103,56 @@ describe('series', () => {
   it('finds where each term starts', () => {
     const ordered = classSeries(sek1, items, ['s', 't'], valueOf, 'year').map((p) => p.item);
     expect(termStarts(sek1, ordered).map((s) => s.at)).toEqual([0, 2]);
+  });
+});
+
+describe('reportSuggestion', () => {
+  it('keeps x.50 on the better grade and offers it again on x.51–x.55', () => {
+    expect(reportSuggestion(1.5, 'grades')).toEqual({ grade: 1 });
+    expect(reportSuggestion(1.51, 'grades')).toEqual({ grade: 2, alternative: 1 });
+    expect(reportSuggestion(1.55, 'grades')).toEqual({ grade: 2, alternative: 1 });
+    expect(reportSuggestion(1.56, 'grades')).toEqual({ grade: 2 });
+    expect(reportSuggestion(2.5, 'grades')).toEqual({ grade: 2 });
+    expect(reportSuggestion(2.51, 'grades')).toEqual({ grade: 3, alternative: 2 });
+  });
+  it('reads the average at the two decimals shown', () => {
+    expect(reportSuggestion(2.504, 'grades')).toEqual({ grade: 2 });
+    expect(reportSuggestion(2.556, 'grades')).toEqual({ grade: 3 });
+  });
+  it('stays within 1 to 6', () => {
+    expect(reportSuggestion(1, 'grades')).toEqual({ grade: 1 });
+    expect(reportSuggestion(6, 'grades')).toEqual({ grade: 6 });
+    expect(reportSuggestion(5.52, 'grades')).toEqual({ grade: 6, alternative: 5 });
+  });
+  it('rounds points plainly without an alternative', () => {
+    expect(reportSuggestion(10.5, 'points15')).toEqual({ grade: 11 });
+    expect(reportSuggestion(10.49, 'points15')).toEqual({ grade: 10 });
+    expect(reportSuggestion(10.52, 'points15')).toEqual({ grade: 11 });
+    expect(reportSuggestion(15, 'points15')).toEqual({ grade: 15 });
+  });
+});
+
+describe('traceSegments', () => {
+  it('draws nothing before the first or after the last value', () => {
+    expect(traceSegments([null, 2, 4, null])).toEqual([null, { left: null, mid: 2, right: 3, own: true }, { left: 3, mid: 4, right: null, own: true }, null]);
+  });
+  it('passes straight through an empty cell between two values', () => {
+    expect(traceSegments([1, null, 3])).toEqual([
+      { left: null, mid: 1, right: 1.5, own: true },
+      { left: 1.5, mid: 2, right: 2.5, own: false },
+      { left: 2.5, mid: 3, right: null, own: true },
+    ]);
+  });
+  it('leaves a single value as a dot', () => {
+    expect(traceSegments([null, 5])).toEqual([null, { left: null, mid: 5, right: null, own: true }]);
+  });
+});
+
+describe('chartDepth', () => {
+  it('puts better marks up on both scales and clamps', () => {
+    expect(chartDepth(1, 'grades')).toBe(0);
+    expect(chartDepth(6, 'grades')).toBe(1);
+    expect(chartDepth(15, 'points15')).toBe(0);
+    expect(chartDepth(-1, 'points15')).toBe(1);
   });
 });

@@ -13,6 +13,7 @@
   /** A grade timeline (docs/dev/gradebook.md "Visualisation"): one line with dots in the grade colours, an optional faint reference line (class mean) and min–max band, term dividers. Better marks are always up. `compact` is the table's sparkline. */
   import type { CourseScale } from "#lib/db/schema";
   import { gradeStep } from "#lib/gradebook/scales";
+  import { chartDepth } from "#lib/gradebook/insights";
 
   interface Props {
     rows: readonly ChartRow[];
@@ -23,25 +24,24 @@
     boundaries?: readonly { at: number; label: string }[];
     format?: (value: number) => string;
     refLabel?: string;
+    /** The compact chart's width in pixels. */
+    compactWidth?: number;
   }
 
-  let { rows, scale, ariaLabel, compact = false, boundaries = [], format = String, refLabel = "" }: Props = $props();
+  let { rows, scale, ariaLabel, compact = false, boundaries = [], format = String, refLabel = "", compactWidth = 84 }: Props = $props();
 
   let padL = $derived(compact ? 3 : 28);
   let padR = $derived(compact ? 3 : 10);
   let padT = $derived(compact ? 3 : 18);
   let padB = $derived(compact ? 3 : 10);
-  let width = $derived(compact ? 84 : Math.max(320, rows.length * 36 + 38));
+  let width = $derived(compact ? compactWidth : Math.max(320, rows.length * 36 + 38));
   let height = $derived(compact ? 26 : 180);
   let plotW = $derived(width - padL - padR);
   let plotH = $derived(height - padT - padB);
 
   const x = (i: number) => padL + (rows.length <= 1 ? plotW / 2 : (i * plotW) / (rows.length - 1));
   /** Up = better: grade 1 and 15 points at the top. */
-  function y(v: number): number {
-    const t = scale === "points15" ? (15 - v) / 15 : (v - 1) / 5;
-    return padT + Math.min(1, Math.max(0, t)) * plotH;
-  }
+  const y = (v: number) => padT + chartDepth(v, scale) * plotH;
   function path(pick: (r: ChartRow) => number | null | undefined): string {
     return rows
       .flatMap((r, i) => {

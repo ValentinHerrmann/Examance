@@ -102,20 +102,20 @@ Nach dem Import bietet eine Meldung unten **Rückgängig** für den ganzen Impor
 
 ## Durchschnitte und Zeugnisnoten {#averages}
 
-Die Tabelle zeigt je Halbjahr (und, wenn das Schema es vorsieht, für das ganze Schuljahr) den gewichteten Durchschnitt jeder Kategorie und den Gesamtdurchschnitt, auf zwei Stellen und nie gerundet. Der Klassendurchschnitt jeder Bewertung steht in der letzten Zeile. Ausgetretene Schüler sind ausgegraut.
+Die Tabelle zeigt immer das ganze Schuljahr: alle Noten nach Datum, mit einer gestrichelten Linie, wo ein neues Halbjahr beginnt. Nach den Noten folgen je Halbjahr der gewichtete Durchschnitt jeder Kategorie, der Halbjahresschnitt und die Zeugnisnote und, wenn das Schema es vorsieht, der Schnitt des ganzen Schuljahrs. Durchschnitte haben zwei Stellen und werden nie gerundet. Der Klassendurchschnitt ist die erste Zeile. Ausgetretene Schüler sind ausgegraut.
 
-In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr selbst festlegen; sie ändert die Durchschnitte nicht.
+In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr selbst festlegen; sie ändert die Durchschnitte nicht. Solange keine eingetragen ist, steht dort ein Vorschlag aus dem Halbjahresschnitt in blasser farbiger Schrift: bei Noten bis x,50 die x, ab x,56 die x+1; zwischen x,51 und x,55 die x+1 mit einem kleinen Pfeil-Symbol, weil auch die x noch möglich ist. Bei Punkten wird einfach gerundet. Eine eingetragene Zeugnisnote ist farbig hinterlegt.
 
 ## Die Tabelle lesen {#reading}
 
 - **Farben**: Jede Note und jeder Durchschnitt ist in der Farbe der Notenstufe hinterlegt (grün gut, rot schwach). Vorläufige Prüfungsnoten bleiben ohne Farbe.
 - **Schraffierte Zellen**: Eine Note fehlt, obwohl mindestens die Hälfte der Klasse schon eine hat.
-- **Gesamt**: Der Pfeil vergleicht die letzten drei Noten mit den früheren (nach oben = besser); die kleine Zahl darunter ist der Abstand zum Klassenschnitt, grün, wenn besser. Ein roter Rahmen und ein Warndreieck am Namen markieren gefährdete Schüler. Die Schwelle legen Sie im Bewertungsschema fest (leer: 4,5 oder schlechter bzw. unter 5 Punkten).
-- **Verlauf**: eine kleine Linie der Noten über die Zeit; gestrichelt der Klassenschnitt.
-- **Zeile Klassendurchschnitt**: Die sechs kleinen Balken zeigen, wie viele Noten auf jede Notenstufe fallen.
+- **Schuljahresschnitt** (oder, ohne einen solchen, der Schnitt des letzten Halbjahrs): Der Pfeil vergleicht die letzten drei Noten mit den früheren (nach oben = besser); die kleine Zahl darunter ist der Abstand zum Klassenschnitt, grün, wenn besser. Ein roter Rahmen und ein Warndreieck am Namen markieren gefährdete Schüler. Die Schwelle legen Sie im Bewertungsschema fest (leer: 4,5 oder schlechter bzw. unter 5 Punkten).
+- **Verlauf**: Hinter den Notenzellen läuft eine feine Linie von Note zu Note (oben = besser), über leere Zellen gerade hinweg. Die letzte Spalte zeigt dasselbe als kleines Diagramm; gestrichelt der Klassenschnitt.
+- **Zeile Klassendurchschnitt**: die erste Zeile. Die sechs kleinen Balken zeigen, wie viele Noten auf jede Notenstufe fallen; ihr Diagramm zeigt den Klassenschnitt über die Zeit mit der Spanne von der besten bis zur schlechtesten Note.
 - **Sortieren**: Ein Klick auf eine Spaltenüberschrift sortiert die Besten nach oben, ein zweiter die Schwächsten, ein dritter stellt die Klassenliste wieder her. Ausgetretene Schüler bleiben immer unten.
 - **Schuljahr eines Schülers**: Ein Klick auf den Namen zeigt das ganze Schuljahr in einem Diagramm, die Halbjahres- und Kategorienschnitte neben denen der Klasse und in welchem Viertel der Klasse der Schüler liegt.
-- **Verlauf der Klasse**: Das Diagramm über der Tabelle zeigt den Klassenschnitt je Note über die Zeit mit der Spanne von der besten bis zur schlechtesten Note; ein Klick auf den Titel klappt es ein.
+- **Auf dem Handy** ist jeder Schüler eine Karte: oben Name, Schnitt, Trend und ein kleines Diagramm, darunter die Noten als kleine Kacheln nach Datum (gestrichelt zwischen den Halbjahren), dann je Halbjahr die Schnitte und die Zeugnisnote. Die Karte der Klasse steht zuerst. Ein Tipp auf eine Kachel ändert die Note; die Liste über den Karten wählt die Reihenfolge.
 
 ## Datenschutz {#privacy}
 

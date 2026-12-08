@@ -3,13 +3,12 @@ import type { Translations } from '../types';
 export const gradebook: Translations['gradebook'] = {
     title: 'Gradebook',
     loadFailed: 'The gradebook could not be loaded.',
-    scope: 'Period',
     wholeYear: 'Whole school year',
     examsFailed: 'The grades of these exams could not be loaded:',
     unlinked: '{count} graded exam paper(s) belong to no student of the course. Sync the exam with the course on its Students page so its grades show here.',
     noStudents: 'This course has no students yet.',
     toStudents: 'To the class list',
-    legend: 'Averages to two decimals, not rounded. Italic: provisional exam grades (not every exercise graded yet), which do not count yet. * = with a note. Cell colour = grade step; hatched = missing although most students already have a grade; warning sign = at risk; the arrow compares the latest three grades with the earlier ones, the number under the overall average is the distance to the class average. Click a column header to sort, a name to see that student\'s school year.',
+    legend: 'The whole school year: every grade by date (dashed line = new term), then each term\'s averages and report grade. Averages to two decimals, not rounded. Italic: provisional exam grades (not every exercise graded yet), which do not count yet. * = with a note. Cell colour = grade step; the faint line behind the grades shows the development; hatched = missing although most students already have a grade; warning sign = at risk; the arrow compares the latest three grades with the earlier ones, the number beneath is the distance to the class average. Report grade without background = suggested from the average (x.51–x.55: the arrows say the better grade is possible too); with background = entered. Click a column header to sort, a name to see that student\'s school year.',
     enterGrade: 'Enter grade',
     openSets: {
         label: 'Unfinished grades this term',
@@ -403,7 +402,21 @@ export const gradebook: Translations['gradebook'] = {
         trendDetail: 'latest three: {recent}, before: {before}',
         delta: 'Distance to the class average {value}',
         sparkline: 'Development of {student}: {values}',
+        year: 'School year',
+        termAverages: 'Avg {term}',
+        categoryTag: 'Category: {category}',
+        suggestion: 'Suggested from the average; not entered yet',
+        suggestionLabel: 'suggestion {grade}',
+        couldAlsoBe: 'Could also be {grade}',
+        classSparkline: 'Development of the class average: {values}',
         distribution: 'Distribution by grade step: {counts}',
+    },
+    cards: {
+        sort: 'Order',
+        classOrder: 'Class list',
+        byName: 'Name A–Z',
+        bestFirst: 'Best average first',
+        worstFirst: 'Weakest average first',
     },
     insight: {
         quartile: 'Quarter {quartile} of the class',
@@ -414,10 +427,5 @@ export const gradebook: Translations['gradebook'] = {
         classShort: 'Class',
         student: 'Student',
         noGrades: 'No grades in this school year yet.',
-    },
-    classTrend: {
-        title: 'Class development',
-        legend: 'Class average per grade; the band reaches from the best to the worst mark.',
-        chartLabel: 'Class average per grade: {values}',
     },
 };
