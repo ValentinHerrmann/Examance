@@ -13,15 +13,15 @@ export const about = {
         },
         sonntag: {
             title: 'Sonntagabend, diesmal frei',
-            description: 'Ein Sonntag mit 26 Kurzarbeiten, ohne und mit Examance. Großformat (A2) zum Aushängen.',
+            description: 'Ein Sonntag mit 26 Kurzarbeiten, ohne und mit Examance, dazu die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
         },
         schuljahr: {
             title: 'Ein Schuljahr, kein Abtippen',
-            description: 'Von September bis Dezember: schreiben, anonym korrigieren, zurückgeben, Noten im Notenbuch. Großformat (A2) zum Aushängen.',
+            description: 'Von September bis Dezember: schreiben, anonym korrigieren, zurückgeben, Noten im Notenbuch, dazu die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
         },
         stimmen: {
             title: '„Ich korrigiere wieder gern.“',
-            description: 'Vier Sätze einer erfundenen Lehrerin, jeder mit der echten Oberfläche dazu. Großformat (A2) zum Aushängen.',
+            description: 'Vier Sätze einer erfundenen Lehrerin, jeder mit der echten Oberfläche dazu, und die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
         },
     },
     germanOnly: 'Die Poster gibt es nur auf Deutsch.',

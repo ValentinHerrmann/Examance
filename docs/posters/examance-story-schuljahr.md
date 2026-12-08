@@ -9,55 +9,66 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 
 <span class="kicker">Frau Bergers Schuljahr, Informatik, vier Kurse</span>
 
-# Ein Schuljahr. Ein Ort.<br><span class="t-good">Kein Abtippen.</span>
+<h1 style="font-size:100px">Ein Schuljahr. Ein Ort.<br><span class="t-good">Kein Abtippen.</span></h1>
 
-<div class="timeline" style="margin-top:34px">
+<div class="timeline" style="margin-top:14px">
 
 <div class="station">
-<div class="device laptop tilt-l" style="width:390px"><div class="screen"><img src="../screenshots/promo/ai-exercise.jpg"></div><div class="base"></div></div>
+<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/ai-exercise.jpg"></div><div class="base"></div></div>
 <div class="month">Sep</div>
 <div class="say">
 <h3>Die Klausur schreibt sich leichter.</h3>
-<p>Aufgaben aus der Bibliothek, von der Fachschaft geteilt oder von Ihrem <b>KI-Agenten</b> entworfen. Gruppe B füllt Examance mit punktgleichen Varianten.</p>
+<p>Aufgaben aus der Bibliothek, von der Fachschaft geteilt oder von Ihrem <b>KI-Agenten</b> entworfen; sauber in LaTeX gesetzt, Gruppe B als punktgleiche Variante.</p>
 </div>
 </div>
 
 <div class="station">
 <div class="say right">
 <h3>Korrigieren ohne Namen.</h3>
-<p>Der QR-Aufkleber ersetzt den Namen. Haken setzen, die <b>Punkte zählen sich selbst</b>; Kreuze liest Examance.</p>
+<p>Der QR-Aufkleber ersetzt den Namen. Aufgabe für Aufgabe mit Musterlösung: Haken setzen, die <b>Punkte zählen sich selbst</b>, Kreuze liest Examance.</p>
 </div>
 <div class="month">Okt</div>
-<div class="device laptop tilt-r" style="width:390px"><div class="screen"><img src="../screenshots/promo/grading.jpg"></div><div class="base"></div></div>
+<div class="device laptop tilt-r" style="width:300px"><div class="screen"><img src="../screenshots/promo/grading.jpg"></div><div class="base"></div></div>
 </div>
 
 <div class="station">
-<div class="device laptop tilt-l" style="width:390px"><div class="screen"><img src="../screenshots/promo/student.jpg"></div><div class="base"></div></div>
+<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/student.jpg"></div><div class="base"></div></div>
 <div class="month">Nov</div>
 <div class="say">
 <h3>Zurückgeben ohne Kopierer.</h3>
-<p>Jede Arbeit kommt als <b>verschlüsselter Link</b> zurück. Einsprüche beantworten Sie ohne Namen, unter demselben Link.</p>
+<p>Jede Arbeit kommt als <b>verschlüsselter Link</b> zurück, per Zettel, E-Mail oder Mebis; Einsprüche beantworten Sie ohne Namen, unter demselben Link.</p>
 </div>
 </div>
 
 <div class="station last">
 <div class="say right">
 <h3>Die Noten stehen schon da.</h3>
-<p>Klausuren, Referate und die Mitarbeit vom Handy landen im <b>Notenbuch</b>; für jeden Zeitraum schlägt Examance eine Note vor.</p>
+<p>Klausuren tragen sich ins <b>Notenbuch</b> ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit am Handy im Sitzplan; je Zeitraum schlägt Examance eine Note vor.</p>
 </div>
 <div class="month">Dez</div>
-<div class="duo"><div class="device laptop tilt-r" style="width:370px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><div class="device phone tilt-l"><img src="../screenshots/promo/phone-note.jpg"></div></div>
+<div class="duo small"><div class="device laptop tilt-r" style="width:300px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><div class="device phone tilt-l"><img src="../screenshots/promo/phone-note.jpg"></div></div>
 </div>
 
 </div>
 
 <p class="payoff"><img class="ico" src="promo/sun.svg"> Das Wochenende gehört wieder ihr.</p>
 
-<div class="cta">
+<h2 class="facts-h">Was Examance kann</h2>
+<div class="facts">
+<div><h4><img src="promo/f-lock.svg">Verschlüsselt</h4><p>Namen, Scans, Anmerkungen und Notenbuch: nur Ihr Schlüssel liest sie.</p></div>
+<div><h4><img src="promo/f-incognito.svg">Anonym korrigieren</h4><p>QR-Aufkleber statt Name, Aufgabe für Aufgabe mit Musterlösung.</p></div>
+<div><h4><img src="promo/f-wand.svg">Keine KI eingebaut</h4><p>Spricht mit keinem KI-Anbieter; Ihren KI-Agenten binden Sie nur bei Bedarf an.</p></div>
+<div><h4><img src="promo/f-book.svg">LaTeX-Bibliothek</h4><p>Varianten, Versionen, mit der Fachschaft geteilt; druckfertig samt Lösung.</p></div>
+<div><h4><img src="promo/f-mc.svg">Multiple Choice</h4><p>Kreuze liest Examance selbst, Unsicheres legt es Ihnen vor.</p></div>
+<div><h4><img src="promo/f-link.svg">Digitale Rückgabe</h4><p>Ein verschlüsselter Link je Arbeit; Einsprüche ohne Namen beantworten.</p></div>
+<div><h4><img src="promo/f-chart.svg">Notenbuch und Bögen</h4><p>Klausuren tragen sich ein, Referate per Bogen; Notenvorschlag je Zeitraum.</p></div>
+<div><h4><img src="promo/f-phone.svg">Mitarbeit, Ausgleich</h4><p>Mitarbeit am Handy im Sitzplan; Zeitzuschlag und A3-Druck je Schüler.</p></div>
+</div>
+
+<div class="cta" style="margin-top:30px">
 <img class="qr" src="promo/qr-examance.svg">
 <div>
 <h2>Probieren Sie es aus: <span class="url">examance.de</span></h2>
-<div class="chips"><span>Anonym korrigieren</span><span>Verschlüsselt</span><span>Das ganze Jahr an einem Ort</span></div>
 <p>Registrieren und mit den Beispieldaten ausprobieren. Examance ist in der Beta: vor echten Schülerdaten mit der Schule klären.</p>
 </div>
 </div>

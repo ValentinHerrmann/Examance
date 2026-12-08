@@ -11,8 +11,8 @@ const fa = require('@fortawesome/free-solid-svg-icons');
 const QRCode = require('qrcode');
 
 const OUT = path.join(here, 'promo');
-// Colours of the promo palette (examance-promo.css): pain, good, ink, sun.
-const C = { pain: '#b4533c', good: '#0f7a60', ink: '#1e293b', sun: '#e9a21c' };
+// Colours of the promo palette (examance-promo.css): pain, good, brand, ink, sun.
+const C = { pain: '#b4533c', good: '#0f7a60', brand: '#1f5c9a', ink: '#1e293b', sun: '#e9a21c' };
 // [file, Font Awesome icon, colour]
 const ICONS = [
   ['name', 'faIdCard', 'pain'],
@@ -25,6 +25,15 @@ const ICONS = [
   ['sun', 'faSun', 'sun'],
   ['bicycle', 'faBicycle', 'good'],
   ['lock', 'faLock', 'good'],
+  // The fact band shared by all three posters.
+  ['f-lock', 'faLock', 'brand'],
+  ['f-incognito', 'faUserSecret', 'brand'],
+  ['f-wand', 'faWandMagicSparkles', 'brand'],
+  ['f-book', 'faBookOpen', 'brand'],
+  ['f-mc', 'faSquareCheck', 'brand'],
+  ['f-link', 'faLink', 'brand'],
+  ['f-chart', 'faChartLine', 'brand'],
+  ['f-phone', 'faMobileScreen', 'brand'],
 ];
 
 mkdirSync(OUT, { recursive: true });

@@ -15,15 +15,15 @@ export const about: Translations['about'] = {
         },
         sonntag: {
             title: 'Sunday evening, free this time',
-            description: 'A Sunday with 26 tests to grade, without and with Examance. Large format (A2) for the notice board.',
+            description: 'A Sunday with 26 tests to grade, without and with Examance, plus the key features. Large format (A2) for the notice board.',
         },
         schuljahr: {
             title: 'A school year, no retyping',
-            description: 'September to December: write, grade anonymously, give back, grades in the gradebook. Large format (A2) for the notice board.',
+            description: 'September to December: write, grade anonymously, give back, grades in the gradebook, plus the key features. Large format (A2) for the notice board.',
         },
         stimmen: {
             title: '"I enjoy grading again."',
-            description: 'Four sentences from an invented teacher, each with the real interface. Large format (A2) for the notice board.',
+            description: 'Four sentences from an invented teacher, each with the real interface, plus the key features. Large format (A2) for the notice board.',
         },
     },
     germanOnly: 'The posters are available in German only.',
