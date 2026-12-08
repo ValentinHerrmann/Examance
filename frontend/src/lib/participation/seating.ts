@@ -1,5 +1,5 @@
 /** Seating plans (issue #389, docs/dev/participation.md): a grid of toggled one-seat cells (the room's tables, cached on the plan), touching cells form one table, one student per cell, and a seat map for today only. Pure; every function returns a new plan. */
-import type { SeatingPlan } from '#lib/db/schema';
+import type { CourseRecord, SeatingPlan } from '#lib/db/schema';
 
 /** Largest grid side, so a sealed course stays far below the payload cap. */
 export const MAX_GRID = 20;
@@ -7,6 +7,8 @@ export const MAX_GRID = 20;
 export const MAX_PLANS = 10;
 
 export type Seats = Record<string, string>;
+/** Seat names (nicknames) by student id, one set per course. */
+export type SeatNames = Record<string, string>;
 
 export const cellKey = (c: number, r: number): string => `${c},${r}`;
 
@@ -171,6 +173,46 @@ export function remapSeats(plans: readonly SeatingPlan[] | undefined, map: Reado
 export function stripStudent(plans: readonly SeatingPlan[] | undefined, studentId: string): SeatingPlan[] {
   const strip = (seats: Seats): Seats => Object.fromEntries(Object.entries(seats).filter(([, id]) => id !== studentId));
   return (plans ?? []).map((plan) => mapSeats(plan, strip));
+}
+
+/** A course's seating: its plans and its seat names. */
+export type CourseSeating = Pick<CourseRecord, 'seatingPlans' | 'seatNames'>;
+
+/** Seat names of only the students *keep* accepts; undefined when none is left. */
+function filterSeatNames(names: SeatNames | undefined, keep: (id: string) => boolean): SeatNames | undefined {
+  const next = Object.fromEntries(Object.entries(names ?? {}).filter(([id]) => keep(id)));
+  return Object.keys(next).length ? next : undefined;
+}
+
+/** The course's seating without *studentIds* in any seat, day change or seat name (student delete, GDPR erasure). */
+export function seatingWithout(course: CourseSeating, studentIds: ReadonlySet<string>): CourseSeating {
+  const plans = [...studentIds].reduce((p, id) => stripStudent(p, id), course.seatingPlans ?? []);
+  return { seatingPlans: course.seatingPlans ? plans : undefined, seatNames: filterSeatNames(course.seatNames, (id) => !studentIds.has(id)) };
+}
+
+/** The course's seating with student ids moved onto new ones (backup import); students that did not arrive lose seat and seat name. */
+export function remapSeating(course: CourseSeating, map: ReadonlyMap<string, string>): CourseSeating {
+  const names = Object.entries(course.seatNames ?? {}).flatMap(([id, name]) => (map.has(id) ? [[map.get(id)!, name]] : []));
+  return { seatingPlans: course.seatingPlans ? remapSeats(course.seatingPlans, map) : undefined, seatNames: names.length ? Object.fromEntries(names) : undefined };
+}
+
+/** The editor's seat names laid over the *stored* ones: only names changed against *opened* replace theirs (an emptied one goes), so names edited elsewhere meanwhile stay; only students in *ids* keep one. */
+export function mergeSeatNames(stored: SeatNames | undefined, local: SeatNames | undefined, opened: SeatNames | undefined, ids: ReadonlySet<string>): SeatNames | undefined {
+  const next: SeatNames = { ...stored };
+  for (const id of new Set([...Object.keys(local ?? {}), ...Object.keys(opened ?? {})])) {
+    if (local?.[id] === opened?.[id]) continue;
+    const name = local?.[id]?.trim();
+    if (name) next[id] = name;
+    else delete next[id];
+  }
+  return filterSeatNames(next, (id) => ids.has(id));
+}
+
+/** Students (ids, once each) seated in the usual seats or today's change at a table not in *cells*. */
+export function freedStudents(plan: SeatingPlan, cells: readonly string[]): string[] {
+  const kept = new Set(cells);
+  const lost = (seats: Seats) => Object.entries(seats).flatMap(([cell, id]) => (kept.has(cell) ? [] : [id]));
+  return [...new Set([...lost(plan.seats), ...lost(plan.dayChange?.seats ?? {})])];
 }
 
 /** Plans with only the seats of *ids* (the course's current students): a student who left or was removed gives up the seat. */

@@ -64,13 +64,13 @@ export function seatsFromList(plan: Pick<SeatingPlan, 'cells' | 'cols' | 'rows'>
 }
 
 /** A plan for the agent: geometry, seats with names and the tables still free. */
-export function planOut(plan: SeatingPlan, names: ReadonlyMap<string, string>, rooms: readonly Room[], activeId: string | undefined, day: string) {
+export function planOut(plan: SeatingPlan, names: ReadonlyMap<string, string>, rooms: readonly Room[], activeId: string | undefined, day: string, seatNames?: Record<string, string>) {
   const seatsNow = plan.dayChange?.date === day ? plan.dayChange.seats : plan.seats;
   const at = (cell: string) => {
     const [c, r] = cell.split(',').map(Number);
     return { row: r + 1, col: c + 1 };
   };
-  const seatList = (seats: Seats) => Object.entries(seats).map(([cell, id]) => ({ ...at(cell), student_id: id, name: names.get(id) ?? `Student ${id.slice(0, 8)}` }));
+  const seatList = (seats: Seats) => Object.entries(seats).map(([cell, id]) => ({ ...at(cell), student_id: id, name: names.get(id) ?? `Student ${id.slice(0, 8)}`, seat_name: seatNames?.[id] }));
   const twice = [...doubleSeated(seatsNow)].map((id) => names.get(id) ?? id);
   return {
     plan_id: plan.id,

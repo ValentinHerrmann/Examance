@@ -25,7 +25,7 @@ describe('seatingSvg', () => {
     const svg = seatingSvg(plan(2, 1, ['0,0', '1,0']), { '0,0': 's1' }, new Map([['s1', 'Ada <Lovelace>'], ['s2', 'Bob']]), { ...options, title: 'R&D', subtitle: 'Room 101' });
     expect(svg).toContain('>R&amp;D</text>');
     expect(svg).toContain('>Room 101</text>');
-    expect(svg).toContain('>Ada</text>');
+    expect(svg).toContain('>Ada &lt;Lovelace&gt;</text>');
     expect(svg).toContain('<rect x="0" y="0"');
   });
 
@@ -41,6 +41,19 @@ describe('seatingSvg', () => {
     expect(svg.match(/stroke-width="2"/g)).toHaveLength(6);
     expect(svg.match(/stroke-width="1"/g)).toHaveLength(1);
   });
+
+  it('widens seats for full names up to twice the base, then shortens', () => {
+    const width = (name: string) => viewBox(seatingSvg(plan(1, 1, ['0,0']), { '0,0': 's1' }, new Map([['s1', name]]), { ...options, title: 'x' }))[2];
+    expect(width('Al')).toBe(98);
+    expect(width('Maximiliane Musterfrau')).toBeGreaterThan(98);
+    expect(width('Maximiliane Alexandra Musterfrau-Schmidt von Hohenberg')).toBe(194);
+  });
+
+  it('shows a seat name instead of the student name', () => {
+    const svg = seatingSvg(plan(1, 1, ['0,0']), { '0,0': 's1' }, new Map([['s1', 'Alexander Maier']]), { ...options, seatNames: { s1: 'Alex' } });
+    expect(svg).toContain('>Alex</text>');
+    expect(svg).not.toContain('Maier');
+  });
 });
 
 describe('fitLabel', () => {
@@ -48,5 +61,10 @@ describe('fitLabel', () => {
   it('shrinks before it cuts', () => {
     expect(fitLabel('abcd', 30, 10, 6, measure)).toEqual({ text: 'abcd', size: 7 });
     expect(fitLabel('abcdefgh', 30, 10, 6, measure)).toEqual({ text: 'abcd…', size: 6 });
+  });
+  it('takes the longest label that fits at full size before shrinking the shortest', () => {
+    expect(fitLabel(['Anna Maier', 'Anna'], 100, 10, 6, measure)).toEqual({ text: 'Anna Maier', size: 10 });
+    expect(fitLabel(['Anna Maier', 'Anna M.'], 70, 10, 6, measure)).toEqual({ text: 'Anna M.', size: 10 });
+    expect(fitLabel(['Anna Maier', 'Anna M.'], 50, 10, 6, measure)).toEqual({ text: 'Anna M.', size: 7 });
   });
 });

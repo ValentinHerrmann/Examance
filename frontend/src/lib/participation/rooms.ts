@@ -1,6 +1,6 @@
 /** Room layouts of the seating plans (docs/dev/participation.md "Rooms"): stored per account on the server in plain (`/rooms`, calls in `roomsApi.ts`), linked from plans through `roomId`. Pure, so the agent connector shares it. */
 import type { CourseRecord, SeatingPlan } from '#lib/db/schema';
-import { applyRoom, geometryOf, sameGeometry, type Geometry, type Seats } from './seating';
+import { applyRoom, freedStudents, geometryOf, sameGeometry, type Geometry } from './seating';
 
 export interface Room extends Geometry {
   id: string;
@@ -41,11 +41,8 @@ export interface LostSeats {
 
 /** Per course, the students who would lose their table if *roomId* kept only *nextCells*; with the room's *current* tables, seats a stored copy still holds at tables already gone are not counted again. */
 export function lostSeats(courses: readonly CourseRecord[], roomId: string, nextCells: readonly string[], current?: Geometry): LostSeats[] {
-  const kept = new Set(nextCells);
-  const lost = (seats: Seats) => Object.entries(seats).flatMap(([cell, id]) => (kept.has(cell) ? [] : [id]));
   return roomUsage(courses, roomId).flatMap(({ course, plans }) => {
-    const shown = plans.map((p) => applyRoom(p, current));
-    const ids = new Set(shown.flatMap((p) => [...lost(p.seats), ...lost(p.dayChange?.seats ?? {})]));
+    const ids = new Set(plans.flatMap((p) => freedStudents(applyRoom(p, current), nextCells)));
     return ids.size ? [{ course, studentIds: [...ids] }] : [];
   });
 }

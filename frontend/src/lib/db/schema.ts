@@ -399,6 +399,8 @@ export interface CourseRecord extends MaybeUndecryptable {
   /** Seating plans of the course (issue #389, `lib/participation/seating.ts`). Decrypted only. */
   seatingPlans?: SeatingPlan[];
   activeSeatingPlanId?: string;
+  /** Names shown on a seat instead of the student's name, by student id, for every plan of the course (nicknames, twins). Decrypted only. */
+  seatNames?: Record<string, string>;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }

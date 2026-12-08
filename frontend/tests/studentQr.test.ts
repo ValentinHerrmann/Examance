@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { abbreviateGivenNames, formatStudentName, formatStudentQr, parseStudentQr, seatLabel, stickerRawOf } from '#lib/utils/studentQr';
+import { abbreviateGivenNames, formatStudentName, formatStudentQr, parseStudentQr, seatLabel, seatLabels, stickerRawOf } from '#lib/utils/studentQr';
 
 describe('parseStudentQr', () => {
   describe('standard format: "Lastname, Firstname_NumericID"', () => {
@@ -136,6 +136,14 @@ describe('abbreviateGivenNames', () => {
   it('leaves names without given names unchanged', () => {
     expect(abbreviateGivenNames('Mustermann')).toBe('Mustermann');
     expect(abbreviateGivenNames('Mustermann,')).toBe('Mustermann');
+  });
+});
+
+describe('seatLabels', () => {
+  it('tries the full name given name first, then the short label; a nickname alone', () => {
+    expect(seatLabels('Maier, Anna', ['Maier, Anna', 'Berg, Anna'])).toEqual(['Anna Maier', 'Anna M.']);
+    expect(seatLabels('Kim', ['Kim'])).toEqual(['Kim']);
+    expect(seatLabels('Maier, Anna', [], ' Ani ')).toEqual(['Ani']);
   });
 });
 

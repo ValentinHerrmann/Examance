@@ -3,8 +3,9 @@
   import { faChair } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Icon, TableScroller } from "#lib/components/ui";
-  import { cellKey, gridCells, tableIndex, type Geometry, type Seats } from "#lib/participation/seating";
-  import { seatLabel } from "#lib/utils/studentQr";
+  import { cellKey, gridCells, tableIndex, type Geometry, type SeatNames, type Seats } from "#lib/participation/seating";
+  import { fitLabel } from "#lib/utils/fitLabel";
+  import { seatLabels } from "#lib/utils/studentQr";
   import FrontMarker from "./FrontMarker.svelte";
   import { edgeClass, gridStyle } from "./seatGrid";
 
@@ -15,13 +16,15 @@
     seats?: Seats;
     /** Student names by id (seats mode). */
     names?: ReadonlyMap<string, string>;
+    /** Nicknames by student id, shown instead of the name. */
+    seatNames?: SeatNames;
     /** The cell whose student is picked up, highlighted. */
     pickedCell?: string | null;
     onTap: (c: number, r: number) => void;
     class?: string;
   }
 
-  let { grid, mode, label, seats = {}, names = new Map(), pickedCell = null, onTap, class: className = "" }: Props = $props();
+  let { grid, mode, label, seats = {}, names = new Map(), seatNames, pickedCell = null, onTap, class: className = "" }: Props = $props();
 
   let tables = $derived(tableIndex(grid.cells));
   let cells = $derived(gridCells(grid));
@@ -51,7 +54,7 @@
           disabled={mode === "seats" && !isTable}
           onclick={() => onTap(c, r)}
         >
-          {#if sid}<span class="max-w-full truncate font-medium">{seatLabel(names.get(sid) ?? "", classmates)}</span>
+          {#if sid}<span class="max-w-full truncate font-medium" use:fitLabel={seatLabels(names.get(sid) ?? "", classmates, seatNames?.[sid])}></span>
           {:else if isTable}<Icon icon={faChair} class="text-muted" />{/if}
         </button>
       {/each}

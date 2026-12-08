@@ -19,7 +19,7 @@ function plansOut(seating: SeatingCourse) {
   return {
     course_id: seating.course.id,
     archived: seating.course.archivedAt ? true : undefined,
-    plans: shownPlans(seating.course, seating.rooms).map((p) => planOut(p, names, seating.rooms, seating.course.activeSeatingPlanId, day)),
+    plans: shownPlans(seating.course, seating.rooms).map((p) => planOut(p, names, seating.rooms, seating.course.activeSeatingPlanId, day, seating.course.seatNames)),
   };
 }
 
@@ -31,7 +31,7 @@ function registerReadTools(ctx: StudentContext): void {
     'seating_plans_get',
     {
       title: "A course's seating plans",
-      description: `Every seating plan of the course on its room's current tables: rows and columns (1-based, row 1 is the first row of the grid; board says where the board is), who sits where, today's one-day changes, free tables and unseated students. The active plan is the one used in class. ${LOCAL_ONLY}`,
+      description: `Every seating plan of the course on its room's current tables: rows and columns (1-based, row 1 is the first row of the grid; board says where the board is), who sits where (seat_name: the name the teacher shows on that seat instead, e.g. a nickname), today's one-day changes, free tables and unseated students. The active plan is the one used in class. ${LOCAL_ONLY}`,
       inputSchema: { course_id: z.string() },
       ...READ_TOOL,
     },

@@ -8,15 +8,19 @@ import {
   dropPick,
   effectiveSeats,
   emptySeats,
+  freedStudents,
   keepStudents,
   MAX_GRID,
   mergePlans,
+  mergeSeatNames,
   newPlan,
   parseCell,
   pruneDayChange,
+  remapSeating,
   remapSeats,
   resize,
   sameGeometry,
+  seatingWithout,
   stripStudent,
   tablesOf,
   toggleCell,
@@ -155,5 +159,31 @@ describe('students who left and stale saves', () => {
     const local = [opened[0], plan({ id: 'y', name: 'Y edited' }), plan({ id: 'n', name: 'New' })];
     const merged = mergePlans(stored, local, opened);
     expect(merged.map((p) => [p.id, p.name])).toEqual([['x', 'X elsewhere'], ['y', 'Y edited'], ['n', 'New']]);
+  });
+});
+
+describe('seat names (nicknames)', () => {
+  it('keeps only the editor\'s changed names over the stored ones, and only for current students', () => {
+    const opened = { a: 'Ani', b: 'Bo' };
+    const stored = { a: 'Ani', b: 'Bobby', c: 'Cee', gone: 'X' };
+    const local = { a: '', b: 'Bo', d: ' Dee ' };
+    expect(mergeSeatNames(stored, local, opened, new Set(['a', 'b', 'c', 'd']))).toEqual({ b: 'Bobby', c: 'Cee', d: 'Dee' });
+    expect(mergeSeatNames(undefined, {}, { a: 'Ani' }, new Set(['a']))).toBeUndefined();
+  });
+
+  it('leaves with the student: erasure and import remaps take the seat name too', () => {
+    const course = { seatingPlans: [plan({ seats: { '0,0': 's1', '1,0': 's2' } })], seatNames: { s1: 'Ani', s2: 'Bo' } };
+    expect(seatingWithout(course, new Set(['s1']))).toEqual({ seatingPlans: [plan({ seats: { '1,0': 's2' } })], seatNames: { s2: 'Bo' } });
+    expect(seatingWithout({ seatNames: { s1: 'Ani' } }, new Set(['s1']))).toEqual({ seatingPlans: undefined, seatNames: undefined });
+    expect(remapSeating(course, new Map([['s1', 'n1']]))).toEqual({ seatingPlans: [plan({ seats: { '0,0': 'n1' } })], seatNames: { n1: 'Ani' } });
+  });
+});
+
+describe('freedStudents', () => {
+  // Choosing another room once freed seats without a word (round 3).
+  it('lists the students at tables a room lacks, today\'s change included, once each', () => {
+    const p = withDayChange(plan({ cells: ['0,0', '1,0', '2,0'], seats: { '0,0': 'a', '1,0': 'b', '2,0': 'a' } }), '2026-12-08', { '2,0': 'c' });
+    expect(freedStudents(p, ['0,0'])).toEqual(['b', 'a', 'c']);
+    expect(freedStudents(p, ['0,0', '1,0', '2,0'])).toEqual([]);
   });
 });

@@ -27,6 +27,7 @@
 
   let plan = $state.raw<SeatingPlan | null>(null);
   let roomName = $state("");
+  let seatNames = $state.raw<Record<string, string> | undefined>(undefined);
   let format = $state<Format>("png");
   let orientation = $state<Orientation>("portrait");
   let busy = $state(false);
@@ -35,13 +36,14 @@
   let measure = $state.raw<Measure | null>(null);
 
   let title = $derived(plan ? `${courseTitle} · ${plan.name}` : "");
-  let markup = $derived(plan && measure ? seatingSvg(plan, effectiveSeats(plan, today()), names, { title, subtitle: roomName || undefined, front: $t("participation.seating.front"), measure }) : "");
+  let markup = $derived(plan && measure ? seatingSvg(plan, effectiveSeats(plan, today()), names, { title, subtitle: roomName || undefined, front: $t("participation.seating.front"), measure, seatNames }) : "");
   let recommended = $derived(markup ? recommendedOrientation(markup) : "portrait");
 
-  /** Opens on *plan* as shown (its room's tables, today's seats); the font loads first, then the suggested orientation is set. */
-  export function open(next: SeatingPlan, room?: string): void {
+  /** Opens on *plan* as shown (its room's tables, today's seats, the course's *names* for seats); the font loads first, then the suggested orientation is set. */
+  export function open(next: SeatingPlan, room?: string, names?: Record<string, string>): void {
     plan = next;
     roomName = room ?? "";
+    seatNames = names;
     error = "";
     format = "png";
     if (measure) orientation = recommended;

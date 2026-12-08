@@ -3,11 +3,12 @@
   import { onMount, untrack } from "svelte";
   import { t } from "#lib/i18n";
   import { Alert, Button, ConfirmDialog, Field, Select, TextInput, actionIcons, controlCompactClass } from "#lib/components/ui";
-  import type { CourseRecord } from "#lib/db/schema";
+  import type { CourseRecord, SeatingPlan } from "#lib/db/schema";
   import { lostSeats, roomUsage, type Room, type RoomUse } from "#lib/participation/rooms";
   import { deleteRoom, saveRoom } from "#lib/participation/roomsApi";
   import { MAX_GRID, cellKey, resize, toggleCell } from "#lib/participation/seating";
   import { courseRepository } from "#lib/repositories/rosterRepository";
+  import NameDialog from "./NameDialog.svelte";
   import SeatGrid from "./SeatGrid.svelte";
 
   interface Props {
@@ -19,6 +20,8 @@
     /** The course being edited and its students' names, so the lost-table warning can name them. */
     courseId?: string;
     names?: ReadonlyMap<string, string>;
+    /** The seating editor's unsaved plans of *courseId*, counted instead of its stored ones. */
+    plans?: readonly SeatingPlan[];
     onSaved: (room: Room) => void;
     onDeleted?: (roomId: string) => void;
     /** Cancel also leaves (a dialog closes, a new room is dropped); without it Cancel only discards the changes. */
@@ -27,7 +30,7 @@
     class?: string;
   }
 
-  let { key, room, isNew = false, planId, courseId, names = new Map(), onSaved, onDeleted, onCancel, onDirty, class: className = "" }: Props = $props();
+  let { key, room, isNew = false, planId, courseId, names = new Map(), plans, onSaved, onDeleted, onCancel, onDirty, class: className = "" }: Props = $props();
 
   let initial = $state.raw<Room>(untrack(() => structuredClone($state.snapshot(room))));
   let draft = $state<Room>(structuredClone(untrack(() => initial)));
@@ -42,7 +45,10 @@
   let error = $state("");
 
   let nameMissing = $derived(!draft.name.trim());
-  let allUsage = $derived(roomUsage(courses, draft.id));
+  let renamer: ReturnType<typeof NameDialog> | undefined = $state();
+  /** The courses with this course's unsaved plans in place of its stored ones. */
+  let counted = $derived(plans && courseId ? courses.map((c) => (c.id === courseId ? { ...c, seatingPlans: [...plans] } : c)) : courses);
+  let allUsage = $derived(roomUsage(counted, draft.id));
   /** Other plans that use the room; until "Edit anyway" the form stays read-only. */
   let usage = $derived(allUsage.map((u) => ({ ...u, plans: u.plans.filter((p) => p.id !== planId) })).filter((u) => u.plans.length));
   let locked = $derived(!loaded || (!isNew && usage.length > 0 && !unlocked));
@@ -68,7 +74,7 @@
 
   /** Students losing their table: named for this course, counted for others. */
   function describeLost(): string {
-    return lostSeats(courses, draft.id, draft.cells, initial)
+    return lostSeats(counted, draft.id, draft.cells, initial)
       .map(({ course, studentIds }) => course.id === courseId
         ? $t("participation.rooms.lostThis", { course: course.title, names: studentIds.map((id) => names.get(id) ?? "?").join(", ") })
         : $t("participation.rooms.lostOther", { course: course.title, count: studentIds.length }))
@@ -134,10 +140,12 @@
     </Alert>
   {/if}
   <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0 @md:min-h-0 @md:flex-1" disabled={locked}>
+    <div class="flex min-w-0 items-center gap-2">
+      <span class="text-sm text-muted">{$t("participation.rooms.name")}:</span>
+      <strong class="min-w-0 truncate">{draft.name}</strong>
+      <Button size="sm" variant="text" icon={actionIcons.edit} onClick={() => renamer?.open(draft.name)}>{$t("participation.editor.rename")}</Button>
+    </div>
     <div class="flex flex-wrap items-end gap-2">
-      <Field compact label={$t("participation.rooms.name")} class="min-w-40 flex-1">
-        {#snippet children({ id })}<TextInput {id} bind:value={draft.name} maxlength={60} invalid={nameMissing} class={controlCompactClass} />{/snippet}
-      </Field>
       <Field compact label={$t("participation.rooms.cols")} class="w-24">
         {#snippet children({ id })}<TextInput {id} type="number" min={1} max={MAX_GRID} value={String(draft.cols)} class={controlCompactClass} onchange={(e) => setSize(e.currentTarget.value, String(draft.rows))} />{/snippet}
       </Field>
@@ -162,6 +170,7 @@
     <Button loading={busy} disabled={busy || nameMissing || locked || !(dirty || isNew)} onClick={() => void save()}>{$t("participation.rooms.save")}</Button>
   </div>
 </div>
+<NameDialog bind:this={renamer} title={$t("participation.rooms.renameTitle")} label={$t("participation.rooms.name")} required onSave={(name) => (draft.name = name)} />
 <ConfirmDialog
   open={asking === "lost"}
   title={$t("participation.rooms.lostTitle")}

@@ -117,8 +117,9 @@
 
   const reload = () => load(courseId, false);
 
-  function exportPlan(p: SeatingPlan | undefined) {
-    if (p) exporter?.open(p, rooms.find((r) => r.id === p.roomId)?.name);
+  /** The editor passes its unsaved seat names; elsewhere the course's stored ones. */
+  function exportPlan(p: SeatingPlan | undefined, seatNames = course?.seatNames) {
+    if (p) exporter?.open(p, rooms.find((r) => r.id === p.roomId)?.name, seatNames);
   }
 
   /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
@@ -354,7 +355,7 @@
       <SaveStatus status={writer.status} />
       {#if period}<SaveStatus status={marks.status} />{/if}
     {/snippet}
-    <SeatingView {plan} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => void editor?.open()} fit="screen" />
+    <SeatingView {plan} seatNames={course.seatNames} members={activeMembers} {statsOf} {readonly} onOpen={openSheet} onEdit={() => void editor?.open()} fit="screen" />
     <!-- Inside the cover dialog, so the Undo button is within its focus trap. -->
     <FloatingNotice bind:this={notice} placement="bottom" />
   </SeatingFullscreen>

@@ -31,10 +31,10 @@ describe('seating connector', () => {
 
   it('reports free tables, unseated students and today\'s seats', () => {
     const names = new Map([['a', 'Ada'], ['b', 'Bob']]);
-    const out = planOut(plan({ seats: { '0,0': 'a' } }), names, [room({ id: 'r1', name: 'R101' })], 'p1', '2026-12-08');
+    const out = planOut(plan({ seats: { '0,0': 'a' } }), names, [room({ id: 'r1', name: 'R101' })], 'p1', '2026-12-08', { a: 'Ani' });
     expect(out.active).toBe(true);
     expect(out.room).toEqual({ room_id: 'r1', name: 'R101' });
-    expect(out.seats).toEqual([{ row: 1, col: 1, student_id: 'a', name: 'Ada' }]);
+    expect(out.seats).toEqual([{ row: 1, col: 1, student_id: 'a', name: 'Ada', seat_name: 'Ani' }]);
     expect(out.free_tables).toEqual([{ row: 1, col: 2 }, { row: 2, col: 3 }]);
     expect(out.unseated).toEqual(['Bob']);
   });
