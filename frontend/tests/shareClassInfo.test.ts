@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeExam, type ExamResult } from '#lib/analytics/stats';
 import type { ComputedResults } from '#lib/analytics/examResults';
-import { shareClassInfo } from '#lib/sharing/classInfo';
+import { classStatsAvailable, shareClassInfo } from '#lib/sharing/classInfo';
 
-const result = (submissionId: string, percentage: number, points: number): ExamResult => ({
+const result = (submissionId: string, percentage: number, points: number, isComplete = true): ExamResult => ({
   submissionId,
   percentage,
   gradedCount: 1,
   totalCount: 1,
-  isComplete: true,
+  isComplete,
   gradedPoints: points,
   gradedMaxPoints: 40,
 });
@@ -37,5 +37,21 @@ describe('class info on the student page (issue #413)', () => {
     expect(classStats?.grades.reduce((n, g) => n + g.count, 0)).toBe(2);
     expect(JSON.stringify(classStats)).not.toContain('"a"');
     expect(new Set(Object.keys(classStats ?? {}))).toEqual(new Set(['count', 'meanPoints', 'maxPoints', 'gradeAverage', 'grades']));
+  });
+
+  it('counts only fully graded papers', () => {
+    const partial: ComputedResults = { stats: summarizeExam([result('a', 90, 36), result('b', 10, 4, false)]), totalMaxPoints: 40 };
+    const { classStats } = shareClassInfo(undefined, partial, null, { includeGradingKey: false, includeStats: true });
+    expect(classStats?.count).toBe(1);
+    expect(classStats?.meanPoints).toBe(36);
+    const none: ComputedResults = { stats: summarizeExam([result('b', 10, 4, false)]), totalMaxPoints: 40 };
+    expect(classStatsAvailable(none)).toBe(false);
+    expect(shareClassInfo(undefined, none, null, { includeGradingKey: false, includeStats: true })).toEqual({});
+  });
+
+  it("scales the mean to the student's version when the maxima differ", () => {
+    const mixed: ComputedResults = { stats: summarizeExam([result('a', 75, 30), result('b', 75, 15)]), totalMaxPoints: 40, maxPointsByVersion: new Map([['v1', 40], ['v2', 20]]) };
+    expect(shareClassInfo(undefined, mixed, 'v2', { includeGradingKey: false, includeStats: true }).classStats?.meanPoints).toBe(15);
+    expect(shareClassInfo(undefined, mixed, 'v1', { includeGradingKey: false, includeStats: true }).classStats?.meanPoints).toBe(30);
   });
 });

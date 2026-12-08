@@ -26,7 +26,7 @@ import { formatStudentName, stickerRawOf } from '#lib/utils/studentQr';
 import { incompatibleStudents, SHARE_CHANNELS, type ShareChannelId } from './channels';
 import { createDelivery, type ArtemisTarget, type DeliveryFile } from './delivery';
 import { buildReviewItems, DAY_MS } from './reviewItems';
-import { shareClassInfo } from './classInfo';
+import { classStatsAvailable, shareClassInfo } from './classInfo';
 import { keepObjection } from './reviewRecord';
 import { lookupHash, lookupSecret, newShareLink, openReviewPart, openWithKey, resealShare, sealReviewPart, sealShare, shareUrl, unwrapShareKey, wrapShareKey, type ReviewItem, type ShareDocuments, type ShareFactor, type ShareHeader, type ShareLink } from './shareCrypto';
 import { renderShareSlips, type SlipEntry } from './slipsPdf';
@@ -186,7 +186,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     orphans: shares.filter((s) => !known.has(s.studentKey)),
     deliveries,
     solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
-    statsAvailable: results.computed.stats.summary !== null,
+    statsAvailable: classStatsAvailable(results.computed),
     unconfirmedAgentScores: countUnconfirmedAgentScores(results.scoreRecords),
   };
 }
@@ -379,6 +379,8 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
     }
   }
 
+  // Class info goes only into link shares, never into a delivered PDF.
+  const classChoice = { includeGradingKey: request.includeGradingKey && !delivery.sendsPdf, includeStats: request.includeStats && !delivery.sendsPdf };
   const scoresBySubmission = new Map<string, typeof results.scoreRecords>();
   for (const sc of results.scoreRecords) scoresBySubmission.set(sc.submissionId, [...(scoresBySubmission.get(sc.submissionId) ?? []), sc]);
   const loopPhase = loopPhaseFor(request.channel);
@@ -410,7 +412,7 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
         const versionCtx = contextOfSubmission(ctx, results.submissions, row?.submissionId);
         const solution = solutions.get(versionCtx.exam.boundVersionId ?? '');
         const items = () => buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []);
-        const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, request);
+        const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, classChoice);
         const stored = await storeStudentShare({ request, studentKey: keys[index], old, code, header: { filename, examTitle, ...classInfo }, items, docs: { graded: pdf, solution }, threads, name, warnings });
         if (!stored) return;
         const { link, expiresAt } = stored;
@@ -481,10 +483,9 @@ export async function republishShare(
   };
   const warnings = await forEachGradedPdf(results, key, fallbackSessionKey, onPdf, { only: new Set([submissionId]), reviewPrint: shareReviewOptions(loadReviewPrint('share')) });
   if (!graded) throw new Error(warnings[0] ?? translate('review.errors.noSubmission'));
-  const { items: _old, gradingKey: hadKey, classStats: hadStats, ...rest } = opened.header;
-  // What the student saw of the class stays chosen, but follows the changed grades.
-  const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, { includeGradingKey: Boolean(hadKey), includeStats: Boolean(hadStats) });
-  const header: ShareHeader = share.reviewUntil ? { ...rest, ...classInfo, items: after } : { ...rest, ...classInfo };
+  // The class statistics stay as sealed at sharing, so classmates' pages never disagree after one student's regrade.
+  const { items: _old, ...rest } = opened.header;
+  const header: ShareHeader = share.reviewUntil ? { ...rest, items: after } : rest;
   await updateResultShareContent(examId, share.id, await resealShare(share.id, contentKey, header, { graded, solution: opened.documents.solution }));
   return { link, contentKey, student: results.students[index], examTitle: ctx.exam.title ?? '', before, after };
 }
