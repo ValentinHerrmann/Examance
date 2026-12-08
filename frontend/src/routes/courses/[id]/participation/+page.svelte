@@ -19,7 +19,8 @@
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
   import type { CourseRecord, GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
-  import { loadGradebook, newGradeItem, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
+  import { newGradeItem } from "#lib/gradebook/sheetUse";
   import { MarkWriter, type Mark, type Undo } from "#lib/gradebook/markWriter.svelte";
   import { formatEntry } from "#lib/gradebook/scales";
   import { termOf, termRange } from "#lib/gradebook/schemes";

@@ -42,7 +42,7 @@
   let contentScopes = $derived(infos.filter((i) => !i.student_data));
   let studentScopes = $derived(infos.filter((i) => i.student_data));
   let wantsStudentData = $derived(studentScopes.some((i) => selected.has(i.scope)));
-  let wantsScores = $derived(selected.has("scores:write"));
+  let wantsScores = $derived(selected.has("scores:write") || selected.has("grades:suggest"));
   let factorReady = $derived(factor === "passkey" || (factor === "password" ? password.length > 0 : code.trim().length >= 6));
   let ready = $derived(
     name.trim().length > 0 && selected.size > 0 && (!wantsStudentData || localAck) && (!wantsScores || scoresAck) && factorReady && !busy
@@ -87,7 +87,7 @@
       }
     }
     selected = next;
-    if (!next.has("scores:write")) scoresAck = false;
+    if (!next.has("scores:write") && !next.has("grades:suggest")) scoresAck = false;
   }
 
   /** The tile's line: why it is unavailable, else what it allows and the scope it pulls in. */

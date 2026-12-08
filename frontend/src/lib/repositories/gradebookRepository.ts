@@ -8,30 +8,8 @@ import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { withoutTeamMember } from '#lib/gradebook/teams';
 import { resultWriteRefused, serverDelete, serverWrite } from '#lib/repositories/serverWrite';
-import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
-
-interface ItemApi extends SealedApi {
-  id: string;
-  course_id: string;
-  updated_at?: string;
-}
-
-interface EntryApi extends SealedApi {
-  id: string;
-  item_id: string;
-  student_id: string;
-  updated_at?: string;
-}
-
-export const mapApiToGradeItem = (row: ItemApi): GradeItemRecord => ({ id: row.id, courseId: row.course_id, updatedAt: row.updated_at, ...sealedFields(row) });
-
-export const mapApiToGradeEntry = (row: EntryApi): GradeEntryRecord => ({
-  id: row.id,
-  itemId: row.item_id,
-  studentId: row.student_id,
-  updatedAt: row.updated_at,
-  ...sealedFields(row),
-});
+import { sealedApi } from '#lib/repositories/rosterRepository';
+import { mapApiToGradeEntry, mapApiToGradeItem, type EntryApi, type ItemApi } from '#lib/repositories/sealedMapping';
 
 const itemPath = (id: string) => `/gradebook/items/${id}`;
 const entryPath = (id: string) => `/gradebook/entries/${id}`;

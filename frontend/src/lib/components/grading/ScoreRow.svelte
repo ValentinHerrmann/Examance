@@ -2,7 +2,8 @@
   // One score row of the grading panel, for an exercise or one of its parts (issue #187): click to make it the stamp target (shown by the row's style alone), type a score (clamped to [0, max]), reset it; a flat list row slim enough for the 11rem panel (issue #328).
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
-  import { faCommentDots, faRobot, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
+  import { faCommentDots, faTriangleExclamation, faXmark } from "@fortawesome/free-solid-svg-icons";
+  import AgentBadge from "./AgentBadge.svelte";
   import { Icon, controlClass, controlSmClass } from "#lib/components/ui";
   import { reviewStore } from "#lib/grading/reviewStore";
 
@@ -79,18 +80,7 @@
     {/if}
     {#if agent}
       {@const hint = [agent.confirmed ? $t("grading.agent.confirmed") : $t("grading.agent.unconfirmed"), agent.note ? $t("grading.agent.note", { note: agent.note }) : ""].filter(Boolean).join(" · ")}
-      {#if agent.confirmed}
-        <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-inset px-1.5 py-0.5 text-xs font-semibold text-muted" title={hint}><Icon icon={faRobot} />{$t("grading.agent.badge")}</span>
-      {:else}
-        <button
-          type="button"
-          class="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-xs font-semibold text-warning-fg pointer-coarse:min-h-7"
-          title={`${$t("grading.agent.badgeHint")} · ${hint}`}
-          onclick={(e) => { e.stopPropagation(); agent.onConfirm(); }}
-        >
-          <Icon icon={faRobot} />{$t("grading.agent.badge")}<span class="font-normal">· {$t("grading.agent.confirm")}</span>
-        </button>
-      {/if}
+      <AgentBadge confirmed={agent.confirmed} title={agent.confirmed ? hint : `${$t("grading.agent.badgeHint")} · ${hint}`} onConfirm={agent.onConfirm} />
     {/if}
     {#if objected}
       <button

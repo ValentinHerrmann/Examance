@@ -77,7 +77,7 @@ Drucklayout, Schülerinnen und Schüler, Scannen und Korrigieren bleiben in der 
 
 ## Schülerdaten {#student-data}
 
-Die fünf Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
+Die acht Berechtigungen für Schülerdaten (Ergebnisse, Namen, Scans lesen, Punkte vorschlagen, Scans markieren, Kurse und Bewertungsbögen lesen, Bewertungsbögen einsetzen, Kriterien vorschlagen) erscheinen nur, wenn Ihre Administration sie freigegeben hat und Ihre Ergebnisse **auf dem Server** liegen. Im Modus „Ergebnisse nur in diesem Browser“ kann ein Agent keine Schülerdaten erreichen.
 
 Diese Berechtigungen sind **nur für eine lokale oder selbst betriebene KI** gedacht: Schülerdaten dürfen keinen Cloud-KI-Dienst erreichen. Der Dialog lässt Sie das bestätigen und markiert die betroffenen Berechtigungen. Der Connector gibt Schülerdaten außerdem nur weiter, wenn er mit `--allow-student-data` gestartet wird.
 
@@ -90,12 +90,19 @@ Was jede Berechtigung den Agenten sehen lässt, entschlüsselt nur auf Ihrem Rec
 | Scans lesen | Den Scan einer Abgabe als PDF-Datei auf Ihrem Rechner speichern, zusammen mit einer Zählung der Markierungen je Aufgabe und Seite (Ihre, offene und bestätigte KI-Markierungen). Die Datei landet in einem privaten temporären Ordner, der beim Beenden des Connectors gelöscht wird, außer Sie lassen den Agenten sie in Ihrem Arbeitsordner speichern; eine solche Kopie bleibt, bis Sie sie löschen. |
 | Punkte vorschlagen | Punkte für Freitextaufgaben vorschlagen (siehe unten); setzt **Ergebnisse lesen** voraus |
 | Scans markieren | Freitextaufgaben auf dem Scan markieren wie Sie: alle Stempel (Haken, halbe und viertel Haken, Abzüge, f, Fehlt, WF, FF, ?), Stift und Linie (siehe unten); setzt **Scans lesen** und **Punkte vorschlagen** voraus |
+| Kurse und Bewertungsbögen lesen | Ihre Kurse mit Namen und Nummern der Schülerinnen und Schüler, jeden Einsatz eines [Bewertungsbogens](./criterion-sheets) mit Gruppen, Reihenfolge, Terminen und Themen sowie die vergebenen Kriterien und Ergebnisse (Ihre und die des Agenten). Kontaktdaten erhält der Agent nie. |
+| Bewertungsbögen einsetzen | Einen Bogen Ihrer Sammlung in einem Kurs einsetzen und planen: Gruppen (auch zufällige einer Größe), wer allein vorträgt, Reihenfolge, Termine und Themen. Löschen ist nicht möglich. Setzt **Kurse und Bewertungsbögen lesen** und **Bewertungsbögen lesen** voraus |
+| Kriterien vorschlagen | Werte und Kommentare für die Kriterien eines Bogens vorschlagen (siehe unten); setzt **Kurse und Bewertungsbögen lesen** voraus |
 
 Für Multiple-Choice-Fragen schlägt der Connector nie Punkte vor: Die werden aus dem Scan gelesen.
 
 ## Punktvorschläge {#suggestions}
 
 Mit **Punkte vorschlagen** darf ein Agent Punkte vorschlagen; er bewertet nie selbst. Ein Vorschlag erscheint beim Korrigieren mit einem **KI**-Abzeichen und der Begründung des Agenten und zählt erst, wenn Sie ihn **bestätigen**. Im Schritt **Digitale Korrektur**, Reiter **Nach Aufgaben**, zeigt jede Aufgabe, wie viele Vorschläge offen sind; **Mit nächster unkorrigierter Arbeit beginnen** öffnet den Durchgang der Aufgabe bei der ersten Arbeit, die sie noch braucht (ein offener Vorschlag zählt), mit dem Ausschnitt der Aufgabe und allen Korrekturwerkzeugen (siehe [Nach Aufgaben korrigieren](./grading#by-exercise)): Prüfen Sie Markierungen und Punkte des Agenten, ändern Sie, was nicht passt, und klicken Sie **Bestätigen & weiter** (oder drücken Sie die **Eingabetaste**), um ihn zu bestätigen und zur nächsten Arbeit zu gehen, einzeln. Der Agent kann eigene unbestätigte Vorschläge ersetzen, nie Punkte, die Sie gesetzt haben, oder einen bestätigten Vorschlag. Bei Aufgaben mit Teilaufgaben schlägt er Punkte je Teilaufgabe vor. Solange ein Vorschlag offen ist, lassen sich Ergebnisse nicht teilen, verschicken oder exportieren, auch nicht als einzelnes korrigiertes PDF. Nach der EU-KI-Verordnung ist KI, die Lernergebnisse bewertet, Hochrisiko-KI, und nach Art. 22 DSGVO darf keine Note allein automatisiert entschieden werden: Prüfen Sie jeden Vorschlag selbst.
+
+## Kriterienvorschläge {#criterion-suggestions}
+
+Mit **Kriterien vorschlagen** darf ein Agent einen [Bewertungsbogen](./criterion-sheets) als Vorschlag ausfüllen, etwa aus Ihren Notizen zu einem Referat: eine Stufe je Kriterium (oder eine Note bei einem Bogen, der Noten vergibt) und Texte in Kommentarzeilen. Er bewertet nie selbst. Für eine Gruppe schlägt er die gemeinsamen Zeilen einmal vor; sie gelten wie in der App für jedes Mitglied. Im Reiter **Bewerten** des Bogens zeigt ein Roboter-Symbol, bei wem ein Vorschlag offen ist; beim Ergebnis stehen ein **KI**-Abzeichen und die Begründung des Agenten. Prüfen Sie jedes Kriterium, ändern Sie, was nicht passt, und klicken Sie **KI · Bestätigen**, einzeln je Schülerin oder Schüler. Bis dahin zählt die Note nirgends: nicht in den Durchschnitten des Notenbuchs (die Zelle zeigt sie grau und kursiv), nicht als bewertet auf der Kurskarte oder der Startseite, und ausgefüllte Bögen lassen sich für diese Person nicht drucken. Der Agent kann eigene unbestätigte Vorschläge ersetzen, nie eine Note, die Sie vergeben haben, oder einen bestätigten Vorschlag. Es gilt derselbe rechtliche Hinweis wie bei Punktvorschlägen: Prüfen Sie jeden Vorschlag selbst.
 
 ## KI-Markierungen auf dem Scan {#marks}
 

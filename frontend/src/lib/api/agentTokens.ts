@@ -16,7 +16,10 @@ export type AgentScope =
   | 'students:read'
   | 'scans:read'
   | 'scores:write'
-  | 'annotations:write';
+  | 'annotations:write'
+  | 'gradebook:read'
+  | 'gradebook:write'
+  | 'grades:suggest';
 
 /** Why a scope is unavailable right now, as `agent_scope_allowed` names it (`backend/app/services/capabilities.py`). */
 export type AgentScopeReason = 'agent_access' | 'exercise_sharing' | 'server_latex' | 'agent_student_data' | 'storage_mode' | 'unknown_scope';

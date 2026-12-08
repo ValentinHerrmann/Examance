@@ -5535,7 +5535,7 @@
           "gradebook"
         ],
         "summary": "Put Grade Item",
-        "description": "Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row.",
+        "description": "Upsert by the client-minted id; the course must be the teacher's and never changes on an existing row; a stale `expected_updated_at` answers 412.",
         "operationId": "put_grade_item_api_v1_gradebook_items__item_id__put",
         "parameters": [
           {
@@ -5741,7 +5741,7 @@
           "gradebook"
         ],
         "summary": "Put Grade Entry",
-        "description": "Upsert by id; item and student must both be the teacher's and never change on an existing row.",
+        "description": "Upsert by id; item and student must both be the teacher's and never change on an existing row; a stale `expected_updated_at` answers 412.",
         "operationId": "put_grade_entry_api_v1_gradebook_entries__entry_id__put",
         "parameters": [
           {
@@ -18110,6 +18110,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Student Id"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,
@@ -18190,6 +18202,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Course Id"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,

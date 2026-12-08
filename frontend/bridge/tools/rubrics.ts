@@ -73,5 +73,10 @@ export function registerRubricTools(ctx: ToolContext): void {
     server.registerTool('rubric_copy', { title: 'Copy a shared criterion sheet', description: 'Copies a shared sheet into the own library.', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_copy', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/copy`))),
     );
+    server.registerTool(
+      'rubric_resync',
+      { title: 'Update a copied criterion sheet', description: 'Takes the current version of the shared sheet a copy came from (update_available in rubrics_list). Refused when the copy was changed since, unless force; uses already in a course keep their own copy.', inputSchema: { sheet_id: z.string(), force: z.boolean().optional() } },
+      ({ sheet_id, force }) => answer(ctx, 'rubric_resync', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/resync`, { force: force ?? false }))),
+    );
   }
 }

@@ -6,7 +6,8 @@ import type { ParticipationNoteRecord } from '#lib/db/schema';
 import { get } from 'svelte/store';
 import { enqueueOrThrow, enqueueRequest, isTransientError, offlineQueue } from '#lib/services/offlineQueue';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { sealedApi, sealedFields, type SealedApi } from '#lib/repositories/rosterRepository';
+import { sealedApi } from '#lib/repositories/rosterRepository';
+import { sealedFields, type SealedApi } from '#lib/repositories/sealedMapping';
 
 interface NoteApi extends SealedApi {
   id: string;

@@ -26,16 +26,9 @@ export async function loadRoster(key: CryptoKey | null): Promise<RosterData> {
   return { courses, students, enrolments };
 }
 
-/** Today as an ISO date in local time (enrolment dates are calendar days). */
-export function today(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+import { today } from './enrolment';
 
-/** Still in the course: no leaving date, or one still ahead. */
-export function isActive(enrolment: Pick<EnrolmentRecord, 'leftOn'>, on = today()): boolean {
-  return !enrolment.leftOn || enrolment.leftOn > on;
-}
+export { isActive, today } from './enrolment';
 
 /** The members of one course; enrolments whose student is gone are left out. */
 export function membersOf(courseId: string, data: Pick<RosterData, 'students' | 'enrolments'>): CourseMember[] {

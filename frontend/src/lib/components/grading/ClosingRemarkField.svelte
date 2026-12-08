@@ -1,12 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { faRobot } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { findRemark, REMARK_MAX } from "#lib/grading/closingRemark";
   import { isUnconfirmedAgentStroke } from "#lib/grading/agentSuggestions";
   import { TEXT_MARK_FONT } from "#lib/grading/strokeGeometry";
-  import { Icon, TextInput } from "#lib/components/ui";
+  import { TextInput } from "#lib/components/ui";
+  import AgentBadge from "./AgentBadge.svelte";
 
   /** The closing remark of the score card (issue #361): one line below the printed score table; typing changes it, clearing removes it, an AI remark waits for Confirm. */
   interface Props {
@@ -42,14 +42,7 @@
   <div class="flex items-center gap-1">
     <label for="closing-remark" class="min-w-0 flex-1 truncate text-xs font-semibold text-muted" title={$t("grading.remark.hint")}>{$t("grading.remark.label")}</label>
     {#if open}
-      <button
-        type="button"
-        class="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-xs font-semibold text-warning-fg pointer-coarse:min-h-7"
-        title={$t("grading.remark.aiHint")}
-        onclick={onConfirm}
-      >
-        <Icon icon={faRobot} />{$t("grading.agent.badge")}<span class="font-normal">· {$t("grading.agent.confirm")}</span>
-      </button>
+      <AgentBadge title={$t("grading.remark.aiHint")} {onConfirm} />
     {/if}
   </div>
   <TextInput
