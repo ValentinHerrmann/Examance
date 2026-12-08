@@ -1,0 +1,121 @@
+<script lang="ts">
+  /** One student's school year at a glance (docs/dev/gradebook.md "Visualisation"): every counting grade over the whole year against the class mean, term and category averages beside the class's, the student's quarter of the class and the risk note. Read-only; opened through `open(studentId)`. */
+  import { t } from "#lib/i18n";
+  import { Alert, Badge, Modal } from "#lib/components/ui";
+  import type { CourseMember } from "#lib/courses/courseRoster";
+  import { isActive } from "#lib/courses/courseRoster";
+  import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
+  import { studentAverages, type ValueOf } from "#lib/gradebook/averages";
+  import { atRisk, quartileOf, riskThresholdOf, termStarts, timeline } from "#lib/gradebook/insights";
+  import { formatAverage, formatGrade } from "#lib/gradebook/scales";
+  import GradeLineChart from "./GradeLineChart.svelte";
+
+  interface Props {
+    scheme: GradingScheme;
+    items: readonly GradeItemRecord[];
+    members: readonly CourseMember[];
+    valueOf: ValueOf;
+  }
+
+  let { scheme, items, members, valueOf }: Props = $props();
+
+  let studentId = $state<string | null>(null);
+
+  /** Shows the overview of one student. */
+  export function open(id: string) {
+    studentId = id;
+  }
+
+  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
+  const mean = (values: (number | null)[]) => {
+    const present = values.filter((v): v is number => v !== null);
+    return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;
+  };
+
+  let student = $derived(members.find((m) => m.student.id === studentId));
+  let ids = $derived(members.filter((m) => isActive(m.enrolment)).map((m) => m.student.id));
+  let ordered = $derived(timeline(scheme, items, "year"));
+  let chartRows = $derived(
+    studentId
+      ? ordered.map((item) => ({ label: item.title ?? "", value: valueOf(item.id, studentId ?? ""), ref: mean(ids.map((id) => valueOf(item.id, id))) }))
+      : []
+  );
+  let boundaries = $derived(termStarts(scheme, ordered).map((s) => ({ at: s.at, label: scheme.terms.find((x) => x.id === s.termId)?.name ?? "" })));
+
+  /** Per term and for the whole year: the student's and the class's averages. */
+  let averages = $derived.by(() => {
+    if (!studentId) return null;
+    const sid = studentId;
+    const scopes = [...scheme.terms.map((term) => ({ id: term.id, name: term.name })), { id: "year", name: $t("gradebook.wholeYear") }];
+    return scopes.map((scope) => {
+      const own = studentAverages(scheme, items, sid, valueOf, scope.id);
+      const all = ids.map((id) => studentAverages(scheme, items, id, valueOf, scope.id));
+      return {
+        ...scope,
+        own: own.overall,
+        cls: mean(all.map((a) => a.overall)),
+        all: all.map((a) => a.overall).filter((v): v is number => v !== null),
+        categories: scheme.categories.map((cat) => ({ name: cat.name, own: own.categories.get(cat.id) ?? null, cls: mean(all.map((a) => a.categories.get(cat.id) ?? null)) })),
+      };
+    });
+  });
+  let year = $derived(averages?.at(-1));
+  let quartile = $derived(year && year.own !== null ? quartileOf(year.own, year.all, scheme.scale) : null);
+  let risky = $derived(atRisk(year?.own ?? null, scheme));
+  const QUARTILE_SEVERITY = { 1: "success", 2: "secondary", 3: "secondary", 4: "warning" } as const;
+  const cell = (v: number | null) => (v === null ? "–" : formatAverage(v));
+</script>
+
+<Modal open={!!student} title={student?.student.studentName ?? ""} size="large" closeOnBackdrop onClose={() => (studentId = null)}>
+  {#if student && averages}
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        {#if quartile}<Badge severity={QUARTILE_SEVERITY[quartile]} title={$t("gradebook.insight.quartileHint")}>{$t("gradebook.insight.quartile", { quartile })}</Badge>{/if}
+        <span class="text-sm text-muted">{$t("gradebook.insight.legend")}</span>
+      </div>
+      {#if risky && year?.own !== null && year?.own !== undefined}
+        <Alert severity="warning">{$t("gradebook.insight.atRisk", { value: formatAverage(year.own), threshold: formatValue(riskThresholdOf(scheme)) })}</Alert>
+      {/if}
+      {#if chartRows.some((r) => r.value !== null)}
+        <GradeLineChart rows={chartRows} scale={scheme.scale} {boundaries} format={formatValue} refLabel={$t("gradebook.insight.classShort")} ariaLabel={$t("gradebook.insight.chartLabel", { student: student.student.studentName ?? "" })} />
+      {:else}
+        <p class="m-0 text-muted">{$t("gradebook.insight.noGrades")}</p>
+      {/if}
+      <div class="overflow-x-auto">
+        <table class="data-table data-table-compact">
+          <thead>
+            <tr>
+              <th></th>
+              {#each averages as scope (scope.id)}<th colspan="2" class="text-center">{scope.name}</th>{/each}
+            </tr>
+            <tr>
+              <th></th>
+              {#each averages as scope (scope.id)}
+                <th class="text-center text-sm font-normal">{$t("gradebook.insight.student")}</th>
+                <th class="text-center text-sm font-normal text-muted">{$t("gradebook.insight.classShort")}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each scheme.categories as cat, i (cat.id)}
+              <tr>
+                <th scope="row" class="text-start font-normal">{cat.name}</th>
+                {#each averages as scope (scope.id)}
+                  <td class="text-center tabular-nums">{cell(scope.categories[i].own)}</td>
+                  <td class="text-center text-muted tabular-nums">{cell(scope.categories[i].cls)}</td>
+                {/each}
+              </tr>
+            {/each}
+            <tr>
+              <th scope="row" class="text-start">{$t("gradebook.table.overall")}</th>
+              {#each averages as scope (scope.id)}
+                <td class="text-center font-bold tabular-nums">{cell(scope.own)}</td>
+                <td class="text-center text-muted tabular-nums">{cell(scope.cls)}</td>
+              {/each}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {/if}
+</Modal>
