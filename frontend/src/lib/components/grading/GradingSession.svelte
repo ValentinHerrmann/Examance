@@ -162,7 +162,8 @@
     allExercises = await loadExamExercisesEncrypted(examId, key);
     reviewsReady = initReviews(examId);
     try {
-      const all = await submissionRepository.getByExamId(examId, key);
+      // The strokes are read from the list row (loadStrokesFor), so the layers come along; scans stay out (issue #414).
+      const all = await submissionRepository.getByExamId(examId, key, { includeAnnotations: true });
       const byId = new Map(all.map((s) => [s.id, s]));
       // The full review walks the same exam-wide order as every pass.
       const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, key);
@@ -355,8 +356,10 @@
   /** @throws when the stored layer does not open: reading it as "no strokes" would let a save drop stamp-derived scores. */
   async function loadStrokesFor(sub: SubmissionRecord): Promise<VectorStroke[]> {
     const { sessionKey, fallbackSessionKey } = get(sessionStore);
-    if (!sub.annotationCt || !sub.annotationIv || !sessionKey) return [];
-    const bytes = await openAnnotation(sub.id, sub.annotationCt, sub.annotationIv, sessionKey, fallbackSessionKey);
+    // A row read without its layer must never read as "no strokes".
+    const layer = sub.annotationCt || !sub.hasAnnotations ? sub : await submissionRepository.getById(examId, sub.id, sessionKey);
+    if (!layer?.annotationCt || !layer.annotationIv || !sessionKey) return [];
+    const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, sessionKey, fallbackSessionKey);
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 

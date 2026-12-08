@@ -153,7 +153,7 @@ describe('saveBooklet never overwrites checked MC answers (issue #283)', () => {
     const warnings: IngestWarning[] = [];
     await saveBooklet(booklet, { examId: EXAM, getSessionKey: () => key }, run, [reading('ex1', p1, 0), reading('ex1', again, 2)], new Map(), { templatePages: 2, warnings, pageCodes: true });
 
-    const [sub] = await submissionRepository.getByExamId(EXAM, key);
+    const [sub] = await submissionRepository.getByExamId(EXAM, key, { includeScans: true });
     expect(await selectedOf(sub.id)).toEqual({ ex1: [0] });
     expect(warnings).toContainEqual({ kind: 'repeatedPages', student: 'S1', pages: [1], graded: false });
     expect((await pdfLib.PDFDocument.load(await openScan(sub.id, sub.scanCt!, sub.scanIv!, key))).getPageCount()).toBe(3);

@@ -164,7 +164,7 @@ def _dedupe_exercise_links(
 
 def _own_exams(
     teacher_id: uuid.UUID, grade: str | None, subject: str | None, search: str | None
-) -> Select[tuple[Exam]]:
+) -> Select[Exam]:
     """The teacher's live exams with the list filters, newest first."""
     query = select(Exam).where(
         Exam.teacher_id == teacher_id,

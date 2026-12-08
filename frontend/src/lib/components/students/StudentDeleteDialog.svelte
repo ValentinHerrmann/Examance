@@ -40,7 +40,8 @@
       const graded = await Promise.all(
         scanned.map(async (st) => {
           const sub = submissionOf(st)!;
-          if (sub.annotationCt) return true;
+          // A list row carries the presence flag, not the layer (issue #414).
+          if (sub.annotationCt || sub.hasAnnotations) return true;
           return (await scoreRepository.getBySubmissionId(examId, sub.id, key)).some((s) => s.score !== undefined && s.score !== null);
         })
       );

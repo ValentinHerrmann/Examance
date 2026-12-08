@@ -1358,7 +1358,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return noContent();
   }
 
-  const submissionResponse = (sub: any, withScan: boolean) => ({
+  // Like the backend (issue #414): a list carries scans and annotation layers only when asked; a single read or a write answers whole.
+  const submissionResponse = (sub: any, withScan: boolean, withAnnotations = true) => ({
     id: sub.id,
     exam_id: sub.exam_id,
     pseudonym_hmac: sub.pseudonym_hmac,
@@ -1366,8 +1367,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     total_score: sub.total_score ?? null,
     scan_ciphertext_b64: withScan ? (sub.scan_ciphertext_b64 ?? null) : null,
     scan_iv_b64: withScan ? (sub.scan_iv_b64 ?? null) : null,
-    annotation_ciphertext_b64: sub.annotation_ciphertext_b64 ?? null,
-    annotation_iv_b64: sub.annotation_iv_b64 ?? null,
+    annotation_ciphertext_b64: withAnnotations ? (sub.annotation_ciphertext_b64 ?? null) : null,
+    annotation_iv_b64: withAnnotations ? (sub.annotation_iv_b64 ?? null) : null,
     created_at: sub.created_at,
     has_scan: Boolean(sub.scan_ciphertext_b64),
     has_annotations: Boolean(sub.annotation_ciphertext_b64),
@@ -1497,7 +1498,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (!subId) {
       if (method === 'GET') {
         const withScans = query.get('include_scans') === 'true';
-        return ok(rows.map((sub) => submissionResponse(sub, withScans)));
+        const withAnnotations = query.get('include_annotations') === 'true';
+        return ok(rows.map((sub) => submissionResponse(sub, withScans, withAnnotations)));
       }
       return method === 'POST' ? upsertSubmission(examId, rows, body) : undefined;
     }

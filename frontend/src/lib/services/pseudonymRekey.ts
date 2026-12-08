@@ -150,7 +150,7 @@ async function mergedStudent(
 /** Re-keys one exam's rows in this browser in one transaction; rows changed since they were read abort it (retried at the next unlock). @returns true when rows were rewritten. */
 async function rekeyLocalExam(examId: string, key: CryptoKey): Promise<boolean> {
   const studentRows = await db.examStudents.where('examId').equals(examId).toArray();
-  // Only this exam's version-1 submissions, once: a submission row carries its whole scan.
+  // Only this exam's version-1 submissions, once; the scans stay in `submissionBlobs`, which a rename never touches (issue #414).
   const legacySubs = db.submissions.where('[examId+pseudonymVersion]').equals([examId, 1]);
   const subRows = await legacySubs.toArray();
   const legacyValues = new Set(
@@ -194,7 +194,7 @@ async function rekeyLocalExam(examId: string, key: CryptoKey): Promise<boolean> 
   return true;
 }
 
-/** Exams in this browser with version-1 rows. Index-only for submissions: loading them would read every scan here on each unlock. */
+/** Exams in this browser with version-1 rows. Index-only for submissions: loading them would read every row here on each unlock. */
 async function localExamsToRekey(): Promise<Set<string>> {
   const examIds = new Set(
     (await db.examStudents.toArray()).filter((r) => r.pseudonymVersion !== 2).map((r) => r.examId)

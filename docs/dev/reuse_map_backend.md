@@ -16,10 +16,11 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 - Own-exam and own-exercise lookups → `services/exam_queries.py` (`find_own_exam`, `find_own_exercise`); issue #299, `docs/dev/helper_consolidation.md`.
 - Exercise responses → `ExerciseResponse.from_exercise` and `services/exam_queries.py`; exercise content → `content_of` / `EXERCISE_CONTENT_FIELDS`.
+- Exam overviews (issue #414) → `GET /exams/summaries`, `exam_queries.load_exam_summaries` (`ExamSummaryResponse`: `ExamFields` plus grouped counts, one query per count); never `load_exam_responses` for a list that needs no LaTeX or exercises.
 
 ## Storage, trash, statistics
 
-- Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`).
+- Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`); raw bytes to the client through `GET .../submissions/{sub_id}/scan` (`SEALED_MEDIA_TYPE`, which GZip skips, IV in `SCAN_IV_HEADER`).
 - Deletes and their restore → `services/trash.py` (`Snapshot`, `TrashScope`/`Trash` dependency, `snapshot_*`, `restore`, `purge`).
 - Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
 
@@ -34,7 +35,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## Result sharing and delivery
 
-- Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207).
+- Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207); unanswered objections per exam → `open_objection_counts` (the client sidebar's rule).
 - Delivery statuses → `services/result_deliveries.py`; result mailbox sending identity `email.result_sender()`, bounces `services/bounces.py` (issue #221). Never store or log an address or bounce text.
 
 ## LaTeX

@@ -474,9 +474,13 @@ async def test_results_token_gets_no_scans_or_annotations_from_the_list(
     refused = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(results))
     assert refused.status_code == 403
     assert _code(refused) == "ERR_AGENT_SCOPE"
+    layers = await bare.get(url, params={"include_annotations": "true"}, headers=_bearer(results))
+    assert layers.status_code == 403
+    assert _code(layers) == "ERR_AGENT_SCOPE"
 
     scans, _ = await _insert_token(db, teacher, ["scans:read"], envelope=True)
-    listed = await bare.get(url, params={"include_scans": "true"}, headers=_bearer(scans))
+    both = {"include_scans": "true", "include_annotations": "true"}
+    listed = await bare.get(url, params=both, headers=_bearer(scans))
     assert listed.status_code == 200, listed.text
     assert listed.json()[0]["scan_ciphertext_b64"] is not None
     assert listed.json()[0]["annotation_ciphertext_b64"] is not None

@@ -369,3 +369,34 @@ def test_only_a_passkey_completes_a_sign_in_on_its_own() -> None:
     assert satisfies(["password", "totp"])
     assert satisfies(["passkey", "password"])
     assert not satisfies([])
+
+
+@pytest.mark.asyncio
+async def test_session_responses_name_the_access_expiry(client: AsyncClient, db: AsyncSession) -> None:
+    """Issue #414: login and refresh tell the client when the access cookie expires, so it refreshes on demand."""
+    from datetime import timedelta
+
+    from app.config import settings
+
+    teacher = await _create_test_teacher(db, "access-expiry@example.com")
+    secret = await enrol_totp(db, teacher)
+    expected = timedelta(minutes=settings.ACCESS_TOKEN_TTL_MINUTES)
+
+    first = await client.post(
+        "/api/v1/auth/login", json={"email": teacher.email, "password": "s3cr3t!!-min12"}
+    )
+    assert first.json()["status"] == "factor_required"
+    # A half-finished sign-in holds no session, so no expiry.
+    assert first.json()["access_expires_at"] is None
+    client.cookies.update(first.cookies)
+
+    second = await client.post("/api/v1/auth/factor/totp", json={"code": current_code(secret)})
+    assert second.json()["status"] == "ok"
+    left = datetime.fromisoformat(second.json()["access_expires_at"]) - datetime.now(UTC)
+    assert abs(left - expected) < timedelta(seconds=30)
+    client.cookies.update(second.cookies)
+
+    refreshed = await client.post("/api/v1/auth/refresh")
+    assert refreshed.status_code == 200, refreshed.text
+    left = datetime.fromisoformat(refreshed.json()["access_expires_at"]) - datetime.now(UTC)
+    assert abs(left - expected) < timedelta(seconds=30)

@@ -184,8 +184,8 @@ async def load_exam_responses(exams: list[Exam], db: AsyncSession) -> list[ExamR
     return [exam_response(e, exercises[e.id], groups[e.id], versions[e.id]) for e in exams]
 
 
-async def _counts(db: AsyncSession, query: Select[tuple[uuid.UUID, int]]) -> dict[uuid.UUID, int]:
-    return {exam_id: count for exam_id, count in (await db.execute(query)).tuples().all()}
+async def _counts[K](db: AsyncSession, query: Select[K, int]) -> dict[K, int]:
+    return {exam_id: count for exam_id, count in (await db.execute(query)).all()}
 
 
 async def _exercise_counts(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[uuid.UUID, int]:
@@ -201,11 +201,11 @@ async def _exercise_counts(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[
         return linked
     legacy = await _counts(
         db,
-        select(Exercise.exam_id, func.count(Exercise.id))  # type: ignore[arg-type]
+        select(Exercise.exam_id, func.count(Exercise.id))
         .where(Exercise.exam_id.in_(legacy_ids))
         .group_by(Exercise.exam_id),
     )
-    return {**legacy, **linked}
+    return {**{exam_id: n for exam_id, n in legacy.items() if exam_id is not None}, **linked}
 
 
 async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamSummaryResponse]:
@@ -221,17 +221,13 @@ async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamS
         .where(StudentIdentity.exam_id.in_(ids), StudentIdentity.deleted_at.is_(None))
         .group_by(StudentIdentity.exam_id),
     )
-    live_subs = (ScanSubmission.exam_id.in_(ids), ScanSubmission.deleted_at.is_(None))
-    submissions = await _counts(
-        db,
-        select(ScanSubmission.exam_id, func.count()).where(*live_subs).group_by(ScanSubmission.exam_id),
+    # COUNT(total_score) skips nulls: the graded ones, in the same pass.
+    sub_rows = await db.execute(
+        select(ScanSubmission.exam_id, func.count(), func.count(ScanSubmission.total_score))
+        .where(ScanSubmission.exam_id.in_(ids), ScanSubmission.deleted_at.is_(None))
+        .group_by(ScanSubmission.exam_id)
     )
-    graded = await _counts(
-        db,
-        select(ScanSubmission.exam_id, func.count())
-        .where(*live_subs, ScanSubmission.total_score.is_not(None))
-        .group_by(ScanSubmission.exam_id),
-    )
+    submissions = {exam_id: (total, graded) for exam_id, total, graded in sub_rows.all()}
     objections = await open_objection_counts(db, ids)
     return [
         ExamSummaryResponse(
@@ -240,8 +236,8 @@ async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamS
             versions=[ExamVersionResponse.model_validate(v, from_attributes=True) for v in versions[e.id]],
             exercise_count=exercises.get(e.id, 0),
             student_count=students.get(e.id, 0),
-            submission_count=submissions.get(e.id, 0),
-            graded_count=graded.get(e.id, 0),
+            submission_count=submissions.get(e.id, (0, 0))[0],
+            graded_count=submissions.get(e.id, (0, 0))[1],
             open_objection_count=objections.get(e.id, 0),
         )
         for e in exams

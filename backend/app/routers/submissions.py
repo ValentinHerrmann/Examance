@@ -6,9 +6,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import delete, select, update
-from sqlalchemy.orm import defer
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.dependencies import (
     DB,
@@ -139,8 +139,8 @@ async def _exam_pseudonym_version(db: AsyncSession, sub: ScanSubmission) -> int:
     return await db.scalar(select(Exam.pseudonym_version).where(Exam.id == sub.exam_id)) or 1
 
 
-def _echo(body: SubmissionCreate) -> dict[str, str | None]:
-    """An upload answers with the encrypted fields as sent."""
+def _echo(body: SubmissionCreate) -> dict[str, Any]:
+    """An upload answers with the encrypted fields as sent (`Any`: they spread into `_to_response`'s keywords)."""
     return {
         "scan_ciphertext_b64": body.scan_ciphertext_b64,
         "scan_iv_b64": body.scan_iv_b64,

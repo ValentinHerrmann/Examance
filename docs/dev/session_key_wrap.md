@@ -42,6 +42,7 @@ Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_fl
 
 **Login and scopes.**
 - `POST /auth/login` returns `{status, satisfied, available}` and sets a short-lived, single-use, non-refreshable `auth_pending` cookie. Backend tests that log in go through `tests/factors.py` (`sign_in`, `complete_login`, `complete_reset`).
+- Every response that starts a full session (`status: ok` from a factor endpoint or `/auth/refresh`, and `/auth/change-password`) carries `access_expires_at` (UTC, the access token's `exp`; issue #414), so the client refreshes shortly before it instead of on every load. Never put a token in the body.
 - Access-token scopes: `full` (two distinct factors), `auth_pending`, `enroll` (fewer than two factors enrolled), `reset_pending`. `get_current_teacher` demands `full`; `get_pending_teacher` returns a `PendingSession` for the rest.
 - Reads (`GET /keys/envelopes`, `/mfa/status`, the passkey list) accept the non-full scopes. Adding a factor (TOTP enroll/confirm, passkey registration) and writing envelopes accept only `full` and `enroll` (an account still enrolling has one factor, and its wizard stores the key first). A reset stores its set inside `/auth/reset-password`, whose token must belong to the session's account.
 - `available` is returned only after a factor is proven; an endpoint answering "which factors does this email have" would be an account-existence oracle.
