@@ -1,7 +1,7 @@
 // Gradebook visualisation: orientation, trends, distributions, missing marks, risk, quartiles and sorting.
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
-import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, traceSegments, trendOf } from '../src/lib/gradebook/insights';
+import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, fillSegments, trendOf } from '../src/lib/gradebook/insights';
 import { schemeFromTemplate, withScale } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -132,19 +132,22 @@ describe('reportSuggestion', () => {
   });
 });
 
-describe('traceSegments', () => {
-  it('draws nothing before the first or after the last value', () => {
-    expect(traceSegments([null, 2, 4, null])).toEqual([null, { left: null, mid: 2, right: 3, own: true }, { left: 3, mid: 4, right: null, own: true }, null]);
+describe('fillSegments', () => {
+  it('fills nothing before the first or after the last value; edges meet at the neighbours\' mean', () => {
+    expect(fillSegments([null, 2, 4, null])).toEqual([null, { left: null, mid: 2, right: 3, own: true }, { left: 3, mid: 4, right: null, own: true }, null]);
   });
-  it('passes straight through an empty cell between two values', () => {
-    expect(traceSegments([1, null, 3])).toEqual([
+  it('keeps equal neighbours flat', () => {
+    expect(fillSegments([3, 3])).toEqual([{ left: null, mid: 3, right: 3, own: true }, { left: 3, mid: 3, right: null, own: true }]);
+  });
+  it('bridges an empty cell between two values with an interpolated fill', () => {
+    expect(fillSegments([1, null, 3])).toEqual([
       { left: null, mid: 1, right: 1.5, own: true },
       { left: 1.5, mid: 2, right: 2.5, own: false },
       { left: 2.5, mid: 3, right: null, own: true },
     ]);
   });
-  it('leaves a single value as a dot', () => {
-    expect(traceSegments([null, 5])).toEqual([null, { left: null, mid: 5, right: null, own: true }]);
+  it('leaves a single value flat across its cell', () => {
+    expect(fillSegments([null, 5])).toEqual([null, { left: null, mid: 5, right: null, own: true }]);
   });
 });
 

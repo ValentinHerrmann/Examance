@@ -1,8 +1,8 @@
-// The grade table's shared row model: year columns by date with term starts, headline averages and sorting.
+// The grade table's shared row model: year columns by date with term starts, headline averages, open averages blocks and sorting.
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
 import type { StudentAverages } from '../src/lib/gradebook/averages';
-import { headlineAverage, nextSort, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
+import { defaultOpen, headlineAverage, nextSort, parseOpen, termRuns, yearColumns } from '../src/lib/gradebook/gradebookView';
 import { schemeFromTemplate } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -29,6 +29,27 @@ describe('headlineAverage', () => {
     const [h1, h2] = oberstufe.terms;
     expect(headlineAverage(oberstufe, new Map([[h1.id, avg(11)], [h2.id, avg(null)]]), null)).toEqual({ value: 11, termId: h1.id });
     expect(headlineAverage(oberstufe, new Map([[h1.id, avg(11)], [h2.id, avg(9)]]), null)).toEqual({ value: 9, termId: h2.id });
+  });
+});
+
+describe('defaultOpen', () => {
+  it('opens nothing where the year average stands in for the terms', () => {
+    expect(defaultOpen(sek1, [{ terms: new Map([[sek1.terms[0].id, avg(2)]]) }])).toEqual(new Set());
+  });
+  it('opens the latest term anyone has an average in, else nothing', () => {
+    const [h1, h2] = oberstufe.terms;
+    expect(defaultOpen(oberstufe, [{ terms: new Map([[h1.id, avg(11)], [h2.id, avg(null)]]) }, { terms: new Map([[h1.id, avg(null)], [h2.id, avg(8)]]) }])).toEqual(new Set([h2.id]));
+    expect(defaultOpen(oberstufe, [{ terms: new Map([[h1.id, avg(11)]]) }])).toEqual(new Set([h1.id]));
+    expect(defaultOpen(oberstufe, [])).toEqual(new Set());
+  });
+});
+
+describe('parseOpen', () => {
+  it('reads a stored list of block ids and ignores anything else', () => {
+    expect(parseOpen('["h1","year"]')).toEqual(new Set(['h1', 'year']));
+    expect(parseOpen(null)).toBeNull();
+    expect(parseOpen('{')).toBeNull();
+    expect(parseOpen('[1]')).toBeNull();
   });
 });
 

@@ -46,7 +46,7 @@ export interface GradebookRow {
   sid: string;
   name: string;
   left: boolean;
-  /** Per term id: category averages and the term average. */
+  /** Per term id, and `YEAR` when the scheme has a year average: category averages and the overall average. */
   terms: Map<string, StudentAverages>;
   /** The year average, only when the scheme has one. */
   year: number | null;
@@ -63,11 +63,17 @@ export function headlineAverage(scheme: Pick<GradingScheme, 'terms' | 'yearAvera
   return latest ? { value: terms.get(latest.id)?.overall ?? null, termId: latest.id } : { value: null, termId: scheme.terms.at(-1)?.id ?? null };
 }
 
+/** The year's key among a row's term averages, the open blocks and the `cat:` sort keys. */
+export const YEAR = 'year';
+
+/** The averages blocks a scheme has: every term, then the year when it has a year average. */
+export const blockIds = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string[] => [...scheme.terms.map((term) => term.id), ...(scheme.yearAverage ? [YEAR] : [])];
+
 export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord[], members: readonly CourseMember[], valueOf: ValueOf): GradebookRow[] {
   return members.map((member) => {
     const sid = member.student.id;
-    const terms = new Map(scheme.terms.map((term) => [term.id, studentAverages(scheme, items, sid, valueOf, term.id)]));
-    const year = scheme.yearAverage ? studentAverages(scheme, items, sid, valueOf, 'year').overall : null;
+    const terms = new Map(blockIds(scheme).map((id) => [id, studentAverages(scheme, items, sid, valueOf, id)]));
+    const year = terms.get(YEAR)?.overall ?? null;
     const head = headlineAverage(scheme, terms, year);
     return { member, sid, name: member.student.studentName ?? '', left: !isActive(member.enrolment), terms, year, headline: head.value, headlineTerm: head.termId };
   });
@@ -160,7 +166,7 @@ export interface GradebookView {
   /** Items most of the class has a value on: an empty cell there is marked as missing. */
   filled: Set<string>;
   ctx: CellContext;
-  /** The class means of each term's category averages and term averages (active students). */
+  /** The class means of each block's category averages and overall average (active students), by term id and `YEAR`. */
   classTerms: Map<string, StudentAverages>;
   classYear: number | null;
 }
@@ -190,10 +196,10 @@ export function buildView(input: ViewInput): GradebookView {
   const filled = new Set(columns.filter((c) => mostlyFilled(c.item.id, ids, valueOf)).map((c) => c.item.id));
   const active = rows.filter((r) => !r.left);
   const classTerms = new Map(
-    scheme.terms.map((term) => {
-      const of = active.map((r) => r.terms.get(term.id));
+    blockIds(scheme).map((id) => {
+      const of = active.map((r) => r.terms.get(id));
       const categories = new Map(scheme.categories.map((cat) => [cat.id, meanOf(of.map((a) => a?.categories.get(cat.id) ?? null))]));
-      return [term.id, { categories, overall: meanOf(of.map((a) => a?.overall ?? null)) }];
+      return [id, { categories, overall: meanOf(of.map((a) => a?.overall ?? null)) }];
     })
   );
   return { columns, rows, ids, filled, ctx, classTerms, classYear: meanOf(active.map((r) => r.year)) };
@@ -205,3 +211,24 @@ export const tintStyle = (v: number | null, scale: GradingScheme['scale']) => (v
 export const edgeStyle = (v: number | null, scale: GradingScheme['scale']) => 'border-inline-start-color: ' + (v === null ? 'transparent' : `var(--color-grade-${gradeStep(v, scale)})`) + '; ' + tintStyle(v, scale);
 /** Text in the grade colour, darkened toward the text colour so light steps stay readable. */
 export const gradeTextStyle = (v: number, scale: GradingScheme['scale']) => `color: color-mix(in oklab, var(--color-grade-${gradeStep(v, scale)}) 70%, var(--color-content))`;
+
+/** The averages blocks open on first visit: none with a year average (it shows collapsed), else the latest term anyone has an average in. Ids are term ids or `YEAR`. */
+export function defaultOpen(scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>, rows: readonly Pick<GradebookRow, 'terms'>[]): Set<string> {
+  if (scheme.yearAverage) return new Set();
+  const latest = [...scheme.terms].reverse().find((term) => rows.some((r) => (r.terms.get(term.id)?.overall ?? null) !== null));
+  return new Set(latest ? [latest.id] : []);
+}
+
+/** Where this browser remembers a course's open averages blocks. */
+export const openStorageKey = (courseId: string) => `gradebook.open.${courseId}`;
+
+/** The stored open blocks, or null when nothing (valid) is stored. */
+export function parseOpen(raw: string | null): Set<string> | null {
+  if (!raw) return null;
+  try {
+    const ids: unknown = JSON.parse(raw);
+    return Array.isArray(ids) && ids.every((x) => typeof x === 'string') ? new Set(ids) : null;
+  } catch {
+    return null;
+  }
+}

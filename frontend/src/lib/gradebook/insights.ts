@@ -137,20 +137,21 @@ export function reportSuggestion(average: number, scale: CourseScale): ReportSug
   return fraction >= 51 && fraction <= 55 && grade > 1 ? { grade, alternative: grade - 1 } : { grade };
 }
 
-export interface TraceSegment {
-  /** Values where the line crosses the cell's start edge, its middle and its end edge; null where the line starts or ends. */
+export interface FillSegment {
+  /** Heights where the fill meets the cell's start edge, its flat middle half and its end edge; an edge is null where the graph starts or ends. */
   left: number | null;
   mid: number;
   right: number | null;
-  /** The cell has its own value (a dot); otherwise the line only passes through. */
+  /** The cell has its own value; otherwise the fill only bridges a gap. */
   own: boolean;
 }
 
-/** The line behind a row of cells: through every value, straight across empty cells between two values, nothing before the first or after the last. */
-export function traceSegments(values: readonly (number | null)[]): (TraceSegment | null)[] {
+/** The fill graph across a row of cells: each edge sits at the mean of its two neighbours (equal neighbours stay flat), empty cells between two values are interpolated, nothing before the first or after the last value. */
+export function fillSegments(values: readonly (number | null)[]): (FillSegment | null)[] {
   const known = values.flatMap((v, i) => (v === null ? [] : [i]));
   const at = (pos: number): number | null => {
-    const j = [...known].reverse().find((n) => n <= pos);
+    let j: number | undefined;
+    for (const n of known) if (n <= pos) j = n;
     const k = known.find((n) => n >= pos);
     if (j === undefined || k === undefined) return null;
     const [vj, vk] = [values[j] as number, values[k] as number];

@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** One student's mark on one item, as the table cell and the phone card's chip show it: the grade (points beneath), * for a note, ≠ when a taken-over grade moved on, muted italic while it does not count yet. Editable marks are a button that opens the cell editor; exam and read-only marks are plain text. */
+  /** One student's mark on one item, as the table cell and the phone card's chip show it: the grade (points beneath), * for a note, ≠ when a taken-over grade moved on, muted italic while it does not count yet. The grade sits on a small badge so the cell's fill never washes it out. Editable marks are a button that opens the cell editor; exam and read-only marks are plain text. */
   import { t } from "#lib/i18n";
   import type { GradeItemRecord } from "#lib/db/schema";
   import type { CellDescription } from "#lib/gradebook/gradebookView";
@@ -29,6 +29,10 @@
     return missing ? $t("gradebook.table.missing") : undefined;
   }
 
+  /** The badge behind the grade; nothing on an empty cell. */
+  let badge = $derived(cell.text ? "inline-block rounded-md border border-line/60 bg-surface-raised px-1 shadow-xs" : "");
+  const sub = "block text-[10px] leading-tight text-muted";
+
   let label = $derived(
     $t("gradebook.table.cellLabel", { student: studentName, item: item.title ?? "" }) +
       (cell.changed ? `, ${$t("gradebook.table.changedLabel")}` : "") +
@@ -40,16 +44,16 @@
 
 {#if item.type === "exam" || readonly}
   <span class="relative block">
-    <span class={cell.provisional || cell.aiOpen ? "text-muted italic" : ""} title={plainTitle()}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
+    <span class="{badge} {cell.provisional || cell.aiOpen ? 'text-muted italic' : ''}" title={plainTitle()}>{cell.text}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class={sub}>{cell.sub}</span>{/if}{#if missing}<span class="sr-only">{$t("gradebook.table.missing")}</span>{/if}
   </span>
 {:else}
   <button
     type="button"
-    class="relative min-h-8 w-full min-w-10 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset/70 pointer-coarse:min-h-11"
+    class="relative min-h-8 w-full min-w-9 cursor-pointer rounded-md border-0 bg-transparent tabular-nums hover:bg-surface-inset/70 pointer-coarse:min-h-11"
     title={buttonTitle()}
     aria-label={label}
     data-cell="{item.id}|{sid}"
     onclick={(e) => onCell(item, sid, e.currentTarget)}
-    ><span class="leading-tight {cell.aiOpen ? 'text-muted italic' : ''}">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class="block text-xs leading-tight text-muted">{cell.sub}</span>{/if}</button
+    ><span class="leading-tight {badge} {cell.aiOpen ? 'text-muted italic' : ''}">{cell.text}{#if cell.note}<sup aria-hidden="true">*</sup>{/if}</span>{#if cell.changed}<span aria-hidden="true" class="text-warning-fg" title={$t("gradebook.table.changedLabel")}> ≠</span>{/if}{#if cell.sub}<span class={sub}>{cell.sub}</span>{/if}</button
   >
 {/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
-  /** The course's grades over the whole year (issue #375, docs/dev/gradebook.md "Visualisation"): one row model (`gradebookView.ts`) and one sort, shown as the table from md up and as cards on phones; only one of them is mounted. */
+  /** The course's grades over the whole year (issue #375, docs/dev/gradebook.md "Visualisation"): one row model (`gradebookView.ts`) and one sort, shown as the table from md up and as cards on phones; only one of them is mounted. The legend sits at the table's bottom inside its scroll box, after the cards on phones. */
+  import { t } from "#lib/i18n";
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
@@ -47,6 +48,7 @@
 
 {#if $isPhone}
   <GradebookCards {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {sort} onSortChange={(next) => (sort = next)} {onCell} {onStudent} />
+  <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
 {:else}
-  <GradebookTable {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {directionOf} onSort={(key) => (sort = nextSort(sort, key))} {onCell} {onEditItem} {onStudent} />
+  <GradebookTable {scheme} {items} {view} {rows} {valueOf} {finals} {readonly} {courseId} {directionOf} onSort={(key) => (sort = nextSort(sort, key))} {onCell} {onEditItem} {onStudent} legend={$t("gradebook.legend")} />
 {/if}

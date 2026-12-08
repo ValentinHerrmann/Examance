@@ -357,7 +357,6 @@
           onStudent={(id) => insight?.open(id)}
         />
       {/if}
-      <p class="mt-2 mb-0 text-sm text-muted">{$t("gradebook.legend")}</p>
     {/if}
   {/if}
 </CoursePageFrame>

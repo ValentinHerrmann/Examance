@@ -1,6 +1,6 @@
 <script lang="ts">
   /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
-  import { faClipboardList, faComments, faEllipsis, faFlask, faPersonChalkboard, faQuestion, faUsersGear, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  import { faClipboardList, faComments, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, Icon, Modal, TextInput, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
@@ -8,6 +8,7 @@
   import { today } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
   import { newGradeItem, newRubricItems } from "#lib/gradebook/sheetUse";
+  import { ITEM_TYPE_ICONS } from "#lib/gradebook/itemTypeIcons";
   import { createCriterionSheet, listCriterionSheets, type CriterionSheet } from "#lib/api/criterionSheets";
   import { emptyRubric } from "#lib/gradebook/rubrics";
   import { termOf, termRange } from "#lib/gradebook/schemes";
@@ -37,13 +38,6 @@
     sheet: ["presentation", "project", "abfrage", "practical", "other"],
   };
   const METHOD_ICONS: Record<Method, IconDefinition> = { direct: actionIcons.edit, sheet: faClipboardList, participation: faComments, import: actionIcons.import };
-  const KIND_ICONS: Record<string, IconDefinition> = {
-    presentation: faPersonChalkboard,
-    project: faUsersGear,
-    abfrage: faQuestion,
-    practical: faFlask,
-    other: faEllipsis,
-  };
 
   let step = $state<"method" | "kind" | "sheet">("method");
   let kindFor = $state<"direct" | "sheet">("direct");
@@ -195,7 +189,7 @@
       <div class="grid grid-cols-2 gap-2 @md:grid-cols-3">
         {#each KINDS[kindFor] as kind (kind)}
           <button type="button" class="{tile} {askingName && kind === 'other' ? 'border-primary' : ''}" onclick={() => choose(kindFor, kind)}>
-            <Icon icon={KIND_ICONS[kind]} class="text-lg text-accent" />
+            <Icon icon={ITEM_TYPE_ICONS[kind]} class="text-lg text-accent" />
             {$t(`gradebook.types.${kind}`)}
           </button>
         {/each}

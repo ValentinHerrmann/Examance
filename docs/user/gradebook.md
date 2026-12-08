@@ -108,11 +108,13 @@ The **Report** column takes the grade you decide yourself for the term; it does 
 
 ## Reading the table {#reading}
 
-- **Colours**: every grade and average is tinted in its grade colour (green good, red poor). Provisional exam grades stay uncoloured.
+- **Colours**: every average is tinted in its grade colour (green good, red poor); the grades themselves sit on a small badge in front of the development fill. Provisional exam grades stay uncoloured.
 - **Hatched cells**: a grade is missing although at least half of the class already has one.
 - **Year average** (or, without one, the latest term's average): the arrow compares the latest three grades with the earlier ones (up = improving); the small number beneath is the distance to the class average, green when better. A red outline and a warning sign at the name mark students at risk. Set the threshold in the grading structure (empty: 4.5 or worse, or below 5 points).
-- **Development**: a faint line runs behind the grade cells from grade to grade (up = better), straight across empty cells. The last column shows the same as a small chart; the dashed line is the class average.
+- **Development**: each grade cell is filled in its grade colour, the higher the better, and the fill slopes smoothly into the neighbouring grade, so the row reads as a graph; between two equal grades it stays flat. Empty cells between two grades get a faint fill. The last column shows the same as a small chart; the dashed line is the class average.
 - **Class average row**: the first row. The six small bars show how many grades fall on each grade step; its chart shows the class average over time with the range from the best to the worst mark.
+- **Columns**: a grade column shows only the type icon and the date; hover it for the title, or click its info icon for the details, the link to its sheet, exam or participation, and **Edit**. Each term's averages are folded into a narrow column: click the arrow to open or close them (the school year shows only its average until you open it). Courses without a year average open the latest term. Your choice is remembered per course in this browser.
+- **Scrolling**: the table scrolls inside its own box that fills the screen; the explanation is at its bottom.
 - **Sorting**: click a column header to sort best first, again for worst first, a third time for the class list order. Students who left always stay at the bottom.
 - **A student's school year**: click a name for the whole year in one chart, the term and category averages beside the class's, and which quarter of the class the student is in.
 - **On a phone** every student is a card: the name, average, trend and a small chart at the top, then the grades as small tiles by date (a dashed line between terms), then each term's averages and report grade. The class card comes first. Tap a tile to change the grade; the list above the cards picks the order.
