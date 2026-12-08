@@ -8,6 +8,7 @@
   import { Alert, Button, Field, PageShell, Spinner, TextInput } from "#lib/components/ui";
   import AuthCard from "#lib/components/unlock/AuthCard.svelte";
   import ReviewForm from "#lib/components/sharing/ReviewForm.svelte";
+  import ResultClassInfo from "#lib/components/sharing/ResultClassInfo.svelte";
   import DualPdfPreview from "#lib/components/DualPdfPreview.svelte";
   import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
   import {
@@ -16,10 +17,12 @@
     parseShareFragment,
     type ReviewItem,
     type SealedShare,
+    type ShareClassStats,
     type ShareFactor,
     type ShareLink,
   } from "#lib/sharing/shareCrypto";
   import { formatDate } from "#lib/utils/format";
+  import type { GradingKeyRow } from "#lib/analytics/gradingKey";
 
   type Phase = "loading" | "code" | "ready" | "error";
 
@@ -36,6 +39,8 @@
   let contentUpdatedAt = $state<string | null>(null);
   let reviewUntil = $state<string | null>(null);
   let reviewItems = $state.raw<ReviewItem[]>([]);
+  let gradingKey = $state.raw<GradingKeyRow[] | undefined>(undefined);
+  let classStats = $state.raw<ShareClassStats | undefined>(undefined);
   let contentKey = $state.raw<Uint8Array | null>(null);
   let lookup = $state.raw<Uint8Array | null>(null);
   let review = $state.raw<SealedReview | null>(null);
@@ -51,6 +56,8 @@
       const { header, documents } = opened;
       contentKey = opened.contentKey;
       reviewItems = header.items ?? [];
+      gradingKey = header.gradingKey;
+      classStats = header.classStats;
       examTitle = header.examTitle;
       gradedUrl = pdfUrl(documents.graded);
       if (documents.solution) solutionUrl = pdfUrl(documents.solution);
@@ -138,6 +145,7 @@
         <PdfEmbedViewer src={gradedUrl} />
       </div>
     {/if}
+    <ResultClassInfo {gradingKey} {classStats} />
     {#if reviewUntil && reviewItems.length > 0 && link && lookup && contentKey}
       <ReviewForm shareId={link.shareId} {lookup} {contentKey} items={reviewItems} {reviewUntil} {review} />
     {/if}

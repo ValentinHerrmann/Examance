@@ -26,6 +26,7 @@ import { formatStudentName, stickerRawOf } from '#lib/utils/studentQr';
 import { incompatibleStudents, SHARE_CHANNELS, type ShareChannelId } from './channels';
 import { createDelivery, type ArtemisTarget, type DeliveryFile } from './delivery';
 import { buildReviewItems, DAY_MS } from './reviewItems';
+import { shareClassInfo } from './classInfo';
 import { keepObjection } from './reviewRecord';
 import { lookupHash, lookupSecret, newShareLink, openReviewPart, openWithKey, resealShare, sealReviewPart, sealShare, shareUrl, unwrapShareKey, wrapShareKey, type ReviewItem, type ShareDocuments, type ShareFactor, type ShareHeader, type ShareLink } from './shareCrypto';
 import { renderShareSlips, type SlipEntry } from './slipsPdf';
@@ -54,6 +55,8 @@ export interface ShareOverview {
   deliveries: ResultDeliveryInfo[];
   /** False when exercise texts are withheld: the solution cannot be built. */
   solutionAvailable: boolean;
+  /** False while nothing is graded: class statistics would be empty (issue #413). */
+  statsAvailable: boolean;
   /** Agent point suggestions not confirmed yet (issue #361): sending is greyed out while any are open. */
   unconfirmedAgentScores: number;
 }
@@ -70,6 +73,10 @@ export interface ShareRequest {
   studentKeys: ReadonlySet<string>;
   /** Add the exam's sample solution to every student's page. */
   includeSolution: boolean;
+  /** Show the grading key on every student's page (issue #413; link channels only). */
+  includeGradingKey: boolean;
+  /** Show the class's paper count, averages and grade distribution on every student's page (issue #413; link channels only). */
+  includeStats: boolean;
   /** Course, token and mode for the Artemis channel; the token is only passed on. */
   artemis?: ArtemisTarget;
   /** Language of the message to students (e-mail, Artemis). */
@@ -179,6 +186,7 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
     orphans: shares.filter((s) => !known.has(s.studentKey)),
     deliveries,
     solutionAvailable: !examHasWithheldCode(ctx.allExercises ?? ctx.exercises),
+    statsAvailable: results.computed.stats.summary !== null,
     unconfirmedAgentScores: countUnconfirmedAgentScores(results.scoreRecords),
   };
 }
@@ -402,7 +410,8 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
         const versionCtx = contextOfSubmission(ctx, results.submissions, row?.submissionId);
         const solution = solutions.get(versionCtx.exam.boundVersionId ?? '');
         const items = () => buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []);
-        const stored = await storeStudentShare({ request, studentKey: keys[index], old, code, header: { filename, examTitle }, items, docs: { graded: pdf, solution }, threads, name, warnings });
+        const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, request);
+        const stored = await storeStudentShare({ request, studentKey: keys[index], old, code, header: { filename, examTitle, ...classInfo }, items, docs: { graded: pdf, solution }, threads, name, warnings });
         if (!stored) return;
         const { link, expiresAt } = stored;
         const url = shareUrl(location.origin, link);
@@ -472,8 +481,10 @@ export async function republishShare(
   };
   const warnings = await forEachGradedPdf(results, key, fallbackSessionKey, onPdf, { only: new Set([submissionId]), reviewPrint: shareReviewOptions(loadReviewPrint('share')) });
   if (!graded) throw new Error(warnings[0] ?? translate('review.errors.noSubmission'));
-  const { items: _old, ...rest } = opened.header;
-  const header: ShareHeader = share.reviewUntil ? { ...rest, items: after } : rest;
+  const { items: _old, gradingKey: hadKey, classStats: hadStats, ...rest } = opened.header;
+  // What the student saw of the class stays chosen, but follows the changed grades.
+  const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, { includeGradingKey: Boolean(hadKey), includeStats: Boolean(hadStats) });
+  const header: ShareHeader = share.reviewUntil ? { ...rest, ...classInfo, items: after } : { ...rest, ...classInfo };
   await updateResultShareContent(examId, share.id, await resealShare(share.id, contentKey, header, { graded, solution: opened.documents.solution }));
   return { link, contentKey, student: results.students[index], examTitle: ctx.exam.title ?? '', before, after };
 }
