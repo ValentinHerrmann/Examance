@@ -11,6 +11,7 @@
   import { t, translate } from "#lib/i18n";
   import { PageShell } from "#lib/components/ui";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
+  import { DEFAULT_KLASSE } from "#lib/courses/courseExamFields";
   import { NEW_EXAM_PRINT } from "#lib/exam/printLayout";
 
   // Exam content printed in the German PDF, not UI copy: deliberately not translated.
@@ -22,7 +23,7 @@
   let title = $state("");
   let testart = $state("Kurzarbeit");
   let grade = $state("10");
-  let klasse = $state("a");
+  let klasse = $state(DEFAULT_KLASSE);
   let course = $state("");
   let courseId = $state("");
   let datum = $state(new Date().toLocaleDateString("de-DE"));

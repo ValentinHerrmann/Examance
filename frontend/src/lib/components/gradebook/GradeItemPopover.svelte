@@ -19,6 +19,12 @@
   }
 
   let { info, scheme, courseId, readonly, onEditItem, onClose }: Props = $props();
+
+  /** Takes the item before closing: `{@const item}` re-reads `info`, which `onClose` sets to null (#412). */
+  function edit(item: GradeItemRecord) {
+    onClose();
+    onEditItem(item);
+  }
 </script>
 
 <Popover open={!!info} anchorPoint={info?.at ?? null} {onClose} panelClass="w-max max-w-[min(22rem,calc(100vw-1rem))] p-3">
@@ -47,7 +53,7 @@
         <a href={detail.href} class="inline-flex items-center gap-1 text-sm text-accent" onclick={onClose}>{$t(`gradebook.table.${detail.label}`, { item: item.title ?? "" })}<Icon icon={faArrowRight} class="text-xs" /></a>
       {/if}
       {#if !readonly}
-        <Button size="sm" variant="outlined" icon={actionIcons.edit} onClick={() => { onClose(); onEditItem(item); }}>{$t("common.edit")}</Button>
+        <Button size="sm" variant="outlined" icon={actionIcons.edit} onClick={() => edit(item)}>{$t("common.edit")}</Button>
       {/if}
     </div>
   {/if}

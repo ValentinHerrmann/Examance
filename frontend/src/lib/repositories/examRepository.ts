@@ -120,7 +120,7 @@ export const examRepository = {
 
   /** Links the exam to a course and writes the values it fills (issue #374), like `saveStepChecks`: an exam held by a page without its links must never go through save(). */
   async saveCourseLink(examId: string, courseId: string, fields: CourseExamFields): Promise<void> {
-    const payload = { course_id: courseId, course: fields.course, ...(fields.fach ? { fach: fields.fach } : {}), ...(fields.grade ? { grade: fields.grade } : {}) };
+    const payload = { course_id: courseId, course: fields.course, klasse: fields.klasse, ...(fields.fach ? { fach: fields.fach } : {}), ...(fields.grade ? { grade: fields.grade } : {}) };
     try {
       await api.patch(`/exams/${examId}`, payload, { silentError: true });
     } catch (err: any) {

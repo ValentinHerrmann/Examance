@@ -129,7 +129,7 @@
                   >
                     <span class="max-w-full truncate text-sm font-medium" use:fitLabel={seatLabels(name, classmates, seatNames?.[studentId])}></span>
                     <Badge severity={stats.suggestion?.belowMin ? "warning" : "secondary"} size="xs" class="tabular-nums">{stats.count}</Badge>
-                    <MarkChips marks={stats.marks} commented={stats.commented} max={3} class="max-w-full justify-center" />
+                    <MarkChips marks={stats.marks} commented={stats.commented} max={3} class="max-w-full flex-wrap justify-center" />
                   </button>
                 </div>
               {:else}
