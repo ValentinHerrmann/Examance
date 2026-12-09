@@ -106,7 +106,7 @@ if sys.argv[1:] == ["story"]:
 
 # Promotional posters: whole windows and phone screens for the CSS device frames, no crop.
 PROMO_OUT = HERE.parent / "screenshots/promo"
-PROMO = ["latex-editor", "ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
+PROMO = ["ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
 if sys.argv[1:] == ["promo"]:
     PROMO_OUT.mkdir(exist_ok=True)
     for name in PROMO:
