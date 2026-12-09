@@ -28,17 +28,17 @@ export function escapeLatex(text: string | undefined | null): string {
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);
 }
 
-const TEX_UNESCAPE_MAP: Record<string, string> = Object.fromEntries(
-  Object.entries(TEX_ESCAPE_MAP).map(([ch, seq]) => [seq, ch])
-);
-
-/** Inverse of `escapeLatex`. One pass, so `\textbackslash{}\%` comes back as `\%`, not `%`. */
-export function unescapeLatex(text: string | undefined | null): string {
+/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a bare `%` is escaped (a comment would swallow the closing brace) and unbalanced braces fall back to escaping everything, so the block the OMR capture reads stays intact. */
+export function latexArgument(text: string | undefined | null): string {
   if (!text) return "";
-  return text.replace(
-    /\\(?:textbackslash|textasciitilde|textasciicircum)\{\}|\\[&%$#_{}]/g,
-    (seq) => TEX_UNESCAPE_MAP[seq] ?? seq
-  );
+  const safe = text.replace(/(?<!\\)((?:\\\\)*)%/g, "$1\\%");
+  let depth = 0;
+  for (let i = 0; i < safe.length && depth >= 0; i++) {
+    if (safe[i] === "\\") i++;
+    else if (safe[i] === "{") depth++;
+    else if (safe[i] === "}") depth--;
+  }
+  return depth === 0 ? safe : escapeLatex(text);
 }
 
 /** The compact correction legend of `Loesung.sty` (issue #192), printed at the start of an MC task. */
@@ -100,7 +100,7 @@ export function formatMcGroupLatex(
     `\\begin{enumerate}[label=\\${usesAlphaLabels(members.length) ? "alph" : "arabic"}*)]\n` +
     `${items}\n` +
     `\\end{enumerate}\n\n` +
-    `\\LoesungLeer{${escapeLatex(scoringText)}}{0pt}\n` +
+    `\\LoesungLeer{${latexArgument(scoringText)}}{0pt}\n` +
     String.raw`\end{Aufgabe}`
   );
 }

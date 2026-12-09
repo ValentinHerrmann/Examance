@@ -42,15 +42,18 @@ export interface GradedPdfOptions {
   review?: ReviewPrint;
 }
 
-const HEADER = { size: 12, top: 30, margin: 30, color: [1, 0.5, 0.5] as const };
+/** Template top margin (`Schulaufgabe.sty` geometry top=11.9mm): page 1's QR box starts right below it, so the stamp lives above it (#419). */
+export const TEMPLATE_TOP_MARGIN_PT = (11.9 / 25.4) * 72;
+const HEADER = { size: 12, top: 18, margin: 30, color: [1, 0.5, 0.5] as const };
 
-/** Draws "Schüler/-in: name" centred at the top of *page*, as DiRueLei does; German on purpose, PDF output is not translated. */
-export function drawStudentHeader(lib: PdfLib, page: PDFPage, font: PDFFont, name: string | null | undefined): void {
+/** Draws "Schüler/-in: name" centred over the scan image in the free top margin, as DiRueLei does; German on purpose, PDF output is not translated. `image` is the scan's x and width on the page (a side strip widens the page). */
+export function drawStudentHeader(lib: PdfLib, page: PDFPage, font: PDFFont, name: string | null | undefined, image?: { x: number; width: number }): void {
   const clean = formatStudentName(name);
   if (!clean) return;
-  const { width, height } = page.getSize();
+  const { height } = page.getSize();
+  const { x: left, width } = image ?? { x: 0, width: page.getSize().width };
   const text = fitText(font, makeSafeText(font)(`Schüler/-in: ${clean}`), HEADER.size, Math.max(width - 2 * HEADER.margin, 1));
-  const x = Math.max((width - font.widthOfTextAtSize(text, HEADER.size)) / 2, 0);
+  const x = left + Math.max((width - font.widthOfTextAtSize(text, HEADER.size)) / 2, 0);
   page.drawText(text, { x, y: height - HEADER.top, size: HEADER.size, font, color: lib.rgb(...HEADER.color) });
 }
 
@@ -125,7 +128,7 @@ async function addPage(c: RenderContext, canvas: HTMLCanvasElement, page: number
   const geom = stripGeometry(c.reviewOptions.strip, placed.length > 0, page, w, h);
   const pdfPage = c.out.addPage([geom.width, geom.height]);
   pdfPage.drawImage(png, { x: geom.imageX, y: geom.imageY, width: w, height: h });
-  if (c.headerFont && formatStudentName(c.studentName)) drawStudentHeader(c.lib, pdfPage, c.headerFont, c.studentName);
+  if (c.headerFont && formatStudentName(c.studentName)) drawStudentHeader(c.lib, pdfPage, c.headerFont, c.studentName, { x: geom.imageX, width: w });
   drawReviewOnPage(c, pdfPage, placed, geom);
 }
 

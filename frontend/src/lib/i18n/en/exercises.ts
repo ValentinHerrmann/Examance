@@ -55,7 +55,7 @@ export const exercises: Translations['exercises'] = {
         mcAddOptionButton: '+ Add option',
         mcColumnsLabel: 'Answer option columns',
         mcColumnsAuto: 'Automatic (one per option, max. {max})',
-        mcOptionPlaceholder: 'Text for option {number}',
+        mcOptionPlaceholder: 'Option {number} (LaTeX)',
         mcOptionCorrectTitle: 'Mark option as correct',
         mcOptionRemoveTitle: 'Remove option',
         expandLatexTitle: 'Click to expand the LaTeX code panel',

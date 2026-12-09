@@ -53,7 +53,7 @@ export const exercises = {
         mcAddOptionButton: '+ Option hinzufügen',
         mcColumnsLabel: 'Spalten der Antwortoptionen',
         mcColumnsAuto: 'Automatisch (eine pro Option, max. {max})',
-        mcOptionPlaceholder: 'Text für Option {number}',
+        mcOptionPlaceholder: 'Option {number} (LaTeX)',
         mcOptionCorrectTitle: 'Option als korrekt markieren',
         mcOptionRemoveTitle: 'Option entfernen',
         expandLatexTitle: 'Klicken, um das LaTeX-Code-Panel auszuklappen',
