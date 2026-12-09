@@ -60,6 +60,8 @@ export const workspace = {
             rosterStudents: 'Schüler in Kursen',
             grades: 'Noten',
             participationNotes: 'Mitarbeit-Einträge',
+            criterionSheets: 'Bewertungsbögen',
+            rooms: 'Räume',
         },
         outcome: {
             included: 'Enthalten',
@@ -80,6 +82,7 @@ export const workspace = {
             logoUnavailable: 'Logo der Prüfung nicht übernommen',
             resourceUnavailable: 'Bild- bzw. Ressourcendatei konnte nicht gelesen werden',
             statisticsUnavailable: 'Persönliche Statistiken konnten nicht gelesen werden und fehlen in der Sicherung',
+            libraryUnavailable: 'Bewertungsbögen oder Räume konnten nicht gelesen werden und fehlen in der Sicherung',
         },
         withheldItem: {
             exerciseCode: 'LaTeX-Code der Aufgaben',

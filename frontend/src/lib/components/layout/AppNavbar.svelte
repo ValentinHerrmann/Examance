@@ -85,7 +85,7 @@
   }
 
   const dataKeys: Record<StorageMode, { label: TranslationKey; title: TranslationKey }> = {
-    "all-server": { label: "nav.dataCloud", title: "storagePolicy.allServerTitle" },
+    "all-server": { label: "nav.dataServer", title: "storagePolicy.allServerTitle" },
     hybrid: { label: "nav.dataHybrid", title: "storagePolicy.hybridTitle" },
   };
 

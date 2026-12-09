@@ -101,6 +101,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     docs: "exercises",
     sections: [
       { headingKey: "help.topics.exercises.s1.h", bodyKeys: ["help.topics.exercises.s1.p1"], docs: "exercises#library" },
+      { headingKey: "help.topics.exercises.noLatex.h", bodyKeys: ["help.topics.exercises.noLatex.p1", "help.topics.exercises.noLatex.p2"], docs: "exercises#without-latex" },
       { headingKey: "help.topics.exercises.favorites.h", bodyKeys: ["help.topics.exercises.favorites.p1"], docs: "exercises#favorites" },
       { headingKey: "help.topics.exercises.bulk.h", bodyKeys: ["help.topics.exercises.bulk.p1"], docs: "exercises#bulk" },
       { headingKey: "help.topics.exercises.s2.h", bodyKeys: ["help.topics.exercises.s2.p1", "help.topics.exercises.s2.p2"], docs: "exercises#editor" },

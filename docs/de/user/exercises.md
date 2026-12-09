@@ -34,6 +34,21 @@ Jede Aufgabengruppe der eigenen Bibliothek hat ein Kästchen; das Kästchen in d
 - Sie **teilen** oder **nicht mehr teilen** (ausgegraut mit dem Grund, wenn das Teilen für Ihr Konto nicht freigeschaltet ist). Von anderen übernommene Gruppen werden nie als eigene geteilt.
 - Sie samt allen Varianten und Versionen als einen Papierkorb-Eintrag **löschen**. Gruppen, die eine Prüfung verwendet, werden aufgeführt und behalten; entfernen Sie sie zuerst aus diesen Prüfungen.
 
+## Ohne LaTeX-Kenntnisse starten {#without-latex}
+
+Examance setzt Aufgaben mit LaTeX, aber Sie müssen LaTeX nicht lernen, um damit zu arbeiten:
+
+- **Die Vorlage macht das Layout.** Kopf, QR-Feld, Punktekästchen, Aufgabentitel und das Lösungsblatt erzeugt die Prüfungsvorlage. Sie schreiben nur den Text der Aufgabe und ihre Lösung.
+- **Bausteine per Klick.** [LaTeX-Bausteine einfügen](#snippets) setzt Lösungsfelder, Punkte, Formeln, Tabellen und Fachzeichnungen (etwa Baumdiagramm, Schaltplan oder Strukturformel) mit Platzhaltern ein, die Sie nur noch ausfüllen.
+- **Auf der Seite tippen.** Mit LaTeX im Browser (voreingestellt) klicken Sie in die Vorschau und tippen dort; die Seite folgt nach etwa einer halben Sekunde. Siehe [Der Editor](#editor).
+- **Multiple Choice ohne Code.** Ankreuzaufgaben schreiben Sie in einem Formular: Optionen, richtige Antworten, Punktabzug. Siehe [Multiple Choice](#multiple-choice).
+- **Mit fertigen Aufgaben beginnen.** Übernehmen Sie Aufgaben aus der Fachschaft ([Teilen](./sharing)), duplizieren Sie eine Aufgabe aus den [Beispieldaten](./index#example-data), oder lassen Sie [Ihren KI-Agenten](./agents) oder einen [KI-Chat](#ai-prompts) einen Entwurf schreiben.
+- **Fehler werden erklärt.** Lässt sich eine Aufgabe nicht setzen, nennt Examance die Zeile und die wahrscheinliche Ursache, siehe [Wenn das Kompilieren fehlschlägt](#compile-errors).
+
+Wer LaTeX kennt, schreibt wie gewohnt: Aufgabe und Lösung stehen in einer Quelle, jedes `\BE` ist ein Punkt ([Punktzahl](#score)), und die Bibliothek lässt sich jederzeit [als lesbares LaTeX exportieren](#export).
+
+![Bausteine per Klick im Aufgaben-Editor](../../screenshots/story/latex-editor.jpg)
+
 ## Der Editor {#editor}
 
 Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quelltext. Name, Thema, Jahrgang und Fach stehen oben im Kopf des Editors.
@@ -52,6 +67,10 @@ Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quellt
 
 - **Allgemein**: Lösungen, Bewertungseinheiten, Formatierung, Seitenumbrüche.
 - **Fächer-Tabs** für Mathematik, Informatik, Physik, Chemie, Biologie sowie Sprachen & Gesellschaft: zum Beispiel Baumdiagramme, Klassendiagramme, Schaltpläne, Strukturformeln oder Kreuzungsschemata.
+
+Ein Klick setzt den Baustein an der Cursorstelle ein; Werte und Beschriftungen überschreiben Sie in den Platzhaltern. So sieht je ein Baustein aus Mathematik, Informatik, Physik, Chemie, Biologie und Sprachen & Gesellschaft gesetzt aus:
+
+![Je Fach ein Baustein: der Knopf und die gesetzte Zeichnung](../../screenshots/guide/snippets.jpg)
 
 Die Prüfungsvorlage lädt die Pakete, die diese Bausteine brauchen (etwa `chemfig`, `mhchem` und `circuitikz`), bereits selbst; Sie müssen nichts hinzufügen.
 

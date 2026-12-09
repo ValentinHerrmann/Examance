@@ -15,6 +15,8 @@ Under **Courses** (in the navigation bar) you manage your classes and courses wi
 - **Order** and the arrows in a row set the numbers in the course list; exams take them over and print them on the stickers.
 - Every student gets a fixed QR code content when created. Their stickers therefore carry the same code and the same [personal key](students.md#personal-keys) in every exam, even after you change the name.
 
+![Course list with the current school year and the archive](../screenshots/pitch/22-courses.jpg)
+
 ## Link exams to a course {#exams}
 
 1. When you create an exam (**New exam**) or later in its details (Overview), choose one of your courses in the first row, **Course**. The same row holds what the course fills in: **Subject** and **Grade** (where the course has them), **Class** and the printed class (the course name). They show as text with a pen: a click changes them. A value that differs from the course is highlighted, and the arrow beside it brings back the course's value.
@@ -26,6 +28,8 @@ Before every sync Examance shows who is added, what changes for whom and who lef
 **For this exam only.** The exam's list is a copy: what you change in an exam does not change the course, and a course never changes an exam on its own.
 - If you change something for a course student on the exam's Students page (say a time extension for this exam only, or the order), the row is marked *this exam only*. The sync leaves those values alone and lists them under "Changed for this exam only"; a tick there takes the course values again. In the table, a small ↺ beside each changed value takes the course value of just that field back at once.
 - You can add or remove single students in the exam. When someone from the course is missing at a sync, Examance offers to add them: ticked if they joined the course on or after the day the exam was created, otherwise unticked, since you probably removed them on purpose.
+
+![A course with its students and exams](../screenshots/pitch/23-course-roster.jpg)
 
 ## Students who leave {#leaving}
 
@@ -45,6 +49,8 @@ A course over two school years (the upper secondary template in the [gradebook](
 Every student stays the same person across years and courses. **History** (the clock icon in a row) lists their courses with school year and leaving date and the exams they were taken into. Their grades in each course are in the course's [gradebook](gradebook.md).
 
 The Courses page groups courses by school year like the exam list (the current and later years open; a course over two school years is listed under the current one while it runs), plus "No school year" and the archive at the bottom. Archived courses can be viewed but not edited until you restore them from the archive.
+
+![Carrying a course over into the next school year](../screenshots/pitch/24-course-rollover.jpg)
 
 ## Privacy {#privacy}
 

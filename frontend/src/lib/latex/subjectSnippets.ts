@@ -245,8 +245,8 @@ export const SUBJECT_SNIPPETS: QuickInsertMacro[] = [
   \begin{class}[text width=5cm]{Schule}{8,-4}
     \attribute{- String name}
   \end{class}
-  % Assoziation
-  \unidirectionalAssociation{Schule}{schueler}{n}{Schueler}{}{}
+  % Assoziation (Rollenname mittig, Multiplizität am Ziel)
+  \unidirectionalAssociation{Schule}{}{schueler}{n}{Schueler}{}
 \end{tikzpicture}`),
   cs("cs-object-diagram", String.raw`\begin{tikzpicture}[object/.style={draw, rounded corners, rectangle split, rectangle split parts=2, text width=4cm}]
   % Objekte (Name : Klasse und Attribute)

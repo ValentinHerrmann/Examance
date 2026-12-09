@@ -61,7 +61,7 @@
         >{$t("about.downloadPdf")}</Button>
       </div>
     </div>
-    <!-- A3 posters: tall enough to read a page, the viewer scrolls and zooms inside. -->
+    <!-- A3 and A2 posters: tall enough to read a page, the viewer scrolls and zooms inside. -->
     <div class="h-[75dvh] min-h-96 border-t border-line">
       {#key poster.id}
         <PdfEmbedViewer src={poster.url} />

@@ -33,9 +33,13 @@ Beide Schaltflächen öffnen einen Durchgang durch eine Aufgabe, der **alle** Ar
 - **Weiter:** **←** und **→** (außerhalb eines Textfelds) gehen zur vorigen und nächsten Arbeit, korrigiert oder nicht; **Nächste unkorrigierte** in der Kopfzeile springt über korrigierte Arbeiten hinweg zur nächsten, die noch Punkte braucht (ausgegraut, wenn keine mehr folgt; sie beginnt nicht wieder von vorn), die **Eingabetaste** bestätigt einen offenen KI-Vorschlag und geht weiter, wie bei der MC-Prüfung (Teilaufgabe für Teilaufgabe nur die aktuelle, bei der ganzen Aufgabe alle ihre Teilaufgaben); auch die **Eingabetaste** in einem Punktefeld geht weiter. Nach der letzten Arbeit bietet Examance die nächste Aufgabe mit offenen Arbeiten, die bei dieser übersprungenen Arbeiten oder die Übersicht an.
 - Markierungen auf Schreibseiten zählen ohne Rückfrage für diese Aufgabe.
 
+![Startseite der Korrektur: ein Durchgang je Aufgabe](../../screenshots/pitch/06b-grading-by-exercise.jpg)
+
 ## Einsprüche nach Aufgaben {#objections-by-exercise}
 
 Bei gescannten Prüfungen listet der Reiter **Einsprüche** im Schritt **Einsicht** jede Aufgabe mit unbeantworteten Einsprüchen; **n Einsprüche beantworten** öffnet die Arbeiten mit einem unbeantworteten Einspruch dazu, den ältesten zuerst, mit demselben Ausschnitt des Scans. Antworten Sie wie gewohnt im Einspruchsdialog. Ihre Antworttexte werden sofort gespeichert und aufbewahrt, bis jede beanstandete Aufgabe dieses Schülers einen Antworttext hat; erst dann können Sie **Antwort senden**, sodass jeder Schüler ein aktualisiertes Ergebnis und eine E-Mail bekommt. Eine Teilantwort senden Sie sofort über **Ganze Arbeiten**.
+
+![Einen Einspruch an der Arbeit beantworten](../../screenshots/pitch/08f-objection-reply.jpg)
 
 ## Die Korrekturansicht {#workspace}
 
@@ -54,11 +58,15 @@ Der Schalter **Lösung** in der Kopfzeile (neben **Teilaufgaben einzeln** und **
 
 Die Lösung wird beim ersten Öffnen aus dem LaTeX der Aufgabe kompiliert, was einen Moment dauern kann; danach erscheint sie sofort. Aufgaben, deren Code nicht verfügbar ist (etwa ohne Code geteilt), haben keine Lösung zum Anzeigen.
 
+![Eine Aufgabe korrigieren, die Musterlösung neben dem Scan](../../screenshots/pitch/06c-grading-pass.jpg)
+
 ## Stift und Stempel {#tools}
 
 Korrekturzeichen entstehen auf einer eigenen Ebene über dem Scan. Das Original bleibt unverändert und lässt sich jederzeit ohne Anmerkungen anzeigen.
 
 Mit einem Stempel oder dem Textwerkzeug zeigt ein blasser Schatten unter der Maus oder dem schwebenden Stift, wo das Zeichen landet (bei Text ein Cursor dort, wo der erste Buchstabe beginnt). Einen schon gesetzten Stempel oder Text verschieben Sie, indem Sie ihn mit einem Stempel oder dem Textwerkzeug ziehen; mit dem Textwerkzeug öffnet ein Tippen auf einen Text seine Worte und Größe zum Ändern.
+
+![Der blasse Schatten zeigt, wo der Stempel „?“ landet](../../screenshots/pitch/45-stamp-preview.jpg)
 
 Die Werkzeugleiste enthält nur Zeichenwerkzeuge und Stempel und scrollt nie: Ist der Bildschirm für alle Schaltflächen zu niedrig, werden sie zuerst etwas flacher, und erst wenn das nicht reicht, wandern die Stempel in Schubladen (zuerst **Plus**, **Minus** und **Weitere**, dann **Punkte** und **Weitere**, zuletzt eine Schublade **Stempel**). Eine Schublade zeigt den daraus gewählten Stempel; antippen zeigt die anderen.
 
@@ -119,6 +127,8 @@ Bei Single- und Multiple-Choice-Fragen werden die erkannten Kreuze automatisch �
 ## Vorschläge und Markierungen eines KI-Agenten {#ai-suggestions}
 
 Hat ein [KI-Agent](./agents#suggestions) Punkte vorgeschlagen, trägt die Zeile der Aufgabe ein **KI**-Abzeichen mit seiner Begründung. Seine Markierungen auf dem Scan sind **orange** (Stift und Linie gestrichelt). Prüfen Sie Vorschlag und Markierungen am Blatt, ändern Sie, was nicht passt, und klicken Sie **Bestätigen**: Der Vorschlag zählt dann wie Ihre eigene Bewertung, und alle KI-Markierungen der Aufgabe werden rot. Bis dahin bleiben sie in keinem korrigierten PDF, und Ergebnisse lassen sich nicht teilen, verschicken oder exportieren. Eine Schlussbemerkung des Agenten ist ebenfalls orange, mit **KI · Bestätigen** über dem Feld: Bestätigen Sie sie oder ändern Sie ihren Text (dann gilt sie als Ihre). Bis dahin lässt sich kein korrigiertes PDF dieses Schülers erstellen. Markiert der Agent, während Sie dieselbe Abgabe korrigieren, führt Examance beides zusammen, siehe [KI-Markierungen auf dem Scan](./agents#marks).
+
+![Markierungen und Punktvorschlag eines KI-Agenten, zur Bestätigung](../../screenshots/pitch/06d-ai-review.jpg)
 
 ## Auf Papier korrigierte Klassen {#paper}
 

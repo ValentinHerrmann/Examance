@@ -23,6 +23,21 @@ async function fillOption(input, box, [text, correct]) {
   if ((await box.isChecked()) !== correct) await box.click();
 }
 
+/** After every save of an own, never-asked exercise the app asks whether to share it (issue #263). */
+export async function answerShareQuestion(page, share) {
+  const q = page.getByRole('dialog').filter({ hasText: /Diese Aufgabe mit anderen teilen/ });
+  await q.waitFor({ timeout: 8000 }).catch(() => {});
+  if (!(await q.count())) return;
+  if (share) {
+    await q.getByLabel(/keine personenbezogenen Daten/).check();
+    await q.getByRole('button', { name: /Ja, teilen/ }).click();
+  } else {
+    await q.getByRole('button', { name: /Nein, nicht teilen/ }).click();
+  }
+  await q.waitFor({ state: 'hidden', timeout: 15000 });
+  await page.waitForTimeout(600);
+}
+
 async function createExercise(page, ex) {
   if (ex.variantOf) return;
   if (await page.getByRole('heading', { name: ex.name, level: 3 }).count()) return;
@@ -36,14 +51,10 @@ async function createExercise(page, ex) {
   if (ex.variantKey) await ed.getByPlaceholder(/z\. B\. Moebel/).first().fill(ex.variantKey);
   if (ex.mc) await fillMc(page, ed, ex.mc);
   else await setCodeMirror(page, ed, ex.latex, 0);
-  if (ex.share) {
-    await ed.getByLabel(/Mit allen Konten teilen/).check();
-    await ed.getByLabel(/keine personenbezogenen Daten/).check();
-  }
   await page.waitForTimeout(400);
   await ed.getByRole('button', { name: /Aufgabe speichern/ }).click();
-  await ed.waitFor({ state: 'hidden', timeout: 30000 });
-  await page.waitForTimeout(800);
+  await page.locator('[aria-labelledby="exercise-editor-title"]').waitFor({ state: 'hidden', timeout: 30000 });
+  await answerShareQuestion(page, ex.share);
   console.log('created', ex.name);
 }
 
@@ -59,7 +70,7 @@ async function createVariant(page, ex) {
   await setCodeMirror(page, ed, ex.latex, 0);
   await page.waitForTimeout(400);
   await ed.getByRole('button', { name: /speichern/ }).last().click();
-  await ed.waitFor({ state: 'hidden', timeout: 30000 });
+  await page.locator('[aria-labelledby="exercise-editor-title"]').waitFor({ state: 'hidden', timeout: 30000 });
   console.log('variant', ex.variantOf, ex.variantKey);
 }
 
@@ -112,7 +123,7 @@ async function createExercises(page, list) {
     await setCodeMirror(page, ed, improved, 0);
     await page.waitForTimeout(400);
     await ed.getByRole('button', { name: /speichern/ }).last().click();
-    await ed.waitFor({ state: 'hidden', timeout: 30000 });
+    await page.locator('[aria-labelledby="exercise-editor-title"]').waitFor({ state: 'hidden', timeout: 30000 });
     await page.waitForTimeout(1000);
     await page.getByRole('button', { name: /Weitere Aktionen/ }).first().click();
     await page.getByText(/Dem Original vorschlagen/).first().click();

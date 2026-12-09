@@ -202,14 +202,14 @@ def what_server_sees():
     cols = [
         ("Nur als Chiffrat auf dem Server", "ok", "AES-256-GCM, Schlüssel nur im Browser", [
             "Namen und Schülernummern", "Scans der Arbeiten", "Anmerkungen der Korrektur",
-            "Punkte je Aufgabe, MC-Kreuze,", "  Erkennungsdaten", "Im Hybrid-Modus: gar nicht", "  auf dem Server"]),
+            "Punkte je Aufgabe, MC-Kreuze,", "  Erkennungsdaten", "Noten, Mitarbeit, Sitzpläne", "Im Hybrid-Modus: gar nicht", "  auf dem Server"]),
         ("Lesbar auf dem Server", "warn", "nötig für Bibliothek, Satz und Konto", [
             "Aufgaben- und Klausurtexte (LaTeX)", "  samt Dateien der Aufgaben", "Klausurdaten: Titel, Klasse, Fach,",
-            "  Datum, Nachname der Lehrkraft,", "  Notenschlüssel, Hinweise, Logos", "Gesamtpunktzahl je Abgabe (pseudonym)", "E-Mail, Rolle, Freischaltungen",
-            "Passwort nur als Argon2id-Hash"]),
+            "  Datum, Nachname der Lehrkraft,", "  Notenschlüssel, Hinweise, Logos", "Gesamtpunktzahl je Abgabe (pseudonym)", "Kursname, leere Bewertungsbögen,", "  Räume (Name und Tische)",
+            "E-Mail, Rolle, Freischaltungen", "Passwort nur als Argon2id-Hash"]),
         ("Nie auf dem Server", "key", "bleibt beim Menschen oder im Browser", [
             "Daten- und Sitzungsschlüssel", "  unverpackt", "Wiederherstellungscode", "Zuordnung Pseudonym → Name",
-            "  im Klartext", "Im Hybrid-Modus: Schülerdaten,", "  Scans und Punkte"]),
+            "  im Klartext", "Im Hybrid-Modus: Schülerdaten,", "  Scans, Punkte und Noten"]),
     ]
     w = 448
     for i, (title, kind, sub, lines) in enumerate(cols):
@@ -225,7 +225,7 @@ def what_server_sees():
             else:
                 s.out.append(f'<circle cx="{x + 30}" cy="{y - 6}" r="4.5" fill="{tc}"/>')
                 s.text(x + 44, y, line, 17, C["text"])
-            y += 40
+            y += 36
     s.write("what-server-sees")
 
 

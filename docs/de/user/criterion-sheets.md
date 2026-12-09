@@ -17,6 +17,8 @@ Ein Bewertungsbogen bewertet ein Referat, ein Projekt oder jede andere Leistung 
 
 Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Präsentation behält den Bogen so, wie er war, bis Sie die Änderungen in ihrem Reiter **Bogen** übernehmen.
 
+![Editor für Bewertungsbögen: Abschnitte, Kriterien mit Stufen und Faktor](../../screenshots/pitch/34-rubric-editor.jpg)
+
 ## Referat oder Projekt planen {#plan}
 
 Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note** und unter **Mit Bewertungsbogen** **Referat / Präsentation**, **Projektarbeit** oder eine andere Art. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, oder legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt). Für eine einfache Note je Schüler wählen Sie stattdessen **Note direkt eintragen**. **Weiter zum Plan** öffnet die eigene Seite der Präsentation. Ein Klick auf den Spaltentitel oder eine Zelle in der Notentabelle öffnet dieselbe Seite, und die Startseite zeigt die Vorträge von heute und dieser Woche.
@@ -30,6 +32,8 @@ Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Zeile ist e
 - **+ Schüler…** in einer Gruppe fügt jemanden ohne Gruppe hinzu. Wer am Tag der Gruppe fehlt, nehmen Sie aus der Gruppe (×); er bekommt eine eigene Zeile mit dem Datum der Gruppe, das Sie dort ändern.
 - Wer in keiner Gruppe ist, präsentiert allein. Für Einzelreferate bilden Sie einfach keine Gruppen: Jede Schülerin und jeder Schüler hat eine Zeile.
 
+![Reiter Plan: Gruppen mit Datum und Thema, nach Tagen geordnet](../../screenshots/pitch/35-presentation-plan.jpg)
+
 ## Mit einem Bogen bewerten {#grading}
 
 Der Reiter **Bewerten** zeigt den Plan nach Tagen, unter jeder Gruppe ihre Mitglieder, jeweils mit Stand (fertig bewertet, teilweise, noch offen) und Ergebnis. Er öffnet beim ersten Vortrag von heute, der noch nicht fertig bewertet ist. Wählen Sie links jemanden (oder mit ↑/↓), tippen Sie für jedes Kriterium eine Stufe oder Note an und schreiben Sie die Kommentare; **Weiter** folgt dem Plan. Auf dem Handy ist die Liste ein Auswahlfeld mit Pfeilen. Die Überschrift zeigt Thema, Tag und Platz im Plan. Das Ergebnis steht unter jeder Note. **Note selbst festlegen** (bei Punkten: **Punkte selbst festlegen**) ersetzt das berechnete Ergebnis; leeren Sie das Feld, gilt wieder das berechnete.
@@ -39,6 +43,10 @@ Ein KI-Agent, dem Sie das [Vorschlagen von Kriterien](./agents#criterion-suggest
 **Ergebnisse** zeigt alle Schüler unter ihrer Gruppe mit jeder Note des Bogens; ein Stift markiert ein selbst festgelegtes Ergebnis, ein Personensymbol ein Mitglied, das von seiner Gruppe abweicht. Ein Name öffnet dort das Bewerten. **Einstellungen** enthält Kategorie, Gewicht, Halbjahr und Notenschlüssel der Spalte und löscht die ganze Präsentation.
 
 Der Reiter **Bogen** zeigt den Bogen wie gedruckt. **Im Bogen-Editor bearbeiten** öffnet ihn in der Bibliothek; solange nichts bewertet ist, übernimmt die Präsentation die Änderungen sofort, und **Anderen Bogen wählen** tauscht ihn aus. Nach der ersten Bewertung warten Änderungen auf **Änderungen übernehmen**, das die berechneten Ergebnisse neu berechnet (selbst festgelegte bleiben).
+
+![Reiter Bewerten: Inhalt für die Gruppe, Vortrag je Person](../../screenshots/pitch/36-rubric-grading.jpg)
+
+![Reiter Ergebnisse: jede Person unter ihrer Gruppe](../../screenshots/pitch/37-presentation-results.jpg)
 
 ## Gruppen {#teams}
 

@@ -1,4 +1,4 @@
-"""Synthetic scans for a compiled demo exam: pseudonymous QR sticker, handwriting, MC crosses, copier noise.
+"""Synthetic scans for a compiled demo exam: the course student's QR sticker, handwriting, MC crosses, copier noise.
 Student quality follows normal quantiles (data/classes.json). Usage: python -I mkscans.py <exam.pdf> <key> <out.pdf> <plan.json>
 """
 import hashlib
@@ -30,6 +30,8 @@ def state_path(arg: str) -> Path:
 SRC, KEY, OUT, PLAN = sys.argv[1:5]
 SRC, OUT, PLAN = (str(state_path(a)) for a in (SRC, OUT, PLAN))
 CFG = json.loads((HERE / "data/classes.json").read_text())[KEY]
+# Sticker i carries course student i's sticker text "Name_ID" (seed-courses.mjs imports the same list), so scans land on named students.
+ROSTER = json.loads((HERE / "data/students.json").read_text())[KEY]
 FONTS = sorted(str(p) for p in (HERE / ".state/fonts").glob("*.ttf"))
 DPI = 160
 S = DPI / 72
@@ -66,9 +68,9 @@ BUBBLE = re.compile(r"^omr://([^/]+)/(\d+)$")
 boxes = {}
 for pno, page in enumerate(doc):
     for ln in page.get_links():
-        # Answer bubbles only (omr://<exercise>/<n>, as lib/grading/omrUri.ts); score boxes and fiducials are skipped.
+        # Answer bubbles only (omr://<exercise>/<n>, as lib/grading/omrUri.ts); __box__, __fid__, __page__, __qr__, __field__ and /redo zones are skipped.
         m = BUBBLE.match(ln.get("uri", ""))
-        if not m or m[1] in ("__box__", "__fid__"):
+        if not m or m[1].startswith("__"):
             continue
         boxes.setdefault(m[1], (pno, {}))[1][int(m[2])] = ln["from"]
 order = sorted(boxes, key=lambda e: (boxes[e][0], boxes[e][1][0].y0))
@@ -87,6 +89,9 @@ def anchor(text):
 
 
 SPOT = {k: anchor(t) for k, t in ANCHORS.items()}
+# The sticker goes onto the cover's QR box (omr://__qr__), wherever the layout puts it.
+_qr = next(ln["from"] for ln in doc[0].get_links() if ln.get("uri") == "omr://__qr__")
+STICKER_AT = ((_qr.x0 + _qr.x1) / 2 - 29, _qr.y0 + 6)
 
 
 def write(d, lines, x, y, font, r, ink, lh=17):
@@ -134,8 +139,8 @@ def faint(d, rect, r):  # NOSONAR(S1172)
     d.line([(x0, y0), (x0 + 3.5 * S, y0 + 4 * S)], fill=(150, 160, 190), width=int(1.1 * S))
 
 
-def scanify(im, r):
-    im = im.rotate(r.uniform(-0.6, 0.6), resample=Image.BICUBIC, fillcolor=(245, 245, 242))
+def scanify(im, r, tilt=0.0):
+    im = im.rotate(tilt + r.uniform(-0.6, 0.6), resample=Image.BICUBIC, fillcolor=(245, 245, 242))
     a = np.asarray(im).astype(np.int16)
     a = a * np.array([0.975, 0.975, 0.965]) + np.random.default_rng(r.randint(0, 9999)).normal(0, 4, a.shape)
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.35))
@@ -165,7 +170,7 @@ for idx, pct in enumerate(targets(CFG["size"], CFG["mean"], CFG["sd"], CFG["seed
     # q1 has parts a) and b) (2 + 2 points), graded one by one; a separate stream keeps every other draw unchanged.
     rp = random.Random(CFG["seed"] * 7919 + idx)
     q1a = min(2.0, max(scores["q1"] - 2.0, half(scores["q1"] / 2 + rp.uniform(-0.5, 0.5), 2.0)))
-    entry = {"pct": round(pct, 1), "scores": scores, "parts": {"q1": {"a": q1a, "b": scores["q1"] - q1a}}, "mc_right": mc_right, "code": code}
+    entry = {"name": ROSTER[idx]["name"], "pct": round(pct, 1), "scores": scores, "parts": {"q1": {"a": q1a, "b": scores["q1"] - q1a}}, "mc_right": mc_right, "code": code}
     plan[pseudo[:10]] = entry
     plan[hashlib.sha256(pseudo.encode()).hexdigest()[:10]] = entry
 
@@ -173,8 +178,9 @@ for idx, pct in enumerate(targets(CFG["size"], CFG["mean"], CFG["sd"], CFG["seed
     # Seeded on purpose so the demo images are reproducible; never used for anything secret.
     ink = r.choice([(20, 40, 120), (25, 25, 60), (10, 30, 90)])  # NOSONAR(S2245)
     pages = [im.copy() for im in base]
-    lab = sticker(f"BG:{pseudo}:A:{code}").rotate(r.uniform(-4, 4), expand=True, fillcolor=(255, 255, 255))
-    pages[0].paste(lab, (int(56 * S), int(50 * S)))
+    student = ROSTER[idx]
+    lab = sticker(f"BG:{student['name']}_{student['id']}:A:{code}").rotate(r.uniform(-4, 4), expand=True, fillcolor=(255, 255, 255))
+    pages[0].paste(lab, (int(STICKER_AT[0] * S), int(STICKER_AT[1] * S)))
     draw = [ImageDraw.Draw(im) for im in pages]
     for k, q, lh in (("q1a", "q1", 17), ("q1b", "q1", 17), ("q2a", "q2", 17), ("q2b", "q2", 28), ("q3", "q3", 28)):
         pno, y = SPOT[k]
@@ -207,5 +213,57 @@ if showcase:
     # Single booklet, so the showcase can be re-imported into an existing instance.
     show_pdf.save(OUT.replace(".pdf", "-showcase.pdf"), deflate=True)
     print(KEY, "showcase", showcase[:10], hashlib.sha256(showcase.encode()).hexdigest()[:10])
+
+
+def glue_reprint(im, pno, y):
+    """A reprinted copy of the task above *y* glued over the page, slightly askew, with a paper edge and shadow."""
+    box = tuple(int(v * S) for v in (12, y - 46, 580, y + 95))
+    piece = base[pno].crop(box)
+    ImageDraw.Draw(piece).rectangle([0, 0, piece.width - 1, piece.height - 1], outline=(190, 190, 185), width=2)
+    piece = piece.convert("RGBA").rotate(1.2, expand=True, resample=Image.BICUBIC, fillcolor=(0, 0, 0, 0))
+    alpha = piece.getchannel("A")
+    at = (box[0] - int(2 * S), box[1] - int(3 * S))
+    im.paste((205, 205, 200), (at[0] + 4, at[1] + 5, at[0] + 4 + piece.width, at[1] + 5 + piece.height), alpha)
+    im.paste(piece, at, piece)
+
+
+def late_booklet(idx, sticker_on):
+    """A booklet written after the class scan (fixed mid-range answers), returned as clean page images."""
+    r = random.Random(CFG["seed"] * 1000 + idx)
+    font = ImageFont.truetype(FONTS[idx % len(FONTS)], int((17 if FONTS[idx % len(FONTS)].endswith("Caveat.ttf") else 14) * S))
+    ink = (20, 40, 120)
+    pages = [im.copy() for im in base]
+    student = ROSTER[idx]
+    if sticker_on:
+        lab = sticker(f"BG:{student['name']}_{student['id']}:A:LATE{idx}").rotate(2, expand=True, fillcolor=(255, 255, 255))
+        pages[0].paste(lab, (int(STICKER_AT[0] * S), int(STICKER_AT[1] * S)))
+    if idx == len(ROSTER) - 2:
+        glue_reprint(pages[SPOT["q3"][0]], *SPOT["q3"])
+    draw = [ImageDraw.Draw(im) for im in pages]
+    for k, lh in (("q1a", 17), ("q1b", 17), ("q2a", 17), ("q2b", 28), ("q3", 28)):
+        pno, y = SPOT[k]
+        write(draw[pno], ans[k][1], 40, y, font, r, ink, lh=lh)
+    for qi, ex in enumerate(order):
+        for o in MC_KEYS[qi]:
+            cross(draw[boxes[ex][0]], boxes[ex][1][o], r, ink)
+    return pages, r
+
+
+def save_late(name, images):
+    d = pymupdf.open()
+    for im, r, tilt in images:
+        pg = d.new_page(width=595.28, height=841.89)
+        pg.insert_image(pg.rect, stream=scanify(im, r, tilt))
+    d.save(OUT.replace(".pdf", f"-late-{name}.pdf"), deflate=True)
+
+
+# Two students sat the exam late (roster entries past the class size): problem scans for the repair tools.
+if len(ROSTER) >= CFG["size"] + 2:
+    a, ra = late_booklet(len(ROSTER) - 2, True)
+    b, rb = late_booklet(len(ROSTER) - 1, False)
+    save_late("1", [(a[0], ra, 3.0)])  # cover tilted 3 degrees; its second page is missing
+    save_late("2", [(im, ra, 0.0) for im in a[1:]])  # the rest in a later upload, no sticker: merge
+    save_late("3", [(im, rb, 0.0) for im in b])  # sticker forgotten: assign
+    print(KEY, "late booklets", ROSTER[-2]["name"], ROSTER[-1]["name"])
 Path(PLAN).write_text(json.dumps(plan, indent=1))
 print(KEY, "students", len(plan) // 2, "mean target", round(statistics.mean(v["pct"] for v in plan.values()), 1))

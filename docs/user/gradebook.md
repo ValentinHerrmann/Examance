@@ -6,6 +6,8 @@ editLink: false
 
 Every [course](courses.md) has a **Grades and assessments** tab beside its class list. There you collect everything you grade besides written exams (oral participation, presentations, projects, short oral tests, practical work) together with the grades of the course's exams, and see weighted averages per term. Written tests such as a Stegreifaufgabe are exams: create them under **Exams** and link the course, and their grades appear here on their own.
 
+![Gradebook of a course: exams, oral quizzes and presentations by category, with averages](../screenshots/story/gradebook.jpg)
+
 ## Choose a grading structure {#scheme}
 
 The first time you open **Grades and assessments**, choose how the course is graded. Templates:
@@ -24,6 +26,8 @@ The first time you open **Grades and assessments**, choose how the course is gra
 - **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts. Each symbol needs a name of its own. Renaming one renames it in every grade and participation note that uses it; a symbol still in use cannot be removed. When the scale changes, the values of your own symbols and the points steps of participation are converted with it.
 
 Choosing another template later takes its scale and categories but keeps your terms (unless the template runs over another number of school years, as the upper secondary one does), your own symbols and the participation settings.
+
+![Grading structure: scale, weighted categories, terms and symbols](../screenshots/pitch/33-grade-scheme.jpg)
 
 ## Graded work {#items}
 
@@ -100,6 +104,8 @@ Grades you already have elsewhere, for example in a spreadsheet, a notes app or 
 - **Existing grades** stay unless you switch on **Overwrite existing grades**; the preview lists each change ("3 → 2").
 
 After the import a notice at the bottom offers **Undo** for the whole import. The list is read only in your browser.
+
+![Importing a pasted list: names matched to the class, type chosen, preview before import](../screenshots/pitch/32-grade-import.jpg)
 
 ## Averages and report grades {#averages}
 

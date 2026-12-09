@@ -60,6 +60,8 @@ Agents can only read and write files on your computer **inside the folder you st
 
 The token is shown **only once**. Copy it straight into your AI client's configuration and keep it like a password.
 
+![Creating an access token with its permissions](../screenshots/pitch/29-agent-access.jpg)
+
 ## Permissions {#permissions}
 
 | Permission | What the agent may do |
@@ -133,3 +135,5 @@ If you grade the same submission while the agent marks it, Examance merges both:
 ## For administrators {#admin}
 
 Two switches per account and per allowed domain control agents: **Let AI agents (MCP) work with exams and exercises** and **Let AI agents access student data (local AI only)**. Both are **off** by default. Switching off AI agents revokes every token of that account at once; switching off student data removes the tokens' key copies, so their student-data permissions stop working.
+
+![AI agents in the settings](../screenshots/pitch/28-settings-agents.jpg)

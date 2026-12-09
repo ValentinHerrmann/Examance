@@ -1,6 +1,6 @@
 export const about = {
     title: 'Examance kennenlernen',
-    subtitle: 'Zwei Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie Ihre Daten geschützt sind.',
+    subtitle: 'Die Poster zeigen, was Examance kann, wie die Oberfläche aussieht und wie Ihre Daten geschützt sind.',
     tabsLabel: 'Poster',
     posters: {
         info: {
@@ -8,8 +8,20 @@ export const about = {
             description: 'Was Examance tut, warum der Server Ergebnisse nur verschlüsselt speichert und was vor einem Einsatz an der Schule zu klären ist.',
         },
         ui: {
-            title: 'Rundgang durch die Oberfläche',
-            description: 'Aufgaben erstellen, Prüfungen zusammenstellen, korrigieren und auswerten, gezeigt an Bildschirmfotos einer Beispielinstanz.',
+            title: 'Ein Schuljahr mit Examance',
+            description: 'Von der Aufgabe über die anonyme Korrektur bis zum Notenbuch: die echte Oberfläche mit erfundenen Demodaten.',
+        },
+        sonntag: {
+            title: 'Sonntagabend, diesmal frei',
+            description: 'Ein Sonntag mit 26 Kurzarbeiten, ohne und mit Examance, dazu die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
+        },
+        schuljahr: {
+            title: 'Ein Schuljahr, kein Abtippen',
+            description: 'Von September bis Dezember: schreiben, anonym korrigieren, zurückgeben, Noten im Notenbuch, dazu die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
+        },
+        stimmen: {
+            title: '„Ich korrigiere wieder gern.“',
+            description: 'Vier Sätze einer erfundenen Lehrerin, jeder mit der echten Oberfläche dazu, und die wichtigsten Funktionen. Großformat (A2) zum Aushängen.',
         },
     },
     germanOnly: 'Die Poster gibt es nur auf Deutsch.',
