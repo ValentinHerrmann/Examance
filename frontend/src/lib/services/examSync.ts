@@ -159,7 +159,7 @@ export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
 }
 
 /** Refreshes one exam's mirror rows from a `GET /exams/{id}` response the caller already holds (opening an exam), so its MC groups and links are never another device's stale copy; registered before the response arrives, so `loadLocalMcGroups` waits for it. */
-export function refreshExamMirror(examId: string, response: Promise<any | undefined>, key: CryptoKey | null): void {
+export function refreshExamMirror(examId: string, response: Promise<unknown>, key: CryptoKey | null): void {
   trackExamMirrorRefresh(
     examId,
     response.then((raw) => (raw ? writeMirrorRows([raw], key) : undefined)).catch((err) => console.warn('Exam mirror not refreshed:', err))
