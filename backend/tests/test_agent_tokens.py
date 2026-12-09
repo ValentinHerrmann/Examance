@@ -17,7 +17,7 @@ from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.services import agent_scopes, agent_tokens
 from app.services.agent_scopes import FORBIDDEN_PREFIXES, ROUTE_SCOPES, bind_routes
-from app.services.key_envelope import AGENT_KIND
+from app.services.key_envelope import AGENT_KIND, current_key_id
 from tests.conftest import ClientFactory
 from tests.factors import DEFAULT_PASSWORD, sign_in, unique_email
 from tests.test_courses import SEALED, _course, _student
@@ -707,3 +707,28 @@ async def test_seating_write_needs_seating_read(
     info = {s["scope"]: s for s in (await cookie.get(TOKENS)).json()["scopes"]}
     assert info["seating:write"]["requires"] == ["seating:read"]
     assert info["participation:read"]["student_data"] is True
+
+
+async def test_create_accepts_every_scope(client_factory: ClientFactory, db: AsyncSession) -> None:
+    """Regression #416: the list cap was 16 while the dialog offers every scope."""
+    cookie, _ = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    key_id = await current_key_id(db, teacher.id)
+    if key_id is None:
+        key_id = b"k" * 16
+        db.add(
+            KeyEnvelope(
+                teacher_id=teacher.id, kind="password", kdf="argon2id", kdf_salt=bytes(16),
+                kdf_params={}, wrapped_bundle=b"b" * 48, wrap_iv=bytes(12), key_id=key_id,
+            )
+        )
+        await db.commit()
+    envelope = {
+        "kdf": "hkdf",
+        "kdf_salt_b64": base64.b64encode(bytes(16)).decode(),
+        "wrapped_bundle_b64": base64.b64encode(b"b" * 48).decode(),
+        "wrap_iv_b64": base64.b64encode(bytes(12)).decode(),
+        "key_id_b64": base64.b64encode(key_id).decode(),
+    }
+    status, body = await _create(cookie, list(agent_scopes.ALL_SCOPES), envelope=envelope)
+    assert status == 201, body

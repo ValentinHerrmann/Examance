@@ -9,6 +9,7 @@ const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
 const { asListRow, deleteStudents, isActive } = await import('#lib/courses/courseRoster');
+const { courseExamFields, courseKlasse, courseLinkFields } = await import('#lib/courses/courseExamFields');
 const rosterRepos = (await import('#lib/repositories/rosterRepository')) as unknown as Record<string, Record<string, unknown>>;
 
 const student = (id: string, extra: Partial<RosterStudentRecord> = {}): RosterStudentRecord => ({ id, studentName: `Muster, ${id}`, stickerRaw: `Muster, ${id}_${id}`, ...extra });
@@ -161,5 +162,25 @@ describe('deleteStudents', () => {
     rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => undefined);
     await expect(deleteStudents([student('c')], null)).resolves.toBe(true);
     warn.mockRestore();
+  });
+});
+
+describe('courseExamFields', () => {
+  it('derives the class from the course title, never keeping a default (#418)', () => {
+    expect(courseKlasse('10b', '10')).toBe('b');
+    expect(courseKlasse('10b', null)).toBe('b');
+    expect(courseKlasse('Q11 Inf')).toBe('Q11 Inf');
+    expect(courseKlasse('10', '10')).toBe('');
+    expect(courseKlasse('10b', '1')).toBe('b');
+    expect(courseKlasse('11a', '1')).toBe('a');
+    expect(courseExamFields({ title: '10b', subject: 'Informatik', grade: '10' })).toEqual({ course: '10b', klasse: 'b', fach: 'Informatik', grade: '10' });
+  });
+
+  it('keeps a class the teacher set when an existing exam is linked (#418 review)', () => {
+    const course = { title: '10b', subject: 'Informatik', grade: '10' };
+    expect(courseLinkFields(course, 'c').klasse).toBe('c');
+    expect(courseLinkFields(course, 'a').klasse).toBe('b');
+    expect(courseLinkFields(course, '').klasse).toBe('b');
+    expect(courseLinkFields(course).klasse).toBe('b');
   });
 });

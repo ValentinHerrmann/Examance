@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** A student's logged marks as small chips (issue #389), newest last, with a comment icon when a note carries one; `max` keeps the newest few and counts the rest. */
+  /** A student's logged marks as small chips (issue #389), newest last, with a comment icon when a note carries one; `max` keeps the newest few and counts the rest; pass `flex-wrap` where the row must stay inside a narrow box (seats, #420). */
   import { faCommentDots } from "@fortawesome/free-solid-svg-icons";
   import { Icon } from "#lib/components/ui";
 

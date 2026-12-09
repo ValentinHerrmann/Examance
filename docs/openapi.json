@@ -14280,7 +14280,7 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 19,
             "minItems": 1,
             "title": "Scopes"
           },

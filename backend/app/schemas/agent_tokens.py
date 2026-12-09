@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.auth import FactorConfirmation
 from app.schemas.latex_packages import AccountLatexPackages
+from app.services.agent_scopes import ALL_SCOPES
 
 AgentLifetimeDays = Literal[1, 7, 30, 90]
 
@@ -28,7 +29,7 @@ class AgentEnvelopeIn(BaseModel):
 class AgentTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     lifetime_days: AgentLifetimeDays = 30
-    scopes: list[str] = Field(min_length=1, max_length=16)
+    scopes: list[str] = Field(min_length=1, max_length=len(ALL_SCOPES))
     # Required exactly when a student scope is asked for: the bridge cannot open student data without it.
     envelope: AgentEnvelopeIn | None = None
     confirmation: FactorConfirmation
