@@ -4,7 +4,7 @@
 # is the one that renders the app, holds session key material, and decrypts
 # student PII in memory — it needs its own headers.
 #
-# 'wasm-unsafe-eval' is required by argon2-browser, zxing-wasm, the LaTeX engine
+# 'wasm-unsafe-eval' is required by hash-wasm (Argon2), zxing-wasm, the LaTeX engine
 # (XeTeX and xdvipdfmx) and EmbedPDF's PDFium engine.
 # blob: covers the compiler worker, the EmbedPDF render worker (worker-src),
 # and pdf.js rendering. PDF previews (compiled Angabe/Lösung, scanned

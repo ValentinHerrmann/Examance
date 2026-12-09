@@ -112,9 +112,27 @@ export async function loadCapabilities(): Promise<Capabilities> {
   return caps;
 }
 
+/** An answer asked for right after a sign-in step, before the session is unlocked; read once by the next fetch. */
+let prefetched: Promise<CapabilitiesResponse> | null = null;
+
+function requestCapabilities(): Promise<CapabilitiesResponse> {
+  return api.get<CapabilitiesResponse>('/user/capabilities', { silentError: true });
+}
+
+/** Asks for the capabilities in parallel with opening the vault (teachers only); the account check in `fromResponse` still runs when the answer is used. */
+export function prefetchCapabilities(): void {
+  const request = requestCapabilities();
+  request.catch(() => {});
+  prefetched = request;
+}
+
 /** `loadCapabilities` without publishing: for a caller that publishes only after its own checks pass. */
 export async function fetchCapabilities(): Promise<Capabilities> {
-  return fromResponse(await api.get<CapabilitiesResponse>('/user/capabilities', { silentError: true }));
+  const early = prefetched;
+  prefetched = null;
+  // A failed early request is asked again rather than reported: it may have raced the session cookie.
+  const res = early ? await early.catch(() => requestCapabilities()) : await requestCapabilities();
+  return fromResponse(res);
 }
 
 /**
@@ -164,6 +182,7 @@ export const saveRosterReminder = (months: number | null) => saveAccountPreferen
 
 /** Forgets the answer, e.g. at sign-out: the next account must never start from this one's switches. */
 export function clearCapabilities(): void {
+  prefetched = null;
   capabilitiesStore.set(null);
   safeSessionStorage.removeItem(CACHE_KEY);
 }

@@ -2,6 +2,7 @@
 
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { EnvelopeKind, EnvelopeSet, KeyEnvelope } from '#lib/crypto/keyEnvelope';
+import { timed } from '#lib/auth/unlockTrace';
 import { api } from './client';
 
 interface KeyEnvelopeDto {
@@ -52,7 +53,7 @@ export function toDto(envelope: KeyEnvelope): Record<string, unknown> {
 
 /** Fetch the envelope set; null means none exists yet (trigger the one-time migration, not an error). */
 export async function fetchEnvelopes(): Promise<EnvelopeSet | null> {
-  const dto = await api.get<KeyEnvelopeListDto>('/keys/envelopes', { silentError: true });
+  const dto = await timed('envelopes', () => api.get<KeyEnvelopeListDto>('/keys/envelopes', { silentError: true }));
   if (!dto.key_id_b64 || dto.envelopes.length === 0) {
     return null;
   }

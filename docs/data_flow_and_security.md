@@ -223,6 +223,12 @@ second factor: only a sign-in that ends in a session clears it
 codes are spent with conditional `UPDATE`s, so two parallel requests cannot use one
 code twice, and Argon2 hashing runs off the event loop.
 
+### Session lifetime and fast reopen (#424)
+
+The access cookie lives 15 minutes and is refreshed silently; the refresh cookie rotates on every use. Since #424 a session has an **absolute cap of 7 days** (`SESSION_MAX_DAYS`) counted from the last full sign-in (`auth_time` on the refresh token, carried over every rotation); past it `/auth/refresh` revokes the row and answers 401, and the cookie's max-age never outlasts the cap. A new sign-in revokes the refresh row the browser presented, and removing a factor (authenticator app or passkey) revokes every other session of the account.
+
+The **idle lock** (60 minutes, `db/hygiene.ts`) drops the tab's keys but keeps the server session, so `/unlock` can **resume** it: one factor (password, PRF passkey or recovery code) unwraps the data key from the envelope the live session can already fetch. This adds no exposure: a live full-scope cookie plus the password opens the data through the API today. The navbar's lock button stays a full sign-out that revokes the session. Details: `docs/dev/session_key_wrap.md` "Fast reopen".
+
 ### API on the frontend's site (issue #198)
 
 The browser reaches the API at `https://api.<frontend host>`, or at the build's `PUBLIC_API_URL` (`frontend/src/lib/api/origin.ts`); either must share the frontend's registrable domain. There is no user-configurable server address any more. Because the API is same-site, the session cookies are `SameSite=Strict`, so no other site can make the browser send them. CORS admits only `FRONTEND_ORIGINS` (default: the origin of `FRONTEND_URL`, no pattern), the origin guard refuses state-changing requests from any other `Origin`, and the page's CSP `connect-src` names the exact API origin when the build knows it (`PUBLIC_API_URL`), otherwise `https:`. The client address comes from the reverse proxy as before (`PROXY_ALLOWED_IPS`).
@@ -634,7 +640,7 @@ sequenceDiagram
 
     Note over Page,IDB: Active Session (Data Unlocked in Memory)
 
-    User->>Page: Lock Session / Inactivity Timeout (60 min)
+    User->>Page: Lock Session (signs out) / Inactivity Timeout (60 min, keeps the server session for a resume)
     Page->>Memory: Wipe Crypto Keys & Nonce from RAM
     alt Storage Policy == 'all-server'
         Page->>IDB: Wipe IndexedDB (wipeDatabase())

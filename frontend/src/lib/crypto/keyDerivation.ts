@@ -1,11 +1,12 @@
-/** Key derivation: Argon2id master key from password + salt (argon2-browser WASM) as a non-extractable HKDF CryptoKey. NOTE: the WASM binary is NOT integrity-verified today: `fetchAndVerifyWasm()` (./sri.ts) has no call site (nothing vendored, placeholder manifest hashes). See static/sri-manifest.json ("enforced": false). */
+/** Key derivation: Argon2id master key from password + salt (hash-wasm, WASM inlined in our own hashed bundle, so it is as trusted as the app code) as a non-extractable HKDF CryptoKey. */
 
 import { toArrayBuffer } from './aesGcm';
 
 import { Argon2UnavailableError, argon2idHash } from './argon2Core';
 import { spawnArgon2Worker } from '#lib/workers/spawn';
+import { timed } from '#lib/auth/unlockTrace';
 
-export { Argon2UnavailableError, ArgonType } from './argon2Core';
+export { Argon2UnavailableError } from './argon2Core';
 
 /** 16-byte random salt for Argon2id key derivation. */
 export function generateSalt(): Uint8Array {
@@ -83,7 +84,7 @@ export async function derivePbkdf2Key(
   return { masterKey, rawKey };
 }
 
-/** Argon2id off the UI thread; a throwaway worker per derivation, so no secret outlives the call. A worker that cannot start (no `Worker`, blocked script) falls back to the identical main-thread hash; an error reported by a started worker is final, never retried. */
+/** Argon2id off the UI thread; one worker per derivation (pre-started or fresh), terminated after it, so no secret outlives the call. A worker that cannot start (no `Worker`, blocked script) falls back to the identical main-thread hash; an error reported by a started worker is final, never retried. */
 async function argon2idOffMainThread(password: string, salt: Uint8Array): Promise<Uint8Array> {
   if (typeof Worker !== 'undefined') {
     try {
@@ -102,11 +103,43 @@ async function argon2idOffMainThread(password: string, salt: Uint8Array): Promis
 /** The worker never ran the hash (creation or script load failed). */
 class WorkerStartError extends Error {}
 
+/** One idle worker with the WASM already compiled; taken by the next hash, which then owns and terminates it. Holds no secret until then. */
+let warmWorker: Worker | null = null;
+
+/** Starts an Argon2 worker ahead of a sign-in or reset so the hash skips the WASM load; returns the release for the page's teardown. */
+export function prewarmArgon2(): () => void {
+  if (warmWorker === null && typeof Worker !== 'undefined') {
+    try {
+      const worker = spawnArgon2Worker();
+      // A worker whose script failed to load would never answer: drop it, the hash spawns a fresh one.
+      worker.onerror = () => {
+        if (warmWorker === worker) releaseArgon2Worker();
+      };
+      warmWorker = worker;
+    } catch {
+      warmWorker = null;
+    }
+  }
+  return releaseArgon2Worker;
+}
+
+/** Terminates the idle pre-started worker, if any. */
+export function releaseArgon2Worker(): void {
+  warmWorker?.terminate();
+  warmWorker = null;
+}
+
+function takeWorker(): Worker {
+  const worker = warmWorker;
+  warmWorker = null;
+  return worker ?? spawnArgon2Worker();
+}
+
 function hashInWorker(password: string, salt: Uint8Array): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
-      worker = spawnArgon2Worker();
+      worker = takeWorker();
     } catch (err) {
       reject(new WorkerStartError(String(err)));
       return;
@@ -130,7 +163,7 @@ export async function deriveArgon2Key(
   password: string,
   salt: Uint8Array
 ): Promise<DerivedKeyResult> {
-  const rawKey = await argon2idOffMainThread(password, salt);
+  const rawKey = await timed('kdf', () => argon2idOffMainThread(password, salt));
 
   const masterKey = await crypto.subtle.importKey(
     'raw',

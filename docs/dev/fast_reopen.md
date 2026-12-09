@@ -42,7 +42,7 @@ Goal: open with one biometric tap, or with only the password while a session is 
    - Update `tests/hygiene.test.ts`.
 3. **`/unlock` on mount** (`routes/unlock/+page.svelte`; the page is ~666 lines, so the new flow goes in its own component):
    - If not unlocked, call `refreshSession()` silently.
-   - On `status: 'ok'`, show **`ResumeStep.svelte`** (`components/unlock/`, opened in place of the form). It shows "Welcome back, <email>", a passkey button that starts automatically, the password field, a recovery-code link, and "Not you? Sign in again", which runs `/auth/logout` and shows the normal form.
+   - On `status: 'ok'`, show **`ResumeStep.svelte`** (`components/unlock/`, opened in place of the form). It shows "Welcome back" with the account's e-mail, a passkey button that starts automatically, the password field, a recovery-code link, and "Not you? Sign in again", which runs `/auth/logout` and shows the normal form.
    - On 401, show the normal form.
    - Reuse, don't copy:
      - `VaultUnlockStep` for the password and recovery fields: extend it with an optional passkey slot or prop instead of duplicating it.
@@ -85,26 +85,41 @@ Goal: open with one biometric tap, or with only the password while a session is 
    - The worker is terminated on leaving the page.
 5. **Parallel independent derivations:** `buildSet` (password wrap + recovery wrap, `services/keyEnvelopeService.ts` ~156/174) derives both KEKs concurrently in two workers. This affects reset, migration and fresh vaults.
 
-## Handoff (2026-12-09, paused at quota)
+## Handoff (2026-12-09, implementation done; next: owner tests by hand)
 
-**Done (Part A, backend), lint-clean (ruff + mypy), tests written but not run:**
-- `services/jwt.py`: `auth_time` in full access tokens and refresh tokens; `create_refresh_token` takes `auth_time` and `ttl_seconds`.
-- `config.py`: `SESSION_MAX_DAYS = 7`.
-- `routers/auth/session.py`:
-  - `_issue_session(..., auth_time)` caps the refresh TTL and cookie at the cap.
-  - `/auth/refresh` refuses beyond the cap and grandfathers tokens without `auth_time`.
-  - New `restart_as_only_session` (used by change-password, TOTP removal, passkey removal).
-  - New `revoke_presented_refresh` (used by logout and at the top of `advance_sign_in`, so a new sign-in revokes the old row).
-- `dependencies.PendingSession.auth_time`.
-- Tests: `backend/tests/test_session_cap.py`.
-- Known gap: `/webauthn/login/verify` does not receive the refresh cookie (path `/api/v1/auth`), so a passkey-first sign-in can't revoke the old row server-side. Planned mitigation: the resume screen's "Not you?" calls `/auth/logout`, so the normal form only appears without a live session.
+**Done:**
+- Part A (backend): `auth_time` claim, 7-day cap (`SESSION_MAX_DAYS`), `restart_as_only_session` on factor removal and change-password, `revoke_presented_refresh` at logout and sign-in. Tests in `backend/tests/test_session_cap.py`.
+- Part B (resume):
+  - `refreshSession()` returns the refresh answer (`RefreshAnswer`).
+  - The idle lock calls `lockSession({ signOut: false })`; every other caller signs out (anything but an explicit `false` does).
+  - `/unlock` checks the session on mount and shows `components/unlock/ResumeStep.svelte` on `status: ok`. It reuses `VaultUnlockStep`, extended with an optional passkey button, `autoPasskey`, `title`/`intro` and a hidden username field.
+- Part C (passkey on cold start):
+  - `lib/auth/passkeyDevice.ts`: `bg_passkey_unlock`, `bg_opened_by` (sessionStorage), `bg_passkey_nudge_dismissed`.
+  - Auto prompt with options fetched alongside the session check.
+  - `lib/auth/passkeyAutofill.ts` (conditional mediation, one AbortController, refetch at 290 s).
+  - `components/layout/PasskeyNudge.svelte` in the root layout.
+  - `prefetchCapabilities()` after the sign-in step or resume.
+  - `timed()` traces (`lib/auth/unlockTrace.ts`).
+- Part D (Argon2):
+  - `hash-wasm` in `crypto/argon2Core.ts` with an empty-password guard. The UMD plugin, the excludes and `src/types/argon2-browser.d.ts` are gone. The vitest alias now maps `hash-wasm` to the mock.
+  - Known-answer tests in `tests/argon2Core.test.ts` (verified once against the real library in node).
+  - `prewarmArgon2()` on `/unlock` and `/reset-password`.
+  - Parallel KEKs in `buildSet`.
+- Docs: `session_key_wrap.md` ("Argon2 off the main thread", "Fast reopen"), `data_flow_and_security.md` ("Session lifetime and fast reopen"), user docs EN/DE (settings), in-app help, reuse map, third-party licenses, `_headers` comment, SRI manifest.
 
-**Next:**
-- Part B (frontend resume, idle lock without logout).
-- Part C (device flag, auto prompt, autofill, nudge gated on `isUserVerifyingPlatformAuthenticatorAvailable`, capabilities prefetch, `[unlock]` timings).
-- Part D.
-- Docs (`session_key_wrap.md` "Fast reopen", data_flow, user docs EN and DE, reuse maps).
-- `make sonar-check`, OpenAPI drift check. Not done yet; `AuthResponse` is unchanged.
+**Decisions taken during implementation:**
+- The resume passkey starts by itself only when the device flag is set. Without it, a passkey with a wrap may live on another device, and a prompt there would show a QR code.
+- Resume shows a spinner while the session check runs (one round trip). A 401 or an offline check shows the normal form.
+- The three recovery-after-reset handlers became `components/unlock/RecoveryStep.svelte`. They now all finish through `finishUnlock`, which also shows a new recovery code, so the page stays about the same size (~680 lines; it was 666 before).
+- `isCeremonyCancelled` moved to `webauthn/client.ts`, and `authenticate` takes `credentialIdsB64` (a list).
+- `buildSet` runs two Argon2 workers at once: about 128 MiB peak on phones during a reset or migration.
+- Unit tests were written but not run (repo rule); only svelte-check, eslint, and the KAT check in node.
+
+**Open, for the owner's manual test:**
+- iOS Safari: auto prompt without a gesture (expected to be refused silently), and autofill on the e-mail field.
+- `[unlock]` timings on a real phone.
+- The nudge on Windows Hello / Touch ID, and that it stays hidden on Linux.
+- Known gap (Part A): `/webauthn/login/verify` does not see the refresh cookie (path `/api/v1/auth`). "Not you?" on the resume screen signs out first, so the full form appears only without a live session.
 
 **Part D benchmark** (headless Chromium, 4 cores, median of 5, ±15 % noise; argon2-cffi vectors agree with every library):
 

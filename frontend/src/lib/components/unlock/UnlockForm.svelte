@@ -52,6 +52,7 @@
           <TextInput
             {id}
             type="email"
+            autocomplete="username webauthn"
             bind:value={email}
             placeholder={$t("auth.unlock.cloud.emailPlaceholder")}
             required
@@ -65,6 +66,7 @@
             <TextInput
               {id}
               type="password"
+              autocomplete="current-password"
               bind:value={password}
               placeholder={$t("auth.unlock.cloud.passwordPlaceholder")}
               required

@@ -72,6 +72,9 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
 - Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix`.
 - Passkey and code steps of sign-in and reset → `services/secondFactor.ts`.
+- Passkey ceremony helpers (pinned credentials, conditional mediation, `isCeremonyCancelled`, `hasPlatformAuthenticator`) → `webauthn/client.ts`; passkey autofill → `auth/passkeyAutofill.ts`; device sign-in hints (`bg_passkey_unlock`, opened-by, nudge) → `auth/passkeyDevice.ts`; `[unlock]` timings → `auth/unlockTrace.ts` `timed()` (#424).
+- Opening the data of a signed-in account with one factor (password, recovery code, optional passkey) → `security/VaultUnlockStep`; resume screen → `unlock/ResumeStep`; recovery after a reset → `unlock/RecoveryStep`.
+- Lock vs sign-out → `db/hygiene.ts` `lockSession({ signOut })` (only the idle lock keeps the server session).
 - Dirty-form close confirms → `utils/dirtyClose.svelte.ts`.
 - Notices floating over the scan or the page → `ui/FloatingNotice` (`placement` top over a scroller, bottom as a snackbar; `show`, optional link, action, timeout, draining `progress` bar, `onClose`; `show` returns an id, an owner hides only its own notice with `hide(id)`).
 - A popover at a screen point → `ui/Popover` `anchorPoint`.
@@ -191,6 +194,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 - A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`.
 - Hex and SHA-256 hex → `crypto/hex.ts`.
+- Argon2id → `crypto/keyDerivation.ts` (`deriveArgon2Key`, worker per call; `prewarmArgon2()` on pages about to derive), one core `crypto/argon2Core.ts`.
 - Downloads → `utils/download.ts` (`downloadBlob`).
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.

@@ -87,14 +87,22 @@ async function parseError(response: Response): Promise<ApiError> {
   }
 }
 
-let refreshPromise: Promise<void> | null = null;
+/** The parts of `/auth/refresh`'s answer the client reads; `status` is `ok` only for a full session. */
+export interface RefreshAnswer {
+  id: string;
+  email: string;
+  role: 'teacher' | 'admin';
+  status: 'ok' | 'factor_required' | 'enroll_required' | 'approval_pending';
+}
+
+let refreshPromise: Promise<RefreshAnswer | null> | null = null;
 let lastRefreshAt = 0;
 
 /** A 401 this soon after a successful refresh means the request raced the rotation, so retry it rather than refresh again: POST /auth/refresh treats a second use of a revoked refresh token as theft and revokes the whole family (logs the user out). */
 const REFRESH_GRACE_MS = 5000;
 
 /** Rotate the refresh cookie once for every concurrent caller in this tab. Tabs share the cookie, so the rotation runs under a cross-tab lock: a waiting tab then sends the new token, not the revoked one. */
-export function refreshSession(): Promise<void> {
+export function refreshSession(): Promise<RefreshAnswer | null> {
   if (!refreshPromise) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     const run = locks ? locks.request('examance-auth-refresh', () => refreshToken()) : refreshToken();
@@ -105,7 +113,8 @@ export function refreshSession(): Promise<void> {
   return refreshPromise;
 }
 
-async function refreshToken(): Promise<void> {
+/** Null when the body cannot be read; the rotation itself still succeeded. */
+async function refreshToken(): Promise<RefreshAnswer | null> {
   const { signal, cancel } = withTimeoutSignal(DEFAULT_TIMEOUT_MS);
   try {
     const resp = await fetch(`${getBaseUrl()}/auth/refresh`, {
@@ -119,7 +128,9 @@ async function refreshToken(): Promise<void> {
     }
     lastRefreshAt = Date.now();
     // The new access token's expiry decides when the next reload refreshes (issue #414); an unreadable body only means the next one refreshes early.
-    noteAccessExpiryFrom(await resp.json().catch(() => null));
+    const body: unknown = await resp.json().catch(() => null);
+    noteAccessExpiryFrom(body);
+    return body && typeof body === 'object' && 'status' in body ? (body as RefreshAnswer) : null;
   } catch (err: any) {
     if (err instanceof ApiError) throw err;
     throw new ApiError(0, 'ERR_NETWORK', err?.message || translate('errors.network'));

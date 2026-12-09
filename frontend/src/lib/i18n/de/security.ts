@@ -114,6 +114,7 @@ export const security = {
         wrongPassword: 'Mit diesem Passwort lassen sich Ihre Daten nicht öffnen.',
         wrongRecovery: 'Dieser Wiederherstellungscode passt nicht zu diesem Konto.',
         needsPasswordSignIn: 'Für dieses Konto ist noch kein Datenschlüssel hinterlegt. Melden Sie sich einmal mit Passwort und zweitem Faktor an, um die Verschlüsselung einzurichten — danach genügt der Passkey.',
+        passkeyCannotOpen: 'Dieser Passkey kann Ihre Daten auf diesem Gerät nicht öffnen. Bitte verwenden Sie Ihr Passwort.',
     },
     enroll: {
         title: 'Zweiten Anmeldefaktor einrichten',

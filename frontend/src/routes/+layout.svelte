@@ -60,6 +60,7 @@
   import UpdateNotice from "#lib/components/layout/UpdateNotice.svelte";
   import MaintenanceNotice from "#lib/components/layout/MaintenanceNotice.svelte";
   import DomainMoveNotice from "#lib/components/layout/DomainMoveNotice.svelte";
+  import PasskeyNudge from "#lib/components/layout/PasskeyNudge.svelte";
   import LocalLatexNotice from "#lib/components/settings/LocalLatexNotice.svelte";
   import DomainMoveHybridPanel from "#lib/components/layout/DomainMoveHybridPanel.svelte";
   import { onOldAddress } from "#lib/domainMove";
@@ -350,6 +351,7 @@
   <UpdateNotice />
   <MaintenanceNotice />
   <DomainMoveNotice />
+  <PasskeyNudge />
   <LocalLatexNotice />
 
   {#if $versionStatus === "incompatible"}
@@ -414,7 +416,7 @@
         kinds: $vaultIntegrityStore.kinds.join(", "),
       })}
       {#snippet actions()}
-        <Button variant="outlined" severity="danger" size="sm" onClick={lockSession}>
+        <Button variant="outlined" severity="danger" size="sm" onClick={() => lockSession()}>
           {$t("misc.vaultIntegrity.action")}
         </Button>
         <Button variant="text" severity="secondary" size="sm" onClick={() => vaultIntegrityStore.reset()}>
