@@ -156,7 +156,7 @@ async function snippets() {
     await button.screenshot({ path: path.join(OUT, `snippet-${key}-chip.png`) }); // NOSONAR: UI steps run in order in one browser
     await button.click(); // NOSONAR: UI steps run in order in one browser
     await ed.locator('.cm-content').first().click(); // NOSONAR: UI steps run in order in one browser
-    await page.keyboard.press('Control+End'); // the placeholder selection would show on the page; the end of the source maps to nothing printed // NOSONAR: UI steps run in order in one browser
+    await page.keyboard.press('Control+End'); // NOSONAR: UI steps run in order in one browser; the placeholder selection would show on the page; the end of the source maps to nothing printed
     await page.mouse.move(5, 5); // NOSONAR: UI steps run in order in one browser
     await ed.getByRole('button', { name: /Live-Vorschau PDF/ }).click(); // NOSONAR: UI steps run in order in one browser
     for (let k = 0; k < 30 && (await page.getByText(/Kompiliert/).count()); k++) await page.waitForTimeout(2000); // NOSONAR: sequential poll for the compile to settle

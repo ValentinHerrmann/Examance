@@ -64,7 +64,7 @@ for (const o of OBJECTIONS) {
   for (const t of await page.locator('textarea').all()) await t.fill(''); // NOSONAR: UI steps run in order in one browser
   await page.getByRole('textbox', { name: o.label }).fill(o.text); // NOSONAR: UI steps run in order in one browser
   const send = page.getByRole('button', { name: /Einspruch (senden|einreichen|ändern)/ }).first();
-  if (await send.isEnabled()) await send.click(); // disabled when the objection already reads like this // NOSONAR: UI steps run in order in one browser
+  if (await send.isEnabled()) await send.click(); // NOSONAR: UI steps run in order in one browser; disabled when the objection already reads like this
   await page.waitForTimeout(3000); // NOSONAR: UI steps run in order in one browser
   await ctx.close(); // NOSONAR: UI steps run in order in one browser
   done[key] = true;
