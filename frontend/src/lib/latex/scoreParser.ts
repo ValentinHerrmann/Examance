@@ -28,17 +28,48 @@ export function escapeLatex(text: string | undefined | null): string {
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);
 }
 
-/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a bare `%` is escaped (a comment would swallow the closing brace) and unbalanced braces fall back to escaping everything, so the block the OMR capture reads stays intact. */
+const BARE_PERCENT = /(?<!\\)((?:\\\\)*)%/g;
+
+/** Scans teacher LaTeX for use as one macro argument; null when it cannot be written safely (unbalanced braces, a trailing backslash). */
+function scanLatexArgument(text: string): string | null {
+  if (/(?<!\\)(?:\\\\)*\\$/.test(text)) return null;
+  const lines = text.split("\n");
+  const last = lines.length - 1;
+  // Earlier lines keep their comments (they end at the line break); a comment on the last line would eat the closing brace.
+  lines[last] = lines[last].replace(BARE_PERCENT, "$1\\%");
+  let depth = 0;
+  for (const line of lines) {
+    const code = line.replace(/\\./g, "").split("%")[0];
+    for (const ch of code) {
+      if (ch === "{") depth++;
+      else if (ch === "}" && --depth < 0) return null;
+    }
+  }
+  return depth === 0 ? lines.join("\n") : null;
+}
+
+/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
 export function latexArgument(text: string | undefined | null): string {
   if (!text) return "";
-  const safe = text.replace(/(?<!\\)((?:\\\\)*)%/g, "$1\\%");
-  let depth = 0;
-  for (let i = 0; i < safe.length && depth >= 0; i++) {
-    if (safe[i] === "\\") i++;
-    else if (safe[i] === "{") depth++;
-    else if (safe[i] === "}") depth--;
-  }
-  return depth === 0 ? safe : escapeLatex(text);
+  return scanLatexArgument(text) ?? escapeLatex(text);
+}
+
+/** Whether `latexArgument` falls back to printing *text* literally; the editors warn about it. */
+export function latexArgumentFallback(text: string | undefined | null): boolean {
+  return !!text && scanLatexArgument(text) === null;
+}
+
+const TEX_UNESCAPE_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(TEX_ESCAPE_MAP).map(([ch, seq]) => [seq, ch])
+);
+
+/** Display-only inverse of `escapeLatex` for read-only views of option LaTeX (`\\%` shows as `%`). One pass, so `\\textbackslash{}\\%` comes back as `\\%`. */
+export function unescapeLatex(text: string | undefined | null): string {
+  if (!text) return "";
+  return text.replace(
+    /\\(?:textbackslash|textasciitilde|textasciicircum)\{\}|\\[&%$#_{}]/g,
+    (seq) => TEX_UNESCAPE_MAP[seq] ?? seq
+  );
 }
 
 /** The compact correction legend of `Loesung.sty` (issue #192), printed at the start of an MC task. */

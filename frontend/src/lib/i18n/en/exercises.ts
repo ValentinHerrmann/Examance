@@ -58,6 +58,7 @@ export const exercises: Translations['exercises'] = {
         mcOptionPlaceholder: 'Option {number} (LaTeX)',
         mcOptionCorrectTitle: 'Mark option as correct',
         mcOptionRemoveTitle: 'Remove option',
+        latexPrintedLiterally: 'Curly braces do not match or the text ends with \\: it is printed literally, without LaTeX.',
         expandLatexTitle: 'Click to expand the LaTeX code panel',
         latexPanelCollapsedLabel: 'LaTeX source code ({score} pts)',
         saveButton: 'Save exercise',

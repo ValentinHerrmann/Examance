@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as lib from 'pdf-lib';
-import { drawStudentHeader, TEMPLATE_TOP_MARGIN_PT } from '#lib/export/gradedPdf';
+import { drawStudentHeader, studentHeaderBox } from '#lib/export/gradedPdf';
+import { PAGE_CODE, STICKER_SPOT, TAB_SIDE, TAB_TOP } from '#lib/qr/cutCorner';
 
 async function page() {
   const doc = await lib.PDFDocument.create();
@@ -21,14 +22,18 @@ describe('drawStudentHeader', () => {
     expect(p.node.normalizedEntries().Contents).toBe(before);
   });
 
-  it('keeps the stamp in the free top margin, clear of the QR box below it (#419)', async () => {
+  it('keeps the stamp above the page codes and clear of the sticker spot and cut tab (#419)', async () => {
     const { page: p, font } = await page();
-    const calls: { x: number; y: number; size: number }[] = [];
-    p.drawText = ((_: string, o: { x: number; y: number; size: number }) => { calls.push(o); }) as typeof p.drawText;
-    drawStudentHeader(lib, p, font, 'Müller, Anna', { x: 100, width: 595 });
-    const { y, size, x } = calls[0];
-    expect(842 - y + Math.abs(font.heightAtSize(size, { descender: true }) - font.heightAtSize(size, { descender: false }))).toBeLessThan(TEMPLATE_TOP_MARGIN_PT - 5);
-    expect(842 - y - font.heightAtSize(size, { descender: false })).toBeGreaterThan(0);
-    expect(x).toBeGreaterThan(100);
+    const calls: { text: string; x: number; y: number; size: number }[] = [];
+    p.drawText = ((text: string, o: { x: number; y: number; size: number }) => { calls.push({ text, ...o }); }) as typeof p.drawText;
+    drawStudentHeader(lib, p, font, 'Müller-Lüdenscheidt, Anna-Katharina Sophie Charlotte', { x: 100, width: 595 });
+    const { text, x, y, size } = calls[0];
+    const box = studentHeaderBox(font);
+    const width = font.widthOfTextAtSize(text, size);
+    expect(842 - y + (font.heightAtSize(size) - font.heightAtSize(size, { descender: false }))).toBeLessThan(PAGE_CODE.bottomFromTop - PAGE_CODE.size);
+    expect(box.capFromTop).toBeGreaterThan(0);
+    expect(width).toBeLessThanOrEqual(2 * box.halfWidth);
+    expect(x - 100).toBeGreaterThan(STICKER_SPOT.fromSideBooklet + STICKER_SPOT.size);
+    expect(x - 100 + width).toBeLessThan(595 - TAB_TOP * (1 - box.capFromTop / TAB_SIDE));
   });
 });

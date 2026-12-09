@@ -21,6 +21,7 @@ import { loadPdfjs } from '#lib/pdf/pdfjs';
 import { scanViewport } from '#lib/scan/scanViewport';
 import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { fitText, type PdfLib } from '#lib/pdf/labelKit';
+import { MM, PAGE_CODE, STICKER_SPOT, TAB_SIDE, TAB_TOP } from '#lib/qr/cutCorner';
 import { formatStudentName } from '#lib/utils/studentQr';
 import { assertNoOpenAgentRemark } from '#lib/grading/closingRemark';
 import { makeSafeText } from '#lib/components/stats/chartExport';
@@ -42,19 +43,31 @@ export interface GradedPdfOptions {
   review?: ReviewPrint;
 }
 
-/** Template top margin (`Schulaufgabe.sty` geometry top=11.9mm): page 1's QR box starts right below it, so the stamp lives above it (#419). */
-export const TEMPLATE_TOP_MARGIN_PT = (11.9 / 25.4) * 72;
-const HEADER = { size: 12, top: 18, margin: 30, color: [1, 0.5, 0.5] as const };
+const HEADER = { size: 11, clearance: 1 * MM, color: [1, 0.5, 0.5] as const };
+const A4_WIDTH = 210 * MM;
 
-/** Draws "Schüler/-in: name" centred over the scan image in the free top margin, as DiRueLei does; German on purpose, PDF output is not translated. `image` is the scan's x and width on the page (a side strip widens the page). */
+/** Where the name stamp fits on an exam page `scale` × A4 (#419): above the page codes' top edge, between the sticker spot and the cut-corner tab (both sides, as booklets mirror them). */
+export function studentHeaderBox(font: PDFFont, scale = 1): { baselineFromTop: number; capFromTop: number; halfWidth: number } {
+  const cap = font.heightAtSize(HEADER.size, { descender: false });
+  const descent = font.heightAtSize(HEADER.size) - cap;
+  const baselineFromTop = (PAGE_CODE.bottomFromTop - PAGE_CODE.size - HEADER.clearance) * scale - descent;
+  const capFromTop = baselineFromTop - cap;
+  const tabReach = TAB_TOP * (1 - capFromTop / (TAB_SIDE * scale));
+  const stickerReach = STICKER_SPOT.fromSideBooklet + STICKER_SPOT.size;
+  const halfWidth = A4_WIDTH / 2 - Math.max(tabReach, stickerReach) - HEADER.clearance;
+  return { baselineFromTop, capFromTop, halfWidth: Math.max(halfWidth * scale, 1) };
+}
+
+/** Draws "Schüler/-in: name" centred over the scan image in the free band above the page codes, as DiRueLei does; German on purpose, PDF output is not translated. `image` is the scan's x and width on the page (a side strip widens the page). */
 export function drawStudentHeader(lib: PdfLib, page: PDFPage, font: PDFFont, name: string | null | undefined, image?: { x: number; width: number }): void {
   const clean = formatStudentName(name);
   if (!clean) return;
   const { height } = page.getSize();
   const { x: left, width } = image ?? { x: 0, width: page.getSize().width };
-  const text = fitText(font, makeSafeText(font)(`Schüler/-in: ${clean}`), HEADER.size, Math.max(width - 2 * HEADER.margin, 1));
+  const box = studentHeaderBox(font, width / A4_WIDTH);
+  const text = fitText(font, makeSafeText(font)(`Schüler/-in: ${clean}`), HEADER.size, Math.min(2 * box.halfWidth, width));
   const x = left + Math.max((width - font.widthOfTextAtSize(text, HEADER.size)) / 2, 0);
-  page.drawText(text, { x, y: height - HEADER.top, size: HEADER.size, font, color: lib.rgb(...HEADER.color) });
+  page.drawText(text, { x, y: height - box.baselineFromTop, size: HEADER.size, font, color: lib.rgb(...HEADER.color) });
 }
 
 function newCanvas(w: number, h: number): HTMLCanvasElement {

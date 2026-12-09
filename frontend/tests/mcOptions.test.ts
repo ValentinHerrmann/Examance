@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildMcOptionsLatex, mapComments, parseMcOptions, printedMcOptions } from '../src/lib/latex/mcOptions';
-import { escapeLatex, latexArgument } from '../src/lib/latex/scoreParser';
+import { escapeLatex, latexArgument, latexArgumentFallback, unescapeLatex } from '../src/lib/latex/scoreParser';
 import { normalizeMcExercise } from '../src/lib/grading/mcExerciseHash';
 import type { ExerciseRecord } from '../src/lib/db/schema';
 import { randomStrings, timeMs } from './helpers/randomStrings';
@@ -175,6 +175,25 @@ describe('latexArgument', () => {
     expect(latexArgument(String.raw`50% und 50\% und \\%`)).toBe(String.raw`50\% und 50\% und \\\%`);
     expect(latexArgument('a } b')).toBe(escapeLatex('a } b'));
     expect(latexArgument(String.raw`\{ ok`)).toBe(String.raw`\{ ok`);
+  });
+
+  it('falls back on a trailing backslash, which would escape the closing brace', () => {
+    expect(latexArgument('C:\\')).toBe(escapeLatex('C:\\'));
+    expect(latexArgumentFallback('C:\\')).toBe(true);
+    expect(latexArgumentFallback(String.raw`a\\`)).toBe(false);
+  });
+
+  it('keeps comments on earlier lines, escapes a % only on the last line', () => {
+    const text = '% intern {\nimmer $\\geq$0BE, 50%';
+    expect(latexArgument(text)).toBe('% intern {\nimmer $\\geq$0BE, 50\\%');
+    expect(latexArgumentFallback(text)).toBe(false);
+  });
+});
+
+describe('unescapeLatex', () => {
+  it('inverts escapeLatex in one pass, for read-only views', () => {
+    const text = '\\% 50% a_b {x} ~ ^ $ # &';
+    expect(unescapeLatex(escapeLatex(text))).toBe(text);
   });
 });
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "#lib/i18n";
   import { MC_MAX_COLUMNS, MC_MAX_OPTIONS, MC_MIN_OPTIONS, type McOption } from "#lib/latex/mcOptions";
+  import { latexArgumentFallback } from "#lib/latex/scoreParser";
   import LatexEditor from "#lib/components/LatexEditor.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { Alert, Button, Checkbox, Select, controlClass, controlSmClass } from "#lib/components/ui";
@@ -106,6 +107,7 @@
           ariaLabel={$t("exercises.editor.mcOptionRemoveTitle")}
         />
       </div>
+      {#if latexArgumentFallback(option.text)}<p class="m-0 -mt-1 pl-8 text-xs text-warning-fg">{$t("exercises.editor.latexPrintedLiterally")}</p>{/if}
     {/each}
   </div>
 </div>

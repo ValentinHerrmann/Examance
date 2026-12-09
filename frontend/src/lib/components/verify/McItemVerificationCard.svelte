@@ -11,6 +11,7 @@
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
+  import { unescapeLatex } from "#lib/latex/scoreParser";
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
@@ -599,7 +600,7 @@
                 <span class="font-mono text-xs text-muted font-bold">{letter}.</span>
                 <span class="flex min-w-0 flex-col">
                   <span class="text-content truncate {opt.text === null ? 'italic' : ''}">
-                    {opt.text ?? $t("scanning.itemCard.boxWithoutOption")}
+                    {opt.text === null ? $t("scanning.itemCard.boxWithoutOption") : unescapeLatex(opt.text)}
                   </span>
                   {#each opt.bubble?.reasons ?? [] as reason}
                     <span class="text-xs font-normal text-warning-fg">{$t(`scanning.itemCard.reason.${reason}`)}</span>

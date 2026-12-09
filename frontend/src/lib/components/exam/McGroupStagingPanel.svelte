@@ -9,6 +9,7 @@
   import { faArrowUp, faArrowDown } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Button, Field, TextInput } from "#lib/components/ui";
   import { t } from "#lib/i18n";
+  import { latexArgumentFallback } from "#lib/latex/scoreParser";
 
   interface Props {
     /** Staged questions, in group order. */
@@ -91,6 +92,7 @@
       <div class="flex flex-col gap-1.5">
         <span class="text-sm font-medium text-content">{$t("exam.mcStagingPanel.scoringLabel")}</span>
         <LatexEditor bind:value={scoringText} rows={3} />
+        {#if latexArgumentFallback(scoringText)}<p class="m-0 text-xs text-warning-fg">{$t("exercises.editor.latexPrintedLiterally")}</p>{/if}
       </div>
       <Button
         size="sm"

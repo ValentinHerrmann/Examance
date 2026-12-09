@@ -56,6 +56,7 @@ export const exercises = {
         mcOptionPlaceholder: 'Option {number} (LaTeX)',
         mcOptionCorrectTitle: 'Option als korrekt markieren',
         mcOptionRemoveTitle: 'Option entfernen',
+        latexPrintedLiterally: 'Geschweifte Klammern passen nicht zusammen oder der Text endet mit \\: er wird wörtlich gedruckt, ohne LaTeX.',
         expandLatexTitle: 'Klicken, um das LaTeX-Code-Panel auszuklappen',
         latexPanelCollapsedLabel: 'LaTeX-Quellcode ({score} Pkt)',
         saveButton: 'Aufgabe speichern',
