@@ -37,7 +37,7 @@ npx @marp-team/marp-cli <source.md> --pdf --html --allow-local-files \
 
 Layouts depend on the screenshots' aspect ratios: after retaking screenshots, update the poster's `flex-grow` values, re-render all four PDFs and compare every page with the previous PDF (no blank bands, nothing running into the footer) before committing.
 
-The promotional posters use `posters/examance-promo.css` (`examance-promo`, A2 at 1587 × 2245 px, `size: a2`; add it to `--theme-set`): a light palette re-implementing the app's light tokens on warm paper, CSS device frames (`.laptop`, `.phone`, `.duo`) around the whole-window shots in `screenshots/promo/` (`python assets.py promo`), and icons plus the QR code from `posters/make-promo-assets.mjs` (Font Awesome Free and `qrcode` from `frontend/node_modules`; writes `posters/promo/`). Check one page each with `pdfinfo` and look at the page at 25 % as well, the distance it is read from.
+The promotional posters use `posters/examance-promo.css` (`examance-promo`, A2 at 1587 × 2245 px, `size: a2`; add it to `--theme-set`): a light palette re-implementing the app's light tokens on warm paper, CSS frames (`.window`, a dark macOS-style window; `.phone`; `.duo`) around the whole-window shots in `screenshots/promo/` (`python assets.py promo`), and icons plus the QR code from `posters/make-promo-assets.mjs` (Font Awesome Free and `qrcode` from `frontend/node_modules`; writes `posters/promo/`). Check one page each with `pdfinfo` and look at the page at 25 % as well, the distance it is read from.
 
 The other posters use the `examance-poster` theme (A3, `size: a3`), which imports the slide theme and overrides the colours with a higher-contrast print palette (dark greys print muddy on office printers).
 

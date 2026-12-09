@@ -23,7 +23,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 
 <p class="sub" style="font-size:64px; font-weight:780; color:var(--good); margin:0">Und diesmal: frei.</p>
 </div>
-<div class="device laptop tilt-r" style="width:400px"><div class="screen"><img src="../screenshots/promo/grading.jpg"></div><div class="base"></div></div>
+<div class="device window" style="width:400px"><img src="../screenshots/promo/grading.jpg"></div>
 </div>
 
 <div class="split" style="margin-top:30px">
@@ -55,7 +55,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 
 <div class="grid5">
 <div class="step"><span class="num">1</span><p><b>Schreiben</b>ohne LaTeX: Bausteine per Klick, Fachschaft, KI-Agent</p></div>
-<div class="step"><span class="num">2</span><p><b>Drucken</b>LaTeX-Satz mit Lösung, QR-Aufkleber statt Namensfeld</p></div>
+<div class="step"><span class="num">2</span><p><b>Drucken</b>mit Lösung, Gruppe B und Nachtermin; QR-Aufkleber statt Namensfeld</p></div>
 <div class="step"><span class="num">3</span><p><b>Korrigieren</b>Aufgabe für Aufgabe ohne Namen; Kreuze liest Examance</p></div>
 <div class="step"><span class="num">4</span><p><b>Zurückgeben</b>verschlüsselter Link je Arbeit, Einsprüche ohne Namen</p></div>
 <div class="step"><span class="num">5</span><p><b>Eintragen?</b>Nicht nötig: die Note steht schon im Notenbuch</p></div>

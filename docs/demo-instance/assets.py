@@ -106,11 +106,11 @@ if sys.argv[1:] == ["story"]:
 
 # Promotional posters: whole windows and phone screens for the CSS device frames, no crop.
 PROMO_OUT = HERE.parent / "screenshots/promo"
-PROMO = ["ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
+PROMO = ["ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-seat", "phone-seat-note"]
 if sys.argv[1:] == ["promo"]:
     PROMO_OUT.mkdir(exist_ok=True)
     for name in PROMO:
-        im = Image.open(SHOTS / "story" / f"{name if name == 'phone-note' else name + '-full'}.png").convert("RGB")
+        im = Image.open(SHOTS / "story" / f"{name if name.startswith('phone-') else name + '-full'}.png").convert("RGB")
         if im.width > 2000:
             im = im.resize((2000, round(im.height * 2000 / im.width)), Image.LANCZOS)
         im.save(PROMO_OUT / f"{name}.jpg", quality=84, optimize=True, progressive=True)

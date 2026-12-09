@@ -10,7 +10,7 @@ const sheets = readState('sheets.json', {});
 const only = process.argv.slice(2);
 const want = (n) => !only.length || only.includes(n);
 const any = (names) => names.some(want);
-const sheet = (tab) => `/courses/${courses.q11}/grades/sheets/${sheets.q11}?tab=${tab}`;
+const sheet = (tab) => `/courses/${courses.q12}/grades/sheets/${sheets.q12}?tab=${tab}`;
 
 async function desktop() {
   const T = ['home', 'gradebook', 'grade-import', 'grade-scheme', 'rubric-editor', 'presentation-plan', 'rubric-grading', 'presentation-results', 'seating-plan', 'participation-list', 'scan-merge', 'scan-tilt', 'exam-font-size', 'stamp-preview'];
@@ -97,7 +97,7 @@ async function desktop() {
     await page.keyboard.press('Escape');
   }
   if (want('exam-font-size')) {
-    await go(page, `/exam/${ids.q11}/layout`, 6000);
+    await go(page, `/exam/${ids.q12}/layout`, 6000);
     await scrollTo(page, page.getByText('Schriftgröße', { exact: true }), 260);
     await shot(page, 'exam-font-size');
   }

@@ -1,4 +1,4 @@
-// Seed the courses with their persistent students (issue #374): class lists from data/students.json (Mebis CSV, Q11 pasted),
+// Seed the courses with their persistent students (issue #374): class lists from data/students.json (Mebis CSV, Q12 pasted),
 // time extensions and large print, and 10b rolled over from last year's 9b. Leaving is recorded in seed-results.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const COURSES = [
   { key: '10b', name: '10b', year: '2026/27', grade: '10', from: { name: '9b', year: '2025/26', grade: '9' } },
   { key: '10a', name: '10a', year: '2026/27', grade: '10' },
   { key: '9c', name: '9c', year: '2026/27', grade: '9' },
-  { key: 'q11', name: 'Q11', year: '2026/27', grade: '11' },
+  { key: 'q12', name: 'Q12', year: '2026/27', grade: '12' },
 ];
 const ids = readState('courses.json', {});
 const { ctx, page } = await open({ profile: 'berger' });
@@ -31,10 +31,10 @@ async function createCourse({ name, year, grade }) {
   return page.url().split('/courses/')[1];
 }
 
-/** A Mebis participant export (as `contactsFromMebisCsv` reads it) for the class, or a pasted list (Q11, no Mebis course). */
+/** A Mebis participant export (as `contactsFromMebisCsv` reads it) for the class, or a pasted list (Q12, no Mebis course). */
 async function importList(key, rows) {
   if (await page.getByText(`Schüler (${rows.length})`).count()) return;
-  if (key === 'q11') {
+  if (key === 'q12') {
     await page.getByText('Einfügen', { exact: true }).click();
     await page.locator('main textarea').fill(rows.map((s) => `${s.name}\t${s.email}`).join('\n'));
     await page.getByRole('button', { name: /^Übernehmen$/ }).first().click();

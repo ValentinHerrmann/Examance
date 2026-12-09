@@ -28,7 +28,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 # Frau Berger unterrichtet Informatik in vier Kursen.
 
-<p class="lead" style="margin-bottom:22px">9c, 10a, 10b und Q11. Wir begleiten sie durch ein Schuljahr: eine Kurzarbeit vorbereiten, korrigieren, zurückgeben und die Noten des Jahres führen. Drei Dinge machen Examance dabei anders:</p>
+<p class="lead" style="margin-bottom:22px">9c, 10a, 10b und Q12. Wir begleiten sie durch ein Schuljahr: eine Kurzarbeit vorbereiten, korrigieren, zurückgeben und die Noten des Jahres führen. Drei Dinge machen Examance dabei anders:</p>
 
 <div class="cols3">
 <div class="card tint"><h3>Fair, weil anonym</h3><p style="margin:0">Ein QR-Aufkleber ersetzt den Namen. Sie bewerten die Leistung, nicht die Person, und vergleichen Aufgabe für Aufgabe.</p></div>
@@ -260,7 +260,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Referate am Tag bewerten, mit einem Tipp je Kriterium
 
-<figure class="pic"><img src="../screenshots/story/rubric-grading.jpg" style="width:1152px"><figcaption>Referate der Q11 in Gruppen: Gruppen und Termine plant Examance mit; die Gruppenwertung gilt für alle, der Vortrag zählt einzeln – <em>die Note steht, wenn der Vortrag endet</em></figcaption></figure>
+<figure class="pic"><img src="../screenshots/story/rubric-grading.jpg" style="width:1152px"><figcaption>Referate der Q12 in Gruppen: Gruppen und Termine plant Examance mit; die Gruppenwertung gilt für alle, der Vortrag zählt einzeln – <em>die Note steht, wenn der Vortrag endet</em></figcaption></figure>
 
 ---
 

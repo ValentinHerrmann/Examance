@@ -117,7 +117,7 @@ async function teacher() {
     await page.keyboard.press('Escape');
   }
   if (want('rubric-grading')) {
-    await go(page, `/courses/${courses.q11}/grades/sheets/${sheets.q11}?tab=grade`, 6000);
+    await go(page, `/courses/${courses.q12}/grades/sheets/${sheets.q12}?tab=grade`, 6000);
     await page.getByText('Martin, Nina', { exact: true }).first().click();
     await page.waitForTimeout(2000);
     await page.screenshot({ path: path.join(OUT, 'rubric-grading-full.png') });
@@ -175,7 +175,14 @@ async function phone() {
   const { ctx, page } = await open({ profile: 'berger-phone', device: 'Pixel 7' });
   await login(page, 'berger');
   await go(page, `/courses/${courses['9c']}/participation`, 7000);
-  await page.getByRole('button', { name: 'Liste', exact: true }).first().click(); // the page opens on the seating plan
+  // The page opens on the seating plan: the plan, then the sheet a tap on Sofia's seat opens (the promo's phone pair).
+  await page.screenshot({ path: path.join(OUT, 'phone-seat.png') });
+  await page.getByRole('button', { name: /^Celik, Sofia/ }).first().click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(OUT, 'phone-seat-note.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'Liste', exact: true }).first().click();
   await page.waitForTimeout(2000);
   await page.screenshot({ path: path.join(OUT, 'phone-full.png') });
   await page.getByRole('button', { name: /^Celik, Sofia, Einträge/ }).click().catch(() => {});

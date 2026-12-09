@@ -28,15 +28,15 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <p>Der QR-Aufkleber ersetzt den Namen. Aufgabe für Aufgabe mit Musterlösung: Haken setzen, die <b>Punkte zählen sich selbst</b>, Kreuze liest Examance.</p>
 </div>
 <div class="month">Okt</div>
-<div class="device laptop tilt-r" style="width:300px"><div class="screen"><img src="../screenshots/promo/grading.jpg"></div><div class="base"></div></div>
+<div class="device window" style="width:300px"><img src="../screenshots/promo/grading.jpg"></div>
 </div>
 
 <div class="station">
-<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/student.jpg"></div><div class="base"></div></div>
+<div class="device window" style="width:300px"><img src="../screenshots/promo/student.jpg"></div>
 <div class="month">Nov</div>
 <div class="say">
 <h3>Zurückgeben ohne Kopierer.</h3>
-<p>Jede Arbeit kommt als <b>verschlüsselter Link</b> zurück, per Zettel, E-Mail oder Mebis; Einsprüche beantworten Sie ohne Namen, unter demselben Link.</p>
+<p>Jede Arbeit kommt als <b>verschlüsselter Link</b> zurück, per Zettel, E-Mail oder Mebis; Einsprüche beantworten Sie ohne Namen, unter demselben Link. Wer fehlte, schreibt den <b>Nachtermin</b>, eine eigene Version im selben Ablauf.</p>
 </div>
 </div>
 
@@ -46,7 +46,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <p>Klausuren tragen sich ins <b>Notenbuch</b> ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit mit einem Tipp am Platz, lückenlos protokolliert; je Zeitraum schlägt Examance eine Note vor, nach Ihrem System.</p>
 </div>
 <div class="month">Dez</div>
-<div class="duo small"><div class="device laptop tilt-r" style="width:300px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><div class="device phone tilt-l"><img src="../screenshots/promo/phone-note.jpg"></div></div>
+<div class="duo small"><div class="device window" style="width:300px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div>
 </div>
 
 </div>

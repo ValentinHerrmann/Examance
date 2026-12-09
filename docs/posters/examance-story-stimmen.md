@@ -14,7 +14,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 <div class="qgrid">
 
 <div class="qcell">
-<div class="vis"><div class="device laptop tilt-l" style="width:470px"><div class="screen"><img src="../screenshots/promo/grading.jpg"></div><div class="base"></div></div></div>
+<div class="vis"><div class="device window" style="width:470px"><img src="../screenshots/promo/grading.jpg"></div></div>
 <p class="quote">Beim Korrigieren sehe ich keinen Namen. Das ist fair.</p>
 <p class="small">Der QR-Aufkleber ersetzt den Namen. Aufgabe für Aufgabe, die Musterlösung daneben, gilt derselbe Maßstab; die Punkte zählen sich selbst.</p>
 </div>
@@ -22,11 +22,11 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 <div class="qcell">
 <div class="vis"><div class="snips mini"><figure><img class="chip" src="../screenshots/story/snippet-math-chip.png"><img class="out" src="../screenshots/story/snippet-math.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><img class="out" src="../screenshots/story/snippet-cs.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><img class="out" src="../screenshots/story/snippet-phys.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><img class="out" src="../screenshots/story/snippet-chem.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><img class="out" src="../screenshots/story/snippet-bio.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><img class="out" src="../screenshots/story/snippet-lang.png"></figure></div></div>
 <p class="quote">LaTeX? Nie gelernt. Brauche ich auch nicht.</p>
-<p class="small">Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, getippt direkt auf der Seite. Entwürfe liefert auf Wunsch Ihr KI-Agent, Examance selbst enthält keine KI.</p>
+<p class="small">Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, getippt direkt auf der Seite; Gruppe B füllt Examance mit punktgleichen Varianten, der Nachtermin wird eine eigene Version. Entwürfe liefert auf Wunsch Ihr KI-Agent, Examance selbst enthält keine KI.</p>
 </div>
 
 <div class="qcell">
-<div class="vis"><div class="duo"><div class="device laptop tilt-r" style="width:400px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><div class="device phone tilt-l"><img src="../screenshots/promo/phone-note.jpg"></div></div></div>
+<div class="vis"><div class="duo"><div class="device window" style="width:400px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div></div>
 <p class="quote">Abtippen? Die Noten stehen schon im Notenbuch.</p>
 <p class="small">Klausuren tragen sich selbst ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit tippen Sie am Handy direkt am Platz, lückenlos protokolliert.</p>
 </div>

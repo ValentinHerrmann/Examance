@@ -1,5 +1,5 @@
 // Export the in-app example data (issue #120) from a seeded demo instance: m.berger's own library, exam 10b
-// (a few scanned, graded booklets incl. the annotated showcase) and the paper-graded 9c, the courses 10b, 9c and Q11 with
+// (a few scanned, graded booklets incl. the annotated showcase) and the paper-graded 9c, the courses 10b, 9c and Q12 with
 // gradebooks, presentations, participation and seating, the criterion sheets and the rooms, as a plain archive
 // payload in frontend/static/example-data/. Run after setup.sh (or at least seed-results.mjs for 10b and 9c).
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { open, login, BASE, ROOT, readState } from './lib.mjs';
 
 const OUT = path.join(ROOT, 'frontend/static/example-data');
 const KEEP_EXAMS = ['10b', '9c'];
-const KEEP_COURSES = ['10b', '9c', 'q11'];
+const KEEP_COURSES = ['10b', '9c', 'q12'];
 const SCANNED_BOOKLETS = 8;
 
 const ids = readState('exams.json', {});

@@ -21,7 +21,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <div class="feat">
 <div class="card"><span class="tag blue">Erstellen</span><h3>Mit und ohne LaTeX</h3><p>Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, MC im Formular, Tippen in der Vorschau, Fehler mit Ursache. Für Profis: eine Quelle für Aufgabe und Lösung, Varianten, Versionen, LaTeX-Export.</p></div>
-<div class="card"><span class="tag blue">Erstellen</span><h3>Klausur setzen</h3><p>Kurs wählen, Aufgaben anhaken, Layout per Vorlage, Druckplan – Prüfung und Lösung als PDF, gesetzt im Browser oder auf dem Server.</p></div>
+<div class="card"><span class="tag blue">Erstellen</span><h3>Klausur setzen</h3><p>Kurs wählen, Aufgaben anhaken, Layout per Vorlage; Gruppe B als punktgleiche Variante, der Nachtermin als eigene Version. Prüfung und Lösung als PDF, gesetzt im Browser oder auf dem Server.</p></div>
 <div class="card"><span class="tag teal">Kurse und Noten</span><h3>Das ganze Schuljahr</h3><p>Mebis-Listen, Zeitzuschläge, Übergang ins nächste Schuljahr; Notenbuch mit Verlauf und Zeugnisvorschlag, Bewertungsbögen für Referate; Mitarbeit mit einem Tipp im Sitzplan, lückenlos protokolliert, nach dem System der Lehrkraft.</p></div>
 <div class="card"><span class="tag teal">Gemeinsam</span><h3>Teilen und Vorschläge</h3><p>Nur Aufgabentexte, nie Schülerdaten. Kopien übernehmen, Verbesserungen vorschlagen, die Autorin entscheidet.</p></div>
 <div class="card"><span class="tag amber">Korrigieren</span><h3>Papier oder Scan</h3><p>Punkte eintippen oder aus Excel einfügen – oder ein Scan-PDF: QR-Zuordnung, Stempel je Teilaufgabe, nach Aufgaben mit Musterlösung, MC-Erkennung mit Prüfansicht.</p></div>

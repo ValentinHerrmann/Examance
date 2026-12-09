@@ -10,7 +10,7 @@ const flag = (k) => { done[k] = true; writeState('progress.json', done); };
 const { ctx, page } = await open({ profile: 'berger' });
 await login(page, 'berger');
 
-const SCHEME = { '10b': 'Bayern Sek I', '10a': 'Bayern Sek I', '9c': 'Bayern Sek I', q11: 'Bayern Oberstufe' };
+const SCHEME = { '10b': 'Bayern Sek I', '10a': 'Bayern Sek I', '9c': 'Bayern Sek I', q12: 'Bayern Oberstufe' };
 
 /** Grading scheme from a template, then each linked exam in its category (a Kurzarbeit or Stegreifaufgabe is a small one). */
 async function scheme(key) {
@@ -181,14 +181,14 @@ async function sheets() {
   flag('sheets');
 }
 
-// Q11 presentations: two days are past and graded, the rest planned.
+// Q12 presentations: two days are past and graded, the rest planned.
 const PLAN = [['2026-12-02', 'Sortierverfahren im Vergleich'], ['2026-12-02', 'Rekursion im Alltag'], ['2026-12-07', 'IPv6 und Adressvergabe'], ['2026-12-09', 'Normalformen in Datenbanken'], ['2026-12-14', 'Asymmetrische Verschlüsselung']];
 
-/** New grade with a criterion sheet: Q11, "Referat / Präsentation", groups of three by list, a date and topic per group. */
+/** New grade with a criterion sheet: Q12, "Referat / Präsentation", groups of three by list, a date and topic per group. */
 async function presentation() {
   const ids = readState('sheets.json', {});
-  if (!ids.q11) {
-    await page.goto(`${BASE}/courses/${COURSES.q11}/grades`);
+  if (!ids.q12) {
+    await page.goto(`${BASE}/courses/${COURSES.q12}/grades`);
     await page.getByRole('button', { name: 'Neue Note' }).first().click();
     // The second "Referat / Präsentation" is the one under "Mit Bewertungsbogen".
     await page.getByRole('dialog').last().getByRole('button', { name: 'Referat / Präsentation' }).nth(1).click();
@@ -196,11 +196,11 @@ async function presentation() {
     await d.getByText('Referat Informatik').click();
     await d.getByRole('button', { name: 'Weiter zum Plan' }).click();
     await page.waitForURL(/\/grades\/sheets\//);
-    ids.q11 = page.url().split('/sheets/')[1].split('?')[0];
+    ids.q12 = page.url().split('/sheets/')[1].split('?')[0];
     writeState('sheets.json', ids);
   }
-  if (done['plan-q11']) return ids.q11;
-  await page.goto(`${BASE}/courses/${COURSES.q11}/grades/sheets/${ids.q11}?tab=plan`);
+  if (done['plan-q12']) return ids.q12;
+  await page.goto(`${BASE}/courses/${COURSES.q12}/grades/sheets/${ids.q12}?tab=plan`);
   await page.waitForTimeout(3000);
   if (!(await page.getByLabel('Gruppe 1: Datum').count())) {
     await page.getByRole('button', { name: 'Gruppen bilden' }).click();
@@ -213,8 +213,8 @@ async function presentation() {
   }
   await page.keyboard.press('Tab'); // the last field saves on blur
   await page.waitForTimeout(4000);
-  flag('plan-q11');
-  return ids.q11;
+  flag('plan-q12');
+  return ids.q12;
 }
 
 const CONTENT = ['Fachliche Richtigkeit', 'Gliederung', 'Quellen'];
@@ -229,8 +229,8 @@ async function level(title, n) {
 
 /** "Bewerten": groups 1 and 2 (past) completely, group 3 (today) only its content, so the tab opens on work in progress. */
 async function gradeTalks(sheetId) {
-  if (done['talks-q11']) return;
-  await page.goto(`${BASE}/courses/${COURSES.q11}/grades/sheets/${sheetId}?tab=grade`);
+  if (done['talks-q12']) return;
+  await page.goto(`${BASE}/courses/${COURSES.q12}/grades/sheets/${sheetId}?tab=grade`);
   await page.waitForTimeout(3000);
   const groups = [[3, 2, 2], [2, 3, 1], [3, 3, 2]];
   for (const [g, scores] of groups.entries()) {
@@ -239,7 +239,7 @@ async function gradeTalks(sheetId) {
     for (const [i, c] of CONTENT.entries()) await level(c, scores[i]); // NOSONAR
     if (g === 2) break;
     // "Gruppen bilden" by list: threes in alphabetical order.
-    const members = STUDENTS.q11.map((x) => x.name).sort((x, y) => x.localeCompare(y, 'de')).slice(g * 3, g * 3 + 3);
+    const members = STUDENTS.q12.map((x) => x.name).sort((x, y) => x.localeCompare(y, 'de')).slice(g * 3, g * 3 + 3);
     for (const [m, name] of members.entries()) {
       await page.locator('main').getByText(name, { exact: true }).first().click(); // NOSONAR
       await page.waitForTimeout(800); // NOSONAR
@@ -250,7 +250,7 @@ async function gradeTalks(sheetId) {
     }
   }
   await page.waitForTimeout(2000);
-  flag('talks-q11');
+  flag('talks-q12');
 }
 
 const P9C = () => `${BASE}/courses/${COURSES['9c']}/participation`;
@@ -296,10 +296,11 @@ async function seating(names) {
   flag('seating-9c');
 }
 
-/** The showcase symbols are only +, o and −, counting 1, 3 and 5 (the app's own example); the teacher chooses symbols and values. */
-async function symbols9c() {
-  if (done['symbols-9c']) return;
-  await page.goto(P9C());
+/** Every course logs only +, o and −: 1, 3 and 5 in Sek I (the app's own example), 14, 8 and 2 points in Q12; the teacher chooses symbols and values. */
+const WORTH = { '10b': ['1', '3', '5'], '10a': ['1', '3', '5'], '9c': ['1', '3', '5'], q12: ['14', '8', '2'] };
+async function symbols(key) {
+  if (done[`symbols-${key}`] || !COURSES[key]) return;
+  await page.goto(`${BASE}/courses/${COURSES[key]}/participation`);
   await page.waitForTimeout(5000);
   await page.getByRole('button', { name: 'Symbole und Notenvorschlag' }).first().click();
   const d = page.getByRole('dialog', { name: 'Symbole und Notenvorschlag' }); // the page itself opens as the fullscreen seating dialog
@@ -311,17 +312,18 @@ async function symbols9c() {
     const i = values.indexOf(drop);
     if (i >= 0) await d.getByRole('button', { name: 'Symbol entfernen' }).nth(i).click(); // NOSONAR: UI steps run in order in one browser
   }
-  const worth = { '+': '1', o: '3', '-': '5' };
-  const symbols = await d.getByLabel('Symbol', { exact: true }).evaluateAll((els) => els.map((e) => e.value));
-  for (const [i, sym] of symbols.entries()) if (worth[sym]) await d.getByLabel('Wert', { exact: true }).nth(i).fill(worth[sym]); // NOSONAR: UI steps run in order in one browser
+  const [plus, zero, minus] = WORTH[key];
+  const worth = { '+': plus, o: zero, '-': minus };
+  const list = await d.getByLabel('Symbol', { exact: true }).evaluateAll((els) => els.map((e) => e.value));
+  for (const [i, sym] of list.entries()) if (worth[sym]) await d.getByLabel('Wert', { exact: true }).nth(i).fill(worth[sym]); // NOSONAR: UI steps run in order in one browser
   await d.getByRole('button', { name: 'Speichern' }).click();
   await d.waitFor({ state: 'hidden' });
-  flag('symbols-9c');
+  flag(`symbols-${key}`);
 }
 
 /** A participation period and notes over eight lessons, so every row shows a suggestion. */
 async function participation() {
-  await symbols9c();
+  for (const key of Object.keys(WORTH)) await symbols(key); // NOSONAR: UI steps run in order in one browser
   await page.goto(P9C());
   await page.waitForTimeout(5000);
   await toList();
@@ -400,17 +402,17 @@ async function lateScans() {
   flag('late-10a');
 }
 
-/** Q11 prints in 12 pt (issue #402); the layout step saves on its own. */
+/** Q12 prints in 12 pt (issue #402); the layout step saves on its own. */
 async function fontSize() {
-  if (done['font-q11']) return;
-  await page.goto(`${BASE}/exam/${EXAMS.q11}/layout`);
+  if (done['font-q12']) return;
+  await page.goto(`${BASE}/exam/${EXAMS.q12}/layout`);
   await page.waitForTimeout(5000);
   const twelve = page.getByRole('radio', { name: /12 pt/ });
   if (!(await twelve.isChecked())) {
     await page.getByText('12 pt', { exact: true }).first().click();
     await page.getByText('Gespeichert').first().waitFor({ timeout: 30000 });
   }
-  flag('font-q11');
+  flag('font-q12');
 }
 
 const step = process.argv[2];
