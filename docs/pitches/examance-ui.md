@@ -270,10 +270,10 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Mitarbeit im Unterricht, am Handy
 
-- Auf den Namen tippen, Zeichen wählen: **gespeichert**
-- Kommentar dazu, wenn es zählt
-- Für jeden Zeitraum, etwa das Halbjahr, schlägt Examance eine Note vor; Sie übernehmen oder ändern sie
-- Jede Änderung bleibt nachvollziehbar protokolliert
+- Platz oder Namen antippen, Zeichen wählen: **sofort gespeichert**; ein Fehltipp ist mit „Rückgängig“ weg
+- **Lückenloses Protokoll:** der Zeitpunkt des Eintrags steht fest, Änderungen behalten die alte Fassung, spätere Löschungen bleiben durchgestrichen; als CSV je Schüler oder Kurs
+- **Ihr System:** Zeichen und ihren Wert legen Sie fest, gerechnet wird als Schnitt oder mit Punkten und eigenen Schwellen
+- Daraus je Zeitraum, etwa dem Halbjahr, ein Notenvorschlag; Sie übernehmen oder ändern ihn
 
 </div>
 </div>
@@ -282,7 +282,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Die Klasse so, wie sie sitzt
 
-<figure class="pic h440"><img src="../screenshots/story/seating.jpg"><figcaption>Räume einmal anlegen, für jeden Kurs wiederverwenden; Einträge direkt am Platz, Sitzplan als PDF zum Aushang – <em>auch für die Vertretung</em></figcaption></figure>
+<figure class="pic h440"><img src="../screenshots/story/seating.jpg"><figcaption>Ein Tipp auf den Platz, und die Mitarbeit steht im Protokoll; am Platz stehen Anzahl und Zeichen des Zeitraums. Räume einmal anlegen, für jeden Kurs wiederverwenden; Sitzplan als PDF – <em>auch für die Vertretung</em></figcaption></figure>
 
 ---
 

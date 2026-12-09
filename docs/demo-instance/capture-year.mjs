@@ -66,6 +66,8 @@ async function desktop() {
   }
   if (want('participation-list')) {
     await go(page, `/courses/${courses['9c']}/participation`, 6000);
+    await page.getByRole('button', { name: 'Liste', exact: true }).first().click(); // the page opens on the seating plan
+    await page.waitForTimeout(2000);
     await shot(page, 'participation-list');
   }
   if (want('seating-plan')) {
@@ -132,6 +134,8 @@ async function phone() {
   const { ctx, page } = await open({ profile: 'berger-phone', device: 'Pixel 7' });
   await login(page, 'berger');
   await go(page, `/courses/${courses['9c']}/participation`, 6000);
+  await page.getByRole('button', { name: 'Liste', exact: true }).first().click(); // the page opens on the seating plan
+  await page.waitForTimeout(2000);
   if (want('participation-phone')) await shot(page, 'participation-phone');
   if (want('note-sheet')) {
     await page.getByRole('button', { name: /^Celik, Sofia, Einträge/ }).click();

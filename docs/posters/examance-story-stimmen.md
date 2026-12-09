@@ -28,7 +28,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 <div class="qcell">
 <div class="vis"><div class="duo"><div class="device laptop tilt-r" style="width:400px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><div class="device phone tilt-l"><img src="../screenshots/promo/phone-note.jpg"></div></div></div>
 <p class="quote">Abtippen? Die Noten stehen schon im Notenbuch.</p>
-<p class="small">Klausuren tragen sich selbst ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit tippen Sie am Handy direkt im Sitzplan.</p>
+<p class="small">Klausuren tragen sich selbst ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit tippen Sie am Handy direkt am Platz, lückenlos protokolliert.</p>
 </div>
 
 <div class="qcell">
@@ -48,7 +48,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 <div><h4><img src="promo/f-mc.svg">Multiple Choice</h4><p>Kreuze liest Examance selbst, Unsicheres legt es Ihnen vor.</p></div>
 <div><h4><img src="promo/f-link.svg">Digitale Rückgabe</h4><p>Ein verschlüsselter Link je Arbeit; Einsprüche ohne Namen beantworten.</p></div>
 <div><h4><img src="promo/f-chart.svg">Notenbuch und Bögen</h4><p>Klausuren tragen sich ein, Referate per Bogen; Notenvorschlag je Zeitraum.</p></div>
-<div><h4><img src="promo/f-phone.svg">Mitarbeit, Ausgleich</h4><p>Mitarbeit am Handy im Sitzplan; Zeitzuschlag und A3-Druck je Schüler.</p></div>
+<div><h4><img src="promo/f-phone.svg">Mitarbeit, Ausgleich</h4><p>Ein Tipp am Platz, lückenlos protokolliert; Zeitzuschlag, A3-Druck je Schüler.</p></div>
 </div>
 
 <div class="cta" style="margin-top:30px">

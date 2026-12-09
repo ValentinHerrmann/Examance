@@ -284,11 +284,11 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <div class="cols" style="grid-template-columns: 9fr 3fr; gap: 24px">
 <figure class="shot h340"><img src="../screenshots/story/rubric-grading.jpg"><figcaption>Referat bewerten: Inhalt einmal für die Gruppe, Vortrag je Person</figcaption></figure>
-<figure class="shot h340"><img src="../screenshots/story/phone.jpg"><figcaption>Mitarbeit am Handy</figcaption></figure>
+<figure class="shot h340"><img src="../screenshots/story/phone.jpg"><figcaption>Mitarbeit: ein Tipp, gespeichert</figcaption></figure>
 </div>
 <ul class="small" style="columns: 2; column-gap: 24px; margin-top: 14px">
 <li>Bewertungsbögen (Kriterien mit Stufen und Faktor oder Note je Kriterium) liegen ohne Schülerdaten in der Bibliothek; Gruppen, Termine, Themen und Bewertungen sind verschlüsselt.</li>
-<li>Mitarbeit: ein Tipp je Beitrag, mit Datum; spätere Änderungen und Löschungen bleiben im Protokoll sichtbar; daraus ein Notenvorschlag, den die Lehrkraft übernimmt oder ändert. Sitzpläne gehören zum Kurs, Räume legt man einmal an und nutzt sie in jedem Kurs; Export als PDF, PNG oder SVG.</li>
+<li>Mitarbeit: ein Tipp auf den Platz im Sitzplan oder den Namen, sofort gespeichert. Lückenloses Protokoll: Eintragszeitpunkt fest, Änderungen mit alter Fassung, spätere Löschungen durchgestrichen; CSV je Schüler oder Kurs. Zeichen, Werte und Rechnung (Schnitt oder Punkte mit Schwellen) legt die Lehrkraft fest; der Notenvorschlag je Zeitraum wird übernommen oder geändert. Räume legt man einmal an und nutzt sie in jedem Kurs; Sitzplan als PDF, PNG oder SVG.</li>
 </ul>
 
 ---

@@ -71,7 +71,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <div><h4><img src="promo/f-mc.svg">Multiple Choice</h4><p>Kreuze liest Examance selbst, Unsicheres legt es Ihnen vor.</p></div>
 <div><h4><img src="promo/f-link.svg">Digitale Rückgabe</h4><p>Ein verschlüsselter Link je Arbeit; Einsprüche ohne Namen beantworten.</p></div>
 <div><h4><img src="promo/f-chart.svg">Notenbuch und Bögen</h4><p>Klausuren tragen sich ein, Referate per Bogen; Notenvorschlag je Zeitraum.</p></div>
-<div><h4><img src="promo/f-phone.svg">Mitarbeit, Ausgleich</h4><p>Mitarbeit am Handy im Sitzplan; Zeitzuschlag und A3-Druck je Schüler.</p></div>
+<div><h4><img src="promo/f-phone.svg">Mitarbeit, Ausgleich</h4><p>Ein Tipp am Platz, lückenlos protokolliert; Zeitzuschlag, A3-Druck je Schüler.</p></div>
 </div>
 
 <div class="cta" style="margin-top:30px">

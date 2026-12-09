@@ -175,6 +175,8 @@ async function phone() {
   const { ctx, page } = await open({ profile: 'berger-phone', device: 'Pixel 7' });
   await login(page, 'berger');
   await go(page, `/courses/${courses['9c']}/participation`, 7000);
+  await page.getByRole('button', { name: 'Liste', exact: true }).first().click(); // the page opens on the seating plan
+  await page.waitForTimeout(2000);
   await page.screenshot({ path: path.join(OUT, 'phone-full.png') });
   await page.getByRole('button', { name: /^Celik, Sofia, Einträge/ }).click().catch(() => {});
   await page.waitForTimeout(1500);

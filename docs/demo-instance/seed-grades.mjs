@@ -254,8 +254,13 @@ async function gradeTalks(sheetId) {
 }
 
 const P9C = () => `${BASE}/courses/${COURSES['9c']}/participation`;
+/** The page opens on the seating plan once one exists; the seeding works on the class list. */
+async function toList() {
+  const list = page.getByRole('button', { name: 'Liste', exact: true }).first();
+  if (await list.count()) { await list.click(); await page.waitForTimeout(1500); }
+}
 const LESSONS = ['2026-10-13', '2026-10-20', '2026-10-27', '2026-11-10', '2026-11-17', '2026-11-24', '2026-12-01', '2026-12-07'];
-const SYMBOLS = ['++', '+', '+', 'o', '+', '-', 'o', '++', '--', '+'];
+const SYMBOLS = ['+', '+', 'o', '+', '-', 'o', '+', 'o', '-', '+'];
 const COMMENTS = ['Gute Idee zur Lösung von Aufgabe 3', 'Hausaufgabe vorgestellt', 'Abgelenkt, mehrfach erinnert'];
 
 /** Group tables of four in an 8 × 5 room, the class seated in list order. */
@@ -291,15 +296,41 @@ async function seating(names) {
   flag('seating-9c');
 }
 
-/** A participation period and notes over eight lessons, so every row shows a suggestion. */
-async function participation() {
+/** The showcase symbols are only +, o and −, counting 1, 3 and 5 (the app's own example); the teacher chooses symbols and values. */
+async function symbols9c() {
+  if (done['symbols-9c']) return;
   await page.goto(P9C());
   await page.waitForTimeout(5000);
+  await page.getByRole('button', { name: 'Symbole und Notenvorschlag' }).first().click();
+  const d = page.getByRole('dialog', { name: 'Symbole und Notenvorschlag' }); // the page itself opens as the fullscreen seating dialog
+  await d.waitFor();
+  await page.waitForTimeout(1500);
+  for (const drop of ['--', '++']) {
+    const inputs = d.getByLabel('Symbol', { exact: true });
+    const values = await inputs.evaluateAll((els) => els.map((e) => e.value));
+    const i = values.indexOf(drop);
+    if (i >= 0) await d.getByRole('button', { name: 'Symbol entfernen' }).nth(i).click(); // NOSONAR: UI steps run in order in one browser
+  }
+  const worth = { '+': '1', o: '3', '-': '5' };
+  const symbols = await d.getByLabel('Symbol', { exact: true }).evaluateAll((els) => els.map((e) => e.value));
+  for (const [i, sym] of symbols.entries()) if (worth[sym]) await d.getByLabel('Wert', { exact: true }).nth(i).fill(worth[sym]); // NOSONAR: UI steps run in order in one browser
+  await d.getByRole('button', { name: 'Speichern' }).click();
+  await d.waitFor({ state: 'hidden' });
+  flag('symbols-9c');
+}
+
+/** A participation period and notes over eight lessons, so every row shows a suggestion. */
+async function participation() {
+  await symbols9c();
+  await page.goto(P9C());
+  await page.waitForTimeout(5000);
+  await toList();
   if (!(await page.getByLabel('Zeitraum').count())) {
     await page.getByRole('button', { name: 'Neuer Zeitraum' }).click();
     await page.waitForTimeout(3000);
   }
   const names = await page.getByRole('button', { name: /^Protokoll von / }).evaluateAll((b) => b.map((x) => x.getAttribute('aria-label').replace('Protokoll von ', '')));
+  if (!names.length) throw new Error('9c class list not found');
   if (!done['notes-9c']) {
     for (const [l, date] of LESSONS.entries()) {
       await page.getByLabel('Unterrichtsdatum').fill(date); // NOSONAR: UI steps run in order in one browser
@@ -328,6 +359,7 @@ async function participation() {
     // Three suggestions taken over; the rest stay open, as mid-term.
     await page.goto(P9C());
     await page.waitForTimeout(5000);
+    await toList();
     for (const name of names.slice(0, 3)) {
       const row = page.locator('li').filter({ has: page.getByText(name, { exact: true }) });
       const sel = row.locator('select');
