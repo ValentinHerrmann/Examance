@@ -26,7 +26,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 </div>
 
 <div class="qcell">
-<div class="vis"><div class="duo"><div class="device window" style="width:400px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div></div>
+<div class="vis"><div class="duo"><div class="device window" style="width:290px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div></div>
 <p class="quote">Die Noten stehen schon im Notenbuch, ich tippe nichts ab.</p>
 <p class="small">Klausuren tragen sich selbst ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit tippen Sie am Handy direkt am Platz, lückenlos protokolliert.</p>
 </div>

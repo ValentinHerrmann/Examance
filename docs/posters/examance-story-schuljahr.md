@@ -46,7 +46,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <p>Klausuren tragen sich ins <b>Notenbuch</b> ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit mit einem Tipp am Platz, lückenlos protokolliert; je Zeitraum schlägt Examance eine Note vor, nach Ihrem System.</p>
 </div>
 <div class="month">Dez</div>
-<div class="duo small"><div class="device window" style="width:300px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div>
+<div class="duo small"><div class="device window" style="width:250px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div>
 </div>
 
 </div>
