@@ -1556,19 +1556,27 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok([...live].flatMap((subId) => (state.scores.get(subId) ?? []).map(scoreResponse)));
   }
 
+  /** `GET /exams/summaries` (issue #414): the exam without LaTeX, exercises and MC groups, plus counts; nobody objects in the fake. */
+  function examSummary(exam: any) {
+    const { latex_template: _latex, exercises, mc_groups: _groups, ...rest } = examResponse(exam);
+    const subs = state.submissions.get(exam.id) ?? [];
+    return {
+      ...rest,
+      exercise_count: exercises.length,
+      student_count: (state.students.get(exam.id) ?? []).length,
+      submission_count: subs.length,
+      graded_count: subs.filter((row) => row.total_score !== null && row.total_score !== undefined).length,
+      open_objection_count: 0,
+    };
+  }
+
   function exams(method: string, parts: string[], query: URLSearchParams, body: any): Handled {
     const [, id, sub, ...rest] = parts;
+    if (id === 'summaries' && !sub && method === 'GET') return ok([...state.exams.values()].map(examSummary));
     if (!id) {
       if (method === 'GET') return ok([...state.exams.values()].map(examResponse));
       if (method === 'POST') return createExam(body);
       return undefined;
-    }
-    if (id === 'summaries' && !sub && method === 'GET') {
-      // The scalar fields only, as `GET /exams/summaries` sends them.
-      return ok([...state.exams.values()].map((e) => {
-        const { latex_template: _t, exercises: _x, mc_groups: _g, ...summary } = examResponse(e);
-        return summary;
-      }));
     }
     const exam = state.exams.get(id);
     if (!exam) return notFound('Exam not found');

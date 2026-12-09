@@ -14,8 +14,6 @@ import type { StudentContext } from './tools/student';
 
 interface SubmissionRow {
   id: string;
-  scan_ciphertext_b64?: string | null;
-  scan_iv_b64?: string | null;
   annotation_ciphertext_b64?: string | null;
   annotation_iv_b64?: string | null;
 }
@@ -28,11 +26,25 @@ interface PinRow {
 
 export const submissionPath = (examId: string, subId: string) => `/exams/${idPart(examId)}/submissions/${idPart(subId)}`;
 
+/** The sealed scan as raw bytes with its IV header (issue #414); null when the submission has none. */
+async function sealedScan(ctx: StudentContext, examId: string, subId: string): Promise<{ ct: Uint8Array; iv: string } | null> {
+  try {
+    const res = await ctx.api.bytes(`${submissionPath(examId, subId)}/scan`);
+    const iv = res.headers.get('X-Scan-Iv');
+    if (!iv) throw new Error('The scan arrived without its IV.');
+    return { ct: res.bytes, iv };
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
 /** The decrypted scan bytes, the stored marks and the layer's IV (the compare-and-set precondition). */
 export async function openScan(ctx: StudentContext, examId: string, subId: string) {
-  const [row, k] = await Promise.all([ctx.api.get<SubmissionRow>(submissionPath(examId, subId)), ctx.keys.get()]);
-  if (!row.scan_ciphertext_b64 || !row.scan_iv_b64) throw new Error('This submission has no scan.');
-  const pdf = await openBytes(k.key, base64ToUint8Array(row.scan_ciphertext_b64), base64ToUint8Array(row.scan_iv_b64), BYTES_AAD.scan(row.id), k.fallbackKeys);
+  // The layer from the JSON (without the scan), the scan from its binary endpoint, side by side.
+  const [row, scan, k] = await Promise.all([ctx.api.get<SubmissionRow>(submissionPath(examId, subId), { include_scan: false }), sealedScan(ctx, examId, subId), ctx.keys.get()]);
+  if (!scan) throw new Error('This submission has no scan.');
+  const pdf = await openBytes(k.key, scan.ct, base64ToUint8Array(scan.iv), BYTES_AAD.scan(row.id), k.fallbackKeys);
   let strokes: VectorStroke[] = [];
   if (row.annotation_ciphertext_b64 && row.annotation_iv_b64) {
     const layer = await openJson<VectorStroke[]>(k.key, base64ToUint8Array(row.annotation_ciphertext_b64), base64ToUint8Array(row.annotation_iv_b64), BYTES_AAD.annotation(row.id), k.fallbackKeys);

@@ -163,6 +163,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Exam editor and previews
 
+- Exam lists and overviews (home, `/exams`, anything that needs no LaTeX or exercises) → `services/examSync.ts` `loadExamOverview` (summaries + queued creations, local fallback with `failed`) over `examRepository.getSummaries` (`GET /exams/summaries`, mapped by `exam/examMapping.ts` `mapApiToExamSummary`, type `ExamSummary`); per-exam submission, graded and student counts → `exam/examCounts.ts` `loadResultCounts` (mode-aware) / `summaryCounts`; never one request per exam for a count (#414).
+- The full local exam mirror → `services/examSync.ts` `scheduleExamMirror` (background, idle, changed rows only); `syncExamMirror` only in tests.
 - Exam pages (#212): every step page's header → `exam/ExamPageHeader` (exam name, title, actions, Next; explanations as `hint`, long field hints as `Field` `info`); step list and statuses → `layout/examNavItems.ts` and `lib/exam/examProgress.ts`.
 - Generated-unless-overridden values (exam title, printed course, the course row's subject, grade and class as `variant="field"`) → `exam/OverridableText` with `generatedExamTitle`/`examCourse` (`utils/examLabel.ts`, the only title and course builders).
 - Dense forms → `Field compact` + `controlCompactClass`.
@@ -192,6 +194,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Typed decimals → `utils/parseDecimal.ts` (strict).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
+- Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).
 - Sharing identical concurrent GETs → nothing to add: `api/client.ts` already merges a GET with the same path, headers and options while it is in flight (every caller gets its own copy; never cached after it settles; never for other methods) (#414).
 - When the session needs a refresh → `api/accessExpiry.ts` (`accessRefreshDue`, `refreshDue`).
 - Work deferred until the page has loaded and is idle → `latex/preload.ts` `whenIdleAfterLoad` (load event, then `utils/idle.ts` `whenIdle`; returns a cancel).

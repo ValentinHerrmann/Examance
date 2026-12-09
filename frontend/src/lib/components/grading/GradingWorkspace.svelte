@@ -335,6 +335,7 @@
       bind:this={viewerRef}
       {examId}
       submission={currentSub}
+      nextSubmission={submissions[currentIndex + 1]}
       {exercises}
       {onSubmissionHydrated}
       {scoreBoxes}

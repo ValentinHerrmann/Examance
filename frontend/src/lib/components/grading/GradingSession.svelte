@@ -158,15 +158,21 @@
       return;
     }
     const key = get(sessionStore).sessionKey;
-    exam = (await loadExamEncrypted(examId, key)) || null;
-    allExercises = await loadExamExercisesEncrypted(examId, key);
+    // Independent reads run together (issue #414); the list carries no scans and no annotation layers, each student's layer comes when it opens (loadStrokesFor).
+    const subsRead = submissionRepository.getByExamId(examId, key);
+    const scoresRead = scope ? null : scoreRepository.getByExamId(examId, key);
+    // Handled where they are awaited; these keep a failed exam read from leaving them unhandled.
+    subsRead.catch(() => undefined);
+    scoresRead?.catch(() => undefined);
+    const [loadedExam, loadedExercises] = await Promise.all([loadExamEncrypted(examId, key), loadExamExercisesEncrypted(examId, key)]);
+    exam = loadedExam || null;
+    allExercises = loadedExercises;
     reviewsReady = initReviews(examId);
     try {
-      // The strokes are read from the list row (loadStrokesFor), so the layers come along; scans stay out (issue #414).
-      const all = await submissionRepository.getByExamId(examId, key, { includeAnnotations: true });
+      const all = await subsRead;
       const byId = new Map(all.map((s) => [s.id, s]));
       // The full review walks the same exam-wide order as every pass.
-      const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, key);
+      const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, scoresRead);
       submissions = walk.order.map((id) => byId.get(id)).filter((s) => s !== undefined);
       openIds = walk.open;
       let first = scope?.startId ? submissions.findIndex((s) => s.id === scope.startId) : 0;
@@ -196,11 +202,11 @@
   });
 
   /** The full review's order and open students from one read of every score row; a failed read only costs "Next ungraded", never the review. */
-  async function fullWalk(all: SubmissionRecord[], key: CryptoKey | null): Promise<{ order: string[]; open: Set<string> }> {
+  async function fullWalk(all: SubmissionRecord[], scoresRead: Promise<ExerciseScoreRecord[]> | null): Promise<{ order: string[]; open: Set<string> }> {
     const order = examOrder(examId, all.map((s) => s.id));
-    if (!exam) return { order, open: new Set() };
+    if (!exam || !scoresRead) return { order, open: new Set() };
     try {
-      return { order, open: openSubmissions(exam, allExercises, all, await scoreRepository.getByExamId(examId, key)) };
+      return { order, open: openSubmissions(exam, allExercises, all, await scoresRead) };
     } catch (err) {
       console.error("[grade] open students did not load:", err);
       return { order, open: new Set() };
@@ -356,8 +362,14 @@
   /** @throws when the stored layer does not open: reading it as "no strokes" would let a save drop stamp-derived scores. */
   async function loadStrokesFor(sub: SubmissionRecord): Promise<VectorStroke[]> {
     const { sessionKey, fallbackSessionKey } = get(sessionStore);
-    // A row read without its layer must never read as "no strokes".
-    const layer = sub.annotationCt || !sub.hasAnnotations ? sub : await submissionRepository.getById(examId, sub.id, sessionKey);
+    // A row read without its layer must never read as "no strokes"; the layer comes without the scan (the viewer reads that).
+    const layer = sub.annotationCt || sub.hasAnnotations === false ? sub : await submissionRepository.getById(examId, sub.id, sessionKey, { scan: false });
+    if (layer && layer !== sub) {
+      // The save's compare-and-set must name the layer these strokes came from, not the older list row's.
+      sub.annotationCt = layer.annotationCt;
+      sub.annotationIv = layer.annotationIv;
+      sub.hasAnnotations = Boolean(layer.annotationCt);
+    }
     if (!layer?.annotationCt || !layer.annotationIv || !sessionKey) return [];
     const bytes = await openAnnotation(layer.id, layer.annotationCt, layer.annotationIv, sessionKey, fallbackSessionKey);
     return JSON.parse(new TextDecoder().decode(bytes));
