@@ -3,7 +3,7 @@ import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import { get } from 'svelte/store';
 import type { GradeRow, GradingState } from '#lib/analytics/examResults';
 import { buildGradeChartModel } from '#lib/analytics/gradeChartModel';
-import { cutoffThreshold, effectiveGradingKey } from '#lib/analytics/gradingKey';
+import { gradingKeyRows } from '#lib/analytics/gradingKey';
 import type { ExamStats } from '#lib/analytics/stats';
 import { makeSafeText, svgToPdfBytes } from '#lib/components/stats/chartExport';
 import { renderChartSvg } from '#lib/components/stats/renderChart';
@@ -223,11 +223,9 @@ function drawGradingKey(doc: SummaryDoc, { exam, totalMaxPoints }: SummaryInput)
     doc.bold
   );
   doc.rule();
-  const cutoffs = [...effectiveGradingKey(exam.gradingKey).cutoffs].sort((a, b) => b.minPercentage - a.minPercentage);
-  for (const cutoff of cutoffs) {
-    const threshold = cutoffThreshold(cutoff.minPercentage);
-    const minPoints = totalMaxPoints === null ? DASH : formatNumber(Math.round(totalMaxPoints * threshold) / 100, TWO_DECIMALS);
-    doc.tableRow([cutoff.grade, cutoff.label, formatPercent(threshold / 100, 2), minPoints], columns);
+  for (const row of gradingKeyRows(exam.gradingKey, totalMaxPoints)) {
+    const minPoints = row.minPoints === null ? DASH : formatNumber(row.minPoints, TWO_DECIMALS);
+    doc.tableRow([row.grade, row.label, formatPercent(row.minPercent / 100, 2), minPoints], columns);
   }
 }
 

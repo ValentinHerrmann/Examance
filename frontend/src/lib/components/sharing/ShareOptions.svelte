@@ -1,7 +1,7 @@
 <script lang="ts">
-  /** Step 3 of sharing results (issue #212): link protection, the code in the message, the sample solution and how long links stay valid. */
+  /** Step 3 of sharing results (issue #212): link protection, the code in the message, the sample solution, grading key and class statistics (#413) and how long links stay valid. */
   import { t } from "#lib/i18n";
-  import { faFileCircleCheck, faKey, faLink, faMessage, faTag } from "@fortawesome/free-solid-svg-icons";
+  import { faChartColumn, faFileCircleCheck, faKey, faTableList, faLink, faMessage, faTag } from "@fortawesome/free-solid-svg-icons";
   import { Button, Field, OptionTile, Select, TextInput, actionIcons } from "#lib/components/ui";
   import ReviewPrintOptions from "#lib/components/export/ReviewPrintOptions.svelte";
   import type { ReviewPrintOptions as ReviewPrintChoice } from "#lib/export/reviewPrint";
@@ -17,6 +17,8 @@
     sendsPdf: boolean;
     sendsMessage: boolean;
     solutionAvailable: boolean;
+    /** False while nothing is graded, so there are no class statistics yet. */
+    statsAvailable: boolean;
     /** How many chosen students a factor cannot serve, and whether it is muted altogether. */
     blockedCount: (f: ShareFactor) => number;
     factorMuted: (f: ShareFactor) => boolean;
@@ -26,6 +28,8 @@
     factor: ShareFactor;
     includeCode: boolean;
     includeSolution: boolean;
+    includeGradingKey: boolean;
+    includeStats: boolean;
     /** Days or `keep` (issue #310). */
     expiry: string;
     /** The chosen students' current link expiries; offers "keep" when set. */
@@ -45,6 +49,7 @@
     sendsPdf,
     sendsMessage,
     solutionAvailable,
+    statsAvailable,
     blockedCount,
     factorMuted,
     chosenCount,
@@ -52,6 +57,8 @@
     factor = $bindable("none"),
     includeCode = $bindable(false),
     includeSolution = $bindable(false),
+    includeGradingKey = $bindable(false),
+    includeStats = $bindable(false),
     expiry = $bindable("14"),
     keptRange,
     limitDays,
@@ -115,6 +122,8 @@
     <ReviewPrintOptions bind:options={reviewPrint} scope="share" {hasReviews} disabled={running} attachUnavailable={$t("export.review.options.attachShare")} />
 
     <OptionTile type="checkbox" compact checked={includeSolution} disabled={running || !solutionAvailable} icon={faFileCircleCheck} title={$t("sharing.share.includeSolution")} text={solutionAvailable ? $t("sharing.share.includeSolutionHint") : $t("sharing.share.solutionWithheld")} onToggle={(on) => (includeSolution = on)} />
+    <OptionTile type="checkbox" compact checked={includeGradingKey} disabled={running} icon={faTableList} title={$t("sharing.share.includeGradingKey")} text={$t("sharing.share.includeGradingKeyHint")} onToggle={(on) => (includeGradingKey = on)} />
+    <OptionTile type="checkbox" compact checked={includeStats} disabled={running || !statsAvailable} icon={faChartColumn} title={$t("sharing.share.includeStats")} text={statsAvailable ? $t("sharing.share.includeStatsHint") : $t("sharing.share.statsUnavailable")} onToggle={(on) => (includeStats = on)} />
   {/if}
 
   <!-- A PDF sent directly has no link, so there is nothing to expire: no option that does nothing. -->
