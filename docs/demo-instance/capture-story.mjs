@@ -177,9 +177,9 @@ async function phone() {
   await go(page, `/courses/${courses['9c']}/participation`, 7000);
   // The page opens on the seating plan: the plan, then the sheet a tap on Sofia's seat opens (the promo's phone pair).
   const seat = page.getByRole('button', { name: /^Celik, Sofia/ }).first();
-  await seat.evaluate((el) => { el.style.outline = '4px solid #f2b134'; el.style.outlineOffset = '2px'; }); // marks the tapped seat for the promo pair
+  await seat.evaluate((el) => { el.style.boxShadow = 'inset 0 0 0 7px #f2b134'; el.style.background = 'rgb(242 177 52 / 0.28)'; }); // marks the tapped seat for the promo pair
   await page.screenshot({ path: path.join(OUT, 'phone-seat.png') });
-  await seat.evaluate((el) => { el.style.outline = ''; });
+  await seat.evaluate((el) => { el.style.boxShadow = ''; el.style.background = ''; });
   await seat.click();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(OUT, 'phone-seat-note.png') });
