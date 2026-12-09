@@ -28,11 +28,42 @@ export function escapeLatex(text: string | undefined | null): string {
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);
 }
 
+const BARE_PERCENT = /(?<!\\)((?:\\\\)*)%/g;
+
+/** Scans teacher LaTeX for use as one macro argument; null when it cannot be written safely (unbalanced braces, a trailing backslash). */
+function scanLatexArgument(text: string): string | null {
+  if (/(?<!\\)(?:\\\\)*\\$/.test(text)) return null;
+  const lines = text.split("\n");
+  const last = lines.length - 1;
+  // Earlier lines keep their comments (they end at the line break); a comment on the last line would eat the closing brace.
+  lines[last] = lines[last].replace(BARE_PERCENT, "$1\\%");
+  let depth = 0;
+  for (const line of lines) {
+    const code = line.replace(/\\./g, "").split("%")[0];
+    for (const ch of code) {
+      if (ch === "{") depth++;
+      else if (ch === "}" && --depth < 0) return null;
+    }
+  }
+  return depth === 0 ? lines.join("\n") : null;
+}
+
+/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
+export function latexArgument(text: string | undefined | null): string {
+  if (!text) return "";
+  return scanLatexArgument(text) ?? escapeLatex(text);
+}
+
+/** Whether `latexArgument` falls back to printing *text* literally; the editors warn about it. */
+export function latexArgumentFallback(text: string | undefined | null): boolean {
+  return !!text && scanLatexArgument(text) === null;
+}
+
 const TEX_UNESCAPE_MAP: Record<string, string> = Object.fromEntries(
   Object.entries(TEX_ESCAPE_MAP).map(([ch, seq]) => [seq, ch])
 );
 
-/** Inverse of `escapeLatex`. One pass, so `\textbackslash{}\%` comes back as `\%`, not `%`. */
+/** Display-only inverse of `escapeLatex` for read-only views of option LaTeX (`\\%` shows as `%`). One pass, so `\\textbackslash{}\\%` comes back as `\\%`. */
 export function unescapeLatex(text: string | undefined | null): string {
   if (!text) return "";
   return text.replace(
@@ -100,7 +131,7 @@ export function formatMcGroupLatex(
     `\\begin{enumerate}[label=\\${usesAlphaLabels(members.length) ? "alph" : "arabic"}*)]\n` +
     `${items}\n` +
     `\\end{enumerate}\n\n` +
-    `\\LoesungLeer{${escapeLatex(scoringText)}}{0pt}\n` +
+    `\\LoesungLeer{${latexArgument(scoringText)}}{0pt}\n` +
     String.raw`\end{Aufgabe}`
   );
 }

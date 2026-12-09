@@ -125,7 +125,7 @@ Umbrochen wird zwischen den Teilaufgaben. Wo das nicht passt, erzwingt `\Seitenu
 
 Eine Aufgabe kann **Freitext**, **Single Choice** oder **Multiple Choice** sein. Ankreuzaufgaben speichern ihre Optionen, die richtigen Antworten und einen optionalen **Punktabzug** je falsch angekreuzter Option (0 bedeutet keine Minuspunkte; eine Aufgabe fällt nie unter null Punkte).
 
-- Bis zu 26 Optionen pro Frage.
+- Bis zu 26 Optionen pro Frage. Optionen sind LaTeX wie die Frage: `$x^2$` druckt eine Formel, `\&` oder `\_` das Zeichen (ein einfaches `%` wird als Prozentzeichen gedruckt).
 - **Spalten der Antwortoptionen** legt fest, in wie vielen Spalten (1–10) die Optionen gedruckt werden.
 - **LaTeX-Code** öffnet den erzeugten LaTeX-Code zum Bearbeiten, wenn der strukturierte Editor nicht ausreicht. Die Optionen und der Lösungsschlüssel werden immer aus diesem LaTeX gelesen.
 

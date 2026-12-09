@@ -72,6 +72,8 @@ Several tick-box exercises can be printed together as an **MC group**. Create an
 
 In the exercise dialog, tick the questions on the **MC Groups** tab and give the group a title. **Apply Exercises and MC Group** adds the group together with the other exercises. To build several groups in one go, click **Add MC group to exam** after each one.
 
+The group's **scoring text**, printed on the solution, is LaTeX too (`$\geq$` prints ≥; a `%` starts a comment, except on the last line, where it prints as a percent sign). Unbalanced braces or a trailing `\` print the text literally; the editor warns about it.
+
 Groups are layout only: grading and statistics stay strictly per question.
 
 ## Groups and retakes {#versions}
