@@ -78,6 +78,19 @@ describe('result share links (issue #207)', () => {
     expect(documents.solution).toEqual(solution);
   });
 
+  it('carries the grading key and class statistics in the sealed header (issue #413)', async () => {
+    const link = newShareLink();
+    const gradingKey = [{ grade: '1', label: 'Sehr gut', minPercent: 87.5, minPoints: 35 }];
+    const classStats = { count: 3, meanPoints: 30, maxPoints: 40, gradeAverage: 2.33, grades: [{ grade: '1', label: 'Sehr gut', count: 1, minPercentage: 87.5 }] };
+    const sealed = await sealShare(link, 'none', null, { ...HEADER, gradingKey, classStats }, { graded: PDF });
+    const { header } = await openSealedShare(link, 'none', null, sealed);
+    expect(header.gradingKey).toEqual(gradingKey);
+    expect(header.classStats).toEqual(classStats);
+    const plain = await openSealedShare(link, 'none', null, await sealShare(link, 'none', null, HEADER, { graded: PDF }));
+    expect(plain.header.gradingKey).toBeUndefined();
+    expect(plain.header.classStats).toBeUndefined();
+  });
+
   it('still opens a v1 payload (one PDF, no document list)', async () => {
     const link = newShareLink();
     // Seal a v1 plaintext by hand with the link-only key the current code derives.
