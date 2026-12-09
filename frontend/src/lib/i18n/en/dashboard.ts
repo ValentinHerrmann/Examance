@@ -31,7 +31,7 @@ export const dashboard: Translations['dashboard'] = {
         importArchive: 'Or import an archive or ZIP export',
     },
     exampleData: {
-        text: 'Want to try it first? Example data adds exercises, two exams and already graded sheets of invented students, some of them scanned. Nothing is shared, and you can delete it at any time.',
+        text: 'Want to try it first? Example data adds exercises, two exams with already graded work (some of it scanned) and three courses with gradebook, presentations, participation and seating plan, plus criterion sheets and a room; all students are invented. Nothing is shared, and you can delete it at any time.',
         button: 'Add example data',
         adding: 'Adding example data…',
         failed: 'The example data could not be added: {message}',

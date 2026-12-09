@@ -15,6 +15,8 @@ Unter **Kurse** (in der Navigationsleiste) verwalten Sie Ihre Klassen und Kurse 
 - **Reihenfolge** und die Pfeile in einer Zeile legen die Nummern in der Kursliste fest; sie werden in Prüfungen übernommen und auf Aufkleber gedruckt.
 - Jede Person bekommt beim Anlegen einen festen QR-Code-Inhalt. Dadurch tragen ihre Aufkleber in allen Prüfungen denselben Code und denselben [persönlichen Schlüssel](students.md#personal-keys), auch wenn Sie später den Namen ändern.
 
+![Kursliste mit dem laufenden Schuljahr und dem Archiv](../../screenshots/pitch/22-courses.jpg)
+
 ## Prüfungen mit einem Kurs verknüpfen {#exams}
 
 1. Wählen Sie beim Anlegen einer Prüfung (**Neue Prüfung**) oder später in ihren Angaben (Übersicht) in der ersten Zeile **Kurs** einen Ihrer Kurse. In derselben Zeile stehen die Angaben, die der Kurs ausfüllt: **Fach** und **Jgst.** (soweit beim Kurs eingetragen), **Klasse** und die gedruckte Klasse (der Kursname). Sie erscheinen als Text mit Stift: Ein Klick ändert sie. Weicht ein Wert vom Kurs ab, ist er hervorgehoben, und der Pfeil daneben holt den Wert des Kurses zurück.
@@ -26,6 +28,8 @@ Vor jedem Abgleich zeigt Examance, wer neu dazukommt, was sich bei wem ändert u
 **Nur für diese Prüfung.** Die Liste der Prüfung ist eine Kopie: Was Sie in einer Prüfung ändern, ändert den Kurs nicht, und ein Kurs ändert eine Prüfung nie von selbst.
 - Ändern Sie bei einer Person aus dem Kurs etwas auf der Seite Schüler der Prüfung (etwa einen Zeitzuschlag nur für diese Arbeit oder die Reihenfolge), trägt die Zeile den Hinweis *nur diese Prüfung*. Der Abgleich lässt diese Angaben stehen und führt sie unter „Nur für diese Prüfung geändert“ auf; ein Haken dort nimmt wieder die Werte des Kurses. In der Tabelle steht neben jedem geänderten Wert ein kleines ↺, das nur diesen Wert sofort wieder aus dem Kurs übernimmt.
 - Einzelne Schüler:innen können Sie in der Prüfung hinzufügen oder entfernen. Fehlt beim Abgleich jemand aus dem Kurs, bietet Examance die Person zum Hinzufügen an: angehakt, wenn sie am Tag des Anlegens der Prüfung oder später in den Kurs kam, sonst nicht angehakt, weil Sie sie dann wohl absichtlich entfernt haben.
+
+![Ein Kurs mit seinen Schülern und Prüfungen](../../screenshots/pitch/23-course-roster.jpg)
 
 ## Austritte {#leaving}
 
@@ -43,6 +47,8 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 Jede Person bleibt dieselbe, auch über Jahre und Kurse hinweg. **Verlauf** (Uhr-Symbol in der Zeile) zeigt ihre Kurse mit Schuljahr und Austrittsdatum und die Prüfungen, in die sie übernommen wurde. Ihre Noten in jedem Kurs stehen im [Notenbuch](gradebook.md) des Kurses.
 
 Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das laufende und spätere sind aufgeklappt), dazu „Ohne Schuljahr“ und ganz unten das Archiv. Archivierte Kurse lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
+
+![Einen Kurs ins nächste Schuljahr übernehmen](../../screenshots/pitch/24-course-rollover.jpg)
 
 ## Datenschutz {#privacy}
 

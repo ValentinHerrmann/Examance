@@ -20,6 +20,8 @@ Nach der Prüfung wird der ganze Stapel beschriebener Bögen zu einem PDF. Exama
 
 ![Synthetisch gescannte Prüfungsseite](../../screenshots/pitch/17-scanned-sheet.jpg)
 
+![Prüfen und ausrichten: die Seite wie gescannt neben der ausgerichteten Vorschau](../../screenshots/pitch/43-scan-tilt.jpg)
+
 ## Die Scans einlesen {#import}
 
 Im Schritt **Scans** der Prüfung liest **Scan-Dateien auswählen (nur PDF)** in der Seitenkopfzeile die Dateien ein; Sie können PDFs auch an beliebiger Stelle der Seite ablegen. Examance
@@ -56,6 +58,8 @@ Seiten, die trotzdem keinem Schüler zugeordnet werden können, stehen über der
 Bei einem Scan `ID-<Nummer>` wird der Schüler mit dieser ID vorgeschlagen. Der eingefügte Scan kommt in den Papierkorb.
 
 Typische Ursachen sind ein vergessener Aufkleber, eine geknickte oder gefaltete Ecke, ein von Handschrift verdeckter Code oder eine skaliert gedruckte Seite.
+
+![Zusammenführen / zuordnen: eine Seite ohne Aufkleber kommt zum Scan des Schülers](../../screenshots/pitch/42-scan-merge.jpg)
 
 ## MC-Erkennungen prüfen {#mc-verification}
 

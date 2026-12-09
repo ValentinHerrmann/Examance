@@ -25,6 +25,7 @@ import { deriveSessionKey } from '#lib/crypto/sessionKey';
 import { encryptJson, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { archiveKeyId } from './pseudonyms';
+import { loadArchivedLibrary } from './libraryImport';
 import {
   loadExamsEncrypted,
   loadExercisesEncrypted,
@@ -210,6 +211,21 @@ async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> 
   return { courses, rosterStudents, courseEnrolments, gradeItems, gradeEntries, participationNotes };
 }
 
+async function scopedAuditTargets(
+  onlyExams: Set<string> | null,
+  exams: { id: string }[],
+  students: Parameters<typeof joinKey>[0][],
+  submissions: { id: string }[]
+): Promise<Set<string> | null> {
+  if (!onlyExams) return null;
+  return new Set<string>([
+    ...exams.map((e) => e.id),
+    // Audit entries name a student by its join key (gdpr/erasure.ts, subjectAccess.ts).
+    ...(await Promise.all(students.filter((s) => s.pseudonymHmac).map(joinKey))),
+    ...submissions.map((s) => s.id),
+  ]);
+}
+
 export async function packProject(
   password: string,
   onProgress?: ProgressCallback,
@@ -240,20 +256,15 @@ export async function packProject(
   const exerciseScores = await scoreRepository.getAll(exams.map((e) => e.id), key);
   const gradingReviews = (await Promise.all(exams.map((e) => reviewRepository.listByExam(e.id, key)))).flat();
   // A single-exam archive keeps only entries about that exam, its students or its submissions.
-  const auditTargets = onlyExams
-    ? new Set<string>([
-        ...exams.map((e) => e.id),
-        // Audit entries name a student by its join key (gdpr/erasure.ts, subjectAccess.ts).
-        ...(await Promise.all(students.filter((s) => s.pseudonymHmac).map(joinKey))),
-        ...submissions.map((s) => s.id),
-      ])
-    : null;
+  const auditTargets = await scopedAuditTargets(onlyExams, exams, students, submissions);
   const auditLogs = await loadAuditLogs(key, auditTargets);
   // Kept anonymous statistics of the exams in scope (issue #238); the importer prefers rebuilding them from results.
   const examStatistics = await loadArchivedStatistics(key, new Set(exams.map((e) => e.id)), report);
 
   // Courses and persistent students travel with a whole-workspace archive only (issue #374); a single exam keeps just its course link.
   const roster = await loadArchivedRoster(key, onlyExams);
+  // The criterion sheet and room libraries travel with a whole-workspace archive only (issues #387, #389).
+  const sheetsAndRooms = onlyExams ? { criterionSheets: [], rooms: [] } : await loadArchivedLibrary(report);
 
   // Exercise links and MC groups, per exam, through the repository for the same reason: the local Dexie tables can be empty in server-backed modes.
   const structures = await Promise.all(exams.map((e) => examRepository.getStructure(e.id)));
@@ -328,6 +339,7 @@ export async function packProject(
     auditLogs,
     examStatistics,
     ...roster,
+    ...sheetsAndRooms,
   };
 
   // 5. Encrypt payload with fresh archive session key using header nonce as IV. Bytes are encoded
@@ -378,6 +390,8 @@ export async function packProject(
   bump(report, 'rosterStudents', 'included', roster.rosterStudents.length);
   bump(report, 'grades', 'included', roster.gradeEntries.length);
   bump(report, 'participationNotes', 'included', roster.participationNotes.length);
+  bump(report, 'criterionSheets', 'included', sheetsAndRooms.criterionSheets.length);
+  bump(report, 'rooms', 'included', sheetsAndRooms.rooms.length);
   if (!includeExerciseCode) report.withheld.push('exerciseCode', 'resourceFiles');
   // Answer-sheet templates are rebuilt from the exercises when needed; they never travel.
   report.withheld.push('omrTemplates');

@@ -16,7 +16,9 @@ export type ReportKind =
   | 'courses'
   | 'rosterStudents'
   | 'grades'
-  | 'participationNotes';
+  | 'participationNotes'
+  | 'criterionSheets'
+  | 'rooms';
 
 export const REPORT_KINDS: readonly ReportKind[] = [
   'exams',
@@ -35,6 +37,8 @@ export const REPORT_KINDS: readonly ReportKind[] = [
   'rosterStudents',
   'grades',
   'participationNotes',
+  'criterionSheets',
+  'rooms',
 ];
 
 /** `included` (export), `created` (archived id), `newId` (archived id was taken), `linked` (existing exercise reused), `alreadyPresent` (identical, nothing written), `keptExisting`/`replaced`/`copied` (conflict decisions), `failed` (refused by the server or unreadable). */
@@ -61,7 +65,7 @@ export const REPORT_OUTCOMES: readonly ReportOutcome[] = [
   'failed',
 ];
 
-/** What an exam refers to that is not there: `exerciseUnavailable` (neither in the archive nor available to the account), `scoresWithoutExercise`, `scanUnreadable` (not decryptable/openable), `examNotImported` (its results had nowhere to go), `logoUnavailable`, `resourceUnavailable` (an exercise file that could not be read, or was empty). */
+/** What an exam refers to that is not there: `exerciseUnavailable` (neither in the archive nor available to the account), `scoresWithoutExercise`, `scanUnreadable` (not decryptable/openable), `examNotImported` (its results had nowhere to go), `logoUnavailable`, `libraryUnavailable` (criterion sheets or rooms could not be read), `resourceUnavailable` (an exercise file that could not be read, or was empty). */
 export type MissingReason =
   | 'exerciseUnavailable'
   | 'scoresWithoutExercise'
@@ -69,7 +73,8 @@ export type MissingReason =
   | 'examNotImported'
   | 'logoUnavailable'
   | 'resourceUnavailable'
-  | 'statisticsUnavailable';
+  | 'statisticsUnavailable'
+  | 'libraryUnavailable';
 
 export interface MissingItem {
   reason: MissingReason;

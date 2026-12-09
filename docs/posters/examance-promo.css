@@ -1,0 +1,177 @@
+/* @theme examance-promo */
+/* @size a2 1587px 2245px */
+/* Light promotional poster, A2 portrait (scales to A1). Colours re-implement the app's light tokens (frontend/src/app.css) on warm paper; screenshots sit in CSS device frames. */
+@import 'examance';
+
+:root {
+  --paper: #fbf8f3;
+  --paper-deep: #f1ebe1;
+  --ink: #16202e;
+  --content: #2c3a4d;
+  --muted: #556274;
+  --brand: #1f5c9a;
+  --brand-fill: #3779b4;
+  --brand-tint: #e4eef8;
+  --good: #0f7a60;
+  --good-tint: #e0f2ea;
+  --pain: #b4533c;
+  --pain-tint: #f6e5de;
+  --sun: #f2b134;
+  --night: #16263a;
+  --bezel: #12161c;
+  --shadow: 0 34px 64px rgb(22 32 46 / 0.26), 0 10px 20px rgb(22 32 46 / 0.16);
+}
+
+section {
+  width: 1587px;
+  height: 2245px;
+  padding: 110px 100px 80px;
+  background: var(--paper);
+  color: var(--content);
+  font-size: 30px;
+  line-height: 1.35;
+}
+
+/* Brand line instead of the app navbar */
+header {
+  height: 84px;
+  padding: 0 100px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 750;
+}
+header img { height: 44px; width: 44px; border-radius: 10px; }
+header em { color: var(--muted); font-weight: 500; }
+footer {
+  height: 52px;
+  padding: 0 100px;
+  background: transparent;
+  border-top: 2px solid var(--paper-deep);
+  color: var(--muted);
+  font-size: 19px;
+}
+
+h1, h2, h3, strong { color: var(--ink); }
+h1 { font-size: 114px; line-height: 0.98; font-weight: 800; letter-spacing: -0.035em; margin: 0 0 18px; }
+h2 { font-size: 52px; line-height: 1.08; font-weight: 780; letter-spacing: -0.02em; margin: 0 0 12px; }
+h3 { font-size: 38px; line-height: 1.12; font-weight: 750; margin: 0 0 8px; }
+p { margin: 0 0 14px; }
+.kicker { font-size: 28px; color: var(--brand); letter-spacing: 0.08em; margin-bottom: 18px; }
+.sub { font-size: 44px; line-height: 1.2; color: var(--muted); font-weight: 500; }
+.t-good { color: var(--good); }
+.t-pain { color: var(--pain); }
+.t-brand { color: var(--brand); }
+.hl { background: linear-gradient(transparent 62%, rgb(242 177 52 / 0.55) 62%); padding: 0 4px; }
+.small { font-size: 24px; line-height: 1.35; }
+
+/* Panels */
+.panel { border-radius: 36px; padding: 36px 42px; background: #fff; box-shadow: 0 2px 0 var(--paper-deep); }
+.panel.pain { background: var(--pain-tint); }
+.panel.good { background: var(--good-tint); }
+.panel.brand { background: var(--brand-tint); }
+.hero-row { display: grid; grid-template-columns: 1fr 400px; gap: 30px; align-items: center; }
+.hero-row h1 { font-size: 104px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: stretch; }
+.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px; align-items: start; }
+
+/* Icon lines */
+.ico { width: 54px; height: 54px; flex: none; object-fit: contain; }
+.ilist { list-style: none; margin: 0; padding: 0; }
+.ilist li { display: flex; gap: 22px; align-items: center; margin: 0 0 18px; font-size: 29px; line-height: 1.25; }
+.ilist li::marker { content: none; }
+.ilist b { color: var(--ink); }
+
+/* Step number badge */
+.num { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: var(--brand-fill); color: #fff; font-size: 34px; font-weight: 800; }
+.step { text-align: center; }
+.step p { font-size: 23px; line-height: 1.25; margin-top: 12px; }
+.step b { display: block; color: var(--ink); font-size: 28px; }
+
+/* Quotes */
+.quote { font-size: 54px; line-height: 1.12; font-weight: 760; color: var(--ink); letter-spacing: -0.02em; margin: 0 0 18px; }
+.quote::before { content: '„'; color: var(--sun); }
+.quote::after { content: '“'; color: var(--sun); }
+.who { font-size: 24px; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; }
+
+/* Device frames: a plain screenshot inside a CSS bezel, slightly tilted, with a soft shadow */
+.device { display: block; margin: 0 auto; }
+/* A dark macOS-style window: title bar with the three traffic lights, no tilt */
+.window { background: #1f242b; border: 1px solid #3a414b; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.window::before { content: ''; display: block; height: 30px; background: radial-gradient(circle at 22px 15px, #ff5f57 6px, transparent 6.5px), radial-gradient(circle at 44px 15px, #febc2e 6px, transparent 6.5px), radial-gradient(circle at 66px 15px, #28c840 6px, transparent 6.5px), #2b3139; border-bottom: 1px solid #14181d; }
+.window img, .tablet img, .phone img { display: block; width: 100%; }
+.phone { background: var(--bezel); border-radius: 52px; padding: 16px; box-shadow: var(--shadow); position: relative; }
+.phone img { border-radius: 38px; }
+.phone::before { content: ''; position: absolute; top: 30px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #2a3038; }
+.tablet { background: var(--bezel); border-radius: 34px; padding: 24px; box-shadow: var(--shadow); }
+.tablet img { border-radius: 10px; }
+.tilt-l { transform: rotate(-3deg); }
+.tilt-r { transform: rotate(2.5deg); }
+.tilt-s { transform: rotate(-1.5deg); }
+
+/* Timeline: stations along a dashed path */
+.station { display: grid; grid-template-columns: 1fr 150px 1fr; column-gap: 22px; align-items: center; min-height: 236px; }
+.station .month { justify-self: center; width: 124px; height: 124px; border-radius: 50%; background: var(--brand-fill); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; text-align: center; line-height: 1.05; box-shadow: 0 0 0 14px var(--paper); position: relative; z-index: 1; }
+.station.last .month { background: var(--sun); color: var(--ink); }
+.timeline { position: relative; }
+.timeline::before { content: ''; position: absolute; top: 40px; bottom: 40px; left: 50%; border-left: 8px dotted var(--brand-fill); opacity: 0.45; }
+
+/* Call to action */
+.cta { display: grid; grid-template-columns: 210px 1fr; gap: 44px; align-items: center; background: var(--night); color: #dfe7f1; border-radius: 40px; padding: 34px 46px; }
+.cta img.qr { width: 210px; height: 210px; background: #fff; padding: 16px; border-radius: 18px; box-sizing: border-box; }
+.cta h2 { color: #fff; font-size: 52px; margin-bottom: 8px; }
+.cta .url { color: var(--sun); font-weight: 800; }
+.cta p { font-size: 25px; line-height: 1.35; margin: 0; color: #c3cfdc; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 14px; }
+.chips span { background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.22); color: #fff; border-radius: 999px; padding: 8px 22px; font-size: 25px; font-weight: 650; } /* NOSONAR: white chips sit on the dark --night band, not on white */
+
+/* Timeline text and the December group: a window beside two phones, the seating plan and the sheet one tap on a seat opens */
+.say h3 { font-size: 40px; margin-bottom: 8px; }
+.say p { font-size: 26px; line-height: 1.3; margin: 0; }
+.say.right { text-align: right; }
+.duo { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.duo .phones { display: flex; align-items: center; gap: 8px; }
+.duo .phone { width: 150px; margin: 0; padding: 9px; border-radius: 30px; }
+.duo .tap { display: flex; flex-direction: column; align-items: center; font-size: 20px; font-weight: 750; line-height: 1.1; color: var(--brand); text-align: center; }
+.duo .tap b { font-size: 40px; line-height: 0.9; }
+.duo .phone img { border-radius: 22px; }
+.duo .phone::before { top: 16px; width: 10px; height: 10px; margin-left: -5px; }
+.payoff { display: flex; align-items: center; justify-content: center; gap: 22px; font-size: 58px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); margin: 8px 0 10px; }
+.payoff .ico { width: 70px; height: 70px; }
+.duo.small .phone { width: 112px; }
+.qcell .duo .phone { width: 132px; }
+
+/* Quotes poster: a 2 x 2 grid, each cell a device (or the lock card) above a quote */
+.qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 70px; }
+.qcell .vis { height: 310px; display: flex; align-items: center; justify-content: center; margin-bottom: 22px; }
+.qcell .quote { font-size: 42px; margin-bottom: 12px; }
+.qcell p.small { margin: 0; color: var(--muted); }
+.big-quote { font-size: 92px; line-height: 1; font-weight: 820; letter-spacing: -0.04em; color: var(--ink); margin: 0 0 22px; white-space: nowrap; }
+.big-quote .m { color: var(--sun); }
+.lockcard { border-radius: 36px; background: var(--good-tint); padding: 30px 30px; text-align: center; width: 100%; }
+.lockcard .ico { width: 110px; height: 110px; margin: 0 auto 18px; display: block; }
+.lockcard .chips { justify-content: center; }
+.lockcard .chips span { background: #fff; border-color: var(--good); color: var(--good); }
+
+/* Fact band shared by the three posters: eight features, icon and title over at most three lines */
+.facts-h { font-size: 44px; margin: 24px 0 16px; display: flex; align-items: center; gap: 18px; }
+.facts-h::after { content: ''; flex: 1; height: 3px; background: var(--paper-deep); }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px 30px; }
+.facts h4 { display: flex; align-items: center; gap: 12px; font-size: 25px; line-height: 1.1; font-weight: 760; color: var(--ink); margin: 0 0 6px; }
+.facts h4 img { width: 34px; height: 34px; flex: none; }
+.facts p { font-size: 21px; line-height: 1.3; margin: 0; color: var(--content); }
+
+/* Subject building blocks in action, on the light theme (markup and base sizes in pitches/examance-theme.css). */
+.snips .subj { color: var(--brand); font-size: 17px; }
+.snips .chip { height: 34px; border-radius: 8px; }
+.snips .arrow { color: var(--brand-fill); font-size: 24px; }
+.snips .out { border: 2px solid var(--paper-deep); box-shadow: 0 6px 18px rgb(22 32 46 / 0.12); }
+.snips.six { gap: 10px 22px; }
+.snips.six .out { height: 124px; padding: 8px; }
+.snips.six .chip { height: 30px; }
+.snips.six .subj { font-size: 16px; }
+.snips.mini { gap: 10px 14px; width: 100%; }
+.snips.mini .chip { height: 26px; }
+.snips.mini .out { height: 112px; padding: 8px; }
+.snips.mini.small .chip { height: 22px; }
+.snips.mini.small .out { height: 76px; padding: 5px; }

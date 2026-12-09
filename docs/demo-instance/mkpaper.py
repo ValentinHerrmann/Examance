@@ -1,4 +1,4 @@
-"""Spreadsheet (TSV) for the paper-graded class: invented names, IDs and normally spread points."""
+"""Spreadsheet (TSV) for a paper-graded class: the course list's names and IDs with normally spread points. Usage: mkpaper.py <out.tsv> [class key, default 9c]"""
 import json
 import random
 import statistics
@@ -17,14 +17,11 @@ def state_path(arg: str) -> Path:
     return p
 
 
-cfg = json.loads((HERE / "data/classes.json").read_text())["9c"]
-first = ["Lena", "Jonas", "Mia", "Elias", "Emma", "Paul", "Hannah", "Ben", "Lea", "Noah", "Sophie", "Felix",
-         "Marie", "Luis", "Clara", "Finn", "Anna", "Emil", "Lina", "Moritz", "Ida", "Jakob", "Greta", "Leon"]
-last = ["Albrecht", "Bauer", "Celik", "Demir", "Engel", "Fischer", "Graf", "Huber", "Ivanova", "Jung", "Keller",
-        "Lang", "Meyer", "Nowak", "Ott", "Peters", "Quandt", "Roth", "Schulz", "Thiel", "Urban", "Vogel", "Weiß", "Yilmaz"]
+KEY = sys.argv[2] if len(sys.argv) > 2 else "9c"
+cfg = json.loads((HERE / "data/classes.json").read_text())[KEY]
+# The class's course list (data/students.json, as seed-courses.mjs imports it); last year's 9b is today's 10b.
+roster = json.loads((HERE / "data/students.json").read_text())[cfg.get("roster", KEY)]
 r = random.Random(cfg["seed"])
-# Seeded on purpose so the demo images are reproducible; never used for anything secret.
-r.shuffle(first)  # NOSONAR(S2245)
 dist = statistics.NormalDist(cfg["mean"], cfg["sd"])
 pcts = [min(98, max(18, dist.inv_cdf((i + 0.5) / cfg["size"]))) for i in range(cfg["size"])]
 # Seeded on purpose so the demo images are reproducible; never used for anything secret.
@@ -34,6 +31,6 @@ for i in range(cfg["size"]):
     f = pcts[i] / 100
     a = max(0, min(4, round((4 * f + r.uniform(-0.6, 0.6)) * 2) / 2))
     b = max(0, min(4, round((8 * f - a) * 2) / 2))
-    rows.append(f"{last[i]}, {first[i]}\t9{300 + i}\t{a:g}\t{b:g}".replace(".", ","))
+    rows.append(f"{roster[i]['name']}\t{roster[i]['id']}\t{a:g}\t{b:g}".replace(".", ","))
 state_path(sys.argv[1]).write_text("\n".join(rows) + "\n")
 print("rows", len(rows) - 1)

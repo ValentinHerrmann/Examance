@@ -46,6 +46,8 @@ Jede Prüfung hat eine Seitenleiste (auf dem Handy: das Menü) mit nummerierten 
 
 Die **Übersicht** (erster, nicht nummerierter Eintrag der Seitenleiste) zeigt die Angaben der Prüfung, einige Kennzahlen (Punkte, Durchschnitt, Notenschlüssel) und unten den **Ablauf**: alle Schritte der Reihe nach mit ihrem Abzeichen, jeder ein Link; der Schritt, den Sie am ehesten als Nächstes brauchen, ist hervorgehoben. **Weiter mit: …** (gefolgt vom Namen des Schritts) öffnet diesen Schritt. Die Karte **Angaben** ändert die Kopfdaten direkt. **Sichern / Weitergeben** packt die Prüfung als lesbares ZIP oder als passwortgeschützte Sicherung, die Examance wieder importieren kann, zum Umziehen oder Weitergeben (siehe [Exportieren](#export)); zum Aufbewahren der Ergebnisse für Ihre Unterlagen nutzen Sie stattdessen den Schritt **Export**. Das Menü **⋯** (**Weitere Aktionen**) enthält **Duplizieren**, **Abgaben löschen** und **Löschen** (die Prüfung).
 
+![Übersicht einer Prüfung](../../screenshots/pitch/04e-exam-overview.jpg)
+
 
 ## Aufgaben zusammenstellen {#assemble}
 
@@ -114,9 +116,13 @@ Darunter sind die Optionen gruppiert:
 - **Jede Seite**: der [Korrekturhinweis für Multiple-Choice](#mc-hint) und die [Schriftgröße](#font-size).
 - **Schreibplatz**: Papier, [Zusatzhinweis und Zusatzseiten](#extra-paper).
 
+![Schritt Layout mit Vorlagen und Vorschau](../../screenshots/pitch/04c-exam-layout.jpg)
+
 ### Schriftgröße {#font-size}
 
 **Schriftgröße** legt die Grundgröße der ganzen Arbeit und des Erwartungshorizonts fest: **10 pt** (Standard), **11 pt** oder **12 pt**, zum Beispiel für den Nachteilsausgleich. Überschriften und kleinere Texte wachsen mit. Aufgaben werden in 10 pt geschrieben und in der Vorschau gezeigt; eine größere Schrift kann deshalb ihr Layout verschieben: Zeilen brechen anders um, Tabellen, Grafiken und Antwortfelder werden breiter oder rutschen auf die nächste Seite. Prüfen Sie vor dem Drucken die Vorschau der ganzen Arbeit.
+
+![Schriftgröße im Schritt Layout](../../screenshots/pitch/44-exam-font-size.jpg)
 
 ### Korrektur außerhalb von Examance {#digital-grading}
 
@@ -239,6 +245,8 @@ Die Druckform (**Normale Exemplare und ein QR-Aufkleberbogen** oder **Personalis
 Darunter stehen genau die Druckaufträge Ihres Plans (Exemplare und Aufkleberbogen oder die personalisierten Exemplare, dazu die Lösung). Jeder Auftrag funktioniert gleich: sein Kopf hat den Download, darunter stehen seine Optionen (bei Aufklebern: wie viele pro Schüler, schon verbrauchte Etiketten und **Was drucken?**, siehe [QR-Aufkleber](./students#qr-stickers)), und der Haken **gedruckt** schließt ihn ab. **Einzelne Schüler …** im Kopf der Aufträge für Aufkleber und Exemplare druckt Aufkleber oder personalisierte Exemplare nur für ausgewählte Schüler, etwa einen verlorenen Aufkleber oder ein verdorbenes Exemplar; die Datei wird sofort heruntergeladen, Datei und Haken des Auftrags bleiben unverändert. Ein erstellter Aufkleberbogen oder die personalisierten Exemplare erscheinen als weiterer Bereich neben Angabe und Lösung. Nur Sie setzen die Haken, und erst, wenn die PDF des Auftrags zum aktuellen Stand existiert: bei Angabe und Lösung die aktuelle Vorschau, bei Aufklebern und personalisierten Exemplaren eine hier erstellte PDF. Ein Haken verschwindet nur, wenn sich ändert, wofür er gesetzt wurde: Inhalt oder Layout bei Angabe und Lösung, die Schülerliste beim Aufkleberbogen, beides bei personalisierten Exemplaren. Das Zeichen des Schritts in der Seitenleiste zeigt, wie viele Aufträge abgehakt sind.
 
 Drucken Sie die Bögen **genau so, wie sie gesetzt wurden**: nicht „An Seite anpassen“, keine Skalierung, kein Beschneiden. Der QR-Aufkleber und die Eckmarken müssen lesbar bleiben, sonst lässt sich der Scan nicht automatisch zuordnen und angekreuzte Kästchen nicht erkennen.
+
+![Schritt Drucken: Druckdateien und Haken „gedruckt“](../../screenshots/pitch/04d-exam-print.jpg)
 
 ### Gemerkte Layouts {#pinned-layout}
 

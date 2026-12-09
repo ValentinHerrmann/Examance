@@ -22,6 +22,10 @@ Tap a student, in the class list or on their seat in the seating plan. A small s
 - **What is logged**: every row and seat shows the person's notes as small chips (the newest few on a seat), with a speech bubble when a note has a comment.
 - **Entry count**: every row shows how many notes the person has in the period. Every note counts, including ones that mean nothing for the grade (a plain comment, say). Below the minimum the count is highlighted.
 
+![Participation on a phone: class list with notes, count and suggested grade](../screenshots/pitch/38-participation-phone.jpg)
+
+![One tap on a symbol saves the note](../screenshots/pitch/39-participation-note.jpg)
+
 ## Edit and delete notes {#log}
 
 Open a person's log (clock icon) to see all their notes: date, mark, comment and when the note was recorded.
@@ -49,6 +53,8 @@ In the seating plan editor (chair icon beside the view switch, and at the top of
 
 Seats are saved with **Save seating plans**, rooms with **Save room**. The plan and the names on seats are stored encrypted like all student data, and deleting a student also removes their seat and their name on the seat. Rooms hold only tables and names; they are stored unencrypted in your account so every course can use them.
 
+![Seating plan with the notes on each seat](../screenshots/story/seating.jpg)
+
 ## Own symbols and calculation {#symbols}
 
 The **sliders icon** on the Participation page opens **Symbols and suggested grade**: which grade each symbol counts as (for example `+` = 1, `o` = 3, `-` = 5) and how the suggestion is calculated. The same settings are part of the course's grading structure in the gradebook.
@@ -67,6 +73,8 @@ With a period chosen, every row of the list ends in a dropdown with the person's
 - **Take over all** (above the list) does so for the whole class in one step (with **Undo**). It skips people with **too few entries** and keeps grades you set yourself.
 - If the suggestion changes later (you add notes), **changed** appears beside the grade. Take it over again or leave the grade as it is.
 - Pick another grade, or change the course's grade scale, and it is your own grade: the "changed" mark disappears.
+
+![Participation grades: suggestion, count and the grade you set](../screenshots/pitch/40-participation-list.jpg)
 
 ## Privacy {#privacy}
 
