@@ -121,6 +121,7 @@ def auth_response(
     outcome: Literal["ok", "factor_required", "enroll_required", "approval_pending"],
     amr: list[str],
     available: list[str] | None = None,
+    access_expires_at: datetime | None = None,
 ) -> AuthResponse:
     return AuthResponse(
         id=teacher.id,
@@ -129,6 +130,7 @@ def auth_response(
         status=outcome,
         satisfied=amr,
         available=available or [],
+        access_expires_at=access_expires_at,
     )
 
 
@@ -139,14 +141,44 @@ async def issue_pending(response: Response, teacher: Teacher, scope: str, amr: l
     _set_pending_cookie(response, token, scope)
 
 
+def _now_seconds() -> int:
+    return int(datetime.now(tz=UTC).timestamp())
+
+
+def session_expired(auth_time: int, now: int) -> bool:
+    """True once the last full sign-in is older than the absolute cap (SESSION_MAX_DAYS)."""
+    return now - auth_time > settings.SESSION_MAX_DAYS * 86400
+
+
 def _issue_session(
-    db: AsyncSession, response: Response, teacher: Teacher, amr: list[str]
-) -> None:
-    """Start a full session: access + refresh token, the revocable refresh row, both cookies."""
-    access_token = create_access_token(
-        teacher.id, teacher.email, teacher.role, scope="full", amr=amr
+    db: AsyncSession,
+    response: Response,
+    teacher: Teacher,
+    amr: list[str],
+    auth_time: int | None = None,
+) -> datetime:
+    """Start a full session: access + refresh token, the revocable refresh row, both cookies; returns when the access token expires. *auth_time* is the full sign-in the session descends from (None: now, a fresh sign-in or a token from before the cap)."""
+    now = _now_seconds()
+    started = now if auth_time is None else auth_time
+    # The refresh window slides, the cap does not: the last refresh token ends with the cap.
+    refresh_ttl = max(
+        0,
+        min(
+            settings.REFRESH_TOKEN_TTL_DAYS * 86400,
+            started + settings.SESSION_MAX_DAYS * 86400 - now,
+        ),
     )
-    refresh_jwt, jti = create_refresh_token(teacher.id, teacher.email, teacher.role, amr=amr)
+    access_token = create_access_token(
+        teacher.id, teacher.email, teacher.role, scope="full", amr=amr, auth_time=started
+    )
+    refresh_jwt, jti = create_refresh_token(
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        amr=amr,
+        auth_time=started,
+        ttl_seconds=refresh_ttl,
+    )
     db.add(
         RefreshToken(
             jti=jti,
@@ -154,11 +186,29 @@ def _issue_session(
             expires_at=datetime.fromtimestamp(decode_token(refresh_jwt)["exp"], tz=UTC),
         )
     )
-    _set_auth_cookies(
-        response,
-        access_token,
-        refresh_jwt,
-        refresh_max_age=settings.REFRESH_TOKEN_TTL_DAYS * 86400,
+    _set_auth_cookies(response, access_token, refresh_jwt, refresh_max_age=refresh_ttl)
+    return datetime.fromtimestamp(decode_token(access_token)["exp"], tz=UTC)
+
+
+async def restart_as_only_session(
+    db: AsyncSession, response: Response, session: PendingSession
+) -> datetime:
+    """Revoke every refresh token of the account and re-issue the caller's session: after a password or factor change no other device keeps a session, the caller does."""
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.teacher_id == session.teacher.id, RefreshToken.revoked.is_(False))
+        .values(revoked=True)
+    )
+    return _issue_session(db, response, session.teacher, session.amr, session.auth_time)
+
+
+async def revoke_presented_refresh(db: AsyncSession, refresh_token: str | None) -> None:
+    """Revoke the refresh token a request carries, if it is well-formed. Best effort: the revocation is authenticated by the token itself."""
+    payload = _refresh_claims(refresh_token)
+    if payload is None:
+        return
+    await db.execute(
+        update(RefreshToken).where(RefreshToken.jti == payload["jti"]).values(revoked=True)
     )
 
 
@@ -208,16 +258,11 @@ async def change_password(
         # No re-wrap arrived, so the stored wrap no longer opens under this password and the server has never seen the key. Marking it stale sends the teacher to the recovery code instead of a vault that silently reads as empty.
         await invalidate_password_wrap(db, teacher.id)
 
-    # Revoke every session and re-issue this one: no token that predates the password change survives, the caller's included.
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.teacher_id == teacher.id, RefreshToken.revoked.is_(False))
-        .values(revoked=True)
-    )
-    _issue_session(db, response, teacher, session.amr)
+    # No token that predates the password change survives, the caller's included (it is re-issued).
+    access_expires_at = await restart_as_only_session(db, response, session)
     await audit_svc.log(db, request, teacher, "PASSWORD_CHANGED")
 
-    return {"message": "Password changed."}
+    return {"message": "Password changed.", "access_expires_at": access_expires_at.isoformat()}
 
 
 async def advance_sign_in(
@@ -232,6 +277,8 @@ async def advance_sign_in(
 ) -> AuthResponse:
     """Record that *factor* was proven and decide the session; the sign-in rule lives only here. Outcomes: `enroll` token (<2 factors enrolled); full session + refresh cookie + LOGIN audit (passkey or two distinct factors); else `auth_pending` plus the factors that may come next."""
     amr = sorted({*already_presented, factor})
+    # A new sign-in replaces the session this browser may still hold: every outcome below drops its cookie, so its row must not stay valid either.
+    await revoke_presented_refresh(db, request.cookies.get(REFRESH_COOKIE))
 
     # An account no admin has approved yet holds no token of any kind: not a session, not an enrollment token, not a reset. Answered only now that a factor was proven, so it tells nothing to someone who merely knows the address.
     if teacher.approved_at is None:
@@ -269,9 +316,9 @@ async def advance_sign_in(
     await maintenance.ensure_sign_in_allowed(db, teacher.role)
     await login_throttle.register_success(db, teacher.email, teacher, session_issued=True)
 
-    _issue_session(db, response, teacher, amr)
+    access_expires_at = _issue_session(db, response, teacher, amr)
     await audit_svc.log(db, request, teacher, "LOGIN")
-    return auth_response(teacher, "ok", amr)
+    return auth_response(teacher, "ok", amr, access_expires_at=access_expires_at)
 
 
 def _factor_already_presented() -> HTTPException:
@@ -546,6 +593,11 @@ async def refresh(
     if payload is None:
         raise credentials_exc
     jti = payload["jti"]
+    # A token from before the cap has no auth_time; its cap counts from now, so the deploy signs nobody out.
+    claimed_auth_time = payload.get("auth_time")
+    auth_time = claimed_auth_time if isinstance(claimed_auth_time, int) else _now_seconds()
+    if session_expired(auth_time, _now_seconds()):
+        raise credentials_exc
 
     result = await db.execute(select(RefreshToken).where(RefreshToken.jti == jti))
     rt = result.scalar_one_or_none()
@@ -595,8 +647,8 @@ async def refresh(
             [] if scope == "enroll" else await auth_policy.remaining_factors(db, teacher, amr),
         )
 
-    _issue_session(db, response, teacher, amr)
-    return auth_response(teacher, "ok", amr)
+    access_expires_at = _issue_session(db, response, teacher, amr, auth_time)
+    return auth_response(teacher, "ok", amr, access_expires_at=access_expires_at)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -606,15 +658,5 @@ async def logout(
     refresh_token: Annotated[str | None, Cookie()] = None,
 ) -> None:
     """Clear auth cookies and revoke the refresh token. Deliberately needs no session, so a teacher with a half-finished or expired sign-in can still clear their cookies. The revocation is authenticated by the refresh token itself."""
-    if refresh_token:
-        try:
-            payload = decode_token(refresh_token)
-            jti = payload.get("jti")
-            if jti:
-                result = await db.execute(select(RefreshToken).where(RefreshToken.jti == jti))
-                rt = result.scalar_one_or_none()
-                if rt:
-                    rt.revoked = True
-        except jwt.InvalidTokenError:
-            pass  # Best-effort revocation
+    await revoke_presented_refresh(db, refresh_token)
     clear_auth_cookies(response)

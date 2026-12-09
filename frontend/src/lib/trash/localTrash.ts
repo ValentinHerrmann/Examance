@@ -2,6 +2,7 @@
 import type { Table } from 'dexie';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
+import { ALL_BLOB_PARTS, getSubmissionRow, getSubmissionRows, putSubmissionRows } from '#lib/db/submissionRows';
 import { decryptCourse, decryptGradeItem, decryptSubmission, encryptCourse, encryptGradeItem } from '#lib/db/dbEncryption';
 import { withoutTeamMember } from '#lib/gradebook/teams';
 import type { CourseRecord, ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
@@ -40,13 +41,13 @@ export async function captureLocal(opts: DeleteOptions, entry: Capture): Promise
   });
 }
 
-/** Stored rows (as sealed) of one submission and its scores. */
+/** Stored rows (as sealed) of one submission, scan and annotations included, and its scores. */
 export async function storedSubmissionRows(id: string): Promise<{
   submissions: SubmissionRecord[];
   exerciseScores: ExerciseScoreRecord[];
   gradingReviews: GradingReviewRecord[];
 }> {
-  const sub = await db.submissions.get(id);
+  const sub = await getSubmissionRow(id);
   return {
     submissions: sub ? [sub] : [],
     exerciseScores: await db.exerciseScores.where('submissionId').equals(id).toArray(),
@@ -54,9 +55,9 @@ export async function storedSubmissionRows(id: string): Promise<{
   };
 }
 
-/** Stored rows of every result of one exam. */
+/** Stored rows of every result of one exam, scans and annotations included. */
 export async function storedExamRows(examId: string): Promise<LocalTrashRecord['rows']> {
-  const submissions = await db.submissions.where('examId').equals(examId).toArray();
+  const submissions = await getSubmissionRows(examId, ALL_BLOB_PARTS);
   const ids = submissions.map((s) => s.id);
   return {
     examStudents: await db.examStudents.where('examId').equals(examId).toArray(),
@@ -103,7 +104,7 @@ async function restoreSubmission(row: SubmissionRecord, result: RestoreResult): 
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'already_exists' });
     return;
   }
-  await db.submissions.add(row);
+  await putSubmissionRows([row]);
   tally(result, 'scan_submissions');
 }
 
@@ -184,12 +185,13 @@ async function refill(row: SubmissionRecord, key: CryptoKey | null, result: Rest
     return;
   }
   const current = await decryptSubmission(live, key);
-  if (current.decryptFailed || current.totalScore !== undefined || current.annotationCt) {
+  // The live row is read without blobs: its flag says whether marks were added since.
+  if (current.decryptFailed || current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'changed_since' });
     return;
   }
   // Same id, so the row-bound AAD of the stored ciphertext still holds.
-  await db.submissions.put(row);
+  await putSubmissionRows([row]);
   tally(result, 'scan_submissions');
 }
 

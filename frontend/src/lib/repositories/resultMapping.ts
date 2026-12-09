@@ -29,12 +29,11 @@ export function mapApiToSubmissionRecord(s: any, fallbackExamId: string): Submis
     ...((s.version_id ?? s.versionId) ? { versionId: s.version_id ?? s.versionId } : {}),
     tiltedPages: s.tilted_pages ?? null,
     createdAt: s.created_at || s.createdAt || new Date().toISOString(),
-    scanCt: s.scan_ciphertext_b64 ? base64ToUint8Array(s.scan_ciphertext_b64) : undefined,
     scanIv: s.scan_iv_b64 ? base64ToUint8Array(s.scan_iv_b64) : undefined,
     annotationCt: s.annotation_ciphertext_b64 ? base64ToUint8Array(s.annotation_ciphertext_b64) : undefined,
     annotationIv: s.annotation_iv_b64 ? base64ToUint8Array(s.annotation_iv_b64) : undefined,
-    // Cheap presence flags the list endpoint always sends, even when the actual scan/annotation bytes are omitted (see `includeScans` below) — lets a "has a scan?" indicator stay correct without paying for the PDF.
-    hasScan: s.has_scan ?? Boolean(s.scan_ciphertext_b64),
+    // The scan never comes inside JSON (issue #414): `submissionRepository` fetches its raw bytes; the flag tells whether there is one.
+    hasScan: Boolean(s.has_scan),
     hasAnnotations: s.has_annotations ?? Boolean(s.annotation_ciphertext_b64),
   };
 }

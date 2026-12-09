@@ -1,7 +1,7 @@
 /** Dexie IndexedDB instance, all BlindGrade local stores: exams, exercises, examExercises, students, submissions, auditLog (merged into .bgproj on export), exerciseResources. Only exam metadata and the exercise library are plaintext; student PII, scans, annotations and resources are ciphertext. */
 
 import { browser } from '$app/env';
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type IndexableType, type Table } from 'dexie';
 import type {
   GradeEntryRecord,
   GradeItemRecord,
@@ -22,9 +22,27 @@ import type {
   ParticipationNoteRecord,
   QueuedRequest,
   StudentRecord,
+  SubmissionBlobRecord,
   SubmissionRecord,
   WorkspaceManifestRecord,
 } from './schema';
+
+/** The sealed fields a hybrid submission keeps in `submissionBlobs` (issue #414). */
+export const SUBMISSION_BLOB_FIELDS = ['scanCt', 'scanIv', 'annotationCt', 'annotationIv'] as const;
+
+/** Splits a whole stored submission into its `submissions` row (presence flags set) and its blob row (null without blob fields); bytes are copied as they are. */
+export function splitSubmissionRow(row: SubmissionRecord): { meta: SubmissionRecord; blob: SubmissionBlobRecord | null } {
+  const meta: SubmissionRecord = { ...row, hasScan: Boolean(row.scanCt), hasAnnotations: Boolean(row.annotationCt) };
+  const blob: SubmissionBlobRecord = { id: row.id };
+  for (const field of SUBMISSION_BLOB_FIELDS) {
+    if (row[field] !== undefined) blob[field] = row[field];
+    delete meta[field];
+  }
+  return { meta, blob: Object.keys(blob).length > 1 ? blob : null };
+}
+
+/** Rows per step of the v21 split: each may carry a multi-MB scan. */
+const SPLIT_BATCH = 10;
 
 export class BlindGradeDB extends Dexie {
   exams!: Table<ExamRecord>;
@@ -35,6 +53,8 @@ export class BlindGradeDB extends Dexie {
   students!: Table<Record<string, unknown>>;
   examStudents!: Table<StudentRecord>;
   submissions!: Table<SubmissionRecord>;
+  /** Scans and annotation layers of `submissions`, one row per submission id (issue #414); read and written only through `submissionRows.ts`. */
+  submissionBlobs!: Table<SubmissionBlobRecord>;
   exerciseScores!: Table<ExerciseScoreRecord>;
   gradingReviews!: Table<GradingReviewRecord>;
   compiledPdfs!: Table<CompiledPdfRecord>;
@@ -248,6 +268,26 @@ export class BlindGradeDB extends Dexie {
     this.version(20).stores({
       participationNotes: 'id, courseId, studentId',
     });
+
+    // v21 (issue #414): scans and annotation layers move to `submissionBlobs`, so list reads stop cloning every scan out of IndexedDB. Ciphertext moves as is, so no key is needed; a throw aborts the whole upgrade and leaves v20 untouched.
+    this.version(21)
+      .stores({
+        submissionBlobs: 'id',
+      })
+      .upgrade(async (tx) => {
+        const rows = tx.table('submissions');
+        const blobs = tx.table('submissionBlobs');
+        // One batch after another (each step chains the next), so a large browser never holds every scan at once.
+        const moveFrom = async (after: IndexableType | undefined): Promise<void> => {
+          const batch = (await (after === undefined ? rows.orderBy('id') : rows.where('id').above(after)).limit(SPLIT_BATCH).toArray()) as SubmissionRecord[];
+          const last = batch.at(-1);
+          if (!last) return;
+          const split = batch.map(splitSubmissionRow);
+          await Promise.all([blobs.bulkPut(split.flatMap((s) => (s.blob ? [s.blob] : []))), rows.bulkPut(split.map((s) => s.meta))]);
+          return moveFrom(last.id);
+        };
+        await moveFrom(undefined);
+      });
   }
 }
 
@@ -264,6 +304,7 @@ export function vaultTables(): Table[] {
     db.students,
     db.examStudents,
     db.submissions,
+    db.submissionBlobs,
     db.exerciseScores,
     db.gradingReviews,
     db.auditLog,
@@ -282,7 +323,7 @@ export function vaultTables(): Table[] {
 
 /** Per-exam results that `hybrid` keeps only in this browser; moved and cleared exam by exam. */
 export function examResultTables(): Table[] {
-  return [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews];
+  return [db.examStudents, db.submissions, db.submissionBlobs, db.exerciseScores, db.gradingReviews];
 }
 
 /** Course data that `hybrid` keeps only in this browser (issues #374, #375, #389); moved and cleared as a whole. */

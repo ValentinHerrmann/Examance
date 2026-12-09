@@ -1,6 +1,7 @@
 """Auth integration tests (login, logout, session security)."""
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -207,7 +208,12 @@ async def test_a_refresh_cookie_cannot_skip_the_second_factor(
     await enrol_totp(db, teacher)
 
     token, jti = create_refresh_token(
-        teacher.id, teacher.email, teacher.role, amr=["password"]
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        amr=["password"],
+        auth_time=int(time.time()),
+        ttl_seconds=3600,
     )
     db.add(
         RefreshToken(
@@ -239,7 +245,9 @@ async def test_a_refresh_token_without_amr_fails_closed(
     teacher = await _create_test_teacher(db, "amr-less@example.com")
     await enrol_totp(db, teacher)
 
-    token, jti = create_refresh_token(teacher.id, teacher.email, teacher.role)
+    token, jti = create_refresh_token(
+        teacher.id, teacher.email, teacher.role, auth_time=int(time.time()), ttl_seconds=3600
+    )
     db.add(
         RefreshToken(
             jti=jti,
@@ -369,3 +377,34 @@ def test_only_a_passkey_completes_a_sign_in_on_its_own() -> None:
     assert satisfies(["password", "totp"])
     assert satisfies(["passkey", "password"])
     assert not satisfies([])
+
+
+@pytest.mark.asyncio
+async def test_session_responses_name_the_access_expiry(client: AsyncClient, db: AsyncSession) -> None:
+    """Issue #414: login and refresh tell the client when the access cookie expires, so it refreshes on demand."""
+    from datetime import timedelta
+
+    from app.config import settings
+
+    teacher = await _create_test_teacher(db, "access-expiry@example.com")
+    secret = await enrol_totp(db, teacher)
+    expected = timedelta(minutes=settings.ACCESS_TOKEN_TTL_MINUTES)
+
+    first = await client.post(
+        "/api/v1/auth/login", json={"email": teacher.email, "password": "s3cr3t!!-min12"}
+    )
+    assert first.json()["status"] == "factor_required"
+    # A half-finished sign-in holds no session, so no expiry.
+    assert first.json()["access_expires_at"] is None
+    client.cookies.update(first.cookies)
+
+    second = await client.post("/api/v1/auth/factor/totp", json={"code": current_code(secret)})
+    assert second.json()["status"] == "ok"
+    left = datetime.fromisoformat(second.json()["access_expires_at"]) - datetime.now(UTC)
+    assert abs(left - expected) < timedelta(seconds=30)
+    client.cookies.update(second.cookies)
+
+    refreshed = await client.post("/api/v1/auth/refresh")
+    assert refreshed.status_code == 200, refreshed.text
+    left = datetime.fromisoformat(refreshed.json()["access_expires_at"]) - datetime.now(UTC)
+    assert abs(left - expected) < timedelta(seconds=30)

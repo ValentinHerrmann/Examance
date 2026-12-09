@@ -148,22 +148,35 @@ export interface AssertionResult {
   prfOutput: Uint8Array | null;
 }
 
-/** Run an authentication ceremony, always asking for the PRF secret. `credentialIdB64` pins it to one passkey: wrapping needs *that* credential's PRF secret, and an account-wide prompt could yield a secret from the wrong passkey, sealing a wrap that never opens. */
+export interface AuthenticateOptions {
+  /** Pins the prompt to these passkeys: wrapping needs *that* credential's PRF secret, and an account-wide prompt could yield a secret from the wrong passkey, sealing a wrap that never opens. */
+  credentialIdsB64?: string[];
+  transports?: AuthenticatorTransport[];
+  /** `conditional`: the passkey autofill under the e-mail field; waits until the user picks one or `signal` aborts. */
+  mediation?: CredentialMediationRequirement;
+  signal?: AbortSignal;
+}
+
+/** Run an authentication ceremony, always asking for the PRF secret. */
 export async function authenticate(
   options: ServerOptions,
-  opts: { credentialIdB64?: string; transports?: AuthenticatorTransport[] } = {},
+  opts: AuthenticateOptions = {},
 ): Promise<AssertionResult> {
   const request = decodeRequestOptions(options.options_json);
-  if (opts.credentialIdB64 && request.publicKey) {
-    const descriptor: PublicKeyCredentialDescriptor = {
-      type: 'public-key',
-      id: toArrayBuffer(fromBase64url(stripBase64Padding(opts.credentialIdB64))),
-    };
-    if (opts.transports?.length) {
-      descriptor.transports = opts.transports;
-    }
-    request.publicKey.allowCredentials = [descriptor];
+  if (opts.credentialIdsB64?.length && request.publicKey) {
+    request.publicKey.allowCredentials = opts.credentialIdsB64.map((id) => {
+      const descriptor: PublicKeyCredentialDescriptor = {
+        type: 'public-key',
+        id: toArrayBuffer(fromBase64url(stripBase64Padding(id))),
+      };
+      if (opts.transports?.length) {
+        descriptor.transports = opts.transports;
+      }
+      return descriptor;
+    });
   }
+  if (opts.mediation) request.mediation = opts.mediation;
+  if (opts.signal) request.signal = opts.signal;
   const credential = (await navigator.credentials.get(request)) as PublicKeyCredential | null;
   if (!credential) {
     throw new Error('The passkey sign-in was cancelled.');
@@ -172,4 +185,39 @@ export async function authenticate(
     credentialJson: encodeAssertion(credential),
     prfOutput: readPrf(credential).output,
   };
+}
+
+/** The base64url id of the passkey that answered. */
+export function assertedCredentialId(assertion: AssertionResult): string {
+  return (JSON.parse(assertion.credentialJson) as { rawId: string }).rawId;
+}
+
+/** The user dismissed the browser's passkey dialog, it was refused without a gesture, or our own abort ended it. */
+export function isCeremonyCancelled(err: unknown): boolean {
+  if (err instanceof DOMException) {
+    return err.name === 'NotAllowedError' || err.name === 'AbortError';
+  }
+  return err instanceof Error && /cancelled/i.test(err.message);
+}
+
+/** Whether the browser offers passkeys in the e-mail field's autofill (conditional mediation). */
+export async function supportsPasskeyAutofill(): Promise<boolean> {
+  if (!isSupported()) return false;
+  const check = (PublicKeyCredential as { isConditionalMediationAvailable?: () => Promise<boolean> })
+    .isConditionalMediationAvailable;
+  try {
+    return typeof check === 'function' && (await check.call(PublicKeyCredential));
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this device has a built-in authenticator (phone, Windows Hello, Touch ID), where a passkey is the fastest way in. */
+export async function hasPlatformAuthenticator(): Promise<boolean> {
+  if (!isSupported()) return false;
+  try {
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  } catch {
+    return false;
+  }
 }

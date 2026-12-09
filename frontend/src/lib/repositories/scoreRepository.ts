@@ -10,6 +10,7 @@ import { serverDelete, serverWrite } from '#lib/repositories/serverWrite';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
+import { emitExamChanged } from '#lib/stores/examChanges';
 
 const submissionPath = (examId: string, submissionId: string) =>
   `/exams/${examId}/submissions/${submissionId}/scores`;
@@ -56,12 +57,16 @@ export const scoreRepository = {
     const unique = [...new Map(scores.map((s) => [s.exerciseId, s])).values()];
     const sealed = await Promise.all(unique.map((s) => encryptScore({ ...s, submissionId }, key)));
 
-    if (!resultsAreLocal()) {
-      return serverWrite('PUT', submissionPath(examId, submissionId), { scores: sealed.map(scoreToApi) }, { noQueue: opts.noQueue });
+    try {
+      if (!resultsAreLocal()) {
+        return await serverWrite('PUT', submissionPath(examId, submissionId), { scores: sealed.map(scoreToApi) }, { noQueue: opts.noQueue });
+      }
+      const existing = await db.exerciseScores.where('submissionId').equals(submissionId).toArray();
+      const idOf = new Map(existing.map((row) => [row.exerciseId, row.id]));
+      await db.exerciseScores.bulkPut(sealed.map((row) => ({ ...row, id: idOf.get(row.exerciseId) ?? row.id })));
+    } finally {
+      emitExamChanged(examId);
     }
-    const existing = await db.exerciseScores.where('submissionId').equals(submissionId).toArray();
-    const idOf = new Map(existing.map((row) => [row.exerciseId, row.id]));
-    await db.exerciseScores.bulkPut(sealed.map((row) => ({ ...row, id: idOf.get(row.exerciseId) ?? row.id })));
   },
 
   saveOne(examId: string, score: ExerciseScoreRecord, key: CryptoKey | null) {
@@ -70,9 +75,13 @@ export const scoreRepository = {
 
   async deleteOne(examId: string, submissionId: string, exerciseId: string, opts: DeleteOptions = {}): Promise<void> {
     markStatisticsDirty(examId);
-    if (!resultsAreLocal()) return serverDelete(`${submissionPath(examId, submissionId)}/${exerciseId}`, opts);
-    const rows = db.exerciseScores.where('submissionId').equals(submissionId).and((row) => row.exerciseId === exerciseId);
-    await captureLocal(opts, { kind: 'scores', examId, submissionId, rows: { exerciseScores: await rows.toArray() } });
-    await rows.delete();
+    try {
+      if (!resultsAreLocal()) return await serverDelete(`${submissionPath(examId, submissionId)}/${exerciseId}`, opts);
+      const rows = db.exerciseScores.where('submissionId').equals(submissionId).and((row) => row.exerciseId === exerciseId);
+      await captureLocal(opts, { kind: 'scores', examId, submissionId, rows: { exerciseScores: await rows.toArray() } });
+      await rows.delete();
+    } finally {
+      emitExamChanged(examId);
+    }
   },
 };

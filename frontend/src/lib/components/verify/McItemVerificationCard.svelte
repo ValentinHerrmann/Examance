@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { onMount, untrack } from "svelte";
   import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from "#lib/db/schema";
   import {
@@ -12,7 +13,6 @@
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
   import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
@@ -672,7 +672,7 @@
 />
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => {}} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} />
 {/if}
 
 <style>

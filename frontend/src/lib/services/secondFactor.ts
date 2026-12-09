@@ -1,36 +1,52 @@
 /** Factor steps shared by sign-in (`routes/unlock`) and password reset (`routes/reset-password`); each page keeps its own flow. A passkey's PRF secret (`unwrap`) can also open the vault. */
 import { ApiError } from "#lib/api/client";
 import type { AuthStep } from "#lib/api/mfa";
-import { loginOptions, verifyLogin } from "#lib/api/webauthn";
+import { loginOptions, verifyLogin, type CeremonyOptions } from "#lib/api/webauthn";
+import { timed } from "#lib/auth/unlockTrace";
 import { translate } from "#lib/i18n";
-import { authenticate } from "#lib/webauthn/client";
+import { assertedCredentialId, authenticate, type AssertionResult, type AuthenticateOptions } from "#lib/webauthn/client";
 
 export interface PasskeyUnwrap {
   credentialIdB64: string;
   prfOutput: Uint8Array;
 }
 
-/** The browser ceremony alone; `unwrap` is null when the authenticator returned no PRF secret. `legacy` uses a passkey of the old address (domain move). */
-export async function passkeyAssertion(opts: { legacy?: boolean } = {}) {
-  const options = await loginOptions(opts);
-  const assertion = await authenticate(options);
+export interface PasskeyAssertion {
+  options: CeremonyOptions;
+  assertion: AssertionResult;
+  unwrap: PasskeyUnwrap | null;
+}
+
+/** The browser ceremony alone; `unwrap` is null when the authenticator returned no PRF secret. `legacy` uses a passkey of the old address (domain move); `options` reuses prefetched ones (challenge TTL 300 s). */
+export async function passkeyAssertion(
+  opts: { legacy?: boolean; options?: CeremonyOptions } & Omit<AuthenticateOptions, 'transports'> = {},
+): Promise<PasskeyAssertion> {
+  const { legacy, options: prefetched, ...ceremony } = opts;
+  const options = prefetched ?? (await timed('options', () => loginOptions({ legacy })));
+  const assertion = await timed('ceremony', () => authenticate(options, ceremony));
   const unwrap: PasskeyUnwrap | null = assertion.prfOutput
-    ? { credentialIdB64: (JSON.parse(assertion.credentialJson) as { rawId: string }).rawId, prfOutput: assertion.prfOutput }
+    ? { credentialIdB64: assertedCredentialId(assertion), prfOutput: assertion.prfOutput }
     : null;
   return { options, assertion, unwrap };
 }
 
+/** The server's verdict on an assertion made as a sign-in factor. */
+export async function verifyPasskeyAssertion({ options, assertion, unwrap }: PasskeyAssertion): Promise<{ step: AuthStep; unwrap: PasskeyUnwrap | null }> {
+  const step = await timed('verify', () =>
+    verifyLogin({
+      handle: options.handle,
+      challenge_b64: options.challenge_b64,
+      credential_json: assertion.credentialJson,
+    }),
+  );
+  return { step, unwrap };
+}
+
 /** A passkey presented as a sign-in factor: the ceremony plus the server's verdict. */
 export async function signInWithPasskey(
-  opts: { legacy?: boolean } = {},
+  opts: { legacy?: boolean; options?: CeremonyOptions } = {},
 ): Promise<{ step: AuthStep; unwrap: PasskeyUnwrap | null }> {
-  const { options, assertion, unwrap } = await passkeyAssertion(opts);
-  const step = await verifyLogin({
-    handle: options.handle,
-    challenge_b64: options.challenge_b64,
-    credential_json: assertion.credentialJson,
-  });
-  return { step, unwrap };
+  return verifyPasskeyAssertion(await passkeyAssertion(opts));
 }
 
 /** Message for a refused authenticator or backup code. */

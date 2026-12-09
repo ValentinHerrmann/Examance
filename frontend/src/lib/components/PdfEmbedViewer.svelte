@@ -1,12 +1,12 @@
 <script lang="ts">
   // Chromeless PDF preview on EmbedPDF (WASM/PDFium) with wheel/pinch zoom and a zoom overlay; see `lib/pdf/embedpdf.ts`.
   import { onDestroy, untrack } from "svelte";
-  import {
-    ZoomMode,
+  // Type-only: a value import would pull the whole viewer into the eager graph.
+  import type {
+    EmbedPdfContainer,
     ZoomPlugin,
-    type EmbedPdfContainer,
-    type ZoomLevel,
-    type ZoomCapability,
+    ZoomLevel,
+    ZoomCapability,
   } from "@embedpdf/snippet";
   import { t } from "#lib/i18n";
   import { theme as appTheme } from "#lib/stores/theme";
@@ -42,7 +42,7 @@
   const triggerZoomOverlay = () => overlay?.show();
 
   function setZoom(choice: ZoomChoice) {
-    const levels: Record<ZoomChoice, ZoomLevel> = { actual: 1.0, "fit-width": ZoomMode.FitWidth, "fit-page": ZoomMode.FitPage };
+    const levels: Record<ZoomChoice, ZoomLevel> = { actual: 1.0, "fit-width": "fit-width" as ZoomLevel, "fit-page": "fit-page" as ZoomLevel };
     zoomCap?.requestZoom(levels[choice]);
   }
 

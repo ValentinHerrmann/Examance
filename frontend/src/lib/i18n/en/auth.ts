@@ -13,6 +13,20 @@ export const auth: Translations['auth'] = {
         enrolledPasskeySignIn: 'Passkey saved. Sign in with it once now to finish signing in.',
         enrolledEnterNextCode: 'Authenticator set up. Enter the next code from the app to finish signing in.',
         approvalPending: 'Your account is waiting for an administrator to approve it. You will get an email as soon as it is approved.',
+        resume: {
+            checking: 'Checking your session …',
+            title: 'Welcome back',
+            intro: 'You are still signed in as {email}. Unlock your data with a passkey or your password.',
+            notYou: 'Not you? Sign in again',
+        },
+        passkeyNudge: {
+            title: 'Sign in faster with a passkey',
+            body: 'This device can sign in with your fingerprint, face or device PIN. With a passkey, Examance opens in one tap from now on.',
+            add: 'Add passkey',
+            later: 'Not now',
+            added: 'Passkey saved. Next time it is all you need.',
+            failed: 'The passkey could not be created. You can add one later in the settings.',
+        },
         cloud: {
             email: 'Email',
             emailPlaceholder: 'teacher@school.example',

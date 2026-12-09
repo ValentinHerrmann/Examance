@@ -12,8 +12,13 @@ import type { StudentRecord } from '#lib/db/schema';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
+import { emitExamChanged } from '#lib/stores/examChanges';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey, joinKeys, pseudonymBase } from '#lib/crypto/pseudonymKey';
+import { mapInBatches } from '#lib/utils/batches';
+
+/** Exams whose student lists are read at once; a few in parallel without flooding the server. */
+const STUDENT_READ_BATCH = 6;
 
 /** The `POST /exams/{id}/students` body for a decrypted student; seals the identity under `key`. */
 export async function studentServerPayload(student: StudentRecord, key: CryptoKey | null) {
@@ -45,19 +50,23 @@ async function asKeyed(student: StudentRecord): Promise<StudentRecord> {
 }
 
 export const studentRepository = {
-  async getAll(key: CryptoKey | null): Promise<StudentRecord[]> {
+  /** Every exam's students; `knownExams` (the caller's already loaded list) saves a second `GET /exams`. */
+  async getAll(key: CryptoKey | null, knownExams?: readonly { id: string }[]): Promise<StudentRecord[]> {
     if (resultsAreLocal()) {
       const raw = await db.examStudents.toArray();
       return Promise.all(raw.map((st) => decryptStudent(st, key)));
     } else {
       // Per exam: no endpoint lists "every student" (the router is at /exams/{id}/students). A failed read throws; an empty list would let erasure and .bgproj exports run on partial data.
-      const exams = await examRepository.getAll(key);
-      const all: StudentRecord[] = [];
-      for (const exam of exams) {
-        all.push(...(await this.getByExamId(exam.id, key))); // NOSONAR: one request per exam in turn keeps the server load flat
-      }
-      return all;
+      const exams = knownExams ?? (await examRepository.getAll(key));
+      return (await mapInBatches(exams, STUDENT_READ_BATCH, (exam) => this.getByExamId(exam.id, key))).flat();
     }
+  },
+
+  /** Students per exam id in this browser's store, without decrypting: the hybrid counterpart of the summaries' `student_count`. */
+  async localCounts(): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    for (const examId of (await db.examStudents.orderBy('examId').keys()) as string[]) counts.set(examId, (counts.get(examId) ?? 0) + 1);
+    return counts;
   },
 
   async getByExamId(examId: string, key: CryptoKey | null): Promise<StudentRecord[]> {
@@ -112,6 +121,7 @@ export const studentRepository = {
         }
         await db.examStudents.put(encrypted);
       });
+      emitExamChanged(student.examId);
       return;
     }
 
@@ -121,6 +131,7 @@ export const studentRepository = {
     } catch (err) {
       enqueueOrThrow(err, `/exams/${student.examId}/students`, 'POST', payload);
     }
+    emitExamChanged(student.examId);
   },
 
   /** Deletes the student a stored record names (`pseudonymHmac` as stored, never re-keyed). Students live per exam on the server (`/exams/{id}/students/{hmac}`); there is no exam-less route (F12). */
@@ -167,5 +178,6 @@ export const studentRepository = {
     }
     // In every mode: a hybrid delete never reaches the server, and its own cleanup only knows version-2 keys. Best effort; an unrevoked link still expires.
     await revokeStudentResultShare(examId, target).catch((err) => console.warn('Could not revoke the student\'s result link:', err));
+    emitExamChanged(examId);
   },
 };

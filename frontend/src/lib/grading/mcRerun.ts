@@ -183,6 +183,25 @@ export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, 
   return true;
 }
 
+/** Re-reads every submission, one booklet at a time (issue #414): each scan is fetched right before its re-read and let go after, so only one is held; a failed fetch stops the run, never skips a paper silently. */
+export async function rereadEach(
+  submissions: readonly SubmissionRecord[],
+  deps: Omit<RereadDeps, "templates"> & { templatesOf: (versionId: string | undefined) => Promise<readonly OmrTemplateCandidate[]> },
+  counts: RereadCounts,
+  onProgress: (current: number, total: number) => void
+): Promise<void> {
+  const { templatesOf, ...shared } = deps;
+  let processed = 0;
+  for (const sub of submissions) {
+    onProgress(++processed, submissions.length);
+    const templates = await templatesOf(sub.versionId); // NOSONAR: loaded once per version
+    const held = sub.scanCt && sub.scanIv ? { ct: sub.scanCt, iv: sub.scanIv } : null;
+    // A row flagged without a scan has nothing to fetch.
+    const scan = held ?? (sub.hasScan === false ? null : await submissionRepository.getScan(deps.examId, sub.id)); // NOSONAR: one scan at a time keeps memory bounded
+    await rereadSubmission(scan ? { ...sub, scanCt: scan.ct, scanIv: scan.iv } : sub, { ...shared, templates }, counts); // NOSONAR: one booklet at a time keeps memory bounded
+  }
+}
+
 /** Re-reads one submission's MC answers with the templates of version *versionId* (absent = the default version), as `rereadSubmission` does; false when the version has no template, so nothing was read. */
 export async function rereadWithVersionTemplates(examId: string, submission: SubmissionRecord, versionId: string | null | undefined, key: CryptoKey): Promise<boolean> {
   const [candidates, mcExercises] = await Promise.all([versionCandidatesLoader(examId, key)(versionId), loadExamMcExercises(examId, key)]);

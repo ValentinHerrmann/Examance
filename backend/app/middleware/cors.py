@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.services.scan_storage import SCAN_IV_HEADER
 
 
 @lru_cache(maxsize=1)
@@ -36,5 +37,7 @@ def add_cors_middleware(app: FastAPI) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
         # Routers send the error code as a response header (``code``); cross-origin it is unreadable unless exposed here, which would hide errors.code.* localization and Retry-After from the SPA.
-        expose_headers=["code", "Retry-After", "Maintenance-Revision"],
+        expose_headers=["code", "Retry-After", "Maintenance-Revision", SCAN_IV_HEADER],
+        # Two hours, Chromium's cap: without it every credentialed request repeats its preflight after 10 minutes.
+        max_age=7200,
     )

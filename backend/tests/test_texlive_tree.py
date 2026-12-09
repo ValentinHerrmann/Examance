@@ -89,3 +89,16 @@ async def test_no_tree_answers_503(client: AsyncClient, db: AsyncSession, tmp_pa
     assert resp.status_code == 503
     assert resp.headers["code"] == "ERR_TEXLIVE_UNAVAILABLE"
     texlive_tree.tree_manifest.cache_clear()
+
+
+async def test_manifest_revalidates_by_version(client: AsyncClient, db: AsyncSession, fake_tree: Path) -> None:
+    """Issue #414: a browser holding the current manifest gets an empty 304, never a cached-for-good stale tree."""
+    await sign_in(client, db, "tree-index-etag@example.com")
+    first = await client.get("/api/v1/texlive/index.json")
+    assert first.headers["etag"] == f'"{first.json()["version"]}"'
+    assert first.headers["cache-control"] == "private, no-cache"
+    again = await client.get("/api/v1/texlive/index.json", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+    assert again.content == b""
+    stale = await client.get("/api/v1/texlive/index.json", headers={"If-None-Match": '"0000000000000000"'})
+    assert stale.status_code == 200

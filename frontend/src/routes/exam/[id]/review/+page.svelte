@@ -49,6 +49,8 @@
   // Null: automatic ("keep" when a chosen student has a link that is kept, else the default); a teacher's pick wins (issue #310).
   let expiryChoice = $state<string | null>(null);
   let includeSolution = $state(false);
+  let includeGradingKey = $state(false);
+  let includeStats = $state(false);
   // Students are addressed in German unless the teacher picks otherwise; the UI language does not decide it.
   let language = $state<Locale>("de");
   let includeCode = $state(false);
@@ -208,6 +210,8 @@
           allowDowngrade,
           studentKeys: selected,
           includeSolution: includeSolution && !sendsPdf && !!overview?.solutionAvailable,
+          includeGradingKey: includeGradingKey && !sendsPdf,
+          includeStats: includeStats && !sendsPdf && !!overview?.statsAvailable,
           artemis: currentChannel.id === "artemis" && artemisCourse ? { ...artemisCourse, mode: artemisMode } : undefined,
           language,
           includeCode: sendsMessage && !sendsPdf && factor !== "none" && includeCode,
@@ -413,6 +417,7 @@
           {sendsPdf}
           {sendsMessage}
           solutionAvailable={overview.solutionAvailable}
+          statsAvailable={overview.statsAvailable}
           {blockedCount}
           {factorMuted}
           chosenCount={chosenStudents.length}
@@ -420,6 +425,8 @@
           bind:factor
           bind:includeCode
           bind:includeSolution
+          bind:includeGradingKey
+          bind:includeStats
           bind:expiry={() => expiry, (v) => (expiryChoice = v)}
           {keptRange}
           {limitDays}

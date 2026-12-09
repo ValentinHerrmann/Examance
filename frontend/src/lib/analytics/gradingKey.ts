@@ -57,6 +57,23 @@ export function cutoffThreshold(minPercentage: number): number {
   return Math.ceil(minPercentage * 100 - 1e-6) / 100;
 }
 
+/** One row of a printed or shown grading key: the rounded threshold and, with a maximum, the points it takes. */
+export interface GradingKeyRow {
+  grade: string;
+  label: string;
+  minPercent: number;
+  /** Null when the maximum is unknown (several versions without a default maximum). */
+  minPoints: number | null;
+}
+
+/** The key best grade first, as the summary PDF and the student's result page show it. */
+export function gradingKeyRows(keyConfig: GradingKeyConfig | undefined, maxPoints: number | null): GradingKeyRow[] {
+  return sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs).map(({ grade, label, minPercentage }) => {
+    const minPercent = cutoffThreshold(minPercentage);
+    return { grade, label, minPercent, minPoints: maxPoints === null ? null : Math.round(maxPoints * minPercent) / 100 };
+  });
+}
+
 const GRADE_COLOR_RAMP = 6;
 
 /** CSS colour token for the `index`-th of `total` best-first buckets on the 6-step `--color-grade-1..6` ramp; keys with a different row count are scaled by position. */

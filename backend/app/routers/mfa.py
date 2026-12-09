@@ -1,7 +1,7 @@
 """MFA enrollment — /api/v1/mfa/*. Reachable from a half-finished sign-in as well as a full session: an account with fewer than two factors holds an ``enroll``-scoped token that reaches nothing else, so enrollment has to work from there."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 
 from app.dependencies import (
@@ -12,6 +12,7 @@ from app.dependencies import (
 )
 from app.middleware.rate_limit import limiter
 from app.models.key_envelope import KeyEnvelope
+from app.routers.auth import restart_as_only_session
 from app.schemas.mfa import (
     MfaBackupCodesResponse,
     MfaEnrollResponse,
@@ -154,6 +155,7 @@ async def regenerate_backup_codes(
 )
 async def disable_totp(
     request: Request,
+    response: Response,
     db: DB,
     session: PendingTeacher,
 ) -> None:
@@ -175,4 +177,6 @@ async def disable_totp(
         )
 
     await mfa_svc.disable(db, teacher.id)
+    # A session earned with the removed factor must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
+    await restart_as_only_session(db, response, session)
     await audit_svc.log(db, request, teacher, "MFA_DISABLED")

@@ -538,7 +538,7 @@ export const help = {
             },
             s2: {
                 h: 'Sitzungshygiene',
-                p1: 'Sperren Sie die Sitzung, wenn Sie den Rechner verlassen — danach bleiben keine entschlüsselten Daten im Speicher. Nach längerer Inaktivität geschieht das automatisch.',
+                p1: 'Sperren Sie die Sitzung, wenn Sie den Rechner verlassen — danach bleiben keine entschlüsselten Daten im Speicher. Nach längerer Inaktivität geschieht das automatisch; solange Ihre Anmeldung noch gilt (höchstens 7 Tage), öffnen Sie die Daten danach mit Passwort oder Passkey wieder, ohne sich neu anzumelden.',
             },
             s3: {
                 h: 'Aufbewahrung',

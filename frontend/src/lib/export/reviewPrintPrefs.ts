@@ -1,6 +1,7 @@
 /** The review print choice, remembered per browser: a convenience, so unreadable storage falls back to the default. */
 import { safeLocalStorage } from '#lib/utils/storage';
-import { DEFAULT_REVIEW_PRINT, type ReviewPrintOptions, type ReviewStrip } from './reviewPrint';
+import type { ReviewPrintOptions, ReviewStrip } from './reviewPrint';
+import { DEFAULT_REVIEW_PRINT } from './reviewPrintDefaults';
 
 /** `export`: raw exports and the scan page; `share`: the PDF re-sealed for the student. */
 export type ReviewPrintScope = 'export' | 'share';

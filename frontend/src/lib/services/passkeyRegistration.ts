@@ -32,7 +32,7 @@ export async function addPasskey(teacherId: string, nickname: string | null): Pr
       result.prfOutput ??
       (
         await authenticate(await loginOptions(), {
-          credentialIdB64: summary.credential_id_b64,
+          credentialIdsB64: [summary.credential_id_b64],
           transports: result.transports,
         })
       ).prfOutput;

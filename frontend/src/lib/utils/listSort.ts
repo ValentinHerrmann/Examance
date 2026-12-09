@@ -40,7 +40,7 @@ const examGrade = (e: ExamRecord) => e.grade || e.klasse;
 const examNewest = (a: ExamRecord, b: ExamRecord) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
 
 /** Sorted copy; never mutates the (raw state) input. */
-export function sortExams(exams: ExamRecord[], key: string): ExamRecord[] {
+export function sortExams<T extends ExamRecord>(exams: readonly T[], key: string): T[] {
   const out = [...exams];
   switch (key) {
     case "oldest":

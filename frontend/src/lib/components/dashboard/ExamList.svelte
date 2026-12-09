@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import type { LazyEntry } from "#lib/utils/lazyMap";
@@ -14,7 +15,6 @@
   import { examDateUnclear, schoolYearLabel, sectionExams, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import ExamSummary from "#lib/components/exam/ExamSummary.svelte";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import type { ExamLogoPreview } from "#lib/latex/logo";
 
   interface Props {
@@ -182,5 +182,5 @@
 {/snippet}
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onExerciseSaved?.()} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => onExerciseSaved?.()} />
 {/if}

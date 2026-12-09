@@ -8,7 +8,7 @@
   import { localSwitchPending, markLocalSwitch, moveToServerOnce, serverMovePending, storagePolicyStore, switchToLocalOnce } from "#lib/stores/storagePolicy";
   import { lowMemoryDevice } from "#lib/hardware/detect";
   import { workspaceStatusStore } from "#lib/stores/workspaceState";
-  import { engineFallbackStore } from "#lib/latex/compiler";
+  import { engineFallbackStore } from "#lib/latex/downloadProgress";
   import { safeSessionStorage } from "#lib/utils/storage";
 
   const OFFER_SHOWN_KEY = "bg_latex_server_offer_shown";

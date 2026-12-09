@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { scoreToWrite } from "#lib/grading/scoreInput";
   import { contentHref } from "#lib/utils/links";
@@ -13,7 +14,6 @@
   import { createAutosave } from "#lib/utils/autosave";
   import { gradeHref } from "#lib/utils/links";
   import { createSubmissionResolver } from "#lib/grading/submissionResolver";
-  import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import ScoreInputCell from "./ScoreInputCell.svelte";
 
   interface Props {
@@ -439,5 +439,5 @@
 </div>
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => onScoresChanged()} />
 {/if}

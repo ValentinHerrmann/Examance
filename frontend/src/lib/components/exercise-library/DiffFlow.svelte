@@ -11,6 +11,7 @@
   import { isServerBacked } from "#lib/utils/serverBacked";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { translate } from "#lib/i18n";
+  import { emitAllExamsChanged } from "#lib/stores/examChanges";
   import ExerciseDiffModal from "./ExerciseDiffModal.svelte";
 
   interface Props {
@@ -146,6 +147,7 @@
         updatedAt: new Date().toISOString(),
       };
       await db.exercises.put(await encryptExercise(updatedRecord, key));
+      emitAllExamsChanged();
       await onSaved();
     } catch (err: any) {
       error = translate(

@@ -1,11 +1,11 @@
 import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { loadExamExerciseSets } from "#lib/grading/mcExamLoad";
+import { loadExamExerciseSets, resolveExamExerciseSets } from "#lib/grading/mcExamLoad";
 import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { studentRepository } from "#lib/repositories/studentRepository";
 import { joinKey, joinKeys } from "#lib/crypto/pseudonymKey";
 import { loadLocalMcGroups } from "#lib/db/dbEncryption";
-import type { ExerciseRecord, OmrScoreMeta, SubmissionRecord } from "#lib/db/schema";
+import type { ExerciseRecord, OmrScoreMeta, StudentRecord, SubmissionRecord } from "#lib/db/schema";
 import type { OmrRunInfo } from "#lib/grading/omrSettings";
 import { formatStudentName } from "#lib/utils/studentQr";
 import { translate } from "#lib/i18n";
@@ -364,16 +364,26 @@ function summarizeQuestions(items: McDetectionItem[]) {
   return { perExercise: Array.from(perExerciseMap.values()), counts, qualityStats };
 }
 
+/** What a caller already read for the exam (the exam layout, issue #414); anything left out is loaded here. */
+export interface McStatsPreloaded {
+  /** The exam's own exercises, as `loadExamExercisesEncrypted` returns them. */
+  exercises?: ExerciseRecord[];
+  submissions?: SubmissionRecord[];
+  students?: StudentRecord[];
+}
+
 /** `items` has one entry per (submission, MC/SC/TF exercise) pair; `*Questions` counts use that granularity, while `totalMarkedBoxes`/`markedBoxes` sum `markedCount` per marked bubble. Don't conflate them: box counts as headline numbers scaled with marks per question regardless of confidence. */
 export async function computeMcVerificationStats(
   examId: string,
-  key: CryptoKey | null
+  key: CryptoKey | null,
+  preloaded: McStatsPreloaded = {}
 ): Promise<McVerificationStats> {
-  const [{ all: allExercises, mc: exercises }, submissions, students, mcGroups] = await Promise.all([
-    loadExamExerciseSets(examId, key),
-    submissionRepository.getByExamId(examId, key),
-    studentRepository.getByExamId(examId, key),
+  const [{ all: allExercises, mc: exercises }, submissions, students, mcGroups, scores] = await Promise.all([
+    preloaded.exercises ? resolveExamExerciseSets(examId, preloaded.exercises, key) : loadExamExerciseSets(examId, key),
+    preloaded.submissions ?? submissionRepository.getByExamId(examId, key),
+    preloaded.students ?? studentRepository.getByExamId(examId, key),
     loadLocalMcGroups(examId).catch(() => []),
+    scoreRepository.getByExamId(examId, key),
   ]);
 
   const exerciseById = new Map<string, ExerciseRecord>(exercises.map((e) => [e.id, e]));
@@ -384,7 +394,7 @@ export async function computeMcVerificationStats(
   const studentMap = await studentLabelMap(students);
   // Pure key derivations, so the labels resolve in parallel; `map` keeps the submission order.
   const labels = await Promise.all(submissions.map((sub) => submissionLabel(sub, studentMap)));
-  const scoresBySubmission = groupBySubmission(await scoreRepository.getByExamId(examId, key));
+  const scoresBySubmission = groupBySubmission(scores);
 
   const algoScores = new Map<number, McAlgorithmScore>();
   const tally: BoxTally = (algorithm, verdict, label) => {

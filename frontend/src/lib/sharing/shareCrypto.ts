@@ -6,6 +6,7 @@ import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { MissingSessionKeyError } from '#lib/db/decryptGuard';
 import { sha256Hex } from '#lib/crypto/hex';
+import type { GradingKeyRow } from '#lib/analytics/gradingKey';
 
 export type ShareFactor = 'none' | 'sticker' | 'code';
 
@@ -28,6 +29,21 @@ export interface ShareHeader {
   examTitle: string;
   /** v3: the items a student can object to; absent on older shares, which then show no form. */
   items?: ReviewItem[];
+  /** Issue #413: the grading key, points for this student's version; absent unless the teacher ticked it. */
+  gradingKey?: GradingKeyRow[];
+  /** Issue #413: class aggregates only, never a per-student value; absent unless the teacher ticked it. */
+  classStats?: ShareClassStats;
+}
+
+export interface ShareClassStats {
+  /** Results counted (fully and partly graded papers). */
+  count: number;
+  meanPoints: number | null;
+  /** This student's version maximum, for "x / max". */
+  maxPoints: number | null;
+  gradeAverage: number | null;
+  /** Papers per grade, best grade first. */
+  grades: { grade: string; label: string; count: number; minPercentage: number }[];
 }
 
 export interface SealedShare {

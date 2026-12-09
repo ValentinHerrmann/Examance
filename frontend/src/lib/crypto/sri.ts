@@ -18,7 +18,7 @@ async function loadManifest(): Promise<SriManifest> {
   return manifestCache;
 }
 
-/** Fetch a WASM buffer and verify its SHA-256 against the `packageKey` entry (e.g. "argon2-browser@1.18.0") of sri-manifest.json. @throws on manifest fetch failure, hash mismatch or download failure. */
+/** Fetch a WASM buffer and verify its SHA-256 against the `packageKey` entry (e.g. "zxing-wasm@1.2.3") of sri-manifest.json. @throws on manifest fetch failure, hash mismatch or download failure. */
 export async function fetchAndVerifyWasm(url: string, packageKey: string): Promise<ArrayBuffer> {
   const manifest = await loadManifest();
   const expectedHash = manifest.wasm[packageKey];

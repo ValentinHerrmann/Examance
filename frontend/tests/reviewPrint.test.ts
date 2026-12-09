@@ -6,7 +6,6 @@ import {
   BOTTOM_STRIP_HEIGHT_PT,
   bottomColumns,
   captionHeight,
-  DEFAULT_REVIEW_PRINT,
   layoutBlocks,
   NO_REVIEW_PRINT,
   pointsText,
@@ -20,6 +19,7 @@ import {
   toggleReviewOption,
   type ReviewLabels,
 } from '../src/lib/export/reviewPrint';
+import { DEFAULT_REVIEW_PRINT } from '../src/lib/export/reviewPrintDefaults';
 import { drawScissorLine, SCISSORS_GAP } from '../src/lib/pdf/labelKit';
 import { parseReviewPrint } from '../src/lib/export/reviewPrintPrefs';
 

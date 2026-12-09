@@ -3,6 +3,7 @@
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
 import { courseResultTables, db, examResultTables } from '#lib/db/db';
+import { ALL_BLOB_PARTS, deleteSubmissionRows, getSubmissionRows, putSubmissionRows, submissionTables } from '#lib/db/submissionRows';
 import {
   decryptReview,
   decryptScore,
@@ -17,12 +18,12 @@ import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, Submissio
 import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
-import { submissionServerPayload } from '#lib/repositories/submissionRepository';
+import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
-import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
+import { mapApiToStudentRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
 import { sessionStore } from '#lib/stores/session';
@@ -89,14 +90,15 @@ async function readServer(examId: string): Promise<ExamResults> {
   const k = key();
   const [rawStudents, rawSubmissions, rawScores, rawReviews] = await Promise.all([
     api.get<any[]>(`/exams/${examId}/students`, { silentError: true }),
-    api.get<any[]>(`/exams/${examId}/submissions?include_scans=true`, { silentError: true }),
+    // Scans and annotations are opt-in (issue #414): without them the move would drop every scan and marks layer.
+    fetchServerSubmissions(examId, { includeScans: true, includeAnnotations: true }),
     api.get<any[]>(`/exams/${examId}/scores`, { silentError: true }),
     api.get<any[]>(`/exams/${examId}/grading-reviews`, { silentError: true }),
   ]);
   return {
     students: await Promise.all(rawStudents.map((s) => decryptStudent(mapApiToStudentRecord(s, examId), k))),
     // Server submissions carry the scan sealed and the total in plaintext: already "decrypted" shape.
-    submissions: rawSubmissions.map((s) => mapApiToSubmissionRecord(s, examId)),
+    submissions: rawSubmissions,
     scores: await Promise.all(rawScores.map((s) => decryptScore(scoreFromApi(s), k))),
     reviews: await Promise.all(rawReviews.map((r) => decryptReview(reviewFromApi(r), k))),
   };
@@ -105,7 +107,7 @@ async function readServer(examId: string): Promise<ExamResults> {
 async function readLocal(examId: string): Promise<ExamResults> {
   const k = key();
   const students = await db.examStudents.where('examId').equals(examId).toArray();
-  const submissions = await db.submissions.where('examId').equals(examId).toArray();
+  const submissions = await getSubmissionRows(examId, ALL_BLOB_PARTS);
   const scores = await db.exerciseScores.where('submissionId').anyOf(submissions.map((s) => s.id)).toArray();
   const reviews = await db.gradingReviews.where('submissionId').anyOf(submissions.map((s) => s.id)).toArray();
   return {
@@ -133,9 +135,9 @@ async function writeLocal(results: ExamResults): Promise<void> {
   const scores = await Promise.all(results.scores.map((s) => encryptScore(s, k)));
   const reviews = await Promise.all(results.reviews.map((r) => encryptReview(r, k)));
   // Rows keep the server's pseudonym version; the re-key after the move keys any version-1 ones (issue #177).
-  await db.transaction('rw', [db.examStudents, db.submissions, db.exerciseScores, db.gradingReviews], async () => {
+  await db.transaction('rw', [db.examStudents, ...submissionTables(), db.exerciseScores, db.gradingReviews], async () => {
     await db.examStudents.bulkPut(students);
-    await db.submissions.bulkPut(submissions);
+    await putSubmissionRows(submissions);
     // Rows are identified by (submission, exercise) in both stores: keep a local row's id when one exists.
     for (const row of scores) {
       const existing = await db.exerciseScores // NOSONAR: rows are written in order inside one transaction
@@ -229,7 +231,7 @@ async function examIdsToMove(direction: MoveDirection): Promise<string[]> {
   }
   const ids = new Set<string>();
   (await db.examStudents.toArray()).forEach((s) => ids.add(s.examId));
-  (await db.submissions.toArray()).forEach((s) => ids.add(s.examId));
+  ((await db.submissions.orderBy('examId').uniqueKeys()) as string[]).forEach((id) => ids.add(id));
   return [...ids];
 }
 
@@ -430,7 +432,7 @@ export async function deleteOldCopy(
     const students = await db.examStudents.where('examId').anyOf(movedExams).delete();
     await db.exerciseScores.where('submissionId').anyOf(submissionIds).delete();
     await db.gradingReviews.where('submissionId').anyOf(submissionIds).delete();
-    await db.submissions.bulkDelete(submissionIds);
+    await deleteSubmissionRows(submissionIds as string[]);
     return { students, submissions: submissionIds.length };
   });
 }

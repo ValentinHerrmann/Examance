@@ -28,8 +28,15 @@ export async function wipeDatabase({ keepAuditLog = false } = {}): Promise<boole
   }
 }
 
-/** The one sign-out: keys first, so no later failure can leave the tab unlocked, then caches, the server session and (all-server) the local cache, then /unlock. The audit log stays: it is sealed and per owner. */
-export async function lockSession(): Promise<void> {
+export interface LockOptions {
+  /** False only for the idle lock: the server session stays so `/unlock` can resume it with one factor (docs/dev/fast_reopen.md). */
+  signOut?: boolean;
+}
+
+/** The one lock and sign-out: keys first, so no later failure can leave the tab unlocked, then caches, the server session (unless `signOut: false`) and (all-server) the local cache, then /unlock. The audit log stays: it is sealed and per owner. */
+export async function lockSession(opts?: LockOptions): Promise<void> {
+  // Anything but an explicit `false` signs out, so a button handing over its click event still revokes the session.
+  const signOut = opts?.signOut !== false;
   const allServer = get(storagePolicyStore).storageMode === 'all-server';
   timeUntilLock.set(null);
   sessionStore.lock();
@@ -37,7 +44,7 @@ export async function lockSession(): Promise<void> {
   // The next unlock decides afresh whether its session owns the workspace.
   workspaceStatusStore.set({ state: 'unchecked' });
   try {
-    await api.post('/auth/logout', undefined, { silentError: true }).catch(() => {});
+    if (signOut) await api.post('/auth/logout', undefined, { silentError: true }).catch(() => {});
     if (allServer) await wipeDatabase({ keepAuditLog: true });
     else await clearCompileCache();
   } finally {
@@ -94,7 +101,7 @@ async function tick(): Promise<void> {
   const remaining = remainingUntilLock(lastActivity, sharedLastActivity(), Date.now());
   if (remaining <= 0) {
     disarm();
-    await lockSession();
+    await lockSession({ signOut: false });
   } else if (remaining <= WARNING_THRESHOLD_MS) {
     timeUntilLock.set(Math.ceil(remaining / 1000));
   } else {

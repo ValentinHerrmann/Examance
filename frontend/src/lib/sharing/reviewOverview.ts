@@ -68,6 +68,23 @@ function statusOf(repliedAt: string | null, opened: boolean, items: ReviewOvervi
   return { status: done ? 'answered' : 'partial', answered, total };
 }
 
+/** A kept record's items and status, or null when it holds no objection to show. */
+function keptRecord(record: GradingReviewRecord, labels: Map<string, ReviewItem>) {
+  const unreadable = Boolean(record.decryptFailed);
+  const items = unreadable ? [] : recordItems(record, labels);
+  if (items.length === 0 && !unreadable) return null;
+  return { items, unreadable, ...statusOf(record.repliedAt, true, items, unreadable) };
+}
+
+/** Whether a kept record makes an open row when no live thread covers its student; labels never change the status. */
+export function keptRecordOpen(record: GradingReviewRecord): boolean {
+  const kept = keptRecord(record, new Map());
+  return kept !== null && kept.status !== 'answered';
+}
+
+/** Rows that still wait for the teacher (everything but `answered`). */
+export const openRowCount = (rows: readonly ReviewOverviewRow[]): number => rows.filter((r) => r.status !== 'answered').length;
+
 /** Sorted: open ones oldest first (they wait longest), answered ones newest first. */
 function byUrgency(a: ReviewOverviewRow, b: ReviewOverviewRow): number {
   if ((a.status === 'answered') !== (b.status === 'answered')) return a.status === 'answered' ? 1 : -1;
@@ -75,10 +92,10 @@ function byUrgency(a: ReviewOverviewRow, b: ReviewOverviewRow): number {
   return (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '');
 }
 
-/** Every objection of the exam: the current link's thread, else the one kept in the submission's record. */
-export async function loadReviewOverview(examId: string): Promise<ReviewOverviewRow[]> {
+/** Every objection of the exam: the current link's thread, else the one kept in the submission's record; `known` = the exam's records already read, so they are not read twice. */
+export async function loadReviewOverview(examId: string, known?: readonly GradingReviewRecord[]): Promise<ReviewOverviewRow[]> {
   const key = await sessionKey();
-  const [sources, records, submissions] = await Promise.all([loadReviewSources(examId, key), reviewRepository.listByExam(examId, key), submissionRepository.getByExamId(examId, key)]);
+  const [sources, records, submissions] = await Promise.all([loadReviewSources(examId, key), known ?? reviewRepository.listByExam(examId, key), submissionRepository.getByExamId(examId, key)]);
   const labels = new Map(sources.items.map((item) => [item.key, item]));
   const shares = new Map(sources.shares.map((share) => [share.id, share]));
   const studentKeys = await joinKeys(sources.students);
@@ -99,9 +116,9 @@ export async function loadReviewOverview(examId: string): Promise<ReviewOverview
   }
   for (const record of records) {
     const studentKey = keyBySub.get(record.submissionId);
-    const items = record.decryptFailed ? [] : recordItems(record, labels);
-    if (!studentKey || rows.has(studentKey) || (items.length === 0 && !record.decryptFailed)) continue;
-    rows.set(studentKey, { studentKey, submissionId: record.submissionId, name: studentName(students.get(studentKey)), ...statusOf(record.repliedAt, true, items, Boolean(record.decryptFailed)), submittedAt: record.submittedAt, repliedAt: record.repliedAt, reviewUntil: null, fromRecord: true, unreadable: Boolean(record.decryptFailed), items });
+    const kept = studentKey && !rows.has(studentKey) ? keptRecord(record, labels) : null;
+    if (!studentKey || !kept) continue;
+    rows.set(studentKey, { studentKey, submissionId: record.submissionId, name: studentName(students.get(studentKey)), ...kept, submittedAt: record.submittedAt, repliedAt: record.repliedAt, reviewUntil: null, fromRecord: true });
   }
   return [...rows.values()].sort(byUrgency);
 }

@@ -61,9 +61,11 @@
     const isStale = loadGuard.begin();
     const key = get(sessionStore).sessionKey;
     loadError = "";
+    // Independent reads run together (issue #414); the submission read reports its own failure.
+    const subsRead = loadExamSubmissions(id, key, isStale);
     try {
-      const record = (await loadExamEncrypted(id, key)) || null;
-      const exs = await loadExamExercisesEncrypted(id, key);
+      const [found, exs] = await Promise.all([loadExamEncrypted(id, key), loadExamExercisesEncrypted(id, key)]);
+      const record = found || null;
       if (isStale()) return;
       exam = record;
       // The first version's exercises: points and counts of one printed exam (issues #339, #348).
@@ -72,7 +74,7 @@
     } catch (err) {
       if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
     }
-    const loaded = await loadExamSubmissions(id, key, isStale);
+    const loaded = await subsRead;
     if (!loaded) return;
     submissions = loaded.submissions;
     submissionsLoadError = loaded.error;
