@@ -57,16 +57,16 @@ for (const o of OBJECTIONS) {
   if (done[key]) continue;
   const link = links.find((l) => l.name === o.name);
   if (!link) throw new Error(`no result link for ${o.name}`);
-  const { ctx, page } = await open({ profile: 'student' });
-  await page.goto(link.uri.replace(/^https?:\/\/[^/]+/, BASE));
-  await page.waitForTimeout(12000);
+  const { ctx, page } = await open({ profile: 'student' }); // NOSONAR: UI steps run in order in one browser
+  await page.goto(link.uri.replace(/^https?:\/\/[^/]+/, BASE)); // NOSONAR: UI steps run in order in one browser
+  await page.waitForTimeout(12000); // NOSONAR: UI steps run in order in one browser
   // One field per exercise and part, labelled "Aufgabe 4 (2 von 3 Punkten)"; an objection already sent stays editable ("Einspruch ändern").
   for (const t of await page.locator('textarea').all()) await t.fill(''); // NOSONAR: UI steps run in order in one browser
-  await page.getByRole('textbox', { name: o.label }).fill(o.text);
+  await page.getByRole('textbox', { name: o.label }).fill(o.text); // NOSONAR: UI steps run in order in one browser
   const send = page.getByRole('button', { name: /Einspruch (senden|einreichen|ändern)/ }).first();
-  if (await send.isEnabled()) await send.click(); // disabled when the objection already reads like this
-  await page.waitForTimeout(3000);
-  await ctx.close();
+  if (await send.isEnabled()) await send.click(); // disabled when the objection already reads like this // NOSONAR: UI steps run in order in one browser
+  await page.waitForTimeout(3000); // NOSONAR: UI steps run in order in one browser
+  await ctx.close(); // NOSONAR: UI steps run in order in one browser
   done[key] = true;
   writeState('progress.json', done);
   console.log('objection', o.name);

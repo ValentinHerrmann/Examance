@@ -32,7 +32,7 @@ async function clearForAgent() {
   await page.goto(BASE + '/trash');
   await page.waitForTimeout(4000);
   const first = page.locator('main').getByText(/^Punkte von /).first();
-  while (await first.count()) {
+  while (await first.count()) { // NOSONAR: UI steps run in order in one browser
     // Newest first: the first entry's button purges a score reset, never the exam listed below them.
     await page.getByRole('button', { name: /Endgültig löschen/ }).first().click(); // NOSONAR: UI steps run in order in one browser
     await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Endgültig löschen' }).click(); // NOSONAR

@@ -212,10 +212,12 @@ async function loadArchivedRoster(key: CryptoKey | null, onlyExams: Set<string> 
 }
 
 async function scopedAuditTargets(
+  onlyExams: Set<string> | null,
   exams: { id: string }[],
   students: Parameters<typeof joinKey>[0][],
   submissions: { id: string }[]
-): Promise<Set<string>> {
+): Promise<Set<string> | null> {
+  if (!onlyExams) return null;
   return new Set<string>([
     ...exams.map((e) => e.id),
     // Audit entries name a student by its join key (gdpr/erasure.ts, subjectAccess.ts).
@@ -254,7 +256,7 @@ export async function packProject(
   const exerciseScores = await scoreRepository.getAll(exams.map((e) => e.id), key);
   const gradingReviews = (await Promise.all(exams.map((e) => reviewRepository.listByExam(e.id, key)))).flat();
   // A single-exam archive keeps only entries about that exam, its students or its submissions.
-  const auditTargets = onlyExams ? await scopedAuditTargets(exams, students, submissions) : null;
+  const auditTargets = await scopedAuditTargets(onlyExams, exams, students, submissions);
   const auditLogs = await loadAuditLogs(key, auditTargets);
   // Kept anonymous statistics of the exams in scope (issue #238); the importer prefers rebuilding them from results.
   const examStatistics = await loadArchivedStatistics(key, new Set(exams.map((e) => e.id)), report);

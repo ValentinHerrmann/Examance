@@ -18,7 +18,7 @@ async function zoomIn(page, steps) {
   for (let i = 0; i < steps; i++) { await page.getByRole('button', { name: /Vergrößern/ }).first().click(); await page.waitForTimeout(500); } // NOSONAR: UI steps run in order in one browser
 }
 
-async function teacher() {
+async function teacher() { // NOSONAR: a linear list of UI steps
   const { ctx, page } = await open({ profile: 'berger', width: 1280, height: 800 });
   await login(page, 'berger');
 
@@ -145,24 +145,24 @@ async function snippets() {
   // The exact PDF carries no caret or selection; the drawn-pages choice is restored below, since it is saved for the account.
   let exact = false;
   for (const [tab, chip, key] of picks) { // NOSONAR: UI steps run in order in one browser
-    await setCodeMirror(page, ed, '\\begin{Aufgabe}{Beispiel}\n\n\\end{Aufgabe}');
-    await page.keyboard.press('Control+Home');
-    await page.keyboard.press('ArrowDown');
-    await ed.getByRole('group', { name: 'Fach-Bausteine' }).getByRole('button', { name: tab, exact: true }).click();
-    await page.waitForTimeout(500);
+    await setCodeMirror(page, ed, '\\begin{Aufgabe}{Beispiel}\n\n\\end{Aufgabe}'); // NOSONAR: UI steps run in order in one browser
+    await page.keyboard.press('Control+Home'); // NOSONAR: UI steps run in order in one browser
+    await page.keyboard.press('ArrowDown'); // NOSONAR: UI steps run in order in one browser
+    await ed.getByRole('group', { name: 'Fach-Bausteine' }).getByRole('button', { name: tab, exact: true }).click(); // NOSONAR: UI steps run in order in one browser
+    await page.waitForTimeout(500); // NOSONAR: UI steps run in order in one browser
     const button = ed.getByRole('button', { name: chip, exact: true }).first();
-    await page.mouse.move(5, 5);
-    await page.waitForTimeout(300);
-    await button.screenshot({ path: path.join(OUT, `snippet-${key}-chip.png`) });
-    await button.click();
-    await ed.locator('.cm-content').first().click();
-    await page.keyboard.press('Control+End'); // the placeholder selection would show on the page; the end of the source maps to nothing printed
-    await page.mouse.move(5, 5);
-    await ed.getByRole('button', { name: /Live-Vorschau PDF/ }).click();
+    await page.mouse.move(5, 5); // NOSONAR: UI steps run in order in one browser
+    await page.waitForTimeout(300); // NOSONAR: UI steps run in order in one browser
+    await button.screenshot({ path: path.join(OUT, `snippet-${key}-chip.png`) }); // NOSONAR: UI steps run in order in one browser
+    await button.click(); // NOSONAR: UI steps run in order in one browser
+    await ed.locator('.cm-content').first().click(); // NOSONAR: UI steps run in order in one browser
+    await page.keyboard.press('Control+End'); // the placeholder selection would show on the page; the end of the source maps to nothing printed // NOSONAR: UI steps run in order in one browser
+    await page.mouse.move(5, 5); // NOSONAR: UI steps run in order in one browser
+    await ed.getByRole('button', { name: /Live-Vorschau PDF/ }).click(); // NOSONAR: UI steps run in order in one browser
     for (let k = 0; k < 30 && (await page.getByText(/Kompiliert/).count()); k++) await page.waitForTimeout(2000); // NOSONAR: sequential poll for the compile to settle
-    await page.waitForTimeout(9000);
-    if (!exact) { await ed.getByText('Exaktes PDF', { exact: true }).click(); exact = true; await page.waitForTimeout(6000); }
-    await page.screenshot({ path: path.join(OUT, `snippet-${key}-full.png`) });
+    await page.waitForTimeout(9000); // NOSONAR: UI steps run in order in one browser
+    if (!exact) { await ed.getByText('Exaktes PDF', { exact: true }).click(); exact = true; await page.waitForTimeout(6000); } // NOSONAR: UI steps run in order in one browser
+    await page.screenshot({ path: path.join(OUT, `snippet-${key}-full.png`) }); // NOSONAR: UI steps run in order in one browser
   }
   await ed.getByText('Gezeichnete Seiten', { exact: true }).click();
   await page.waitForTimeout(1500);

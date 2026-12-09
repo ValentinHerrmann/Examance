@@ -24,7 +24,7 @@ await page.waitForTimeout(6000);
 const examByName = await page.locator('main tbody tr').evaluateAll((rows) =>
   Object.fromEntries(rows.map((r) => [...r.querySelectorAll('th,td')].map((c) => c.innerText.trim())).filter((c) => /^\d/.test(c[1] ?? '')).map((c) => [c[0], c[1]])));
 
-const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) => {
+const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) => { // NOSONAR: a linear list of UI steps
   const { sessionStore } = await import('/src/lib/stores/session.ts'); // NOSONAR: runs in the browser, a URL path on the Vite dev server
   const { gradeItemRepository, gradeEntryRepository } = await import('/src/lib/repositories/gradebookRepository.ts'); // NOSONAR: as above
   const { rosterStudentRepository, enrolmentRepository } = await import('/src/lib/repositories/rosterRepository.ts'); // NOSONAR: as above
@@ -41,7 +41,7 @@ const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) =>
     const p = plan[item.title];
     if (!p) continue;
     const [title, date, pos] = p;
-    await gradeItemRepository.save(strip({ ...item, title, date }), key);
+    await gradeItemRepository.save(strip({ ...item, title, date }), key); // NOSONAR: UI steps run in order in one browser
     for (const s of students) {
       const exam = examByName[s.studentName];
       const sign = { '+': -0.3, '-': 0.3 }[exam?.slice(-1)] ?? 0;
@@ -60,7 +60,7 @@ const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) =>
       if (pos === 4 && h % 9 === 0) continue;
       const entry = { ...(old ? strip(old) : { id: crypto.randomUUID(), itemId: item.id, studentId: s.id }), value, tendency, note: old?.note };
       if (!tendency) delete entry.tendency;
-      await gradeEntryRepository.save(entry, key);
+      await gradeEntryRepository.save(entry, key); // NOSONAR: UI steps run in order in one browser
       written++;
     }
   }

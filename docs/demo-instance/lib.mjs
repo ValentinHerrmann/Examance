@@ -312,7 +312,7 @@ export async function createToken({ contentOnly = false } = {}) {
   const rounds = contentOnly ? 0 : 3;
   for (let round = 0; round < rounds; round++) {
     const boxes = d.locator('input[type=checkbox]:not(:checked):not(:disabled)');
-    const n = await boxes.count();
+    const n = await boxes.count(); // NOSONAR: UI steps run in order in one browser
     for (let i = 0; i < n; i++) await boxes.first().check(); // NOSONAR: UI steps run in order in one browser
   }
   await d.locator('input[type=password]').fill(ACCOUNTS.berger.password);

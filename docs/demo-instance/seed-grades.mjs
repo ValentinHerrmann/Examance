@@ -176,7 +176,7 @@ async function sheets() {
   if (done.sheets) return;
   for (const sh of SHEETS) {
     const r = await page.request.post(`${BASE}/api/v1/criterion-sheets`, { data: { id: crypto.randomUUID(), ...sh } }); // NOSONAR: one request after another
-    if (!r.ok()) throw new Error(`criterion sheet: ${r.status()} ${await r.text()}`);
+    if (!r.ok()) throw new Error(`criterion sheet: ${r.status()} ${await r.text()}`); // NOSONAR: UI steps run in order in one browser
   }
   flag('sheets');
 }
@@ -228,7 +228,7 @@ async function level(title, n) {
 }
 
 /** "Bewerten": groups 1 and 2 (past) completely, group 3 (today) only its content, so the tab opens on work in progress. */
-async function gradeTalks(sheetId) {
+async function gradeTalks(sheetId) { // NOSONAR: a linear list of UI steps
   if (done['talks-q12']) return;
   await page.goto(`${BASE}/courses/${COURSES.q12}/grades/sheets/${sheetId}?tab=grade`);
   await page.waitForTimeout(3000);
@@ -288,8 +288,8 @@ async function seating(names) {
   for (const [r0, c0] of [[1, 1], [1, 4], [1, 7], [4, 1], [4, 4], [4, 7]]) for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) order.push(`Reihe ${r0 + dr}, Spalte ${c0 + dc}`);
   for (const [i, name] of names.entries()) {
     await d.getByRole('button', { name, exact: true }).click(); // NOSONAR: UI steps run in order in one browser
-    await d.getByRole('button', { name: new RegExp(String.raw`^${order[i]}\b`) }).first().click();
-    await page.waitForTimeout(300);
+    await d.getByRole('button', { name: new RegExp(String.raw`^${order[i]}\b`) }).first().click(); // NOSONAR: UI steps run in order in one browser
+    await page.waitForTimeout(300); // NOSONAR: UI steps run in order in one browser
   }
   await page.waitForTimeout(2500);
   await d.getByRole('button', { name: 'Schließen' }).click();
@@ -308,7 +308,7 @@ async function symbols(key) {
   await page.waitForTimeout(1500);
   for (const drop of ['--', '++']) {
     const inputs = d.getByLabel('Symbol', { exact: true });
-    const values = await inputs.evaluateAll((els) => els.map((e) => e.value));
+    const values = await inputs.evaluateAll((els) => els.map((e) => e.value)); // NOSONAR: UI steps run in order in one browser
     const i = values.indexOf(drop);
     if (i >= 0) await d.getByRole('button', { name: 'Symbol entfernen' }).nth(i).click(); // NOSONAR: UI steps run in order in one browser
   }
@@ -322,7 +322,7 @@ async function symbols(key) {
 }
 
 /** A participation period and notes over eight lessons, so every row shows a suggestion. */
-async function participation() {
+async function participation() { // NOSONAR: a linear list of UI steps
   for (const key of Object.keys(WORTH)) await symbols(key); // NOSONAR: UI steps run in order in one browser
   await page.goto(P9C());
   await page.waitForTimeout(5000);
@@ -336,22 +336,22 @@ async function participation() {
   if (!done['notes-9c']) {
     for (const [l, date] of LESSONS.entries()) {
       await page.getByLabel('Unterrichtsdatum').fill(date); // NOSONAR: UI steps run in order in one browser
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(800); // NOSONAR: UI steps run in order in one browser
       for (const [i, name] of names.entries()) {
         if ((i * 7 + l * 3) % 5 > 2 && i % 4 !== 1) continue; // about half the class speaks up per lesson
         await page.getByRole('button', { name: new RegExp(`^${name}, Einträge`) }).click(); // NOSONAR: UI steps run in order in one browser
         const d = page.getByRole('dialog').last();
-        await d.getByText(/^Eintrag für /).waitFor();
+        await d.getByText(/^Eintrag für /).waitFor(); // NOSONAR: UI steps run in order in one browser
         const sym = SYMBOLS[(i * 3 + l * 5) % SYMBOLS.length];
         if ((i + l) % 9 === 0) {
-          await d.locator('textarea').fill(COMMENTS[(i + l) % COMMENTS.length]);
-          await d.getByRole('button', { name: sym, exact: true }).click();
-          await d.getByRole('button', { name: 'Speichern' }).click();
+          await d.locator('textarea').fill(COMMENTS[(i + l) % COMMENTS.length]); // NOSONAR: UI steps run in order in one browser
+          await d.getByRole('button', { name: sym, exact: true }).click(); // NOSONAR: UI steps run in order in one browser
+          await d.getByRole('button', { name: 'Speichern' }).click(); // NOSONAR: UI steps run in order in one browser
         } else {
-          await d.getByRole('button', { name: sym, exact: true }).click();
+          await d.getByRole('button', { name: sym, exact: true }).click(); // NOSONAR: UI steps run in order in one browser
         }
-        await d.waitFor({ state: 'hidden' });
-        await page.waitForTimeout(400);
+        await d.waitFor({ state: 'hidden' }); // NOSONAR: UI steps run in order in one browser
+        await page.waitForTimeout(400); // NOSONAR: UI steps run in order in one browser
       }
     }
     flag('notes-9c');
@@ -365,9 +365,9 @@ async function participation() {
     for (const name of names.slice(0, 3)) {
       const row = page.locator('li').filter({ has: page.getByText(name, { exact: true }) });
       const sel = row.locator('select');
-      const opt = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value).find(Boolean));
+      const opt = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value).find(Boolean)); // NOSONAR: UI steps run in order in one browser
       await sel.selectOption(opt); // NOSONAR: UI steps run in order in one browser
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1500); // NOSONAR: UI steps run in order in one browser
     }
     flag('takeover-9c');
   }
@@ -384,7 +384,7 @@ async function lateScans() {
     const lines = rows.map((s) => { const [last, first] = s.name.split(', '); return `${first};${last};Teilnehmer/in${s.id};${s.email}`; });
     fs.writeFileSync(csv, ['Vorname;Nachname;ID;E-Mail-Adresse', ...lines].join('\n'));
     await page.locator('main input[type=file]').first().setInputFiles(csv);
-    await page.getByText(/\d+ neu, \d{1,4} aktualisiert/).waitFor();
+    await page.getByText(/ neu, \d{1,4} aktualisiert/).waitFor();
     await page.getByRole('button', { name: /^Übernehmen$/ }).last().click();
     await page.getByText(`Schüler (${rows.length})`).waitFor({ timeout: 30000 });
   }
@@ -394,10 +394,10 @@ async function lateScans() {
   await page.waitForTimeout(8000);
   for (const n of [1, 2, 3]) {
     await page.locator('#scanFiles').setInputFiles(path.join(STATE, `scan-10a-late-${n}.pdf`)); // NOSONAR: UI steps run in order in one browser
-    await page.getByText(/Fertig!/).last().waitFor({ timeout: 300000 });
-    await page.waitForTimeout(4000);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(1000);
+    await page.getByText(/Fertig!/).last().waitFor({ timeout: 300000 }); // NOSONAR: UI steps run in order in one browser
+    await page.waitForTimeout(4000); // NOSONAR: UI steps run in order in one browser
+    await page.keyboard.press('Escape'); // NOSONAR: UI steps run in order in one browser
+    await page.waitForTimeout(1000); // NOSONAR: UI steps run in order in one browser
   }
   flag('late-10a');
 }

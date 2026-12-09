@@ -12,7 +12,7 @@ const want = (n) => !only.length || only.includes(n);
 const any = (names) => names.some(want);
 const sheet = (tab) => `/courses/${courses.q12}/grades/sheets/${sheets.q12}?tab=${tab}`;
 
-async function desktop() {
+async function desktop() { // NOSONAR: a linear list of UI steps
   const T = ['home', 'gradebook', 'grade-import', 'grade-scheme', 'rubric-editor', 'presentation-plan', 'rubric-grading', 'presentation-results', 'seating-plan', 'participation-list', 'scan-merge', 'scan-tilt', 'exam-font-size', 'stamp-preview'];
   if (!any(T)) return;
   const { ctx, page } = await open({ profile: 'berger' });

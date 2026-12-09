@@ -62,7 +62,7 @@ async function submissionOf(page, key, name) {
   return (await row.locator('td[title^="Abgabe-ID: "]').getAttribute('title')).replace('Abgabe-ID: ', '');
 }
 
-async function teacher() {
+async function teacher() { // NOSONAR: a linear list of UI steps
   const T = ['dashboard', 'library', 'editor', 'editor-mc', 'exam-new', 'exam-setup', 'exam-overview', 'layout', 'print', 'courses', 'course', 'rollover', 'exam-students', 'timer', 'scan', 'grading', 'grading-start', 'grading-pass', 'ai-review', 'mc-review', 'results', 'paper', 'share', 'objections', 'objection-reply', 'analytics', 'shared', 'share-confirm', 'trash', 'agents', 'agent-token'];
   if (!any(T)) return;
   const { ctx, page } = await open({ profile: 'berger' });
