@@ -428,8 +428,9 @@
       onSaved={offerUndo}
       onMove={moveCell}
       onAll={() => {
+        const itemId = c.item.id;
         cell = null;
-        entry = { itemId: c.item.id };
+        entry = { itemId };
       }}
       onClose={() => (cell = null)}
     />
