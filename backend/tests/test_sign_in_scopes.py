@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -132,10 +133,20 @@ async def test_reusing_a_revoked_refresh_token_revokes_every_session(
         )
 
     stolen, stolen_jti = create_refresh_token(
-        teacher.id, teacher.email, teacher.role, amr=["password", "totp"]
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        amr=["password", "totp"],
+        auth_time=int(time.time()),
+        ttl_seconds=3600,
     )
     live, live_jti = create_refresh_token(
-        teacher.id, teacher.email, teacher.role, amr=["password", "totp"]
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        amr=["password", "totp"],
+        auth_time=int(time.time()),
+        ttl_seconds=3600,
     )
     db.add(_row(stolen, stolen_jti, revoked=True))
     db.add(_row(live, live_jti, revoked=False))

@@ -1,6 +1,7 @@
 """Auth integration tests (login, logout, session security)."""
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -207,7 +208,12 @@ async def test_a_refresh_cookie_cannot_skip_the_second_factor(
     await enrol_totp(db, teacher)
 
     token, jti = create_refresh_token(
-        teacher.id, teacher.email, teacher.role, amr=["password"]
+        teacher.id,
+        teacher.email,
+        teacher.role,
+        amr=["password"],
+        auth_time=int(time.time()),
+        ttl_seconds=3600,
     )
     db.add(
         RefreshToken(
@@ -239,7 +245,9 @@ async def test_a_refresh_token_without_amr_fails_closed(
     teacher = await _create_test_teacher(db, "amr-less@example.com")
     await enrol_totp(db, teacher)
 
-    token, jti = create_refresh_token(teacher.id, teacher.email, teacher.role)
+    token, jti = create_refresh_token(
+        teacher.id, teacher.email, teacher.role, auth_time=int(time.time()), ttl_seconds=3600
+    )
     db.add(
         RefreshToken(
             jti=jti,
