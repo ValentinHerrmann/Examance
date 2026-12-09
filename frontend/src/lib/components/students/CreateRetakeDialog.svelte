@@ -14,6 +14,7 @@
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { sessionStore } from "#lib/stores/session";
+  import { emitExamChanged } from "#lib/stores/examChanges";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import { formatStudentName } from "#lib/utils/studentQr";
 
@@ -91,6 +92,7 @@
       if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
     });
     await api.patch(`/exams/${next.id}`, { ...body, page_codes: true }, { silentError: true });
+    emitExamChanged(next.id);
     return { version, baseId: versionsOf(stored).length === 1 ? defaultVersion(stored).id : null };
   }
 

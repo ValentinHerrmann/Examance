@@ -162,8 +162,9 @@ async function loadScope(key: CryptoKey | null, onlyExams: Set<string> | null) {
     return {
       exams: allExams,
       library: await loadExercisesEncrypted(key),
-      students: await loadStudentsEncrypted(key),
-      submissions: await loadSubmissionsEncrypted(key, { includeScans: true }),
+      // The exam list is known: no second and third `GET /exams`.
+      students: await loadStudentsEncrypted(key, allExams),
+      submissions: await loadSubmissionsEncrypted(key, { includeScans: true, includeAnnotations: true }, allExams),
     };
   }
   const exams = allExams.filter((e) => onlyExams.has(e.id));
@@ -172,7 +173,7 @@ async function loadScope(key: CryptoKey | null, onlyExams: Set<string> | null) {
     exams,
     library: [] as ExerciseRecord[],
     students: await perExam((id) => studentRepository.getByExamId(id, key)),
-    submissions: await perExam((id) => submissionRepository.getByExamId(id, key, { includeScans: true })),
+    submissions: await perExam((id) => submissionRepository.getByExamId(id, key, { includeScans: true, includeAnnotations: true })),
   };
 }
 

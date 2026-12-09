@@ -1004,6 +1004,108 @@
         }
       }
     },
+    "/api/v1/exams/summaries": {
+      "get": {
+        "tags": [
+          "exams"
+        ],
+        "summary": "List Exam Summaries",
+        "description": "The same exams as `GET /exams` without LaTeX, exercises and MC groups, plus their counts: for overviews (issue #414).",
+        "operationId": "list_exam_summaries_api_v1_exams_summaries_get",
+        "parameters": [
+          {
+            "name": "grade",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamSummaryResponse"
+                  },
+                  "title": "Response List Exam Summaries Api V1 Exams Summaries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exams/{exam_id}/duplicate": {
       "post": {
         "tags": [
@@ -1614,6 +1716,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "The client's copy (If-None-Match) is the current tree."
           },
           "422": {
             "description": "Validation Error",
@@ -6842,11 +6947,23 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id} to fetch one scan's bytes on demand.",
+              "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand.",
               "default": false,
               "title": "Include Scans"
             },
-            "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id} to fetch one scan's bytes on demand."
+            "description": "Include scan_ciphertext_b64/scan_iv_b64 for every submission. Off by default: the scan PDF is the bulk of a submission's payload, so an overview listing all of an exam's submissions must not ship every scan just to show a table. Use has_scan for a presence indicator, and GET /exams/{id}/submissions/{sub_id}/scan to fetch one scan's bytes on demand."
+          },
+          {
+            "name": "include_annotations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include annotation_ciphertext_b64 for every submission. Off by default (issue #414): has_annotations tells whether a layer exists and annotation_iv_b64 which one, so a client fetches a layer only when it opens that submission (GET /exams/{id}/submissions/{sub_id}).",
+              "default": false,
+              "title": "Include Annotations"
+            },
+            "description": "Include annotation_ciphertext_b64 for every submission. Off by default (issue #414): has_annotations tells whether a layer exists and annotation_iv_b64 which one, so a client fetches a layer only when it opens that submission (GET /exams/{id}/submissions/{sub_id})."
           },
           {
             "name": "access_token",
@@ -6991,6 +7108,18 @@
             }
           },
           {
+            "name": "include_scan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include scan_ciphertext_b64. Pass false to read only the annotation layer and fetch the scan as raw bytes from GET .../{sub_id}/scan (issue #414).",
+              "default": true,
+              "title": "Include Scan"
+            },
+            "description": "Include scan_ciphertext_b64. Pass false to read only the annotation layer and fetch the scan as raw bytes from GET .../{sub_id}/scan (issue #414)."
+          },
+          {
             "name": "access_token",
             "in": "cookie",
             "required": false,
@@ -7090,6 +7219,75 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/submissions/{sub_id}/scan": {
+      "get": {
+        "tags": [
+          "submissions"
+        ],
+        "summary": "Get Submission Scan",
+        "description": "The sealed scan as raw bytes (issue #414): a third smaller than base64 in JSON and never parsed.",
+        "operationId": "get_submission_scan_api_v1_exams__exam_id__submissions__sub_id__scan_get",
+        "parameters": [
+          {
+            "name": "sub_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sub Id"
+            }
+          },
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sealed scan as raw bytes; its AES-GCM IV (base64) is in `X-Scan-Iv`.",
+            "content": {
+              "application/vnd.examance.sealed": {}
+            }
+          },
+          "404": {
+            "description": "No such live submission in an own exam, or it has no scan."
           },
           "422": {
             "description": "Validation Error",
@@ -14072,6 +14270,18 @@
               }
             ],
             "title": "Needs Key Recovery"
+          },
+          "access_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Expires At"
           }
         },
         "type": "object",
@@ -16006,9 +16216,476 @@
             "type": "string",
             "title": "Title"
           },
+          "compilation_status": {
+            "type": "string",
+            "title": "Compilation Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Retention Until"
+          },
+          "testart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Testart"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "klasse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klasse"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nr"
+          },
+          "fach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fach"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "lehrernachname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lehrernachname"
+          },
+          "info_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Text"
+          },
+          "grading_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Key"
+          },
+          "name_line": {
+            "type": "boolean",
+            "title": "Name Line",
+            "default": false
+          },
+          "mc_correction_hint": {
+            "type": "boolean",
+            "title": "Mc Correction Hint",
+            "default": false
+          },
+          "page_codes": {
+            "type": "boolean",
+            "title": "Page Codes",
+            "default": false
+          },
+          "print_layout": {
+            "type": "string",
+            "enum": [
+              "duplex",
+              "booklet"
+            ],
+            "title": "Print Layout",
+            "default": "duplex"
+          },
+          "sticker_spots": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "sheet",
+              "a3",
+              "leaf"
+            ],
+            "title": "Sticker Spots",
+            "default": "cover"
+          },
+          "print_mode": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "copies"
+            ],
+            "title": "Print Mode",
+            "default": "stickers"
+          },
+          "paper_style": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "squared",
+              "dotted",
+              "lined"
+            ],
+            "title": "Paper Style",
+            "default": "empty"
+          },
+          "extra_pages": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Extra Pages",
+            "default": 0
+          },
+          "booklet_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Booklet Offset Mm",
+            "default": 0
+          },
+          "digital_grading": {
+            "type": "boolean",
+            "title": "Digital Grading",
+            "default": true
+          },
+          "results_qr_box": {
+            "type": "boolean",
+            "title": "Results Qr Box",
+            "default": false
+          },
+          "cut_corner": {
+            "type": "boolean",
+            "title": "Cut Corner",
+            "default": true
+          },
+          "fold_strip": {
+            "type": "boolean",
+            "title": "Fold Strip",
+            "default": true
+          },
+          "dotted_fields": {
+            "type": "boolean",
+            "title": "Dotted Fields",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
+          "extra_notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step_checks": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Checks"
+          },
+          "is_favorite": {
+            "type": "boolean",
+            "title": "Is Favorite",
+            "default": false
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "pseudonym_version": {
+            "type": "integer",
+            "title": "Pseudonym Version",
+            "default": 1
+          },
+          "results_purged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Results Purged At"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionResponse"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
+          },
           "latex_template": {
             "type": "string",
             "title": "Latex Template"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseResponse"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          },
+          "mc_groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExamMcGroupResponse"
+            },
+            "type": "array",
+            "title": "Mc Groups",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "teacher_id",
+          "title",
+          "compilation_status",
+          "created_at",
+          "retention_until",
+          "latex_template"
+        ],
+        "title": "ExamResponse"
+      },
+      "ExamStatisticsIn": {
+        "properties": {
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "computed_at",
+          "payload_ciphertext_b64",
+          "payload_iv_b64"
+        ],
+        "title": "ExamStatisticsIn"
+      },
+      "ExamStatisticsKeepIn": {
+        "properties": {
+          "keep_after_exam_delete": {
+            "type": "boolean",
+            "title": "Keep After Exam Delete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "keep_after_exam_delete"
+        ],
+        "title": "ExamStatisticsKeepIn"
+      },
+      "ExamStatisticsOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "exam_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exam Id"
+          },
+          "keep_after_exam_delete": {
+            "type": "boolean",
+            "title": "Keep After Exam Delete"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "payload_ciphertext_b64": {
+            "type": "string",
+            "title": "Payload Ciphertext B64"
+          },
+          "payload_iv_b64": {
+            "type": "string",
+            "title": "Payload Iv B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "exam_id",
+          "keep_after_exam_delete",
+          "computed_at",
+          "updated_at",
+          "payload_ciphertext_b64",
+          "payload_iv_b64"
+        ],
+        "title": "ExamStatisticsOut"
+      },
+      "ExamSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
           },
           "compilation_status": {
             "type": "string",
@@ -16340,22 +17017,6 @@
             ],
             "title": "Results Purged At"
           },
-          "exercises": {
-            "items": {
-              "$ref": "#/components/schemas/ExerciseResponse"
-            },
-            "type": "array",
-            "title": "Exercises",
-            "default": []
-          },
-          "mc_groups": {
-            "items": {
-              "$ref": "#/components/schemas/ExamMcGroupResponse"
-            },
-            "type": "array",
-            "title": "Mc Groups",
-            "default": []
-          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/ExamVersionResponse"
@@ -16363,6 +17024,60 @@
             "type": "array",
             "title": "Versions",
             "default": []
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "description": "Exercises linked to the exam, each counted once across versions.",
+            "default": 0
+          },
+          "student_count": {
+            "type": "integer",
+            "title": "Student Count",
+            "description": "Live student identities. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
+            "default": 0
+          },
+          "submission_count": {
+            "type": "integer",
+            "title": "Submission Count",
+            "description": "Live submissions. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
+            "default": 0
+          },
+          "graded_count": {
+            "type": "integer",
+            "title": "Graded Count",
+            "description": "Live submissions with a total score. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
+            "default": 0
+          },
+          "avg_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Score",
+            "description": "Mean total score of the graded live submissions, unrounded; null with none graded. Server rows only: in hybrid storage mode results live in the browser, so this may be 0."
+          },
+          "open_objection_count": {
+            "type": "integer",
+            "title": "Open Objection Count",
+            "description": "Students with an unanswered objection on a live result link (as the exam sidebar counts them).",
+            "default": 0
+          },
+          "review_record_count": {
+            "type": "integer",
+            "title": "Review Record Count",
+            "description": "Live submissions with a sealed grading-review record, which may keep an objection of an expired or revoked link; the browser opens them to count the unanswered ones. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
+            "default": 0
+          },
+          "unflagged_reply_count": {
+            "type": "integer",
+            "title": "Unflagged Reply Count",
+            "description": "Students whose objection on a live result link was replied to before replies carried `reply_complete`; the browser judges them by their sealed items.",
+            "default": 0
           }
         },
         "type": "object",
@@ -16370,96 +17085,12 @@
           "id",
           "teacher_id",
           "title",
-          "latex_template",
           "compilation_status",
           "created_at",
           "retention_until"
         ],
-        "title": "ExamResponse"
-      },
-      "ExamStatisticsIn": {
-        "properties": {
-          "computed_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Computed At"
-          },
-          "payload_ciphertext_b64": {
-            "type": "string",
-            "title": "Payload Ciphertext B64"
-          },
-          "payload_iv_b64": {
-            "type": "string",
-            "title": "Payload Iv B64"
-          }
-        },
-        "type": "object",
-        "required": [
-          "computed_at",
-          "payload_ciphertext_b64",
-          "payload_iv_b64"
-        ],
-        "title": "ExamStatisticsIn"
-      },
-      "ExamStatisticsKeepIn": {
-        "properties": {
-          "keep_after_exam_delete": {
-            "type": "boolean",
-            "title": "Keep After Exam Delete"
-          }
-        },
-        "type": "object",
-        "required": [
-          "keep_after_exam_delete"
-        ],
-        "title": "ExamStatisticsKeepIn"
-      },
-      "ExamStatisticsOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "exam_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Exam Id"
-          },
-          "keep_after_exam_delete": {
-            "type": "boolean",
-            "title": "Keep After Exam Delete"
-          },
-          "computed_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Computed At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          },
-          "payload_ciphertext_b64": {
-            "type": "string",
-            "title": "Payload Ciphertext B64"
-          },
-          "payload_iv_b64": {
-            "type": "string",
-            "title": "Payload Iv B64"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "exam_id",
-          "keep_after_exam_delete",
-          "computed_at",
-          "updated_at",
-          "payload_ciphertext_b64",
-          "payload_iv_b64"
-        ],
-        "title": "ExamStatisticsOut"
+        "title": "ExamSummaryResponse",
+        "description": "An exam for overviews (issue #414): no LaTeX, exercises or MC groups, plus the counts the dashboard shows."
       },
       "ExamUpdate": {
         "properties": {

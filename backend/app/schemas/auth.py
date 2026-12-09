@@ -69,6 +69,8 @@ class AuthResponse(BaseModel):
     available: list[str] = Field(default_factory=list)
     # /auth/reset/start only: false for a fresh account (no key envelope, nothing authored, so no data to recover); its reset skips the recovery-code step. Answered to the mailed-token holder alone.
     needs_key_recovery: bool | None = None
+    # Status ok only: when the access cookie just set expires (UTC), so the client refreshes on demand instead of on every load (issue #414). No token in the body.
+    access_expires_at: datetime | None = None
 
 
 class RegisterRequest(BaseModel):

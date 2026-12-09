@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { compareText } from "#lib/utils/listSort";
   import { t, translate } from '#lib/i18n';
   import { onMount, untrack } from 'svelte';
@@ -23,7 +24,6 @@
   import KpiSummaryBar from '#lib/components/analytics/KpiSummaryBar.svelte';
   import OverallScoreHistogram from '#lib/components/analytics/OverallScoreHistogram.svelte';
   import VariantFairnessTable from '#lib/components/analytics/VariantFairnessTable.svelte';
-  import ExerciseEditorModal from '#lib/components/ExerciseEditorModal.svelte';
   import ExerciseQualityTable from '#lib/components/analytics/ExerciseQualityTable.svelte';
   import { Alert, Button, Card, ConfirmDialog, PageShell, PageHeader, actionIcons } from '#lib/components/ui';
   import { mergeKeptStatistics } from '#lib/analytics/keptStatistics';
@@ -535,5 +535,5 @@
 />
 
 {#if editEx}
-  <ExerciseEditorModal isOpen editingExercise={editEx} onClose={() => (editEx = null)} onSave={() => loadAnalytics()} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => loadAnalytics()} />
 {/if}

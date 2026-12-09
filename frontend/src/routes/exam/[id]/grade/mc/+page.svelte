@@ -22,7 +22,7 @@
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { loadExamCompileContext } from "#lib/grading/omrTemplatePrep";
   import { omrPinState, versionCandidatesLoader, type OmrPinState } from "#lib/grading/omrTemplatePins";
-  import { emptyRereadCounts, omrAnswerKeysOf, rereadSubmission, spawnOmrRunner } from "#lib/grading/mcRerun";
+  import { emptyRereadCounts, omrAnswerKeysOf, rereadEach, spawnOmrRunner } from "#lib/grading/mcRerun";
   import { restoreDetections } from "#lib/grading/mcBulkReview";
   import { examNavContext } from "#lib/stores/shell";
   import McSureCheck from "#lib/components/verify/McSureCheck.svelte";
@@ -89,8 +89,8 @@
 
       const [mcExercises, submissions] = await Promise.all([
         loadExamMcExercises(examId, key),
-        // Rerunning OMR detection decrypts every submission's scan below, so (unlike the page's own overview load) this one needs the bytes.
-        submissionRepository.getByExamId(examId, key, { includeScans: true }),
+        // No scans in the list: `rereadEach` fetches each one right before its re-read (issue #414).
+        submissionRepository.getByExamId(examId, key),
       ]);
 
       if (submissions.length === 0) {
@@ -105,17 +105,16 @@
       const omrRun = createOmrRun("rerun", get(omrSettingsStore));
       const counts = emptyRereadCounts();
       let processed = 0;
+      const progress = (current: number, total: number) => {
+        processed = current;
+        rerunMcMessage = translate("scanning.verify.processingSubmission", { current, total });
+      };
 
       try {
-        for (const sub of submissions) {
-          processed++;
-          rerunMcMessage = translate("scanning.verify.processingSubmission", {
-            current: processed,
-            total: submissions.length,
-          });
-          if (!key) continue;
-          const templates = (await candidatesOf(sub.versionId)).candidates; // NOSONAR: loaded once per version
-          await rereadSubmission(sub, { examId, key, templates, answerKeys, omrRun, runOmr: runner.run }, counts); // NOSONAR: one booklet at a time keeps memory bounded
+        if (key) {
+          await rereadEach(submissions, { examId, key, templatesOf: async (versionId) => (await candidatesOf(versionId)).candidates, answerKeys, omrRun, runOmr: runner.run }, counts, progress);
+        } else {
+          progress(submissions.length, submissions.length);
         }
       } finally {
         runner.terminate();

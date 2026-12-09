@@ -84,7 +84,7 @@
     <p class="m-0 text-sm text-muted">{$t('storagePolicy.workspace.blocked.error.body')}</p>
     <div class="flex flex-wrap gap-2">
       <Button onClick={() => window.location.reload()}>{$t('storagePolicy.workspace.blocked.error.retry')}</Button>
-      <Button variant="outlined" onClick={lockSession}>{$t('storagePolicy.workspace.blocked.error.signOut')}</Button>
+      <Button variant="outlined" onClick={() => lockSession()}>{$t('storagePolicy.workspace.blocked.error.signOut')}</Button>
     </div>
   </div>
 {:else}
@@ -92,7 +92,7 @@
   <h1 class="m-0 text-lg font-semibold text-content">{$t(copy.title, { owner })}</h1>
   <p class="m-0 text-sm text-muted">{$t(copy.body, { owner })}</p>
 
-  <Button onClick={lockSession}>{$t(copy.primary, { owner })}</Button>
+  <Button onClick={() => lockSession()}>{$t(copy.primary, { owner })}</Button>
 
   <div class="space-y-2 border-t border-line pt-4">
     <p class="m-0 text-sm text-muted">{$t(copy.reset, { owner })}</p>

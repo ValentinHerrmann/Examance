@@ -8,6 +8,7 @@
   import { isSupported as passkeysSupported } from "#lib/webauthn/client";
   import { codeFactorError, signInWithPasskey, type PasskeyUnwrap } from "#lib/services/secondFactor";
   import { envelopeSetToDto } from "#lib/api/keyEnvelopes";
+  import { prewarmArgon2 } from "#lib/crypto/keyDerivation";
   import {
     buildResetEnvelopeSet,
     EnvelopeChangedError,
@@ -54,6 +55,8 @@
     if (!token) {
       errorMsg = translate("auth.resetPassword.errors.tokenMissingOnLoad");
     }
+    // The reset re-wraps under the new password and a new recovery code: both Argon2 runs skip the WASM load.
+    return prewarmArgon2();
   });
 
   function validatePassword(): boolean {

@@ -747,6 +747,8 @@ async def test_cors_preflight_origins(client: AsyncClient) -> None:
     )
     assert resp.status_code == 200
     assert resp.headers.get("access-control-allow-origin") == allowed
+    # Regression (issue #414): a preflight is cached for two hours, not Starlette's ten minutes.
+    assert resp.headers.get("access-control-max-age") == "7200"
 
     # Neither an unlisted origin nor a suffix-extended listed one is echoed back.
     for origin in ["https://unauthorized-domain.com", f"{allowed}.attacker.test"]:

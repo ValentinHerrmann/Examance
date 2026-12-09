@@ -117,6 +117,7 @@ export const security: Translations['security'] = {
         wrongPassword: 'That password does not open your data.',
         wrongRecovery: 'That recovery code does not match this account.',
         needsPasswordSignIn: 'This account has no stored data key yet. Sign in once with your password and a second factor to set up encryption — after that, the passkey is enough.',
+        passkeyCannotOpen: 'This passkey cannot open your data on this device. Please use your password.',
     },
     enroll: {
         title: 'Set up a second sign-in factor',

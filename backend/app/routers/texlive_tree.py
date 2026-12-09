@@ -22,13 +22,21 @@ def _unavailable() -> HTTPException:
     )
 
 
-@router.get("/index.json")
+@router.get(
+    "/index.json",
+    responses={304: {"description": "The client's copy (If-None-Match) is the current tree."}},
+)
 @limiter.limit("30/minute")
-async def texlive_index(request: Request) -> dict[str, str | dict[str, int]]:
+async def texlive_index(request: Request, response: Response) -> dict[str, str | dict[str, int]]:
     """Every served file with its size; the engine stats files from this and fetches bytes only when it reads them."""
     manifest = tree_manifest()
     if manifest is None:
         raise _unavailable()
+    # Revalidated, never cached for good: the client learns a new tree only from this answer (issue #414).
+    headers = {"Cache-Control": "private, no-cache", "ETag": f'"{manifest.version}"'}
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        raise HTTPException(status.HTTP_304_NOT_MODIFIED, headers=headers)
+    response.headers.update(headers)
     return {"version": manifest.version, "files": manifest.files}
 
 

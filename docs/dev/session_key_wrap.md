@@ -42,6 +42,8 @@ Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_fl
 
 **Login and scopes.**
 - `POST /auth/login` returns `{status, satisfied, available}` and sets a short-lived, single-use, non-refreshable `auth_pending` cookie. Backend tests that log in go through `tests/factors.py` (`sign_in`, `complete_login`, `complete_reset`).
+- Every response that starts a full session (`status: ok` from a factor endpoint or `/auth/refresh`, and `/auth/change-password`) carries `access_expires_at` (UTC, the access token's `exp`; issue #414), so the client refreshes shortly before it instead of on every load. Never put a token in the body.
+- Client side (`lib/api/accessExpiry.ts`): the API client records the expiry from every sign-in answer and refresh in memory and `sessionStorage` (`bg_access_expires_at`, not a secret); `clearSessionStorage` (lock, sign-out, reset) forgets it. A reload calls `refreshSession()` only when it is unknown or less than two minutes away (`refreshDue`); the 401 → refresh → retry path in `client.ts` stays the safety net. Refresh and access token are minted together, so a skipped refresh means a refresh token minutes old: its seven-day sliding window loses nothing. What the skip gives up: a session revoked elsewhere is noticed at the next 401 (at most the access TTL, 15 minutes) instead of at the reload.
 - Access-token scopes: `full` (two distinct factors), `auth_pending`, `enroll` (fewer than two factors enrolled), `reset_pending`. `get_current_teacher` demands `full`; `get_pending_teacher` returns a `PendingSession` for the rest.
 - Reads (`GET /keys/envelopes`, `/mfa/status`, the passkey list) accept the non-full scopes. Adding a factor (TOTP enroll/confirm, passkey registration) and writing envelopes accept only `full` and `enroll` (an account still enrolling has one factor, and its wizard stores the key first). A reset stores its set inside `/auth/reset-password`, whose token must belong to the session's account.
 - `available` is returned only after a factor is proven; an endpoint answering "which factors does this email have" would be an account-existence oracle.
@@ -63,3 +65,34 @@ Details behind the never-rules in `backend/CLAUDE.md` (background: `docs/data_fl
 - Any server-side password write (admin reset, `cli.py set-password`, completing a reset) must call `invalidate_password_wrap`: the server cannot re-wrap a key it has never seen, and marking the wrap stale sends the teacher to the recovery code instead of a vault of blank fields.
 - Credential IDs arrive as standard or base64url (the passkey list and `rawId` use base64url): decode only with `schemas/binary.decode_credential_id` and compare decoded bytes.
 - `encryption_salt_b64` on student uploads carries the `key_id`, not a salt (historical name).
+
+## Argon2 off the main thread (#414, #424)
+
+The Argon2id hash of `deriveArgon2Key` runs in a module worker (`lib/workers/argon2Worker.ts`, spawned by `spawnArgon2Worker`), with the same parameters (`ARGON2_PARAMS` in `crypto/argon2Core.ts`, the one core shared with the fallback) and output. One worker per derivation, terminated after it, so no secret outlives the call. If it cannot start (no `Worker`, script blocked) or cannot load Argon2 (library or WASM load failure, reported as `{ unavailable }`; `isArgon2LoadFailure` in `argon2Core.ts`) the identical hash runs on the main thread; a hash error reported by a started worker surfaces as `Argon2UnavailableError`, never a retry.
+
+- **Library:** `hash-wasm` (MIT, ES module, WASM inlined in the JS, so it is bundled self-origin and needs only `wasm-unsafe-eval`). It refuses an empty password, so `argon2idHash` throws its own clear error first; no caller wraps under an empty secret. `tests/argon2Core.test.ts` pins argon2-cffi known answers for our parameters, which also matched the previous `argon2-browser`, so every stored envelope still opens.
+- **Pre-started worker:** `prewarmArgon2()` (called on `/unlock` and `/reset-password` mount, released on leaving) starts one worker that compiles the WASM and waits holding no secret; the next hash takes it, later ones spawn fresh.
+- **Parallel wraps:** `buildSet` derives the password and recovery KEKs at once in two workers (reset, migration, fresh vault), so the wait is one Argon2 run.
+
+Benchmark (headless Chromium, 4 cores, Argon2id t=3 m=64 MiB p=4, median of 5, about ±15 % noise):
+
+| Library | Main thread | Worker | Size |
+|---|---|---|---|
+| argon2-browser bundled (before) | 336 ms | 412 ms | 46 KB |
+| argon2-browser SIMD | 356 ms | 274 ms | 52 KB, 3 files, manual loader |
+| hash-wasm 4.13.0 (chosen) | 329 ms | 302 ms | 29 KB |
+
+The library alone gains little; the pre-started worker (no WASM load at submit) and the parallel wraps are the real savings.
+
+## Fast reopen (#424)
+
+Phones kill the app, which drops the tab's `sessionStorage` keys; before #424 every reopen was a full sign-in. Now:
+
+- **Resume.** `/unlock` first calls `refreshSession()` silently (capped at 8 s; the cross-tab refresh lock is waited for at most 10 s, since a frozen phone tab can hold it for good). A `status: ok` answer (a live full-scope session) shows `components/unlock/ResumeStep.svelte`: password, recovery code (both through `VaultUnlockStep`) or a passkey pinned to the account's wrapped credentials (`vaultPasskeyIds()`, `authenticate` without `login/verify`; the cookie is already full scope). It never runs the migration; an account without envelopes goes back to the full sign-in. "Not you?" calls `/auth/logout` and shows the form. Why this is safe: a live cookie plus the password already opens the data through the API, so resume adds no exposure.
+- **Lock vs sign-out.** `lockSession({ signOut: false })` is used only by the idle lock; every other caller (navbar button, refused refresh, `WorkspaceBlocked`, `DomainMoveNotice`, integrity alert) revokes the session. Anything but an explicit `false` signs out.
+- **Session cap.** 7 days from the last full sign-in (`auth_time`), see `docs/data_flow_and_security.md` "Session lifetime and fast reopen".
+- **Device flag** `bg_passkey_unlock` (`lib/auth/passkeyDevice.ts`, localStorage, no account data): set when a PRF passkey opened the vault, cleared when a passkey signed in but could not open it. With it set, `/unlock` fetches the login options alongside the session check and opens the passkey prompt at once (on the resume screen too); iOS refuses a prompt without a gesture, which is treated as a cancel.
+- **Autofill.** The e-mail field is `autocomplete="username webauthn"`; `lib/auth/passkeyAutofill.ts` runs a conditional-mediation request while the form shows, refetching options before the 300 s challenge TTL. One `AbortController` owns it: every modal prompt stops it first. Its answer goes through `verifyPasskeyAssertion` and the same `handlePasskey` path.
+- **Nudge.** `components/layout/PasskeyNudge.svelte` suggests a passkey after a password or recovery-code sign-in (`bg_opened_by` in sessionStorage), only for teachers on a device with a built-in authenticator (`hasPlatformAuthenticator()`), with no wrapped passkey yet; "Not now" sets `bg_passkey_nudge_dismissed`.
+- **Fewer round trips.** `prefetchCapabilities()` asks `/user/capabilities` right after the sign-in step (or resume) succeeds; `fetchCapabilities()` takes that answer once, and the account check runs when it is used.
+- **Timings.** `timed()` (`lib/auth/unlockTrace.ts`) prints `[unlock] <step> <ms>` for options, ceremony, verify, envelopes, kdf, workspace and goto; read them on a phone through remote debugging.

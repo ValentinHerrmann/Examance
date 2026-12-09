@@ -5,6 +5,7 @@
   import { browser } from "$app/env";
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
+  import { emitExamChanged } from "#lib/stores/examChanges";
   import { db } from "#lib/db/db";
   import type { ExamRecord, ExamVersion, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
@@ -296,6 +297,7 @@
       await api.patch(`/exams/${currentExamId}`, body, { silentError: true });
     } finally {
       afterLayoutChange();
+      emitExamChanged(currentExamId);
     }
   }
 

@@ -12,7 +12,7 @@ Examance itself is licensed under the GNU General Public License v3.0 (`LICENSE`
 
 | Package | Version | License | Integrity Hash (SHA-256) |
 |---|---|---|---|
-| **argon2-browser** | 1.18.0 | MIT | `sha256-PLACEHOLDER_FILL_AFTER_VENDORING` |
+| **hash-wasm** (Argon2id; WASM inlined in the JS module) | 4.13.0 | MIT | bundled as a hashed build asset |
 | **zxing-wasm** | 1.2.3 | MIT | `sha256-PLACEHOLDER_FILL_AFTER_VENDORING` |
 | **The browser LaTeX engine**: XeTeX and xdvipdfmx from TeX Live 2026.1 sources with kpathsea, HarfBuzz, FreeType, ICU, graphite2, TECkit, libpng, zlib, pplib and libpaper, compiled to WASM (`frontend/scripts/latex-engine/build-engine.sh`, host after TeXpresso's `wasm_host.c`) | TeX Live 2026.1 | XeTeX: MIT-style; kpathsea, graphite2, TECkit: LGPL-2.1 (the build script and pinned sources allow relinking); HarfBuzz: MIT; FreeType: FTL; ICU: Unicode; libpng, zlib: their own; TeXpresso host and fontconfig shim: MIT; emscripten runtime: MIT | `frontend/static/core/latex-engine/SHA256SUMS`, checked by `.github/workflows/latex-engine.yml` |
 | **Patrick Hand** font, Latin subset (`frontend/src/lib/grading/fonts/`, from `@fontsource/patrick-hand`, unmodified): the handwriting of text marks on scans | 5.2.5 | SIL OFL 1.1 | bundled as a hashed build asset |

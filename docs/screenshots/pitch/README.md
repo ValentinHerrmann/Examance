@@ -34,6 +34,6 @@ Real captures of the current UI (German, dark theme to match the decks, 1600×10
 | `../story/*.jpg` | Story crops for the UI deck and posters (`capture-story.mjs` plus three `capture.mjs` element shots: proposal, objection reply, exam students; then `assets.py story`): whole 1280 × 800 windows at 2x cut to the slide slot so app text prints near its real size; the start page and the 10b gradebook (term filled as a development graph) live only here |
 | `../story/snippet-*.png` | Subject building blocks in action (`capture-story.mjs snippets` at 4×, exact-PDF view, unsaved new exercise; `assets.py story` cuts the drawing and copies the chip): math, cs, phys, chem, bio, lang; used in both decks, the A3 posters and the promo posters |
 | `../promo/*.jpg` | Whole 1280 × 800 windows (2x, max 2000 px wide) and the Pixel 7 note screen for the device frames of the promotional posters (`assets.py promo`, from the `capture-story.mjs` shots) |
-| `examance-logo.png` | App logo (from `frontend/static/favicon.png`) |
+| `examance-logo.png` | App logo (from `the original 2048 px logo`) |
 
 Never use real pupil data or a production account.

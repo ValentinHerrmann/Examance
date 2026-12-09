@@ -72,9 +72,9 @@ export class Api {
     return (await (await this.send('GET', path, { query })).json()) as T;
   }
 
-  async bytes(path: string, query?: Query): Promise<{ bytes: Uint8Array; status: number; type: string | null }> {
+  async bytes(path: string, query?: Query): Promise<{ bytes: Uint8Array; status: number; type: string | null; headers: Headers }> {
     const res = await this.send('GET', path, { query });
-    return { bytes: new Uint8Array(await res.arrayBuffer()), status: res.status, type: res.headers.get('content-type') };
+    return { bytes: new Uint8Array(await res.arrayBuffer()), status: res.status, type: res.headers.get('content-type'), headers: res.headers };
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {

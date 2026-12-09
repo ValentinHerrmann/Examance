@@ -11,6 +11,20 @@ export const auth = {
         enrolledPasskeySignIn: 'Passkey gespeichert. Melden Sie sich jetzt einmal damit an, um die Anmeldung abzuschließen.',
         enrolledEnterNextCode: 'Authenticator-App eingerichtet. Geben Sie den nächsten Code aus der App ein, um die Anmeldung abzuschließen.',
         approvalPending: 'Ihr Konto wartet noch auf die Freigabe durch die Administration. Sie erhalten eine E-Mail, sobald es freigeschaltet ist.',
+        resume: {
+            checking: 'Sitzung wird geprüft …',
+            title: 'Willkommen zurück',
+            intro: 'Sie sind noch als {email} angemeldet. Entsperren Sie Ihre Daten mit Passkey oder Passwort.',
+            notYou: 'Nicht Sie? Neu anmelden',
+        },
+        passkeyNudge: {
+            title: 'Schneller anmelden mit Passkey',
+            body: 'Dieses Gerät kann sich mit Fingerabdruck, Gesicht oder Geräte-PIN anmelden. Mit einem Passkey öffnen Sie Examance künftig mit einem Tipp.',
+            add: 'Passkey hinzufügen',
+            later: 'Nicht jetzt',
+            added: 'Passkey gespeichert. Beim nächsten Öffnen genügt er.',
+            failed: 'Der Passkey konnte nicht angelegt werden. Sie können ihn später in den Einstellungen hinzufügen.',
+        },
         cloud: {
             email: 'E-Mail',
             emailPlaceholder: 'lehrer@schule.example',

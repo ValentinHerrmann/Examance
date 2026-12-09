@@ -3,6 +3,7 @@
 import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { SealedShare, ShareFactor } from '#lib/sharing/shareCrypto';
 import { api } from './client';
+import { emitExamChanged } from '#lib/stores/examChanges';
 
 const quiet = { silentError: true } as const;
 
@@ -167,20 +168,24 @@ export async function createResultShare(
     },
     quiet
   );
+  emitExamChanged(examId);
   return mapShare(created);
 }
 
 export async function revokeResultShare(examId: string, shareId: string): Promise<void> {
   await api.delete(`/exams/${examId}/shares/${shareId}`, quiet);
+  emitExamChanged(examId);
 }
 
 export async function revokeAllResultShares(examId: string): Promise<void> {
   await api.delete(`/exams/${examId}/shares`, quiet);
+  emitExamChanged(examId);
 }
 
 /** A deleted student's link stops working with them. */
 export async function revokeStudentResultShare(examId: string, studentKey: string): Promise<void> {
   await api.delete(`/exams/${examId}/shares?student_key=${studentKey}`, quiet);
+  emitExamChanged(examId);
 }
 
 /** The student's request: no session, only the lookup secret their link derives. */
@@ -224,6 +229,7 @@ export async function openShareReview(examId: string, shareId: string): Promise<
 /** *complete*: the reply answers every objected exercise, else the objection stays open (issue #280). */
 export async function replyToShareReview(examId: string, shareId: string, sealed: { iv: Uint8Array; ciphertext: Uint8Array }, complete: boolean): Promise<void> {
   await api.put(`/exams/${examId}/shares/${shareId}/review/reply`, { ...sealedBody(sealed), complete }, quiet);
+  emitExamChanged(examId);
 }
 
 /** The student's objection (or a new version of it); 409 `ERR_REVIEW_CLOSED` once the teacher opened it or `review_until` passed. */
@@ -273,7 +279,10 @@ export async function listResultDeliveries(examId: string): Promise<ResultDelive
 
 /** Has the server read the bounce mailbox now, then lists the statuses. */
 export async function checkResultDeliveries(examId: string): Promise<ResultDeliveryInfo[]> {
-  return (await api.post<ResultDeliveryOut[]>(`/exams/${examId}/deliveries/check`, {}, quiet)).map(mapDelivery);
+  const rows = (await api.post<ResultDeliveryOut[]>(`/exams/${examId}/deliveries/check`, {}, quiet)).map(mapDelivery);
+  // The check records bounces: the sidebar's "not reached" count follows.
+  emitExamChanged(examId);
+  return rows;
 }
 
 /** The dialog stops waiting: bounces from now on are mailed to the teacher. */

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
@@ -56,6 +56,7 @@ from app.routers import (
     webauthn,
 )
 from app.services import agent_scopes, blob_store
+from app.services.scan_storage import SEALED_MEDIA_TYPE
 
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
@@ -263,7 +264,13 @@ def create_app() -> FastAPI:
         )
 
     # Middleware — registration order matters (last added = outermost)
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    # Level 5: nearly level 9's ratio on JSON at a fraction of the CPU (issue #414).
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=1024,
+        compresslevel=5,
+        exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, SEALED_MEDIA_TYPE),
+    )
     app.add_middleware(BodyLimitMiddleware)
     if settings.ALLOWED_HOSTS:
         # Opt-in: rejects requests with an unexpected Host header. Left off when unset so a deployment cannot be locked out by a wrong default.

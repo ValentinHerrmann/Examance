@@ -146,7 +146,7 @@
     href={isAdmin ? ADMIN_HOME : "/"}
     class="mr-2 inline-flex min-h-10 shrink-0 items-center gap-2.5 pointer-coarse:min-h-11 rounded-md px-1 text-lg font-semibold text-navbar-content no-underline"
   >
-    <img src="/favicon.png" alt={$t("nav.logoAlt")} class="size-7 rounded-sm object-contain" />
+    <img src="/logo-64.png" alt={$t("nav.logoAlt")} class="size-7 rounded-sm object-contain" />
     <span class="hidden sm:inline">Examance</span>
   </a>
 

@@ -18,7 +18,7 @@ from app.dependencies import (
 from app.middleware.rate_limit import limiter
 from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
-from app.routers.auth import advance_sign_in, reissue_pending_headers
+from app.routers.auth import advance_sign_in, reissue_pending_headers, restart_as_only_session
 from app.schemas.auth import AuthResponse
 from app.schemas.binary import decode_credential_id
 from app.schemas.webauthn import (
@@ -289,6 +289,7 @@ async def list_credentials(
 async def delete_credential(
     credential_id_b64: str,
     request: Request,
+    response: Response,
     db: DB,
     session: PendingTeacher,
 ) -> None:
@@ -320,4 +321,6 @@ async def delete_credential(
             headers={"code": "ERR_LAST_FACTOR_PROTECTED"},
         )
 
+    # A session earned with the removed passkey must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
+    await restart_as_only_session(db, response, session)
     await audit_svc.log(db, request, teacher, "PASSKEY_REMOVED")

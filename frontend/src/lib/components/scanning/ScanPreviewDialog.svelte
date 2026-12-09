@@ -47,11 +47,11 @@
   });
 
   /** The sealed scan bytes of `target`, read from the repository when the list row has none; null when superseded or failed. */
-  async function sealedScanOf(target: PreviewItem, key: CryptoKey | null, mySeq: number) {
+  async function sealedScanOf(target: PreviewItem, mySeq: number) {
     if (target.scanCt && target.scanIv) return { scanCt: target.scanCt, scanIv: target.scanIv };
     try {
-      const fullSub = await submissionRepository.getById(examId, target.id, key);
-      return mySeq === seq ? { scanCt: fullSub?.scanCt, scanIv: fullSub?.scanIv } : null;
+      const scan = await submissionRepository.getScan(examId, target.id);
+      return mySeq === seq ? { scanCt: scan?.ct, scanIv: scan?.iv } : null;
     } catch (err) {
       if (mySeq !== seq) return null;
       loading = false;
@@ -72,7 +72,7 @@
     const session = get(sessionStore);
     const key = session.sessionKey;
     const fallbackKey = session.fallbackSessionKey;
-    const sealed = await sealedScanOf(target, key || fallbackKey, mySeq);
+    const sealed = await sealedScanOf(target, mySeq);
     if (sealed === null) return;
     const { scanCt, scanIv } = sealed;
 

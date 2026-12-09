@@ -6,6 +6,14 @@ import { trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord, mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
 import { invalidateOwner } from '#lib/latex/compileCache';
+import { emitAllExamsChanged } from '#lib/stores/examChanges';
+
+/** An exam's exercises as the API sends them (`/exams/{id}/exercises` or embedded in `GET /exams/{id}`), in exam order. */
+export function mapExamExercises(rawList: any[]): ExerciseRecord[] {
+  const mapped = rawList.map(mapApiToExerciseRecord);
+  mapped.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0) || (a.subIndex || 0) - (b.subIndex || 0));
+  return mapped;
+}
 
 export const exerciseRepository = {
   async getAll(_key: CryptoKey | null): Promise<ExerciseRecord[]> {
@@ -16,10 +24,7 @@ export const exerciseRepository = {
 
   async getByExamId(examId: string, key: CryptoKey | null): Promise<ExerciseRecord[]> {
     try {
-      const rawList = await api.get<any[]>(`/exams/${examId}/exercises`, { silentError: true });
-      const mapped = rawList.map(mapApiToExerciseRecord);
-      mapped.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0) || (a.subIndex || 0) - (b.subIndex || 0));
-      return mapped;
+      return mapExamExercises(await api.get<any[]>(`/exams/${examId}/exercises`, { silentError: true }));
     } catch (err) {
       // Server unreachable: fall back to the local copy; without one, never answer "no exercises".
       const links = await db.examExercises.where('examId').equals(examId).toArray();
@@ -61,6 +66,8 @@ export const exerciseRepository = {
         enqueueOrThrow(err, '/exercises', 'POST', payload);
       }
     }
+    // An exercise may be linked into any exam, and its text feeds the print check's stamp.
+    emitAllExamsChanged();
   },
 
   /** Copies an own group (current version of each variant) into a new private group. Online-only: a queued duplicate could replay into another workspace. */
@@ -84,5 +91,6 @@ export const exerciseRepository = {
       await db.exercises.delete(id);
       await db.exerciseResources.where('exerciseId').equals(id).delete();
     }
+    emitAllExamsChanged();
   },
 };

@@ -6,6 +6,7 @@ export const home = {
         all: 'Alle Kurse',
         empty: 'Noch keine Kurse. Legen Sie einen Kurs mit Ihrer Klassenliste an, dann tragen Sie hier mit einem Tipp Noten ein.',
         create: 'Kurs anlegen',
+        loading: 'Kurse werden geladen…',
         lastGrade: 'Zuletzt bewertet am {date}',
     },
     exams: {
@@ -13,11 +14,12 @@ export const home = {
         all: 'Alle Prüfungen',
         create: 'Neue Prüfung',
         empty: 'Noch keine Prüfungen.',
+        loading: 'Prüfungen werden geladen…',
     },
     tasks: {
         title: 'Offene Aufgaben',
         none: 'Nichts offen. Alles erledigt.',
-        loading: 'Einsprüche werden geprüft…',
+        loading: 'Aufgaben werden geladen…',
         ungraded: '{count} Scans noch nicht bewertet',
         objections: '{count} Einsprüche noch nicht beantwortet',
         retention: '{count} Prüfungen haben ihr Aufbewahrungsdatum überschritten',
@@ -26,5 +28,6 @@ export const home = {
         partlyGraded: '{count} noch nicht fertig bewertet',
         former: '{count} ehemalige Schüler können gelöscht werden',
     },
+    loadingData: 'Daten werden geladen…',
     loadFailed: 'Ein Teil der Startseite konnte nicht geladen werden.',
 } as const;

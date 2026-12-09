@@ -1,6 +1,7 @@
 /** GDPR Art. 17 Right to Erasure: deletes a student identity and all their submissions wherever they live, and appends an AUDITLOG entry. */
 
 import { db } from '#lib/db/db';
+import { deleteSubmissionRows, submissionTables } from '#lib/db/submissionRows';
 import { sessionStore } from '#lib/stores/session';
 import { sealAuditEntry } from './audit';
 import { joinKey, joinKeys, pseudonymBase } from '#lib/crypto/pseudonymKey';
@@ -63,8 +64,8 @@ export async function eraseStudent(student: ErasedStudent): Promise<ErasureResul
   await studentRepository.delete(student, { permanent: true });
   await purgeLocalStudent(examId, target);
 
-  await db.transaction('rw', [db.submissions, db.auditLog], async () => {
-    await db.submissions.bulkDelete(matchingSubs.map((sub) => sub.id));
+  await db.transaction('rw', [...submissionTables(), db.auditLog], async () => {
+    await deleteSubmissionRows(matchingSubs.map((sub) => sub.id));
     await db.auditLog.add(encryptedAudit);
   });
 

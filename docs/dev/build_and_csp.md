@@ -28,6 +28,10 @@ A tab opened before an update asks for script files the new deployment no longer
 
 The root layout boots the local engine ahead of the first compile (`lib/latex/preload.ts`, issue #51). The worker fetches the engine from our own origin (`/core/latex-engine/`) and the TeX Live files through the main thread from the API (`/api/v1/texlive/*`, an origin `connect-src` already allows). It needs no extra CSP source beyond `'wasm-unsafe-eval'` and no COEP header: the engine uses Asyncify, not JSPI or shared memory, so the page need not be cross-origin isolated (only `Cross-Origin-Opener-Policy` is set). The compiler is imported lazily so the worker asset stays out of the root-layout chunk.
 
+## Keep heavy libraries out of the eager graph
+
+The root layout and list routes (`/exams`, ...) must not statically reach CodeMirror, EmbedPDF, fflate/unpacker or the LaTeX compiler. Rules: `import type` for anything from `@embedpdf/snippet` (a value import defeats `import("#lib/pdf/embedpdf")`); open the exercise editor through `exercises/LazyExerciseEditorModal.svelte` and other dialogs that need CodeMirror (`AiPromptDialog`) through `{#await import(...) then { default: X }}`; shared stores and constants that eager UI needs live in tiny modules (`latex/downloadProgress.ts` holds `latexDownloadProgress` and `engineFallbackStore`, `export/reviewPrintDefaults.ts`), never in the heavy module. Check after a change: build with `npx vite build` and follow the static `import` statements from `build/_app/immutable/nodes/0.*.js` and the route's node. The logo and icons in `static/` are small downscaled PNGs (`logo-64`, `logo-128`, `favicon-32`, `apple-touch-icon`, `icon-192`, `icon-512`); never point an `<img>` at a large source image.
+
 ## Preview app name
 
 `frontend/scripts/preview-branding.mjs` runs after `vite build` on every non-`release` Cloudflare Pages branch and renames the installed app to "Examance Preview" (`build/manifest.json`, page title, iOS app title), so the preview and production PWAs can be installed side by side. It edits `build/` only.

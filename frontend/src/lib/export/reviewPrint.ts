@@ -20,8 +20,6 @@ export interface ReviewPrintOptions {
   attach: boolean;
 }
 
-export const DEFAULT_REVIEW_PRINT: ReviewPrintOptions = { short: true, strip: 'none', summary: false, attach: false };
-
 /** Nothing ticked: prints nothing. */
 export const NO_REVIEW_PRINT: ReviewPrintOptions = { short: false, strip: 'none', summary: false, attach: false };
 

@@ -36,7 +36,7 @@ A row never carries a pseudonym, submission id, timestamp, scan, annotation or `
   - When the exam is erased for good (trash purge, or retention step 11 for soft-deleted exams), `services/exam_statistics.forget_exams` drops the records not marked `keep_after_exam_delete`.
   - A trash restore never does (`trash.purge(..., restored=True)`).
 - **Account deletion** cascades through `teacher_id`.
-- **Backfill**: once per workspace (`localStorage` flag `bg_statistics_backfill_v1:<workspace id>`), the sync writes a record for every exam whose results are readable here and that has none yet.
+- **Backfill**: once per workspace (`localStorage` flag `bg_statistics_backfill_v1:<workspace id>`), the sync writes a record for every exam whose results are readable here and that has none yet. It starts a few seconds after the workspace opens, on idle (`utils/idle.ts`), takes the exam ids a page already read (`noteKnownExams`, from `loadExamOverview`) or else `GET /exams/summaries`, and rebuilds one exam at a time (#414).
 
 ## Reading
 

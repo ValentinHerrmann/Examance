@@ -118,7 +118,7 @@ Connect an AI agent such as Claude Code to your account: download the connector,
 
 ## Session lock {#session}
 
-The session **locks itself** after a period of inactivity; afterwards the content is reachable only with your password (or passkey) again. Lock it yourself when you leave the computer: no decrypted data stays in memory afterwards.
+The session **locks itself** after a period of inactivity; afterwards the content is reachable only with your password (or passkey) again. As long as your sign-in is still valid (at most 7 days after you last signed in with both factors), the sign-in page greets you with **Welcome back** and needs only your password or passkey; on a phone that has opened Examance with a passkey before, the passkey prompt appears by itself. **Lock Session** in the menu signs you out completely: use it when you leave a shared computer, and no decrypted data stays in memory afterwards.
 
 ## Deleting data {#deletion}
 
