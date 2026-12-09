@@ -1,5 +1,6 @@
 export const statusBar = {
     languageHint: 'Sprache wechseln ({language})',
+    languageFailed: 'Die Sprache konnte nicht geladen werden. Prüfen Sie die Verbindung.',
     previewBanner: 'Vorschau',
     versionMatch: 'App und Server laufen beide mit v{version}',
     versionMismatch: 'App v{version} — Versionen unterscheiden sich, bleiben aber kompatibel',

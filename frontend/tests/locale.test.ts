@@ -218,6 +218,35 @@ describe('lazy catalogs (#422)', () => {
     expect(i18n.translateIn('de', 'common.cancel')).toBe(de.common.cancel);
   });
 
+  it('starts in the other language when the preferred one cannot load', async () => {
+    vi.doMock('../src/lib/i18n/en', () => {
+      throw new Error('offline');
+    });
+    try {
+      const i18n = await freshI18n('en');
+      expect(get(i18n.locale)).toBe('de');
+      expect(i18n.translate('common.cancel')).toBe(de.common.cancel);
+    } finally {
+      vi.doUnmock('../src/lib/i18n/en');
+    }
+  });
+
+  it('still starts, showing keys, when no language can load', async () => {
+    vi.doMock('../src/lib/i18n/en', () => {
+      throw new Error('offline');
+    });
+    vi.doMock('../src/lib/i18n/de', () => {
+      throw new Error('offline');
+    });
+    try {
+      const i18n = await freshI18n('en');
+      expect(i18n.translate('common.cancel')).toBe('common.cancel');
+    } finally {
+      vi.doUnmock('../src/lib/i18n/en');
+      vi.doUnmock('../src/lib/i18n/de');
+    }
+  });
+
   it('shares one load between concurrent callers', async () => {
     const i18n = await freshI18n('en');
     const first = i18n.loadLocale('de');

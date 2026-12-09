@@ -26,7 +26,7 @@
     /** The course, for the audit entry of the Artemis export. */
     courseId?: string;
     readonly?: boolean;
-    /** Big type for a projector (#430, `PlanProjector`): the toolbar keeps only "Add group", rows have no drag grip; everything stays editable. */
+    /** Big type for a projector (#430, `PlanProjector`): the toolbar keeps only "Add group" and "Sort by date"; everything stays editable. */
     presentation?: boolean;
   }
 
@@ -135,7 +135,6 @@
   let sorted = $derived(scheduleOrder(rows).every((r, i) => r === rows[i]));
   let cell = $derived(presentation ? "border-b border-line px-2 py-2 align-top" : "border-b border-line px-1.5 py-1 align-top");
   let field = $derived<"sm" | "md">(presentation ? "md" : "sm");
-  let grips = $derived(schedule && !presentation);
 </script>
 
 <div class="flex flex-col gap-3">
@@ -152,9 +151,11 @@
         </Select>
         <Button size="sm" variant="outlined" icon={faShuffle} onClick={askGroups}>{$t("gradebook.plan.build")}</Button>
       </div>
-      {#if schedule && !sorted}
-        <Button size="sm" variant="text" icon={faSort} onClick={() => change({ teams: plan.teams, schedule: scheduleOrder(rows).map((r) => r.slot) })}>{$t("gradebook.plan.sortByDate")}</Button>
       {/if}
+      {#if schedule && !sorted}
+        <Button size={presentation ? "md" : "sm"} variant="text" icon={faSort} onClick={() => change({ teams: plan.teams, schedule: scheduleOrder(rows).map((r) => r.slot) })}>{$t("gradebook.plan.sortByDate")}</Button>
+      {/if}
+      {#if !presentation}
       <Menu label={$t("gradebook.teams.artemis.menu")} icon={faFileImport} align="end">
         {#snippet children({ close })}
           <MenuItem icon={faFileImport} onSelect={() => { close(); fileInput?.click(); }}>{$t("gradebook.teams.artemis.import")}</MenuItem>
@@ -172,7 +173,7 @@
     <table class="w-full border-collapse {presentation ? 'text-xl' : 'text-sm'}">
       <thead class="{presentation ? 'text-base' : 'text-xs'} text-muted">
         <tr>
-          {#if grips}<th class="w-8"><span class="sr-only">{$t("gradebook.plan.order")}</span></th>{/if}
+          {#if schedule}<th class="w-8"><span class="sr-only">{$t("gradebook.plan.order")}</span></th>{/if}
           {#if schedule}<th class="w-8 px-1.5 text-start">{$t("gradebook.plan.number")}</th>{/if}
           <th class="{presentation ? 'w-64' : 'w-48'} px-1.5 text-start">{$t("gradebook.plan.name")}</th>
           <th class="px-1.5 text-start">{$t("gradebook.plan.members")}</th>
@@ -192,7 +193,7 @@
             ondragleave={() => dragOver === row.slot.id && (dragOver = null)}
             ondrop={(e) => drop(e, { teamId: row.team?.id ?? null, index: i })}
           >
-            {#if grips}
+            {#if schedule}
               <td class="{cell} text-center text-muted">
                 {#if !readonly}<span role="img" draggable="true" class="inline-block cursor-grab px-1 py-1" aria-label={$t("gradebook.plan.dragRow")} title={$t("gradebook.plan.dragRow")} ondragstart={(e) => dragStart(e, SLOT, row.slot.id)}><Icon icon={faGripVertical} /></span>{/if}
               </td>

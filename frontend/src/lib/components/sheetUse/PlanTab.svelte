@@ -63,7 +63,7 @@
 </div>
 
 {#if projecting}
-  <PlanProjector {title} context={courseTitle} {plan} {members} onChange={change} onExit={() => (projecting = false)}>
+  <PlanProjector {title} context={courseTitle} {plan} {members} {readonly} onChange={change} onExit={() => (projecting = false)}>
     {#snippet status()}<SaveStatus status={$autosave} />{/snippet}
   </PlanProjector>
 {/if}

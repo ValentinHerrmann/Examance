@@ -18,12 +18,13 @@
     /** Active students in class-list order. */
     members: readonly CourseMember[];
     onChange: (plan: SheetPlan) => void;
+    readonly?: boolean;
     onExit: () => void;
     /** The save status of the plan. */
     status: Snippet;
   }
 
-  let { title, context, plan, members, onChange, onExit, status }: Props = $props();
+  let { title, context, plan, members, onChange, readonly = false, onExit, status }: Props = $props();
 
   followFullscreen(() => onExit());
 </script>
@@ -36,6 +37,6 @@
     </div>
   {/snippet}
   <div class="px-2 pt-2 pb-10 sm:px-6">
-    <PlanBoard {plan} {members} schedule presentation {onChange} />
+    <PlanBoard {plan} {members} schedule presentation {readonly} {onChange} />
   </div>
 </Modal>

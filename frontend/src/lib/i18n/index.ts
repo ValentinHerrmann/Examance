@@ -83,9 +83,22 @@ function lookupOptional(activeLocale: Locale, key: string, vars?: TranslationVar
     return template === undefined ? undefined : interpolate(template, vars);
 }
 
-const initial = detectLocale();
+/** The preferred language, retried once, then the other one; if none loads the app still starts and shows keys (a stale deploy reloads through app.html). */
+async function bootLocale(preferred: Locale): Promise<Locale> {
+    const other: Locale = preferred === 'de' ? 'en' : 'de';
+    for (const lang of [preferred, preferred, other]) {
+        try {
+            await loadLocale(lang);
+            return lang;
+        } catch {
+            // Next attempt.
+        }
+    }
+    return preferred;
+}
+
 // Top-level await: every importer (the root layout first) renders only once the active catalog is there, so the first paint is never a key.
-await loadLocale(initial);
+const initial = await bootLocale(detectLocale());
 
 export const locale = writable<Locale>(initial);
 

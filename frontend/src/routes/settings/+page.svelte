@@ -126,7 +126,12 @@
 
   async function handleLocaleChange(val: Locale) {
     if (val === $locale) return;
-    await setLocale(val);
+    try {
+      await setLocale(val);
+    } catch {
+      statusMsg = translate("statusBar.languageFailed");
+      return;
+    }
     statusMsg = translate("settings.status.languageSet", {
       language: LOCALE_LABELS[val],
     });
