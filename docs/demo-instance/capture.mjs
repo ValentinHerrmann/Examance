@@ -172,7 +172,7 @@ async function teacher() {
   }
   if (want('ai-review')) {
     await go(page, `/exam/${ids['10a']}/grade/exercises`, 6000);
-    await page.getByRole('link', { name: /Mit nächster unkorrigierter Arbeit beginnen/ }).click();
+    await page.getByRole('link', { name: /Mit nächster unkorrigierter Arbeit beginnen/ }).first().click();
     await page.waitForTimeout(12000);
     await solution(page, true);
     await shot(page, 'ai-review');
