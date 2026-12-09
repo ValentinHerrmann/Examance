@@ -1,5 +1,7 @@
 /** Courses, persistent students and enrolments (issue #374, docs/dev/courses.md). Course titles always live on the server; details, students and enrolments follow the results mode like exam students: the server in `all-server`, this browser (`db.courseDetails`, `db.rosterStudents`, `db.courseEnrolments`) in `hybrid`. The only reader and writer of those rows. */
 import { api } from '#lib/api/client';
+import { revokeRosterStudentSheetShares } from '#lib/api/resultShares';
+import { rosterShareKey } from '#lib/crypto/stickerKey';
 import { db } from '#lib/db/db';
 import {
   decryptCourse,
@@ -141,6 +143,8 @@ export const rosterStudentRepository = {
 
   /** Deletes a persistent student with every enrolment, grade and participation note; exam rows copied from them stay. */
   async delete(studentId: string, opts: DeleteOptions = {}): Promise<void> {
+    // In every mode, best effort: a hybrid delete never reaches the server and an unrevoked link still expires.
+    await rosterShareKey(studentId).then(revokeRosterStudentSheetShares).catch((err) => console.warn('Could not revoke the student\'s sheet links:', err));
     if (resultsAreLocal()) {
       const rows = await db.rosterStudents.where('id').equals(studentId).toArray();
       const enrolments = await db.courseEnrolments.where('studentId').equals(studentId).toArray();

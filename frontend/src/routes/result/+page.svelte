@@ -36,6 +36,7 @@
   let examTitle = $state("");
   let gradedUrl = $state("");
   let solutionUrl = $state("");
+  let sheet = $state(false);
   let contentUpdatedAt = $state<string | null>(null);
   let reviewUntil = $state<string | null>(null);
   let reviewItems = $state.raw<ReviewItem[]>([]);
@@ -59,6 +60,7 @@
       gradingKey = header.gradingKey;
       classStats = header.classStats;
       examTitle = header.examTitle;
+      sheet = header.kind === "sheet";
       gradedUrl = pdfUrl(documents.graded);
       if (documents.solution) solutionUrl = pdfUrl(documents.solution);
       phase = "ready";
@@ -112,7 +114,7 @@
 </script>
 
 <svelte:head>
-  <title>{$t("sharing.portal.title")}</title>
+  <title>{sheet ? $t("sharing.portal.sheetTitle") : $t("sharing.portal.title")}</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
 </svelte:head>
@@ -120,7 +122,7 @@
 {#if phase === "ready"}
   <PageShell width="full" class="flex flex-col gap-3">
     <header class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h1 class="m-0 min-w-0 truncate text-xl font-semibold">{examTitle || $t("sharing.portal.title")}</h1>
+      <h1 class="m-0 min-w-0 truncate text-xl font-semibold">{examTitle || (sheet ? $t("sharing.portal.sheetTitle") : $t("sharing.portal.title"))}</h1>
       {#if expiresAt}
         <span class="text-sm text-muted">{$t("sharing.portal.expires", { date: formatDate(expiresAt) })}</span>
       {/if}

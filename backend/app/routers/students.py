@@ -16,6 +16,7 @@ from app.services import audit as audit_svc
 from app.services import result_shares, scan_storage, trash
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
+from app.services.share_owner import ShareOwner
 
 router = APIRouter(
     prefix="/exams/{exam_id}/students",
@@ -115,7 +116,7 @@ async def erase_student_identity(
 
     snap = await trash.snapshot_student(db, exam, pseudonym_hmac)
     # Their result link goes now, trash or not (shares are keyed on the version-2 pseudonym).
-    await result_shares.revoke_student(db, exam.id, pseudonym_hmac)
+    await result_shares.revoke_student(db, ShareOwner.exam(exam.id), pseudonym_hmac)
     if permanent:
         # Every submission of this pseudonym, soft-deleted ones included: their scan files go too.
         submissions = (

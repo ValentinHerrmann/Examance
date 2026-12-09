@@ -135,6 +135,7 @@ export const sharing = {
         stopWaiting: 'Nicht mehr warten',
         undelivered: '{count} Schüler nicht erreicht',
         undeliveredHint: 'Die Nachricht kam bei ihnen nicht an. Korrigiere die Adresse oder Artemis-ID auf der Schülerseite und sende ihnen erneut.',
+        undeliveredHintSheet: 'Die Nachricht kam bei ihnen nicht an. Korrigiere die Adresse oder Artemis-ID in der Schülerliste des Kurses und sende ihnen erneut.',
         selectUndelivered: 'Nicht erreichte auswählen',
         notMonitored: 'Dieser Server überwacht keine zurückkommenden E-Mails. „Gesendet“ heißt nur, dass der Mailserver die Nachricht angenommen hat.',
         badge: '{count} nicht erreicht',
@@ -160,6 +161,8 @@ export const sharing = {
             needsKey: 'Zum Öffnen brauchst du zusätzlich deinen persönlichen Schlüssel oder Code.',
             withKey: 'Gib zum Öffnen diesen Schlüssel ein: {key}',
             pdfMessage: 'Deine korrigierte Prüfung „{exam}“:',
+            sheetMessage: 'Dein Bewertungsbogen „{exam}“ ist da. Der Link ist bis {date} gültig:',
+            sheetPdfMessage: 'Dein Bewertungsbogen „{exam}“:',
             done: '{count} Arbeit(en) über Artemis verschickt.',
         },
         mebis: {
@@ -208,6 +211,7 @@ export const sharing = {
     },
     portal: {
         title: 'Korrigierte Arbeit',
+        sheetTitle: 'Bewertungsbogen',
         loading: 'Arbeit wird geladen …',
         invalid: 'Dieser Link ist unvollständig. Scanne den QR-Code erneut oder kopiere den ganzen Link.',
         notFound: 'Diese Arbeit ist nicht (mehr) verfügbar: Der Link ist abgelaufen oder wurde widerrufen.',

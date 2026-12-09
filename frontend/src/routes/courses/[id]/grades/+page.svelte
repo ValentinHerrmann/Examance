@@ -33,6 +33,7 @@
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
+  import { sheetScopeKey } from "#lib/crypto/stickerKey";
   import { compareText } from "#lib/utils/listSort";
 
   let courseId = $derived(page.params.id ?? "");
@@ -86,6 +87,17 @@
   const groupOf = (item: GradeItemRecord) => item.rubricGroup ?? item.id;
   /** A criterion sheet's columns live on their presentation's page (issue #387). */
   const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
+
+  /** A bounce forward names a sheet use only by its scope key (issue #427): find the use and open its Send tab, else drop the parameter. */
+  async function openSentSheet(items: readonly GradeItemRecord[], scope: string) {
+    const uses = new Map(items.filter((i) => i.rubric).map((i) => [groupOf(i), i]));
+    for (const [group, item] of uses) {
+      if ((await sheetScopeKey(group)) === scope) return openSheetUse(item, { tab: "send" }); // NOSONAR: one key at a time, stops at the match
+    }
+    const url = new URL(page.url.href);
+    url.searchParams.delete("sheet");
+    return goto(url, { replace: true });
+  }
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
@@ -290,6 +302,14 @@
       url.searchParams.delete("grade");
       void goto(url, { replace: true });
     });
+  });
+
+  // A bounce forward lands here with ?sheet=<scope key>.
+  $effect.pre(() => {
+    const scope = page.url.searchParams.get("sheet");
+    const d = data;
+    if (!scope || !d) return;
+    untrack(() => void openSentSheet(d.items, scope));
   });
 
   // Each term's report-grade item, generated until it gets its first grade.

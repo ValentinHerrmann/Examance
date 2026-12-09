@@ -23,7 +23,7 @@ Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Präsen
 
 Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note** und unter **Mit Bewertungsbogen** **Referat / Präsentation**, **Projektarbeit** oder eine andere Art. Der nächste Schritt zeigt Ihre Bögen mit Bewertungsart und Zahl der Kriterien: Wählen Sie einen, oder legen Sie mit **Neuen Bogen anlegen** einen an (er öffnet sich im Editor und ist nach dem Schließen ausgewählt). Für eine einfache Note je Schüler wählen Sie stattdessen **Note direkt eintragen**. **Weiter zum Plan** öffnet die eigene Seite der Präsentation. Ein Klick auf den Spaltentitel oder eine Zelle in der Notentabelle öffnet dieselbe Seite, und die Startseite zeigt die Vorträge von heute und dieser Woche.
 
-Die Seite hat fünf Reiter: **Bogen**, **Plan**, **Bewerten**, **Ergebnisse** und **Einstellungen**. **Drucken / Exportieren** oben enthält alles zum Drucken: den Bogen der Gruppe oder Person, die Sie gerade bewerten, alle ausgefüllten Bögen, einen leeren Bogen, den Plan als PDF und die [Artemis-Teamdatei](#artemis).
+Die Seite hat sechs Reiter: **Bogen**, **Plan**, **Bewerten**, **Ergebnisse**, **[Senden](#send)** und **Einstellungen**. **Drucken / Exportieren** oben enthält alles zum Drucken: den Bogen der Gruppe oder Person, die Sie gerade bewerten, alle ausgefüllten Bögen, einen leeren Bogen, den Plan als PDF und die [Artemis-Teamdatei](#artemis).
 
 Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Zeile ist eine Gruppe oder eine Person, die allein präsentiert, mit ihrer Nummer in der Reihenfolge, ihrem Datum und ihrem Thema; die Zeilen sind nach Tagen gruppiert.
 
@@ -40,13 +40,17 @@ Der Reiter **Bewerten** zeigt den Plan nach Tagen, unter jeder Gruppe ihre Mitgl
 
 Ein KI-Agent, dem Sie das [Vorschlagen von Kriterien](./agents#criterion-suggestions) erlaubt haben, füllt Bögen als Vorschlag aus: Ein Roboter-Symbol zeigt, bei wem einer offen ist, und beim Ergebnis stehen ein **KI**-Abzeichen und die Begründung des Agenten. Eine solche Note zählt erst, wenn Sie **KI · Bestätigen** klicken.
 
-**Ergebnisse** zeigt alle Schüler unter ihrer Gruppe mit jeder Note des Bogens; ein Stift markiert ein selbst festgelegtes Ergebnis, ein Personensymbol ein Mitglied, das von seiner Gruppe abweicht. Ein Name öffnet dort das Bewerten. **Einstellungen** enthält Kategorie, Gewicht, Halbjahr und Notenschlüssel der Spalte und löscht die ganze Präsentation.
+**Ergebnisse** zeigt alle Schüler unter ihrer Gruppe mit jeder Note des Bogens; ein Stift markiert ein selbst festgelegtes Ergebnis, ein Personensymbol ein Mitglied, das von seiner Gruppe abweicht. Ein Name öffnet dort das Bewerten. **Einstellungen** enthält Kategorie, Gewicht, Halbjahr und Notenschlüssel der Spalte und löscht die ganze Präsentation. **Senden** gibt die Bögen den Schülern ([unten](#send)).
 
 Der Reiter **Bogen** zeigt den Bogen wie gedruckt. **Im Bogen-Editor bearbeiten** öffnet ihn in der Bibliothek; solange nichts bewertet ist, übernimmt die Präsentation die Änderungen sofort, und **Anderen Bogen wählen** tauscht ihn aus. Nach der ersten Bewertung warten Änderungen auf **Änderungen übernehmen**, das die berechneten Ergebnisse neu berechnet (selbst festgelegte bleiben).
 
 ![Reiter Bewerten: Inhalt für die Gruppe, Vortrag je Person](../../screenshots/pitch/36-rubric-grading.jpg)
 
 ![Reiter Ergebnisse: jede Person unter ihrer Gruppe](../../screenshots/pitch/37-presentation-results.jpg)
+
+## An Schüler senden {#send}
+
+Der Reiter **Senden** gibt jeder Schülerin und jedem Schüler den ausgefüllten Bogen, genauso wie Sie [korrigierte Prüfungen senden](./students#share-results): 1 die Schüler, 2 der Weg (Zettel zum Austeilen, E-Mail, Artemis oder Mebis-Dateien), 3 der Schutz (nur Link, persönlicher Schlüssel oder Code; der Schlüssel geht nur bei Schülern, die einen Aufkleber-Schlüssel aus einer Prüfung haben), der Code in der Nachricht und die Gültigkeit, 4 Vorschau und Versand. Schüler mit fertig bewertetem Bogen sind vorausgewählt; teilweise bewertete können Sie dazunehmen, sie tragen einen halb gefüllten Kreis. Jede Person bekommt ein PDF mit allen Noten des Referats. Einwände, Musterlösung, Notenschlüssel und Klassenstatistik gibt es bei Bögen nicht. Solange ein Vorschlag eines KI-Agenten unbestätigt ist, lässt sich nichts senden. Erneutes Senden behält den Link einer Person; **Widerrufen** beendet ihn. Wird das Referat oder die Person gelöscht, werden ihre Links widerrufen.
 
 ## Gruppen {#teams}
 

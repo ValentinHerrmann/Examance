@@ -25,6 +25,7 @@ from app.schemas.result_share import (
 from app.services import account_mail, bounces, ephemeral_store, result_deliveries, result_shares
 from app.services import audit as audit_svc
 from app.services.capabilities import mail_configured
+from app.services.share_owner import ShareOwner
 
 REVIEW_MAIL_INTERVAL_SECONDS = 3600
 
@@ -46,7 +47,7 @@ async def create_result_share(
     teacher: TeachingTeacher,
 ) -> ResultShareOut:
     """Store one student's sealed result PDF; sent again under their share id it updates that share in place, so the link stays (issue #310). Allowed in every storage mode: the server can never open it."""
-    share = await result_shares.create_or_replace(db, teacher.id, exam.id, body)
+    share = await result_shares.create_or_replace(db, teacher.id, ShareOwner.exam(exam.id), body)
     await audit_svc.log(db, request, teacher, "RESULT_SHARED", exam.id)
     return result_shares.to_out(share)
 
@@ -57,7 +58,8 @@ async def list_result_shares(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
 ) -> list[ResultShareOut]:
     """The exam's live shares (expired ones are gone or about to be)."""
-    return [result_shares.to_out(s, r) for s, r in await result_shares.list_for_exam(db, exam.id)]
+    shares = await result_shares.list_for(db, ShareOwner.exam(exam.id))
+    return [result_shares.to_out(s, r) for s, r in shares]
 
 
 @router.put("/{share_id}/content", status_code=status.HTTP_204_NO_CONTENT)
@@ -109,7 +111,7 @@ async def revoke_result_share(
     teacher: TeachingTeacher,
 ) -> None:
     """Revoke one link; its ciphertext is deleted."""
-    if not await result_shares.revoke(db, exam.id, [share_id]):
+    if not await result_shares.revoke(db, ShareOwner.exam(exam.id), [share_id]):
         raise result_shares.not_found()
     await audit_svc.log(db, request, teacher, "RESULT_SHARE_REVOKED", exam.id)
 
@@ -127,9 +129,9 @@ async def revoke_all_result_shares(
 ) -> None:
     """Revoke every link of the exam, or only one student's."""
     if student_key is not None:
-        revoked = await result_shares.revoke_student(db, exam.id, student_key)
+        revoked = await result_shares.revoke_student(db, ShareOwner.exam(exam.id), student_key)
     else:
-        revoked = await result_shares.revoke(db, exam.id, None)
+        revoked = await result_shares.revoke(db, ShareOwner.exam(exam.id), None)
     if revoked:
         await audit_svc.log(db, request, teacher, "RESULT_SHARE_REVOKED", exam.id)
 
@@ -170,7 +172,7 @@ async def submit_result_share_review(
         db, share_id, body.lookup_b64, body.iv_b64, body.ciphertext_b64
     )
     teacher = await db.get(Teacher, share.teacher_id)
-    exam = await db.get(Exam, share.exam_id)
+    exam = await db.get(Exam, share.exam_id) if share.exam_id is not None else None
     if teacher is not None and exam is not None:
         await audit_svc.log(db, request, teacher, "REVIEW_SUBMITTED", exam.id)
         # One mail per share and hour: edits and resubmits through one link must not flood the inbox.
@@ -228,7 +230,8 @@ async def list_result_deliveries(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
 ) -> list[ResultDeliveryOut]:
     """Each student's delivery status for result mails and Artemis messages (issue #221)."""
-    return [result_deliveries.to_out(d) for d in await result_deliveries.list_for_exam(db, exam.id)]
+    rows = await result_deliveries.list_for(db, ShareOwner.exam(exam.id))
+    return [result_deliveries.to_out(d) for d in rows]
 
 
 @deliveries_router.post("/check")
@@ -240,7 +243,8 @@ async def check_result_deliveries(
 ) -> list[ResultDeliveryOut]:
     """Read the bounce mailbox now (while the share dialog waits), then list the statuses."""
     await bounces.poll_bounces(db)
-    return [result_deliveries.to_out(d) for d in await result_deliveries.list_for_exam(db, exam.id)]
+    rows = await result_deliveries.list_for(db, ShareOwner.exam(exam.id))
+    return [result_deliveries.to_out(d) for d in rows]
 
 
 @deliveries_router.post("/close", status_code=status.HTTP_204_NO_CONTENT)
@@ -250,4 +254,4 @@ async def close_result_deliveries(
     teacher: TeachingTeacher,
 ) -> None:
     """The share dialog stopped waiting: bounces from now on are forwarded to the teacher by mail."""
-    await result_deliveries.close_window(db, exam.id, teacher.id)
+    await result_deliveries.close_window(db, ShareOwner.exam(exam.id), teacher.id)

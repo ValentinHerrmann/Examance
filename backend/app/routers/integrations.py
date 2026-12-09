@@ -17,6 +17,7 @@ from app.services import account_mail, artemis, bounces, result_deliveries
 from app.services import email as email_svc
 from app.services.blob_validation import check_upload, payload_too_large
 from app.services.capabilities import mail_configured, require_result_delivery
+from app.services.share_owner import ShareOwner
 
 router = APIRouter(
     prefix="/integrations",
@@ -55,8 +56,10 @@ class ArtemisStudents(BaseModel):
 class ArtemisMessage(ArtemisCourse):
     user_id: UserId
     content: Annotated[str, Field(min_length=1, max_length=4000)]
-    # Both set: the outcome is recorded as this student's delivery status.
+    # An owner (exam, or sheet course and scope) and student_key: the outcome is recorded as this student's delivery status.
     exam_id: uuid.UUID | None = None
+    sheet_course_id: uuid.UUID | None = None
+    sheet_scope_key: StudentKey | None = None
     student_key: StudentKey | None = None
 
 
@@ -74,11 +77,14 @@ class ResultRecipient(BaseModel):
 
 
 class ResultMails(BaseModel):
-    exam_id: uuid.UUID
+    # Exactly one owner: the exam, or a criterion-sheet use of a course (issue #427).
+    exam_id: uuid.UUID | None = None
+    sheet_course_id: uuid.UUID | None = None
+    sheet_scope_key: StudentKey | None = None
     exam_title: Annotated[str, Field(min_length=1, max_length=200)]
     locale: Literal["de", "en"]
-    # "review_reply" mails the "your teacher answered your objection" text instead (issue #226).
-    kind: Literal["result", "review_reply"] = "result"
+    # "review_reply" mails the "your teacher answered your objection" text instead (issue #226); "sheet" a filled criterion sheet.
+    kind: Literal["result", "review_reply", "sheet"] = "result"
     recipients: Annotated[list[ResultRecipient], Field(min_length=1, max_length=100)]
 
 
@@ -104,7 +110,7 @@ async def artemis_message(
     await _recorded(
         db,
         teacher,
-        body.exam_id,
+        _owner(body.exam_id, body.sheet_course_id, body.sheet_scope_key),
         body.student_key,
         lambda: artemis.send_message(
             body.host, body.course_id, body.jwt, body.user_id, body.content
@@ -113,28 +119,43 @@ async def artemis_message(
     return Ok()
 
 
+def _owner(
+    exam_id: uuid.UUID | None, sheet_course_id: uuid.UUID | None, sheet_scope_key: str | None
+) -> ShareOwner | None:
+    """The delivery's owner, or None when none is named; a mixed or half-named owner is refused."""
+    if exam_id is not None and (sheet_course_id is not None or sheet_scope_key is not None):
+        raise _bad_request("Name either an exam or a criterion sheet, not both.")
+    if (sheet_course_id is None) != (sheet_scope_key is None):
+        raise _bad_request("A criterion sheet needs sheet_course_id and sheet_scope_key.")
+    if exam_id is not None:
+        return ShareOwner.exam(exam_id)
+    if sheet_course_id is not None and sheet_scope_key is not None:
+        return ShareOwner.sheet(sheet_course_id, sheet_scope_key)
+    return None
+
+
 async def _recorded(
     db: DB,
     teacher: TeachingTeacher,
-    exam_id: uuid.UUID | None,
+    owner: ShareOwner | None,
     student_key: str | None,
     send: Callable[[], Awaitable[None]],
 ) -> None:
     """Run an Artemis send and keep its outcome as the student's status; the error still reaches the client."""
-    if exam_id is None or student_key is None:
+    if owner is None or student_key is None:
         await send()
         return
-    await result_deliveries.require_own_exam(db, teacher.id, exam_id)
+    await result_deliveries.require_own(db, teacher.id, owner)
     try:
         await send()
     except HTTPException as exc:
         await result_deliveries.record(
-            db, teacher.id, exam_id, student_key, "artemis", "failed", detail=str(exc.detail)
+            db, teacher.id, owner, student_key, "artemis", "failed", detail=str(exc.detail)
         )
         # get_db rolls back on errors, so the failure is committed before it is raised.
         await db.commit()
         raise
-    await result_deliveries.record(db, teacher.id, exam_id, student_key, "artemis", "sent")
+    await result_deliveries.record(db, teacher.id, owner, student_key, "artemis", "sent")
 
 
 def _bad_request(detail: str) -> HTTPException:
@@ -160,6 +181,8 @@ async def artemis_file(
     db: DB,
     message: Annotated[str | None, Form(max_length=4000)] = None,
     exam_id: Annotated[uuid.UUID | None, Form()] = None,
+    sheet_course_id: Annotated[uuid.UUID | None, Form()] = None,
+    sheet_scope_key: Annotated[str | None, Form(pattern=r"^[0-9a-f]{64}$")] = None,
     student_key: Annotated[str | None, Form(pattern=r"^[0-9a-f]{64}$")] = None,
 ) -> Ok:
     """Upload a graded PDF into a one-to-one Artemis chat. Held in memory only, never stored."""
@@ -175,7 +198,7 @@ async def artemis_file(
     await _recorded(
         db,
         teacher,
-        exam_id,
+        _owner(exam_id, sheet_course_id, sheet_scope_key),
         student_key,
         lambda: artemis.send_file(
             host, course_id, jwt, user_id, _safe_filename(file.filename), data, message or None
@@ -198,6 +221,9 @@ async def mail_results(
     request: Request, body: ResultMails, teacher: TeachingTeacher, db: DB
 ) -> ResultMailsSent:
     """Mail each student the link to their sealed result. The key or code is never part of the mail."""
+    owner = _owner(body.exam_id, body.sheet_course_id, body.sheet_scope_key)
+    if owner is None or (body.kind == "sheet") != (owner.exam_id is None):
+        raise _bad_request("Result mails name their exam; sheet mails their course and sheet.")
     prefix = account_mail.frontend_link("/result#")
     for recipient in body.recipients:
         url = recipient.url
@@ -214,9 +240,9 @@ async def mail_results(
             detail="E-mail delivery is not configured on this server.",
             headers={"code": "ERR_MAIL_UNAVAILABLE"},
         )
-    await result_deliveries.require_own_exam(db, teacher.id, body.exam_id)
+    await result_deliveries.require_own(db, teacher.id, owner)
     failed: list[int] = []
-    tracked = body.kind == "result"
+    tracked = body.kind != "review_reply"
     for index, recipient in enumerate(body.recipients):
         token = result_deliveries.new_token()
         mail = account_mail.result_link_mail(
@@ -242,7 +268,7 @@ async def mail_results(
         await result_deliveries.record(
             db,
             teacher.id,
-            body.exam_id,
+            owner,
             recipient.student_key,
             "email",
             "sent" if sent else "failed",

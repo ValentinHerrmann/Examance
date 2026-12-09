@@ -350,7 +350,7 @@ export const help: Translations['help'] = {
             },
             s2: {
                 h: 'Grade with the sheet',
-                p1: 'In a course gradebook, choose presentation or project in “New grade”, then a sheet; the presentation gets its own page. In the “Plan” tab you set groups, order, days and topics beforehand; on the day, “Grade” opens at the first open talk. On the left is the plan with the progress (done, partly, open), on the right the sheet: tap levels or grades and write comments; “Next” follows the plan. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. “Results” shows all grades, “Settings” the weight and grading key. Later changes to the sheet only reach the presentation when you take them over in its “Sheet” tab.',
+                p1: 'In a course gradebook, choose presentation or project in “New grade”, then a sheet; the presentation gets its own page. In the “Plan” tab you set groups, order, days and topics beforehand; on the day, “Grade” opens at the first open talk. On the left is the plan with the progress (done, partly, open), on the right the sheet: tap levels or grades and write comments; “Next” follows the plan. The overall grade is calculated for you (points through the grading key, grades as a weighted average); you can overwrite it. “Results” shows all grades, “Settings” the weight and grading key. “Send” gives each student their filled sheet as a link or PDF, as with graded exams (without objections). Later changes to the sheet only reach the presentation when you take them over in its “Sheet” tab.',
             },
             s3: {
                 h: 'Groups',

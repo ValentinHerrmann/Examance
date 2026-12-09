@@ -1,9 +1,10 @@
-/** Sticker ids and personal keys (issue #207, docs/dev/result_sharing.md): `K_sticker = HKDF-SHA-256(data key, "examance-sticker-v1")`; both values are HMACs under it, so the teacher can reprint them any time and nothing is stored. */
+/** Sticker ids, personal keys and criterion-sheet share pseudonyms (issues #207, #427, docs/dev/result_sharing.md): `K_sticker = HKDF-SHA-256(data key, "examance-sticker-v1")`; all are HMACs under it, so the teacher can reprint them any time and nothing is stored. */
 
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { MissingSessionKeyError } from '#lib/db/decryptGuard';
 import { codeFromBytes } from '#lib/utils/randomCode';
+import { bytesToHex } from './hex';
 
 const encoder = new TextEncoder();
 const SALT = encoder.encode('examance-sticker-v1');
@@ -42,4 +43,14 @@ export async function personalKey(raw: string): Promise<string> {
 export async function stickerId(name: string): Promise<string> {
   const normalized = name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
   return codeFromBytes(await mac(`id:${normalized}`), 6);
+}
+
+/** The pseudonym a criterion-sheet use's result links are stored under (issue #427): the server cannot tell which grade items it covers. */
+export async function sheetScopeKey(group: string): Promise<string> {
+  return bytesToHex(await mac(`sheet:${group}`));
+}
+
+/** A roster student's pseudonym for criterion-sheet result links: the server cannot link it to the roster row. */
+export async function rosterShareKey(studentId: string): Promise<string> {
+  return bytesToHex(await mac(`roster:${studentId}`));
 }

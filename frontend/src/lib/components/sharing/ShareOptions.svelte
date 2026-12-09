@@ -4,11 +4,11 @@
   import { faChartColumn, faFileCircleCheck, faKey, faTableList, faLink, faMessage, faTag } from "@fortawesome/free-solid-svg-icons";
   import { Button, Field, OptionTile, Select, TextInput, actionIcons } from "#lib/components/ui";
   import ReviewPrintOptions from "#lib/components/export/ReviewPrintOptions.svelte";
-  import type { ReviewPrintOptions as ReviewPrintChoice } from "#lib/export/reviewPrint";
+  import { NO_REVIEW_PRINT, type ReviewPrintOptions as ReviewPrintChoice } from "#lib/export/reviewPrint";
   import { SHARE_FACTORS } from "#lib/sharing/channels";
   import type { ShareFactor } from "#lib/sharing/shareCrypto";
   import { dateInputValue, reviewDateValid } from "#lib/sharing/reviewItems";
-  import { SHARE_EXPIRY_DAYS } from "#lib/sharing/shareService";
+  import { SHARE_EXPIRY_DAYS } from "#lib/sharing/sendRun";
   import { formatDate } from "#lib/utils/format";
 
   interface Props {
@@ -16,44 +16,47 @@
     /** The channel sends the PDF itself (Mebis, Artemis PDF mode): no link, so no factor or solution. */
     sendsPdf: boolean;
     sendsMessage: boolean;
-    solutionAvailable: boolean;
+    solutionAvailable?: boolean;
     /** False while nothing is graded, so there are no class statistics yet. */
-    statsAvailable: boolean;
+    statsAvailable?: boolean;
     /** How many chosen students a factor cannot serve, and whether it is muted altogether. */
     blockedCount: (f: ShareFactor) => number;
     factorMuted: (f: ShareFactor) => boolean;
     chosenCount: number;
-    /** Opens the key-slip printing on top of the page. */
-    onPrintKeys: () => void;
+    /** Opens the key-slip printing on top of the page; absent where there is none (criterion sheets). */
+    onPrintKeys?: () => void;
+    /** False for a criterion sheet (issue #427): objections, review printing, the solution, grading key and class statistics are exam-only and hidden. */
+    examOptions?: boolean;
     factor: ShareFactor;
     includeCode: boolean;
-    includeSolution: boolean;
-    includeGradingKey: boolean;
-    includeStats: boolean;
+    includeSolution?: boolean;
+    includeGradingKey?: boolean;
+    includeStats?: boolean;
     /** Days or `keep` (issue #310). */
     expiry: string;
     /** The chosen students' current link expiries; offers "keep" when set. */
     keptRange: { first: Date; last: Date } | null;
     /** Days the links stay valid at least, for the objection deadline. */
-    limitDays: number;
+    limitDays?: number;
     /** Allow objections until `reviewDate` (issue #226); the date is capped at the link's expiry when sending. */
-    reviewOn: boolean;
-    reviewDate: string;
+    reviewOn?: boolean;
+    reviewDate?: string;
     /** What of the review the student's PDF prints (remembered under the `share` scope); shown only when the exam has objections (null: unknown). */
-    reviewPrint: ReviewPrintChoice;
-    hasReviews: boolean | null;
+    reviewPrint?: ReviewPrintChoice;
+    hasReviews?: boolean | null;
   }
 
   let {
     running,
     sendsPdf,
     sendsMessage,
-    solutionAvailable,
-    statsAvailable,
+    solutionAvailable = false,
+    statsAvailable = false,
     blockedCount,
     factorMuted,
     chosenCount,
     onPrintKeys,
+    examOptions = true,
     factor = $bindable("none"),
     includeCode = $bindable(false),
     includeSolution = $bindable(false),
@@ -61,11 +64,11 @@
     includeStats = $bindable(false),
     expiry = $bindable("14"),
     keptRange,
-    limitDays,
+    limitDays = 0,
     reviewOn = $bindable(false),
     reviewDate = $bindable(""),
-    reviewPrint = $bindable(),
-    hasReviews,
+    reviewPrint = $bindable(NO_REVIEW_PRINT),
+    hasReviews = null,
   }: Props = $props();
 
   let reviewMax = $derived(dateInputValue(limitDays));
@@ -92,7 +95,7 @@
           {#if f === "sticker" && chosenCount > 0 && blockedCount(f) > 0}
             <p class="m-0 flex flex-wrap items-center gap-2 text-sm text-warning-fg">
               {factorMuted(f) ? $t("sharing.factor.noStickerAny") : $t("sharing.factor.someNoSticker", { count: blockedCount(f) })}
-              <Button size="sm" variant="text" icon={actionIcons.print} onClick={onPrintKeys}>{$t("sharing.factor.printKeys")}</Button>
+              {#if onPrintKeys}<Button size="sm" variant="text" icon={actionIcons.print} onClick={onPrintKeys}>{$t("sharing.factor.printKeys")}</Button>{/if}
             </p>
           {/if}
         </div>
@@ -108,6 +111,7 @@
       </div>
     {/if}
 
+    {#if examOptions}
     <div class="flex flex-col gap-2">
       <OptionTile type="checkbox" compact checked={reviewOn} disabled={running} icon={faMessage} title={$t("review.share.title")} text={$t("review.share.text")} onToggle={(on) => (reviewOn = on)} />
       {#if reviewOn}
@@ -124,6 +128,7 @@
     <OptionTile type="checkbox" compact checked={includeSolution} disabled={running || !solutionAvailable} icon={faFileCircleCheck} title={$t("sharing.share.includeSolution")} text={solutionAvailable ? $t("sharing.share.includeSolutionHint") : $t("sharing.share.solutionWithheld")} onToggle={(on) => (includeSolution = on)} />
     <OptionTile type="checkbox" compact checked={includeGradingKey} disabled={running} icon={faTableList} title={$t("sharing.share.includeGradingKey")} text={$t("sharing.share.includeGradingKeyHint")} onToggle={(on) => (includeGradingKey = on)} />
     <OptionTile type="checkbox" compact checked={includeStats} disabled={running || !statsAvailable} icon={faChartColumn} title={$t("sharing.share.includeStats")} text={statsAvailable ? $t("sharing.share.includeStatsHint") : $t("sharing.share.statsUnavailable")} onToggle={(on) => (includeStats = on)} />
+    {/if}
   {/if}
 
   <!-- A PDF sent directly has no link, so there is nothing to expire: no option that does nothing. -->

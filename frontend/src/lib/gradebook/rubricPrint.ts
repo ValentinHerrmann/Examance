@@ -8,6 +8,9 @@ import { renderRubricPdf, type RubricPdfLabels, type RubricPdfSheet } from './ru
 import { renderSchedulePdf, type ScheduleDay } from './schedulePdf';
 import { entryValue, formatAverage } from './scales';
 import { isUnconfirmedAgentEntry } from './agentGrades';
+import { slotOf, type PlanRow } from './sheetPlan';
+import type { CourseMember } from '#lib/courses/courseRoster';
+import { formatDate } from '#lib/utils/format';
 
 function labels(): RubricPdfLabels {
   const l = (key: string) => translate(`rubrics.pdf.${key}` as TranslationKey);
@@ -36,7 +39,20 @@ export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name:
   savePdf(await renderRubricPdf(sheets, labels()), name, 'criterion_sheet');
 }
 
+/** One filled sheet as PDF bytes, for sending it to the student (issue #427). */
+export function renderFilledSheetPdf(sheet: RubricPdfSheet): Promise<Uint8Array> {
+  return renderRubricPdf([sheet], labels());
+}
+
 /** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */
+/** The students *ids* as `filledSheets` prints them: name, their slot's date and topic. */
+export function sheetStudents(ids: readonly string[], members: readonly CourseMember[], rows: readonly PlanRow[]): { id: string; name: string; date?: string; topic?: string }[] {
+  return ids.map((id) => {
+    const slot = slotOf(rows, id)?.slot;
+    return { id, name: members.find((m) => m.student.id === id)?.student.studentName ?? '', date: slot?.date ? formatDate(slot.date) : undefined, topic: slot?.topic };
+  });
+}
+
 export function filledSheets(
   items: readonly GradeItemRecord[],
   students: readonly { id: string; name: string; date?: string; topic?: string }[],
