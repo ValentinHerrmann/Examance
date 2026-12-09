@@ -285,7 +285,6 @@ export const gradebook = {
         },
     },
     plan: {
-        hint: 'Legen Sie vorab fest, wer mit wem präsentiert, in welcher Reihenfolge, an welchem Tag und zu welchem Thema. Ziehen Sie Schüler aus dem Sitzplan oder der Liste auf eine Gruppe, oder tippen Sie einen Namen und dann eine Gruppe an. Auf „Neue Gruppe“ gezogen, bekommt ein Schüler eine eigene Gruppe; wer in keiner Gruppe ist, präsentiert allein.',
         chipHint: 'Auf eine Gruppe ziehen, oder antippen und dann eine Gruppe antippen',
         projector: 'Beamer-Ansicht',
         projectorHint: 'Den Plan groß auf dem ganzen Bildschirm zeigen, um Gruppen im Unterricht gemeinsam einzuteilen. Sichtbar sind nur Namen, Gruppen, Termine und Themen.',
@@ -298,7 +297,6 @@ export const gradebook = {
         random: 'zufällig',
         build: 'Gruppen bilden',
         replaceGroups: 'Die bisherigen Gruppen mit ihren Daten und Themen werden ersetzt.',
-        sortByDate: 'Nach Datum sortieren',
         pickedHint: '{name}: Tippen Sie eine Gruppe oder „Neue Gruppe“ an.',
         name: 'Gruppe / Schüler',
         date: 'Datum',

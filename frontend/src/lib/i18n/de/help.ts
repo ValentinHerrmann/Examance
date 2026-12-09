@@ -353,7 +353,7 @@ export const help = {
             },
             s3: {
                 h: 'Gruppen',
-                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen à n bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
+                p1: 'Gruppen legen Sie im Reiter „Plan“ an: „Gruppen bilden“, Namen zwischen Gruppen ziehen, Gruppen aus einer Artemis-Teamdatei übernehmen; wer in keiner Gruppe ist, präsentiert allein. Sie gelten für alle Noten des Bogens. Wählen Sie links eine Gruppe, gilt jede Bewertung für alle Mitglieder. Je Kriterium oder Abschnitt legen Sie im Bogen fest: gemeinsam, aber einzeln änderbar (Standard), gemeinsam (eine Änderung bei einem Mitglied gilt für die ganze Gruppe) oder einzeln (nur bei jedem Schüler).',
             },
             s4: {
                 h: 'Drucken und teilen',

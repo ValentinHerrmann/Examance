@@ -46,7 +46,8 @@
   }
 
   let size = $derived(large ? "px-3 py-1 text-xl" : "px-2 py-0.5 text-sm");
-  let seatSize = $derived(large ? "text-base" : "text-xs");
+  /** A seat's text follows the seat's width (its cell is a size container), so the seating plan fits without scrolling. */
+  let seatSize = $derived(large ? "text-[length:clamp(0.625rem,16cqw,1.125rem)]" : "text-[length:clamp(0.625rem,14cqw,0.8125rem)]");
   /** Picked stands out, grouped fades back. */
   function toneOf(): string {
     if (picked) return "border-primary bg-highlight font-semibold";
@@ -60,7 +61,7 @@
   {@attach drag.attach}
   role="button"
   tabindex={readonly ? -1 : 0}
-  class="inline-flex min-w-0 items-center gap-1 rounded-full border select-none {seat ? `w-full justify-center px-1 py-0.5 ${seatSize}` : `max-w-full ${size}`} {tone} {readonly ? '' : 'cursor-grab'} {drag.isDragSource ? 'opacity-40' : ''}"
+  class="inline-flex min-w-0 items-center gap-1 rounded-full border select-none {seat ? `w-full justify-center gap-0.5 px-0.5 py-0.5 ${seatSize}` : `max-w-full ${size}`} {tone} {readonly ? '' : 'cursor-grab'} {drag.isDragSource ? 'opacity-40' : ''}"
   aria-pressed={picked}
   aria-label={group ? `${name}, ${$t("gradebook.plan.groupBadge", { n: group })}` : name}
   title={readonly ? name : `${name}: ${$t("gradebook.plan.chipHint")}`}
@@ -68,5 +69,5 @@
   {onkeydown}
 >
   {#if labels}<span class="min-w-0 truncate" use:fitLabel={labels}></span>{:else}<span class="truncate">{name}</span>{/if}
-  {#if group}<span class="shrink-0 rounded-full bg-surface-raised px-1.5 text-xs font-semibold tabular-nums text-content">{group}</span>{/if}
+  {#if group}<span class="shrink-0 rounded-full bg-surface-raised font-semibold {seat ? 'px-1 text-[0.85em]' : 'px-1.5 text-xs'} tabular-nums text-content">{group}</span>{/if}
 </span>

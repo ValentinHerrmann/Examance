@@ -9,8 +9,6 @@
 
   interface Props {
     row: PlanRow & { team: NonNullable<PlanRow["team"]> };
-    /** Position among all slots of the plan (`moveSlot`). */
-    index: number;
     /** Position among the groups, from 1. */
     number: number;
     schedule: boolean;
@@ -24,12 +22,12 @@
     onPlace: (studentId: string) => void;
     onRemoveMember: (studentId: string) => void;
     onSlot: (change: { name?: string; date?: string; topic?: string }) => void;
-    /** One place earlier (-1) or later (1) among the groups. */
+    /** One place earlier (-1) or later (1) on the card's day. */
     onMove: (step: -1 | 1) => void;
     onRemove: () => void;
   }
 
-  let { row, index, number, schedule, readonly, large, picked, canMoveUp, canMoveDown, nameOf, onPick, onPlace, onRemoveMember, onSlot, onMove, onRemove }: Props = $props();
+  let { row, number, schedule, readonly, large, picked, canMoveUp, canMoveDown, nameOf, onPick, onPlace, onRemoveMember, onSlot, onMove, onRemove }: Props = $props();
 
   const drop = createDroppable({
     get id() {
@@ -37,7 +35,7 @@
     },
     accept: ["student", "card"],
     get data() {
-      return { slotId: row.slot.id, teamId: row.team.id, index };
+      return { slotId: row.slot.id, teamId: row.team.id };
     },
     get disabled() {
       return readonly;

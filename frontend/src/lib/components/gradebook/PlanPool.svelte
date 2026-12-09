@@ -70,7 +70,7 @@
     <Button size="sm" variant="outlined" class="self-start" onClick={() => onTakeOut(sid)}>{$t("gradebook.plan.takeOut")}</Button>
   {/if}
   {#if showSeats && seating}
-    <SeatGrid grid={seating} mode="source" label={seating.name} seats={seated} cellRem={large ? 7 : 5}>
+    <SeatGrid grid={seating} mode="source" label={seating.name} seats={seated}>
       {#snippet seat(sid, cell)}<PlanChip dragId="seat:{cell}" studentId={sid} name={nameOf(sid)} labels={seatLabels(nameOf(sid), classmates, seatNames?.[sid])} picked={picked === sid} group={numbers.get(sid)} seat {readonly} {large} onPick={(on) => onPick(on ? sid : null)} />{/snippet}
     </SeatGrid>
     {#if unseated.length}

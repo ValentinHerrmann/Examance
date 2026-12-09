@@ -287,7 +287,6 @@ export const gradebook: Translations['gradebook'] = {
         },
     },
     plan: {
-        hint: 'Decide beforehand who presents with whom, in which order, on which day and on which topic. Drag students from the seating plan or the list onto a group, or tap a name and then a group. Dragged onto "New group", a student gets a group of their own; anyone in no group presents alone.',
         chipHint: 'Drag onto a group, or tap and then tap a group',
         projector: 'Projector view',
         projectorHint: 'Show the plan large on the whole screen to sort students into groups together in class. Only names, groups, dates and topics are visible.',
@@ -300,7 +299,6 @@ export const gradebook: Translations['gradebook'] = {
         random: 'random',
         build: 'Make groups',
         replaceGroups: 'The current groups with their dates and topics are replaced.',
-        sortByDate: 'Sort by date',
         pickedHint: '{name}: tap a group or "New group".',
         name: 'Group / student',
         date: 'Date',

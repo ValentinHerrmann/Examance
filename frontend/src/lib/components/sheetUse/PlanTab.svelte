@@ -56,14 +56,12 @@
   onDestroy(() => void autosave.flush());
 </script>
 
-<div class="flex flex-col gap-3">
-  <div class="flex items-start gap-3">
-    <p class="m-0 flex-1 text-sm text-muted">{$t("gradebook.plan.hint")}</p>
+<PlanBoard {plan} {members} {seating} {seatNames} schedule {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change}>
+  {#snippet toolbarEnd()}
     {#if !readonly}<Button size="sm" variant="outlined" icon={faDisplay} title={$t("gradebook.plan.projectorHint")} onClick={project}>{$t("gradebook.plan.projector")}</Button>{/if}
     <SaveStatus status={$autosave} />
-  </div>
-  <PlanBoard {plan} {members} {seating} {seatNames} schedule {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change} />
-</div>
+  {/snippet}
+</PlanBoard>
 
 {#if projecting}
   <PlanProjector {title} context={courseTitle} {plan} {members} {seating} {seatNames} {readonly} onChange={change} onExit={() => (projecting = false)}>

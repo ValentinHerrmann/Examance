@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The last card of `PlanBoard` (#430): a student dropped here, or picked and then this tapped, gets a group of their own; a tap without a pick adds an empty group. */
+  /** The first card of `PlanBoard` (#430): a student dropped here, or picked and then this tapped, gets a group of their own; a tap without a pick adds an empty group. */
   import { createDroppable } from "@dnd-kit/svelte";
   import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";

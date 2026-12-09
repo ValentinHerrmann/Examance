@@ -354,7 +354,7 @@ export const help: Translations['help'] = {
             },
             s3: {
                 h: 'Groups',
-                p1: 'Groups are made in the “Plan” tab: “Make groups of n”, drag names between groups, or take them from an Artemis team file; anyone in no group presents alone. They apply to every grade of the sheet. Choose a group on the left and every mark applies to all its members. Per criterion or section the sheet decides: together, changeable per student (the default), together (a change at one member applies to the whole group) or individual (only per student).',
+                p1: 'Groups are made in the “Plan” tab: “Make groups”, drag names between groups, or take them from an Artemis team file; anyone in no group presents alone. They apply to every grade of the sheet. Choose a group on the left and every mark applies to all its members. Per criterion or section the sheet decides: together, changeable per student (the default), together (a change at one member applies to the whole group) or individual (only per student).',
             },
             s4: {
                 h: 'Print and share',

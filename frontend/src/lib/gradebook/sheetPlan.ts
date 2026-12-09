@@ -55,13 +55,24 @@ export function moveStudent(plan: SheetPlan, activeIds: readonly string[], stude
   return { teams, schedule: scheduleOf(planRows({ teams, schedule }, activeIds)) };
 }
 
-/** Moves the slot *slotId* to position *to* of the list. */
+/** Moves the slot *slotId* to position *to* of the list (the agent connector's `move_slot`). */
 export function moveSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, to: number): SheetPlan {
   const schedule = scheduleOf(planRows(plan, activeIds));
   const from = schedule.findIndex((s) => s.id === slotId);
   if (from < 0) return plan;
   const [slot] = schedule.splice(from, 1);
   schedule.splice(Math.max(0, Math.min(to, schedule.length)), 0, slot);
+  return { teams: plan.teams, schedule };
+}
+
+/** Puts the slot *slotId* right before *beforeId*, on its day: a slot moved to another day takes that day's date or none (#430). */
+export function moveSlotTo(plan: SheetPlan, activeIds: readonly string[], slotId: string, beforeId: string): SheetPlan {
+  const schedule = scheduleOf(planRows(plan, activeIds));
+  const from = schedule.findIndex((s) => s.id === slotId);
+  const before = schedule.find((s) => s.id === beforeId);
+  if (from < 0 || !before || slotId === beforeId) return plan;
+  const [slot] = schedule.splice(from, 1);
+  schedule.splice(schedule.indexOf(before), 0, { ...slot, date: before.date });
   return { teams: plan.teams, schedule };
 }
 
@@ -131,11 +142,11 @@ export function withTeams(plan: SheetPlan, activeIds: readonly string[], teams: 
   return { teams: next.teams, schedule: scheduleOf(planRows(next, activeIds)) };
 }
 
-/** The slots by date, undated last; a day keeps the plan's order. */
+/** The slots by date, undated first (still to plan); a day keeps the plan's order. */
 export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[]): T[] {
   return rows
     .map((row, i) => ({ row, i }))
-    .sort((a, b) => (a.row.slot.date || '9999').localeCompare(b.row.slot.date || '9999') || a.i - b.i)
+    .sort((a, b) => (a.row.slot.date ?? '').localeCompare(b.row.slot.date ?? '') || a.i - b.i)
     .map((x) => x.row);
 }
 

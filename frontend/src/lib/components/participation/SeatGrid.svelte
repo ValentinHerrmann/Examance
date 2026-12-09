@@ -24,12 +24,10 @@
     onTap?: (c: number, r: number) => void;
     /** A seated student's content in `source` mode, by student id and cell. */
     seat?: Snippet<[string, string]>;
-    /** Least seat width in rem. */
-    cellRem?: number;
     class?: string;
   }
 
-  let { grid, mode, label, seats = {}, names = new Map(), seatNames, pickedCell = null, onTap, seat, cellRem = 2.75, class: className = "" }: Props = $props();
+  let { grid, mode, label, seats = {}, names = new Map(), seatNames, pickedCell = null, onTap, seat, class: className = "" }: Props = $props();
 
   let tables = $derived(tableIndex(grid.cells));
   let cells = $derived(gridCells(grid));
@@ -43,16 +41,16 @@
 </script>
 
 <TableScroller {label} class={className}>
-  <!-- A definite width: seated names truncate instead of widening the grid past the screen. -->
-  <div class="flex flex-col gap-2 p-1" style="width: max(100%, {grid.cols * cellRem + 0.5}rem)">
+  <!-- A definite width: seated names truncate instead of widening the grid past the screen; `source` always fits its box and shrinks its seats. -->
+  <div class="flex flex-col gap-2 p-1" style="width: {mode === 'source' ? '100%' : `max(100%, ${grid.cols * 2.75 + 0.5}rem)`}">
     {#if grid.front === "top"}<FrontMarker />{/if}
-    <div class="grid" style={gridStyle(grid.cols, `${cellRem}rem`)}>
+    <div class="grid" style={gridStyle(grid.cols, mode === "source" ? "0px" : "2.75rem")}>
       {#each cells as { c, r } (cellKey(c, r))}
         {@const cell = cellKey(c, r)}
         {@const isTable = tables.has(cell)}
         {@const sid = isTable ? seats[cell] : undefined}
         {#if mode === "source"}
-          <div class="flex min-h-12 min-w-0 items-center justify-center p-1 {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : ''}">
+          <div class="@container flex min-h-10 min-w-0 items-center justify-center p-0.5 {isTable ? `border-line-strong bg-primary/15 ${edgeClass(tables, c, r)}` : ''}">
             {#if sid && seat}{@render seat(sid, cell)}{:else if isTable}<Icon icon={faChair} class="text-muted" />{/if}
           </div>
         {:else}

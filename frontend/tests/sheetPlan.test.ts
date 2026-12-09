@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGroup, columnDate, groupNumbers, makeGroups, moveSlot, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { addGroup, columnDate, groupNumbers, makeGroups, moveSlot, moveSlotTo, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
 
 const active = ['a', 'b', 'c', 'd', 'e'];
 const plan: SheetPlan = {
@@ -51,6 +51,7 @@ describe('edits', () => {
   });
   it('moves slots and sets date, topic and name', () => {
     expect(ids(moveSlot(plan, active, 'student:e', 0))[0]).toBe('student:e');
+    expect(ids(moveSlotTo(plan, active, 'student:e', 'student:c'))[0]).toBe('student:e');
     const p = setSlot(plan, active, 'team:g1', { topic: '', name: 'Team Rot', date: '2027-01-20' });
     expect(p.teams[0].name).toBe('Team Rot');
     expect(p.schedule[1]).toEqual({ id: 'team:g1', teamId: 'g1', date: '2027-01-20', topic: undefined });
@@ -75,9 +76,17 @@ describe('edits', () => {
 });
 
 describe('order', () => {
-  it('sorts by date, undated last, keeping the order of a day', () => {
+  it('sorts by date, undated first, keeping the order of a day', () => {
     const rows = planRows(plan, active);
-    expect(scheduleOrder(rows).map((r) => r.slot.id)).toEqual(['student:c', 'team:g1', 'student:d', 'student:e']);
+    expect(scheduleOrder(rows).map((r) => r.slot.id)).toEqual(['student:d', 'student:e', 'student:c', 'team:g1']);
     expect(columnDate(plan.schedule)).toBe('2027-01-12');
+  });
+  it('moves a slot onto another day, taking its date (#430)', () => {
+    const p = moveSlotTo(plan, active, 'team:g1', 'student:c');
+    expect(planRows(p, active).map((r) => [r.slot.id, r.slot.date])).toEqual([['team:g1', '2027-01-12'], ['student:c', '2027-01-12'], ['student:d', undefined], ['student:e', undefined]]);
+  });
+  it('moves a slot within a day without changing its date, and undated stays undated', () => {
+    const p = moveSlotTo(plan, active, 'student:e', 'student:d');
+    expect(planRows(p, active).slice(2).map((r) => [r.slot.id, r.slot.date])).toEqual([['student:e', undefined], ['student:d', undefined]]);
   });
 });
