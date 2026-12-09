@@ -1,10 +1,11 @@
 <script lang="ts">
-  /** The plan of a presentation or project on a projector (#430): `PlanBoard presentation` on the whole screen, so groups, topics and dates can be filled in live in class. Shows only names, groups, dates and topics; no grades or notes. Escape, the close button and leaving browser fullscreen exit. */
+  /** The plan of a presentation or project on a projector (#430): `PlanBoard presentation` on the whole screen, so groups, topics and dates can be filled in live in class. Shows only names, seats, groups, dates and topics; no grades, marks or notes. Escape, the close button and leaving browser fullscreen exit. */
   import type { Snippet } from "svelte";
   import { faCompress } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Modal } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
+  import type { SeatingPlan } from "#lib/db/schema";
   import type { SheetPlan } from "#lib/gradebook/sheetPlan";
   import { followFullscreen } from "#lib/utils/fullscreen";
   import PlanBoard from "#lib/components/gradebook/PlanBoard.svelte";
@@ -18,13 +19,15 @@
     /** Active students in class-list order. */
     members: readonly CourseMember[];
     onChange: (plan: SheetPlan) => void;
+    seating?: SeatingPlan;
+    seatNames?: Record<string, string>;
     readonly?: boolean;
     onExit: () => void;
     /** The save status of the plan. */
     status: Snippet;
   }
 
-  let { title, context, plan, members, onChange, readonly = false, onExit, status }: Props = $props();
+  let { title, context, plan, members, onChange, seating, seatNames, readonly = false, onExit, status }: Props = $props();
 
   followFullscreen(() => onExit());
 </script>
@@ -37,6 +40,6 @@
     </div>
   {/snippet}
   <div class="px-2 pt-2 pb-10 sm:px-6">
-    <PlanBoard {plan} {members} schedule presentation {readonly} {onChange} />
+    <PlanBoard {plan} {members} {seating} {seatNames} schedule presentation {readonly} {onChange} />
   </div>
 </Modal>

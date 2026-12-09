@@ -1,17 +1,22 @@
 <script lang="ts">
-  /** The one group editor of the gradebook (issues #375, #387): groups as rows with their members as chips, dragged between rows (or picked and placed by tap or keyboard). With `schedule` it is the plan of a presentation or project: students without a group get a row each, and every row has its order, date and topic. Groups also come from and go to Artemis team files. */
+  /** The one group editor of the gradebook (issues #375, #387, #430): groups as cards beside the students (seating plan or list); students are dragged (mouse, touch, pen, keyboard) or picked by tap and placed onto a group, onto "New group" for a group of their own, or back to the students. With `schedule` it is the plan of a presentation or project: every group has its order, date and topic, and students in no group present alone. Groups also come from and go to Artemis team files. */
   import { get } from "svelte/store";
-  import { faArrowDown, faArrowUp, faEllipsisVertical, faFileExport, faFileImport, faGripVertical, faPlus, faShuffle, faSort, faUser, faUsers, faXmark } from "@fortawesome/free-solid-svg-icons";
+  import { DragDropProvider, DragOverlay, KeyboardSensor, PointerSensor } from "@dnd-kit/svelte";
+  import { Accessibility, type DragDropManagerInput, type DragEndEvent, type DragOverEvent, type DragStartEvent, type Draggable, type Droppable } from "@dnd-kit/dom";
+  import { faFileExport, faFileImport, faPlus, faShuffle, faSort } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
-  import { Button, ConfirmDialog, Icon, Menu, MenuItem, Select, TextInput, actionIcons } from "#lib/components/ui";
+  import { Button, ConfirmDialog, Menu, MenuItem, Select, TextInput } from "#lib/components/ui";
   import type { CourseMember } from "#lib/courses/courseRoster";
+  import type { SeatingPlan } from "#lib/db/schema";
   import { ArtemisTeamsError, matchArtemisTeams, parseArtemisTeams, type ArtemisTeamsMatch, type TeamStudent } from "#lib/gradebook/artemisTeams";
   import { saveArtemisLogins } from "#lib/gradebook/gradebookData";
-  import { addGroup, makeGroups, moveSlot, moveStudent, planRows, removeGroup, scheduleOrder, setSlot, shuffled, withTeams, type PlanRow, type SheetPlan } from "#lib/gradebook/sheetPlan";
+  import { addGroup, groupNumbers, makeGroups, moveSlot, moveStudent, planRows, removeGroup, scheduleOrder, setSlot, shuffled, withTeams, type PlanRow, type SheetPlan } from "#lib/gradebook/sheetPlan";
   import { sessionStore } from "#lib/stores/session";
   import ArtemisExport from "./ArtemisExport.svelte";
-  import PlanChip from "./PlanChip.svelte";
+  import NewGroupCard from "./NewGroupCard.svelte";
+  import PlanCard from "./PlanCard.svelte";
+  import PlanPool from "./PlanPool.svelte";
   import TeamImportPreview from "./TeamImportPreview.svelte";
 
   interface Props {
@@ -19,7 +24,7 @@
     /** The course's active students in class-list order. */
     members: readonly CourseMember[];
     onChange: (plan: SheetPlan) => void;
-    /** Order, date and topic per row, and a row for every student without a group. */
+    /** Order, date and topic per group; students in no group present alone. */
     schedule?: boolean;
     /** Names the exported team file. */
     exportName?: string;
@@ -28,21 +33,22 @@
     readonly?: boolean;
     /** Big type for a projector (#430, `PlanProjector`): the toolbar keeps only "Add group" and "Sort by date"; everything stays editable. */
     presentation?: boolean;
+    /** The course's active seating plan, the students' default view. */
+    seating?: SeatingPlan;
+    /** Nicknames on seats, by student id. */
+    seatNames?: Record<string, string>;
   }
 
-  let { plan, members, onChange, schedule = false, exportName = "", courseId = "", readonly = false, presentation = false }: Props = $props();
-
-  const STUDENT = "application/x-examance-student";
-  const SLOT = "application/x-examance-slot";
+  let { plan, members, onChange, schedule = false, exportName = "", courseId = "", readonly = false, presentation = false, seating, seatNames }: Props = $props();
 
   let ids = $derived(members.map((m) => m.student.id));
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   let rows = $derived(planRows(plan, ids));
-  let groupRows = $derived(rows.filter((r) => r.team));
-  let alone = $derived(rows.filter((r) => !r.team).map((r) => r.studentIds[0]));
-  /** A chip picked for placing by tap or keyboard. */
+  /** The groups with their place among all slots; students alone have no card. */
+  let cards = $derived(rows.flatMap((row, index) => (row.team ? [{ row: row as PlanRow & { team: NonNullable<PlanRow["team"]> }, index }] : [])).map((card, i) => ({ ...card, number: i + 1 })));
+  let numbers = $derived(groupNumbers(rows));
+  /** A chip picked for placing by tap or Enter. */
   let picked = $state<string | null>(null);
-  let dragOver = $state<string | null>(null);
   let groupSize = $state("3");
   let groupOrder = $state<"list" | "random">("list");
   let confirmGroups = $state(false);
@@ -60,7 +66,6 @@
     onChange(next);
   };
   const place = (sid: string, teamId: string | null) => change(moveStudent(plan, ids, sid, teamId));
-  const rowLabel = (row: PlanRow) => row.team?.name ?? nameOf(row.studentIds[0]);
 
   function nextName(): string {
     const taken = new Set(plan.teams.map((team) => team.name));
@@ -81,27 +86,47 @@
     change(makeGroups(groupOrder === "random" ? shuffled(ids) : ids, size, (n) => translate("gradebook.teams.name", { n })));
   }
 
-  // Drag and drop: chips onto group rows (or the lone area), rows onto rows.
-  function dragStart(event: DragEvent, type: string, id: string) {
-    if (!event.dataTransfer) return;
-    event.dataTransfer.setData(type, id);
-    event.dataTransfer.effectAllowed = "move";
+  /** A student onto a group, onto "New group" (a group of their own) or back to the students; a card onto another card's place. */
+  function dragEnd(event: DragEndEvent) {
+    const { source, target } = event.operation;
+    if (event.canceled || !source || !target) return;
+    const data = target.data as { slotId?: string; teamId?: string; index?: number };
+    if (source.type === "student") {
+      const sid = (source.data as { studentId: string }).studentId;
+      if (target.id === "pool") place(sid, null);
+      else if (target.id === "new") newGroup(sid);
+      else if (data.teamId) place(sid, data.teamId);
+    } else if (source.type === "card" && data.index !== undefined && data.slotId !== (source.data as { slotId: string }).slotId) {
+      change(moveSlot(plan, ids, (source.data as { slotId: string }).slotId, data.index));
+    }
   }
 
-  function over(event: DragEvent, key: string, accepts: string[]) {
-    if (readonly || !accepts.some((type) => event.dataTransfer?.types.includes(type))) return;
-    event.preventDefault();
-    dragOver = key;
-  }
+  /** An empty group, or a group of one named after the student. */
+  const newGroup = (sid?: string) => change(sid ? addGroup(plan, ids, nameOf(sid) || nextName(), undefined, [sid]) : addGroup(plan, ids, nextName()));
 
-  function drop(event: DragEvent, target: { teamId: string | null; index?: number }) {
-    event.preventDefault();
-    dragOver = null;
-    const sid = event.dataTransfer?.getData(STUDENT);
-    const slot = event.dataTransfer?.getData(SLOT);
-    if (sid) place(sid, target.teamId);
-    else if (slot && target.index !== undefined) change(moveSlot(plan, ids, slot, target.index));
-  }
+  const labelOf = (item: Draggable | Droppable | null | undefined) => {
+    if (!item) return "";
+    if (item.id === "pool") return translate("gradebook.plan.pool");
+    if (item.id === "new") return translate("gradebook.plan.newGroup");
+    return (item.data as { name?: string } | undefined)?.name ?? "";
+  };
+  type PluginList = Exclude<DragDropManagerInput["plugins"], ((...args: never[]) => unknown) | undefined>;
+  const plugins = (defaults: PluginList): PluginList =>
+    defaults.map((p) =>
+      p === Accessibility
+        ? Accessibility.configure({
+            screenReaderInstructions: { draggable: translate("gradebook.plan.dnd.instructions") },
+            announcements: {
+              dragstart: ({ operation }: DragStartEvent) => translate("gradebook.plan.dnd.pickedUp", { name: labelOf(operation.source) }),
+              dragover: ({ operation }: DragOverEvent) => (operation.target ? translate("gradebook.plan.dnd.over", { name: labelOf(operation.source), target: labelOf(operation.target) }) : undefined),
+              dragend: ({ operation, canceled }: DragEndEvent) =>
+                canceled || !operation.target ? translate("gradebook.plan.dnd.canceled", { name: labelOf(operation.source) }) : translate("gradebook.plan.dnd.dropped", { name: labelOf(operation.source), target: labelOf(operation.target) }),
+            },
+          })
+        : p,
+    );
+  /** Enter stays the pick (`PlanChip`); Space starts a keyboard drag. */
+  const sensors = [PointerSensor, KeyboardSensor.configure({ keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter", "Tab"], up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"] } })];
 
   async function filePicked(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -126,21 +151,24 @@
     saveArtemisLogins(members, logins, get(sessionStore).sessionKey).catch((err: unknown) => (fileError = err instanceof Error ? err.message : String(err)));
   }
 
-  /** The heading above a row when its day differs from the row before. */
-  const dayHeading = (i: number) => {
-    const date = rows[i].slot.date ?? "";
-    if (i > 0 && (rows[i - 1].slot.date ?? "") === date) return null;
-    return date ? $fmt.date(date) : $t("gradebook.plan.undated");
-  };
+  /** The cards by day, in the plan's order; a new day starts where the date changes. */
+  let days = $derived.by(() => {
+    const out: { date: string; cards: typeof cards }[] = [];
+    for (const card of cards) {
+      const date = schedule ? (card.row.slot.date ?? "") : "";
+      if (out.at(-1)?.date === date) out.at(-1)?.cards.push(card);
+      else out.push({ date, cards: [card] });
+    }
+    return out;
+  });
   let sorted = $derived(scheduleOrder(rows).every((r, i) => r === rows[i]));
-  let cell = $derived(presentation ? "border-b border-line px-2 py-2 align-top" : "border-b border-line px-1.5 py-1 align-top");
-  let field = $derived<"sm" | "md">(presentation ? "md" : "sm");
+  let grid = $derived(presentation ? "grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]");
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="@container flex flex-col gap-3">
   {#if !readonly}
     <div class="flex flex-wrap items-center gap-2">
-      <Button size={presentation ? "md" : "sm"} variant="outlined" icon={faPlus} onClick={() => change(addGroup(plan, ids, nextName()))}>{$t("gradebook.teams.add")}</Button>
+      <Button size={presentation ? "md" : "sm"} variant="outlined" icon={faPlus} onClick={() => newGroup()}>{$t("gradebook.teams.add")}</Button>
       {#if !presentation}
       <div class="flex items-center gap-1">
         <span class="text-sm text-muted">{$t("gradebook.plan.makeGroups")}</span>
@@ -169,116 +197,50 @@
   {/if}
   {#if fileError}<p class="m-0 text-sm text-danger-fg" role="alert">{fileError}</p>{/if}
 
-  <div class="min-w-0 overflow-x-auto">
-    <table class="w-full border-collapse {presentation ? 'text-xl' : 'text-sm'}">
-      <thead class="{presentation ? 'text-base' : 'text-xs'} text-muted">
-        <tr>
-          {#if schedule}<th class="w-8"><span class="sr-only">{$t("gradebook.plan.order")}</span></th>{/if}
-          {#if schedule}<th class="w-8 px-1.5 text-start">{$t("gradebook.plan.number")}</th>{/if}
-          <th class="{presentation ? 'w-64' : 'w-48'} px-1.5 text-start">{$t("gradebook.plan.name")}</th>
-          <th class="px-1.5 text-start">{$t("gradebook.plan.members")}</th>
-          {#if schedule}<th class="w-40 px-1.5 text-start">{$t("gradebook.plan.date")}</th><th class="w-[24%] px-1.5 text-start">{$t("gradebook.plan.topic")}</th>{/if}
-          <th class="w-10"><span class="sr-only">{$t("gradebook.plan.rowActions")}</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each schedule ? rows : groupRows as row, i (row.slot.id)}
-          {@const heading = schedule ? dayHeading(i) : null}
-          {#if heading}
-            <tr><td colspan="7" class="pt-3 pb-1 {presentation ? 'text-lg' : 'text-xs'} font-semibold tracking-wide text-muted uppercase">{heading}</td></tr>
+  <DragDropProvider {plugins} {sensors} onDragEnd={dragEnd}>
+    <div class="grid min-w-0 gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,30%)] @4xl:items-start">
+      <div class="flex min-w-0 flex-col gap-3">
+        {#each days as day, d (d)}
+          {#if schedule}
+            <h3 class="m-0 font-semibold tracking-wide text-muted uppercase {presentation ? 'text-lg' : 'text-xs'}">{day.date ? $fmt.date(day.date) : $t("gradebook.plan.undated")}</h3>
           {/if}
-          <tr
-            class="{dragOver === row.slot.id ? 'bg-highlight' : ''}"
-            ondragover={(e) => over(e, row.slot.id, row.team ? [STUDENT, SLOT] : [SLOT])}
-            ondragleave={() => dragOver === row.slot.id && (dragOver = null)}
-            ondrop={(e) => drop(e, { teamId: row.team?.id ?? null, index: i })}
-          >
-            {#if schedule}
-              <td class="{cell} text-center text-muted">
-                {#if !readonly}<span role="img" draggable="true" class="inline-block cursor-grab px-1 py-1" aria-label={$t("gradebook.plan.dragRow")} title={$t("gradebook.plan.dragRow")} ondragstart={(e) => dragStart(e, SLOT, row.slot.id)}><Icon icon={faGripVertical} /></span>{/if}
-              </td>
-            {/if}
-            {#if schedule}
-              <td class="{cell} pt-2 tabular-nums text-muted">{i + 1}</td>
-            {/if}
-            <td class={cell}>
-              {#if row.team}
-                {@const teamId = row.team.id}
-                <div class="flex items-center gap-1.5">
-                  <Icon icon={faUsers} class="shrink-0 text-accent" />
-                  <TextInput size={field} class="min-w-0 flex-1" value={row.team.name} disabled={readonly} aria-label={$t("gradebook.teams.nameLabel")} onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { name: (e.currentTarget as HTMLInputElement).value.trim() || nextName() }))} />
-                </div>
-                {#if picked && !row.team.memberIds.includes(picked)}
-                  <Button size="sm" variant="text" class="mt-1" onClick={() => picked && place(picked, teamId)}>{$t("gradebook.plan.placeHere")}</Button>
-                {/if}
-              {:else}
-                <span class="flex items-center gap-1.5 pt-1"><Icon icon={faUser} class="shrink-0 text-muted" />{$t("gradebook.plan.alone")}</span>
-              {/if}
-            </td>
-            <td class={cell}>
-              <div class="flex flex-wrap items-center gap-1">
-                {#each row.studentIds as sid (sid)}
-                  <span class="inline-flex items-center">
-                    <PlanChip name={nameOf(sid)} picked={picked === sid} {readonly} large={presentation} onDragStart={(e) => dragStart(e, STUDENT, sid)} onPick={(on) => (picked = on ? sid : null)} />
-                    {#if row.team && !readonly}
-                      <button type="button" class="-ms-1 cursor-pointer rounded-full border-0 bg-transparent p-1 text-muted hover:text-content" aria-label={$t("gradebook.plan.removeMember", { name: nameOf(sid) })} onclick={() => place(sid, null)}><Icon icon={faXmark} /></button>
-                    {/if}
-                  </span>
-                {/each}
-                {#if row.team && !readonly && alone.length}
-                  {@const teamId = row.team.id}
-                  <Select size={field} class={presentation ? "w-56" : "w-36"} value="" aria-label={$t("gradebook.plan.addMember")} onchange={(e: Event) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) place(v, teamId); }}>
-                    <option value="">{$t("gradebook.plan.addMember")}</option>
-                    {#each alone as sid (sid)}<option value={sid}>{nameOf(sid)}</option>{/each}
-                  </Select>
-                {/if}
-              </div>
-            </td>
-            {#if schedule}
-              <td class={cell}><TextInput size={field} type="date" value={row.slot.date ?? ""} disabled={readonly} aria-label="{rowLabel(row)}: {$t('gradebook.plan.date')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { date: (e.currentTarget as HTMLInputElement).value }))} /></td>
-              <td class={cell}><TextInput size={field} value={row.slot.topic ?? ""} disabled={readonly} placeholder={$t("gradebook.plan.topic")} aria-label="{rowLabel(row)}: {$t('gradebook.plan.topic')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { topic: (e.currentTarget as HTMLInputElement).value.trim() }))} /></td>
-            {/if}
-            <td class="{cell} text-center">
-              {#if !readonly && (schedule || row.team)}
-                <Menu label={$t("gradebook.plan.rowActions")} icon={faEllipsisVertical} showLabel={false} chevron={false} align="end" triggerClass="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-surface-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11">
-                  {#snippet children({ close })}
-                    {#if schedule}
-                      <MenuItem icon={faArrowUp} disabled={i === 0} onSelect={() => { close(); change(moveSlot(plan, ids, row.slot.id, i - 1)); }}>{$t("rubrics.editor.moveUp")}</MenuItem>
-                      <MenuItem icon={faArrowDown} disabled={i === rows.length - 1} onSelect={() => { close(); change(moveSlot(plan, ids, row.slot.id, i + 1)); }}>{$t("rubrics.editor.moveDown")}</MenuItem>
-                    {/if}
-                    {#if row.team}
-                      <MenuItem icon={actionIcons.remove} danger onSelect={() => { close(); if (row.team) change(removeGroup(plan, ids, row.team.id)); }}>{$t("gradebook.teams.remove")}</MenuItem>
-                    {/if}
-                  {/snippet}
-                </Menu>
-              {/if}
-            </td>
-          </tr>
+          <div class="grid gap-3 {grid}">
+            {#each day.cards as { row, index, number } (row.slot.id)}
+              <PlanCard
+                {row}
+                {index}
+                {number}
+                {schedule}
+                {readonly}
+                large={presentation}
+                {picked}
+                canMoveUp={number > 1}
+                canMoveDown={number < cards.length}
+                {nameOf}
+                onPick={(sid) => (picked = sid)}
+                onPlace={(sid) => place(sid, row.team.id)}
+                onRemoveMember={(sid) => place(sid, null)}
+                onSlot={(c) => change(setSlot(plan, ids, row.slot.id, c.name === "" ? { ...c, name: nextName() } : c))}
+                onMove={(step) => change(moveSlot(plan, ids, row.slot.id, cards[number - 1 + step].index))}
+                onRemove={() => change(removeGroup(plan, ids, row.team.id))}
+              />
+            {/each}
+            {#if !readonly && d === days.length - 1}<NewGroupCard large={presentation} {picked} onAdd={newGroup} />{/if}
+          </div>
+        {:else}
+          {#if !readonly}<div class="grid gap-3 {grid}"><NewGroupCard large={presentation} {picked} onAdd={newGroup} /></div>{/if}
         {/each}
-      </tbody>
-    </table>
-  </div>
-
-  {#if !schedule || picked}
-    <!-- Students without a group; dropping a chip here takes it out of its group. -->
-    <div
-      role="group"
-      aria-label={$t("gradebook.plan.aloneArea")}
-      class="flex flex-wrap items-center gap-1 rounded-md border border-dashed p-2 {dragOver === 'alone' ? 'border-primary bg-highlight' : 'border-line'}"
-      ondragover={(e) => over(e, "alone", [STUDENT])}
-      ondragleave={() => dragOver === "alone" && (dragOver = null)}
-      ondrop={(e) => drop(e, { teamId: null })}
-    >
-      <span class="me-1 text-sm text-muted">{$t("gradebook.plan.aloneArea")}</span>
-      {#if schedule}
-        {#if picked}<Button size="sm" variant="text" onClick={() => picked && place(picked, null)}>{$t("gradebook.plan.placeAlone")}</Button>{/if}
-      {:else}
-        {#each alone as sid (sid)}<PlanChip name={nameOf(sid)} picked={picked === sid} {readonly} onDragStart={(e) => dragStart(e, STUDENT, sid)} onPick={(on) => (picked = on ? sid : null)} />{/each}
-        {#if alone.length === 0}<span class="text-sm text-muted">–</span>{/if}
-        {#if picked && !alone.includes(picked)}<Button size="sm" variant="text" onClick={() => picked && place(picked, null)}>{$t("gradebook.plan.placeAlone")}</Button>{/if}
-      {/if}
+      </div>
+      <div class="min-w-0 @4xl:sticky @4xl:top-2">
+        <PlanPool {members} {numbers} {seating} {seatNames} {picked} {readonly} large={presentation} onPick={(sid) => (picked = sid)} onTakeOut={(sid) => place(sid, null)} />
+      </div>
     </div>
-  {/if}
+    <DragOverlay dropAnimation={null}>
+      {#snippet children(source)}
+        <span class="inline-flex items-center rounded-full border border-primary bg-surface-raised font-semibold shadow-lg {presentation ? 'px-3 py-1 text-xl' : 'px-2 py-0.5 text-sm'}">{labelOf(source)}</span>
+      {/snippet}
+    </DragOverlay>
+  </DragDropProvider>
 </div>
 
 {#if preview}

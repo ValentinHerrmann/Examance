@@ -25,13 +25,13 @@ In a course's **Grades and assessments** tab, choose **New grade** and, under **
 
 The page has six tabs: **Sheet**, **Plan**, **Grade**, **Results**, **[Send](#send)** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
 
-The **Plan** tab sets everything up before the first talk. Each row is a group or a student presenting alone, with its number in the order, its date and its topic; rows are grouped by day.
+The **Plan** tab sets everything up before the first talk. Each group is a card with its number in the order, its name, date, topic and members; the cards are grouped by day. Beside them (below them on a small screen) are the students: as the course's seating plan, or as a list (switch with **Seating plan** / **List**). Students already in a group are greyed out and show their group number.
 
 - **Make groups of 3** (or any size) splits the class by list order or at random. **+ Group** adds an empty one.
-- Drag a name onto another group, or drag a row by its handle into a new place. Without a mouse, tap a name, then **Here** at the target group, or **Present alone**.
-- **+ Student…** in a group adds someone who has no group yet. A student who misses their group's day is taken out of the group (×) and gets a row of their own, on the group's date; change it there.
-- **Projector view** shows the plan large on the whole screen, for sorting students into groups together in class: you fill in the table at your laptop while the class watches on the projector. It shows only names, groups, dates and topics, never grades or notes, and everything in it can be edited as in the tab. **Esc** or the button at the top right closes it.
-- Anyone in no group presents alone. For individual presentations simply make no groups: every student has a row.
+- Drag a student from the seating plan or the list onto a group card; this works with mouse, finger and pen. Drag a name from one card to another to move it, and a card by its handle to change the order. Instead of dragging you can tap a name and then **Here** on the target card; with the keyboard, Space picks a name up, the arrow keys move it and Space drops it.
+- Drag a student onto **New group** to give them a group of their own (named after them). Tapped without a picked name, **New group** adds an empty group.
+- × on a name, or dragging it back to the students, takes it out of the group. Anyone in no group presents alone and is graded alone; for individual presentations with dates and topics, give every student a group of their own (**Make groups of 1**).
+- **Projector view** shows the plan large on the whole screen, for sorting students into groups together in class: you drag names at your laptop or the interactive board while the class watches. It shows only names, seats, groups, dates and topics, never grades, marks or notes, and everything in it can be edited as in the tab. **Esc** or the button at the top right closes it.
 
 ![Plan tab: groups with date and topic, grouped by day](../screenshots/pitch/35-presentation-plan.jpg)
 

@@ -65,12 +65,20 @@ export function moveSlot(plan: SheetPlan, activeIds: readonly string[], slotId: 
   return { teams: plan.teams, schedule };
 }
 
-/** A new empty group, placed before the students presenting alone. */
-export function addGroup(plan: SheetPlan, activeIds: readonly string[], name: string, id: string = crypto.randomUUID()): SheetPlan {
+/** A new group, placed before the students presenting alone; *memberIds* leave their former group or solo slot (a group of one, #430). */
+export function addGroup(plan: SheetPlan, activeIds: readonly string[], name: string, id: string = crypto.randomUUID(), memberIds: readonly string[] = []): SheetPlan {
   const schedule = scheduleOf(planRows(plan, activeIds));
   const firstSolo = schedule.findIndex((s) => !s.teamId);
   schedule.splice(firstSolo < 0 ? schedule.length : firstSolo, 0, { id: teamSlotId(id), teamId: id });
-  return { teams: [...plan.teams, { id, name, memberIds: [] }], schedule };
+  const added = { teams: [...plan.teams, { id, name, memberIds: [] }], schedule };
+  return memberIds.reduce((next, sid) => moveStudent(next, activeIds, sid, id), added);
+}
+
+/** Each grouped student's group number: the position of the group among the plan's groups, from 1. */
+export function groupNumbers(rows: readonly PlanRow[]): Map<string, number> {
+  const out = new Map<string, number>();
+  rows.filter((r) => r.team).forEach((r, i) => r.studentIds.forEach((sid) => out.set(sid, i + 1)));
+  return out;
 }
 
 /** Removes a group; its members present alone, in its place and on its date. */

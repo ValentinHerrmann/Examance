@@ -25,13 +25,13 @@ Wählen Sie im Reiter **Noten und Leistungsnachweise** eines Kurses **Neue Note*
 
 Die Seite hat sechs Reiter: **Bogen**, **Plan**, **Bewerten**, **Ergebnisse**, **[Senden](#send)** und **Einstellungen**. **Drucken / Exportieren** oben enthält alles zum Drucken: den Bogen der Gruppe oder Person, die Sie gerade bewerten, alle ausgefüllten Bögen, einen leeren Bogen, den Plan als PDF und die [Artemis-Teamdatei](#artemis).
 
-Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Zeile ist eine Gruppe oder eine Person, die allein präsentiert, mit ihrer Nummer in der Reihenfolge, ihrem Datum und ihrem Thema; die Zeilen sind nach Tagen gruppiert.
+Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Gruppe ist eine Karte mit ihrer Nummer in der Reihenfolge, ihrem Namen, Datum, Thema und ihren Mitgliedern; die Karten sind nach Tagen gruppiert. Daneben (auf kleinen Bildschirmen darunter) stehen die Schüler: als Sitzplan des Kurses oder als Liste (umschalten mit **Sitzplan** / **Liste**). Wer schon in einer Gruppe ist, erscheint blass mit seiner Gruppennummer.
 
 - **Gruppen à 3 bilden** (oder jede andere Größe) teilt die Klasse nach Liste oder zufällig auf. **+ Gruppe** fügt eine leere hinzu.
-- Ziehen Sie einen Namen in eine andere Gruppe oder eine Zeile am Griff an eine neue Stelle. Ohne Maus tippen Sie einen Namen an und dann **Hierher** bei der Zielgruppe oder **Allein präsentieren**.
-- **+ Schüler…** in einer Gruppe fügt jemanden ohne Gruppe hinzu. Wer am Tag der Gruppe fehlt, nehmen Sie aus der Gruppe (×); er bekommt eine eigene Zeile mit dem Datum der Gruppe, das Sie dort ändern.
-- **Beamer-Ansicht** zeigt den Plan groß auf dem ganzen Bildschirm, um Gruppen im Unterricht gemeinsam einzuteilen: Sie füllen die Tabelle am Laptop aus, die Klasse sieht am Beamer mit. Sichtbar sind nur Namen, Gruppen, Termine und Themen, nie Noten oder Notizen; bearbeiten können Sie dort alles wie im Reiter. **Esc** oder die Schaltfläche oben rechts schließt sie.
-- Wer in keiner Gruppe ist, präsentiert allein. Für Einzelreferate bilden Sie einfach keine Gruppen: Jede Schülerin und jeder Schüler hat eine Zeile.
+- Ziehen Sie einen Schüler aus dem Sitzplan oder der Liste auf eine Gruppenkarte; das geht mit Maus, Finger und Stift. Einen Namen ziehen Sie von einer Karte auf eine andere, eine Karte am Griff an eine neue Stelle der Reihenfolge. Statt zu ziehen können Sie einen Namen antippen und dann **Hierher** auf der Zielkarte; mit der Tastatur nimmt die Leertaste einen Namen auf, die Pfeiltasten bewegen ihn und die Leertaste legt ihn ab.
+- Auf **Neue Gruppe** gezogen, bekommt ein Schüler eine eigene Gruppe (mit seinem Namen). Ohne angetippten Namen fügt **Neue Gruppe** eine leere Gruppe hinzu.
+- × an einem Namen, oder ihn zurück zu den Schülern ziehen, nimmt ihn aus der Gruppe. Wer in keiner Gruppe ist, präsentiert allein und wird allein bewertet; für Einzelreferate mit Datum und Thema geben Sie jedem eine eigene Gruppe (**Gruppen à 1 bilden**).
+- **Beamer-Ansicht** zeigt den Plan groß auf dem ganzen Bildschirm, um Gruppen im Unterricht gemeinsam einzuteilen: Sie ziehen die Namen am Laptop oder an der interaktiven Tafel, die Klasse sieht mit. Sichtbar sind nur Namen, Sitzplätze, Gruppen, Termine und Themen, nie Noten, Mitarbeitszeichen oder Notizen; bearbeiten können Sie dort alles wie im Reiter. **Esc** oder die Schaltfläche oben rechts schließt sie.
 
 ![Reiter Plan: Gruppen mit Datum und Thema, nach Tagen geordnet](../../screenshots/pitch/35-presentation-plan.jpg)
 

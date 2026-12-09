@@ -29,6 +29,8 @@
     "@codemirror/lang-markdown": "^6.5.1",
     "@codemirror/language": "^6.12.4",
     "@codemirror/search": "^6.7.2",
+    "@dnd-kit/dom": "^0.5.3",
+    "@dnd-kit/svelte": "^0.5.3",
     "@embedpdf/snippet": "^2.15.0",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@pdf-lib/fontkit": "^1.1.1",

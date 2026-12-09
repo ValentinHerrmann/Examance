@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGroup, columnDate, makeGroups, moveSlot, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { addGroup, columnDate, groupNumbers, makeGroups, moveSlot, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
 
 const active = ['a', 'b', 'c', 'd', 'e'];
 const plan: SheetPlan = {
@@ -37,6 +37,17 @@ describe('edits', () => {
       { id: 'student:a', studentId: 'a', date: '2027-01-19' },
       { id: 'student:b', studentId: 'b', date: '2027-01-19' },
     ]);
+  });
+  it('adds a group of one out of a lone slot or another group (#430)', () => {
+    const solo = addGroup(plan, active, 'Cem', 'g2', ['c']);
+    expect(solo.teams.find((t) => t.id === 'g2')?.memberIds).toEqual(['c']);
+    expect(ids(solo)).not.toContain('student:c');
+    const moved = addGroup(plan, active, 'Ben', 'g3', ['b']);
+    expect(moved.teams.map((t) => t.memberIds)).toEqual([['a'], ['b']]);
+  });
+  it('numbers each grouped student by their group', () => {
+    const p = addGroup(plan, active, 'Cem', 'g2', ['c']);
+    expect([...groupNumbers(planRows(p, active))]).toEqual([['c', 1], ['a', 2], ['b', 2]]);
   });
   it('moves slots and sets date, topic and name', () => {
     expect(ids(moveSlot(plan, active, 'student:e', 0))[0]).toBe('student:e');
