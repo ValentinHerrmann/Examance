@@ -1,8 +1,7 @@
 /** The delivery step of each share channel (issue #209): what happens with a student's link, or with the PDF itself (Artemis PDF mode, Mebis), once it is ready. Slips need nothing here; e-mail collects the links and sends them in batches at the end; Mebis collects the PDFs into a ZIP to download. */
 
 import { artemisErrorText, sendArtemisFile, sendArtemisMessage, sendResultMails, type ArtemisCourse, type ResultMail } from '#lib/api/integrations';
-import { checkResultDeliveries, type ResultDeliveryInfo } from '#lib/api/resultShares';
-import type { StudentRecord } from '#lib/db/schema';
+import { checkResultDeliveries, examOwner, type ResultDeliveryInfo, type ShareOwner } from '#lib/api/resultShares';
 import { mebisFeedbackPath } from '#lib/export/examExport';
 import { ZipBuilder } from '#lib/export/zip';
 import { examFileName, FILE_KIND, type ExamFileFields } from '#lib/export/fileName';
@@ -10,7 +9,7 @@ import { translate, translateIn } from '#lib/i18n';
 import type { Locale } from '#lib/i18n/types';
 import { formatDate } from '#lib/utils/format';
 import { artemisIdOf, mebisIdOf } from '#lib/utils/studentQr';
-import { sendsPdf, type ArtemisMode, type ShareChannelId } from './channels';
+import { sendsPdf, type ArtemisMode, type Recipient, type ShareChannelId } from './channels';
 import { formatCode } from './shareCrypto';
 
 export interface ArtemisTarget extends ArtemisCourse {
@@ -20,9 +19,9 @@ export interface ArtemisTarget extends ArtemisCourse {
 export interface Delivery {
   /** True when the channel sends the graded PDF itself, so no link is made. */
   sendsPdf: boolean;
-  /** *key* is the student's `joinKey`, under which the server records the outcome; *code* is set only when the teacher chose to send the key or code along with the link; *expiresAt* is that student's link expiry (a kept link keeps its own, issue #310). */
-  deliverLink(student: StudentRecord, key: string, name: string, url: string, code: string | null, expiresAt: Date): Promise<void>;
-  deliverPdf(student: StudentRecord, key: string, name: string, filename: string, pdf: Uint8Array): Promise<void>;
+  /** *key* is the student's pseudonym, under which the server records the outcome; *code* is set only when the teacher chose to send the key or code along with the link; *expiresAt* is that student's link expiry (a kept link keeps its own, issue #310). */
+  deliverLink(student: Recipient, key: string, name: string, url: string, code: string | null, expiresAt: Date): Promise<void>;
+  deliverPdf(student: Recipient, key: string, name: string, filename: string, pdf: Uint8Array): Promise<void>;
   /** Sends what was collected, reporting how many are sent of how many; returns a warning per student it could not reach. */
   finish(progress?: (done: number, total: number) => void): Promise<string[]>;
   /** A file for the teacher to save once finished (the Mebis ZIP), if the channel makes one. */
@@ -38,7 +37,7 @@ export interface DeliveryFile {
 /** The server sends a request's mails before answering, so batches stay small enough for the request timeout (it takes up to 100). */
 const MAIL_BATCH = 20;
 
-const artemisUser = (student: StudentRecord): number => {
+const artemisUser = (student: Recipient): number => {
   const id = artemisIdOf(student);
   if (!id) throw new Error(translate('sharing.channels.artemis.missing'));
   return Number(id);
@@ -50,10 +49,16 @@ const withArtemisDetail = (sending: Promise<void>): Promise<void> =>
     throw new Error(artemisErrorText(err));
   });
 
-export function createDelivery(
-  channel: ShareChannelId,
-  context: { examId: string; examTitle: string; exam: ExamFileFields; artemis?: ArtemisTarget; language: Locale }
-): Delivery {
+/** What a run delivers for: the share owner, the title students read (exam or criterion sheet), the fields file names are built from, and the message language. */
+export interface DeliveryContext {
+  owner: ShareOwner;
+  title: string;
+  files: ExamFileFields;
+  artemis?: ArtemisTarget;
+  language: Locale;
+}
+
+export function createDelivery(channel: ShareChannelId, context: DeliveryContext): Delivery {
   const none = () => Promise.resolve();
   if (channel === 'email') {
     const queued: { mail: ResultMail; name: string }[] = [];
@@ -71,7 +76,7 @@ export function createDelivery(
         for (let i = 0; i < queued.length; i += MAIL_BATCH) {
           const batch = queued.slice(i, i + MAIL_BATCH);
           try {
-            const failed = await sendResultMails(context.examId, context.examTitle, context.language, batch.map((q) => q.mail)); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
+            const failed = await sendResultMails(context.owner, context.title, context.language, batch.map((q) => q.mail)); // NOSONAR: batches go one after another, so the mail server and the rate limit see a steady flow
             for (const index of failed) warnings.push(translate('sharing.channels.email.failed', { name: batch[index]?.name ?? '?' }));
           } catch (err) {
             const reason = err instanceof Error ? err.message : '';
@@ -92,12 +97,12 @@ export function createDelivery(
       deliverPdf(student, _key, name, _filename, pdf) {
         const id = mebisIdOf(student);
         if (!id) return Promise.reject(new Error(translate('sharing.channels.mebis.missing')));
-        zip.add(mebisFeedbackPath(context.exam, name, id), pdf);
+        zip.add(mebisFeedbackPath(context.files, name, id), pdf);
         count++;
         return Promise.resolve();
       },
       finish: () => Promise.resolve([]),
-      download: () => (count ? { bytes: zip.toBytes(), type: 'application/zip', fileName: examFileName(context.exam, [FILE_KIND.mebis], 'zip') } : null),
+      download: () => (count ? { bytes: zip.toBytes(), type: 'application/zip', fileName: examFileName(context.files, [FILE_KIND.mebis], 'zip') } : null),
     };
   }
   if (channel === 'artemis') {
@@ -105,6 +110,7 @@ export function createDelivery(
     if (!target) throw new Error(translate('sharing.channels.artemis.setupMissing'));
     // Messages to students use the language the teacher chose for them, not the UI's.
     const say = (key: Parameters<typeof translate>[0], vars?: Parameters<typeof translate>[1]) => translateIn(context.language, key, vars);
+    const sheet = context.owner.kind === 'sheet';
     return {
       sendsPdf: sendsPdf(channel, target.mode),
       deliverLink: (student, key, _name, url, code, expiresAt) =>
@@ -112,14 +118,14 @@ export function createDelivery(
           sendArtemisMessage(
             target,
             artemisUser(student),
-            `${say('sharing.channels.artemis.message', { exam: context.examTitle, date: formatDate(expiresAt, context.language) })}\n\n${url}\n\n${code ? say('sharing.channels.artemis.withKey', { key: formatCode(code) }) : say('sharing.channels.artemis.needsKey')}`,
-            { examId: context.examId, studentKey: key }
+            `${say(sheet ? 'sharing.channels.artemis.sheetMessage' : 'sharing.channels.artemis.message', { exam: context.title, date: formatDate(expiresAt, context.language) })}\n\n${url}\n\n${code ? say('sharing.channels.artemis.withKey', { key: formatCode(code) }) : say('sharing.channels.artemis.needsKey')}`,
+            { owner: context.owner, studentKey: key }
           )
         ),
       deliverPdf: (student, key, _name, filename, pdf) =>
         withArtemisDetail(
-          sendArtemisFile(target, artemisUser(student), filename, pdf, say('sharing.channels.artemis.pdfMessage', { exam: context.examTitle }), {
-            examId: context.examId,
+          sendArtemisFile(target, artemisUser(student), filename, pdf, say(sheet ? 'sharing.channels.artemis.sheetPdfMessage' : 'sharing.channels.artemis.pdfMessage', { exam: context.title }), {
+            owner: context.owner,
             studentKey: key,
           })
         ),
@@ -130,9 +136,9 @@ export function createDelivery(
 }
 
 /** Tells one student their objection was answered, with the result link, through the same mail path as the results (issue #226); false when the mail server refused it. */
-export async function mailReviewReply(context: { examId: string; examTitle: string; expiresAt: Date; language: Locale }, student: StudentRecord, key: string, url: string): Promise<boolean> {
+export async function mailReviewReply(context: { examId: string; examTitle: string; expiresAt: Date; language: Locale }, student: Recipient, key: string, url: string): Promise<boolean> {
   if (!student.email) return false;
-  const failed = await sendResultMails(context.examId, context.examTitle, context.language, [{ email: student.email, studentKey: key, url, expiresAt: context.expiresAt }], 'review_reply');
+  const failed = await sendResultMails(examOwner(context.examId), context.examTitle, context.language, [{ email: student.email, studentKey: key, url, expiresAt: context.expiresAt }], 'review_reply');
   return failed.length === 0;
 }
 
@@ -148,7 +154,7 @@ export function bounceWindowEnd(deliveries: readonly ResultDeliveryInfo[]): numb
 
 /** Reads the bounce mailbox every BOUNCE_POLL_MS until the window ends or *signal* aborts, reporting statuses and seconds left. A failed check is skipped: the next one, or the teacher's forwarded mail, catches up. */
 export async function watchBounces(
-  examId: string,
+  owner: ShareOwner,
   initial: readonly ResultDeliveryInfo[],
   onUpdate: (deliveries: ResultDeliveryInfo[], secondsLeft: number) => void,
   signal: AbortSignal
@@ -170,7 +176,7 @@ export async function watchBounces(
     });
     if (signal.aborted) break;
     try {
-      const deliveries = await checkResultDeliveries(examId); // NOSONAR: one check after another, never in parallel
+      const deliveries = await checkResultDeliveries(owner); // NOSONAR: one check after another, never in parallel
       end = bounceWindowEnd(deliveries) ?? end;
       onUpdate(deliveries, Math.max(0, Math.ceil((end - Date.now()) / 1000)));
     } catch {

@@ -321,7 +321,12 @@ export const gradebook: Translations['gradebook'] = {
         title: 'Presentation',
         back: 'To the grades',
         missing: 'This presentation no longer exists.',
-        tabs: { sheet: 'Sheet', plan: 'Plan', grade: 'Grade', results: 'Results', settings: 'Settings' },
+        tabs: { sheet: 'Sheet', plan: 'Plan', grade: 'Grade', results: 'Results', send: 'Send', settings: 'Settings' },
+        send: {
+            intro: 'Send each student their filled assessment sheet as a personal link or as a PDF, as with graded exams. Sheets have no objections, solution or class statistics.',
+            agentBlocked: 'Confirm first: {count} students still have unconfirmed suggestions from an AI agent. Check and confirm them in the Grade tab, then send.',
+            partialHint: 'Partly graded: the sheet still has empty criteria.',
+        },
         outputs: 'Print / export',
         printCurrent: 'Sheet: {name}',
         printCurrentNone: 'Sheet of the chosen group (in the Grade tab)',

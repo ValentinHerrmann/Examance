@@ -5,6 +5,7 @@
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
+  import { revokeSheetUse } from "#lib/sharing/sheetShare";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import GradeItemDialog from "#lib/components/gradebook/GradeItemDialog.svelte";
@@ -34,6 +35,13 @@
     busy = true;
     error = "";
     try {
+      if (items[0]) {
+        try {
+          await revokeSheetUse(items[0]);
+        } catch (err) {
+          throw new Error(`${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim(), { cause: err });
+        }
+      }
       const group = newTrashGroup();
       for (const i of items) await gradeItemRepository.delete(i.id, { group }, courseTitle); // NOSONAR: one column at a time, one trash group
       confirm = false;

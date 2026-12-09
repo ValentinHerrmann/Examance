@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.result_delivery import ResultDelivery
 from app.schemas.result_share import ResultDeliveryOut
-from app.services.exam_queries import find_own_exam
+from app.services.exam_queries import find_own_course, find_own_exam
+from app.services.share_owner import ShareOwner
 
 # How long the share dialog waits for bounces after an e-mail run; later bounces are forwarded to the teacher.
 BOUNCE_WATCH_SECONDS = 30
@@ -34,16 +35,19 @@ def to_out(row: ResultDelivery) -> ResultDeliveryOut:
     )
 
 
-async def require_own_exam(db: AsyncSession, teacher_id: uuid.UUID, exam_id: uuid.UUID) -> None:
-    """404 unless *exam_id* is a live exam of the teacher (for endpoints that get the exam in the body)."""
-    if await find_own_exam(db, teacher_id, exam_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Exam not found.")
+async def require_own(db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner) -> None:
+    """404 unless the owner's exam or course is the teacher's (for endpoints that get it in the body)."""
+    if owner.exam_id is not None:
+        if await find_own_exam(db, teacher_id, owner.exam_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Exam not found.")
+    elif owner.course_id is None or await find_own_course(db, teacher_id, owner.course_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found.")
 
 
 async def record(
     db: AsyncSession,
     teacher_id: uuid.UUID,
-    exam_id: uuid.UUID,
+    owner: ShareOwner,
     student_key: str,
     channel: str,
     outcome: str,
@@ -55,14 +59,14 @@ async def record(
     now = datetime.now(UTC)
     row = await db.scalar(
         select(ResultDelivery).where(
-            ResultDelivery.exam_id == exam_id,
+            *owner.where(ResultDelivery),
             ResultDelivery.student_key == student_key,
             ResultDelivery.channel == channel,
         )
     )
     if row is None:
         row = ResultDelivery(
-            teacher_id=teacher_id, exam_id=exam_id, student_key=student_key, channel=channel
+            teacher_id=teacher_id, **owner.columns(), student_key=student_key, channel=channel
         )
         db.add(row)
     row.teacher_id = teacher_id
@@ -75,23 +79,23 @@ async def record(
     await db.flush()
 
 
-async def list_for_exam(db: AsyncSession, exam_id: uuid.UUID) -> Sequence[ResultDelivery]:
+async def list_for(db: AsyncSession, owner: ShareOwner) -> Sequence[ResultDelivery]:
     return (
         await db.scalars(
             select(ResultDelivery)
-            .where(ResultDelivery.exam_id == exam_id)
+            .where(*owner.where(ResultDelivery))
             .order_by(ResultDelivery.updated_at)
         )
     ).all()
 
 
-async def close_window(db: AsyncSession, exam_id: uuid.UUID, teacher_id: uuid.UUID) -> None:
+async def close_window(db: AsyncSession, owner: ShareOwner, teacher_id: uuid.UUID) -> None:
     """The teacher left the dialog: bounces from now on are forwarded to them by mail."""
     now = datetime.now(UTC)
     await db.execute(
         update(ResultDelivery)
         .where(
-            ResultDelivery.exam_id == exam_id,
+            *owner.where(ResultDelivery),
             ResultDelivery.teacher_id == teacher_id,
             ResultDelivery.watch_until > now,
         )
@@ -124,6 +128,12 @@ async def drop_exams(db: AsyncSession, exam_ids: Sequence[uuid.UUID]) -> None:
     """Statuses are not captured into the trash: a restored exam starts without them."""
     if exam_ids:
         await db.execute(delete(ResultDelivery).where(ResultDelivery.exam_id.in_(exam_ids)))
+
+
+async def drop_courses(db: AsyncSession, course_ids: Sequence[uuid.UUID]) -> None:
+    """Sheet statuses go with the course, like exam statuses with the exam (issue #427)."""
+    if course_ids:
+        await db.execute(delete(ResultDelivery).where(ResultDelivery.course_id.in_(course_ids)))
 
 
 async def purge_older_than(db: AsyncSession, cutoff: datetime, *, dry_run: bool = False) -> int:

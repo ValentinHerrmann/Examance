@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultDeliveryInfo } from '#lib/api/resultShares';
 import { bounceWindowEnd } from '#lib/sharing/delivery';
-import { latestDeliveries, undelivered } from '#lib/sharing/shareService';
+import { latestDeliveries, undelivered } from '#lib/sharing/sendRun';
 
 const row = (over: Partial<ResultDeliveryInfo>): ResultDeliveryInfo => ({
   studentKey: 'a'.repeat(64),

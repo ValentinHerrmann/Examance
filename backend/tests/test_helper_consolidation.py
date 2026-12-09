@@ -14,7 +14,8 @@ from app.models.teacher import Teacher
 from app.schemas.binary import decode_b64, encode_b64, encode_b64_or_none, strict_b64decode
 from app.services import ephemeral_store
 from app.services.exam_queries import find_own_exam, find_own_exercise
-from app.services.result_deliveries import require_own_exam
+from app.services.result_deliveries import require_own
+from app.services.share_owner import ShareOwner
 
 
 def test_base64_round_trip_and_empty_values() -> None:
@@ -70,8 +71,8 @@ async def test_ownership_lookups_hide_foreign_and_deleted_rows(db: AsyncSession)
     assert await find_own_exercise(db, owner.id, exercise.id) is exercise
     assert await find_own_exercise(db, other.id, exercise.id) is None
 
-    await require_own_exam(db, owner.id, live.id)
+    await require_own(db, owner.id, ShareOwner.exam(live.id))
     for teacher_id, exam_id in ((other.id, live.id), (owner.id, gone.id)):
         with pytest.raises(HTTPException) as caught:
-            await require_own_exam(db, teacher_id, exam_id)
+            await require_own(db, teacher_id, ShareOwner.exam(exam_id))
         assert caught.value.status_code == 404

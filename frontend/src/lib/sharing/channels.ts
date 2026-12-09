@@ -8,6 +8,9 @@ import type { ShareFactor } from './shareCrypto';
 
 export type ShareChannelId = 'slips' | 'email' | 'artemis' | 'mebis';
 
+/** What channels and deliveries read of a student: an exam's `StudentRecord`, or a course roster student mapped onto it (its `stickerRaw` as `pseudonymRaw`, issue #427). */
+export type Recipient = Pick<StudentRecord, 'email' | 'mebisId' | 'artemisId' | 'pseudonymRaw'>;
+
 /** Artemis delivers either the link or the graded PDF itself (then Artemis stores the plain PDF). */
 export type ArtemisMode = 'link' | 'pdf';
 
@@ -19,7 +22,7 @@ export interface ShareChannel {
   /** What the account and server must allow, each with the reason shown when it does not. */
   requires?: readonly { feature: FeatureName; reason: TranslationKey }[];
   /** Why this channel cannot reach *student*, or null when it can. */
-  unreachable(student: StudentRecord): TranslationKey | null;
+  unreachable(student: Recipient): TranslationKey | null;
 }
 
 const SWITCH = { feature: 'result_delivery', reason: 'sharing.channels.unavailable.switchOff' } as const;
@@ -76,17 +79,17 @@ export function sendsPdf(channel: ShareChannelId, artemisMode: ArtemisMode): boo
 export const SHARE_FACTORS: readonly ShareFactor[] = ['none', 'sticker', 'code'];
 
 /** Why *factor* cannot protect *student*'s result, or null when it can. */
-export function factorUnavailable(factor: ShareFactor, student: StudentRecord): TranslationKey | null {
+export function factorUnavailable(factor: ShareFactor, student: Recipient): TranslationKey | null {
   if (factor === 'sticker' && !stickerRawOf(student)) return 'sharing.factor.noSticker';
   return null;
 }
 
 /** The students *factor* and *channel* cannot serve, with the reason for each; *factor* null means no link is made (Artemis PDF mode). */
-export function incompatibleStudents(
+export function incompatibleStudents<T extends Recipient>(
   factor: ShareFactor | null,
   channel: ShareChannel,
-  students: readonly StudentRecord[]
-): { student: StudentRecord; reason: TranslationKey }[] {
+  students: readonly T[]
+): { student: T; reason: TranslationKey }[] {
   return students.flatMap((student) => {
     const reason = channel.unreachable(student) ?? (factor ? factorUnavailable(factor, student) : null);
     return reason ? [{ student, reason }] : [];

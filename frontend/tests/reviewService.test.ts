@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/api/resultShares', () => ({
+  examOwner: (examId: string) => ({ kind: 'exam', examId }),
   listResultShares: vi.fn(async () => (mocks.noShares ? [] : [{ id: 's1', studentKey: 'k1', factor: mocks.factor, wrappedKey: new Uint8Array(1), expiresAt: '2099-01-01T00:00:00Z', updatable: true }])),
   listExamReviews: vi.fn(async () => mocks.rows),
   openShareReview: (...args: unknown[]) => mocks.openShareReview(...args),

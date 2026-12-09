@@ -19,7 +19,7 @@ vi.mock('#lib/api/integrations', async (importOriginal) => ({
 
 const { planImport, listedStudent, mergeStudents, duplicateCandidates, editWarnings, numberStudents, nextClassPosition, positionLabel, renumberStudents, moveStudent } = await import('#lib/students/classList');
 const { mergeScannedStudent } = await import('#lib/scan/ingest');
-const { shareCode } = await import('#lib/sharing/shareService');
+const { shareCode } = await import('#lib/sharing/sendRun');
 const { createDelivery } = await import('#lib/sharing/delivery');
 const { setLocale } = await import('#lib/i18n');
 
@@ -187,9 +187,9 @@ describe('Artemis messages', () => {
   it('use the chosen language whatever the UI shows, and carry the key only when asked', async () => {
     setLocale('en');
     const delivery = createDelivery('artemis', {
-      examId: 'exam-1',
-      examTitle: 'Analysis',
-      exam: {},
+      owner: { kind: 'exam', examId: 'exam-1' },
+      title: 'Analysis',
+      files: {},
       language: 'de',
       artemis: { host: 'artemis.example', courseId: 1, jwt: 't', mode: 'link' },
     });
@@ -206,7 +206,7 @@ describe('Artemis messages', () => {
 describe('e-mail progress', () => {
   // Sending a class takes a while: the dialog shows "x of y sent" per batch of 20.
   it('reports the mails sent after each batch', async () => {
-    const delivery = createDelivery('email', { examId: 'exam-1', examTitle: 'Analysis', exam: {}, language: 'de' });
+    const delivery = createDelivery('email', { owner: { kind: 'exam', examId: 'exam-1' }, title: 'Analysis', files: {}, language: 'de' });
     for (let i = 0; i < 45; i++) await delivery.deliverLink(student(`S${i}`, undefined, { email: `s${i}@x.de` }), 'k'.repeat(64), `S${i}`, 'https://x/result#a.b', null, new Date());
     const seen: [number, number][] = [];
     expect(await delivery.finish((done, total) => seen.push([done, total]))).toEqual([]);

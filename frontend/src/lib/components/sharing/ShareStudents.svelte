@@ -1,32 +1,35 @@
 <script lang="ts">
-  /** Step 1 of sharing results (issue #212): who gets their result. Students without a submission cannot be picked; links can be revoked per row. */
+  /** Step 1 of sharing results (issue #212): who gets their result. Students without a submission (or, for a criterion sheet, without any grade) cannot be picked; links can be revoked per row. Objections and updates are exam-only (issue #427). */
   import { t } from "#lib/i18n";
-  import { faRotate } from "@fortawesome/free-solid-svg-icons";
+  import { faCircleHalfStroke, faRotate } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Checkbox, TableScroller, actionIcons } from "#lib/components/ui";
   import type { ResultDeliveryInfo, ResultShareInfo } from "#lib/api/resultShares";
-  import type { ShareOverview, ShareStudent } from "#lib/sharing/shareService";
+  import type { ShareListing, ShareStudent } from "#lib/sharing/sendRun";
   import { formatDate } from "#lib/utils/format";
   import { artemisIdOf, mebisIdOf } from "#lib/utils/studentQr";
   import { deliveryBadge } from "#lib/sharing/deliveryBadge";
   import { gradeHref } from "#lib/utils/links";
 
   interface Props {
-    examId: string;
-    overview: ShareOverview;
+    /** The exam the results belong to; absent for a criterion sheet, which has no objections to link or updates to send. */
+    examId?: string;
+    overview: ShareListing;
     selected: Set<string>;
     running: boolean;
     onSelect: (next: Set<string>) => void;
     onSelectGraded: () => void;
     onRevoke: (shareId: string) => void;
-    /** Re-renders the student's PDF under the same link (issue #226). */
-    onUpdate: (share: ResultShareInfo) => void;
+    /** Re-renders the student's PDF under the same link (issue #226; exams only). */
+    onUpdate?: (share: ResultShareInfo) => void;
+    /** Tooltip of the "partly graded" badge (a criterion sheet says which criteria are open). */
+    partialHint?: string;
     /** The share being updated right now. */
     updatingId?: string | null;
     /** From xl, fill the parent's height and scroll the table inside it (the Share page's left column). */
     fill?: boolean;
   }
 
-  let { examId, overview, selected, running, onSelect, onSelectGraded, onRevoke, onUpdate, updatingId = null, fill = false }: Props = $props();
+  let { examId, overview, selected, running, onSelect, onSelectGraded, onRevoke, onUpdate, partialHint, updatingId = null, fill = false }: Props = $props();
 
   const STATE_BADGE = { complete: "success", partial: "warning", ungraded: "secondary" } as const;
   const DELIVERY_BADGE = { sent: "secondary", delayed: "warning", bounced: "danger", failed: "danger", revoked: "secondary" } as const;
@@ -44,7 +47,8 @@
   }
 
   function stateLabel(s: ShareStudent): string {
-    return s.hasSubmission ? $t(`sharing.share.state.${s.state}`) : $t("sharing.share.state.noSubmission");
+    if (s.hasSubmission) return $t(`sharing.share.state.${s.state}`);
+    return examId ? $t("sharing.share.state.noSubmission") : $t("sharing.share.state.ungraded");
   }
 
   const REVIEW_BADGE_KEY = { objection: "review.students.objection", partial: "review.students.partial", answered: "review.students.answered" } as const;
@@ -89,13 +93,15 @@
             <td class="text-sm text-muted tabular-nums">{mebisIdOf(s.student) ?? ""}</td>
             <td class="text-sm text-muted tabular-nums">{artemisIdOf(s.student) ?? ""}</td>
             <td class="text-sm whitespace-nowrap text-muted">{s.student.email ?? ""}</td>
-            <td><Badge size="xs" severity={s.hasSubmission ? STATE_BADGE[s.state] : "secondary"}>{stateLabel(s)}</Badge></td>
+            <td>
+              <Badge size="xs" severity={s.hasSubmission ? STATE_BADGE[s.state] : "secondary"} icon={s.hasSubmission && s.state === "partial" ? faCircleHalfStroke : undefined} title={s.hasSubmission && s.state === "partial" ? partialHint : undefined}>{stateLabel(s)}</Badge>
+            </td>
             <!-- Delivery state with the link's expiry under it: no extra columns appear after a send, so the widths stay (issue #212). -->
             <td class="whitespace-nowrap">
               {#if badge}
                 <Badge size="xs" severity={DELIVERY_BADGE[badge]} title={s.delivery ? deliveryTitle(s.delivery) : undefined}>{$t(`sharing.delivery.status.${badge}`)}</Badge>
               {/if}
-              {#if s.share?.reviewSubmittedAt && s.submissionId}
+              {#if examId && s.share?.reviewSubmittedAt && s.submissionId}
                 {@const review = reviewBadge(s.share)}
                 <a href={gradeHref(examId, { submissionId: s.submissionId })} class="no-underline" title={$t("review.students.openGrade")}>
                   <Badge size="xs" severity={review === "answered" ? "success" : "warning"}>{$t(REVIEW_BADGE_KEY[review])}</Badge>
@@ -103,10 +109,10 @@
               {/if}
               {#if s.share}<div class="text-xs text-muted">{$t("sharing.share.sharedUntil", { date: formatDate(s.share.expiresAt) })}</div>{/if}
               {#if s.share?.contentUpdatedAt}<div class="text-xs text-muted">{$t("review.students.updated", { date: formatDate(s.share.contentUpdatedAt) })}</div>{/if}
-              {#if s.share && !s.share.updatable}<div class="text-xs text-warning-fg">{$t("review.students.notUpdatable")}</div>{/if}
+              {#if examId && s.share && !s.share.updatable}<div class="text-xs text-warning-fg">{$t("review.students.notUpdatable")}</div>{/if}
             </td>
             <td class="text-right whitespace-nowrap">
-              {#if s.share?.updatable}
+              {#if onUpdate && s.share?.updatable}
                 {@const shared = s.share}
                 <Button size="sm" variant="text" iconOnly icon={faRotate} ariaLabel={$t("review.students.update")} title={$t("review.students.update")} loading={updatingId === shared.id} disabled={running || updatingId !== null} onClick={() => onUpdate(shared)} />
               {/if}
