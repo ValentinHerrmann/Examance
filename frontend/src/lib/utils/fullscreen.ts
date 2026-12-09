@@ -11,8 +11,9 @@ let generation = 0;
 export function enterFullscreen({ phoneOnly = false }: { phoneOnly?: boolean } = {}): void {
   if (typeof document === 'undefined' || document.fullscreenElement) return;
   if (phoneOnly && !get(isPhone)) return;
-  const request = document.documentElement.requestFullscreen?.().catch(() => undefined);
-  if (!request) return;
+  // Older iPad Safari has no requestFullscreen.
+  if (typeof document.documentElement.requestFullscreen !== 'function') return;
+  const request = document.documentElement.requestFullscreen().catch(() => undefined);
   pending = request;
   generation++;
   void request.finally(() => {

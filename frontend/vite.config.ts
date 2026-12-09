@@ -126,6 +126,8 @@ export default defineConfig(({ mode }) => {
       // No-op outside Vitest; inside it, resolves Svelte's browser build for jsdom.
       svelteTesting(),
     ],
+    // dnd-kit's Svelte package is not pre-bundled, so dev found its dependencies late and reloaded open pages (broke Playwright).
+    optimizeDeps: { include: ['@dnd-kit/dom', '@dnd-kit/dom/sortable', '@dnd-kit/svelte > @dnd-kit/abstract', '@dnd-kit/svelte > @dnd-kit/state'] },
     define: {
       __APP_VERSION__: JSON.stringify(computeAppVersion()),
       __IS_PREVIEW__: JSON.stringify(computeIsPreview()),

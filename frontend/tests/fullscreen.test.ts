@@ -55,4 +55,12 @@ describe('fullscreen of a cover layer (#430)', () => {
     leaveFullscreen();
     expect(doc.exitFullscreen).toHaveBeenCalledOnce();
   });
+
+  it('does nothing where the browser has no fullscreen API', () => {
+    const { doc } = stubDocument();
+    Reflect.deleteProperty(doc.documentElement, 'requestFullscreen');
+    expect(() => enterFullscreen()).not.toThrow();
+    leaveFullscreen();
+    expect(doc.exitFullscreen).not.toHaveBeenCalled();
+  });
 });
