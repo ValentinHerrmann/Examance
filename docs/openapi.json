@@ -17049,10 +17049,34 @@
             "description": "Live submissions with a total score. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
             "default": 0
           },
+          "avg_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Score",
+            "description": "Mean total score of the graded live submissions, unrounded; null with none graded. Server rows only: in hybrid storage mode results live in the browser, so this may be 0."
+          },
           "open_objection_count": {
             "type": "integer",
             "title": "Open Objection Count",
             "description": "Students with an unanswered objection on a live result link (as the exam sidebar counts them).",
+            "default": 0
+          },
+          "review_record_count": {
+            "type": "integer",
+            "title": "Review Record Count",
+            "description": "Live submissions with a sealed grading-review record, which may keep an objection of an expired or revoked link; the browser opens them to count the unanswered ones. Server rows only: in hybrid storage mode results live in the browser, so this may be 0.",
+            "default": 0
+          },
+          "unflagged_reply_count": {
+            "type": "integer",
+            "title": "Unflagged Reply Count",
+            "description": "Students whose objection on a live result link was replied to before replies carried `reply_complete`; the browser judges them by their sealed items.",
             "default": 0
           }
         },

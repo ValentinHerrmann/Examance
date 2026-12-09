@@ -152,9 +152,12 @@ async def test_summaries_carry_counts_and_no_heavy_fields(client: AsyncClient, d
     assert (row["exercise_count"], row["submission_count"], row["graded_count"]) == (2, 2, 1)
     assert row["student_count"] == 4
     assert row["open_objection_count"] == 2
+    # Only "d" (live, replied without the flag) needs the browser's judgement; the expired "e" is gone from the link.
+    assert row["unflagged_reply_count"] == 1
     zero = by_id[empty["id"]]
     assert (zero["exercise_count"], zero["student_count"], zero["submission_count"]) == (0, 0, 0)
     assert (zero["graded_count"], zero["open_objection_count"]) == (0, 0)
+    assert (zero["avg_score"], zero["review_record_count"], zero["unflagged_reply_count"]) == (None, 0, 0)
 
     # The full list keeps its shape; the filters apply to both.
     assert "latex_template" in (await client.get(EXAMS)).json()[0]
@@ -164,3 +167,29 @@ async def test_summaries_carry_counts_and_no_heavy_fields(client: AsyncClient, d
     # Another teacher sees none of it.
     await sign_in(client, db, "summaries-other@example.com")
     assert (await client.get(f"{EXAMS}/summaries")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_summaries_average_and_review_records(client: AsyncClient, db: AsyncSession) -> None:
+    """The list card's average (#414 regression: always empty in all-server mode) and the kept-objection signal."""
+    await sign_in(client, db, "summaries-avg@example.com")
+    exam_id = (await client.post(EXAMS, json={"title": "SA", "retention_until": RETENTION})).json()["id"]
+    first = await _submission(client, exam_id, total_score=7.5)
+    await _submission(client, exam_id, total_score=4)
+    await _submission(client, exam_id)  # ungraded: not in the average
+    gone = await _submission(client, exam_id, total_score=20)
+    sealed = {"payload_ciphertext_b64": _b64(b"sealed"), "payload_iv_b64": _b64(os.urandom(12))}
+    for sub in (first, gone):
+        put = await client.put(f"{EXAMS}/{exam_id}/submissions/{sub}/grading-review", json=sealed)
+        assert put.status_code == 200, put.text
+    await db.execute(
+        update(ScanSubmission).where(ScanSubmission.id == uuid.UUID(gone)).values(deleted_at=datetime.now(UTC))
+    )
+    await db.commit()
+
+    row = (await client.get(f"{EXAMS}/summaries")).json()[0]
+    # Unrounded mean of the live graded ones; the client rounds like its local average.
+    assert row["avg_score"] == pytest.approx(5.75)
+    assert (row["submission_count"], row["graded_count"]) == (3, 2)
+    # One record per submission: the join does not double the counts, and a deleted submission's record is left out.
+    assert row["review_record_count"] == 1

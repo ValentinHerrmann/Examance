@@ -39,16 +39,23 @@
   let loadedFor = "";
   /** At most one sidebar reload per this gap while writes go on (grading autosaves every few seconds); a page change flushes a pending one. */
   const SIDEBAR_RELOAD_GAP_MS = 15_000;
+  /** Outside changes (objections, agent suggestions, delivery bounces, other tabs) announce nothing here: a page change or tab return reloads data older than this. */
+  const SIDEBAR_STALE_MS = 60_000;
   let watch: ExamWatch | null = null;
 
-  // Moving to another exam page shows a pending change at once, without a reload when nothing was written.
+  // Moving to another exam page shows a pending change at once, and outside changes once the data is a minute old.
   afterNavigate(() => watch?.flush());
 
-  /** Loads the sidebar's data; a newer load (another exam, a later write) wins. Never called on navigation: writes announce themselves through `examChanges` (issue #414). */
+  function onVisibilityChange() {
+    if (document.visibilityState === "visible") watch?.flush();
+  }
+
+  /** Loads the sidebar's data; a newer load (another exam, a later write) wins. Runs on entry, after a write (`examChanges`, issue #414) and on a revisit of stale data. */
   async function loadHeader(id: string) {
     const stale = guard.begin();
     const data = await loadExamHeader(id, get(sessionStore).sessionKey, { resultDelivery: !!get(featuresStore).result_delivery });
     if (stale() || id !== examId) return;
+    watch?.loaded();
     exam = data.exam;
     submissionCount = data.submissionCount;
     counts = data.counts;
@@ -60,7 +67,7 @@
 
   let isGradeActive = $derived(isGradeActivePath(pathname, page.url.search));
 
-  // Once per exam (and per unlock), then again only after a write to this exam.
+  // Once per exam (and per unlock), then again after a write to this exam or on a revisit of stale data.
   $effect.pre(() => {
     const id = examId;
     const key = sessionKey;
@@ -74,7 +81,7 @@
         counts = {};
       }
       void loadHeader(id);
-      watch = watchExamChanges(id, () => void loadHeader(id), { minGapMs: SIDEBAR_RELOAD_GAP_MS });
+      watch = watchExamChanges(id, () => void loadHeader(id), { minGapMs: SIDEBAR_RELOAD_GAP_MS, staleAfterMs: SIDEBAR_STALE_MS });
       return () => {
         watch?.stop();
         watch = null;
@@ -101,6 +108,8 @@
     }
   });
 </script>
+
+<svelte:document onvisibilitychange={onVisibilityChange} />
 
 <!-- Size container (columns follow `@3xl:` container variants, not the viewport). The grade page fills the space above the footer; other pages grow so the main area scrolls. -->
 <div class="@container flex w-full min-w-0 flex-col {isGradeActive ? 'min-h-0 flex-1' : 'grow'}">

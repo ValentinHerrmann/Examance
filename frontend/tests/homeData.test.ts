@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto'; // In-memory IndexedDB — must precede the Dexie module
 import { describe, expect, it, vi } from 'vitest';
-import type { GradeEntryRecord, GradeItemRecord, RubricContent } from '../src/lib/db/schema';
+import type { GradeEntryRecord, GradeItemRecord, GradingReviewRecord, RubricContent } from '../src/lib/db/schema';
 import type { ExamSummary } from '../src/lib/exam/examMapping';
 import { homeView, loadHome, objectionTasks, sheetUseTasks, type HomeParts } from '../src/lib/home/homeData';
 import type { RosterData } from '../src/lib/courses/courseRoster';
 import { api } from '../src/lib/api/client';
+import { reviewRepository } from '../src/lib/repositories/reviewRepository';
+import { loadReviewSources } from '../src/lib/sharing/reviewService';
 
 vi.mock('../src/lib/api/client', () => ({ api: { get: vi.fn() } }));
 vi.mock('../src/lib/utils/serverBacked', () => ({ isServerBacked: () => true }));
@@ -13,6 +15,16 @@ vi.mock('../src/lib/courses/courseRoster', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadRoster: vi.fn(async () => ({ courses: [], students: [], enrolments: [] })),
 }));
+// The Objections tab's real overview runs on these sources: no live link, one v2 submission "s1" whose student key is "k1".
+vi.mock('../src/lib/sharing/reviewService', () => ({
+  sessionKey: vi.fn(async () => null),
+  loadReviewSources: vi.fn(async () => ({ shares: [], rows: [], students: [], items: [], itemKeys: new Set() })),
+  openThread: vi.fn(),
+}));
+vi.mock('../src/lib/repositories/submissionRepository', () => ({
+  submissionRepository: { getByExamId: vi.fn(async () => [{ id: 's1', examId: 'e1', pseudonymHmac: 'k1', pseudonymVersion: 2 }]) },
+}));
+vi.mock('../src/lib/repositories/reviewRepository', () => ({ reviewRepository: { listByExam: vi.fn(async () => []) } }));
 vi.mock('../src/lib/repositories/gradebookRepository', () => ({
   gradeItemRepository: { getAll: vi.fn(async () => []) },
   gradeEntryRepository: { getAll: vi.fn(async () => []) },
@@ -75,12 +87,47 @@ const summary = (id: string, over: Partial<ExamSummary> = {}): ExamSummary => ({
   ...over,
 });
 
+const kept = (over: Partial<GradingReviewRecord> = {}): GradingReviewRecord => ({
+  id: 'r1',
+  submissionId: 's1',
+  items: [{ key: 'x1', label: '1', objection: 'Bitte nachsehen', reply: '', pointsBefore: 3, pointsAfter: 3 }],
+  submittedAt: '2026-03-01T00:00:00.000Z',
+  repliedAt: null,
+  ...over,
+});
+
 describe('objectionTasks', () => {
-  it('comes from the summaries open_objection_count of live exams, every exam, not only the newest four', () => {
+  it('comes from the summaries open_objection_count of live exams, every exam, not only the newest four', async () => {
     const exams = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => summary(id, { openObjectionCount: 1 }));
     exams.push(summary('none'), summary('old', { openObjectionCount: 3, archivedAt: '2026-01-01' }));
-    expect(objectionTasks(exams).map((t) => t.title)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-    expect(objectionTasks([summary('x', { openObjectionCount: 2 })])).toEqual([{ kind: 'objections', count: 2, href: '/exam/x/review/objections', title: 'x' }]);
+    expect((await objectionTasks(exams, null)).map((t) => t.title)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(await objectionTasks([summary('x', { openObjectionCount: 2 })], null)).toEqual([{ kind: 'objections', count: 2, href: '/exam/x/review/objections', title: 'x' }]);
+    expect(reviewRepository.listByExam).not.toHaveBeenCalled();
+  });
+
+  // Regression (#414 review): the summaries' count covers live links only; an objection kept after its link expired was dropped.
+  it('counts an objection whose link expired before the teacher replied', async () => {
+    vi.mocked(reviewRepository.listByExam).mockResolvedValueOnce([kept()]);
+    expect(await objectionTasks([summary('e1', { reviewRecordCount: 1 })], null)).toEqual([{ kind: 'objections', count: 1, href: '/exam/e1/review/objections', title: 'e1' }]);
+  });
+
+  it('drops it once the reply answered every objected item, without opening the exam', async () => {
+    vi.mocked(loadReviewSources).mockClear();
+    vi.mocked(reviewRepository.listByExam).mockResolvedValueOnce([kept({ repliedAt: '2026-03-02T00:00:00.000Z', items: [{ ...kept().items[0], reply: 'Passt so' }] })]);
+    expect(await objectionTasks([summary('e1', { reviewRecordCount: 1 })], null)).toEqual([]);
+    expect(loadReviewSources).not.toHaveBeenCalled();
+  });
+
+  it('keeps a kept reply open while an objected item is unanswered', async () => {
+    const items = [kept().items[0], { key: 'x2', label: '2', objection: 'Und hier', reply: 'Ja', pointsBefore: 1, pointsAfter: 1 }];
+    vi.mocked(reviewRepository.listByExam).mockResolvedValueOnce([kept({ repliedAt: '2026-03-02T00:00:00.000Z', items })]);
+    expect(await objectionTasks([summary('e1', { reviewRecordCount: 1 })], null)).toMatchObject([{ count: 1 }]);
+  });
+
+  it('opens the threads of a reply made before the completeness flag, and falls back to the server count when that fails', async () => {
+    vi.mocked(loadReviewSources).mockRejectedValueOnce(new Error('offline'));
+    expect(await objectionTasks([summary('e1', { openObjectionCount: 2, unflaggedReplyCount: 1 })], null)).toMatchObject([{ count: 2 }]);
+    expect(loadReviewSources).toHaveBeenCalledWith('e1', null);
   });
 });
 
@@ -90,7 +137,7 @@ describe('loadHome (issue #414)', () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       urls.push(url);
       if (url === '/exams/summaries') return [
-        { id: 'e1', teacher_id: 't', title: 'Mathe', created_at: '2026-02-01', retention_until: '2099-01-01', compilation_status: 'ok', student_count: 25, submission_count: 20, graded_count: 15, open_objection_count: 2 },
+        { id: 'e1', teacher_id: 't', title: 'Mathe', created_at: '2026-02-01', retention_until: '2099-01-01', compilation_status: 'ok', student_count: 25, submission_count: 20, graded_count: 15, avg_score: 12.345, open_objection_count: 2 },
       ];
       throw new Error(`unexpected ${url}`);
     });
@@ -103,10 +150,12 @@ describe('loadHome (issue #414)', () => {
 
     expect(urls).toEqual(['/exams/summaries']);
     expect(seen.indexOf('exams')).toBeLessThan(seen.indexOf('counts'));
+    expect(seen).toContain('objections');
     const view = homeView(parts, null);
     expect(view.loading).toBe(false);
     expect(view.studentCounts?.get('e1')).toBe(25);
-    expect(view.stats?.get('e1')).toMatchObject({ submissionCount: 20, count: 15 });
+    // Regression (#414 review): the all-server list card lost its average; rounded like local rows.
+    expect(view.stats?.get('e1')).toEqual({ submissionCount: 20, count: 15, avgScore: 12.3 });
     expect(view.tasks.map((t) => [t.kind, t.count])).toEqual([['ungraded', 5], ['objections', 2]]);
   });
 

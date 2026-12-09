@@ -317,7 +317,20 @@ export interface McGroup {
   versionId?: string;
 }
 
+/** Per-exam mirror refreshes still running (`services/examSync.ts` `refreshExamMirror`); kept here because the mirror's readers live here. */
+const mirrorRefreshes = new Map<string, Promise<void>>();
+
+/** Registers a running refresh of `examId`'s mirror rows; `done` must never reject. */
+export function trackExamMirrorRefresh(examId: string, done: Promise<void>): void {
+  mirrorRefreshes.set(examId, done);
+  void done.finally(() => {
+    if (mirrorRefreshes.get(examId) === done) mirrorRefreshes.delete(examId);
+  });
+}
+
+/** The exam's MC groups from the local mirror; waits for a refresh of that exam still running, so opening an exam never reads another device's stale groups. */
 export async function loadLocalMcGroups(examId: string): Promise<McGroup[]> {
+  await mirrorRefreshes.get(examId);
   const groupRecords = await db.examMcGroups.where("examId").equals(examId).toArray();
   groupRecords.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
   // Pure reads, so the groups load in parallel; `map` keeps their order.

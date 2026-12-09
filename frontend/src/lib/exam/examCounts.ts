@@ -3,10 +3,10 @@ import type { ExamSummary } from '#lib/exam/examMapping';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
-import { computeExamStats, type ExamStats } from '#lib/utils/examStats';
+import { computeExamStats, roundAverage, type ExamStats } from '#lib/utils/examStats';
 
 export interface ResultCounts {
-  /** Submissions and graded ones per exam; `avgScore` is only known from local rows. */
+  /** Submissions, graded ones and their average per exam. */
   stats: Map<string, ExamStats>;
   students: Map<string, number>;
 }
@@ -16,7 +16,7 @@ export function summaryCounts(exams: readonly ExamSummary[]): ResultCounts {
   const stats = new Map<string, ExamStats>();
   const students = new Map<string, number>();
   for (const e of exams) {
-    stats.set(e.id, { avgScore: null, count: e.gradedCount, submissionCount: e.submissionCount });
+    stats.set(e.id, { avgScore: typeof e.avgScore === 'number' ? roundAverage(e.avgScore) : null, count: e.gradedCount, submissionCount: e.submissionCount });
     students.set(e.id, e.studentCount);
   }
   return { stats, students };

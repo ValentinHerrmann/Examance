@@ -253,6 +253,8 @@ export const SUBMISSION_CODEC: RecordCodec<SubmissionRecord> = {
   plain: [
     'id', 'examId', 'pseudonymHmac', 'pseudonymVersion', 'versionId', 'tiltedPages', 'scanCt', 'scanIv', 'annotationCt',
     'annotationIv', 'createdAt',
+    // Presence flags (issue #414) travel with the record, so `putSubmissionRows` refuses a sealed list row that lacks its blobs.
+    'hasScan', 'hasAnnotations',
   ],
   sealed: ['totalScore'],
   aad: (r) => aadFor('submission', r.id),

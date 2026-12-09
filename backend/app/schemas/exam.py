@@ -458,8 +458,21 @@ class ExamSummaryResponse(ExamFields):
     student_count: int = Field(0, description="Live student identities." + _HYBRID_NOTE)
     submission_count: int = Field(0, description="Live submissions." + _HYBRID_NOTE)
     graded_count: int = Field(0, description="Live submissions with a total score." + _HYBRID_NOTE)
+    avg_score: float | None = Field(
+        None, description="Mean total score of the graded live submissions, unrounded; null with none graded." + _HYBRID_NOTE
+    )
     open_objection_count: int = Field(
         0, description="Students with an unanswered objection on a live result link (as the exam sidebar counts them)."
+    )
+    review_record_count: int = Field(
+        0,
+        description="Live submissions with a sealed grading-review record, which may keep an objection of an expired or"
+        " revoked link; the browser opens them to count the unanswered ones." + _HYBRID_NOTE,
+    )
+    unflagged_reply_count: int = Field(
+        0,
+        description="Students whose objection on a live result link was replied to before replies carried"
+        " `reply_complete`; the browser judges them by their sealed items.",
     )
 
 

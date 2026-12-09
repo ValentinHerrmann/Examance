@@ -20,13 +20,32 @@ export async function loadArgon2id(): Promise<Argon2id> {
   return argon2id;
 }
 
-/** Raw Argon2id bytes for the fixed key-derivation parameters; `argon2id` is injectable for tests. */
+/** The library or its WASM could not be loaded here (not a hash error): another context (the main thread) may still manage. */
+export function isArgon2LoadFailure(err: unknown): boolean {
+  if (err instanceof Argon2UnavailableError) return true;
+  if (typeof WebAssembly === 'undefined') return true;
+  return err instanceof WebAssembly.CompileError || err instanceof WebAssembly.LinkError;
+}
+
+/** Raw Argon2id bytes for the fixed key-derivation parameters; a load failure throws `Argon2UnavailableError`, a hash error anything else. `argon2id` is injectable for tests. */
 export async function argon2idHash(pass: string | Uint8Array, salt: Uint8Array, argon2id?: Argon2id): Promise<Uint8Array> {
   const password = typeof pass === 'string' ? new TextEncoder().encode(pass) : pass;
   // hash-wasm refuses an empty password with an opaque message; no caller may wrap under one anyway.
   if (password.length === 0) throw new Error('Argon2 refuses an empty password.');
-  const hash = argon2id ?? (await loadArgon2id());
-  return hash({ password, salt, ...ARGON2_PARAMS, outputType: 'binary' });
+  let hash = argon2id;
+  if (!hash) {
+    try {
+      hash = await loadArgon2id();
+    } catch (err) {
+      throw new Argon2UnavailableError(err);
+    }
+  }
+  try {
+    return await hash({ password, salt, ...ARGON2_PARAMS, outputType: 'binary' });
+  } catch (err) {
+    // hash-wasm compiles its WASM on the first hash, so a blocked compile surfaces here.
+    throw isArgon2LoadFailure(err) && !(err instanceof Argon2UnavailableError) ? new Argon2UnavailableError(err) : err;
+  }
 }
 
 /** Loads and compiles the WASM ahead of the first real hash (hash-wasm caches the compiled module): a tiny throwaway hash, no secret involved. */

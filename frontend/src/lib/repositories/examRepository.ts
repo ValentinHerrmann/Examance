@@ -90,11 +90,11 @@ export const examRepository = {
     }
   },
 
-  /** The exam and its exercises from one `GET /exams/{id}`, which embeds them (issue #414); exam undefined when it does not exist. A failed read throws: the caller falls back to `getById` + `exerciseRepository.getByExamId`. */
-  async getWithExercises(id: string): Promise<{ exam: ExamRecord | undefined; exercises: ExerciseRecord[] }> {
+  /** The exam and its exercises from one `GET /exams/{id}`, which embeds them (issue #414); exam undefined when it does not exist; `raw` is the response as sent, for the exam mirror. A failed read throws: the caller falls back to `getById` + `exerciseRepository.getByExamId`. */
+  async getWithExercises(id: string): Promise<{ exam: ExamRecord | undefined; exercises: ExerciseRecord[]; raw?: any }> {
     try {
       const raw = await api.get<any>(`/exams/${id}`, { silentError: true });
-      return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []) };
+      return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []), raw };
     } catch (err: any) {
       if (err?.status === 404) return { exam: undefined, exercises: [] };
       throw err;
