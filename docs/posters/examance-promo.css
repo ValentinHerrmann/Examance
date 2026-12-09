@@ -157,3 +157,18 @@ p { margin: 0 0 14px; }
 .facts h4 { display: flex; align-items: center; gap: 12px; font-size: 25px; line-height: 1.1; font-weight: 760; color: var(--ink); margin: 0 0 6px; }
 .facts h4 img { width: 34px; height: 34px; flex: none; }
 .facts p { font-size: 21px; line-height: 1.3; margin: 0; color: var(--content); }
+
+/* Subject building blocks in action, on the light theme (markup and base sizes in pitches/examance-theme.css). */
+.snips .subj { color: var(--brand); font-size: 17px; }
+.snips .chip { height: 34px; border-radius: 8px; }
+.snips .arrow { color: var(--brand-fill); font-size: 24px; }
+.snips .out { border: 2px solid var(--paper-deep); box-shadow: 0 6px 18px rgb(22 32 46 / 0.12); }
+.snips.six { gap: 10px 22px; }
+.snips.six .out { height: 124px; padding: 8px; }
+.snips.six .chip { height: 30px; }
+.snips.six .subj { font-size: 16px; }
+.snips.mini { gap: 10px 14px; width: 100%; }
+.snips.mini .chip { height: 26px; }
+.snips.mini .out { height: 112px; padding: 8px; }
+.snips.mini.small .chip { height: 22px; }
+.snips.mini.small .out { height: 76px; padding: 5px; }

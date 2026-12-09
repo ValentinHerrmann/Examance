@@ -7,6 +7,7 @@ Detail captures for the user guide (`docs/user/`, `docs/de/user/`), in the same 
 | `exercise-score.jpg` | "Punkte & Aufbau" dialog | `exercises#score` |
 | `exercise-compile-error.jpg` | Compile error with its likely cause, AI-prompt and log buttons | `exercises#compile-errors` |
 | `exercise-ai-prompt.jpg` | "KI-Prompt erstellen" dialog | `exercises#ai-prompts` |
+| `snippets.jpg` | One subject snippet per palette tab and its typeset result (`node capture-story.mjs snippets`, then `python assets.py story`, which composes the sheet) | `exercises#snippets` |
 | `exam-exercises.jpg` | Exam page: MC group, page breaks, extra solution space | `exams#page-breaks` |
 | `exam-export.jpg` | Export dialog of an exam | `exams#export` |
 | `exam-mc-hint.jpg` | MC correction line, cropped from the compiled exam PDF | `exams#mc-hint` |

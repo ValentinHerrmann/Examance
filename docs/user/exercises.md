@@ -68,6 +68,10 @@ Each exercise is a LaTeX fragment with a live PDF preview next to the source. Na
 - **Generic**: solutions, scoring units, formatting, page breaks.
 - **Subject tabs** for mathematics, computer science, physics, chemistry, biology and languages & humanities: for example tree diagrams, class diagrams, circuits, structural formulas or Punnett squares.
 
+One click inserts the snippet at the cursor; you overwrite values and labels in its placeholders. This is one snippet each from mathematics, computer science, physics, chemistry, biology and languages & humanities, as typeset:
+
+![One snippet per subject: the button and the typeset drawing](../screenshots/guide/snippets.jpg)
+
 The exam template already loads the packages these snippets need (such as `chemfig`, `mhchem` and `circuitikz`), so you never have to add them yourself.
 
 ## Score {#score}

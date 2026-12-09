@@ -20,7 +20,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 </div>
 
 <div class="qcell">
-<div class="vis"><div class="device laptop tilt-r" style="width:470px"><div class="screen"><img src="../screenshots/promo/latex-editor.jpg"></div><div class="base"></div></div></div>
+<div class="vis"><div class="snips mini"><figure><img class="chip" src="../screenshots/story/snippet-math-chip.png"><img class="out" src="../screenshots/story/snippet-math.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><img class="out" src="../screenshots/story/snippet-cs.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><img class="out" src="../screenshots/story/snippet-phys.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><img class="out" src="../screenshots/story/snippet-chem.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><img class="out" src="../screenshots/story/snippet-bio.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><img class="out" src="../screenshots/story/snippet-lang.png"></figure></div></div>
 <p class="quote">LaTeX? Nie gelernt. Brauche ich auch nicht.</p>
 <p class="small">Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, getippt direkt auf der Seite. Entwürfe liefert auf Wunsch Ihr KI-Agent, Examance selbst enthält keine KI.</p>
 </div>

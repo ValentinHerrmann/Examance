@@ -68,6 +68,10 @@ Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quellt
 - **Allgemein**: Lösungen, Bewertungseinheiten, Formatierung, Seitenumbrüche.
 - **Fächer-Tabs** für Mathematik, Informatik, Physik, Chemie, Biologie sowie Sprachen & Gesellschaft: zum Beispiel Baumdiagramme, Klassendiagramme, Schaltpläne, Strukturformeln oder Kreuzungsschemata.
 
+Ein Klick setzt den Baustein an der Cursorstelle ein; Werte und Beschriftungen überschreiben Sie in den Platzhaltern. So sieht je ein Baustein aus Mathematik, Informatik, Physik, Chemie, Biologie und Sprachen & Gesellschaft gesetzt aus:
+
+![Je Fach ein Baustein: der Knopf und die gesetzte Zeichnung](../../screenshots/guide/snippets.jpg)
+
 Die Prüfungsvorlage lädt die Pakete, die diese Bausteine brauchen (etwa `chemfig`, `mhchem` und `circuitikz`), bereits selbst; Sie müssen nichts hinzufügen.
 
 ## Punktzahl {#score}

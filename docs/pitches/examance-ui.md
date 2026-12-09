@@ -84,6 +84,21 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ---
 
+## Ein Klick, und die Zeichnung steht
+
+<p class="small muted" style="margin:0 0 16px">Je Fach ein Baustein aus der Palette, eingefügt in eine leere Aufgabe: oben der Knopf, darunter, was Examance daraus setzt. Werte und Beschriftungen überschreiben Sie im Platzhalter.</p>
+
+<div class="snips">
+<figure><span class="subj">Mathematik</span><img class="chip" src="../screenshots/story/snippet-math-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-math.png"></figure>
+<figure><span class="subj">Informatik</span><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-cs.png"></figure>
+<figure><span class="subj">Physik</span><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-phys.png"></figure>
+<figure><span class="subj">Chemie</span><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-chem.png"></figure>
+<figure><span class="subj">Biologie</span><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-bio.png"></figure>
+<figure><span class="subj">Sprachen</span><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-lang.png"></figure>
+</div>
+
+---
+
 ## Die Fachschaft schreibt mit
 
 <figure class="pic h480"><img src="../screenshots/story/sharing.jpg"><figcaption>Frau Berger ergänzt eine geteilte Aufgabe aus der Fachschaft; wer sie geschrieben hat, sieht den Unterschied und übernimmt ihn als neue Version – <em>ein gemeinsamer Aufgabenpool, nur Aufgabentexte, nie Schülerdaten</em></figcaption></figure>

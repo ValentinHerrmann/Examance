@@ -1,9 +1,10 @@
 """Turn .state/shots (capture.mjs, capture-year.mjs, capture-story.mjs) into docs/screenshots/pitch/, guide/ and story/ (JPEG, max 2400 px wide). capture.mjs clips each shot to its element, so this only renames and resizes; `assets.py guide` writes only the guide set, `assets.py story` only the story set, `assets.py promo` the whole windows for the promotional posters."""
+import shutil
 import sys
 from pathlib import Path
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE / ".state/shots"
@@ -44,6 +45,49 @@ STORY = {
     "objection": ("objection-reply", (12, 10, 1165, 290)),
     "extensions": ("exam-students", (232, 150, 1580, 690)),
 }
+# Subject building blocks in action (capture-story.mjs snippets): the chip as captured, and the drawing it inserted, cut from the exact-PDF preview page.
+SNIPPETS = ["math", "cs", "phys", "chem", "bio", "lang"]
+SNIPPET_PAGE = (650, 225, 1125, 650)  # CSS px of the preview page below the corner marks, left of the score box
+SNIPPET_TITLE_RIGHT = 738  # CSS px where the run-in title "(1) Beispiel" ends
+
+
+def snippet_tile(key):
+    shutil.copy(SHOTS / "story" / f"snippet-{key}-chip.png", STORY_OUT / f"snippet-{key}-chip.png")
+    full = Image.open(SHOTS / "story" / f"snippet-{key}-full.png").convert("RGB")
+    k = full.width / 1280
+    page = full.crop(tuple(round(v * k) for v in SNIPPET_PAGE))
+    px = page.load()
+    for y in range(page.height):  # the editor caret mirrored onto the page is light blue; the snippets print black only
+        for x in range(page.width):
+            r, g, b = px[x, y]
+            if b > r + 40:
+                px[x, y] = (255, 255, 255)
+    ink = page.point(lambda v: 255 if v < 200 else 0).convert("L")
+    ink.paste(0, (0, 0, round((SNIPPET_TITLE_RIGHT - SNIPPET_PAGE[0]) * k), page.height))
+    x0, y0, x1, y1 = ink.getbbox()
+    pad = round(12 * k)
+    page.crop((max(x0 - pad, 0), max(y0 - pad, 0), x1 + pad, y1 + pad)).save(STORY_OUT / f"snippet-{key}.png", optimize=True)
+
+
+def snippet_sheet():
+    """The six tiles as one image for the user guide: chip, arrow, and the drawing on a white card, on the palette surface."""
+    cw, ch, card_h, gap = 760, 470, 330, 30
+    sheet = Image.new("RGB", (3 * cw + 4 * gap, 2 * ch + 3 * gap), (22, 25, 29))  # the palette surface behind the captured chips
+    draw = ImageDraw.Draw(sheet)
+    for i, key in enumerate(SNIPPETS):
+        x0, y0 = gap + (i % 3) * (cw + gap), gap + (i // 3) * (ch + gap)
+        chip = Image.open(STORY_OUT / f"snippet-{key}-chip.png").convert("RGB")
+        sheet.paste(chip, (x0 + (cw - chip.width) // 2, y0))
+        ax, ay = x0 + cw // 2, y0 + chip.height + 14
+        draw.polygon([(ax - 14, ay), (ax + 14, ay), (ax, ay + 22)], fill=(127, 177, 220))
+        top = ay + 40
+        draw.rounded_rectangle((x0, top, x0 + cw, top + card_h), radius=18, fill=(255, 255, 255))
+        out = Image.open(STORY_OUT / f"snippet-{key}.png").convert("RGB")
+        out.thumbnail((cw - 40, card_h - 40), Image.LANCZOS)
+        sheet.paste(out, (x0 + (cw - out.width) // 2, top + (card_h - out.height) // 2))
+    sheet.save(GUIDE_OUT / "snippets.jpg", quality=88, optimize=True)
+
+
 if sys.argv[1:] == ["story"]:
     STORY_OUT.mkdir(exist_ok=True)
     for name, (src, box) in STORY.items():
@@ -54,7 +98,10 @@ if sys.argv[1:] == ["story"]:
     phone.crop((0, 0, phone.width, round(phone.width * 1.45))).save(STORY_OUT / "phone.jpg", quality=88, optimize=True)
     # The printed exam: page 1 of 10b's print file, sharper than any screenshot of the preview.
     pdf_clip(HERE / ".state/exam-10b.pdf", 0, pymupdf.Rect(20, 15, 575, 330), STORY_OUT / "exam-pdf.jpg", dpi=200)
-    print("story", len(STORY) + 2)
+    for key in SNIPPETS:
+        snippet_tile(key)
+    snippet_sheet()
+    print("story", len(STORY) + 2, "snippets", len(SNIPPETS))
     sys.exit()
 
 # Promotional posters: whole windows and phone screens for the CSS device frames, no crop.

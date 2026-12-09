@@ -14,7 +14,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <div class="timeline" style="margin-top:14px">
 
 <div class="station">
-<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/latex-editor.jpg"></div><div class="base"></div></div>
+<div class="snips mini small"><figure><img class="chip" src="../screenshots/story/snippet-math-chip.png"><img class="out" src="../screenshots/story/snippet-math.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><img class="out" src="../screenshots/story/snippet-cs.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><img class="out" src="../screenshots/story/snippet-phys.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><img class="out" src="../screenshots/story/snippet-chem.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><img class="out" src="../screenshots/story/snippet-bio.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><img class="out" src="../screenshots/story/snippet-lang.png"></figure></div>
 <div class="month">Sep</div>
 <div class="say">
 <h3>Die Klausur schreibt sich leichter.</h3>

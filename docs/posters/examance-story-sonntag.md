@@ -7,6 +7,13 @@ header: '![](../screenshots/pitch/examance-logo.png) Examance <em>· examance.de
 footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche mit Demodaten, keine echten Schülerdaten'
 ---
 
+<style scoped>
+/* Room for the building-block strip on this one page. */
+.panel { padding: 28px 38px; }
+.ilist li { margin-bottom: 11px; }
+.snips.six .out { height: 100px; }
+</style>
+
 <div class="hero-row">
 <div>
 
@@ -44,15 +51,16 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 </div>
 </div>
 
-<h2 style="margin:22px 0 12px; text-align:center">Wie Frau Berger dahin kommt</h2>
+<h2 style="margin:14px 0 8px; text-align:center">Wie Frau Berger dahin kommt</h2>
 
 <div class="grid5">
-<div class="step"><div class="device laptop tilt-l" style="width:172px; margin-bottom:14px"><div class="screen"><img src="../screenshots/promo/latex-editor.jpg"></div><div class="base"></div></div><span class="num">1</span><p><b>Schreiben</b>ohne LaTeX: Bausteine per Klick, Fachschaft, KI-Agent</p></div>
-<div class="step"><div class="device laptop tilt-r" style="width:172px; margin-bottom:14px"><div class="screen"><img src="../screenshots/promo/exam-pdf.jpg"></div><div class="base"></div></div><span class="num">2</span><p><b>Drucken</b>LaTeX-Satz mit Lösung, QR-Aufkleber statt Namensfeld</p></div>
-<div class="step"><div class="device laptop tilt-l" style="width:172px; margin-bottom:14px"><div class="screen"><img src="../screenshots/promo/grading-pass.jpg"></div><div class="base"></div></div><span class="num">3</span><p><b>Korrigieren</b>Aufgabe für Aufgabe ohne Namen; Kreuze liest Examance</p></div>
-<div class="step"><div class="device laptop tilt-r" style="width:172px; margin-bottom:14px"><div class="screen"><img src="../screenshots/promo/student.jpg"></div><div class="base"></div></div><span class="num">4</span><p><b>Zurückgeben</b>verschlüsselter Link je Arbeit, Einsprüche ohne Namen</p></div>
-<div class="step"><div class="device laptop tilt-l" style="width:172px; margin-bottom:14px"><div class="screen"><img src="../screenshots/promo/gradebook.jpg"></div><div class="base"></div></div><span class="num">5</span><p><b>Eintragen?</b>Nicht nötig: die Note steht schon im Notenbuch</p></div>
+<div class="step"><span class="num">1</span><p><b>Schreiben</b>ohne LaTeX: Bausteine per Klick, Fachschaft, KI-Agent</p></div>
+<div class="step"><span class="num">2</span><p><b>Drucken</b>LaTeX-Satz mit Lösung, QR-Aufkleber statt Namensfeld</p></div>
+<div class="step"><span class="num">3</span><p><b>Korrigieren</b>Aufgabe für Aufgabe ohne Namen; Kreuze liest Examance</p></div>
+<div class="step"><span class="num">4</span><p><b>Zurückgeben</b>verschlüsselter Link je Arbeit, Einsprüche ohne Namen</p></div>
+<div class="step"><span class="num">5</span><p><b>Eintragen?</b>Nicht nötig: die Note steht schon im Notenbuch</p></div>
 </div>
+<div class="snips six" style="margin-top:22px"><figure><span class="subj">Mathematik</span><img class="chip" src="../screenshots/story/snippet-math-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-math.png"></figure><figure><span class="subj">Informatik</span><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-cs.png"></figure><figure><span class="subj">Physik</span><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-phys.png"></figure><figure><span class="subj">Chemie</span><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-chem.png"></figure><figure><span class="subj">Biologie</span><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-bio.png"></figure><figure><span class="subj">Sprachen</span><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><span class="arrow">↓</span><img class="out" src="../screenshots/story/snippet-lang.png"></figure></div>
 
 <h2 class="facts-h">Was Examance kann</h2>
 <div class="facts">

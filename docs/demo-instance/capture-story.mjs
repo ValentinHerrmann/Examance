@@ -3,7 +3,7 @@
 // Usage: node capture-story.mjs [name ...]; PNGs go to .state/shots/story/, assets.py story writes docs/screenshots/story/*.jpg.
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, login, BASE, SHOTS, readState, openBooklet, pickRow, solution, go, dialog, scrollTo } from './lib.mjs';
+import { open, login, BASE, SHOTS, readState, openBooklet, pickRow, solution, go, dialog, scrollTo, setCodeMirror } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const courses = readState('courses.json', {});
@@ -129,6 +129,47 @@ async function teacher() {
   await ctx.close();
 }
 
+async function snippets() {
+  if (!want('snippets')) return;
+  // 4x so the drawings stay sharp on an A2 poster.
+  const { ctx, page } = await open({ profile: 'berger', width: 1280, height: 800, scale: 4 });
+  await login(page, 'berger');
+  // One subject snippet per palette tab, inserted into an unsaved new exercise: the chip and the drawn preview page, for the "click → result" tiles.
+  const picks = [['Mathematik', 'Funktionsgraph', 'math'], ['Informatik', 'Klassendiagramm', 'cs'], ['Physik', 'Schaltplan', 'phys'], ['Chemie', 'Strukturformel', 'chem'], ['Biologie', 'Kreuzungsschema', 'bio'], ['Sprachen & Gesellschaft', 'Lückentext', 'lang']];
+  await go(page, '/exercises');
+  await page.getByRole('button', { name: 'Neue Aufgabe erstellen' }).first().click();
+  await page.waitForTimeout(2500);
+  const ed = dialog(page);
+  const palette = ed.getByRole('button', { name: /LaTeX-Bausteine einfügen/ });
+  if ((await palette.getAttribute('aria-expanded')) !== 'true') await palette.click();
+  // The exact PDF carries no caret or selection; the drawn-pages choice is restored below, since it is saved for the account.
+  let exact = false;
+  for (const [tab, chip, key] of picks) { // NOSONAR: UI steps run in order in one browser
+    await setCodeMirror(page, ed, '\\begin{Aufgabe}{Beispiel}\n\n\\end{Aufgabe}');
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ArrowDown');
+    await ed.getByRole('group', { name: 'Fach-Bausteine' }).getByRole('button', { name: tab, exact: true }).click();
+    await page.waitForTimeout(500);
+    const button = ed.getByRole('button', { name: chip, exact: true }).first();
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(300);
+    await button.screenshot({ path: path.join(OUT, `snippet-${key}-chip.png`) });
+    await button.click();
+    await ed.locator('.cm-content').first().click();
+    await page.keyboard.press('Control+End'); // the placeholder selection would show on the page; the end of the source maps to nothing printed
+    await page.mouse.move(5, 5);
+    await ed.getByRole('button', { name: /Live-Vorschau PDF/ }).click();
+    for (let k = 0; k < 30 && (await page.getByText(/Kompiliert/).count()); k++) await page.waitForTimeout(2000); // NOSONAR: sequential poll for the compile to settle
+    await page.waitForTimeout(9000);
+    if (!exact) { await ed.getByText('Exaktes PDF', { exact: true }).click(); exact = true; await page.waitForTimeout(6000); }
+    await page.screenshot({ path: path.join(OUT, `snippet-${key}-full.png`) });
+  }
+  await ed.getByText('Gezeichnete Seiten', { exact: true }).click();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Escape');
+  await ctx.close();
+}
+
 async function phone() {
   if (!want('phone')) return;
   const { ctx, page } = await open({ profile: 'berger-phone', device: 'Pixel 7' });
@@ -151,5 +192,6 @@ async function student() {
 }
 
 await teacher();
+await snippets();
 await phone();
 await student();
