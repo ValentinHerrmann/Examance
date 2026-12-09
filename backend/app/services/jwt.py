@@ -28,6 +28,7 @@ def create_access_token(
     scope: str = "full",
     amr: list[str] | None = None,
     ttl_minutes: int | None = None,
+    auth_time: int | None = None,
 ) -> str:
     """Return a signed JWT access token. *scope* is what `get_current_teacher` enforces: ``full`` (two distinct factors presented), ``auth_pending``, ``enroll`` (enrollment endpoints only), ``reset_pending``. *amr* records the factors that earned it, so step two cannot repeat step one."""
     from datetime import timedelta
@@ -51,6 +52,8 @@ def create_access_token(
     if scope != "full":
         # A token that only carries a sign-in forward is single-use: its id is registered when issued and burned when spent, so one captured mid-login cannot be replayed to collect a second factor twice.
         payload["jti"] = str(uuid.uuid4())
+    if auth_time is not None:
+        payload["auth_time"] = auth_time
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
@@ -63,13 +66,19 @@ def access_token_ttl_seconds(scope: str) -> int:
 
 
 def create_refresh_token(
-    teacher_id: uuid.UUID, email: str, role: str, *, amr: list[str] | None = None
+    teacher_id: uuid.UUID,
+    email: str,
+    role: str,
+    *,
+    amr: list[str] | None = None,
+    auth_time: int,
+    ttl_seconds: int,
 ) -> tuple[str, str]:
-    """Return (signed_jwt, jti) for a refresh token valid for REFRESH_TOKEN_TTL_DAYS; *jti* is stored for revocation. *amr* is carried here, not inferred at refresh: assuming "full" would turn a half-finished sign-in into a complete session."""
+    """Return (signed_jwt, jti) for a refresh token valid for *ttl_seconds*; *jti* is stored for revocation. *amr* and *auth_time* (the last full sign-in) are carried here, not inferred at refresh: assuming "full" would turn a half-finished sign-in into a complete session."""
     from datetime import timedelta
 
     jti = str(uuid.uuid4())
-    exp = _now_utc() + timedelta(days=settings.REFRESH_TOKEN_TTL_DAYS)
+    exp = _now_utc() + timedelta(seconds=ttl_seconds)
     payload = {
         "sub": str(teacher_id),
         "email": email,
@@ -79,6 +88,7 @@ def create_refresh_token(
         "jti": jti,
         "type": "refresh",
         "amr": sorted(amr or []),
+        "auth_time": auth_time,
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM), jti
 

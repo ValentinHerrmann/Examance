@@ -32,7 +32,7 @@
 </script>
 
 <div class="mb-3 text-center">
-  <img src="/favicon.png" alt="Examance logo" class="mx-auto mb-2 size-10 rounded-xl object-contain" />
+  <img src="/logo-128.png" alt="Examance logo" class="mx-auto mb-2 size-10 rounded-xl object-contain" />
   <h1 class="m-0 text-2xl font-normal text-content">{$t("auth.unlock.title")}</h1>
   <p class="mt-1 mb-0 text-sm text-muted">{$t("auth.unlock.subtitle")}</p>
 </div>
@@ -52,6 +52,7 @@
           <TextInput
             {id}
             type="email"
+            autocomplete="username webauthn"
             bind:value={email}
             placeholder={$t("auth.unlock.cloud.emailPlaceholder")}
             required
@@ -65,6 +66,7 @@
             <TextInput
               {id}
               type="password"
+              autocomplete="current-password"
               bind:value={password}
               placeholder={$t("auth.unlock.cloud.passwordPlaceholder")}
               required

@@ -170,6 +170,8 @@ class PendingSession:
     scope: str
     amr: list[str]
     jti: str | None
+    # Unix time of the full sign-in this session descends from; None on a token minted before the cap existed.
+    auth_time: int | None = None
 
 
 async def get_pending_teacher(
@@ -181,11 +183,13 @@ async def get_pending_teacher(
     teacher, payload = await _decode_session(access_token, x_expected_account, db)
     amr = payload.get("amr")
     jti = payload.get("jti")
+    auth_time = payload.get("auth_time")
     return PendingSession(
         teacher=teacher,
         scope=str(payload.get("scope", "full")),
         amr=[str(f) for f in amr] if isinstance(amr, list) else [],
         jti=str(jti) if jti else None,
+        auth_time=auth_time if isinstance(auth_time, int) else None,
     )
 
 

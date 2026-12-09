@@ -128,6 +128,7 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exams/{{exam_id}}/pseudonyms"): frozenset({STUDENTS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/submissions"): frozenset({RESULTS_READ, SCANS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/submissions/{{sub_id}}"): frozenset({SCANS_READ}),
+    ("GET", f"{_V1}/exams/{{exam_id}}/submissions/{{sub_id}}/scan"): frozenset({SCANS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/scores"): frozenset({RESULTS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/submissions/{{submission_id}}/scores"): frozenset(
         {RESULTS_READ}

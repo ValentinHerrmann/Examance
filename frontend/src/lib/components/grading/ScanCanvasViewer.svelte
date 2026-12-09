@@ -4,7 +4,9 @@
   import { tick, onMount, onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import type { SubmissionRecord, ExerciseRecord } from "#lib/db/schema";
-  import { submissionRepository } from "#lib/repositories/submissionRepository";
+  import { submissionRepository, type SealedScan } from "#lib/repositories/submissionRepository";
+  import { resultsAreLocal } from "#lib/stores/storagePolicy";
+  import { ScanPrefetch } from "#lib/grading/scanPrefetch";
   import { sessionStore } from "#lib/stores/session";
   import { gradingStore, type VectorStroke } from "#lib/grading/gradingStore";
   import { recalculateAutoScores } from "#lib/grading/autoScore";
@@ -40,6 +42,8 @@
     submission: SubmissionRecord | undefined;
     exercises: ExerciseRecord[];
     onSubmissionHydrated: (fullSub: SubmissionRecord) => void;
+    /** The student after this one: their sealed scan is fetched ahead once this one shows (issue #414). */
+    nextSubmission?: SubmissionRecord;
     /** Printed score-box layout to fill in (issue #187); null when the exam has none. */
     scoreBoxes?: ScoreBoxContext | null;
     /** Room the floating controls take on `side` (px), so the page sits beside them (issue #330). */
@@ -54,7 +58,7 @@
     layoutReady?: boolean;
   }
 
-  let { examId, submission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
+  let { examId, submission, nextSubmission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
 
   // ExerciseRecord.mcGroupId/subIndex are not populated for exam-linked exercises (the exam-specific placement lives only in ExamExerciseRecord) — load the real group/letter mapping once per exam for the "a) 1/2" sub-exercise sum stamp in drawOmrDetections().
   let mcGroups: { memberIds: string[] }[] = $state.raw([]);
@@ -96,6 +100,16 @@
 
   let loadedSubId: string | null = null;
   let loadSeq = 0;
+  // Ciphertext only, at most one student ahead; dropped on a switch elsewhere, on unmount and when the session locks.
+  const prefetch = new ScanPrefetch((exam, id) => submissionRepository.getScan(exam, id));
+  onDestroy(() => prefetch.clear());
+  onDestroy(sessionStore.subscribe((s) => { if (!s.sessionKey) prefetch.clear(); }));
+
+  /** Fetches the next student's scan ahead (server mode only: a hybrid read is local). */
+  function prefetchNext() {
+    const next = nextSubmission;
+    if (next?.hasScan && !next.scanCt && !resultsAreLocal() && get(sessionStore).sessionKey) prefetch.prefetch(examId, next.id);
+  }
 
   const zoom = new ScanZoom({
     viewport: () => canvasViewport,
@@ -319,32 +333,40 @@
     if (seq !== loadSeq) return;
 
     const key = get(sessionStore).sessionKey;
-    if ((!sub.scanCt || !sub.scanIv || !sub.annotationCt) && key) {
+    // A scan fetched ahead for this student is used; one for anyone else is dropped.
+    const ahead = prefetch.take(examId, sub.id);
+    let scan: SealedScan | null = sub.scanCt && sub.scanIv ? { ct: sub.scanCt, iv: sub.scanIv } : null;
+    if (key) {
       try {
-        const fullSub = await submissionRepository.getById(examId, sub.id, key);
+        // The annotation layer (without the scan) and the scan's raw bytes, side by side (issue #414). The scan stays out of the list row, so rows never pile up scans.
+        const needsLayer = !sub.annotationCt && sub.hasAnnotations !== false;
+        const [layer, fetched] = await Promise.all([
+          needsLayer ? submissionRepository.getById(examId, sub.id, key, { scan: false }) : null,
+          scan ?? ahead ?? submissionRepository.getScan(examId, sub.id),
+        ]);
         if (seq !== loadSeq) return;
-        if (fullSub && fullSub.scanCt && fullSub.scanIv) {
-          sub = fullSub;
-          onSubmissionHydrated(fullSub);
+        if (layer) {
+          sub = layer;
+          onSubmissionHydrated(layer);
         }
+        scan = fetched;
       } catch (err) {
         console.error("Failed to load scan for grading:", err);
         if (seq !== loadSeq) return;
-        // Without the scan bytes this is a failure, not "scan missing"; with them the record at hand is complete.
-        if (!sub.scanCt || !sub.scanIv) {
-          await showMessage(translate("grading.canvas.scanLoadFailed"), cssVar("--color-danger-fg", "#a61b29"), 80);
-          return;
-        }
+        // A failure, not "scan missing": and without its layer, this student's marks must not become editable.
+        await showMessage(translate("grading.canvas.scanLoadFailed"), cssVar("--color-danger-fg", "#a61b29"), 80);
+        return;
       }
     }
 
-    if (!sub.scanCt || !sub.scanIv || !$sessionStore.sessionKey) {
+    if (!scan || !$sessionStore.sessionKey) {
       await showMessage(translate($sessionStore.sessionKey ? "grading.canvas.scanMissing" : "grading.canvas.scanNoKey"), cssVar("--color-muted", "#64748b"), 150);
       return;
     }
 
     try {
-      const decryptedBytes = await openScan(sub.id, sub.scanCt, sub.scanIv, $sessionStore.sessionKey, $sessionStore.fallbackSessionKey);
+      const decryptedBytes = await openScan(sub.id, scan.ct, scan.iv, $sessionStore.sessionKey, $sessionStore.fallbackSessionKey);
+      scan = null;
       if (seq !== loadSeq) return;
 
       // Detect format: PDF or PNG
@@ -372,6 +394,7 @@
         const annBytes = await decryptAnnotations(sub);
         if (seq !== loadSeq) return;
         applyAnnotations(annBytes, sub.id);
+        prefetchNext();
       } else {
         // PNG/image path (legacy submissions)
         gradingStore.setPdfPaging(1, 1, false);
@@ -389,6 +412,7 @@
         const annBytes = await decryptAnnotations(sub);
         if (seq !== loadSeq) return;
         applyAnnotations(annBytes, sub.id);
+        prefetchNext();
       }
     } catch (err) {
       console.error("Failed to decrypt scan for grading:", err);

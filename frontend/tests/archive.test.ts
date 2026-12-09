@@ -15,6 +15,7 @@ import { count, newReport } from '../src/lib/archive/report';
 import { readZipExport } from '../src/lib/archive/zipImport';
 import { strToU8, zipSync } from 'fflate';
 import { db } from '../src/lib/db/db';
+import { getSubmissionRow } from '../src/lib/db/submissionRows';
 import {
   saveExamEncrypted,
   saveStudentEncrypted,
@@ -160,7 +161,7 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     const result = await unpackProject(packed, testPassword);
     expect(result.errors).toEqual([]);
 
-    const restored = await db.submissions.get('sub-scan-1');
+    const restored = await getSubmissionRow('sub-scan-1');
     expect(restored?.scanCt).toBeInstanceOf(Uint8Array);
     const opened = await openScan(restored!.id, restored!.scanCt!, restored!.scanIv!, get(sessionStore).sessionKey!);
     expect(new TextDecoder().decode(opened)).toBe('%PDF-1.7 fake scan');

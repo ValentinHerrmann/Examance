@@ -230,6 +230,12 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 /** `base` overlaid with `over`, skipping undefined values (JSON would drop them; direct callers would not). */
+/** The sealed scan as raw bytes, its IV in a header (issue #414). */
+function scanBytesRoute(sub: any): Handled {
+  if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
+  return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
+}
+
 function withDefaults<T extends object>(base: T, over: Record<string, any>): T {
   const out: Record<string, any> = { ...base };
   for (const [key, value] of Object.entries(over)) if (value !== undefined) out[key] = value;
@@ -274,6 +280,15 @@ function mfa(method: string, parts: string[]): Handled {
 
 function webauthn(method: string, parts: string[]): Handled {
   if (method === 'GET' && parts[1] === 'credentials') return ok({ credentials: [] });
+  // /unlock asks for these on load (passkey autofill); a challenge nobody answers.
+  if (method === 'POST' && parts[1] === 'login' && parts[2] === 'options') {
+    const challenge = 'AAAAAAAAAAAAAAAAAAAAAA';
+    return ok({
+      handle: 'fake-handle',
+      challenge_b64: challenge,
+      options_json: JSON.stringify({ challenge, rpId: 'localhost', allowCredentials: [], userVerification: 'required', timeout: 300000 }),
+    });
+  }
   return undefined;
 }
 
@@ -1358,7 +1373,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return noContent();
   }
 
-  const submissionResponse = (sub: any, withScan: boolean) => ({
+  // Like the backend (issue #414): a list carries scans and annotation layers only when asked; a single read or a write answers whole.
+  const submissionResponse = (sub: any, withScan: boolean, withAnnotations = true) => ({
     id: sub.id,
     exam_id: sub.exam_id,
     pseudonym_hmac: sub.pseudonym_hmac,
@@ -1366,7 +1382,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     total_score: sub.total_score ?? null,
     scan_ciphertext_b64: withScan ? (sub.scan_ciphertext_b64 ?? null) : null,
     scan_iv_b64: withScan ? (sub.scan_iv_b64 ?? null) : null,
-    annotation_ciphertext_b64: sub.annotation_ciphertext_b64 ?? null,
+    annotation_ciphertext_b64: withAnnotations ? (sub.annotation_ciphertext_b64 ?? null) : null,
+    // Like the backend: the IV stays when the layer is left out (the grading save's compare-and-set needs it).
     annotation_iv_b64: sub.annotation_iv_b64 ?? null,
     created_at: sub.created_at,
     has_scan: Boolean(sub.scan_ciphertext_b64),
@@ -1461,16 +1478,19 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok(row);
   }
 
-  function submissionById(method: string, { examId, rows, sub, subId }: SubmissionTarget, action: string | undefined, more: string[], body: any): Handled {
-    if (!action) {
-      if (method === 'GET') return ok(submissionResponse(sub, true));
-      if (method === 'DELETE') {
-        state.scores.delete(subId);
-        state.submissions.set(examId, rows.filter((row) => row !== sub));
-        return noContent();
-      }
-      return undefined;
-    }
+  /** The submission itself: read (with or without its scan) or delete. */
+  function submissionRecordRoute(method: string, { examId, rows, sub, subId }: SubmissionTarget, query: URLSearchParams): Handled {
+    if (method === 'GET') return ok({ ...submissionResponse(sub, query.get('include_scan') !== 'false'), scan_iv_b64: sub.scan_iv_b64 ?? null });
+    if (method !== 'DELETE') return undefined;
+    state.scores.delete(subId);
+    state.submissions.set(examId, rows.filter((row) => row !== sub));
+    return noContent();
+  }
+
+  function submissionById(method: string, target: SubmissionTarget, action: string | undefined, more: string[], body: any, query: URLSearchParams): Handled {
+    const { examId, sub, subId } = target;
+    if (!action) return submissionRecordRoute(method, target, query);
+    if (action === 'scan' && method === 'GET') return scanBytesRoute(sub);
     if (action === 'score' && method === 'PATCH') {
       if (typeof body?.total_score === 'number' && body.total_score < 0) {
         return fail(422, 'total_score must be greater than or equal to 0', 'ERR_VALIDATION');
@@ -1497,14 +1517,15 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     if (!subId) {
       if (method === 'GET') {
         const withScans = query.get('include_scans') === 'true';
-        return ok(rows.map((sub) => submissionResponse(sub, withScans)));
+        const withAnnotations = query.get('include_annotations') === 'true';
+        return ok(rows.map((sub) => submissionResponse(sub, withScans, withAnnotations)));
       }
       return method === 'POST' ? upsertSubmission(examId, rows, body) : undefined;
     }
 
     const sub = rows.find((row) => row.id === subId);
     if (!sub) return notFound('Submission not found.');
-    return submissionById(method, { examId, rows, sub, subId }, action, more, body);
+    return submissionById(method, { examId, rows, sub, subId }, action, more, body, query);
   }
 
   /** Pinned OMR templates (issue #239): a known hash keeps its first pin and only bumps `last_pinned_at`, like the backend. */
@@ -1548,8 +1569,27 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok([...live].flatMap((subId) => (state.scores.get(subId) ?? []).map(scoreResponse)));
   }
 
+  /** `GET /exams/summaries` (issue #414): the exam without LaTeX, exercises and MC groups, plus counts; no result links in the fake. */
+  function examSummary(exam: any) {
+    const { latex_template: _latex, exercises, mc_groups: _groups, ...rest } = examResponse(exam);
+    const subs = state.submissions.get(exam.id) ?? [];
+    const scores: number[] = subs.map((row) => row.total_score).filter((v): v is number => typeof v === 'number');
+    return {
+      ...rest,
+      exercise_count: exercises.length,
+      student_count: (state.students.get(exam.id) ?? []).length,
+      submission_count: subs.length,
+      graded_count: scores.length,
+      avg_score: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
+      open_objection_count: 0,
+      review_record_count: subs.filter((row) => state.gradingReviews.has(row.id)).length,
+      unflagged_reply_count: 0,
+    };
+  }
+
   function exams(method: string, parts: string[], query: URLSearchParams, body: any): Handled {
     const [, id, sub, ...rest] = parts;
+    if (id === 'summaries' && !sub && method === 'GET') return ok([...state.exams.values()].map(examSummary));
     if (!id) {
       if (method === 'GET') return ok([...state.exams.values()].map(examResponse));
       if (method === 'POST') return createExam(body);

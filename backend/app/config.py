@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_TTL_MINUTES: int = 15
     REFRESH_TOKEN_TTL_DAYS: int = 7
+    # Absolute cap from the last full sign-in (the refresh window slides, this does not): resuming a session with one factor ends here (docs/dev/session_key_wrap.md "Fast reopen").
+    SESSION_MAX_DAYS: int = 7
 
     # The frontend's origins: the only ones CORS, the origin guard and WebAuthn accept (issue #198); empty means the origin of FRONTEND_URL. A domain move adds the old frontend origin until its redirect. There is deliberately no pattern: cookies go to every origin a wildcard admits. Loopback origins on any port are added in development only (`dev_origin_regex`).
     FRONTEND_ORIGINS: list[str] = []

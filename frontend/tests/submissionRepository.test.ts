@@ -37,7 +37,10 @@ describe('submissionRepository mapping', () => {
     // An older server sends no version: the row is version 1 (issue #177).
     expect(mapped.pseudonymVersion).toBe(1);
     expect(mapped.totalScore).toBe(8.5);
-    expect(mapped.scanCt).toBeInstanceOf(Uint8Array);
+    // The scan never comes inside JSON (issue #414); its IV and the presence flag do.
+    expect(mapped.scanCt).toBeUndefined();
+    expect(mapped.scanIv).toBeInstanceOf(Uint8Array);
+    expect(mapped.annotationCt).toBeInstanceOf(Uint8Array);
   });
 
   it('falls back to the provided examId when exam_id is absent', () => {

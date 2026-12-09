@@ -451,7 +451,7 @@ export const help: Translations['help'] = {
             },
             s7: {
                 h: 'Session and deletion',
-                p1: 'The session locks itself after a period of inactivity. Data deletion removes individual student records (GDPR requests); “Delete account” deletes your whole account after confirmation by email. Both are final and bypass the trash.',
+                p1: 'The session locks itself after a period of inactivity; while your sign-in is still valid (up to 7 days) your password or passkey opens the data again without a new sign-in. Data deletion removes individual student records (GDPR requests); “Delete account” deletes your whole account after confirmation by email. Both are final and bypass the trash.',
             },
             s8: {
                 h: 'Updates and maintenance',

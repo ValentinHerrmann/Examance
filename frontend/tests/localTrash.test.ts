@@ -14,6 +14,8 @@ vi.mock('../src/lib/api/client', () => ({
 const EXAM = 'exam-1';
 // Stored rows as the vault holds them; the trash never opens them, so their sealed fields are opaque here.
 const submission = { id: 'sub-1', examId: EXAM, pseudonymHmac: 'p'.repeat(64), pseudonymVersion: 2, createdAt: '' } as SubmissionRecord;
+// As a restore stores it: the presence flags sit on the row, the (absent) blobs in `submissionBlobs` (issue #414).
+const restoredRow = { ...submission, hasScan: false, hasAnnotations: false };
 const score = { id: 'score-1', submissionId: 'sub-1', exerciseId: 'ex-1', payloadCt: new Uint8Array([1]) } as ExerciseScoreRecord;
 
 describe('browser trash (issue #125)', () => {
@@ -34,7 +36,7 @@ describe('browser trash (issue #125)', () => {
 
     const result = await restoreLocalGroup('g-1', null, async () => true);
     expect(result).toEqual({ restored: { scan_submissions: 1, exercise_scores: 1 }, skipped: [] });
-    expect(await db.submissions.get('sub-1')).toEqual(submission);
+    expect(await db.submissions.get('sub-1')).toEqual(restoredRow);
     expect(await db.exerciseScores.get('score-1')).toEqual(score);
     expect(await listLocalTrash()).toEqual([]);
   });
@@ -66,7 +68,7 @@ describe('browser trash (issue #125)', () => {
     expect((await listLocalTrash()).map((entry) => entry.groupId)).toEqual(['g-6']);
 
     await restoreLocalGroup('g-6', null, async () => true);
-    expect(await db.submissions.get('sub-1')).toEqual(submission);
+    expect(await db.submissions.get('sub-1')).toEqual(restoredRow);
     expect(await listLocalTrash()).toEqual([]);
   });
 
@@ -77,7 +79,7 @@ describe('browser trash (issue #125)', () => {
 
     const result = await restoreLocalGroup('g-7', null, async (examId) => examId === EXAM);
     expect(result.skipped).toEqual([{ table: 'exams', id: 'exam-2', reason: 'parent_missing' }]);
-    expect(await db.submissions.get('sub-1')).toEqual(submission);
+    expect(await db.submissions.get('sub-1')).toEqual(restoredRow);
     expect((await listLocalTrash()).map((entry) => entry.examId)).toEqual(['exam-2']);
   });
 

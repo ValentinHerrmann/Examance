@@ -1,6 +1,5 @@
 /** Client-side LaTeX compiler: the browser engine (compiler.worker.ts, issue #346) or a server compile job (POST /api/v1/compile/latex/jobs). */
 
-import { writable } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { translate } from '#lib/i18n';
 import { featureEnabled } from '#lib/stores/capabilities';
@@ -10,7 +9,7 @@ import { loadLatexAssets } from './assets';
 import type { CompileLogo } from './logo';
 import { LatexCompileError, withSourceLocations } from './compileError';
 import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
-import { latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
+import { engineFallbackStore, latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
 import { lowMemoryDevice } from '#lib/hardware/detect';
 
 /** "Exercise “X”, line n" or "generated document, line n". */
@@ -84,9 +83,6 @@ export class LocalEngineUnavailableError extends LocalEngineFailedError {
   }
 }
 
-/** Set when an engine failure was compiled on the server instead; `LocalLatexNotice` then offers to compile there from now on. */
-export const engineFallbackStore = writable(false);
-
 /** One compiler worker, created on first use and kept for the session. Compiles are serialised via `compileQueue`; the worker keeps a few engine sessions with their checkpoints, so a second worker would only double them. */
 let worker: Worker | null = null;
 let msgIdCounter = 0;
@@ -95,14 +91,12 @@ let compileQueue: Promise<any> = Promise.resolve();
 /** How long a single compile may run before we stop waiting for the worker. */
 const COMPILE_TIMEOUT_MS = 5 * 60 * 1000;
 
-/** What the engine is doing while it boots, and how many compiles wait for it. The dialog shows for a real download and whenever a compile is waiting; a cached engine that boots in the background after a page load is not worth interrupting anyone for. */
+/** What the engine is doing while it boots, and how many compiles wait for it. The dialog shows only while a compile waits for the engine; the background preload (download included) never interrupts anyone (issue #414). */
 let engineLoad: LatexDownloadProgress | null = null;
-/** The TeX Live packages were already in the browser's cache: the boot still streams them, but nothing is downloaded. */
-let engineCached = false;
 let waitingCompiles = 0;
 
 function publishLoad(): void {
-  const visible = engineLoad && (waitingCompiles > 0 || (engineLoad.phase === 'download' && !engineCached));
+  const visible = engineLoad && waitingCompiles > 0;
   latexDownloadProgress.set(visible ? engineLoad : null);
 }
 
@@ -119,7 +113,6 @@ function acquireWorker(): Worker {
         return;
       }
       if (m?.type !== 'download') return;
-      if (typeof m.cached === 'boolean') engineCached = m.cached;
       if (m.done) {
         bytesDone = false;
         engineLoad = null;

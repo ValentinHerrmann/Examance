@@ -29,7 +29,7 @@ import {
 } from '#lib/crypto/keyEnvelope';
 import { fetchEnvelopes, saveEnvelopes } from '#lib/api/keyEnvelopes';
 import { loginOptions } from '#lib/api/webauthn';
-import { authenticate } from '#lib/webauthn/client';
+import { assertedCredentialId, authenticate } from '#lib/webauthn/client';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
@@ -150,10 +150,15 @@ async function buildSet(
 ): Promise<EnvelopeSet> {
   const bundle = buildBundle(bundleSource.dek, bundleSource.fallback, bundleSource.legacy);
   const envelopes: KeyEnvelope[] = [...keep];
+  const salt = randomBytes(16);
+  const recoverySalt = randomBytes(16);
+  // Independent derivations, each in its own worker: the wait is one Argon2 run, not two.
+  const [kek, recoveryKek] = await Promise.all([
+    password === null ? null : deriveSecretKek(password, salt, 'password'),
+    deriveSecretKek(normalizeRecoveryCode(recoveryCode), recoverySalt, 'recovery'),
+  ]);
 
-  if (password !== null) {
-    const salt = randomBytes(16);
-    const kek = await deriveSecretKek(password, salt, 'password');
+  if (kek !== null) {
     const wrapped = await wrapBundle(kek, bundle, teacherId, 'password', keyId);
     const envelope: KeyEnvelope = {
       kind: 'password',
@@ -170,12 +175,6 @@ async function buildSet(
     envelopes.push(envelope);
   }
 
-  const recoverySalt = randomBytes(16);
-  const recoveryKek = await deriveSecretKek(
-    normalizeRecoveryCode(recoveryCode),
-    recoverySalt,
-    'recovery',
-  );
   const recoveryWrapped = await wrapBundle(recoveryKek, bundle, teacherId, 'recovery', keyId);
   const recoveryEnvelope: KeyEnvelope = {
     kind: 'recovery',
@@ -554,15 +553,20 @@ export class PrfUnavailableError extends Error {
   }
 }
 
-/** Credential ids of passkeys that can open the vault now. The stored wrap is the truth, not the registration-time `supports_prf` flag (a guess some authenticators get wrong, never updated). */
-export async function passkeyWrapIds(): Promise<string[]> {
+/** Credential ids of passkeys that can open the vault now; null when the account has no key envelope at all. The stored wrap is the truth, not the registration-time `supports_prf` flag (a guess some authenticators get wrong, never updated). */
+export async function vaultPasskeyIds(): Promise<string[] | null> {
   const existing = await fetchEnvelopes();
   if (existing === null) {
-    return [];
+    return null;
   }
   return existing.envelopes
     .filter((e) => e.kind === 'passkey' && !e.invalidatedAt && e.credentialIdB64 !== null)
     .map((e) => e.credentialIdB64 as string);
+}
+
+/** `vaultPasskeyIds`, with no envelope read as no passkey. */
+export async function passkeyWrapIds(): Promise<string[]> {
+  return (await vaultPasskeyIds()) ?? [];
 }
 
 /** Let an already-registered passkey open the vault, from an open session. Needs only the passkey (the session holds the data key); the ceremony is pinned to the credential and not sent to the server, only producing its PRF secret. */
@@ -575,8 +579,8 @@ export async function enablePasskeyUnlock(
   if (vault === null) {
     throw new EnvelopeFactorMissingError('session');
   }
-  const assertion = await authenticate(await loginOptions(opts), { credentialIdB64 });
-  const assertedId = (JSON.parse(assertion.credentialJson) as { rawId: string }).rawId;
+  const assertion = await authenticate(await loginOptions(opts), { credentialIdsB64: [credentialIdB64] });
+  const assertedId = assertedCredentialId(assertion);
   if (!sameCredential(assertedId, credentialIdB64)) {
     throw new Error('The browser answered with a different passkey.');
   }

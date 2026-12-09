@@ -1,6 +1,7 @@
 /** Delivery of results outside Examance (issue #209): Artemis through the server's allow-listed relay and result links by e-mail. Online-only and `silentError`: the share dialog reports per student. The Artemis token passes through and is never stored, here or on the server. */
 
 import { api, ApiError } from './client';
+import { emitExamChanged } from '#lib/stores/examChanges';
 
 const quiet = { silentError: true } as const;
 
@@ -41,7 +42,12 @@ export async function fetchArtemisStudents(c: ArtemisCourse): Promise<ArtemisStu
 
 /** Posts *content* into the teacher's direct chat with the student. */
 export async function sendArtemisMessage(c: ArtemisCourse, userId: number, content: string, target: DeliveryTarget): Promise<void> {
-  await api.post('/integrations/artemis/messages', { ...course(c), user_id: userId, content, exam_id: target.examId, student_key: target.studentKey }, quiet);
+  // The server records the delivery either way, so the sidebar's count follows even a failed send.
+  try {
+    await api.post('/integrations/artemis/messages', { ...course(c), user_id: userId, content, exam_id: target.examId, student_key: target.studentKey }, quiet);
+  } finally {
+    emitExamChanged(target.examId);
+  }
 }
 
 /** Uploads a PDF into the direct chat with the student, with *message* above the attachment. */
@@ -55,7 +61,11 @@ export async function sendArtemisFile(c: ArtemisCourse, userId: number, filename
   form.append('exam_id', target.examId);
   form.append('student_key', target.studentKey);
   form.append('file', new Blob([pdf as BlobPart], { type: 'application/pdf' }), filename);
-  await api.postForm('/integrations/artemis/files', form, quiet);
+  try {
+    await api.postForm('/integrations/artemis/files', form, quiet);
+  } finally {
+    emitExamChanged(target.examId);
+  }
 }
 
 export interface ResultMail {
@@ -81,6 +91,6 @@ export async function sendResultMails(examId: string, examTitle: string, locale:
       recipients: recipients.map((r) => ({ email: r.email, student_key: r.studentKey, url: r.url, expires_at: r.expiresAt.toISOString(), ...(r.code ? { code: r.code } : {}) })),
     },
     quiet
-  );
+  ).finally(() => emitExamChanged(examId));
   return res.failed;
 }

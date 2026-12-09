@@ -3,6 +3,9 @@ import type { SubmissionRecord } from "#lib/db/schema";
 /** `count` = graded submissions (numeric `totalScore`), `submissionCount` = all of the exam's submissions, graded or not. */
 export type ExamStats = { avgScore: number | null; count: number; submissionCount: number };
 
+/** The one rounding of an exam's average score (one decimal), for local rows and the server's summaries alike. */
+export const roundAverage = (avg: number): number => Math.round(avg * 10) / 10;
+
 /** Average score, graded count and submission count per exam id. */
 export function computeExamStats(submissions: SubmissionRecord[]): Map<string, ExamStats> {
   const sums = new Map<string, { sum: number; count: number; submissionCount: number }>();
@@ -17,7 +20,7 @@ export function computeExamStats(submissions: SubmissionRecord[]): Map<string, E
   }
   const stats = new Map<string, ExamStats>();
   for (const [examId, { sum, count, submissionCount }] of sums) {
-    stats.set(examId, { avgScore: count ? Math.round((sum / count) * 10) / 10 : null, count, submissionCount });
+    stats.set(examId, { avgScore: count ? roundAverage(sum / count) : null, count, submissionCount });
   }
   return stats;
 }

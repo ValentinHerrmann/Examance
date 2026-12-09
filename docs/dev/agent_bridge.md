@@ -206,7 +206,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 - **Build:** `frontend/scripts/build-bridge.mjs` (esbuild) bundles `bridge/index.ts` with `@modelcontextprotocol/sdk` (new devDependency) and the pure `$lib` modules into `frontend/static/agent/examance-mcp.mjs`, plus `SHA256SUMS`.
   - It stamps the version from root `/VERSION` (as `frontend/vite.config.ts:54` does) and runs inside `npm run build`.
   - The output is generated, never hand-edited.
-  - Mark `argon2-browser` external or unreachable: `keyDerivation.ts` imports it lazily.
+  - Mark `hash-wasm` external or unreachable: `argon2Core.ts` imports it lazily.
   - Check `static/_headers` and `docs/dev/build_and_csp.md`.
 - **Config:** env vars `EXAMANCE_URL` (the frontend origin: engine files and the bridge download), `EXAMANCE_API_URL` (the API origin; the Settings snippets pass both, since the API may live on `api.<host>` or `PUBLIC_API_URL`) and `EXAMANCE_TOKEN`, plus the flag `--allow-student-data`. The download in Settings is greyed out until `static/agent/examance-mcp.mjs` exists (HEAD check). Never log the token; logs go to stderr.
 - **Startup:**

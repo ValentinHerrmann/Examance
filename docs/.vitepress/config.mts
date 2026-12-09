@@ -143,6 +143,7 @@ export default withMermaid(defineConfig({
           { text: 'Storage modes', link: '/dev/storage_modes' },
           { text: 'Pseudonym HMAC and AAD', link: '/dev/pseudonym_hmac_and_aad' },
           { text: 'Session keys across reloads', link: '/dev/session_key_wrap' },
+          { text: 'Fast reopen on phones', link: '/dev/fast_reopen' },
           { text: 'Agent access (MCP bridge)', link: '/dev/agent_bridge' },
           { text: 'MC and exam data model', link: '/dev/mc_model' },
           { text: 'MC detection (OMR)', link: '/dev/omr' },

@@ -7,6 +7,7 @@ import { isServerBacked } from '#lib/utils/serverBacked';
 import { db } from '#lib/db/db';
 import type { QueuedRequest } from '#lib/db/schema';
 import { safeLocalStorage } from '#lib/utils/storage';
+import { emitAllExamsChanged } from '#lib/stores/examChanges';
 
 export type { QueuedRequest };
 
@@ -199,6 +200,8 @@ async function replay(): Promise<void> {
     // update(), not set(): writes queued while this ran must survive. Entries another tab queued are not in this tab's `persisted` set, so they are deleted from IndexedDB explicitly.
     offlineQueue.update((q) => q.filter((req) => !processed.has(req.id)));
     if (hasIdb()) await db.offlineQueue.bulkDelete([...processed]).catch(() => {});
+    // Replayed writes changed what exam pages show (issue #414).
+    if (processed.size > 0) emitAllExamsChanged();
   }
   if (rejected.length > 0) {
     rejectedWritesStore.update(({ count }) => ({ count: count + rejected.length, lastMessage: rejected.at(-1) ?? '' }));
@@ -252,6 +255,10 @@ let flushTimer: ReturnType<typeof setInterval> | null = null;
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     void flushOfflineQueue();
+  });
+  // A tab coming back into view replays at once instead of at the next tick; the interval keeps running while hidden (an empty queue costs no request).
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine && isFlushable(get(workspaceStatusStore).state)) void flushOfflineQueue();
   });
   // `online` alone misses a server that was down while the network was up: also flush whenever the workspace opens, and periodically while it is open.
   workspaceStatusStore.subscribe(({ state }) => {

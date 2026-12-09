@@ -8,6 +8,7 @@ import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import { sessionStore } from '#lib/stores/session';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
 import { safeLocalStorage } from '#lib/utils/storage';
+import { whenIdle } from '#lib/utils/idle';
 import { db } from '#lib/db/db';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { onStatisticsDirty } from './statisticsDirty';
@@ -16,10 +17,15 @@ import { hasUnreadable, rebuildAction } from './statisticsRebuild';
 
 const DEBOUNCE_MS = 3000;
 const BACKFILL_KEY = 'bg_statistics_backfill_v1';
+/** The backfill waits this long and for an idle moment, so the first page of a session loads undisturbed. */
+const BACKFILL_DELAY_MS = 3000;
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let started = false;
 let backfillRunning: Promise<void> | null = null;
+let cancelBackfill: (() => void) | null = null;
+// Exam ids a page already read for this workspace; the backfill then needs no list read of its own.
+let knownExams: { workspaceId: string; ids: string[] } | null = null;
 // Exams this browser held local results for when a write marked them (hybrid): only then may an empty rebuild clear the record.
 const hadLocalRows = new Set<string>();
 
@@ -94,19 +100,26 @@ async function backfill(): Promise<void> {
   if (!key || !workspaceId) return;
   const flag = `${BACKFILL_KEY}:${workspaceId}`;
   if (safeLocalStorage.getItem(flag) === 'done') return;
-  const [exams, stored] = await Promise.all([examRepository.getAll(key), statisticsRepository.list(key)]);
+  const known = knownExams?.workspaceId === workspaceId ? knownExams.ids : null;
+  const [examIds, stored] = await Promise.all([known ?? examRepository.getSummaries().then((list) => list.map((e) => e.id)), statisticsRepository.list(key)]);
   const covered = new Set(stored.map((r) => r.examId));
   let failed = false;
-  for (const exam of exams) {
-    if (covered.has(exam.id)) continue;
+  for (const examId of examIds) {
+    if (covered.has(examId)) continue;
     // One unreadable exam must not stop the others; the backfill then runs again on the next open, also after a rebuild held back by unreadable rows.
-    const complete = await refreshStatistics(exam.id).catch((err) => { // NOSONAR: one exam at a time keeps the load small
-      console.warn(`[statistics] backfill skipped exam ${exam.id}:`, err);
+    const complete = await refreshStatistics(examId).catch((err) => { // NOSONAR: one exam at a time keeps the load small
+      console.warn(`[statistics] backfill skipped exam ${examId}:`, err);
       return false;
     });
     if (!complete) failed = true;
   }
   if (!failed) safeLocalStorage.setItem(flag, 'done');
+}
+
+/** Hands the backfill the exam ids a page just read (home, exam list), for the open workspace only. */
+export function noteKnownExams(ids: string[]): void {
+  const workspaceId = get(workspaceIdStore);
+  knownExams = workspaceId ? { workspaceId, ids } : null;
 }
 
 /** Called once by the root layout; listens for result writes and runs the backfill when a workspace opens. */
@@ -120,15 +133,23 @@ export function startStatisticsSync(): () => void {
   document.addEventListener('visibilitychange', onHidden);
   window.addEventListener('pagehide', flushPending);
   const unsubscribe = workspaceStatusStore.subscribe((status) => {
-    if (status.state !== 'ok' || backfillRunning) return;
-    backfillRunning = backfill()
-      .catch((err) => console.warn('[statistics] backfill stopped:', err))
-      .finally(() => (backfillRunning = null));
+    cancelBackfill?.();
+    cancelBackfill = null;
+    if (status.state !== 'ok') return;
+    cancelBackfill = whenIdle(() => {
+      cancelBackfill = null;
+      if (backfillRunning) return;
+      backfillRunning = backfill()
+        .catch((err) => console.warn('[statistics] backfill stopped:', err))
+        .finally(() => (backfillRunning = null));
+    }, { delayMs: BACKFILL_DELAY_MS });
   });
   return () => {
     started = false;
     onStatisticsDirty(null);
     unsubscribe();
+    cancelBackfill?.();
+    cancelBackfill = null;
     document.removeEventListener('visibilitychange', onHidden);
     window.removeEventListener('pagehide', flushPending);
     for (const timer of timers.values()) clearTimeout(timer);

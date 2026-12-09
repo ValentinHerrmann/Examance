@@ -7,6 +7,7 @@ import { apiUrl } from '#lib/api/origin';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
 import { loginLockout } from '#lib/stores/loginLockout';
 import { noteMaintenanceRevision, refreshMaintenance } from '#lib/stores/maintenanceStore';
+import { noteAccessExpiryFrom } from '#lib/api/accessExpiry';
 
 // Every fetch() is bounded: a stalled connection would otherwise never resolve or reject, leaving isLoading stuck with no error. Binary requests (scans, PDFs) get a longer bound; compiles are background jobs polled with short requests.
 const DEFAULT_TIMEOUT_MS = 25_000;
@@ -86,17 +87,39 @@ async function parseError(response: Response): Promise<ApiError> {
   }
 }
 
-let refreshPromise: Promise<void> | null = null;
+/** The parts of `/auth/refresh`'s answer the client reads; `status` is `ok` only for a full session. */
+export interface RefreshAnswer {
+  id: string;
+  email: string;
+  role: 'teacher' | 'admin';
+  status: 'ok' | 'factor_required' | 'enroll_required' | 'approval_pending';
+}
+
+let refreshPromise: Promise<RefreshAnswer | null> | null = null;
 let lastRefreshAt = 0;
 
 /** A 401 this soon after a successful refresh means the request raced the rotation, so retry it rather than refresh again: POST /auth/refresh treats a second use of a revoked refresh token as theft and revokes the whole family (logs the user out). */
 const REFRESH_GRACE_MS = 5000;
 
+/** A frozen or suspended tab (a phone app put away mid-refresh) can hold the refresh lock for good; past this wait the refresh fails as a network error instead of hanging. */
+export const REFRESH_LOCK_WAIT_MS = 10_000;
+
+/** Runs the rotation under the cross-tab lock, waiting at most `REFRESH_LOCK_WAIT_MS` for it. */
+async function refreshUnderLock(locks: LockManager): Promise<RefreshAnswer | null> {
+  try {
+    return await locks.request('examance-auth-refresh', { signal: AbortSignal.timeout(REFRESH_LOCK_WAIT_MS) }, () => refreshToken());
+  } catch (err) {
+    // Only the lock wait throws a DOMException (TimeoutError); refreshToken reports ApiErrors.
+    if (err instanceof DOMException) throw new ApiError(0, 'ERR_NETWORK', translate('errors.network'));
+    throw err;
+  }
+}
+
 /** Rotate the refresh cookie once for every concurrent caller in this tab. Tabs share the cookie, so the rotation runs under a cross-tab lock: a waiting tab then sends the new token, not the revoked one. */
-export function refreshSession(): Promise<void> {
+export function refreshSession(): Promise<RefreshAnswer | null> {
   if (!refreshPromise) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    const run = locks ? locks.request('examance-auth-refresh', () => refreshToken()) : refreshToken();
+    const run = locks ? refreshUnderLock(locks) : refreshToken();
     refreshPromise = run.finally(() => {
       refreshPromise = null;
     });
@@ -104,7 +127,8 @@ export function refreshSession(): Promise<void> {
   return refreshPromise;
 }
 
-async function refreshToken(): Promise<void> {
+/** Null when the body cannot be read; the rotation itself still succeeded. */
+async function refreshToken(): Promise<RefreshAnswer | null> {
   const { signal, cancel } = withTimeoutSignal(DEFAULT_TIMEOUT_MS);
   try {
     const resp = await fetch(`${getBaseUrl()}/auth/refresh`, {
@@ -117,6 +141,10 @@ async function refreshToken(): Promise<void> {
       throw err;
     }
     lastRefreshAt = Date.now();
+    // The new access token's expiry decides when the next reload refreshes (issue #414); an unreadable body only means the next one refreshes early.
+    const body: unknown = await resp.json().catch(() => null);
+    noteAccessExpiryFrom(body);
+    return body && typeof body === 'object' && 'status' in body ? (body as RefreshAnswer) : null;
   } catch (err: any) {
     if (err instanceof ApiError) throw err;
     throw new ApiError(0, 'ERR_NETWORK', err?.message || translate('errors.network'));
@@ -244,28 +272,61 @@ async function awaitSessionRefresh(silentError: boolean | undefined): Promise<vo
   }
 }
 
-async function request<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  options: { binary?: boolean; longTimeout?: boolean; silentError?: boolean; pendingOn202?: boolean; headers?: Record<string, string> } = {}
-): Promise<T> {
+type RequestFlags = { binary?: boolean; longTimeout?: boolean; silentError?: boolean; pendingOn202?: boolean; headers?: Record<string, string>; responseHeaders?: string[] };
+
+/** GETs still waiting for their answer, by everything that shapes the request and its handling; an entry leaves when it settles, so nothing is cached. */
+const inflightGets = new Map<string, { promise: Promise<unknown>; joiners: number }>();
+
+/** Identical concurrent GETs share one fetch. Once anyone joined, every caller gets its own copy, so one caller's mutation never reaches another. */
+function dedupedGet<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const pending = inflightGets.get(key);
+  if (pending) {
+    pending.joiners++;
+    return pending.promise.then((value) => structuredClone(value) as T);
+  }
+  const entry = { promise: run().finally(() => inflightGets.delete(key)), joiners: 0 };
+  inflightGets.set(key, entry);
+  return entry.promise.then((value) => (entry.joiners > 0 ? structuredClone(value) : value)) as Promise<T>;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, options: RequestFlags = {}): Promise<T> {
   const headers: Record<string, string> = { ...options.headers };
   // The server answers 409 ERR_ACCOUNT_MISMATCH when the cookie now belongs to another account (S12).
   const account = get(sessionStore).teacherId;
   if (account) headers['X-Expected-Account'] = account;
+  if (method !== 'GET') return send<T>(method, path, body, headers, options);
+  const { binary, longTimeout, silentError, pendingOn202 } = options;
+  const key = JSON.stringify([path, headers, !!binary, !!longTimeout, !!silentError, !!pendingOn202, options.responseHeaders ?? null]);
+  return dedupedGet(key, () => send<T>(method, path, body, headers, options));
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string>,
+  options: RequestFlags
+): Promise<T> {
   const bodyInit = encodeBody(body, headers);
 
   const timeoutMs = options.binary || options.longTimeout ? BINARY_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
-  const send = () => sendOnce(method, path, headers, bodyInit, timeoutMs, options.silentError);
+  const attempt = () => sendOnce(method, path, headers, bodyInit, timeoutMs, options.silentError);
 
   // 202 with `pendingOn202` means "not ready yet" (compile job polls): undefined, like a 204.
-  const parseBody = (r: Response): Promise<T> => {
-    if (r.status === 204 || (r.status === 202 && options.pendingOn202)) return Promise.resolve(undefined as T);
-    return (options.binary ? r.arrayBuffer() : r.json()) as Promise<T>;
+  const parseBody = async (r: Response): Promise<T> => {
+    if (r.status === 204 || (r.status === 202 && options.pendingOn202)) return undefined as T;
+    if (options.binary) {
+      const bytes = await r.arrayBuffer();
+      const names = options.responseHeaders;
+      return (names ? { bytes, headers: Object.fromEntries(names.map((n) => [n, r.headers.get(n)])) } : bytes) as T;
+    }
+    const data = await r.json();
+    // Sign-in steps and the password change report when the new access token expires (issue #414).
+    if (path.startsWith('/auth/') || path.startsWith('/webauthn/login')) noteAccessExpiryFrom(data);
+    return data as T;
   };
 
-  const resp = await send();
+  const resp = await attempt();
 
   // Must come before the 401 branch (a refresh would rotate a valid token for nothing).
   if (resp.status === 403 && resp.headers.get('code') === 'ERR_MFA_ENROLLMENT_REQUIRED') {
@@ -279,7 +340,7 @@ async function request<T>(
   if (resp.status === 401 && !path.startsWith('/auth/')) {
     await awaitSessionRefresh(options.silentError);
     // Retry original request after refresh
-    const retryResp = await send();
+    const retryResp = await attempt();
     if (!retryResp.ok) {
       await handleNonOkResponse(retryResp, options.silentError);
     }
@@ -314,6 +375,9 @@ export const api = {
     request<ArrayBuffer>('POST', path, data, { binary: true }),
   getBinary: (path: string, options?: { silentError?: boolean }) =>
     request<ArrayBuffer>('GET', path, undefined, { ...options, binary: true }),
+  /** Binary GET plus the named response headers (null when absent), e.g. the scan's `X-Scan-Iv` (issue #414). */
+  getBinaryWithHeaders: (path: string, names: string[], options?: { silentError?: boolean }) =>
+    request<{ bytes: ArrayBuffer; headers: Record<string, string | null> }>('GET', path, undefined, { ...options, binary: true, responseHeaders: names }),
   /** Binary GET that answers undefined while the server says 202 (still running). */
   pollBinary: (path: string, options?: { silentError?: boolean }) =>
     request<ArrayBuffer | undefined>('GET', path, undefined, { ...options, binary: true, pendingOn202: true }),

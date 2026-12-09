@@ -5,7 +5,6 @@
   import type { CompileFailure } from "#lib/latex/compileError";
   import { explainTexErrors } from "#lib/latex/errorHelp";
   import { faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
-  import AiPromptDialog from "./AiPromptDialog.svelte";
   import CompileLogButton from "./CompileLogButton.svelte";
 
   interface Props {
@@ -43,5 +42,8 @@
 </div>
 
 {#if aiOpen}
-  <AiPromptDialog {failure} onClose={() => (aiOpen = false)} />
+  <!-- Lazy: the dialog's prompt preview pulls CodeMirror into every route that can show a preview. -->
+  {#await import("./AiPromptDialog.svelte") then { default: AiPromptDialog }}
+    <AiPromptDialog {failure} onClose={() => (aiOpen = false)} />
+  {/await}
 {/if}

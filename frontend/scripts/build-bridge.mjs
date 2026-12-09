@@ -88,8 +88,8 @@ async function bundle(input, file, external) {
 }
 
 fs.rmSync(outDir, { recursive: true, force: true });
-// argon2-browser is loaded lazily by keyDerivation.ts for password KEKs only; the bridge never derives one.
-const connector = await bundle('index.ts', connectorFile, ['argon2-browser']);
+// hash-wasm (Argon2) is loaded lazily by argon2Core.ts for password KEKs only; the bridge never derives one.
+const connector = await bundle('index.ts', connectorFile, ['hash-wasm']);
 const launcher = await bundle('launcher.ts', launcherFile, []);
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');

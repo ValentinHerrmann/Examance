@@ -16,13 +16,16 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Graded PDFs of a whole exam → `export/examExport.ts` (`loadResults`, `forEachGradedPdf`; the ZIP export and result sharing both use them).
 - Burned-in graded PDFs → only `renderGradedPdf` (`export/gradedPdf.ts`; pass `studentName` for the red name header, #213).
 - Combined graded print PDF → `renderCombinedGradedPdf`.
-- Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts).
+- Review printing in PDFs → `export/reviewPrint.ts` (`ReviewPrintOptions`, combinable parts); `DEFAULT_REVIEW_PRINT` lives in `export/reviewPrintDefaults.ts` so eager UI does not import the PDF code.
 - An SVG drawing as PNG, SVG or vector PDF → `components/stats/chartExport.ts` (`svgToPng(markup, fit)` with `PNG_FIT` or `PNG_4K`, `svgToPdf(markup, title, { paper?, fonts? })` onto a page, `fonts: embedUnicodeFonts` from `lib/pdf/unicodeFont.ts` for any Unicode text (its `boldMeasure()` measures in that font); only `rect`/`line`/`path`/`text`); text for the standard PDF fonts → its `makeSafeText`. Charts and seating plans use it.
 - Review print choice → `components/export/ReviewPrintOptions` + `export/reviewPrintPrefs.ts` (export dialog, Archive, Scan page, Share page; `docs/dev/grading_review.md`).
 - Examtimer file and link → `lib/export/examTimer.ts` + `exam/ExamTimerDialog` (#265, `docs/dev/time_extensions.md`).
 - Exam statistics records (#238) → `analytics/statisticsSnapshot.ts` (build, stand-in rows, remap), `repositories/statisticsRepository.ts`, `analytics/statisticsSync.ts` (result writers call `markStatisticsDirty`).
 - Delete dialogs' keep choice for statistics → `stats/KeepStatisticsOption`.
 - Direct result writes to the server → `services/resultsMover.ts` `serverResultWriters` (the mover and the archive import).
+- Stored hybrid submissions (row plus scan/annotation blob, #414) → only `db/submissionRows.ts` (`getSubmissionRow(s)`, `putSubmissionRows`, `deleteSubmissionRows`, `submissionTables()` for a transaction scope); callers go through `submissionRepository` (list option `SubmissionListOpts`, `docs/dev/storage_modes.md` "Submission blobs").
+- Telling exam pages that an exam's data changed (#414) → `stores/examChanges.ts`: `emitExamChanged(examId)` after every write of exam-scoped data (repositories, result shares, deliveries, the offline-queue replay; `emitAllExamsChanged()` for exercise library writes), `watchExamChanges(examId, reload, { minGapMs, staleAfterMs })` to reload debounced and throttled (`flush()` runs a pending reload now, or a stale one with `staleAfterMs`; `loaded()` marks a successful load). The exam sidebar's data → `exam/examHeader.ts` `loadExamHeader` (one `GET /exams/{id}` with its embedded exercises via `examRepository.getWithExercises`).
+- A submission's scan → `submissionRepository.getScan` (server: raw bytes from `GET …/submissions/{id}/scan` through `api.getBinaryWithHeaders`, IV in `X-Scan-Iv`; hybrid: the blob) or `getById` (whole; `{ scan: false }` for the annotation layer only); scans never come inside JSON. The next student's scan ahead of time → `grading/scanPrefetch.ts` `ScanPrefetch` (one held, ciphertext only).
 - A repository's queued server write → `repositories/serverWrite.ts` (`serverWrite`, `serverDelete` with the trash group, `resultWriteRefused` for a results write the `server_results` gate refused; the older repositories still hand-roll it).
 - GDPR audit entries → `gdpr/audit.ts` (`requireSessionKey`, `sealAuditEntry`).
 - CSV bytes → `csvBytes` (`analytics/csvExport.ts`).
@@ -62,12 +65,16 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Dialogs and UI primitives
 
+- Exercise editor from a list or grading page → `exercises/LazyExerciseEditorModal` (loads CodeMirror on open, #414).
 - Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
 - Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix`.
 - Passkey and code steps of sign-in and reset → `services/secondFactor.ts`.
+- Passkey ceremony helpers (pinned credentials, conditional mediation, `isCeremonyCancelled`, `hasPlatformAuthenticator`) → `webauthn/client.ts`; passkey autofill → `auth/passkeyAutofill.ts`; device sign-in hints (`bg_passkey_unlock`, opened-by, nudge) → `auth/passkeyDevice.ts`; `[unlock]` timings → `auth/unlockTrace.ts` `timed()` (#424).
+- Opening the data of a signed-in account with one factor (password, recovery code, optional passkey) → `security/VaultUnlockStep`; resume screen → `unlock/ResumeStep`; recovery after a reset → `unlock/RecoveryStep`.
+- Lock vs sign-out → `db/hygiene.ts` `lockSession({ signOut })` (only the idle lock keeps the server session).
 - Dirty-form close confirms → `utils/dirtyClose.svelte.ts`.
 - Notices floating over the scan or the page → `ui/FloatingNotice` (`placement` top over a scroller, bottom as a snackbar; `show`, optional link, action, timeout, draining `progress` bar, `onClose`; `show` returns an id, an owner hides only its own notice with `hide(id)`).
 - A popover at a screen point → `ui/Popover` `anchorPoint`.
@@ -83,6 +90,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
 - Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
 - Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.
+- A deadline on a request that must not hold a page on a spinner → `utils/withinTime.ts`.
 - Overview lists, previews → see `docs/dev/ui_shell.md` (`ui/FilterLayout`, `ui/CollapsibleSection`, `ui/ExpandableCard`, `common/DeleteWithUsageModal`, `stores/previewFlow` + `common/PreviewHost`).
 - Cross-links → `ui/LinkButton` (dialog in place), `ui/CrossLink` (page in a new tab), hrefs from `utils/links.ts`.
 
@@ -103,7 +111,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Walking targets → `grading/ExerciseStepper` through `stepTargets` (MC questions skipped, #367; `stepActive` steps on from a skipped active target); left/right chevrons; leaving either end asks before switching the student in `GradingWorkspace`, in an exercise pass it moves on without asking; `details` makes it the pass header's field with AI and objection badges and the exercise total, chevrons only with more than one target; student arrows live in `GradingHeader`.
 - Which exercise owns which area of the scan → `grading/exerciseRegions.ts` (from the printed score boxes); the question before a mark lands elsewhere → `grading/exerciseGuard.ts` + `grading/ExerciseSwitchDialog`; dimming → `grading/focusLayer.ts`; both driven by `components/grading/exerciseFocus.ts` (#234/#235).
 - Grading review threads (objections, replies, in-place republish) → only `lib/sharing/reviewService.ts`; held replies → `reviewService.holdDraft` (`GradingReviewRecord.drafts`); fully answered review (#280) → `lib/sharing/reviewStatus.ts`.
-- Review UI → `grading/ReviewThread` (only inside the dialog), `grading/ReviewDialog` (every width, opened from the score row's badge; also the send step), one-row `grading/ReviewReplyBar`, read-only Results tab `sharing/ReviewOverview` (`lib/sharing/reviewOverview.ts`, never locks).
+- Review UI → `grading/ReviewThread` (only inside the dialog), `grading/ReviewDialog` (every width, opened from the score row's badge; also the send step), one-row `grading/ReviewReplyBar`, read-only Results tab `sharing/ReviewOverview` (`lib/sharing/reviewOverview.ts`, never locks; `loadReviewOverview(examId, records?)` takes records already read, `keptRecordOpen` judges one kept record, `openRowCount` counts open rows, as the home task does).
 - Grading key rows (rounded threshold, points for a maximum) → `analytics/gradingKey.ts` `gradingKeyRows` (summary PDF, student result page); what a student may see of the class → `sharing/classInfo.ts` `shareClassInfo` (fully graded papers only, `classStatsAvailable`), shown by `sharing/ResultClassInfo` (#413).
 - Delivery badges of the Share table → `lib/sharing/deliveryBadge.ts` (a delivery without a live share is `revoked`).
 - Bulk MC review marks → `grading/mcBulkReview.ts`.
@@ -162,6 +170,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Exam editor and previews
 
+- Exam lists and overviews (home, `/exams`, anything that needs no LaTeX or exercises) → `services/examSync.ts` `loadExamOverview` (summaries + queued creations, local fallback with `failed`) over `examRepository.getSummaries` (`GET /exams/summaries`, mapped by `exam/examMapping.ts` `mapApiToExamSummary`, type `ExamSummary`); per-exam submission, graded and student counts and the average score → `exam/examCounts.ts` `loadResultCounts` (mode-aware) / `summaryCounts` (averages rounded only by `utils/examStats.ts` `roundAverage`); never one request per exam for a count (#414).
+- The full local exam mirror → `services/examSync.ts` `scheduleExamMirror` (background, idle, changed rows only); `syncExamMirror` only in tests. One exam's mirror rows from a `GET /exams/{id}` already in flight → `refreshExamMirror` (readers wait through `loadLocalMcGroups`).
 - Exam pages (#212): every step page's header → `exam/ExamPageHeader` (exam name, title, actions, Next; explanations as `hint`, long field hints as `Field` `info`); step list and statuses → `layout/examNavItems.ts` and `lib/exam/examProgress.ts`.
 - Generated-unless-overridden values (exam title, printed course, the course row's subject, grade and class as `variant="field"`) → `exam/OverridableText` with `generatedExamTitle`/`examCourse` (`utils/examLabel.ts`, the only title and course builders).
 - Dense forms → `Field compact` + `controlCompactClass`.
@@ -185,10 +195,15 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 - A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`.
 - Hex and SHA-256 hex → `crypto/hex.ts`.
+- Argon2id → `crypto/keyDerivation.ts` (`deriveArgon2Key`, worker per call; `prewarmArgon2()` on pages about to derive), one core `crypto/argon2Core.ts`.
 - Downloads → `utils/download.ts` (`downloadBlob`).
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
+- Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).
+- Sharing identical concurrent GETs → nothing to add: `api/client.ts` already merges a GET with the same path, headers and options while it is in flight (every caller gets its own copy; never cached after it settles; never for other methods) (#414).
+- When the session needs a refresh → `api/accessExpiry.ts` (`accessRefreshDue`, `refreshDue`).
+- Work deferred until the page has loaded and is idle → `latex/preload.ts` `whenIdleAfterLoad` (load event, then `utils/idle.ts` `whenIdle`; returns a cancel).
 - Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.

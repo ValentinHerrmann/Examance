@@ -125,6 +125,37 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
   };
 }
 
+/** An exam of `GET /exams/summaries` (issue #414): the record without LaTeX, exercises and MC groups, plus the server's counts. In hybrid mode the student and submission counts are the server's (0), not this browser's. */
+export interface ExamSummary extends ExamRecord {
+  exerciseCount: number;
+  studentCount: number;
+  submissionCount: number;
+  /** Submissions with a total score. */
+  gradedCount: number;
+  /** Mean total score of the graded submissions, unrounded; null with none graded, absent for an exam created offline. */
+  avgScore?: number | null;
+  /** Students whose live result link holds an objection that is not completely answered (the exam sidebar's rule). */
+  openObjectionCount: number;
+  /** Submissions with a sealed review record, which may keep an objection of an expired or revoked link (server records only). */
+  reviewRecordCount?: number;
+  /** Live-link objections replied before `reply_complete` existed: only their sealed items tell whether they are answered. */
+  unflaggedReplyCount?: number;
+}
+
+export function mapApiToExamSummary(raw: any): ExamSummary {
+  return {
+    ...mapApiToExamRecord(raw),
+    exerciseCount: raw.exercise_count ?? 0,
+    studentCount: raw.student_count ?? 0,
+    submissionCount: raw.submission_count ?? 0,
+    gradedCount: raw.graded_count ?? 0,
+    avgScore: raw.avg_score ?? null,
+    openObjectionCount: raw.open_objection_count ?? 0,
+    reviewRecordCount: raw.review_record_count ?? 0,
+    unflaggedReplyCount: raw.unflagged_reply_count ?? 0,
+  };
+}
+
 /** A new exam keys its pseudonyms from the start (issue #177); older clients omit this and get version 1. */
 export const NEW_EXAM = { pseudonym_version: 2 } as const;
 

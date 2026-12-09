@@ -1,52 +1,54 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { t, translate } from "#lib/i18n";
-  import {
-    deriveSessionKey,
-    generateSessionNonce,
-  } from "#lib/crypto/sessionKey";
-  import { sessionStore } from "#lib/stores/session";
-  import { api, ApiError } from "#lib/api/client";
+  import { isUnlocked, sessionStore } from "#lib/stores/session";
+  import { ApiError, api, refreshSession } from "#lib/api/client";
   import { httpErrorStore } from "#lib/stores/httpErrorStore";
-  import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
+  import { Argon2UnavailableError, prewarmArgon2 } from "#lib/crypto/keyDerivation";
   import { get } from "svelte/store";
-  import { Alert, Card, PageShell } from "#lib/components/ui";
+  import { Alert, Card, PageShell, Spinner } from "#lib/components/ui";
   import UnlockForm from "#lib/components/unlock/UnlockForm.svelte";
+  import ResumeStep from "#lib/components/unlock/ResumeStep.svelte";
+  import RecoveryStep from "#lib/components/unlock/RecoveryStep.svelte";
   import {
     EnvelopeChangedDialog,
     FactorChooser,
     LockoutNotice,
     PasskeyEnrollDialog,
-    RecoveryUnlockDialog,
     SetupCodesDialog,
     SigningInStep,
     TotpEnrollDialog,
     VaultUnlockStep,
   } from "#lib/components/security";
   import { submitBackupCode, submitPassword, submitPasswordFactor, submitTotp, type AuthStep } from "#lib/api/mfa";
-  import { isSupported as passkeysSupported } from "#lib/webauthn/client";
+  import { isCeremonyCancelled, isSupported as passkeysSupported } from "#lib/webauthn/client";
+  import { loginOptions, type CeremonyOptions } from "#lib/api/webauthn";
+  import { forgetPasskeyUnlock, noteOpenedBy, passkeyUnlocksHere, type OpenedBy } from "#lib/auth/passkeyDevice";
+  import { startPasskeyAutofill, stopPasskeyAutofill } from "#lib/auth/passkeyAutofill";
+  import { timed } from "#lib/auth/unlockTrace";
+  import { withinTime } from "#lib/utils/withinTime";
+  import { prefetchCapabilities } from "#lib/stores/capabilities";
   import { rememberOldPasskeySignIn } from "#lib/domainMove";
   import {
     codeFactorError,
-    passkeyAssertion,
     signInWithPasskey,
+    verifyPasskeyAssertion,
+    type PasskeyAssertion,
     type PasskeyUnwrap,
   } from "#lib/services/secondFactor";
-  import { addPasskeyWrap, openWithPasskey } from "#lib/services/keyEnvelopeService";
   import {
+    addPasskeyWrap,
     EnvelopeChangedError,
     EnvelopeFactorMissingError,
     materializeSession,
     openAcceptingChange,
+    openWithPasskey,
     openWithPassword,
     openWithRecoveryCode,
-    rewrapForNewPassword,
-    startFreshVault,
+    type OpenedVault,
   } from "#lib/services/keyEnvelopeService";
-  import {
-    openWorkspace,
-  } from "#lib/db/workspace";
+  import { openWorkspace } from "#lib/db/workspace";
   import { runPseudonymRekey } from "#lib/services/pseudonymRekey";
   import { workspaceStatusStore } from "#lib/stores/workspaceState";
   import { ADMIN_HOME } from "#lib/stores/navigationStore";
@@ -99,6 +101,76 @@
   let passkeyToHeal: PasskeyUnwrap | null = $state.raw(null);
   /** Which second factor the enrollment step sets up; a passkey is offered first where the browser can make one (issue #72). */
   let enrollWithTotp = $state(!canUsePasskeys);
+  /** True until the mount check knows whether a live server session can be resumed. */
+  let checkingSession = $state(true);
+  /** A live full-scope session whose data is locked: one factor opens it (docs/dev/fast_reopen.md). */
+  let resumeAccount = $state.raw<AuthStep | null>(null);
+  /** Set on teardown, so a sign-in that settles after navigation starts no new passkey request. */
+  let left = false;
+
+  /** Past this the form shows: a slow or stuck check must never leave the page on a spinner. */
+  const RESUME_CHECK_MS = 8_000;
+
+  // A live session resumes; otherwise a device that opened with a passkey before asks for it at once (options fetched alongside the check), and the e-mail field offers passkeys.
+  async function checkSession() {
+    const options = canUsePasskeys && passkeyUnlocksHere() ? loginOptions().catch(() => undefined) : undefined;
+    if (!get(isUnlocked)) {
+      try {
+        const answer = await timed("resume check", () => withinTime(refreshSession(), RESUME_CHECK_MS));
+        if (answer?.status === "ok") {
+          resumeAccount = { id: answer.id, email: answer.email, role: answer.role, status: "ok", satisfied: [], available: [] };
+        }
+      } catch {
+        // No live session (401) or offline: the normal sign-in.
+      }
+    }
+    checkingSession = false;
+    if (resumeAccount || !canUsePasskeys || (signInPaused && !adminSignIn)) return;
+    if (options) await handlePasskey({ auto: true, options: await options });
+    else offerPasskeyAutofill();
+  }
+
+  /** Passkeys in the e-mail field's autofill, while the form is the thing on screen. */
+  function offerPasskeyAutofill() {
+    const formShown = !authStep && !isFinishing && !vaultLocked && !resumeAccount && !checkingSession && !pendingRecovery && !showSetupCodes;
+    if (canUsePasskeys && !left && formShown && get(workspaceStatusStore).state !== "blocked") {
+      void startPasskeyAutofill((result) => void handlePasskey({ assertion: result }));
+    }
+  }
+
+  async function handleResumed(vault: OpenedVault, via: OpenedBy) {
+    const step = resumeAccount;
+    if (!step) return;
+    if (step.role === "teacher") prefetchCapabilities();
+    isFinishing = true;
+    finishingEmail = step.email;
+    resumeAccount = null;
+    try {
+      await finishUnlock(step, step.email.trim().toLowerCase(), vault, via);
+    } catch (err) {
+      isFinishing = false;
+      resumeAccount = step;
+      throw err;
+    }
+  }
+
+  // "Not you?": the session ends on the server too, so the full sign-in starts clean.
+  async function endResume() {
+    await api.post("/auth/logout", undefined, { silentError: true }).catch(() => {});
+    resumeAccount = null;
+    offerPasskeyAutofill();
+  }
+
+  onMount(() => {
+    // The password path's Argon2 then starts without loading its WASM.
+    const releaseArgon2 = prewarmArgon2();
+    void checkSession();
+    return () => {
+      left = true;
+      stopPasskeyAutofill();
+      releaseArgon2();
+    };
+  });
 
 
   async function handleUnlock() {
@@ -120,6 +192,7 @@
     passkeyUnwrap = null;
     passkeyToHeal = null;
     rememberOldPasskeySignIn(false);
+    stopPasskeyAutofill();
     try {
       // Starting a sign-in demotes the access cookie and clears the refresh cookie, so client state must follow, or an unlocked tab keeps rendering and every request 403s (seen on back-navigation).
       sessionStore.lock();
@@ -147,6 +220,7 @@
       }
     } finally {
       isLoading = false;
+      offerPasskeyAutofill();
     }
   }
 
@@ -177,6 +251,8 @@
       return;
     }
 
+    // Asked alongside the envelopes and the KDF; `decide()` takes the answer once the session is this account's.
+    if (step.role === "teacher") prefetchCapabilities();
     // Deliberately not stored: there is nothing to render from an "ok" step, and keeping the previous `factor_required` one is what lets the chooser come back — with its error visible — if opening the vault fails.
     isFinishing = true;
     finishingEmail = step.email;
@@ -208,11 +284,12 @@
           throw passkeyErr;
         }
         console.warn("[Crypto Warning] Passkey could not open the vault:", passkeyErr);
+        forgetPasskeyUnlock();
         passkeyToHeal = unwrap;
         vault = null;
       }
       if (vault) {
-        await finishUnlock(step, normalizedEmail, vault);
+        await finishUnlock(step, normalizedEmail, vault, "passkey");
         return;
       }
     }
@@ -242,7 +319,7 @@
       throw envelopeErr;
     }
 
-    await finishUnlock(step, normalizedEmail, vault);
+    await finishUnlock(step, normalizedEmail, vault, "password");
   }
 
   // Leave for an authenticated session. The session must own this browser's workspace and the account's storage mode is loaded (lib/db/workspace.ts); a blocked workspace stays on this page with an explanation, an unchosen mode is asked for by the root layout.
@@ -250,22 +327,24 @@
     // The session is open: nothing needs the password any more (the PRF secret is dropped once used).
     password = "";
     // A workspace this account does not own stays on this page with an explanation (see template).
-    const status = await openWorkspace();
+    const status = await timed("workspace", () => openWorkspace());
     if (status.state === "blocked") {
       isFinishing = false;
       return;
     }
     // Before any route reads results (issue #177); a failure leaves them at version 1, which keeps working.
     if (status.state === "ok") await runPseudonymRekey();
-    await goto(status.state === "admin" ? ADMIN_HOME : "/");
+    await timed("goto", () => goto(status.state === "admin" ? ADMIN_HOME : "/"));
   }
 
   /** Start the session from an opened vault and leave the sign-in screen. */
   async function finishUnlock(
     step: AuthStep,
     normalizedEmail: string,
-    vault: Awaited<ReturnType<typeof openWithPassword>>,
+    vault: OpenedVault,
+    via: OpenedBy,
   ) {
+    noteOpenedBy(via);
     if (passkeyToHeal) {
       // The vault was opened by a route that proves the data key (an existing envelope unwrapped, or a server-checked password), so wrapping it for this passkey is safe. Best effort: the sign-in must not fail over it.
       const heal = passkeyToHeal;
@@ -286,6 +365,7 @@
     });
 
     authStep = null;
+    pendingRecovery = null;
 
     if (vault.newRecoveryCode) {
       pendingRecoveryCode = vault.newRecoveryCode;
@@ -302,7 +382,11 @@
   }
 
   // Sign in with a passkey, in either factor position. With PRF the assertion also yields the secret that opens the vault, so passkey + authenticator never needs the password.
-  async function handlePasskey(opts: { auto?: boolean; legacy?: boolean } = {}) {
+  async function handlePasskey(
+    opts: { auto?: boolean; legacy?: boolean; options?: CeremonyOptions; assertion?: PasskeyAssertion } = {},
+  ) {
+    // A modal prompt needs the autofill request out of the way; an autofill answer has already ended it.
+    if (!opts.assertion) stopPasskeyAutofill();
     // Which error slot to write to. Mid-sign-in the form is not on screen, so a failure reported there would be invisible.
     const inProgress = authStep !== null;
     errorMsg = "";
@@ -320,22 +404,21 @@
         sessionStore.lock();
       }
 
-      const { step, unwrap } = await signInWithPasskey({ legacy: opts.legacy });
+      const { step, unwrap } = opts.assertion
+        ? await verifyPasskeyAssertion(opts.assertion)
+        : await signInWithPasskey({ legacy: opts.legacy, options: opts.options });
+      // Signed in, but this passkey yields no key: stop asking for it by itself on this device.
+      if (!unwrap) forgetPasskeyUnlock();
       // A passkey of the old address signs in once; the layout then insists on a new one (issue #198).
       rememberOldPasskeySignIn(opts.legacy === true);
       if (unwrap) passkeyUnwrap = unwrap;
       await handleAuthStep(step);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (opts.auto && isCeremonyCancelled(err)) {
         // The automatic prompt was declined: the chooser below is the answer, not an error.
         return;
       }
-      const message = err instanceof ApiError ? err.message : "";
-      // Without related-origin support (e.g. Firefox) the browser refuses the old address's passkey outright.
-      const refusedHere = opts.legacy && err instanceof DOMException && err.name === "SecurityError";
-      const text = refusedHere
-        ? translate("domainMove.legacyUnsupported")
-        : message || translate("security.passkey.failed");
+      const text = passkeyFailureText(err, opts.legacy === true);
       if (inProgress) {
         factorErrorMsg = text;
       } else {
@@ -344,15 +427,14 @@
     } finally {
       isLoading = false;
       passkeyPending = false;
+      if (!inProgress) offerPasskeyAutofill();
     }
   }
 
-  /** The user dismissed the browser's passkey dialog (or it was refused without a gesture). */
-  function isCeremonyCancelled(err: unknown): boolean {
-    if (err instanceof DOMException) {
-      return err.name === "NotAllowedError" || err.name === "AbortError";
-    }
-    return err instanceof Error && /cancelled/i.test(err.message);
+  function passkeyFailureText(err: unknown, legacy: boolean): string {
+    // Without related-origin support (e.g. Firefox) the browser refuses the old address's passkey outright.
+    if (legacy && err instanceof DOMException && err.name === "SecurityError") return translate("domainMove.legacyUnsupported");
+    return (err instanceof ApiError ? err.message : "") || translate("security.passkey.failed");
   }
 
   /** Passkey first, and only what this browser can actually present. */
@@ -417,7 +499,7 @@
     isFinishing = true;
     finishingEmail = step.email;
     vaultLocked = null;
-    await finishUnlock(step, normalizedEmail, vault);
+    await finishUnlock(step, normalizedEmail, vault, "password");
   }
 
   // Unwrap with the recovery code. Deliberately no re-wrap (unlike `handleRecovery`): the wraps are fine and no password was typed, so rewrapping would seal the account under an empty string.
@@ -434,7 +516,7 @@
     isFinishing = true;
     finishingEmail = step.email;
     vaultLocked = null;
-    await finishUnlock(step, normalizedEmail, vault);
+    await finishUnlock(step, normalizedEmail, vault, "recovery");
   }
 
   /** Second factor: an authenticator code, or a backup code standing in for one. */
@@ -482,85 +564,14 @@
     await enterApp();
   }
 
-  // Finish a recovery: unwrap the data key with the code, re-wrap it under the new password. The key never changes, so every existing exam, scan and score stays readable.
-  async function handleRecovery(recoveryCode: string) {
+  // Recovered after a reset (`RecoveryStep`); a freshly minted recovery code is shown once by `finishUnlock`.
+  async function handleRecovered(vault: OpenedVault, via: OpenedBy) {
     if (!pendingRecovery) {
       return;
     }
-    const { teacherId, email: userEmail, role } = pendingRecovery;
-    const normalizedEmail = userEmail.trim().toLowerCase();
-
-    const vault = await openAcceptingChange(
-      () => openWithRecoveryCode(teacherId, recoveryCode),
-      confirmEnvelopeChange,
-    );
-    const newCode = await rewrapForNewPassword(teacherId, vault, password);
-    const keys = await materializeSession(vault, normalizedEmail);
-
-    await sessionStore.unlock({
-      ...keys,
-      email: userEmail,
-      teacherId,
-      role,
-      mode: "authenticated",
-    });
-
-    pendingRecovery = null;
-    // The code just used is spent; the replacement is shown once.
-    pendingRecoveryCode = newCode;
-    showSetupCodes = true;
-  }
-
-  // Open the vault with a passkey instead of the recovery code: a reset invalidates only the password wrap, so a PRF passkey still recovers everything. Offered before the route that gives data up.
-  async function handleRecoveryPasskey() {
-    if (!pendingRecovery) {
-      return;
-    }
-    const { teacherId, email: userEmail, role } = pendingRecovery;
-    const { unwrap } = await passkeyAssertion();
-    if (!unwrap) {
-      // No PRF result: the authenticator lacks the extension. Reported as the missing wrap it amounts to, so the dialog can say which passkeys *can* open the data.
-      throw new EnvelopeFactorMissingError("passkey");
-    }
-    const vault = await openAcceptingChange(
-      () => openWithPasskey(teacherId, unwrap.credentialIdB64, unwrap.prfOutput),
-      confirmEnvelopeChange,
-    );
-
-    const normalizedEmail = userEmail.trim().toLowerCase();
-    const keys = await materializeSession(vault, normalizedEmail);
-    await sessionStore.unlock({
-      ...keys,
-      email: userEmail,
-      teacherId,
-      role,
-      mode: "authenticated",
-    });
-    pendingRecovery = null;
-    await enterApp();
-  }
-
-  // Last resort: give up the old data key and start again under the current password (reset password, lost recovery code). Irreversible; the dialog says so before calling this.
-  async function handleStartFresh() {
-    if (!pendingRecovery) {
-      return;
-    }
-    const { teacherId, email: userEmail, role } = pendingRecovery;
-    const normalizedEmail = userEmail.trim().toLowerCase();
-
-    const vault = await startFreshVault(teacherId, password);
-    const keys = await materializeSession(vault, normalizedEmail);
-    await sessionStore.unlock({
-      ...keys,
-      email: userEmail,
-      teacherId,
-      role,
-      mode: "authenticated",
-    });
-
-    pendingRecovery = null;
-    pendingRecoveryCode = vault.newRecoveryCode ?? null;
-    showSetupCodes = true;
+    const { teacherId: id, email: userEmail, role } = pendingRecovery;
+    const step: AuthStep = { id, email: userEmail, role, status: "ok", satisfied: [], available: [] };
+    await finishUnlock(step, userEmail.trim().toLowerCase(), vault, via);
   }
 
   // A passkey is the preferred second factor: its prompt opens by itself, once per step. Cancelling leaves the chooser.
@@ -594,6 +605,12 @@
     <Card class="mx-auto w-full max-w-form sm:p-6">
       <SigningInStep email={finishingEmail} />
     </Card>
+  {:else if checkingSession}
+    <div class="flex justify-center py-6">
+      <Spinner label={$t("auth.unlock.resume.checking")} class="text-2xl text-muted" />
+    </div>
+  {:else if resumeAccount}
+    <ResumeStep account={resumeAccount} {confirmEnvelopeChange} onOpened={handleResumed} onSignOut={endResume} />
   {:else if authStep && authStep.status === "factor_required"}
     <!-- One factor is in; the password stays in memory, so this step replaces the form instead of routing. -->
     <Card class="mx-auto w-full max-w-form sm:p-6">
@@ -647,10 +664,12 @@
 {/if}
 
 {#if pendingRecovery}
-  <RecoveryUnlockDialog
-    onSubmit={handleRecovery}
-    onPasskey={canUsePasskeys ? handleRecoveryPasskey : undefined}
-    onStartFresh={handleStartFresh}
+  <RecoveryStep
+    teacherId={pendingRecovery.teacherId}
+    {password}
+    {canUsePasskeys}
+    {confirmEnvelopeChange}
+    onOpened={handleRecovered}
   />
 {/if}
 

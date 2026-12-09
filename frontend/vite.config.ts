@@ -11,20 +11,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { computeDomainMove } from './scripts/domain-move.mjs';
 
-/** argon2-bundled.min.js is a UMD bundle calling `}(this, …)`; served as native ESM (dev, optimizeDeps exclude) `this` is undefined and it crashes. Rewrite it to `globalThis` and add a default export. */
-function argon2BundlePlugin(): Plugin {
-  return {
-    name: 'argon2-bundle-umd-fix',
-    transform(code: string, id: string) {
-      if (id.includes('argon2-bundled.min.js')) {
-        let transformed = code.replace('}(this,', '}(globalThis,');
-        transformed += '\nexport default (typeof globalThis !== "undefined" ? globalThis.argon2 : undefined);\n';
-        return { code: transformed, map: null };
-      }
-    },
-  };
-}
-
 /** Serves `pdfjs-dist/wasm/` (JBIG2, OpenJPEG and ICC decoders plus their JS fallbacks) at the fixed, unhashed, same-origin path `/pdfjs/wasm/` that `lib/pdf/pdfjs.ts` passes to pdf.js as `wasmUrl`: pdf.js fetches them by file name, so `?url` imports (hashed) cannot work. */
 function pdfjsWasmPlugin(): Plugin {
   const dir = fileURLToPath(new URL('./node_modules/pdfjs-dist/wasm/', import.meta.url));
@@ -129,7 +115,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       wasm(),
-      argon2BundlePlugin(),
       pdfjsWasmPlugin(),
       // SvelteKit 3 reads its config here (svelte.config.js is gone). `version.name` stays at its default so "new deployment" detection works; the CSP hash comes from the build output.
       sveltekit({
@@ -154,21 +139,15 @@ export default defineConfig(({ mode }) => {
     test: {
       // Vitest must only pick up unit tests: the Playwright specs under e2e/ are named *.spec.ts, which Vitest's default include pattern also matches.
       include: ['tests/**/*.test.ts'],
-      alias: {
-        'argon2-browser/dist/argon2-bundled.min.js': fileURLToPath(
-          new URL('./tests/mocks/argon2Mock.ts', import.meta.url)
-        ),
-        'argon2-browser': fileURLToPath(new URL('./tests/mocks/argon2Mock.ts', import.meta.url)),
-      },
+      // Real Argon2id at 64 MiB per call would slow every crypto test; the known-answer test imports the real module as `hash-wasm-real`.
+      alias: [
+        { find: /^hash-wasm$/, replacement: fileURLToPath(new URL('./tests/mocks/argon2Mock.ts', import.meta.url)) },
+        { find: /^hash-wasm-real$/, replacement: fileURLToPath(new URL('./node_modules/hash-wasm/dist/index.esm.js', import.meta.url)) },
+      ],
     },
     worker: {
       format: 'es',
-    },
-    optimizeDeps: {
-      exclude: ['argon2-browser'],
-    },
-    ssr: {
-      external: ['argon2-browser'],
+      rolldownOptions: { external: [/\.wasm$/] },
     },
     build: {
       // ES2022 includes native top-level await, so no TLA transform plugin is needed — vite-plugin-top-level-await re-parsed every chunk with SWC and cost ~10 s per Cloudflare Pages build.

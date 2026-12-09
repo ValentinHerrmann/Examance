@@ -11,6 +11,10 @@ from app.models.scan_submission import ScanSubmission
 from app.services import blob_store
 
 KIND = "scans"
+# AES-GCM ciphertext is incompressible: its own media type keeps GZipMiddleware off it (app/main.py), while plain octet-stream (TeX Live files) stays compressed.
+SEALED_MEDIA_TYPE = "application/vnd.examance.sealed"
+# Carries the scan's IV next to the raw bytes of GET .../scan; exposed to the SPA in middleware/cors.py.
+SCAN_IV_HEADER = "X-Scan-Iv"
 
 
 def has_scan(sub: ScanSubmission) -> bool:
