@@ -4,7 +4,7 @@
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { faCalendarDays, faChartColumn, faClipboardCheck, faFileLines, faGear } from "@fortawesome/free-solid-svg-icons";
+  import { faCalendarDays, faChartColumn, faClipboardCheck, faFileLines, faGear, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Button, PageHeader, PageShell, SaveStatus, Spinner, Tabs } from "#lib/components/ui";
   import type { CriterionSheet } from "#lib/api/criterionSheets";
@@ -24,12 +24,13 @@
   import GradeTab, { type GradeTarget } from "#lib/components/sheetUse/GradeTab.svelte";
   import PlanTab from "#lib/components/sheetUse/PlanTab.svelte";
   import ResultsTab from "#lib/components/sheetUse/ResultsTab.svelte";
+  import SendTab from "#lib/components/sheetUse/SendTab.svelte";
   import SettingsTab from "#lib/components/sheetUse/SettingsTab.svelte";
   import SheetOutputs from "#lib/components/sheetUse/SheetOutputs.svelte";
   import SheetTab from "#lib/components/sheetUse/SheetTab.svelte";
 
-  const TABS: readonly SheetUseTab[] = ["sheet", "plan", "grade", "results", "settings"];
-  const ICONS = { sheet: faFileLines, plan: faCalendarDays, grade: faClipboardCheck, results: faChartColumn, settings: faGear } as const;
+  const TABS: readonly SheetUseTab[] = ["sheet", "plan", "grade", "results", "send", "settings"];
+  const ICONS = { sheet: faFileLines, plan: faCalendarDays, grade: faClipboardCheck, results: faChartColumn, send: faPaperPlane, settings: faGear } as const;
 
   let courseId = $derived(page.params.id ?? "");
   let group = $derived(page.params.group ?? "");
@@ -159,6 +160,8 @@
         {/key}
       {:else if tab === "results"}
         <ResultsTab {scheme} {items} {members} {rows} {writer} onOpen={(student) => setTab("grade", { student })} />
+      {:else if tab === "send"}
+        <SendTab {courseId} courseTitle={course.title} {group} {title} {scheme} {items} {members} {rows} {writer} />
       {:else}
         <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
       {/if}

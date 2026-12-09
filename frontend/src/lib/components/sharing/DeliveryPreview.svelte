@@ -7,7 +7,7 @@
   import type { ArtemisCourse } from "#lib/api/integrations";
   import { incompatibleStudents, sendsPdf as channelSendsPdf, type ArtemisMode, type ShareChannel } from "#lib/sharing/channels";
   import type { ShareFactor } from "#lib/sharing/shareCrypto";
-  import type { ShareStudent } from "#lib/sharing/shareService";
+  import type { ShareStudent } from "#lib/sharing/sendRun";
   import { resultsAreLocal } from "#lib/stores/storagePolicy";
   import { artemisIdOf } from "#lib/utils/studentQr";
 

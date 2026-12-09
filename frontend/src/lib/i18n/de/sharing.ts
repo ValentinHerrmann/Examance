@@ -160,6 +160,8 @@ export const sharing = {
             needsKey: 'Zum Öffnen brauchst du zusätzlich deinen persönlichen Schlüssel oder Code.',
             withKey: 'Gib zum Öffnen diesen Schlüssel ein: {key}',
             pdfMessage: 'Deine korrigierte Prüfung „{exam}“:',
+            sheetMessage: 'Dein Bewertungsbogen „{exam}“ ist da. Der Link ist bis {date} gültig:',
+            sheetPdfMessage: 'Dein Bewertungsbogen „{exam}“:',
             done: '{count} Arbeit(en) über Artemis verschickt.',
         },
         mebis: {
@@ -208,6 +210,7 @@ export const sharing = {
     },
     portal: {
         title: 'Korrigierte Arbeit',
+        sheetTitle: 'Bewertungsbogen',
         loading: 'Arbeit wird geladen …',
         invalid: 'Dieser Link ist unvollständig. Scanne den QR-Code erneut oder kopiere den ganzen Link.',
         notFound: 'Diese Arbeit ist nicht (mehr) verfügbar: Der Link ist abgelaufen oder wurde widerrufen.',

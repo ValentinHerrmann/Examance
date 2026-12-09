@@ -13,6 +13,7 @@ from sqlalchemy import delete, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.course import Course
 from app.models.result_share import ResultShare, ResultShareReview
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, encode_b64_or_none
 from app.schemas.result_share import (
@@ -328,6 +329,20 @@ async def revoke_student(db: AsyncSession, owner: ShareOwner, student_key: str) 
     shares = (
         await db.execute(
             select(ResultShare).where(*owner.where(ResultShare), ResultShare.student_key == student_key)
+        )
+    ).scalars().all()
+    await _forget(db, shares)
+    for share in shares:
+        await db.delete(share)
+    return len(shares)
+
+
+async def revoke_roster_student(db: AsyncSession, teacher_id: uuid.UUID, student_key: str) -> int:
+    """For deleting a roster student: their sheet links in every course of the teacher stop working; returns how many."""
+    courses = select(Course.id).where(Course.teacher_id == teacher_id)
+    shares = (
+        await db.execute(
+            select(ResultShare).where(ResultShare.course_id.in_(courses), ResultShare.student_key == student_key)
         )
     ).scalars().all()
     await _forget(db, shares)

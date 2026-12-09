@@ -1,7 +1,7 @@
 /** Teacher side of grading reviews (issue #226, docs/dev/grading_review.md): read objections, mark them opened, answer them. Objections are opened with the content key unwrapped from the share, so only this account can read them; the grade page stays pseudonymous. */
 
 import { get } from 'svelte/store';
-import { listExamReviews, listResultShares, openShareReview, replyToShareReview, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
+import { examOwner, listExamReviews, listResultShares, openShareReview, replyToShareReview, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
 import type { GradingReviewItem, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { reviewStore, type ReviewThread } from '#lib/grading/reviewStore';
@@ -83,7 +83,7 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 /** The exam's shares, server threads (still sealed), students and gradable items: what the grade page and the objections overview read. */
 export async function loadReviewSources(examId: string, key: CryptoKey) {
-  const [shares, rows, students, ctx] = await Promise.all([listResultShares(examId), listExamReviews(examId), studentRepository.getByExamId(examId, key), loadExamCompileContext(examId, key)]);
+  const [shares, rows, students, ctx] = await Promise.all([listResultShares(examOwner(examId)), listExamReviews(examId), studentRepository.getByExamId(examId, key), loadExamCompileContext(examId, key)]);
   if (!ctx) throw new Error(translate('exam.page.examNotFoundOrDeleted'));
   // Every version's items; an exercise linked in several versions keeps its first version's label.
   const seen = new Set<string>();

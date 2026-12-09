@@ -20,6 +20,7 @@ router = APIRouter(
     tags=["result-shares"],
     dependencies=[Depends(get_teaching_teacher)],
 )
+students_router = APIRouter(tags=["result-shares"], dependencies=[Depends(get_teaching_teacher)])
 
 
 async def get_sheet_owner(
@@ -103,3 +104,12 @@ async def check_sheet_deliveries(
 async def close_sheet_deliveries(db: DB, owner: SheetOwner, teacher: TeachingTeacher) -> None:
     """The send tab stopped waiting: bounces from now on are forwarded to the teacher by mail."""
     await result_deliveries.close_window(db, owner, teacher.id)
+
+
+@students_router.delete("/sheet-shares/students/{student_key}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_roster_student_sheet_shares(
+    student_key: Annotated[str, Path(pattern=_HEX64)], request: Request, db: DB, teacher: TeachingTeacher
+) -> None:
+    """A deleted roster student: their sheet links in all of the teacher's courses end (the key is the same in every sheet use)."""
+    if await result_shares.revoke_roster_student(db, teacher.id, student_key):
+        await audit_svc.log(db, request, teacher, "RESULT_SHARE_REVOKED", None)

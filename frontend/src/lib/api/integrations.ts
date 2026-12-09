@@ -1,7 +1,7 @@
 /** Delivery of results outside Examance (issue #209): Artemis through the server's allow-listed relay and result links by e-mail. Online-only and `silentError`: the share dialog reports per student. The Artemis token passes through and is never stored, here or on the server. */
 
 import { api, ApiError } from './client';
-import { emitExamChanged } from '#lib/stores/examChanges';
+import { ownerChanged, type ShareOwner } from './resultShares';
 
 const quiet = { silentError: true } as const;
 
@@ -29,12 +29,16 @@ export interface ArtemisStudent {
 
 const course = (c: ArtemisCourse) => ({ host: c.host, course_id: c.courseId, jwt: c.jwt });
 
-/** Which exam and student a send is for, so the server keeps its outcome as the student's delivery status (issue #221). */
+/** Which exam or sheet use and student a send is for, so the server keeps its outcome as the student's delivery status (issue #221). */
 export interface DeliveryTarget {
-  examId: string;
-  /** `joinKey` of the student. */
+  owner: ShareOwner;
+  /** The student's pseudonym the share is stored under. */
   studentKey: string;
 }
+
+/** The owner as the integration endpoints name it (`sheet_course_id`: Artemis has its own `course_id`). */
+const ownerFields = (owner: ShareOwner): Record<string, string> =>
+  owner.kind === 'exam' ? { exam_id: owner.examId } : { sheet_course_id: owner.courseId, sheet_scope_key: owner.scopeKey };
 
 export async function fetchArtemisStudents(c: ArtemisCourse): Promise<ArtemisStudent[]> {
   return (await api.post<{ students: ArtemisStudent[] }>('/integrations/artemis/students', course(c), quiet)).students;
@@ -44,9 +48,9 @@ export async function fetchArtemisStudents(c: ArtemisCourse): Promise<ArtemisStu
 export async function sendArtemisMessage(c: ArtemisCourse, userId: number, content: string, target: DeliveryTarget): Promise<void> {
   // The server records the delivery either way, so the sidebar's count follows even a failed send.
   try {
-    await api.post('/integrations/artemis/messages', { ...course(c), user_id: userId, content, exam_id: target.examId, student_key: target.studentKey }, quiet);
+    await api.post('/integrations/artemis/messages', { ...course(c), user_id: userId, content, ...ownerFields(target.owner), student_key: target.studentKey }, quiet);
   } finally {
-    emitExamChanged(target.examId);
+    ownerChanged(target.owner);
   }
 }
 
@@ -58,13 +62,13 @@ export async function sendArtemisFile(c: ArtemisCourse, userId: number, filename
   form.append('jwt', c.jwt);
   form.append('user_id', String(userId));
   form.append('message', message);
-  form.append('exam_id', target.examId);
+  for (const [name, value] of Object.entries(ownerFields(target.owner))) form.append(name, value);
   form.append('student_key', target.studentKey);
   form.append('file', new Blob([pdf as BlobPart], { type: 'application/pdf' }), filename);
   try {
     await api.postForm('/integrations/artemis/files', form, quiet);
   } finally {
-    emitExamChanged(target.examId);
+    ownerChanged(target.owner);
   }
 }
 
@@ -79,18 +83,19 @@ export interface ResultMail {
 }
 
 /** Sends each student their result link; returns the indexes of *recipients* the mail server refused. */
-/** *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226). */
-export async function sendResultMails(examId: string, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<number[]> {
+/** *kind* `review_reply` mails "your teacher answered your objection" instead of the result text (issue #226); a sheet owner always sends the sheet text (issue #427). */
+export async function sendResultMails(owner: ShareOwner, examTitle: string, locale: string, recipients: readonly ResultMail[], kind: 'result' | 'review_reply' = 'result'): Promise<number[]> {
+  const mailKind = owner.kind === 'sheet' ? 'sheet' : kind;
   const res = await api.post<{ sent: number; failed: number[] }>(
     '/integrations/mail/results',
     {
-      exam_id: examId,
+      ...ownerFields(owner),
       exam_title: examTitle,
       locale: locale === 'en' ? 'en' : 'de',
-      ...(kind === 'result' ? {} : { kind }),
+      ...(mailKind === 'result' ? {} : { kind: mailKind }),
       recipients: recipients.map((r) => ({ email: r.email, student_key: r.studentKey, url: r.url, expires_at: r.expiresAt.toISOString(), ...(r.code ? { code: r.code } : {}) })),
     },
     quiet
-  ).finally(() => emitExamChanged(examId));
+  ).finally(() => ownerChanged(owner));
   return res.failed;
 }

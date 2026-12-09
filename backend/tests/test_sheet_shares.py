@@ -1,6 +1,7 @@
 """Filled criterion sheets sent to students (issue #427): shares and delivery statuses scoped to a course's sheet use."""
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -111,6 +112,7 @@ async def test_sheet_mail_uses_sheet_wording_and_records_status(
     sent: list[account_mail.Mail] = []
 
     async def fake_send(mail: account_mail.Mail) -> bool:
+        await asyncio.sleep(0)
         sent.append(mail)
         return True
 
@@ -143,3 +145,19 @@ async def test_sheet_mail_uses_sheet_wording_and_records_status(
     assert (await client.get(_base(course_id, OTHER_SCOPE) + "/deliveries")).json() == []
     assert (await client.delete(f"/api/v1/courses/{course_id}")).status_code == 204
     assert (await db.execute(select(ResultDelivery))).all() == []
+
+
+@pytest.mark.asyncio
+async def test_deleted_roster_student_loses_sheet_links_in_every_course(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await sign_in(client, db, "sheet-roster@example.com")
+    first, second = await _course(client), await _course(client)
+    for course_id, scope in ((first, SCOPE), (second, OTHER_SCOPE)):
+        assert (await client.post(_base(course_id, scope), json=_share(os.urandom(32), student=STUDENT))).status_code == 201
+    kept = _share(os.urandom(32), student="f" * 64)
+    assert (await client.post(_base(first), json=kept)).status_code == 201
+
+    assert (await client.delete(f"/api/v1/sheet-shares/students/{STUDENT}")).status_code == 204
+    assert [s["id"] for s in (await client.get(_base(first))).json()] == [kept["id"]]
+    assert (await client.get(_base(second, OTHER_SCOPE))).json() == []

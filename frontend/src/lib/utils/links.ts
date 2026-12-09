@@ -8,7 +8,7 @@ export const courseGradesHref = (courseId: string) => `/courses/${q(courseId)}/g
 /** Where a course opens: its grades once it has students, else its class list to fill (issue #375). */
 export const courseStartHref = (courseId: string, activeStudents: number) => (activeStudents > 0 ? courseGradesHref(courseId) : courseHref(courseId));
 /** Tabs of a presentation or project page (issue #387). */
-export type SheetUseTab = 'sheet' | 'plan' | 'grade' | 'results' | 'settings';
+export type SheetUseTab = 'sheet' | 'plan' | 'grade' | 'results' | 'send' | 'settings';
 /** The page of one use of a criterion sheet (a presentation or project), optionally on a tab and a slot or student. */
 export function sheetUseHref(courseId: string, group: string, at: { tab?: SheetUseTab; slot?: string; student?: string } = {}): string {
   const params = new URLSearchParams(Object.entries(at).filter((e): e is [string, string] => !!e[1]));

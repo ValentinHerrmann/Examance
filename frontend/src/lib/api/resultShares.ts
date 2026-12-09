@@ -1,4 +1,4 @@
-/** Result shares (issue #207): the teacher's list/create/revoke calls and the student's session-less open. Online-only (never the offline queue): a link printed on a slip must exist when it is handed out. Every call is `silentError`; the dialog and the result page report inline. */
+/** Result shares (issue #207; criterion sheets #427): the teacher's list/create/revoke calls and the student's session-less open. Online-only (never the offline queue): a link printed on a slip must exist when it is handed out. Every call is `silentError`; the dialog and the result page report inline. */
 
 import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
 import type { SealedShare, ShareFactor } from '#lib/sharing/shareCrypto';
@@ -6,6 +6,19 @@ import { api } from './client';
 import { emitExamChanged } from '#lib/stores/examChanges';
 
 const quiet = { silentError: true } as const;
+
+/** What a share belongs to: an exam, or one criterion-sheet use of a course (issue #427), named by its pseudonym `scopeKey`. */
+export type ShareOwner = { kind: 'exam'; examId: string } | { kind: 'sheet'; courseId: string; scopeKey: string };
+
+export const examOwner = (examId: string): ShareOwner => ({ kind: 'exam', examId });
+
+const sharesPath = (owner: ShareOwner) => (owner.kind === 'exam' ? `/exams/${owner.examId}/shares` : `/courses/${owner.courseId}/sheet-shares/${owner.scopeKey}`);
+const deliveriesPath = (owner: ShareOwner) => (owner.kind === 'exam' ? `/exams/${owner.examId}/deliveries` : `${sharesPath(owner)}/deliveries`);
+
+/** Exam writes refresh the exam sidebar; a sheet use has none. */
+export function ownerChanged(owner: ShareOwner): void {
+  if (owner.kind === 'exam') emitExamChanged(owner.examId);
+}
 
 export interface ResultShareInfo {
   id: string;
@@ -113,8 +126,8 @@ const mapShare = (s: ResultShareOut): ResultShareInfo => ({
   reviewReplyComplete: s.review_reply_complete !== false,
 });
 
-export async function listResultShares(examId: string): Promise<ResultShareInfo[]> {
-  return (await api.get<ResultShareOut[]>(`/exams/${examId}/shares`, quiet)).map(mapShare);
+export async function listResultShares(owner: ShareOwner): Promise<ResultShareInfo[]> {
+  return (await api.get<ResultShareOut[]>(sharesPath(owner), quiet)).map(mapShare);
 }
 
 type SealedPart = { iv: Uint8Array; ciphertext: Uint8Array };
@@ -133,7 +146,7 @@ const partFields = (name: 'objection' | 'reply', part: SealedPart | undefined) =
 
 /** Stores a student's sealed result; under the id of their current share it updates that share in place, so the link stays (issue #310). */
 export async function createResultShare(
-  examId: string,
+  owner: ShareOwner,
   share: {
     id: string;
     studentKey: string;
@@ -149,7 +162,7 @@ export async function createResultShare(
   }
 ): Promise<ResultShareInfo> {
   const created = await api.post<ResultShareOut>(
-    `/exams/${examId}/shares`,
+    sharesPath(owner),
     {
       id: share.id,
       student_key: share.studentKey,
@@ -168,24 +181,29 @@ export async function createResultShare(
     },
     quiet
   );
-  emitExamChanged(examId);
+  ownerChanged(owner);
   return mapShare(created);
 }
 
-export async function revokeResultShare(examId: string, shareId: string): Promise<void> {
-  await api.delete(`/exams/${examId}/shares/${shareId}`, quiet);
-  emitExamChanged(examId);
+export async function revokeResultShare(owner: ShareOwner, shareId: string): Promise<void> {
+  await api.delete(`${sharesPath(owner)}/${shareId}`, quiet);
+  ownerChanged(owner);
 }
 
-export async function revokeAllResultShares(examId: string): Promise<void> {
-  await api.delete(`/exams/${examId}/shares`, quiet);
-  emitExamChanged(examId);
+export async function revokeAllResultShares(owner: ShareOwner): Promise<void> {
+  await api.delete(sharesPath(owner), quiet);
+  ownerChanged(owner);
 }
 
 /** A deleted student's link stops working with them. */
-export async function revokeStudentResultShare(examId: string, studentKey: string): Promise<void> {
-  await api.delete(`/exams/${examId}/shares?student_key=${studentKey}`, quiet);
-  emitExamChanged(examId);
+export async function revokeStudentResultShare(owner: ShareOwner, studentKey: string): Promise<void> {
+  await api.delete(`${sharesPath(owner)}?student_key=${studentKey}`, quiet);
+  ownerChanged(owner);
+}
+
+/** A deleted roster student: their criterion-sheet links in every course end (issue #427). */
+export async function revokeRosterStudentSheetShares(studentKey: string): Promise<void> {
+  await api.delete(`/sheet-shares/students/${studentKey}`, quiet);
 }
 
 /** The student's request: no session, only the lookup secret their link derives. */
@@ -273,19 +291,19 @@ const mapDelivery = (d: ResultDeliveryOut): ResultDeliveryInfo => ({
   watchUntil: d.watch_until,
 });
 
-export async function listResultDeliveries(examId: string): Promise<ResultDeliveryInfo[]> {
-  return (await api.get<ResultDeliveryOut[]>(`/exams/${examId}/deliveries`, quiet)).map(mapDelivery);
+export async function listResultDeliveries(owner: ShareOwner): Promise<ResultDeliveryInfo[]> {
+  return (await api.get<ResultDeliveryOut[]>(deliveriesPath(owner), quiet)).map(mapDelivery);
 }
 
 /** Has the server read the bounce mailbox now, then lists the statuses. */
-export async function checkResultDeliveries(examId: string): Promise<ResultDeliveryInfo[]> {
-  const rows = (await api.post<ResultDeliveryOut[]>(`/exams/${examId}/deliveries/check`, {}, quiet)).map(mapDelivery);
+export async function checkResultDeliveries(owner: ShareOwner): Promise<ResultDeliveryInfo[]> {
+  const rows = (await api.post<ResultDeliveryOut[]>(`${deliveriesPath(owner)}/check`, {}, quiet)).map(mapDelivery);
   // The check records bounces: the sidebar's "not reached" count follows.
-  emitExamChanged(examId);
+  ownerChanged(owner);
   return rows;
 }
 
 /** The dialog stops waiting: bounces from now on are mailed to the teacher. */
-export async function closeResultDeliveries(examId: string): Promise<void> {
-  await api.post(`/exams/${examId}/deliveries/close`, {}, quiet);
+export async function closeResultDeliveries(owner: ShareOwner): Promise<void> {
+  await api.post(`${deliveriesPath(owner)}/close`, {}, quiet);
 }

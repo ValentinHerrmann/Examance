@@ -162,6 +162,8 @@ export const sharing: Translations['sharing'] = {
             needsKey: 'To open it you also need your personal key or code.',
             withKey: 'To open it, enter this key: {key}',
             pdfMessage: 'Your graded exam “{exam}”:',
+            sheetMessage: 'Your assessment sheet “{exam}” is ready. The link is valid until {date}:',
+            sheetPdfMessage: 'Your assessment sheet “{exam}”:',
             done: '{count} exam(s) sent through Artemis.',
         },
         mebis: {
@@ -210,6 +212,7 @@ export const sharing: Translations['sharing'] = {
     },
     portal: {
         title: 'Graded exam',
+        sheetTitle: 'Assessment sheet',
         loading: 'Loading the exam …',
         invalid: 'This link is incomplete. Scan the QR code again or copy the whole link.',
         notFound: 'This exam is not available (any more): the link has expired or was revoked.',

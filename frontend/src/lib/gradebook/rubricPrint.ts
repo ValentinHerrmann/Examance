@@ -36,6 +36,11 @@ export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name:
   savePdf(await renderRubricPdf(sheets, labels()), name, 'criterion_sheet');
 }
 
+/** One filled sheet as PDF bytes, for sending it to the student (issue #427). */
+export function renderFilledSheetPdf(sheet: RubricPdfSheet): Promise<Uint8Array> {
+  return renderRubricPdf([sheet], labels());
+}
+
 /** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */
 export function filledSheets(
   items: readonly GradeItemRecord[],

@@ -138,6 +138,18 @@ Nothing is sent before the teacher confirms.
 - A4, 5 × 7 cells of 3.5 cm, 0.5 cm gaps, margins 0.7 cm left and 1 cm top.
 - Examance draws a larger vector QR code with the name above it; DiRueLei draws 2 cm with the name below.
 
+## Criterion sheets {#criterion-sheets}
+
+Issue #427: the sheet use's **Send** tab (`components/sheetUse/SendTab`) sends each student their filled sheet through the same run as exam results.
+
+- **Shared parts.** `sendRun.ts` holds the owner-neutral run (`openRun` → `serve` per student → `finish`; `storeStudentShare`, factors, expiry, deliveries); `SendForm` (`sendForm.svelte.ts`) the page state and `SendSteps` the four steps, both used by the exam page and the Send tab. `shareService.ts` adds what only exams have (solution, class info, objection threads); `sheetShare.ts` renders one PDF per student with every grade of the use (`renderFilledSheetPdf`, the print's `filledSheets`).
+- **Owner.** `ShareOwner` (`api/resultShares.ts`, `services/share_owner.py`) is an exam or a sheet use: `course_id` plus `scope_key = HMAC(K_sticker, "sheet:" + rubricGroup)`. The student key is `HMAC(K_sticker, "roster:" + rosterStudentId)` (`crypto/stickerKey.ts`), the same in every use, so the server cannot tell grade items or roster rows apart. Rows hold either `exam_id` or `course_id` (check constraint; migration `0089`).
+- **Hidden for sheets.** No objections (`review_until` is refused with 400; the public review endpoint answers 404), no republish, solution, grading key or class statistics (`ShareOptions examOptions={false}`), no "Print keys". The personal-key factor works for students with a `stickerRaw` on their roster row. The sealed header carries `kind: 'sheet'`, so the student page says "assessment sheet".
+- **Selection.** Fully graded students (`rubricProgress` `done`) are preselected; partly graded ones carry a half-circle icon (`ShareStudents partialHint`). An unconfirmed agent grade blocks the send, like printing.
+- **Messages.** `POST /integrations/result-mails` with `kind: "sheet"` and `sheet_course_id`/`sheet_scope_key` uses the sheet wording; Artemis messages take the same pair (`sheetMessage`/`sheetPdfMessage`). Bounce forwards link to the course's grades.
+- **Endpoints.** `/courses/{id}/sheet-shares/{scope_key}`: shares `POST/GET/DELETE` (`?student_key=`), `DELETE /{share_id}`, `GET /deliveries`, `POST /deliveries/check`, `POST /deliveries/close`. `DELETE /sheet-shares/students/{student_key}` revokes a roster student's links in all of the teacher's courses.
+- **Lifetime.** Deleting a course drops its sheet links (`drop_courses`, never captured into the trash). Deleting a sheet use (`SettingsTab`, `revokeSheetUse`) or a roster student (`rosterStudentRepository.delete`) revokes from the client in every mode, best effort.
+
 ## Server
 
 - **Storage.** `result_shares` (`models/result_share.py`, read and written only by `services/result_shares.py`) holds:
