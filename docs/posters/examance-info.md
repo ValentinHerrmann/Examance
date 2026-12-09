@@ -20,8 +20,8 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 ## Funktionen
 
 <div class="feat">
-<div class="card"><span class="tag blue">Erstellen</span><h3>Bibliothek und Editor</h3><p>LaTeX mit Bausteinen per Klick und PDF-Vorschau; Punkte im Text, Teilaufgaben, Varianten und Versionen.</p></div>
-<div class="card"><span class="tag blue">Erstellen</span><h3>Klausur setzen</h3><p>Kurs wählen, Aufgaben anhaken, Layout per Vorlage, Druckplan – Prüfung und Lösung als PDF, gesetzt auf dem Server oder im Browser.</p></div>
+<div class="card"><span class="tag blue">Erstellen</span><h3>Mit und ohne LaTeX</h3><p>Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, MC im Formular, Tippen in der Vorschau, Fehler mit Ursache. Für Profis: eine Quelle für Aufgabe und Lösung, Varianten, Versionen, LaTeX-Export.</p></div>
+<div class="card"><span class="tag blue">Erstellen</span><h3>Klausur setzen</h3><p>Kurs wählen, Aufgaben anhaken, Layout per Vorlage, Druckplan – Prüfung und Lösung als PDF, gesetzt im Browser oder auf dem Server.</p></div>
 <div class="card"><span class="tag teal">Kurse und Noten</span><h3>Das ganze Schuljahr</h3><p>Mebis-Listen, Zeitzuschläge, Übergang ins nächste Schuljahr; Notenbuch mit Verlauf und Zeugnisvorschlag, Bewertungsbögen für Referate, Mitarbeit im Sitzplan am Handy.</p></div>
 <div class="card"><span class="tag teal">Gemeinsam</span><h3>Teilen und Vorschläge</h3><p>Nur Aufgabentexte, nie Schülerdaten. Kopien übernehmen, Verbesserungen vorschlagen, die Autorin entscheidet.</p></div>
 <div class="card"><span class="tag amber">Korrigieren</span><h3>Papier oder Scan</h3><p>Punkte eintippen oder aus Excel einfügen – oder ein Scan-PDF: QR-Zuordnung, Stempel je Teilaufgabe, nach Aufgaben mit Musterlösung, MC-Erkennung mit Prüfansicht.</p></div>
@@ -33,10 +33,10 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 </div>
 
 <div class="cols band" style="gap:14px; grid-template-columns: repeat(4, 1fr)">
-<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>Aufgabeneditor: LaTeX links, Satz rechts</figcaption></figure>
-<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/story/grading.jpg"><figcaption>Korrektur ohne Namen, Punkte je Teilaufgabe</figcaption></figure>
-<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch: Prüfungen zählen mit</figcaption></figure>
-<figure class="shot"><img style="height:175px; object-fit:cover; object-position:top left" src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Rückgabe: korrigierte Arbeit per Link</figcaption></figure>
+<figure class="shot"><img style="height:150px; object-fit:cover; object-position:top left" src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>Editor: Bausteine per Klick</figcaption></figure>
+<figure class="shot"><img style="height:150px; object-fit:cover; object-position:top left" src="../screenshots/story/grading.jpg"><figcaption>Korrektur ohne Namen</figcaption></figure>
+<figure class="shot"><img style="height:150px; object-fit:cover; object-position:top left" src="../screenshots/story/gradebook.jpg"><figcaption>Notenbuch: Prüfungen zählen mit</figcaption></figure>
+<figure class="shot"><img style="height:150px; object-fit:cover; object-position:top left" src="../screenshots/pitch/08d-student-result.jpg"><figcaption>Rückgabe: korrigierte Arbeit per Link</figcaption></figure>
 </div>
 
 ---

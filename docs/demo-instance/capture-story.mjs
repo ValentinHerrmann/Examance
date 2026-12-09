@@ -44,6 +44,22 @@ async function teacher() {
     await page.screenshot({ path: path.join(OUT, 'ai-exercise-full.png') });
     await page.keyboard.press('Escape');
   }
+  if (want('latex-editor')) {
+    // The editor with the building-block palette open next to the drawn preview page.
+    await go(page, '/exercises');
+    await page.getByRole('heading', { name: 'Binärzahlen umrechnen', level: 3 }).click();
+    await page.waitForTimeout(1200);
+    await page.getByRole('button', { name: /^Bearbeiten$/, disabled: false }).first().click();
+    await page.waitForTimeout(2500);
+    const ed = dialog(page);
+    await ed.getByRole('button', { name: /Live-Vorschau PDF/ }).click();
+    for (let k = 0; k < 30 && (await page.getByText(/Kompiliert/).count()); k++) await page.waitForTimeout(3000); // NOSONAR: sequential poll for the compile to settle
+    await page.waitForTimeout(12000);
+    await ed.getByRole('button', { name: /LaTeX-Bausteine einfügen/ }).click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(OUT, 'latex-editor-full.png') });
+    await page.keyboard.press('Escape');
+  }
   if (want('exam-pdf')) {
     await go(page, `/exam/${ids['10b']}/content`);
     await page.getByRole('button', { name: /Live-Vorschau PDF/ }).click();

@@ -20,9 +20,9 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 </div>
 
 <div class="qcell">
-<div class="vis"><div class="device laptop tilt-r" style="width:470px"><div class="screen"><img src="../screenshots/promo/ai-exercise.jpg"></div><div class="base"></div></div></div>
-<p class="quote">Mein KI-Agent entwirft. Ich entscheide.</p>
-<p class="small">Examance enthält keine KI. Ihr eigener KI-Agent legt über den Examance-Connector Aufgaben und Bewertungsbögen an; jede Änderung wird eine neue Version.</p>
+<div class="vis"><div class="device laptop tilt-r" style="width:470px"><div class="screen"><img src="../screenshots/promo/latex-editor.jpg"></div><div class="base"></div></div></div>
+<p class="quote">LaTeX? Nie gelernt. Brauche ich auch nicht.</p>
+<p class="small">Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, getippt direkt auf der Seite. Entwürfe liefert auf Wunsch Ihr KI-Agent, Examance selbst enthält keine KI.</p>
 </div>
 
 <div class="qcell">
@@ -44,7 +44,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 <div><h4><img src="promo/f-lock.svg">Verschlüsselt</h4><p>Namen, Scans, Anmerkungen und Notenbuch: nur Ihr Schlüssel liest sie.</p></div>
 <div><h4><img src="promo/f-incognito.svg">Anonym korrigieren</h4><p>QR-Aufkleber statt Name, Aufgabe für Aufgabe mit Musterlösung.</p></div>
 <div><h4><img src="promo/f-wand.svg">Keine KI eingebaut</h4><p>Spricht mit keinem KI-Anbieter; Ihren KI-Agenten binden Sie nur bei Bedarf an.</p></div>
-<div><h4><img src="promo/f-book.svg">LaTeX-Bibliothek</h4><p>Varianten, Versionen, mit der Fachschaft geteilt; druckfertig samt Lösung.</p></div>
+<div><h4><img src="promo/f-book.svg">Kein LaTeX nötig</h4><p>Vorlage setzt das Layout, Bausteine per Klick; Profis behalten ihr LaTeX.</p></div>
 <div><h4><img src="promo/f-mc.svg">Multiple Choice</h4><p>Kreuze liest Examance selbst, Unsicheres legt es Ihnen vor.</p></div>
 <div><h4><img src="promo/f-link.svg">Digitale Rückgabe</h4><p>Ein verschlüsselter Link je Arbeit; Einsprüche ohne Namen beantworten.</p></div>
 <div><h4><img src="promo/f-chart.svg">Notenbuch und Bögen</h4><p>Klausuren tragen sich ein, Referate per Bogen; Notenvorschlag je Zeitraum.</p></div>

@@ -59,10 +59,28 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 - Jede Aufgabe mit Thema, Klasse, Punkten und Erwartungshorizont
 - **Varianten** A und B in einer Gruppe, frühere Fassungen als **Versionen**
 - Sehen, in welcher Prüfung eine Aufgabe schon lief
-- Geschrieben in LaTeX, mit Bausteinen per Klick und PDF-Vorschau
+- Eine Bibliothek statt verstreuter Dateien: Export jederzeit als lesbares LaTeX
 
 </div>
 </div>
+
+---
+
+<div class="row">
+<div class="text">
+
+## Frau Berger hat nie LaTeX gelernt
+
+- **Die Vorlage setzt alles Drumherum**: Kopf, QR-Feld, Punktekästchen, Lösungsblatt. Sie schreibt nur die Aufgabe
+- **Bausteine per Klick**: Bruch, Baumdiagramm, Schaltplan, Strukturformel; Multiple Choice im Formular
+- **Direkt auf der Seite tippen**: die Vorschau ist ein zweiter Editor
+- **Hilfe, wenn es hakt**: Fehler mit Zeile und wahrscheinlicher Ursache; fertige Aufgaben von Fachschaft und KI-Agent
+
+</div>
+<figure class="pic h440" style="flex:0 0 auto"><img src="../screenshots/story/latex-editor.jpg"></figure>
+</div>
+
+<p class="small muted" style="margin-top:18px">Wer LaTeX kann, bekommt mehr als LaTeX: Aufgabe und Lösung aus einer Quelle (<code>\LoesungKaro</code>, <code>\LoesungLine</code>), jedes <code>\BE</code> zählt der Editor mit, Ankreuzkästchen liest der Scanner. Varianten und Versionen statt Dateikopien; Export samt <code>.sty</code>, etwa für Overleaf.</p>
 
 ---
 

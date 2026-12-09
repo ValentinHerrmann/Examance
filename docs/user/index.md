@@ -49,6 +49,8 @@ In hybrid mode, back up your results regularly with a [`.examance` archive](./ba
 
 In the still empty exam overview, **Add example data** creates example exercises, two example exams and graded sheets of invented students, some of them scanned. They are not shared, are stored and encrypted like your own data, and can be deleted like any other exam and exercise.
 
+Never worked with LaTeX? [Getting started without LaTeX](./exercises#without-latex) shows how to write exercises anyway.
+
 ## Finding your way {#navigation}
 
 - The **home page** shows what is open (ungraded scans, unanswered objections, exams past their retention date, former students to delete), your courses with their unfinished grades to continue and **Enter grade**, and the newest exams with a button for their next step.

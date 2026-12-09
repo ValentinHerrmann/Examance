@@ -64,13 +64,13 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <figure class="shot"><img src="../screenshots/pitch/03-exercise-editor.jpg"><figcaption>LaTeX links, gesetzte Aufgabe rechts; die Punktzahl wird aus dem Text gezählt</figcaption></figure>
 <div class="stack">
 
-## LaTeX bleibt LaTeX
+## Ohne LaTeX-Kenntnisse, und mehr als LaTeX
 
 <ul class="small">
-<li>Eine Quelle für Angabe und Lösung: <code>\LoesungKaro</code>, <code>\LoesungLine</code>, <code>\LoesungLuecke</code> zeigen im Schülerblatt Raster, Linien oder Lücken, im Lösungsblatt den Inhalt.</li>
-<li>Jedes <code>\BE</code> ist ein Punkt, <code>\hBE</code> ein halber; die Summe zählt der Editor mit.</li>
-<li>Ressourcen pro Aufgabe, TikZ, UML und Struktogramme eingebunden.</li>
-<li><strong>Varianten</strong> (Gruppe A/B) und <strong>Versionen</strong>: alte Klausuren bleiben unverändert.</li>
+<li><strong>Ohne LaTeX:</strong> Die Vorlage setzt Kopf, QR-Feld, Punktekästchen und Lösungsblatt; Bausteine per Klick (Fächerpaletten von Bruch bis Strukturformel), MC im Formular. Mit Satz im Browser tippt man direkt auf der Vorschauseite.</li>
+<li><strong>Hilfe:</strong> Kompilierfehler nennen Aufgabe, Zeile und wahrscheinliche Ursache, dazu ein Prompt für einen KI-Chat; fertige Aufgaben kommen aus der Fachschaft oder vom KI-Agenten.</li>
+<li><strong>Für LaTeX-Nutzer:</strong> eine Quelle für Angabe und Lösung (<code>\LoesungKaro</code>, <code>\LoesungLine</code>, <code>\LoesungLuecke</code>); jedes <code>\BE</code> ist ein Punkt, die Summe zählt der Editor mit.</li>
+<li>Eine Bibliothek statt Dateikopien: <strong>Varianten</strong> (Gruppe A/B) und <strong>Versionen</strong>, alte Klausuren bleiben unverändert. Export als lesbares LaTeX samt <code>.sty</code>, für Overleaf oder lokales XeLaTeX.</li>
 </ul>
 </div>
 </div>
@@ -87,7 +87,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 <li>MC: eine oder mehrere richtige Optionen, Punktabzug für falsche Kreuze, nie unter null; auf Wunsch zeigt eine Zeile an jeder Aufgabe, wie man ein Kreuz zurücknimmt und neu setzt.</li>
 <li>Klausur: Kurs, Arbeitszeit und Datum; der Titel ergibt sich daraus. Layout per Vorlage (anonymes Heft, personalisierte Hefte, Papierkorrektur), Notenschlüssel linear, Oberstufe oder eigene Grenzen.</li>
 <li>Prüfung und Lösungsblatt werden gemeinsam gesetzt, mit QR-Code und Passmarken.</li>
-<li>Satz standardmäßig <strong>auf dem Server</strong> (TeX Live), wenn die Administration es für das Konto erlaubt, sonst im Browser (XeLaTeX als WebAssembly).</li>
+<li>Satz standardmäßig <strong>im Browser</strong> (XeLaTeX als WebAssembly, der Quelltext bleibt auf dem Gerät); auf Wunsch auf dem Server (TeX Live), wenn die Administration es für das Konto erlaubt.</li>
 </ul>
 
 ---

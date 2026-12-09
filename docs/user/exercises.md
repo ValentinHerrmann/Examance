@@ -34,6 +34,21 @@ Every exercise group in your own library has a checkbox; the box in the toolbar 
 - **Share** or **Stop sharing** them (greyed out with the reason if sharing is not enabled for your account). Groups you copied from others are never shared as your own.
 - **Delete** them with all variants and versions as one trash entry. Groups that an exam uses are listed and kept; remove them from those exams first.
 
+## Getting started without LaTeX {#without-latex}
+
+Examance typesets exercises with LaTeX, but you don't have to learn LaTeX to work with it:
+
+- **The template does the layout.** The header, QR field, score boxes, exercise titles and the solution sheet come from the exam template. You write only the text of the exercise and its solution.
+- **Snippets by click.** [Insert LaTeX snippets](#snippets) adds solution fields, points, formulas, tables and subject drawings (such as a tree diagram, a circuit or a structural formula) with placeholders you just fill in.
+- **Type on the page.** With LaTeX in the browser (the default), you click into the preview and type there; the page follows within about half a second. See [The editor](#editor).
+- **Multiple choice without code.** Write choice exercises in a form: options, correct answers, deduction. See [Multiple choice](#multiple-choice).
+- **Start from ready-made exercises.** Take over exercises from your department ([Sharing](./sharing)), duplicate one from the [example data](./index#example-data), or let [your AI agent](./agents) or an [AI chat](#ai-prompts) write a draft.
+- **Errors are explained.** If an exercise doesn't compile, Examance names the line and the likely cause, see [When compiling fails](#compile-errors).
+
+If you know LaTeX, write as usual: the exercise and its solution live in one source, every `\BE` is a point ([Score](#score)), and the library can be [exported as readable LaTeX](#export) at any time.
+
+![Snippets by click in the exercise editor](../screenshots/story/latex-editor.jpg)
+
 ## The editor {#editor}
 
 Each exercise is a LaTeX fragment with a live PDF preview next to the source. Name, topic, grade and subject sit in the header of the editor.

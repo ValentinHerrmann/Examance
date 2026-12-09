@@ -38,6 +38,7 @@ STORY = {
     "rubric-ai": ("story/rubric-ai-full", (15, 30, 1265, 480)),
     "rubric-grading": ("story/rubric-grading-full", (0, 180, 1280, 600)),
     "seating": ("story/seating-full", (0, 0, 1280, 720)),
+    "latex-editor": ("story/latex-editor-full", (30, 88, 632, 540)),
     # Element shots of capture.mjs (2x as well): a colleague's proposal, an objection answered, the exam's students with their time extensions.
     "sharing": ("proposal", (12, 10, 1165, 612)),
     "objection": ("objection-reply", (12, 10, 1165, 290)),
@@ -58,7 +59,7 @@ if sys.argv[1:] == ["story"]:
 
 # Promotional posters: whole windows and phone screens for the CSS device frames, no crop.
 PROMO_OUT = HERE.parent / "screenshots/promo"
-PROMO = ["ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
+PROMO = ["latex-editor", "ai-exercise", "exam-pdf", "grading", "grading-pass", "student", "gradebook", "phone-note"]
 if sys.argv[1:] == ["promo"]:
     PROMO_OUT.mkdir(exist_ok=True)
     for name in PROMO:

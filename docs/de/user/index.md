@@ -49,6 +49,8 @@ Sichern Sie im Hybrid-Modus Ihre Ergebnisse regelmäßig mit einem [`.examance`-
 
 In der noch leeren Prüfungsübersicht legt **Beispieldaten hinzufügen** Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schülerinnen und Schüler an, darunter gescannte. Sie werden nicht geteilt, wie Ihre eigenen Daten gespeichert und verschlüsselt und lassen sich wie jede andere Prüfung und Aufgabe löschen.
 
+Noch nie mit LaTeX gearbeitet? [Ohne LaTeX-Kenntnisse starten](./exercises#without-latex) zeigt, wie Sie trotzdem Aufgaben schreiben.
+
 ## Sich zurechtfinden {#navigation}
 
 - Die **Startseite** zeigt, was offen ist (unbewertete Scans, unbeantwortete Einsprüche, Prüfungen nach ihrem Aufbewahrungsdatum, ehemalige Schüler zum Löschen), Ihre Kurse mit ihren offenen Noten zum Weitermachen und **Note eintragen** und die neuesten Prüfungen mit einer Schaltfläche für ihren nächsten Schritt.

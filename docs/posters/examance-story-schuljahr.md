@@ -14,11 +14,11 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <div class="timeline" style="margin-top:14px">
 
 <div class="station">
-<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/ai-exercise.jpg"></div><div class="base"></div></div>
+<div class="device laptop tilt-l" style="width:300px"><div class="screen"><img src="../screenshots/promo/latex-editor.jpg"></div><div class="base"></div></div>
 <div class="month">Sep</div>
 <div class="say">
 <h3>Die Klausur schreibt sich leichter.</h3>
-<p>Aufgaben aus der Bibliothek, von der Fachschaft geteilt oder von Ihrem <b>KI-Agenten</b> entworfen; sauber in LaTeX gesetzt, Gruppe B als punktgleiche Variante.</p>
+<p>LaTeX hat sie nie gelernt: <b>Bausteine per Klick</b>, die Vorlage setzt Kopf, Punkte und Lösung. Dazu Aufgaben der Fachschaft oder ihres <b>KI-Agenten</b>; Gruppe B als punktgleiche Variante.</p>
 </div>
 </div>
 
@@ -58,7 +58,7 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden · Echte Oberfläche
 <div><h4><img src="promo/f-lock.svg">Verschlüsselt</h4><p>Namen, Scans, Anmerkungen und Notenbuch: nur Ihr Schlüssel liest sie.</p></div>
 <div><h4><img src="promo/f-incognito.svg">Anonym korrigieren</h4><p>QR-Aufkleber statt Name, Aufgabe für Aufgabe mit Musterlösung.</p></div>
 <div><h4><img src="promo/f-wand.svg">Keine KI eingebaut</h4><p>Spricht mit keinem KI-Anbieter; Ihren KI-Agenten binden Sie nur bei Bedarf an.</p></div>
-<div><h4><img src="promo/f-book.svg">LaTeX-Bibliothek</h4><p>Varianten, Versionen, mit der Fachschaft geteilt; druckfertig samt Lösung.</p></div>
+<div><h4><img src="promo/f-book.svg">Kein LaTeX nötig</h4><p>Vorlage setzt das Layout, Bausteine per Klick; Profis behalten ihr LaTeX.</p></div>
 <div><h4><img src="promo/f-mc.svg">Multiple Choice</h4><p>Kreuze liest Examance selbst, Unsicheres legt es Ihnen vor.</p></div>
 <div><h4><img src="promo/f-link.svg">Digitale Rückgabe</h4><p>Ein verschlüsselter Link je Arbeit; Einsprüche ohne Namen beantworten.</p></div>
 <div><h4><img src="promo/f-chart.svg">Notenbuch und Bögen</h4><p>Klausuren tragen sich ein, Referate per Bogen; Notenvorschlag je Zeitraum.</p></div>
