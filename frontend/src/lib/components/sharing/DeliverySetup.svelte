@@ -6,11 +6,11 @@
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
   import type { ArtemisCourse } from "#lib/api/integrations";
   import type { ArtemisMode, ShareChannelId } from "#lib/sharing/channels";
-  import type { ShareStudent } from "#lib/sharing/shareService";
-  import { studentsHref } from "#lib/utils/links";
+  import type { ShareStudent } from "#lib/sharing/sendRun";
 
   interface Props {
-    examId: string;
+    /** Where the students' addresses are entered: the exam's Students page or the course roster. */
+    studentsHref: string;
     channel: ShareChannelId;
     students: readonly ShareStudent[];
     disabled?: boolean;
@@ -18,17 +18,17 @@
     artemisMode?: ArtemisMode;
   }
 
-  let { examId, channel, students, disabled = false, artemisCourse = $bindable(null), artemisMode = $bindable("link") }: Props = $props();
+  let { studentsHref, channel, students, disabled = false, artemisCourse = $bindable(null), artemisMode = $bindable("link") }: Props = $props();
 
   let withEmail = $derived(students.filter((s) => s.student.email).length);
 </script>
 
 <div class="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3">
   {#if channel === "email"}
-    <!-- Addresses are student data: entered only on the Students page. -->
+    <!-- Addresses are student data: entered only on the Students page or the course roster. -->
     <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
       <span>{$t("lms.email.count", { count: withEmail, total: students.length })}</span>
-      <Button size="sm" variant="text" href={studentsHref(examId)}>{$t("lms.students.manage")}</Button>
+      <Button size="sm" variant="text" href={studentsHref}>{$t("lms.students.manage")}</Button>
     </div>
   {:else if channel === "artemis"}
     <ArtemisConnect bind:course={artemisCourse} {disabled} />

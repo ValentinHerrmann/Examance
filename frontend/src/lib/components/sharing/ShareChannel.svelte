@@ -7,11 +7,12 @@
   import { Field, OptionTile, Select } from "#lib/components/ui";
   import type { ArtemisCourse } from "#lib/api/integrations";
   import { SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from "#lib/sharing/channels";
-  import type { ShareStudent } from "#lib/sharing/shareService";
+  import type { ShareStudent } from "#lib/sharing/sendRun";
   import DeliverySetup from "./DeliverySetup.svelte";
 
   interface Props {
-    examId: string;
+    /** Where the students' addresses are entered (`DeliverySetup`). */
+    studentsHref: string;
     students: readonly ShareStudent[];
     /** The usable channel in effect. */
     channel: ShareChannelId;
@@ -27,7 +28,7 @@
   }
 
   let {
-    examId,
+    studentsHref,
     students,
     channel,
     unavailable,
@@ -50,7 +51,7 @@
       <!-- A tile per way (issue #228): its description as the line, or why it is greyed out (never hidden). -->
       <OptionTile compact name="share-channel" value={c.id} checked={channel === c.id} disabled={!!reason} icon={channelIcon[c.id]} title={$t(c.labelKey)} text={reason ? $t(reason) : $t(c.descriptionKey)} onchange={() => onChoose(c.id)} />
       {#if c.id === channel && (c.id === "email" || c.id === "artemis")}
-        <DeliverySetup {examId} channel={c.id} {students} disabled={running} bind:artemisCourse bind:artemisMode />
+        <DeliverySetup {studentsHref} channel={c.id} {students} disabled={running} bind:artemisCourse bind:artemisMode />
       {/if}
     {/each}
   </fieldset>

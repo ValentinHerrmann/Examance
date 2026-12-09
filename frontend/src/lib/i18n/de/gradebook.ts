@@ -319,7 +319,12 @@ export const gradebook = {
         title: 'Präsentation',
         back: 'Zu den Noten',
         missing: 'Diese Präsentation gibt es nicht mehr.',
-        tabs: { sheet: 'Bogen', plan: 'Plan', grade: 'Bewerten', results: 'Ergebnisse', settings: 'Einstellungen' },
+        tabs: { sheet: 'Bogen', plan: 'Plan', grade: 'Bewerten', results: 'Ergebnisse', send: 'Senden', settings: 'Einstellungen' },
+        send: {
+            intro: 'Senden Sie jedem Schüler seinen ausgefüllten Bewertungsbogen als persönlichen Link oder als PDF, wie bei korrigierten Prüfungen. Einwände, Lösung und Klassenstatistik gibt es bei Bögen nicht.',
+            agentBlocked: 'Erst bestätigen: Für {count} Schüler gibt es noch unbestätigte Vorschläge eines KI-Agenten. Prüfen und bestätigen Sie sie im Reiter Bewerten, dann senden Sie.',
+            partialHint: 'Teilweise bewertet: Der Bogen enthält noch leere Kriterien.',
+        },
         outputs: 'Drucken / Exportieren',
         printCurrent: 'Bogen: {name}',
         printCurrentNone: 'Bogen der gewählten Gruppe (im Tab Bewerten)',

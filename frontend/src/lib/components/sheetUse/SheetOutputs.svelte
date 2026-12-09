@@ -9,8 +9,8 @@
   import type { CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { MarkWriter } from "#lib/gradebook/markWriter.svelte";
-  import { downloadRubricPdf, downloadSchedulePdf, filledSheets } from "#lib/gradebook/rubricPrint";
-  import { scheduleOrder, slotOf, type PlanRow } from "#lib/gradebook/sheetPlan";
+  import { downloadRubricPdf, downloadSchedulePdf, filledSheets, sheetStudents } from "#lib/gradebook/rubricPrint";
+  import { scheduleOrder, type PlanRow } from "#lib/gradebook/sheetPlan";
   import ArtemisExport from "#lib/components/gradebook/ArtemisExport.svelte";
   import type { GradeTarget } from "./GradeTab.svelte";
 
@@ -35,11 +35,7 @@
   let teamStudents = $derived(members.map((m) => ({ id: m.student.id, name: m.student.studentName ?? "", login: m.student.artemisLogin })));
 
   /** The students in plan order with their slot's date and topic. */
-  const students = (ids: readonly string[]) =>
-    ids.map((id) => {
-      const slot = slotOf(rows, id)?.slot;
-      return { id, name: nameOf(id), date: slot?.date ? $fmt.date(slot.date) : undefined, topic: slot?.topic };
-    });
+  const students = (ids: readonly string[]) => sheetStudents(ids, members, rows);
 
   async function run(work: () => Promise<void>) {
     error = "";

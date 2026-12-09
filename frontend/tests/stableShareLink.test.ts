@@ -10,18 +10,19 @@ vi.mock('#lib/stores/session', async () => {
   return { sessionStore: mocks.session, awaitSessionReady: async () => undefined };
 });
 vi.mock('#lib/api/resultShares', () => ({
-  createResultShare: vi.fn(async (_examId: string, share: Record<string, unknown>) => {
+  createResultShare: vi.fn(async (_owner: unknown, share: Record<string, unknown>) => {
     mocks.created.push(share);
   }),
 }));
 
-const { storeStudentShare, DEFAULT_EXPIRY_DAYS, expiryLimitDays, keptExpiryRange } = await import('#lib/sharing/shareService');
+const { storeStudentShare, DEFAULT_EXPIRY_DAYS, expiryLimitDays, keptExpiryRange } = await import('#lib/sharing/sendRun');
 type Request = Parameters<typeof storeStudentShare>[0]['request'];
 
 const PDF = new TextEncoder().encode('%PDF-1.4 graded');
 const request = (over: Partial<Request> = {}): Request =>
   ({ examId: 'exam', channel: 'email', factor: 'code', expiryDays: 30, studentKeys: new Set(), includeSolution: false, language: 'de', includeCode: false, reviewUntil: null, reviewPrint: {}, ...over }) as Request;
 const input = (old: ResultShareInfo | undefined, req: Request, code: string, threads = new Map<string, ExamReviewInfo>()) => ({
+  owner: { kind: 'exam' as const, examId: 'exam' },
   request: req,
   studentKey: 'k1',
   old,

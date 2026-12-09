@@ -33,6 +33,8 @@ export interface ShareHeader {
   gradingKey?: GradingKeyRow[];
   /** Issue #413: class aggregates only, never a per-student value; absent unless the teacher ticked it. */
   classStats?: ShareClassStats;
+  /** Issue #427: a filled criterion sheet rather than a graded exam; absent on exam results. */
+  kind?: 'sheet';
 }
 
 export interface ShareClassStats {

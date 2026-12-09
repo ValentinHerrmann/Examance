@@ -1,15 +1,11 @@
 /** Sharing graded PDFs with students (issue #207, docs/dev/result_sharing.md): render in the browser, seal per student, upload ciphertext only, print the slips. Results come through the repositories, so it works in both storage modes. */
 
-import { get } from 'svelte/store';
-import type { GradingState } from '#lib/analytics/examResults';
-import { createResultShare, listExamReviews, type ExamReviewInfo, type ResealedReview, listResultDeliveries, listResultShares, openResultShare, revokeAllResultShares, revokeResultShare, updateResultShareContent, type ResultDeliveryInfo, type ResultShareInfo } from '#lib/api/resultShares';
+import { examOwner, listExamReviews, listResultDeliveries, listResultShares, openResultShare, revokeAllResultShares, revokeResultShare, updateResultShareContent, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
-import { personalKey } from '#lib/crypto/stickerKey';
 import type { StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { forEachGradedPdf, loadResults } from '#lib/export/examExport';
 import { shareReviewOptions, type ReviewPrintOptions } from '#lib/export/reviewPrint';
 import { loadReviewPrint } from '#lib/export/reviewPrintPrefs';
-import { examFileName, FILE_KIND } from '#lib/export/fileName';
 import { logExportAction } from '#lib/gdpr/exportAudit';
 import { loadExamCompileContext } from '#lib/grading/omrTemplatePrep';
 import { bindContext, buildExamItems } from '#lib/exam/examContext';
@@ -18,41 +14,16 @@ import { assertNoUnconfirmedAgentScores, countUnconfirmedAgentScores } from '#li
 import { compileExamPreview } from '#lib/exam/examPreview';
 import { examHasWithheldCode } from '#lib/exam/examDocument';
 import { translate } from '#lib/i18n';
-import type { Locale } from '#lib/i18n/types';
-import { ApiError } from '#lib/api/client';
-import { awaitSessionReady, sessionStore } from '#lib/stores/session';
-import { randomCode } from '#lib/utils/randomCode';
-import { formatStudentName, stickerRawOf } from '#lib/utils/studentQr';
-import { incompatibleStudents, SHARE_CHANNELS, type ShareChannelId } from './channels';
-import { createDelivery, type ArtemisTarget, type DeliveryFile } from './delivery';
-import { buildReviewItems, DAY_MS } from './reviewItems';
+import { formatStudentName } from '#lib/utils/studentQr';
+import { buildReviewItems } from './reviewItems';
 import { classStatsAvailable, shareClassInfo } from './classInfo';
 import { keepObjection } from './reviewRecord';
-import { lookupHash, lookupSecret, newShareLink, openReviewPart, openWithKey, resealShare, sealReviewPart, sealShare, shareUrl, unwrapShareKey, wrapShareKey, type ReviewItem, type ShareDocuments, type ShareFactor, type ShareHeader, type ShareLink } from './shareCrypto';
-import { renderShareSlips, type SlipEntry } from './slipsPdf';
-import { compareText } from '#lib/utils/listSort';
+import { openRun, latestDeliveries, sessionKeys, type SendOptions, type ShareListing, type ShareOutcome, type ShareProgress } from './sendRun';
+import { lookupSecret, openWithKey, resealShare, unwrapShareKey, type ReviewItem, type ShareHeader, type ShareLink } from './shareCrypto';
 
-export interface ShareStudent {
-  student: StudentRecord;
-  /** `joinKey` of the student: what a share is stored under. */
-  key: string;
-  name: string;
-  state: GradingState;
-  hasSubmission: boolean;
-  /** The graded submission, for the link from an objection to the grading page. */
-  submissionId?: string;
-  share?: ResultShareInfo;
-  /** The latest e-mail or Artemis delivery status (issue #221). */
-  delivery?: ResultDeliveryInfo;
-}
-
-export interface ShareOverview {
+/** What the exam's send page lists: the shared listing plus what only exams offer. */
+export interface ShareOverview extends ShareListing {
   examTitle: string;
-  students: ShareStudent[];
-  /** Live shares whose student is no longer in the exam. */
-  orphans: ResultShareInfo[];
-  /** Every delivery status of the exam, for the bounce window. */
-  deliveries: ResultDeliveryInfo[];
   /** False when exercise texts are withheld: the solution cannot be built. */
   solutionAvailable: boolean;
   /** False while nothing is graded: class statistics would be empty (issue #413). */
@@ -61,73 +32,18 @@ export interface ShareOverview {
   unconfirmedAgentScores: number;
 }
 
-export interface ShareRequest {
+export interface ShareRequest extends SendOptions {
   examId: string;
-  channel: ShareChannelId;
-  factor: ShareFactor;
-  /** Days from now, or `keep`: a student's kept link keeps its expiry, a new link gets `DEFAULT_EXPIRY_DAYS` (issue #310). */
-  expiryDays: number | 'keep';
-  /** The teacher confirmed sending with protection `none` onto links that have a key or code (`downgrades`). */
-  allowDowngrade?: boolean;
-  /** `ShareStudent.key` of every student to share with. */
-  studentKeys: ReadonlySet<string>;
   /** Add the exam's sample solution to every student's page. */
   includeSolution: boolean;
   /** Show the grading key on every student's page (issue #413; link channels only). */
   includeGradingKey: boolean;
   /** Show the class's paper count, averages and grade distribution on every student's page (issue #413; link channels only). */
   includeStats: boolean;
-  /** Course, token and mode for the Artemis channel; the token is only passed on. */
-  artemis?: ArtemisTarget;
-  /** Language of the message to students (e-mail, Artemis). */
-  language: Locale;
-  /** Send the key or code along with the link (teacher's opt-in; weaker than a separate factor). */
-  includeCode: boolean;
   /** Objections accepted until then (issue #226); null = off. Never after the link expires. */
   reviewUntil: Date | null;
   /** What of the review the student's PDF prints (the `share` scope's remembered choice); never an attachment. */
   reviewPrint: ReviewPrintOptions;
-}
-
-export interface ShareOutcome {
-  shared: number;
-  channel: ShareChannelId;
-  warnings: string[];
-  /** What the teacher saves: the slips or code slips PDF, or the Mebis ZIP. */
-  download: DeliveryFile | null;
-}
-
-export const SHARE_EXPIRY_DAYS = [7, 14, 30, 90] as const;
-export const DEFAULT_EXPIRY_DAYS = 30;
-
-/** Whether a send keeps *share* as the student's link (issue #310): only a share made with a wrapped key can be sealed again. */
-export function canKeep(share: ResultShareInfo | undefined): share is ResultShareInfo & { wrappedKey: Uint8Array } {
-  return Boolean(share?.updatable && share.wrappedKey);
-}
-
-/** A send with protection `none` onto a kept link that has a key or code: anyone who got an earlier message (mail provider, Artemis) could then open it, so the teacher must confirm. */
-export function downgrades(share: ResultShareInfo | undefined, factor: ShareFactor): boolean {
-  return factor === 'none' && canKeep(share) && share.factor !== 'none';
-}
-
-/** The expiry dates of the chosen students' links that a send keeps, for the picker's "keep" option; null when none is kept. */
-export function keptExpiryRange(students: readonly ShareStudent[]): { first: Date; last: Date } | null {
-  const dates = students.flatMap((s) => (canKeep(s.share) ? [new Date(s.share.expiresAt).getTime()] : []));
-  return dates.length ? { first: new Date(Math.min(...dates)), last: new Date(Math.max(...dates)) } : null;
-}
-
-/** Days every link of this send stays valid at least, for the objection deadline: the picked days, or with `keep` the shortest of each kept link's remaining days and `DEFAULT_EXPIRY_DAYS` for a new link. */
-export function expiryLimitDays(expiry: string, students: readonly ShareStudent[], now = Date.now()): number {
-  if (expiry !== 'keep') return Number(expiry) || 0;
-  const days = students.map((s) => (canKeep(s.share) ? Math.max(0, Math.floor((new Date(s.share.expiresAt).getTime() - now) / DAY_MS)) : DEFAULT_EXPIRY_DAYS));
-  return days.length ? Math.min(...days) : DEFAULT_EXPIRY_DAYS;
-}
-
-async function sessionKeys() {
-  await awaitSessionReady();
-  const { sessionKey: key, fallbackSessionKey } = get(sessionStore);
-  if (!key) throw new Error(translate('dashboard.sessionState.lockedTitle'));
-  return { key, fallbackSessionKey };
 }
 
 async function loadExam(examId: string, key: CryptoKey) {
@@ -146,26 +62,11 @@ function contextOfSubmission(ctx: ExamCtx, submissions: readonly SubmissionRecor
 
 const displayName = (st: StudentRecord) => formatStudentName(st.studentName) || st.fallbackCode || '?';
 
-/** The second secret of a share: the student's personal key from their sticker or exam copy, for the code factor too, so code slips double as a reprint of a lost key; a fresh code only for students without a sticker. */
-export async function shareCode(factor: ShareFactor, raw: string | null): Promise<string | null> {
-  if (factor === 'none') return null;
-  if (raw) return personalKey(raw);
-  return factor === 'code' ? randomCode(8) : null;
-}
-
-/** The newest status per student across channels (the list is ordered by update time). */
-export function latestDeliveries(deliveries: readonly ResultDeliveryInfo[]): Map<string, ResultDeliveryInfo> {
-  return new Map(deliveries.map((d) => [d.studentKey, d]));
-}
-
-/** Statuses that need the teacher: the message did not reach the student. */
-export const undelivered = (d: ResultDeliveryInfo | undefined): boolean => d?.status === 'bounced' || d?.status === 'failed';
-
 /** Students with their grading state, live share and delivery status, for the dialog. */
 export async function loadShareOverview(examId: string): Promise<ShareOverview> {
   const { key } = await sessionKeys();
   const ctx = await loadExam(examId, key);
-  const [results, shares, deliveries] = await Promise.all([loadResults({ ...ctx, key }), listResultShares(examId), listResultDeliveries(examId)]);
+  const [results, shares, deliveries] = await Promise.all([loadResults({ ...ctx, key }), listResultShares(examOwner(examId)), listResultDeliveries(examOwner(examId))]);
   const keys = await joinKeys(results.students);
   const shareByKey = new Map(shares.map((s) => [s.studentKey, s]));
   const deliveryByKey = latestDeliveries(deliveries);
@@ -191,7 +92,6 @@ export async function loadShareOverview(examId: string): Promise<ShareOverview> 
   };
 }
 
-/** Shares the chosen students' graded PDFs and returns the slips to print. A student who cannot be served, or whose PDF fails, becomes a warning. */
 /** The sample solution as a PDF, or an error the dialog shows: a requested solution is never silently left out. */
 async function compileSolution(ctx: ExamCtx, key: CryptoKey, warnings: string[]): Promise<Uint8Array> {
   if (examHasWithheldCode(ctx.exercises)) throw new Error(translate('sharing.share.solutionWithheld'));
@@ -201,10 +101,6 @@ async function compileSolution(ctx: ExamCtx, key: CryptoKey, warnings: string[])
   }
   return res.loesung.pdfBytes;
 }
-
-/** *phase* names what runs: compiling the solution, preparing (encrypt and upload) links, sending (Artemis per student, e-mail per batch) or packing the Mebis ZIP; *done* of *total* counts finished ones. */
-export type SharePhase = 'solution' | 'preparing' | 'sending' | 'packing';
-export type ShareProgress = (phase: SharePhase, done?: number, total?: number) => void;
 
 /** Selected students without a graded submission: nothing to share for them. */
 function noSubmissionWarnings(
@@ -216,13 +112,6 @@ function noSubmissionWarnings(
   return students
     .filter((_, i) => chosen.has(keys[i]) && !rows[i].submissionId)
     .map((student) => translate('sharing.errors.noSubmission', { name: displayName(student) }));
-}
-
-/** Artemis sends inside the per-student loop, Mebis packs there; slips and e-mail prepare links (e-mail sends at the end). */
-function loopPhaseFor(channel: ShareChannelId): SharePhase {
-  if (channel === 'artemis') return 'sending';
-  if (channel === 'mebis') return 'packing';
-  return 'preparing';
 }
 
 /** Saves a share's open objection into the grading record before the share is replaced or revoked; false (with a warning) when it cannot be read, so the old link stays. A share without a graded submission has nothing to attach it to. */
@@ -246,105 +135,7 @@ async function keptBeforeReplace(
   }
 }
 
-/** A student's current link, kept for the new send (issue #310): its token and the content key the thread is sealed under. */
-interface KeptLink {
-  share: ResultShareInfo;
-  link: ShareLink;
-  oldKey: Uint8Array;
-}
-
-/** The student's own link when it can be kept; a share made before links could be updated has no wrapped key and gets a new link. */
-async function keptLinkOf(old: ResultShareInfo | undefined): Promise<KeptLink | null> {
-  if (!canKeep(old)) return null;
-  const { link, contentKey } = await unwrapShareKey(old.id, old.wrappedKey).catch((err: unknown) => {
-    throw new KeptLinkError(err);
-  });
-  return { share: old, link, oldKey: contentKey };
-}
-
-/** The kept link or its thread could not be opened: that student is skipped and their link stays as it was. */
-class KeptLinkError extends Error {
-  constructor(cause: unknown) {
-    super('The kept link could not be opened.', { cause });
-  }
-}
-
-/** The kept link's thread sealed again under its new content key, so the student still reads it after a factor or code change; with the state it was read in, so a thread changed meanwhile refuses the update. */
-async function resealThread(kept: KeptLink, newKey: Uint8Array, row: ExamReviewInfo | undefined): Promise<ResealedReview> {
-  const out: ResealedReview = { submittedAt: row?.submittedAt ?? null, repliedAt: row?.repliedAt ?? null };
-  if (!row) return out;
-  const id = kept.share.id;
-  try {
-    if (row.objection) out.objection = await sealReviewPart(id, newKey, 'objection', await openReviewPart(id, kept.oldKey, 'objection', row.objection.ciphertext, row.objection.iv));
-    if (row.reply) out.reply = await sealReviewPart(id, newKey, 'reply', await openReviewPart(id, kept.oldKey, 'reply', row.reply.ciphertext, row.reply.iv));
-  } catch (err) {
-    throw new KeptLinkError(err);
-  }
-  return out;
-}
-
-/** A student's link expiry for this send: the kept link's own when the teacher keeps it, else counted from now. */
-function linkExpiry(expiryDays: ShareRequest['expiryDays'], kept: KeptLink | null): { expiresAt: Date; days: number; keepExpiry: boolean } {
-  if (expiryDays === 'keep' && kept) return { expiresAt: new Date(kept.share.expiresAt), days: DEFAULT_EXPIRY_DAYS, keepExpiry: true };
-  const days = expiryDays === 'keep' ? DEFAULT_EXPIRY_DAYS : expiryDays;
-  return { expiresAt: new Date(Date.now() + days * DAY_MS), days, keepExpiry: false };
-}
-
-/** What one student's share is sealed from. */
-export interface StudentShareInput {
-  request: ShareRequest;
-  studentKey: string;
-  old: ResultShareInfo | undefined;
-  code: string | null;
-  header: ShareHeader;
-  /** The review items, built only when objections are on. */
-  items: () => ReviewItem[];
-  docs: ShareDocuments;
-  threads: ReadonlyMap<string, ExamReviewInfo>;
-  name: string;
-  warnings: string[];
-}
-
-/** Seals one student's result under their kept link (or a new one) and stores it; null, with a warning, when the kept link or its thread cannot be opened, the thread changed meanwhile, or the teacher did not confirm a downgrade to `none`, so that link is left alone. */
-export async function storeStudentShare(input: StudentShareInput): Promise<{ link: ShareLink; expiresAt: Date } | null> {
-  const { request, old, name, warnings } = input;
-  if (downgrades(old, request.factor) && !request.allowDowngrade) {
-    warnings.push(translate('sharing.errors.downgradeRefused', { name }));
-    return null;
-  }
-  try {
-    const kept = await keptLinkOf(old);
-    const link = kept?.link ?? newShareLink();
-    const { expiresAt, days, keepExpiry } = linkExpiry(request.expiryDays, kept);
-    const reviewUntil = request.reviewUntil ? new Date(Math.min(request.reviewUntil.getTime(), expiresAt.getTime())) : null;
-    const header: ShareHeader = reviewUntil ? { ...input.header, items: input.items() } : input.header;
-    const sealed = await sealShare(link, request.factor, input.code, header, input.docs);
-    const review = kept ? await resealThread(kept, sealed.contentKey, input.threads.get(kept.share.id)) : undefined;
-    await createResultShare(request.examId, {
-      id: link.shareId,
-      studentKey: input.studentKey,
-      lookupHash: await lookupHash(await lookupSecret(link)),
-      factor: request.factor,
-      expiryDays: days,
-      sealed,
-      wrappedKey: await wrapShareKey(link, sealed.contentKey),
-      reviewUntil,
-      keepExpiry,
-      review,
-    });
-    return { link, expiresAt };
-  } catch (err) {
-    if (err instanceof ApiError && err.code === 'ERR_SHARE_REVIEW_CHANGED') {
-      warnings.push(translate('sharing.errors.reviewChanged', { name }));
-      return null;
-    }
-    if (!(err instanceof KeptLinkError)) throw err;
-    console.warn('A kept link could not be opened:', err.cause);
-    warnings.push(translate('sharing.errors.keepLinkFailed', { name }));
-    return null;
-  }
-}
-
+/** Shares the chosen students' graded PDFs and returns the slips to print. A student who cannot be served, or whose PDF fails, becomes a warning. */
 export async function shareResults(request: ShareRequest, progress: ShareProgress): Promise<ShareOutcome> {
   const { key, fallbackSessionKey } = await sessionKeys();
   const ctx = await loadExam(request.examId, key);
@@ -352,25 +143,21 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
   // Nothing leaves the app while an AI suggestion waits for the teacher (issue #361).
   assertNoUnconfirmedAgentScores(results.scoreRecords);
   const keys = await joinKeys(results.students);
-  const channel = SHARE_CHANNELS.find((c) => c.id === request.channel);
-  const examTitle = ctx.exam.title || translate('sharing.untitledExam');
-  const delivery = createDelivery(request.channel, { examId: request.examId, examTitle, exam: ctx.exam, artemis: request.artemis, language: request.language });
-  // A channel that hands the link to a third party carries only factors with a second secret (docs/dev/result_sharing.md).
-  if (!channel || (!delivery.sendsPdf && !channel.factors.includes(request.factor))) throw new Error(translate('sharing.errors.factorChannel'));
-
-  const chosen = results.students.filter((_, i) => request.studentKeys.has(keys[i]));
-  const blocked = incompatibleStudents(delivery.sendsPdf ? null : request.factor, channel, chosen);
-  const warnings = blocked.map(({ student, reason }) => `${displayName(student)}: ${translate(reason)}`);
-  const blockedSet = new Set(blocked.map((b) => b.student));
-  const bySubmission = new Map<string, number>();
-  results.rows.forEach((row, i) => {
-    if (row.submissionId && request.studentKeys.has(keys[i]) && !blockedSet.has(results.students[i])) bySubmission.set(row.submissionId, i);
-  });
+  const owner = examOwner(request.examId);
+  const chosen = results.students.flatMap((student, i) => (request.studentKeys.has(keys[i]) ? [{ student, key: keys[i], name: displayName(student), index: i }] : []));
+  const run = await openRun(request, { owner, title: ctx.exam.title || translate('sharing.untitledExam'), files: ctx.exam }, chosen);
+  const { warnings } = run;
+  const reachable = new Set(run.reachable.map((r) => r.key));
+  const bySubmission = new Map<string, (typeof chosen)[number]>();
+  for (const c of chosen) {
+    const submissionId = results.rows[c.index].submissionId;
+    if (submissionId && reachable.has(c.key)) bySubmission.set(submissionId, c);
+  }
   warnings.push(...noSubmissionWarnings(results.students, results.rows, keys, request.studentKeys));
 
   // Before anything is uploaded: a failed compile ends the run with nothing shared. One solution per version the chosen students wrote.
   const solutions = new Map<string, Uint8Array>();
-  if (request.includeSolution && !delivery.sendsPdf) {
+  if (request.includeSolution && !run.sendsPdf) {
     progress('solution');
     for (const submissionId of bySubmission.keys()) {
       const versionCtx = contextOfSubmission(ctx, results.submissions, submissionId);
@@ -380,15 +167,11 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
   }
 
   // Class info goes only into link shares, never into a delivered PDF.
-  const classChoice = { includeGradingKey: request.includeGradingKey && !delivery.sendsPdf, includeStats: request.includeStats && !delivery.sendsPdf };
+  const classChoice = { includeGradingKey: request.includeGradingKey && !run.sendsPdf, includeStats: request.includeStats && !run.sendsPdf };
   const scoresBySubmission = new Map<string, typeof results.scoreRecords>();
   for (const sc of results.scoreRecords) scoresBySubmission.set(sc.submissionId, [...(scoresBySubmission.get(sc.submissionId) ?? []), sc]);
-  const loopPhase = loopPhaseFor(request.channel);
   // A student's current link is kept and sealed again (issue #310); its open objection is also saved into the grading first.
-  const replaced = delivery.sendsPdf ? new Map<string, ResultShareInfo>() : new Map((await listResultShares(request.examId)).map((share) => [share.studentKey, share]));
-  const threads = [...replaced.values()].some((s) => s.reviewSubmittedAt || s.reviewRepliedAt) ? new Map((await listExamReviews(request.examId)).map((r) => [r.shareId, r])) : new Map<string, ExamReviewInfo>();
-  const entries: SlipEntry[] = [];
-  let sentPdfs = 0;
+  const threads = [...run.current.values()].some((s) => s.reviewSubmittedAt || s.reviewRepliedAt) ? new Map((await listExamReviews(request.examId)).map((r) => [r.shareId, r])) : new Map<string, ExamReviewInfo>();
   await logExportAction(request.examId, 'SHARE', key);
   warnings.push(
     ...(await forEachGradedPdf(
@@ -396,49 +179,22 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
       key,
       fallbackSessionKey,
       async (pdf, row) => {
-        const index = row?.submissionId ? bySubmission.get(row.submissionId) : undefined;
-        if (index === undefined) return;
-        const student = results.students[index];
-        const name = displayName(student);
-        const filename = examFileName(ctx.exam, [name], 'pdf');
-        if (delivery.sendsPdf) {
-          await delivery.deliverPdf(student, keys[index], name, filename, pdf);
-          sentPdfs++;
-          return;
-        }
-        const old = replaced.get(keys[index]);
-        if (old && !(await keptBeforeReplace(request.examId, old, row?.submissionId, key, name, warnings, [...threads.values()]))) return;
-        const code = await shareCode(request.factor, stickerRawOf(student));
+        const recipient = row?.submissionId ? bySubmission.get(row.submissionId) : undefined;
+        if (!recipient) return;
         const versionCtx = contextOfSubmission(ctx, results.submissions, row?.submissionId);
-        const solution = solutions.get(versionCtx.exam.boundVersionId ?? '');
-        const items = () => buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []);
-        const classInfo = shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, classChoice);
-        const stored = await storeStudentShare({ request, studentKey: keys[index], old, code, header: { filename, examTitle, ...classInfo }, items, docs: { graded: pdf, solution }, threads, name, warnings });
-        if (!stored) return;
-        const { link, expiresAt } = stored;
-        const url = shareUrl(location.origin, link);
-        await delivery.deliverLink(student, keys[index], name, url, request.includeCode ? code : null, expiresAt);
-        entries.push({ name, url, expiresAt, ...(request.factor === 'code' && code ? { code } : {}) });
+        await run.serve(recipient, pdf, {
+          header: shareClassInfo(ctx.exam.gradingKey, results.computed, versionCtx.exam.boundVersionId, classChoice),
+          solution: solutions.get(versionCtx.exam.boundVersionId ?? ''),
+          items: () => buildReviewItems(versionCtx.exercises, versionCtx.mcGroups, scoresBySubmission.get(row?.submissionId ?? '') ?? []),
+          threads,
+          beforeKeep: (old) => keptBeforeReplace(request.examId, old, row?.submissionId, key, recipient.name, warnings, [...threads.values()]),
+        });
       },
-      { only: new Set(bySubmission.keys()), progress: (done, total) => progress(loopPhase, done, total), reviewPrint: shareReviewOptions(request.reviewPrint) }
+      { only: new Set(bySubmission.keys()), progress: (done, total) => progress(run.loopPhase, done, total), reviewPrint: shareReviewOptions(request.reviewPrint) }
     ))
   );
-  progress(loopPhase, bySubmission.size, bySubmission.size);
-
-  const undelivered = await delivery.finish((done, total) => progress('sending', done, total));
-  warnings.push(...undelivered);
-  entries.sort((a, b) => compareText(a.name, b.name));
-  // Slips carry the links; on other channels only the codes, which must reach students apart from the link.
-  const printed = request.channel === 'slips' || (request.factor === 'code' && !delivery.sendsPdf);
-  const slips = printed && entries.length ? await renderShareSlips({ examTitle, factor: request.factor, entries, codesOnly: request.channel !== 'slips' }) : null;
-  return {
-    shared: entries.length + sentPdfs - undelivered.length,
-    channel: request.channel,
-    warnings,
-    download: slips
-      ? { bytes: slips, type: 'application/pdf', fileName: examFileName(ctx.exam, [request.channel === 'slips' ? FILE_KIND.links : FILE_KIND.codes], 'pdf') }
-      : (delivery.download?.() ?? null),
-  };
+  progress(run.loopPhase, bySubmission.size, bySubmission.size);
+  return run.finish(progress);
 }
 
 /** What a republish did: the link (for the reply mail), the student's record, and the items as they were published before and are now. */
@@ -513,7 +269,8 @@ export async function revokeShares(examId: string, shares: readonly ResultShareI
       }
     }
   }
-  if (all && skipped.size === 0) await revokeAllResultShares(examId);
-  else for (const share of shares.filter((s) => !skipped.has(s.id))) await revokeResultShare(examId, share.id); // NOSONAR: sequential on purpose
+  const owner = examOwner(examId);
+  if (all && skipped.size === 0) await revokeAllResultShares(owner);
+  else for (const share of shares.filter((s) => !skipped.has(s.id))) await revokeResultShare(owner, share.id); // NOSONAR: sequential on purpose
   return warnings;
 }

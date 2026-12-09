@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -23,17 +24,27 @@ class ResultShare(Base):
     """Read and written only by `app.services.result_shares`. The server holds ciphertext it can never open: no token, no code, no name."""
 
     __tablename__ = "result_shares"
-    __table_args__ = (UniqueConstraint("exam_id", "student_key", name="uq_result_shares_student"),)
+    __table_args__ = (
+        UniqueConstraint("exam_id", "student_key", name="uq_result_shares_student"),
+        UniqueConstraint("course_id", "scope_key", "student_key", name="uq_result_shares_sheet_student"),
+        CheckConstraint("(exam_id IS NULL) <> (course_id IS NULL)", name="ck_result_shares_owner"),
+    )
 
     # Minted by the browser: it is part of the student's link and the AAD of the ciphertext.
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    exam_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
+    exam_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exams.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    # The student's version-2 pseudonym (`joinKey`): stable across a re-key, opaque to the server.
+    # A criterion-sheet share (issue #427) belongs to a course and one sheet use instead of an exam.
+    course_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    # The sheet use's pseudonym (an HMAC under the account's data key), so the server cannot tell which grade items it covers.
+    scope_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The student's version-2 pseudonym (`joinKey`), or for a sheet share the roster student's HMAC: opaque to the server.
     student_key: Mapped[str] = mapped_column(String(64), nullable=False)
     # SHA-256 hex of the lookup secret the link derives; the student proves the link by sending the secret.
     lookup_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)

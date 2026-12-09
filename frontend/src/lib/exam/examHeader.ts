@@ -5,8 +5,8 @@ import { examRepository } from '#lib/repositories/examRepository';
 import { refreshExamMirror } from '#lib/services/examSync';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
-import { listResultDeliveries, listResultShares } from '#lib/api/resultShares';
-import { latestDeliveries, undelivered } from '#lib/sharing/shareService';
+import { examOwner, listResultDeliveries, listResultShares } from '#lib/api/resultShares';
+import { latestDeliveries, undelivered } from '#lib/sharing/sendRun';
 import { uniqueExercises } from '#lib/exam/versions';
 import type { ExamProgressInput } from '#lib/exam/examProgress';
 import { contentStamp, largePrintOf, studentsStamp, type StepChecks } from '#lib/exam/examChecks';
@@ -56,8 +56,8 @@ export async function loadExamHeader(id: string, key: CryptoKey | null, opts: { 
     examWithExercises(id, key),
     attempt(() => submissionRepository.getByExamId(id, key)),
     attempt(() => studentRepository.getByExamId(id, key)),
-    attempt(() => listResultShares(id)),
-    opts.resultDelivery ? attempt(() => listResultDeliveries(id)) : undefined,
+    attempt(() => listResultShares(examOwner(id))),
+    opts.resultDelivery ? attempt(() => listResultDeliveries(examOwner(id))) : undefined,
   ]);
   const counts: ExamProgressInput = {};
   if (subs) {

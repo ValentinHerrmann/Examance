@@ -23,7 +23,7 @@ Changing a sheet later never changes grades you already gave: a presentation kee
 
 In a course's **Grades and assessments** tab, choose **New grade** and, under **Criterion sheet**, **Presentation**, **Project work** or another kind of work. The next step shows your sheets with their marking mode and number of criteria: pick one, or choose **Create a new sheet** (it opens in the editor and is chosen when you close it). For one plain grade per student, choose **Direct input** instead. **On to the plan** opens the presentation's own page. A click on its column title or on one of its cells in the grade table opens the same page, and the home page lists today's and this week's talks.
 
-The page has five tabs: **Sheet**, **Plan**, **Grade**, **Results** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
+The page has six tabs: **Sheet**, **Plan**, **Grade**, **Results**, **[Send](#send)** and **Settings**. **Print / export** at the top holds everything you can print: the sheet of the group or student you are grading, all filled-in sheets, a blank sheet, the plan as a PDF, and the [Artemis team file](#artemis).
 
 The **Plan** tab sets everything up before the first talk. Each row is a group or a student presenting alone, with its number in the order, its date and its topic; rows are grouped by day.
 
@@ -40,13 +40,17 @@ The **Grade** tab lists the plan by day, with each group's members below it and 
 
 An AI agent you allowed to [suggest criteria](./agents#criterion-suggestions) fills in sheets as suggestions: a robot icon marks who has one open, and the result shows an **AI** badge with the agent's reason. Such a grade counts only once you click **AI · Confirm**.
 
-**Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation.
+**Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation. **Send** hands the sheets to the students ([below](#send)).
 
 The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).
 
 ![Grade tab: the group's content criteria, the talk per student](../screenshots/pitch/36-rubric-grading.jpg)
 
 ![Results tab: every student under their group](../screenshots/pitch/37-presentation-results.jpg)
+
+## Send to students {#send}
+
+The **Send** tab gives each student their filled sheet, the same way you [send graded exams](./students#share-results): 1 the students, 2 the channel (slips to hand out, e-mail, Artemis or Mebis files), 3 protection (link alone, personal key or code; the key works only for students who have a sticker key from an exam), the code in the message and the validity, 4 preview and send. Students whose sheet is fully graded are preselected; you can add partly graded ones, marked with a half-filled circle. Each student gets one PDF with every grade of the presentation. Sheets have no objections, sample solution, grading key or class statistics. While an AI agent's suggestion is not confirmed, nothing can be sent. Sending again keeps a student's link; **Revoke** ends it. Deleting the presentation or the student revokes their links.
 
 ## Groups {#teams}
 
