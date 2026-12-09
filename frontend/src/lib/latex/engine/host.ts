@@ -23,7 +23,7 @@ export interface FormatCache {
   store(key: string, bytes: Uint8Array): Promise<void>;
 }
 
-export type DownloadEvent = { phase: 'download'; loaded: number; total: number; cached: false } | { done: true };
+export type DownloadEvent = { phase: 'download'; loaded: number; total: number } | { done: true };
 
 export interface EngineHostOptions<B> {
   source: TreeSource;
@@ -190,7 +190,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     let loaded = 0;
     const report = (n: number) => {
       loaded += n;
-      onDownload({ phase: 'download', loaded: Math.min(loaded, total), total, cached: false });
+      onDownload({ phase: 'download', loaded: Math.min(loaded, total), total });
     };
     const fetchedBefore = tree.fetchedBytes;
     const [xetex, xdvipdfmx, icu] = await Promise.all([

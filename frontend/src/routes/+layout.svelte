@@ -15,6 +15,7 @@
   import { vaultIntegrityStore } from "#lib/stores/vaultIntegrity";
   import { rejectedWritesStore } from "#lib/services/offlineQueue";
   import { ApiError, refreshSession } from "#lib/api/client";
+  import { accessRefreshDue } from "#lib/api/accessExpiry";
   import {
     storagePolicyStore,
   } from "#lib/stores/storagePolicy";
@@ -46,7 +47,7 @@
   import type { StorageMode } from "#lib/stores/storagePolicy";
   import { workspaceStatusStore } from "#lib/stores/workspaceState";
   import { effectiveLatexStore } from "#lib/stores/capabilities";
-  import { preloadLocalLatexEngine } from "#lib/latex/preload";
+  import { cancelLocalLatexEnginePreload, preloadLocalLatexEngine } from "#lib/latex/preload";
   import { registerWorkspaceSync, switchRunningElsewhere } from "#lib/stores/workspaceSync";
   import WorkspaceBlocked from "#lib/components/storage/WorkspaceBlocked.svelte";
   import AppNavbar from "#lib/components/layout/AppNavbar.svelte";
@@ -190,12 +191,13 @@
       const workspace = await openWorkspace();
       // Before routes read results: rows still keyed by SHA-256 move to the keyed per-exam HMAC (issue #177).
       if (workspace.state === "ok") await runPseudonymRekey();
-      await refreshLocalResults();
+      // The local result count follows from the `ok` status (effect below), off the boot path.
 
       // Keys are back, so release `awaitSessionReady()` routes before the token refresh below (that refresh is about the access cookie, not the vault; `client.ts` handles the race).
       markSessionReady();
 
-      if (mode === "hybrid" || mode === "authenticated") {
+      // Only when the access token is unknown or about to lapse: rotating on every reload cost a round trip per load (issue #414); a 401 still refreshes in `client.ts`.
+      if ((mode === "hybrid" || mode === "authenticated") && accessRefreshDue()) {
         try {
           await refreshSession();
         } catch (err) {
@@ -297,11 +299,14 @@
     if (offLimits && typeof window !== "undefined") untrack(() => goto(ADMIN_HOME, { replaceState: true }));
   });
 
-  // Boot the local LaTeX engine as soon as it is the chosen one (sign-in, or the setting flips), not at the first compile.
+  // Boot the local LaTeX engine once it is the chosen one (sign-in, or the setting flips), when the page is idle rather than at the first compile.
   $effect.pre(() => {
     const engine = $effectiveLatexStore;
     const state = $workspaceStatusStore.state;
-    if (engine === "local" && state === "ok") untrack(() => preloadLocalLatexEngine());
+    untrack(() => {
+      if (engine === "local" && state === "ok") preloadLocalLatexEngine();
+      else cancelLocalLatexEnginePreload();
+    });
   });
 </script>
 

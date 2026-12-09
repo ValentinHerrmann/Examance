@@ -247,7 +247,7 @@ async function awaitSessionRefresh(silentError: boolean | undefined): Promise<vo
   }
 }
 
-type RequestFlags = { binary?: boolean; longTimeout?: boolean; silentError?: boolean; pendingOn202?: boolean; headers?: Record<string, string> };
+type RequestFlags = { binary?: boolean; longTimeout?: boolean; silentError?: boolean; pendingOn202?: boolean; headers?: Record<string, string>; responseHeaders?: string[] };
 
 /** GETs still waiting for their answer, by everything that shapes the request and its handling; an entry leaves when it settles, so nothing is cached. */
 const inflightGets = new Map<string, { promise: Promise<unknown>; joiners: number }>();
@@ -271,7 +271,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   if (account) headers['X-Expected-Account'] = account;
   if (method !== 'GET') return send<T>(method, path, body, headers, options);
   const { binary, longTimeout, silentError, pendingOn202 } = options;
-  const key = JSON.stringify([path, headers, !!binary, !!longTimeout, !!silentError, !!pendingOn202]);
+  const key = JSON.stringify([path, headers, !!binary, !!longTimeout, !!silentError, !!pendingOn202, options.responseHeaders ?? null]);
   return dedupedGet(key, () => send<T>(method, path, body, headers, options));
 }
 
@@ -290,7 +290,11 @@ async function send<T>(
   // 202 with `pendingOn202` means "not ready yet" (compile job polls): undefined, like a 204.
   const parseBody = async (r: Response): Promise<T> => {
     if (r.status === 204 || (r.status === 202 && options.pendingOn202)) return undefined as T;
-    if (options.binary) return (await r.arrayBuffer()) as T;
+    if (options.binary) {
+      const bytes = await r.arrayBuffer();
+      const names = options.responseHeaders;
+      return (names ? { bytes, headers: Object.fromEntries(names.map((n) => [n, r.headers.get(n)])) } : bytes) as T;
+    }
     const data = await r.json();
     // Sign-in steps and the password change report when the new access token expires (issue #414).
     if (path.startsWith('/auth/') || path.startsWith('/webauthn/login')) noteAccessExpiryFrom(data);
@@ -346,6 +350,9 @@ export const api = {
     request<ArrayBuffer>('POST', path, data, { binary: true }),
   getBinary: (path: string, options?: { silentError?: boolean }) =>
     request<ArrayBuffer>('GET', path, undefined, { ...options, binary: true }),
+  /** Binary GET plus the named response headers (null when absent), e.g. the scan's `X-Scan-Iv` (issue #414). */
+  getBinaryWithHeaders: (path: string, names: string[], options?: { silentError?: boolean }) =>
+    request<{ bytes: ArrayBuffer; headers: Record<string, string | null> }>('GET', path, undefined, { ...options, binary: true, responseHeaders: names }),
   /** Binary GET that answers undefined while the server says 202 (still running). */
   pollBinary: (path: string, options?: { silentError?: boolean }) =>
     request<ArrayBuffer | undefined>('GET', path, undefined, { ...options, binary: true, pendingOn202: true }),

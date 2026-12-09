@@ -107,10 +107,14 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
  * session belongs to another account.
  */
 export async function loadCapabilities(): Promise<Capabilities> {
-  const res = await api.get<CapabilitiesResponse>('/user/capabilities', { silentError: true });
-  const caps = fromResponse(res);
+  const caps = await fetchCapabilities();
   capabilitiesStore.set(caps);
   return caps;
+}
+
+/** `loadCapabilities` without publishing: for a caller that publishes only after its own checks pass. */
+export async function fetchCapabilities(): Promise<Capabilities> {
+  return fromResponse(await api.get<CapabilitiesResponse>('/user/capabilities', { silentError: true }));
 }
 
 /**

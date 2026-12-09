@@ -22,6 +22,7 @@ vi.mock('../src/lib/stores/capabilities', () => ({
   cachedCapabilities: () => null,
   capabilitiesStore: writable(null),
   clearCapabilities: () => {},
+  fetchCapabilities: async () => ({ storageMode: 'hybrid' }),
   loadCapabilities: async () => ({ storageMode: 'hybrid' }),
 }));
 

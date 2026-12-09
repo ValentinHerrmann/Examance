@@ -91,14 +91,12 @@ let compileQueue: Promise<any> = Promise.resolve();
 /** How long a single compile may run before we stop waiting for the worker. */
 const COMPILE_TIMEOUT_MS = 5 * 60 * 1000;
 
-/** What the engine is doing while it boots, and how many compiles wait for it. The dialog shows for a real download and whenever a compile is waiting; a cached engine that boots in the background after a page load is not worth interrupting anyone for. */
+/** What the engine is doing while it boots, and how many compiles wait for it. The dialog shows only while a compile waits for the engine; the background preload (download included) never interrupts anyone (issue #414). */
 let engineLoad: LatexDownloadProgress | null = null;
-/** The TeX Live packages were already in the browser's cache: the boot still streams them, but nothing is downloaded. */
-let engineCached = false;
 let waitingCompiles = 0;
 
 function publishLoad(): void {
-  const visible = engineLoad && (waitingCompiles > 0 || (engineLoad.phase === 'download' && !engineCached));
+  const visible = engineLoad && waitingCompiles > 0;
   latexDownloadProgress.set(visible ? engineLoad : null);
 }
 
@@ -115,7 +113,6 @@ function acquireWorker(): Worker {
         return;
       }
       if (m?.type !== 'download') return;
-      if (typeof m.cached === 'boolean') engineCached = m.cached;
       if (m.done) {
         bytesDone = false;
         engineLoad = null;

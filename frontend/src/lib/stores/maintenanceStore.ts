@@ -140,13 +140,30 @@ function pollDelayMs(): number {
 export function startMaintenancePolling(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  let running = false;
+  const hidden = () => typeof document !== 'undefined' && document.hidden;
   const loop = async () => {
-    await refreshMaintenance();
+    timer = null;
+    running = true;
+    try {
+      // A hidden tab skips the request (issue #414); it asks again the moment it is shown.
+      if (!hidden()) await refreshMaintenance();
+    } finally {
+      running = false;
+    }
     if (!stopped) timer = setTimeout(loop, pollDelayMs());
   };
+  const onVisibility = () => {
+    // A running poll reschedules itself; starting another would double the loop.
+    if (stopped || hidden() || running) return;
+    if (timer !== null) clearTimeout(timer);
+    void loop();
+  };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
   void loop();
   return () => {
     stopped = true;
     if (timer !== null) clearTimeout(timer);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
   };
 }

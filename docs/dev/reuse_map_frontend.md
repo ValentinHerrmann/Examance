@@ -192,4 +192,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Typed decimals → `utils/parseDecimal.ts` (strict).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
+- Sharing identical concurrent GETs → nothing to add: `api/client.ts` already merges a GET with the same path, headers and options while it is in flight (every caller gets its own copy; never cached after it settles; never for other methods) (#414).
+- When the session needs a refresh → `api/accessExpiry.ts` (`accessRefreshDue`, `refreshDue`).
+- Work deferred until the page has loaded and is idle → `latex/preload.ts` `whenIdleAfterLoad` (load event, then `utils/idle.ts` `whenIdle`; returns a cancel).
 - Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.

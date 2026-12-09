@@ -139,9 +139,10 @@ describe('server list reads ask for blobs only when told (issue #414)', () => {
 
   it.each([
     [{}, `/exams/${EXAM}/submissions`],
-    [{ includeScans: true }, `/exams/${EXAM}/submissions?include_scans=true`],
+    // Scans never travel inside the JSON: they come one by one from the binary endpoint.
+    [{ includeScans: true }, `/exams/${EXAM}/submissions`],
     [{ includeAnnotations: true }, `/exams/${EXAM}/submissions?include_annotations=true`],
-    [{ includeScans: true, includeAnnotations: true }, `/exams/${EXAM}/submissions?include_scans=true&include_annotations=true`],
+    [{ includeScans: true, includeAnnotations: true }, `/exams/${EXAM}/submissions?include_annotations=true`],
   ])('%o reads %s', async (opts, url) => {
     await submissionRepository.getByExamId(EXAM, null, opts);
     expect(api.get).toHaveBeenCalledWith(url, { silentError: true });

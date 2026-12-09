@@ -20,6 +20,7 @@ import {
   cachedCapabilities,
   capabilitiesStore,
   clearCapabilities,
+  fetchCapabilities,
   loadCapabilities,
 } from '#lib/stores/capabilities';
 import { workspaceIdStore, workspaceStatusStore, type WorkspaceStatus } from '#lib/stores/workspaceState';
@@ -89,8 +90,17 @@ async function localOnlyCount(): Promise<number> {
 /** Loads the manifest, creating it on first use. A browser from before the manifest gets the mode it had cached, so legacy local data is recognised (`'all-local'`, the old default) and a former hybrid browser keeps knowing that its results are real data. */
 export async function loadWorkspace(): Promise<WorkspaceManifestRecord> {
   if (!db.isOpen()) await db.open();
+  // Counting every vault table is needed only to create the manifest, so the usual boot reads one row (issue #414).
+  const manifest = (await db.workspace.get('current')) ?? (await createManifest());
+  forgetLegacyCachedMode();
+  publishId(manifest);
+  return manifest;
+}
+
+async function createManifest(): Promise<WorkspaceManifestRecord> {
   const empty = await workspaceIsEmpty();
-  const manifest = await db.transaction('rw', db.workspace, async () => {
+  return db.transaction('rw', db.workspace, async () => {
+    // Another tab may have created it while the tables were counted.
     const existing = await db.workspace.get('current');
     if (existing) return existing;
     const legacy = legacyCachedMode();
@@ -99,9 +109,6 @@ export async function loadWorkspace(): Promise<WorkspaceManifestRecord> {
     await db.workspace.put(fresh);
     return fresh;
   });
-  forgetLegacyCachedMode();
-  publishId(manifest);
-  return manifest;
 }
 
 /**
@@ -198,10 +205,13 @@ function isLegacyLocal(manifest: WorkspaceManifestRecord): boolean {
 
 /** Owner binding: may this session open this browser's data? Takes over what holds nothing worth keeping. */
 async function checkOwner(manifest: WorkspaceManifestRecord): Promise<WorkspaceStatus> {
-  const empty = await workspaceIsEmpty();
+  // Counted only on the paths that need it: the owner's own workspace opens without touching the tables (issue #414).
+  let emptyCount: Promise<boolean> | undefined;
+  const isEmpty = () => (emptyCount ??= workspaceIsEmpty());
   const pendingWrites = hasQueuedWrites(manifest.workspaceId);
 
-  if (isLegacyLocal(manifest) || (!manifest.owner && hasLegacyLocalVault() && !empty)) {
+  if (isLegacyLocal(manifest) || (!manifest.owner && hasLegacyLocalVault() && !(await isEmpty()))) {
+    const empty = await isEmpty();
     if (empty && !pendingWrites) {
       await discardLegacyLocalWorkspace();
       return { state: 'ok' };
@@ -221,7 +231,7 @@ async function checkOwner(manifest: WorkspaceManifestRecord): Promise<WorkspaceS
   }
 
   // Someone else's workspace. Nothing in it worth keeping: take it over.
-  if (!pendingWrites && (empty || (await localOnlyCount()) === 0)) {
+  if (!pendingWrites && ((await isEmpty()) || (await localOnlyCount()) === 0)) {
     // Without local results or browser trash the tables hold only a cache of the other account's server data.
     await replaceWorkspace(null);
     return { state: 'ok' };
@@ -246,6 +256,11 @@ async function decide(): Promise<WorkspaceStatus> {
   if (!get(sessionStore).sessionKey) return { state: 'unchecked' };
   if (get(sessionStore).role === 'admin') return openAdminSession();
 
+  // Asked while the local owner check runs (issue #414); published only once the owner is confirmed, as before.
+  const answer = fetchCapabilities().then(
+    (caps) => ({ caps, err: null }),
+    (err: unknown) => ({ caps: null, err }),
+  );
   const manifest = await loadWorkspace();
   const owner = await checkOwner(manifest);
   if (owner.state !== 'ok') return owner;
@@ -253,11 +268,12 @@ async function decide(): Promise<WorkspaceStatus> {
   // The account's mode, from the server. Offline, fall back to the last answer this tab or browser saw.
   let mode: StorageMode | null;
   let allowed: StorageMode[];
-  try {
-    const caps = await loadCapabilities();
+  const { caps, err } = await answer;
+  if (caps) {
+    capabilitiesStore.set(caps);
     mode = caps.storageMode;
     allowed = allowedModesFrom(caps);
-  } catch (err) {
+  } else {
     if (err instanceof AccountMismatchError) return lockForeignSession();
     console.warn('[workspace] could not load capabilities, using the cached mode', err);
     const cached = cachedCapabilities();

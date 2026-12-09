@@ -1,23 +1,21 @@
-/** The home page's figures (issue #375, docs/dev/ui_shell.md): courses by their last grade, the newest exams, and open tasks. Each read that fails leaves its part out instead of failing the page. */
+/** The home page's figures (issue #375, docs/dev/ui_shell.md): courses by their last grade, the newest exams, and open tasks. Loaded in parts that settle on their own (issue #414); a part that fails leaves its figures out instead of failing the page. */
 
 import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
+import type { ExamSummary } from '#lib/exam/examMapping';
+import { loadResultCounts, type ResultCounts } from '#lib/exam/examCounts';
 import { courseOpenSets, entryLookup, gradeUnits, studentDone, type OpenSet } from '#lib/gradebook/openSets';
 import { columnDate, planRows } from '#lib/gradebook/sheetPlan';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import { isActive, loadRoster, membersOf, today, type RosterData } from '#lib/courses/courseRoster';
 import { formerStudents } from '#lib/courses/retentionReminder';
 import { checkRetention } from '#lib/gdpr/retention';
-import { studentRepository } from '#lib/repositories/studentRepository';
-import { submissionRepository } from '#lib/repositories/submissionRepository';
-import { loadSyncedExams } from '#lib/services/examSync';
-import { loadReviewOverview } from '#lib/sharing/reviewOverview';
-import { computeExamStats, type ExamStats } from '#lib/utils/examStats';
+import { loadExamOverview, type ExamOverview } from '#lib/services/examSync';
+import type { ExamStats } from '#lib/utils/examStats';
 import { courseGradesHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
-const OBJECTION_BATCH = 4;
 
 export interface HomeCourse {
   course: CourseRecord;
@@ -41,19 +39,18 @@ export interface HomeTask {
   date?: string;
 }
 
-export interface HomeData {
-  courses: HomeCourse[];
-  courseCount: number;
-  exams: ExamRecord[];
-  examCount: number;
-  stats: Map<string, ExamStats> | null;
-  studentCounts: Map<string, number> | null;
-  tasks: HomeTask[];
-  /** Every live exam, for the objection scan (the exam block shows only the newest). */
-  liveExams: ExamRecord[];
-  examsFailed: boolean;
-  /** The course, grade or roster read failed: its figures are missing, not zero. */
-  rosterFailed: boolean;
+/** The course, grade item and grade entry reads; a null one failed (its figures are missing, not zero). */
+export interface RosterPart {
+  roster: RosterData | null;
+  items: GradeItemRecord[] | null;
+  entries: GradeEntryRecord[] | null;
+}
+
+/** What has settled so far: an undefined part is still loading. `counts` null = the read failed. */
+export interface HomeParts {
+  exams?: ExamOverview;
+  counts?: ResultCounts | null;
+  roster?: RosterPart;
 }
 
 async function orNull<T>(read: Promise<T>): Promise<T | null> {
@@ -81,7 +78,7 @@ export function homeCourses(roster: RosterData, items: readonly GradeItemRecord[
 }
 
 /** Favourites first, then the newest; archived exams stay in the exam list. */
-export function recentExams(exams: ExamRecord[]): ExamRecord[] {
+export function recentExams<T extends ExamRecord>(exams: readonly T[]): T[] {
   const live = sortExams(exams.filter((e) => !e.archivedAt), 'newest');
   return [...live.filter((e) => e.isFavorite), ...live.filter((e) => !e.isFavorite)].slice(0, RECENT_EXAMS);
 }
@@ -138,41 +135,76 @@ export function sheetUseTasks(items: readonly GradeItemRecord[], entries: readon
   return tasks;
 }
 
-export async function loadHome(key: CryptoKey | null, reminderMonths: number | null | undefined): Promise<HomeData> {
-  const [synced, roster, items] = await Promise.all([orNull(loadSyncedExams(key)), orNull(loadRoster(key)), orNull(gradeItemRepository.getAll(key))]);
-  const exams = synced?.exams ?? [];
-  const [submissions, students, entries] = await Promise.all([orNull(submissionRepository.getAll(key, exams)), orNull(studentRepository.getAll(key)), orNull(gradeEntryRepository.getAll(key))]);
-  const stats = submissions ? computeExamStats(submissions) : null;
-  let studentCounts: Map<string, number> | null = null;
-  if (students) {
-    studentCounts = new Map();
-    for (const st of students) studentCounts.set(st.examId, (studentCounts.get(st.examId) ?? 0) + 1);
-  }
-  const courses = roster ? homeCourses(roster, items ?? [], entries) : [];
-  return {
-    courses: courses.slice(0, HOME_COURSES),
-    courseCount: courses.length,
-    exams: recentExams(exams),
-    examCount: exams.length,
-    stats,
-    studentCounts,
-    tasks: [...baseTasks(exams, stats, roster, reminderMonths), ...(roster && items && entries ? sheetUseTasks(items, entries, roster, today()) : [])],
-    liveExams: exams.filter((e) => !e.archivedAt),
-    examsFailed: !synced || synced.failed,
-    rosterFailed: !roster || !items || !entries,
-  };
+/** Starts every read at once and hands each part to `publish` as it settles: exams first, counts right after them (or from this browser in hybrid), the roster on its own. Never rejects. */
+export async function loadHome(key: CryptoKey | null, publish: (patch: HomeParts) => void): Promise<void> {
+  const exams = loadExamOverview(key)
+    .catch((): ExamOverview => ({ exams: [], failed: true }))
+    .then((overview) => {
+      publish({ exams: overview });
+      return overview;
+    });
+  const counts = orNull(loadResultCounts(key, exams.then((o) => (o.failed ? null : o.exams)))).then((c) => publish({ counts: c }));
+  const roster = Promise.all([orNull(loadRoster(key)), orNull(gradeItemRepository.getAll(key)), orNull(gradeEntryRepository.getAll(key))]).then(([r, items, entries]) =>
+    publish({ roster: { roster: r, items, entries } })
+  );
+  await Promise.all([exams, counts, roster]);
 }
 
-/** Unanswered objections of the given exams; loaded after the page shows, since each exam opens its threads (a few at a time). */
-export async function objectionTasks(exams: readonly ExamRecord[]): Promise<HomeTask[]> {
-  const tasks: HomeTask[] = [];
-  for (let i = 0; i < exams.length; i += OBJECTION_BATCH) {
-    const batch = exams.slice(i, i + OBJECTION_BATCH);
-    const reads = await Promise.all(batch.map((exam) => orNull(loadReviewOverview(exam.id)))); // NOSONAR: bounded batches, not one request per exam at once
-    batch.forEach((exam, k) => {
-      const open = reads[k]?.filter((r) => r.status !== 'answered').length ?? 0;
-      if (open) tasks.push({ kind: 'objections', count: open, href: reviewsHref(exam.id), title: exam.title });
-    });
-  }
-  return tasks;
+/** Unanswered objections per live exam, from the summaries' `openObjectionCount` (result links live on the server in both modes). */
+export function objectionTasks(exams: readonly ExamSummary[]): HomeTask[] {
+  return exams
+    .filter((e) => !e.archivedAt && e.openObjectionCount > 0)
+    .map((e) => ({ kind: 'objections' as const, count: e.openObjectionCount, href: reviewsHref(e.id), title: e.title }));
+}
+
+export interface HomeView {
+  /** The newest exams, for the exam block. */
+  exams: ExamSummary[];
+  examCount: number;
+  courses: HomeCourse[];
+  courseCount: number;
+  tasks: HomeTask[];
+  /** Null while loading or after a failed read: the next step is then judged without them. */
+  stats: Map<string, ExamStats> | null;
+  studentCounts: Map<string, number> | null;
+  examsLoading: boolean;
+  countsLoading: boolean;
+  rosterLoading: boolean;
+  /** Some part has not settled: tasks may still be missing. */
+  loading: boolean;
+  examsFailed: boolean;
+  rosterFailed: boolean;
+  /** Settled with no exam and no course: the onboarding state. */
+  empty: boolean;
+}
+
+/** The page's figures from whatever parts have settled. */
+export function homeView(parts: HomeParts, reminderMonths: number | null | undefined, on = today()): HomeView {
+  const list = parts.exams?.exams ?? [];
+  const counts = parts.counts ?? null;
+  const { roster = null, items = null, entries = null } = parts.roster ?? {};
+  const courses = roster ? homeCourses(roster, items ?? [], entries, on) : [];
+  const examsFailed = !!parts.exams?.failed;
+  const rosterFailed = !!parts.roster && (!roster || !items || !entries);
+  const loading = !parts.exams || parts.counts === undefined || !parts.roster;
+  return {
+    exams: recentExams(list),
+    examCount: list.length,
+    courses: courses.slice(0, HOME_COURSES),
+    courseCount: courses.length,
+    tasks: [
+      ...baseTasks(list, counts?.stats ?? null, roster, reminderMonths),
+      ...(roster && items && entries ? sheetUseTasks(items, entries, roster, on) : []),
+      ...objectionTasks(list),
+    ],
+    stats: counts?.stats ?? null,
+    studentCounts: counts?.students ?? null,
+    examsLoading: !parts.exams,
+    countsLoading: parts.counts === undefined,
+    rosterLoading: !parts.roster,
+    loading,
+    examsFailed,
+    rosterFailed,
+    empty: !loading && list.length === 0 && courses.length === 0 && !examsFailed && !rosterFailed,
+  };
 }

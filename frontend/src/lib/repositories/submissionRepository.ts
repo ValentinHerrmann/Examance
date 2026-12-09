@@ -5,13 +5,14 @@ import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptSubmission, decryptSubmission } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import type { SubmissionRecord } from '#lib/db/schema';
-import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { joinKey, pseudonymBase } from '#lib/crypto/pseudonymKey';
 import { examRepository } from '#lib/repositories/examRepository';
 import { mapApiToSubmissionRecord } from '#lib/repositories/resultMapping';
 import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
+import { emitExamChanged } from '#lib/stores/examChanges';
 
 
 /**
@@ -21,10 +22,48 @@ import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
  */
 export type SubmissionListOpts = { includeScans?: boolean; includeAnnotations?: boolean };
 
-/** Query string of the list endpoint's opt-ins. */
-function listQS(opts: SubmissionListOpts): string {
-  const params = [opts.includeScans && 'include_scans=true', opts.includeAnnotations && 'include_annotations=true'].filter(Boolean);
-  return params.length ? `?${params.join('&')}` : '';
+/** A submission's sealed scan, opened with `openScan` (AAD = submission id). */
+export type SealedScan = { ct: Uint8Array; iv: Uint8Array };
+
+/** Response header of `GET …/submissions/{id}/scan` that carries the scan's IV (base64). */
+const SCAN_IV_HEADER = 'X-Scan-Iv';
+/** Scans fetched at once by a list read with `includeScans`: bounded memory and no wall of parallel downloads. */
+const SCAN_FETCH_BATCH = 4;
+
+/** One submission's sealed scan as raw bytes from the binary endpoint (issue #414), never base64 inside JSON; null when it has none. */
+async function fetchServerScan(examId: string, id: string): Promise<SealedScan | null> {
+  try {
+    const res = await api.getBinaryWithHeaders(`/exams/${examId}/submissions/${id}/scan`, [SCAN_IV_HEADER], { silentError: true });
+    const iv = res.headers[SCAN_IV_HEADER];
+    if (!iv) throw new Error('The scan arrived without its IV.');
+    return { ct: new Uint8Array(res.bytes), iv: base64ToUint8Array(iv) };
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
+/**
+ * The server's submissions of one exam (also the mover's server read). Scans come one submission at a time from the binary endpoint.
+ * @throws when a row flagged with a scan has no readable bytes: integrity callers (mover, archive) must never carry it without its scan.
+ */
+export async function fetchServerSubmissions(examId: string, opts: SubmissionListOpts = {}): Promise<SubmissionRecord[]> {
+  // silentError: a failed read throws and the caller reports it; never "no submissions".
+  const rawList = await api.get<any[]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
+  const rows = rawList.map((s: any) => mapApiToSubmissionRecord(s, examId));
+  if (!opts.includeScans) return rows;
+  for (let i = 0; i < rows.length; i += SCAN_FETCH_BATCH) {
+    await Promise.all( // NOSONAR: batches run one after another to bound memory
+      rows.slice(i, i + SCAN_FETCH_BATCH).map(async (row) => {
+        if (!row.hasScan) return;
+        const scan = await fetchServerScan(examId, row.id);
+        if (!scan) throw new Error(`The scan of submission ${row.id} could not be read.`);
+        row.scanCt = scan.ct;
+        row.scanIv = scan.iv;
+      })
+    );
+  }
+  return rows;
 }
 
 const blobParts = (opts: SubmissionListOpts): BlobParts => ({ scans: opts.includeScans, annotations: opts.includeAnnotations });
@@ -156,15 +195,7 @@ export const submissionRepository = {
       // Remote mode: backend has no /submissions endpoint, so fetch per-exam
       const exams = knownExams ?? (await examRepository.getAll(key));
       // In parallel, so the dashboard doesn't wait for one round-trip per exam. silentError: one modal per exam would be a wall of dialogs; a failed read throws and the caller reports it (never a partial list).
-      const perExam = await Promise.all(
-        exams.map(async (exam) => {
-          const rawList = await api.get<any[]>(
-            `/exams/${exam.id}/submissions${listQS(opts)}`,
-            { silentError: true }
-          );
-          return rawList.map((s: any) => mapApiToSubmissionRecord(s, exam.id));
-        })
-      );
+      const perExam = await Promise.all(exams.map((exam) => fetchServerSubmissions(exam.id, opts)));
       return perExam.flat();
     }
   },
@@ -178,30 +209,42 @@ export const submissionRepository = {
     if (resultsAreLocal()) {
       return openRows(await getSubmissionRows(examId, blobParts(opts)), key);
     } else {
-      // silentError: a failed read throws and the caller reports it; never "no submissions".
-      const rawList = await api.get<any[]>(
-        `/exams/${examId}/submissions${listQS(opts)}`,
-        { silentError: true }
-      );
-      return rawList.map((s: any) => mapApiToSubmissionRecord(s, examId));
+      return fetchServerSubmissions(examId, opts);
     }
   },
 
-  /** One submission whole: scan and annotation layer included in both modes. */
-  async getById(examId: string, id: string, key: CryptoKey | null): Promise<SubmissionRecord | null> {
+  /** One submission whole: scan and annotation layer included in both modes; `scan: false` leaves the scan out (the annotation layer and the flags stay). */
+  async getById(examId: string, id: string, key: CryptoKey | null, opts: { scan?: boolean } = {}): Promise<SubmissionRecord | null> {
+    const withScan = opts.scan !== false;
     if (resultsAreLocal()) {
-      const raw = await getSubmissionRow(id);
+      const raw = await getSubmissionRow(id, { scans: withScan, annotations: true });
       return raw ? (await openRows([raw], key))[0] : null;
     } else {
       try {
-        const s = await api.get<any>(`/exams/${examId}/submissions/${id}`, { silentError: true });
-        return mapApiToSubmissionRecord(s, examId);
+        // The scan comes as raw bytes beside the JSON, in parallel (issue #414).
+        const [s, scan] = await Promise.all([
+          api.get<any>(`/exams/${examId}/submissions/${id}?include_scan=false`, { silentError: true }),
+          withScan ? fetchServerScan(examId, id) : null,
+        ]);
+        const record = mapApiToSubmissionRecord(s, examId);
+        if (scan) {
+          record.scanCt = scan.ct;
+          record.scanIv = scan.iv;
+        }
+        return record;
       } catch (err: any) {
         // Only "does not exist" is null; any other failed read must not look like a missing submission.
         if (err?.status === 404) return null;
         throw err;
       }
     }
+  },
+
+  /** The sealed scan alone (grading viewer, its prefetch, MC re-runs); null when the submission has none. */
+  async getScan(examId: string, id: string): Promise<SealedScan | null> {
+    if (!resultsAreLocal()) return fetchServerScan(examId, id);
+    const row = await getSubmissionRow(id, { scans: true });
+    return row?.scanCt && row.scanIv ? { ct: row.scanCt, iv: row.scanIv } : null;
   },
 
   /** Upserts a submission; in both modes an absent scan, annotation layer or total keeps the stored one, so deleting needs `clearAnnotations`/`clearTotal`. */
@@ -212,7 +255,11 @@ export const submissionRepository = {
     opts: SaveOpts = {}
   ): Promise<void> {
     markStatisticsDirty(submission.examId);
-    await (resultsAreLocal() ? saveLocal(submission, key, opts) : saveOnServer(submission, opts));
+    try {
+      await (resultsAreLocal() ? saveLocal(submission, key, opts) : saveOnServer(submission, opts));
+    } finally {
+      emitExamChanged(submission.examId);
+    }
   },
 
   /** Deletes a submission with its scores. Unless `opts.permanent`, a copy goes to the trash (the server's, or this browser's in hybrid mode; issue #125). */
@@ -242,6 +289,7 @@ export const submissionRepository = {
         enqueueOrThrow(err, url, 'DELETE', undefined, headers);
       }
     }
+    emitExamChanged(examId);
   },
 
   async clearGrading(examId: string, id: string, key: CryptoKey | null, opts: DeleteOptions = {}): Promise<void> {
@@ -262,7 +310,7 @@ export const submissionRepository = {
       await db.exerciseScores.where('submissionId').equals(id).delete();
 
       // Must decrypt → modify → re-encrypt → save, because submissions are stored encrypted in IndexedDB. Directly updating the encrypted record won't work since fields like totalScore don't exist at the encrypted storage level.
-      if (!raw) return;
+      if (!raw) return emitExamChanged(examId);
       const sub = await decryptSubmission(raw, key);
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
@@ -280,5 +328,6 @@ export const submissionRepository = {
         enqueueOrThrow(err, url, 'DELETE', undefined, headers);
       }
     }
+    emitExamChanged(examId);
   },
 };

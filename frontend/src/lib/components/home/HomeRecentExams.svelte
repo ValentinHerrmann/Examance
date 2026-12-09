@@ -2,7 +2,7 @@
   /** The home page's newest exams (issue #375): each with the step it continues at, as in the exam list. */
   import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Card, actionIcons } from "#lib/components/ui";
+  import { Button, Card, Spinner, actionIcons } from "#lib/components/ui";
   import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
   import type { ExamRecord } from "#lib/db/schema";
   import { continueStep, examProgress } from "#lib/exam/examProgress";
@@ -16,9 +16,13 @@
     /** Null when the read failed: the step is then judged without it. */
     stats: ReadonlyMap<string, ExamStats> | null;
     studentCounts: ReadonlyMap<string, number> | null;
+    /** The exam list has not arrived yet. */
+    loading?: boolean;
+    /** The counts behind each exam's next step are still loading: a spinner stands in for the button. */
+    countsLoading?: boolean;
   }
 
-  let { exams, total, stats, studentCounts }: Props = $props();
+  let { exams, total, stats, studentCounts, loading = false, countsLoading = false }: Props = $props();
 
   function next(exam: ExamRecord) {
     const s = stats?.get(exam.id);
@@ -39,7 +43,9 @@
     {#if total > 0}<Button href="/exams" size="sm" variant="text">{$t("home.exams.all")}</Button>{/if}
     <Button href="/exam/new" size="sm" variant="outlined" icon={faPlus}>{$t("home.exams.create")}</Button>
   {/snippet}
-  {#if exams.length === 0}
+  {#if loading}
+    <Card class="flex items-center gap-3 text-sm text-muted"><Spinner />{$t("home.exams.loading")}</Card>
+  {:else if exams.length === 0}
     <p class="m-0 text-sm text-muted">{$t("home.exams.empty")}</p>
   {:else}
     <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
@@ -50,7 +56,9 @@
             <span class="block truncate font-semibold text-content">{exam.title || $t("dashboard.examList.untitledExam")}</span>
             <span class="block truncate text-sm text-muted">{[exam.fach, exam.grade || exam.klasse, exam.testart].filter(Boolean).join(" · ") || " "}</span>
           </a>
-          {#if step.label}
+          {#if countsLoading}
+            <Spinner class="mt-auto min-h-8 self-start text-muted" />
+          {:else if step.label}
             <Button href={step.href} size="sm" iconRight={actionIcons.next} class="mt-auto self-start">{$t("exam.flow.continue", { step: $t(step.label) })}</Button>
           {/if}
         </Card>

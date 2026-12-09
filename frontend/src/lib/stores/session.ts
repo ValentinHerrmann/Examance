@@ -12,6 +12,7 @@ import {
   wrapAvailable,
 } from '#lib/crypto/sessionWrap';
 import { safeLocalStorage, safeSessionStorage } from '#lib/utils/storage';
+import { clearAccessExpiry } from '#lib/api/accessExpiry';
 
 export interface SessionState {
   mode: 'hybrid' | 'authenticated' | null;
@@ -222,6 +223,8 @@ async function writeKeyRecord(record: KeyRecord): Promise<void> {
 function clearSessionStorage(scope: 'all' | 'tab' = 'tab') {
   Object.values(SESSION_STORAGE_KEYS).forEach((k) => safeSessionStorage.removeItem(k));
   safeSessionStorage.removeItem(WRAP_STORAGE_KEYS.SEALED);
+  // The next session in this tab refreshes before trusting any access cookie.
+  clearAccessExpiry();
   const tabId = safeSessionStorage.getItem(WRAP_STORAGE_KEYS.TAB);
   if (!wrapAvailable()) return;
   let drop: Promise<void> = Promise.resolve();

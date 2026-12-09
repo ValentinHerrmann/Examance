@@ -56,5 +56,11 @@ export const clientModule = {
     patch: (path: string, body?: unknown) => request('PATCH', path, body),
     delete: (path: string) => request('DELETE', path),
     getBinary: (path: string) => requestBinary('GET', path),
+    getBinaryWithHeaders: (path: string, names: string[]) =>
+      Promise.resolve().then(() => {
+        const res = answer('GET', path);
+        const bytes = res.bytes ?? new Uint8Array();
+        return { bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, headers: Object.fromEntries(names.map((n) => [n, res.headers?.[n] ?? null])) };
+      }),
   },
 };

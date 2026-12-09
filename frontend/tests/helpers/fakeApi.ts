@@ -1368,7 +1368,8 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     scan_ciphertext_b64: withScan ? (sub.scan_ciphertext_b64 ?? null) : null,
     scan_iv_b64: withScan ? (sub.scan_iv_b64 ?? null) : null,
     annotation_ciphertext_b64: withAnnotations ? (sub.annotation_ciphertext_b64 ?? null) : null,
-    annotation_iv_b64: withAnnotations ? (sub.annotation_iv_b64 ?? null) : null,
+    // Like the backend: the IV stays when the layer is left out (the grading save's compare-and-set needs it).
+    annotation_iv_b64: sub.annotation_iv_b64 ?? null,
     created_at: sub.created_at,
     has_scan: Boolean(sub.scan_ciphertext_b64),
     has_annotations: Boolean(sub.annotation_ciphertext_b64),
@@ -1462,15 +1463,20 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok(row);
   }
 
-  function submissionById(method: string, { examId, rows, sub, subId }: SubmissionTarget, action: string | undefined, more: string[], body: any): Handled {
+  function submissionById(method: string, { examId, rows, sub, subId }: SubmissionTarget, action: string | undefined, more: string[], body: any, query: URLSearchParams): Handled {
     if (!action) {
-      if (method === 'GET') return ok(submissionResponse(sub, true));
+      if (method === 'GET') return ok({ ...submissionResponse(sub, query.get('include_scan') !== 'false'), scan_iv_b64: sub.scan_iv_b64 ?? null });
       if (method === 'DELETE') {
         state.scores.delete(subId);
         state.submissions.set(examId, rows.filter((row) => row !== sub));
         return noContent();
       }
       return undefined;
+    }
+    // The sealed scan as raw bytes, its IV in a header (issue #414).
+    if (action === 'scan' && method === 'GET') {
+      if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
+      return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
     }
     if (action === 'score' && method === 'PATCH') {
       if (typeof body?.total_score === 'number' && body.total_score < 0) {
@@ -1506,7 +1512,7 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
 
     const sub = rows.find((row) => row.id === subId);
     if (!sub) return notFound('Submission not found.');
-    return submissionById(method, { examId, rows, sub, subId }, action, more, body);
+    return submissionById(method, { examId, rows, sub, subId }, action, more, body, query);
   }
 
   /** Pinned OMR templates (issue #239): a known hash keeps its first pin and only bumps `last_pinned_at`, like the backend. */
@@ -1556,6 +1562,13 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
       if (method === 'GET') return ok([...state.exams.values()].map(examResponse));
       if (method === 'POST') return createExam(body);
       return undefined;
+    }
+    if (id === 'summaries' && !sub && method === 'GET') {
+      // The scalar fields only, as `GET /exams/summaries` sends them.
+      return ok([...state.exams.values()].map((e) => {
+        const { latex_template: _t, exercises: _x, mc_groups: _g, ...summary } = examResponse(e);
+        return summary;
+      }));
     }
     const exam = state.exams.get(id);
     if (!exam) return notFound('Exam not found');

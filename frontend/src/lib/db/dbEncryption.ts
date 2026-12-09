@@ -285,8 +285,8 @@ export async function saveExerciseEncrypted(exercise: ExerciseRecord, key: Crypt
   return exercise.id;
 }
 
-export async function loadStudentsEncrypted(key: CryptoKey | null): Promise<StudentRecord[]> {
-  return studentRepository.getAll(key);
+export async function loadStudentsEncrypted(key: CryptoKey | null, knownExams?: readonly { id: string }[]): Promise<StudentRecord[]> {
+  return studentRepository.getAll(key, knownExams);
 }
 
 export async function saveStudentEncrypted(student: StudentRecord, key: CryptoKey | null): Promise<string> {
@@ -296,9 +296,10 @@ export async function saveStudentEncrypted(student: StudentRecord, key: CryptoKe
 
 export async function loadSubmissionsEncrypted(
   key: CryptoKey | null,
-  opts: SubmissionListOpts = {}
+  opts: SubmissionListOpts = {},
+  knownExams?: { id: string }[]
 ): Promise<SubmissionRecord[]> {
-  return submissionRepository.getAll(key, undefined, opts);
+  return submissionRepository.getAll(key, knownExams, opts);
 }
 
 export async function saveSubmissionEncrypted(submission: SubmissionRecord, key: CryptoKey | null, opts: { tilt?: number | null } = {}): Promise<string> {

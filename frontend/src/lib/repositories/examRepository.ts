@@ -5,13 +5,15 @@ import { db } from '#lib/db/db';
 import { deleteSubmissionRows } from '#lib/db/submissionRows';
 import { resultsAreLocal, storagePolicyStore } from '#lib/stores/storagePolicy';
 import { decryptExam } from '#lib/db/dbEncryption';
-import { mapApiToExamRecord, mapExamRecordToApi, NEW_EXAM } from '#lib/exam/examMapping';
+import { mapApiToExamRecord, mapApiToExamSummary, mapExamRecordToApi, NEW_EXAM, type ExamSummary } from '#lib/exam/examMapping';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
-import type { ExamRecord, ExamExerciseRecord, ExamMcGroupRecord } from '#lib/db/schema';
+import type { ExamRecord, ExamExerciseRecord, ExamMcGroupRecord, ExerciseRecord } from '#lib/db/schema';
+import { mapExamExercises } from '#lib/repositories/exerciseRepository';
 import { invalidateOwner } from '#lib/latex/compileCache';
 import { newTrashGroup, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedExamRows } from '#lib/trash/localTrash';
 import type { StepChecks } from '#lib/exam/examChecks';
+import { emitExamChanged } from '#lib/stores/examChanges';
 
 export interface ExamStructure {
   links: ExamExerciseRecord[];
@@ -68,6 +70,12 @@ export const examRepository = {
     }
   },
 
+  /** Every exam for overviews, without LaTeX, exercises and MC groups but with its counts (issue #414); a failed read throws, the caller falls back or reports it. */
+  async getSummaries(): Promise<ExamSummary[]> {
+    const rawList = await api.get<any[]>('/exams/summaries', { silentError: true });
+    return rawList.map(mapApiToExamSummary);
+  },
+
   async getById(id: string, key: CryptoKey | null): Promise<ExamRecord | undefined> {
     if (!db.exams) return undefined;
     try {
@@ -78,6 +86,17 @@ export const examRepository = {
       if (err?.status === 404) return undefined;
       const local = await this.getLocalById(id, key);
       if (local) return local;
+      throw err;
+    }
+  },
+
+  /** The exam and its exercises from one `GET /exams/{id}`, which embeds them (issue #414); exam undefined when it does not exist. A failed read throws: the caller falls back to `getById` + `exerciseRepository.getByExamId`. */
+  async getWithExercises(id: string): Promise<{ exam: ExamRecord | undefined; exercises: ExerciseRecord[] }> {
+    try {
+      const raw = await api.get<any>(`/exams/${id}`, { silentError: true });
+      return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []) };
+    } catch (err: any) {
+      if (err?.status === 404) return { exam: undefined, exercises: [] };
       throw err;
     }
   },
@@ -96,6 +115,7 @@ export const examRepository = {
     } catch (err: any) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
+    emitExamChanged(examId);
   },
 
   /** Links the exam to a course and writes the values it fills (issue #374), like `saveStepChecks`: an exam held by a page without its links must never go through save(). */
@@ -106,6 +126,7 @@ export const examRepository = {
     } catch (err: any) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
+    emitExamChanged(examId);
   },
 
   /** Writes only the overview flags (issue #252), like `saveStepChecks`; `save()` never sends them. */
@@ -116,6 +137,7 @@ export const examRepository = {
     } catch (err: any) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
+    emitExamChanged(examId);
   },
 
   async save(exam: ExamRecord, _key: CryptoKey | null): Promise<void> {
@@ -144,6 +166,7 @@ export const examRepository = {
         enqueueOrThrow(err, '/exams', 'POST', created);
       }
     }
+    emitExamChanged(exam.id);
   },
 
   /** A brand-new exam with its links in one create-only POST; save() would first probe with a 404ing PATCH. */
@@ -154,6 +177,7 @@ export const examRepository = {
     } catch (err: any) {
       enqueueOrThrow(err, '/exams', 'POST', payload);
     }
+    emitExamChanged(exam.id);
   },
 
   /** Copies an exam's header, settings and exercise links (never its results) into a new exam. Online-only like the create flow's server round trip; returns the new exam. */
@@ -224,6 +248,7 @@ export const examRepository = {
       enqueueOrThrow(err, `/exams/${id}`, 'DELETE', undefined, headers);
     }
     await this.deleteLocalCascade(id, { group });
+    emitExamChanged(id);
   },
 };
 

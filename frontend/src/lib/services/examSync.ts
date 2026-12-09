@@ -1,12 +1,21 @@
+/** Exam overviews and the local exam mirror (issue #414, docs/dev/ui_shell.md "Home"): lists render from `GET /exams/summaries`; the encrypted mirror of the full exams is refreshed afterwards in the background. */
 import { get } from 'svelte/store';
+import { noteKnownExams } from '#lib/analytics/statisticsSync';
 import { api } from '#lib/api/client';
+import { EXAM_CODEC, EXERCISE_CODEC, type RecordCodec } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
-import { decryptExam, encryptExam, encryptExercise } from '#lib/db/dbEncryption';
-import { mapApiToExamRecord } from '#lib/exam/examMapping';
+import { decryptExam, decryptExercise, encryptExam, encryptExercise } from '#lib/db/dbEncryption';
+import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import { examRepository } from '#lib/repositories/examRepository';
 import { offlineQueue } from '#lib/services/offlineQueue';
+import { examChanges } from '#lib/stores/examChanges';
+import { whenIdle } from '#lib/utils/idle';
 import { isServerBacked } from '#lib/utils/serverBacked';
+
+/** Another browser's edits reach the mirror at most this late; this tab's own writes mark it stale at once. */
+const MIRROR_MAX_AGE_MS = 10 * 60 * 1000;
 
 /** Exam ids whose creation sits in the offline queue and has not reached the server yet. */
 function pendingExamIdsInQueue(): Set<string> {
@@ -15,6 +24,59 @@ function pendingExamIdsInQueue(): Set<string> {
       .filter((req) => req.url === '/exams' && req.method === 'POST' && req.body?.id)
       .map((req) => req.body.id)
   );
+}
+
+/** A record created offline: no results on the server yet. */
+function asSummary(exam: ExamRecord): ExamSummary {
+  return { ...exam, exerciseCount: 0, studentCount: 0, submissionCount: 0, gradedCount: 0, openObjectionCount: 0 };
+}
+
+async function decryptedLocalExams(key: CryptoKey | null, ids?: string[]): Promise<ExamRecord[]> {
+  const rows = ids ? (await db.exams.bulkGet(ids)).filter((r): r is ExamRecord => !!r) : await db.exams.toArray();
+  return Promise.all(rows.map((e) => decryptExam(e, key)));
+}
+
+export interface ExamOverview {
+  exams: ExamSummary[];
+  /** The server list failed: `exams` is this browser's last copy, with no counts. */
+  failed: boolean;
+}
+
+/** The exam list for overviews (home, `/exams`): the server's summaries plus exams created offline and still queued. A failed read answers this browser's copy with `failed`, else a rejected request would read as "all my data is gone"; it never throws. */
+export async function loadExamOverview(key: CryptoKey | null): Promise<ExamOverview> {
+  if (!isServerBacked()) return { exams: (await decryptedLocalExams(key)).map(asSummary), failed: false };
+  const pending = [...pendingExamIdsInQueue()];
+  // Only queued creations are read locally; in the common case nothing is decrypted at all.
+  const localPending = pending.length ? decryptedLocalExams(key, pending).catch(() => []) : Promise.resolve([]);
+  try {
+    const remote = await examRepository.getSummaries();
+    const known = new Set(remote.map((e) => e.id));
+    noteKnownExams([...known]);
+    return { exams: [...remote, ...(await localPending).filter((e) => !known.has(e.id)).map(asSummary)], failed: false };
+  } catch (err) {
+    console.warn('Failed to fetch exam summaries, falling back to IDB:', err);
+    const local = await decryptedLocalExams(key).catch(() => []);
+    return { exams: local.map(asSummary), failed: true };
+  }
+}
+
+/** Every field a codec stores, in a fixed order: equal strings mean the stored row needs no rewrite. */
+function fingerprint<T>(record: T, codec: RecordCodec<T>): string {
+  return JSON.stringify([...codec.plain, ...codec.sealed].map((f) => record[f] ?? null));
+}
+
+/** The records whose stored copy differs (or is missing or unreadable); only these are sealed and written again. */
+async function changedRecords<T extends { id: string; decryptFailed?: unknown }>(
+  records: T[],
+  stored: (T | undefined)[],
+  codec: RecordCodec<T>,
+  open: (row: T) => Promise<T>
+): Promise<T[]> {
+  const opened = await Promise.all(stored.map((row) => (row ? open(row) : undefined)));
+  return records.filter((rec, i) => {
+    const old = opened[i];
+    return !old || old.decryptFailed || fingerprint(old, codec) !== fingerprint(rec, codec);
+  });
 }
 
 /** Exercises, junction records and MC groups embedded in the server's exam list, as local rows. */
@@ -64,56 +126,50 @@ async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: any
   await db.examMcGroups.bulkDelete(staleGroups.map((group) => group.id));
 }
 
-/** Mirrors the server's exam list, exercises, links and MC groups into IndexedDB and purges what the server no longer knows (except exams in the offline queue). */
-async function mirrorRemoteExams(remoteExamsRaw: any[], localExams: ExamRecord[], key: CryptoKey | null): Promise<ExamRecord[]> {
+/** Mirrors the server's full exam list, exercises, links and MC groups into IndexedDB and purges what the server no longer knows (except exams in the offline queue). Only changed rows are sealed and written. The mirror serves offline and failed-read fallbacks, the analytics page's exercise links, archive conflict checks and MC groups for graded PDFs. */
+export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
+  const remoteExamsRaw = (await api.get('/exams', { silentError: true })) as any[];
   const remoteExams: ExamRecord[] = remoteExamsRaw.map(mapApiToExamRecord);
+  const remoteIds = new Set(remoteExams.map((e) => e.id));
   const pendingExamIds = pendingExamIdsInQueue();
 
-  // Merge remote and local exams (preserve only local IDB exams pending offline sync)
-  const remoteIds = new Set(remoteExams.map((e) => e.id));
-  const pendingLocalExams = localExams.filter((e) => !remoteIds.has(e.id) && pendingExamIds.has(e.id));
-  const staleIds = localExams.filter((e) => !remoteIds.has(e.id) && !pendingExamIds.has(e.id)).map((e) => e.id);
-
-  // Purge deleted/stale exams from local IDB
+  const staleIds = ((await db.exams.toCollection().primaryKeys()) as string[]).filter((id) => !remoteIds.has(id) && !pendingExamIds.has(id));
   await db.exams.bulkDelete(staleIds);
   await db.exercises.where('examId').anyOf(staleIds).delete();
   await db.examExercises.where('examId').anyOf(staleIds).delete();
 
   // Pending local exams are already stored (and may not decrypt): only the server's rows are written.
-  const encryptedExams = await Promise.all(remoteExams.map((ex) => encryptExam(ex, key)));
-  await db.exams.bulkPut(encryptedExams);
+  const changedExams = await changedRecords(remoteExams, await db.exams.bulkGet(remoteExams.map((e) => e.id)), EXAM_CODEC, (row) => decryptExam(row, key));
+  if (changedExams.length) await db.exams.bulkPut(await Promise.all(changedExams.map((ex) => encryptExam(ex, key))));
 
-  // Also sync remote exercises, junction records and MC groups to IndexedDB for offline export — nothing else writes these tables in all-server mode, so without this a .bgproj export ships them empty.
+  // Nothing else writes these tables in all-server mode, so without this they stay empty.
   const { remoteExercises, junctionRecords, mcGroupRecords } = flattenRemoteStructure(remoteExamsRaw);
-  if (remoteExercises.length > 0) {
-    const encExercises = await Promise.all(remoteExercises.map((ex) => encryptExercise(ex, key)));
-    await db.exercises.bulkPut(encExercises);
-  }
-  const syncedExamIds = remoteExamsRaw.map((e: any) => e.id).filter(Boolean);
-  await pruneStaleStructure(syncedExamIds, junctionRecords, mcGroupRecords);
-  if (junctionRecords.length > 0) {
-    await db.examExercises.bulkPut(junctionRecords);
-  }
-  if (mcGroupRecords.length > 0) {
-    await db.examMcGroups.bulkPut(mcGroupRecords);
-  }
-  return [...remoteExams, ...pendingLocalExams];
+  const changedExercises = await changedRecords(remoteExercises, await db.exercises.bulkGet(remoteExercises.map((e) => e.id)), EXERCISE_CODEC, (row) => decryptExercise(row, key));
+  if (changedExercises.length) await db.exercises.bulkPut(await Promise.all(changedExercises.map((ex) => encryptExercise(ex, key))));
+  await pruneStaleStructure(remoteExamsRaw.map((e: any) => e.id).filter(Boolean), junctionRecords, mcGroupRecords);
+  if (junctionRecords.length > 0) await db.examExercises.bulkPut(junctionRecords);
+  if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
 }
 
-/** The exam list as the dashboard shows it. In server-backed modes the server is authoritative: fetched and mirrored into IndexedDB (for offline export), local leftovers it no longer knows are purged (except exams in the offline queue). A failed fetch returns the local copy with `failed: true`, else a rejected request would read as "all my data is gone". */
-export async function loadSyncedExams(key: CryptoKey | null): Promise<{ exams: ExamRecord[]; failed: boolean }> {
-  // IndexedDB itself: examRepository.getAll() answers with the server list, which made the purge and the pending-exam merge below compare the server with itself.
-  const localExams = await Promise.all((await db.exams.toArray()).map((e) => decryptExam(e, key)));
+let mirroredAt = 0;
+let mirrorRun: Promise<void> | null = null;
+let seenChange = get(examChanges).seq;
+examChanges.subscribe((change) => {
+  if (change.seq !== seenChange) mirroredAt = 0;
+  seenChange = change.seq;
+});
 
-  if (!isServerBacked()) return { exams: localExams, failed: false };
-  try {
-    // Silent: the catch below falls back to what is in IndexedDB and the banner reports the failure in place. The global modal on top of that is the same error told twice.
-    const remoteExamsRaw = (await api.get('/exams', { silentError: true })) as any[];
-    return { exams: await mirrorRemoteExams(remoteExamsRaw, localExams, key), failed: false };
-  } catch (apiErr) {
-    console.warn('Failed to fetch remote exams, falling back to IDB:', apiErr);
-    // Local copy plus the `failed` flag: all-server caches nothing, so without the banner a rejected request is indistinguishable from an empty account (a session problem read as "all my data is gone").
-    return { exams: localExams, failed: true };
-  }
+/** Refreshes the mirror once the page is idle, unless it is fresh (no exam write in this tab since, younger than `MIRROR_MAX_AGE_MS`) or a refresh runs; failures only warn. */
+export function scheduleExamMirror(key: CryptoKey | null): () => void {
+  if (!isServerBacked()) return () => {};
+  return whenIdle(() => {
+    if (mirrorRun || Date.now() - mirroredAt < MIRROR_MAX_AGE_MS) return;
+    const started = Date.now();
+    mirrorRun = syncExamMirror(key)
+      .then(() => {
+        mirroredAt = started;
+      })
+      .catch((err) => console.warn('Exam mirror not refreshed:', err))
+      .finally(() => (mirrorRun = null));
+  }, { delayMs: 1000 });
 }
-

@@ -224,7 +224,8 @@ async function rekeyLocal(sessionKey: CryptoKey): Promise<boolean> {
 async function rekeyServer(): Promise<boolean> {
   // Best effort: whatever is still queued afterwards is rewritten with the rename.
   await flushOfflineQueue().catch(() => undefined);
-  const exams = await api.get<{ id: string; pseudonym_version?: number }[]>('/exams', { silentError: true });
+  // Summaries carry the version without templates and exercises: this runs on every boot before routes mount (issue #414); the re-key itself needs only the id.
+  const exams = await api.get<{ id: string; pseudonym_version?: number }[]>('/exams/summaries', { silentError: true });
   let changed = false;
   for (const exam of exams) {
     const version = serverVersion(exam);

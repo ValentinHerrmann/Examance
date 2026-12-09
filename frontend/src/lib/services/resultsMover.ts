@@ -18,12 +18,12 @@ import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, Submissio
 import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
 import { joinKey } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
-import { submissionServerPayload } from '#lib/repositories/submissionRepository';
+import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
 import { gradebookServerReads, gradebookServerWriters, newestPerStudent } from '#lib/repositories/gradebookRepository';
 import { newTrashGroup } from '#lib/trash/group';
 import { participationServerReads, participationServerWriters } from '#lib/repositories/participationRepository';
-import { mapApiToStudentRecord, mapApiToSubmissionRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
+import { mapApiToStudentRecord, scoreFromApi, scoreToApi } from '#lib/repositories/resultMapping';
 import { fromApi as reviewFromApi, toApi as reviewToApi } from '#lib/repositories/reviewRepository';
 import { saveAccountStorageMode } from '#lib/stores/capabilities';
 import { sessionStore } from '#lib/stores/session';
@@ -90,15 +90,15 @@ async function readServer(examId: string): Promise<ExamResults> {
   const k = key();
   const [rawStudents, rawSubmissions, rawScores, rawReviews] = await Promise.all([
     api.get<any[]>(`/exams/${examId}/students`, { silentError: true }),
-    // Annotations are opt-in too (issue #414): without them the move would drop every marks layer.
-    api.get<any[]>(`/exams/${examId}/submissions?include_scans=true&include_annotations=true`, { silentError: true }),
+    // Scans and annotations are opt-in (issue #414): without them the move would drop every scan and marks layer.
+    fetchServerSubmissions(examId, { includeScans: true, includeAnnotations: true }),
     api.get<any[]>(`/exams/${examId}/scores`, { silentError: true }),
     api.get<any[]>(`/exams/${examId}/grading-reviews`, { silentError: true }),
   ]);
   return {
     students: await Promise.all(rawStudents.map((s) => decryptStudent(mapApiToStudentRecord(s, examId), k))),
     // Server submissions carry the scan sealed and the total in plaintext: already "decrypted" shape.
-    submissions: rawSubmissions.map((s) => mapApiToSubmissionRecord(s, examId)),
+    submissions: rawSubmissions,
     scores: await Promise.all(rawScores.map((s) => decryptScore(scoreFromApi(s), k))),
     reviews: await Promise.all(rawReviews.map((r) => decryptReview(reviewFromApi(r), k))),
   };

@@ -1,5 +1,6 @@
 /** The Trash page's model (issue #125): server and browser entries merged by group, labelled for display, restored and erased together. */
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
+import { emitExamChanged } from '#lib/stores/examChanges';
 import { get } from 'svelte/store';
 import { sessionStore } from '#lib/stores/session';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
@@ -167,7 +168,10 @@ export async function restoreGroup(group: TrashGroupView): Promise<RestoreResult
     }
   } finally {
     // Restored results count again (issue #238), also when a later part failed after the server part came back.
-    for (const examId of new Set(group.items.flatMap((item) => (item.examId ? [item.examId] : [])))) markStatisticsDirty(examId);
+    for (const examId of new Set(group.items.flatMap((item) => (item.examId ? [item.examId] : [])))) {
+      markStatisticsDirty(examId);
+      emitExamChanged(examId);
+    }
   }
   return result;
 }

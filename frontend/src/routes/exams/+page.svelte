@@ -10,12 +10,11 @@
 
   import { examRepository } from '#lib/repositories/examRepository';
   import { exerciseRepository } from '#lib/repositories/exerciseRepository';
-  import { submissionRepository } from '#lib/repositories/submissionRepository';
   import { goto } from '$app/navigation';
   import { t, translate } from '#lib/i18n';
-  import { loadSyncedExams } from '#lib/services/examSync';
-  import { computeExamStats, type ExamStats } from '#lib/utils/examStats';
-  import { studentRepository } from '#lib/repositories/studentRepository';
+  import { loadExamOverview, scheduleExamMirror } from '#lib/services/examSync';
+  import { loadResultCounts } from '#lib/exam/examCounts';
+  import type { ExamStats } from '#lib/utils/examStats';
   import { createExpandSet } from '#lib/utils/expandSet';
   import { createLazyMap } from '#lib/utils/lazyMap';
   import { loadExamLogoPreview, type ExamLogoPreview } from '#lib/latex/logo';
@@ -47,7 +46,7 @@
   // The submission read failed: the per-exam figures are unknown, which is not "no submissions".
   let statsLoadFailed = $state(false);
   let examStatsMap = $state.raw(new Map<string, ExamStats>());
-  // Students per exam for the cards' progress row; empty when the read failed (the row then leaves students out).
+  // Students per exam for the cards' progress row; empty when the read failed (`statsKnown` then leaves the figures out).
   let studentCounts = $state.raw(new Map<string, number>());
   let isImporting = $state(false);
   let importStatus = $state('');
@@ -154,28 +153,24 @@
   async function doRefreshExams() {
     await awaitSessionReady();
     const key = get(sessionStore).sessionKey;
-    const { exams: loaded, failed } = await loadSyncedExams(key);
+    const { exams: loaded, failed } = await loadExamOverview(key);
     exams = loaded;
     examsLoadFailed = failed;
 
     try {
-      // `exams` is already loaded above; passing it stops this from fetching /exams a second time on every dashboard render.
-      const allSubmissions = await submissionRepository.getAll(key, exams);
-      examStatsMap = computeExamStats(allSubmissions);
+      // The summaries carry the counts (issue #414); hybrid counts this browser's results instead.
+      const counts = await loadResultCounts(key, Promise.resolve(failed ? null : loaded));
+      examStatsMap = counts.stats;
+      studentCounts = counts.students;
       statsLoadFailed = false;
     } catch (e) {
-      console.warn('Could not load submission stats for dashboard:', e);
+      console.warn('Could not load the exam counts for the list:', e);
       examStatsMap = new Map();
+      studentCounts = new Map();
       statsLoadFailed = true;
     }
-    try {
-      const counts = new Map<string, number>();
-      for (const st of await studentRepository.getAll(key)) counts.set(st.examId, (counts.get(st.examId) ?? 0) + 1);
-      studentCounts = counts;
-    } catch (e) {
-      console.warn('Could not load students for dashboard:', e);
-      studentCounts = new Map();
-    }
+    // The full exam mirror (offline copy, analytics links) refreshes once the list is shown.
+    scheduleExamMirror(key);
 
     for (const exam of exams) {
       if (exam.retentionUntil) {
@@ -368,7 +363,7 @@
       <Alert severity="danger" class="mb-6">{$t("dashboard.loadFailed")}</Alert>
     {/if}
 
-    {#if statsLoadFailed}
+    {#if statsLoadFailed && !examsLoadFailed}
       <Alert severity="danger" class="mb-6">{$t("dashboard.statsLoadFailed")}</Alert>
     {/if}
 
