@@ -28,9 +28,12 @@ async function fetchOk(url: string): Promise<Response> {
 const FRESH_ID_TABLES = ['courses', 'rosterStudents', 'courseEnrolments', 'gradeItems', 'gradeEntries', 'participationNotes', 'criterionSheets'];
 
 /** The payload text with every course, course student, enrolment, grade, note and sheet under a fresh id; ids are UUIDs, which never occur inside base64, so a text replace reaches every link (seats, teams, sheet uses, exam links). */
+// Only UUIDs are safe to replace as text; a short id like 'e' would hit every key containing that letter.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function withFreshRosterIds(text: string): string {
   const parsed = JSON.parse(text) as Record<string, any>;
-  const ids = FRESH_ID_TABLES.flatMap((table) => (parsed[table] ?? []) as { id: string }[]).map((row) => row.id).filter(Boolean);
+  const ids = FRESH_ID_TABLES.flatMap((table) => (parsed[table] ?? []) as { id: string }[]).map((row) => row.id).filter((id) => UUID.test(id ?? ''));
   return ids.reduce((acc: string, id: string) => acc.replaceAll(id, crypto.randomUUID()), text);
 }
 
