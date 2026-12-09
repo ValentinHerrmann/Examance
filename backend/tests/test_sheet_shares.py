@@ -144,7 +144,8 @@ async def test_sheet_mail_uses_sheet_wording_and_records_status(
     assert [(s["student_key"], s["status"]) for s in statuses] == [(STUDENT, "sent")]
     assert (await client.get(_base(course_id, OTHER_SCOPE) + "/deliveries")).json() == []
     assert (await client.delete(f"/api/v1/courses/{course_id}")).status_code == 204
-    assert (await db.execute(select(ResultDelivery))).all() == []
+    left = select(ResultDelivery).where(ResultDelivery.course_id == uuid.UUID(course_id))
+    assert (await db.execute(left)).all() == []
 
 
 @pytest.mark.asyncio

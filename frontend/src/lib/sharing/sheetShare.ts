@@ -8,11 +8,10 @@ import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/s
 import type { ExamFileFields } from '#lib/export/fileName';
 import { logExportAction } from '#lib/gdpr/exportAudit';
 import { isUnconfirmedAgentEntry } from '#lib/gradebook/agentGrades';
-import { filledSheets, renderFilledSheetPdf } from '#lib/gradebook/rubricPrint';
+import { filledSheets, renderFilledSheetPdf, sheetStudents } from '#lib/gradebook/rubricPrint';
 import { rubricProgress } from '#lib/gradebook/rubrics';
-import { slotOf, type PlanRow } from '#lib/gradebook/sheetPlan';
+import type { PlanRow } from '#lib/gradebook/sheetPlan';
 import { translate } from '#lib/i18n';
-import { formatDate } from '#lib/utils/format';
 import { formatStudentName } from '#lib/utils/studentQr';
 import type { Recipient } from './channels';
 import { latestDeliveries, openRun, sessionKeys, type RunRecipient, type SendOptions, type ShareListing, type ShareOutcome, type ShareProgress } from './sendRun';
@@ -86,15 +85,7 @@ export async function shareSheets(source: SheetUseSource, options: SendOptions, 
   const keys = await Promise.all(source.members.map((m) => rosterShareKey(m.student.id)));
   const chosen = source.members.flatMap((m, i) => (options.studentKeys.has(keys[i]) ? [{ member: m, recipient: { student: recipientOf(m), key: keys[i], name: nameOf(m) } }] : []));
   // Throws while an agent grade among them is unconfirmed, before anything leaves the app.
-  const sheets = filledSheets(
-    source.items,
-    chosen.map(({ member }) => {
-      const slot = slotOf(source.rows, member.student.id)?.slot;
-      return { id: member.student.id, name: member.student.studentName ?? '', date: slot?.date ? formatDate(slot.date) : undefined, topic: slot?.topic };
-    }),
-    source.entryOf,
-    source.scheme
-  );
+  const sheets = filledSheets(source.items, sheetStudents(chosen.map(({ member }) => member.student.id), source.members, source.rows), source.entryOf, source.scheme);
   const run = await openRun(options, { owner, title: source.title || translate('gradebook.sheetUse.title'), files: filesOf(source), header: { kind: 'sheet' } }, chosen.map((c) => c.recipient));
   const reachable = new Set(run.reachable.map((r: RunRecipient) => r.key));
   await logExportAction(source.courseId, 'SHARE', key, 'Criterion sheet share');
@@ -112,12 +103,7 @@ export async function shareSheets(source: SheetUseSource, options: SendOptions, 
   return run.finish(progress);
 }
 
-/** Revokes the given links of the use, or all of them. */
-/** A deleted sheet use: its links end with it (best effort; an unrevoked link still expires). */
+/** Before a sheet use is deleted: its links end first, so a failure leaves the use (and a way to retry) in place. */
 export async function revokeSheetUse(item: GradeItemRecord): Promise<void> {
-  try {
-    await revokeAllResultShares(await sheetOwner(item.courseId, item.rubricGroup ?? item.id));
-  } catch (err) {
-    console.warn('Could not revoke the sheet links:', err);
-  }
+  await revokeAllResultShares(await sheetOwner(item.courseId, item.rubricGroup ?? item.id));
 }

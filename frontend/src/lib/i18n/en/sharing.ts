@@ -137,6 +137,7 @@ export const sharing: Translations['sharing'] = {
         stopWaiting: 'Stop waiting',
         undelivered: '{count} students not reached',
         undeliveredHint: 'The message did not reach them. Correct the address or Artemis id on the Students page and send to them again.',
+        undeliveredHintSheet: 'The message did not reach them. Correct the address or Artemis id in the course\'s student list and send to them again.',
         selectUndelivered: 'Select students not reached',
         notMonitored: 'This server does not watch for returned e-mails. "Sent" only means the mail server accepted the message.',
         badge: '{count} not reached',

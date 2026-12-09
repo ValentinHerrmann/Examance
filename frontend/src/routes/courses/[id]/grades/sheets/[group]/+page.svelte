@@ -161,7 +161,7 @@
       {:else if tab === "results"}
         <ResultsTab {scheme} {items} {members} {rows} {writer} onOpen={(student) => setTab("grade", { student })} />
       {:else if tab === "send"}
-        <SendTab {courseId} courseTitle={course.title} {group} {title} {scheme} {items} {members} {rows} {writer} />
+        {#key group}<SendTab {courseId} courseTitle={course.title} {group} {title} {scheme} {items} {members} {rows} {writer} />{/key}
       {:else}
         <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
       {/if}

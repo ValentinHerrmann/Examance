@@ -15,6 +15,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.result_delivery import ResultDelivery
 from app.models.teacher import Teacher
 from app.services import account_mail, ephemeral_store, result_deliveries
 from app.services import email as email_svc
@@ -118,6 +119,13 @@ class _Step:
     mail: account_mail.Mail | None = None
 
 
+def _forward_path(row: ResultDelivery) -> str:
+    """Where the forward's button leads: the exam, or the course page, which opens the sheet use's Send tab by its scope key."""
+    if row.exam_id is not None:
+        return f"/exam/{row.exam_id}"
+    return f"/courses/{row.course_id}/grades?sheet={row.scope_key}"
+
+
 async def _route(db: AsyncSession, raw: bytes) -> _Step:
     """The database part of one message: record the bounce and pick the forward, without sending anything."""
     if is_own_forward(raw):
@@ -136,8 +144,7 @@ async def _route(db: AsyncSession, raw: bytes) -> _Step:
     teacher = await db.get(Teacher, row.teacher_id)
     if teacher is None:
         return _Step(matched=True)
-    path = f"/exam/{row.exam_id}" if row.exam_id is not None else f"/courses/{row.course_id}/grades"
-    link = account_mail.frontend_link(path)
+    link = account_mail.frontend_link(_forward_path(row))
     mail = account_mail.bounce_forward_mail(teacher.email, link, raw, forward_message_id())
     return _Step(matched=True, mail=mail)
 

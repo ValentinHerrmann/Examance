@@ -35,9 +35,15 @@
     busy = true;
     error = "";
     try {
+      if (items[0]) {
+        try {
+          await revokeSheetUse(items[0]);
+        } catch (err) {
+          throw new Error(`${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim(), { cause: err });
+        }
+      }
       const group = newTrashGroup();
       for (const i of items) await gradeItemRepository.delete(i.id, { group }, courseTitle); // NOSONAR: one column at a time, one trash group
-      if (items[0]) await revokeSheetUse(items[0]);
       confirm = false;
       onDeleted();
     } catch (err) {

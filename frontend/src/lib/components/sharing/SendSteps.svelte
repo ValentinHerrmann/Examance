@@ -121,7 +121,7 @@
 
 {#if form.undeliveredCount && !form.running && undeliveredDismissed !== form.undeliveredCount}
   <Alert severity="warning" title={$t("sharing.delivery.undelivered", { count: form.undeliveredCount })} onDismiss={() => (undeliveredDismissed = form.undeliveredCount)}>
-    <p>{$t("sharing.delivery.undeliveredHint")}</p>
+    <p>{$t(examId ? "sharing.delivery.undeliveredHint" : "sharing.delivery.undeliveredHintSheet")}</p>
     {#snippet actions()}
       <Button size="sm" variant="outlined" severity="secondary" disabled={!!form.waiting} onClick={() => form.selectUndelivered()}>{$t("sharing.delivery.selectUndelivered")}</Button>
     {/snippet}
@@ -217,6 +217,7 @@
     includeCode={form.includeCode && form.factor !== "none" && !form.sendsPdf}
     artemis={form.artemisCourse ? { ...form.artemisCourse, mode: form.artemisMode } : null}
     {keptNames}
+    sheet={!examId}
     onConfirm={start}
     onCancel={() => (previewing = false)}
   />

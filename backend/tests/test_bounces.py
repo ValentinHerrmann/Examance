@@ -11,6 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.course import Course
 from app.models.exam import Exam
 from app.models.result_delivery import ResultDelivery
 from app.services import account_mail, bounces, result_deliveries
@@ -155,6 +156,26 @@ async def test_late_bounce_is_forwarded_to_the_teacher(
     assert [m.to for m in mailbox["sent"]] == ["bounce-late@example.com"]
     assert mailbox["sent"][0].envelope.attachment == mailbox["inbox"][0]
     assert mailbox["deleted"] == ["0"]
+
+
+@pytest.mark.asyncio
+async def test_late_sheet_bounce_links_to_the_sheet_use(
+    client: AsyncClient, db: AsyncSession, mailbox: dict[str, Any]
+) -> None:
+    teacher = await sign_in(client, db, "bounce-sheet@example.com")
+    course = Course(id=uuid.uuid4(), teacher_id=teacher.id, title="10a")
+    db.add(course)
+    await db.flush()
+    token = uuid.uuid4().hex
+    owner = ShareOwner.sheet(course.id, "c" * 64)
+    await result_deliveries.record(db, teacher.id, owner, "d" * 64, "email", "sent", mail_token=token)
+    row = await result_deliveries.by_token(db, token)
+    assert row is not None
+    row.watch_until = datetime.now(UTC) - timedelta(seconds=1)
+    await db.commit()
+    mailbox["inbox"] = [_dsn(token)]
+    assert await bounces.poll_bounces(db)
+    assert f"/courses/{course.id}/grades?sheet={'c' * 64}" in mailbox["sent"][0].text
 
 
 @pytest.mark.asyncio

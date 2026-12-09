@@ -135,6 +135,7 @@ export const sharing = {
         stopWaiting: 'Nicht mehr warten',
         undelivered: '{count} Schüler nicht erreicht',
         undeliveredHint: 'Die Nachricht kam bei ihnen nicht an. Korrigiere die Adresse oder Artemis-ID auf der Schülerseite und sende ihnen erneut.',
+        undeliveredHintSheet: 'Die Nachricht kam bei ihnen nicht an. Korrigiere die Adresse oder Artemis-ID in der Schülerliste des Kurses und sende ihnen erneut.',
         selectUndelivered: 'Nicht erreichte auswählen',
         notMonitored: 'Dieser Server überwacht keine zurückkommenden E-Mails. „Gesendet“ heißt nur, dass der Mailserver die Nachricht angenommen hat.',
         badge: '{count} nicht erreicht',

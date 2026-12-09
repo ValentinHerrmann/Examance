@@ -25,11 +25,6 @@ class ShareOwner:
         return cls(course_id=course_id, scope_key=scope_key)
 
     @property
-    def group(self) -> str:
-        """The blob group of the owner's share files: its exam or course id."""
-        return str(self.exam_id or self.course_id)
-
-    @property
     def audit_target(self) -> uuid.UUID:
         target = self.exam_id or self.course_id
         assert target is not None  # noqa: S101 - the constructors always set one

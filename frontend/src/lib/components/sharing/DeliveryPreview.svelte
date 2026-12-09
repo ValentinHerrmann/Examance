@@ -1,7 +1,7 @@
 <script lang="ts">
   /** The last step before results leave Examance by e-mail or Artemis (issue #209): who gets what at which address, who is skipped and why, and which data is used, passed on and stored where. */
   import { faPaperPlane } from "@fortawesome/free-solid-svg-icons";
-  import { LOCALE_LABELS, t } from "#lib/i18n";
+  import { LOCALE_LABELS, t, type TranslationKey } from "#lib/i18n";
   import type { Locale } from "#lib/i18n/types";
   import { Alert, Button, Modal, TableScroller } from "#lib/components/ui";
   import type { ArtemisCourse } from "#lib/api/integrations";
@@ -21,23 +21,27 @@
     artemis: (ArtemisCourse & { mode: ArtemisMode }) | null;
     /** Students whose current link, with an open objection, the new link replaces (issue #226). */
     keptNames?: string[];
+    /** A filled criterion sheet rather than a graded exam (issue #427). */
+    sheet?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
   }
 
-  let { channel, students, factor, language, includeCode, artemis, keptNames = [], onConfirm, onCancel }: Props = $props();
+  let { channel, students, factor, language, includeCode, artemis, keptNames = [], sheet = false, onConfirm, onCancel }: Props = $props();
 
   let sendsPdf = $derived(channelSendsPdf(channel.id, artemis?.mode ?? "link"));
   let blocked = $derived(new Map(incompatibleStudents(sendsPdf ? null : factor, channel, students.map((s) => s.student)).map((b) => [b.student, b.reason])));
   let reachable = $derived(students.filter((s) => !blocked.has(s.student)));
 
   const recipient = (s: ShareStudent) => (channel.id === "email" ? (s.student.email ?? "") : `${$t("lms.preview.artemisUser")} ${artemisIdOf(s.student) ?? ""}`);
-  let what = $derived(sendsPdf ? $t("lms.preview.whatPdf") : $t(factor === "code" ? "lms.preview.whatLinkCode" : "lms.preview.whatLinkSticker"));
+  let pdfKey: TranslationKey = $derived(sheet ? "lms.preview.whatSheetPdf" : "lms.preview.whatPdf");
+  let linkKey: TranslationKey = $derived(factor === "code" ? "lms.preview.whatLinkCode" : "lms.preview.whatLinkSticker");
+  let what = $derived($t(sendsPdf ? pdfKey : linkKey));
 </script>
 
 <Modal open={true} size="large" title={$t("lms.preview.title")} onClose={onCancel}>
   <div class="flex min-w-0 flex-col gap-4">
-    <p class="m-0 text-sm text-muted">{$t("lms.preview.intro", { count: reachable.length })}</p>
+    <p class="m-0 text-sm text-muted">{$t(sheet ? "lms.preview.introSheet" : "lms.preview.intro", { count: reachable.length })}</p>
     <TableScroller maxHeight="max-h-72">
       <table class="data-table data-table-compact w-full">
         <thead>
