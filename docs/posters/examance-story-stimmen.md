@@ -21,19 +21,19 @@ footer: 'Examance 0.10.1 (Beta) · Frau Berger ist erfunden, ihre Sätze auch ·
 
 <div class="qcell">
 <div class="vis"><div class="snips mini"><figure><img class="chip" src="../screenshots/story/snippet-math-chip.png"><img class="out" src="../screenshots/story/snippet-math.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-cs-chip.png"><img class="out" src="../screenshots/story/snippet-cs.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-phys-chip.png"><img class="out" src="../screenshots/story/snippet-phys.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-chem-chip.png"><img class="out" src="../screenshots/story/snippet-chem.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-bio-chip.png"><img class="out" src="../screenshots/story/snippet-bio.png"></figure><figure><img class="chip" src="../screenshots/story/snippet-lang-chip.png"><img class="out" src="../screenshots/story/snippet-lang.png"></figure></div></div>
-<p class="quote">LaTeX? Nie gelernt. Brauche ich auch nicht.</p>
+<p class="quote">Ich habe nie LaTeX gelernt und brauche es hier auch nicht.</p>
 <p class="small">Die Vorlage setzt Kopf, Punkte und Lösungsblatt; Bausteine per Klick, getippt direkt auf der Seite; Gruppe B füllt Examance mit punktgleichen Varianten, der Nachtermin wird eine eigene Version. Entwürfe liefert auf Wunsch Ihr KI-Agent, Examance selbst enthält keine KI.</p>
 </div>
 
 <div class="qcell">
 <div class="vis"><div class="duo"><div class="device window" style="width:400px"><img src="../screenshots/promo/gradebook.jpg"></div><div class="phones"><div class="device phone"><img src="../screenshots/promo/phone-seat.jpg"></div><span class="tap">Tipp auf<br>den Platz<b>→</b></span><div class="device phone"><img src="../screenshots/promo/phone-seat-note.jpg"></div></div></div></div>
-<p class="quote">Abtippen? Die Noten stehen schon im Notenbuch.</p>
+<p class="quote">Die Noten stehen schon im Notenbuch, ich tippe nichts ab.</p>
 <p class="small">Klausuren tragen sich selbst ein, Referate bewerten Sie mit dem Bogen, die Mitarbeit tippen Sie am Handy direkt am Platz, lückenlos protokolliert.</p>
 </div>
 
 <div class="qcell">
 <div class="vis"><div class="lockcard"><img class="ico" src="promo/lock.svg"><div class="chips"><span>Namen</span><span>Scans</span><span>Anmerkungen</span><span>Notenbuch</span></div><p class="small" style="margin:10px 0 0">liegen auf dem Server nur verschlüsselt</p></div></div>
-<p class="quote">Die Schülerdaten kann nur ich lesen. Nicht einmal der Server.</p>
+<p class="quote">Die Schülerdaten kann nur ich lesen, der Server nicht.</p>
 <p class="small">Ihr Browser verschlüsselt sie, bevor sie gespeichert werden. Auf Wunsch bleiben die Ergebnisse nur in diesem Browser.</p>
 </div>
 

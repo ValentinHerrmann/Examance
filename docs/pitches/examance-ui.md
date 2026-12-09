@@ -121,7 +121,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 <div class="row">
 <div class="text">
 
-## Druckfertig in Minuten
+## Druckfertig, mit Lösung und QR-Aufkleber
 
 - Aufgaben aus der Bibliothek hinzufügen; Punkte und Notenschlüssel stehen
 - Gesetzt in LaTeX: saubere Formeln, Code und Grafiken
@@ -136,7 +136,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Nachteilsausgleich, ohne eigene Liste
 
-<figure class="pic h440"><img src="../screenshots/story/extensions.jpg"><figcaption>Zeitzuschlag und Großdruck (A3) stehen einmal im Kurs und gelten in jeder Prüfung; <b>Timer</b> gibt die Zeiten an den Examtimer für den Beamer, <b>Nachtermin anlegen</b> plant die Nachschrift für alle, die gefehlt haben – <em>niemand wird vergessen</em></figcaption></figure>
+<figure class="pic h440"><img src="../screenshots/story/extensions.jpg"><figcaption>Zeitzuschlag und Großdruck (A3) stehen einmal im Kurs und gelten in jeder Prüfung; <b>Timer</b> gibt die Zeiten an den Examtimer für den Beamer, <b>Nachtermin anlegen</b> plant die Nachschrift für alle, die gefehlt haben</figcaption></figure>
 
 ---
 
@@ -168,7 +168,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Aufgabe für Aufgabe: jede Arbeit gleich streng
 
-<figure class="pic h440"><img src="../screenshots/story/grading-pass.jpg"><figcaption>Aufgabe 3 der ganzen Klasse hintereinander, die Musterlösung daneben – <em>gleicher Maßstab für alle</em></figcaption></figure>
+<figure class="pic h440"><img src="../screenshots/story/grading-pass.jpg"><figcaption>Aufgabe 3 der ganzen Klasse hintereinander, die Musterlösung daneben</figcaption></figure>
 
 ---
 
@@ -237,7 +237,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 ## Die Startseite sagt, was heute zu tun ist
 
-<figure class="pic h360"><img src="../screenshots/story/home.jpg"><figcaption>Offene Scans, halb bewertete Referate und unbeantwortete Einsprüche über alle Kurse – <em>nichts fällt durch</em></figcaption></figure>
+<figure class="pic h360"><img src="../screenshots/story/home.jpg"><figcaption>Offene Scans, halb bewertete Referate und unbeantwortete Einsprüche über alle Kurse</figcaption></figure>
 
 ---
 
@@ -298,7 +298,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Echte Oberfläche mit 
 
 <span class="kicker">Datenschutz eingebaut, nicht angebaut</span>
 
-## Was der Server sieht – und was nicht
+## Was der Server lesen kann
 
 <figure class="diagram" style="margin-top:6px"><img src="diagrams/what-server-sees.svg"></figure>
 

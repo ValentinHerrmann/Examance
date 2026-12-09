@@ -26,7 +26,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <span class="kicker">Überblick</span>
 
-# Was Examance ist – und was nicht
+# Was Examance ist und was nicht
 
 <div class="cols" style="margin-top:6px">
 <div class="card">
@@ -305,7 +305,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <span class="kicker">Datenklassen</span>
 
-# Was der Server sieht – und was nicht
+# Was der Server lesen kann
 
 <figure class="diagram" style="margin-top:6px"><img src="diagrams/what-server-sees.svg"></figure>
 
@@ -399,7 +399,7 @@ footer: 'Examance 0.10.1 (Beta) · Stand Dezember 2026 · Screenshots: echte Obe
 
 <span class="kicker">Rollen</span>
 
-# Was die Administration kann – und was nicht
+# Was die Administration darf
 
 <figure class="diagram" style="margin-top:4px"><img src="diagrams/roles.svg"></figure>
 
