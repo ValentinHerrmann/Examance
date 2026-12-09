@@ -7,6 +7,7 @@ import pymupdf
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
+EXAM_10B = HERE / ".state/exam-10b.pdf"
 SHOTS = HERE / ".state/shots"
 OUT = HERE.parent / "screenshots/pitch"
 GUIDE_OUT = HERE.parent / "screenshots/guide"
@@ -59,7 +60,7 @@ def snippet_tile(key):
     px = page.load()
     for y in range(page.height):  # the editor caret mirrored onto the page is light blue; the snippets print black only
         for x in range(page.width):
-            r, g, b = px[x, y]
+            r, _, b = px[x, y]
             if b > r + 40:
                 px[x, y] = (255, 255, 255)
     ink = page.point(lambda v: 255 if v < 200 else 0).convert("L")
@@ -97,7 +98,7 @@ if sys.argv[1:] == ["story"]:
     phone = Image.open(SHOTS / "story" / "phone-note.png").convert("RGB")
     phone.crop((0, 0, phone.width, round(phone.width * 1.45))).save(STORY_OUT / "phone.jpg", quality=88, optimize=True)
     # The printed exam: page 1 of 10b's print file, sharper than any screenshot of the preview.
-    pdf_clip(HERE / ".state/exam-10b.pdf", 0, pymupdf.Rect(20, 15, 575, 330), STORY_OUT / "exam-pdf.jpg", dpi=200)
+    pdf_clip(EXAM_10B, 0, pymupdf.Rect(20, 15, 575, 330), STORY_OUT / "exam-pdf.jpg", dpi=200)
     for key in SNIPPETS:
         snippet_tile(key)
     snippet_sheet()
@@ -141,12 +142,12 @@ for name, src in GUIDE.items():
 # The MC correction line straight from the compiled exam: page 1 from the MC group's heading to its first question.
 def mc_top() -> float:
     """Top of the MC group's block on page 1 (the block may start with its score box "/ 4")."""
-    blocks = pymupdf.open(HERE / ".state/exam-10b.pdf")[0].get_text("blocks")
+    blocks = pymupdf.open(EXAM_10B)[0].get_text("blocks")
     return next(b[1] for b in blocks if any(line.startswith("(1)") for line in b[4].split("\n")))
 
 
 top = mc_top()
-pdf_clip(HERE / ".state/exam-10b.pdf", 0, pymupdf.Rect(25, top - 4, 570, top + 58), GUIDE_OUT / "exam-mc-hint.jpg")
+pdf_clip(EXAM_10B, 0, pymupdf.Rect(25, top - 4, 570, top + 58), GUIDE_OUT / "exam-mc-hint.jpg")
 if sys.argv[1:] == ["guide"]:
     print("guide", len(GUIDE) + 1)
     sys.exit()

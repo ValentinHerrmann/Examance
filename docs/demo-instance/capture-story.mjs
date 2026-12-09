@@ -3,7 +3,7 @@
 // Usage: node capture-story.mjs [name ...]; PNGs go to .state/shots/story/, assets.py story writes docs/screenshots/story/*.jpg.
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, login, BASE, SHOTS, readState, openBooklet, pickRow, solution, go, dialog, scrollTo, setCodeMirror } from './lib.mjs';
+import { open, login, SHOTS, readState, openBooklet, pickRow, solution, go, dialog, scrollTo, setCodeMirror } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const courses = readState('courses.json', {});

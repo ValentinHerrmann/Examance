@@ -3,7 +3,7 @@
 // Usage: node seed-agent.mjs [probe]   ("probe" prints the scan layout of the first booklet and stops)
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, login, BASE, STATE, ACCOUNTS, readState, writeState, openBooklet, scoreRow, settleSave, connector, createToken } from './lib.mjs';
+import { open, login, BASE, STATE, readState, writeState, openBooklet, scoreRow, settleSave, connector, createToken } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const done = readState('progress.json', {});

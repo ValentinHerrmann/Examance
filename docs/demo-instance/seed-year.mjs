@@ -35,7 +35,7 @@ const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) =>
   const members = new Set((await enrolmentRepository.getAll(key)).filter((e) => e.courseId === cid && !e.leftOn).map((e) => e.studentId));
   const students = (await rosterStudentRepository.getAll(key)).filter((s) => members.has(s.id));
   const strip = ({ payloadCt, payloadIv, updatedAt, ...rest }) => rest;
-  const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
   let written = 0;
   for (const item of items) {
     const p = plan[item.title];
@@ -44,14 +44,17 @@ const result = await page.evaluate(async ({ cid, plan, examByName, examPos }) =>
     await gradeItemRepository.save(strip({ ...item, title, date }), key);
     for (const s of students) {
       const exam = examByName[s.studentName];
-      const base = exam ? parseInt(exam, 10) + (exam.includes('+') ? -0.3 : exam.includes('-') ? 0.3 : 0) : 3;
+      const sign = { '+': -0.3, '-': 0.3 }[exam?.slice(-1)] ?? 0;
+      const base = exam ? Number.parseInt(exam, 10) + sign : 3;
       const h = hash(s.id);
       // A personal trend from −0.35 to +0.35 grades per test (most students improve a little), plus a little noise.
       const trend = ((h % 15) - 9) / 20;
       const noise = (((h >> 4) + pos * 7) % 5 - 2) / 6;
       const x = Math.min(6, Math.max(1, base + trend * (pos - examPos) + noise));
       const value = Math.round(x);
-      const tendency = x - value < -0.2 ? '+' : x - value > 0.2 ? '-' : undefined;
+      let tendency;
+      if (x - value < -0.2) tendency = '+';
+      else if (x - value > 0.2) tendency = '-';
       const old = entries.find((e) => e.itemId === item.id && e.studentId === s.id);
       // The latest Abfrage is still in progress: three students have not been asked yet.
       if (pos === 4 && h % 9 === 0) continue;

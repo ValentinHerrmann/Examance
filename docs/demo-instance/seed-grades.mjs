@@ -288,7 +288,7 @@ async function seating(names) {
   for (const [r0, c0] of [[1, 1], [1, 4], [1, 7], [4, 1], [4, 4], [4, 7]]) for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) order.push(`Reihe ${r0 + dr}, Spalte ${c0 + dc}`);
   for (const [i, name] of names.entries()) {
     await d.getByRole('button', { name, exact: true }).click(); // NOSONAR: UI steps run in order in one browser
-    await d.getByRole('button', { name: new RegExp(`^${order[i]}\\b`) }).first().click();
+    await d.getByRole('button', { name: new RegExp(String.raw`^${order[i]}\b`) }).first().click();
     await page.waitForTimeout(300);
   }
   await page.waitForTimeout(2500);
@@ -365,7 +365,7 @@ async function participation() {
     for (const name of names.slice(0, 3)) {
       const row = page.locator('li').filter({ has: page.getByText(name, { exact: true }) });
       const sel = row.locator('select');
-      const opt = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value).filter((v) => v)[0]);
+      const opt = await sel.locator('option').evaluateAll((o) => o.map((x) => x.value).find(Boolean));
       await sel.selectOption(opt); // NOSONAR: UI steps run in order in one browser
       await page.waitForTimeout(1500);
     }
@@ -384,7 +384,7 @@ async function lateScans() {
     const lines = rows.map((s) => { const [last, first] = s.name.split(', '); return `${first};${last};Teilnehmer/in${s.id};${s.email}`; });
     fs.writeFileSync(csv, ['Vorname;Nachname;ID;E-Mail-Adresse', ...lines].join('\n'));
     await page.locator('main input[type=file]').first().setInputFiles(csv);
-    await page.getByText(/\d+ neu, \d+ aktualisiert/).waitFor();
+    await page.getByText(/\d+ neu, \d{1,4} aktualisiert/).waitFor();
     await page.getByRole('button', { name: /^Übernehmen$/ }).last().click();
     await page.getByText(`Schüler (${rows.length})`).waitFor({ timeout: 30000 });
   }

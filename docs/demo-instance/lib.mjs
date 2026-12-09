@@ -309,7 +309,8 @@ export async function createToken({ contentOnly = false } = {}) {
   // Content only: the first eight permissions (exercises, exams, criterion sheets, shared material, server compile), no student data.
   if (contentOnly) for (const box of (await d.locator('input[type=checkbox]').all()).slice(0, 8)) await box.check(); // NOSONAR: UI steps run in order in one browser
   // Every permission; the local-AI confirmation appears once a student-data permission is ticked.
-  for (let round = 0; !contentOnly && round < 3; round++) {
+  const rounds = contentOnly ? 0 : 3;
+  for (let round = 0; round < rounds; round++) {
     const boxes = d.locator('input[type=checkbox]:not(:checked):not(:disabled)');
     const n = await boxes.count();
     for (let i = 0; i < n; i++) await boxes.first().check(); // NOSONAR: UI steps run in order in one browser

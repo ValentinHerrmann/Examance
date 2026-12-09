@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { open, login, shot, BASE, STATE, readState, writeState, openBooklet, enterScore, pickRow, settleSave, pastePoints, solution } from './lib.mjs';
+import { open, login, BASE, STATE, readState, writeState, openBooklet, enterScore, pickRow, settleSave, pastePoints, solution } from './lib.mjs';
 
 const ids = readState('exams.json', {});
 const done = readState('progress.json', {});
@@ -75,11 +75,11 @@ if (!done.annotated) {
   // Showcase booklet F7A9BG (plan Q2 parts 1.5 + 1): teacher stamps beside its Q2 answers that add up to the plan.
   // Positions are page fractions from the compiled exam (where mkscans.py wrote the handwriting), clicked on the rendered page.
   const show = Object.values(JSON.parse(fs.readFileSync(path.join(STATE, 'plan-10b.json'), 'utf8'))).find((p) => p.code === 'F7A9BG');
-  const [a1, a2, b1, b2] = JSON.parse(execFileSync(PY, ['-I', '-c', `
+  const [a1, a2, b1, b2] = JSON.parse(execFileSync(PY, ['-I', '-c', String.raw`
 import json, sys, pymupdf
 page = pymupdf.open(sys.argv[1])[0]
 def first_line(text):
-    y = next(b[3] + 6 for b in page.get_text("blocks") if text in b[4].replace("\\n", " "))
+    y = next(b[3] + 6 for b in page.get_text("blocks") if text in b[4].replace("\n", " "))
     return [(y + 9) / page.rect.height, (y + 26) / page.rect.height]
 print(json.dumps(first_line("Wandle die Dezimalzahl") + first_line("in eine Hexadezimalzahl um")))
 `, path.join(STATE, 'exam-10b.pdf')], { encoding: 'utf8' }));

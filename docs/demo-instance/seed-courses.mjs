@@ -44,7 +44,7 @@ async function importList(key, rows) {
     fs.writeFileSync(csv, ['Vorname;Nachname;ID;E-Mail-Adresse', ...lines].join('\n'));
     await page.locator('main input[type=file]').first().setInputFiles(csv);
   }
-  await page.getByText(/\d+ neu, \d+ aktualisiert/).waitFor();
+  await page.getByText(/\d+ neu, \d{1,4} aktualisiert/).waitFor();
   await page.getByRole('button', { name: /^Übernehmen$/ }).last().click();
   await page.getByText(`Schüler (${rows.length})`).waitFor({ timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -84,7 +84,8 @@ for (const c of COURSES) {
   if (ids[c.key]) continue;
   const rows = STUDENTS[c.key];
   if (c.from) {
-    if (ids[`${c.key}-from`]) await page.goto(`${BASE}/courses/${ids[`${c.key}-from`]}`);
+    const fromId = ids[c.key + '-from'];
+    if (fromId) await page.goto(`${BASE}/courses/${fromId}`);
     else ids[`${c.key}-from`] = await createCourse(c.from); // NOSONAR: UI steps run in order in one browser
     writeState('courses.json', ids);
     await page.waitForTimeout(3000);

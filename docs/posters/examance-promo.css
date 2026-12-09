@@ -123,7 +123,7 @@ p { margin: 0 0 14px; }
 .cta .url { color: var(--sun); font-weight: 800; }
 .cta p { font-size: 25px; line-height: 1.35; margin: 0; color: #c3cfdc; }
 .chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 14px; }
-.chips span { background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.22); color: #fff; border-radius: 999px; padding: 8px 22px; font-size: 25px; font-weight: 650; }
+.chips span { background: rgb(255 255 255 / 0.1); border: 2px solid rgb(255 255 255 / 0.22); color: #fff; border-radius: 999px; padding: 8px 22px; font-size: 25px; font-weight: 650; } /* NOSONAR: white chips sit on the dark --night band, not on white */
 
 /* Timeline text and the December group: a window beside two phones, the seating plan and the sheet one tap on a seat opens */
 .say h3 { font-size: 40px; margin-bottom: 8px; }

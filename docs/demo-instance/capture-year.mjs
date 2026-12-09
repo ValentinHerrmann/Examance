@@ -109,10 +109,10 @@ async function desktop() {
     await page.getByRole('button', { name: /^\?(\s*\?)?$/ }).first().click();
     for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: /Vergrößern/ }).first().click(); await page.waitForTimeout(600); } // NOSONAR: UI steps run in order in one browser
     // Part b's answer line, as a fraction of the compiled page (where mkscans.py wrote it), brought to the middle of the window.
-    const frac = Number(execFileSync(process.env.DEMO_PYTHON || 'python3', ['-I', '-c', `
+    const frac = Number(execFileSync(process.env.DEMO_PYTHON || 'python3', ['-I', '-c', String.raw`
 import sys, pymupdf
 page = pymupdf.open(sys.argv[1])[0]
-y = next(b[3] + 6 for b in page.get_text("blocks") if "in eine Hexadezimalzahl um" in b[4].replace("\\n", " "))
+y = next(b[3] + 6 for b in page.get_text("blocks") if "in eine Hexadezimalzahl um" in b[4].replace("\n", " "))
 print((y + 20) / page.rect.height)
 `, path.join(STATE, 'exam-10b.pdf')], { encoding: 'utf8' }));
     const pg = page.locator('[data-page="1"]');
