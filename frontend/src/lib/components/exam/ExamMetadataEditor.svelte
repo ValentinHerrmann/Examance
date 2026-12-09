@@ -254,7 +254,7 @@
       variant="field"
       class="{field} @2xl:col-span-2"
       text={editKlasse}
-      custom={!!linked && differs(editKlasse, courseKlasse(linked.title, linked.grade))}
+      custom={!!linked && editKlasse.trim() !== courseKlasse(linked.title, linked.grade)}
       maxlength={50}
       label={$t("exam.metadataEditor.klasse")}
       editLabel={$t("exam.metadataEditor.fieldEdit", { field: $t("exam.metadataEditor.klasse") })}
