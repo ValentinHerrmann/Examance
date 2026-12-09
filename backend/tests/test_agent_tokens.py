@@ -15,6 +15,7 @@ from app.main import app
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
+from app.schemas.agent_tokens import AgentTokenCreate
 from app.services import agent_scopes, agent_tokens
 from app.services.agent_scopes import FORBIDDEN_PREFIXES, ROUTE_SCOPES, bind_routes
 from app.services.key_envelope import AGENT_KIND
@@ -707,3 +708,15 @@ async def test_seating_write_needs_seating_read(
     info = {s["scope"]: s for s in (await cookie.get(TOKENS)).json()["scopes"]}
     assert info["seating:write"]["requires"] == ["seating:read"]
     assert info["participation:read"]["student_data"] is True
+
+
+def test_create_schema_accepts_every_scope() -> None:
+    # Regression #416: the list cap was 16 while the dialog offers every scope.
+    body = AgentTokenCreate.model_validate(
+        {
+            "name": "all",
+            "scopes": list(agent_scopes.ALL_SCOPES),
+            "confirmation": {"factor": "password", "password": DEFAULT_PASSWORD},
+        }
+    )
+    assert len(body.scopes) == len(agent_scopes.ALL_SCOPES)
