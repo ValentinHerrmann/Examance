@@ -14,6 +14,7 @@ from app.config import settings
 from app.models.exam import Exam
 from app.models.result_delivery import ResultDelivery
 from app.services import account_mail, bounces, result_deliveries
+from app.services.share_owner import ShareOwner
 
 from .factors import sign_in
 
@@ -96,7 +97,7 @@ async def _delivery(
     await db.flush()
     token = uuid.uuid4().hex
     await result_deliveries.record(
-        db, teacher.id, exam.id, "d" * 64, "email", "sent", mail_token=token
+        db, teacher.id, ShareOwner.exam(exam.id), "d" * 64, "email", "sent", mail_token=token
     )
     row = await result_deliveries.by_token(db, token)
     assert row is not None

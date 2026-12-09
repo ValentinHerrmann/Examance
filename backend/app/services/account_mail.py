@@ -203,13 +203,15 @@ def result_link_mail(
     *,
     code: str | None = None,
     envelope: email_svc.Envelope | None = None,
-    kind: Literal["result", "review_reply"] = "result",
+    kind: Literal["result", "review_reply", "sheet"] = "result",
 ) -> Mail:
-    """A student's graded exam link (issue #209). The key or code is mailed only when the teacher opted in; *envelope* carries the bounce token (issue #221); *kind* "review_reply" tells the student the teacher answered their objection (issue #226)."""
+    """A student's graded exam link (issue #209), or with *kind* "sheet" their filled criterion sheet (issue #427). The key or code is mailed only when the teacher opted in; *envelope* carries the bounce token (issue #221); *kind* "review_reply" tells the student the teacher answered their objection (issue #226)."""
     if kind == "review_reply":
         mail = _review_reply_mail(to, exam_title, url, expires_at, locale)
     else:
-        mail = _result_link_mail(to, exam_title, url, expires_at, teacher_name, locale, code)
+        mail = _result_link_mail(
+            to, exam_title, url, expires_at, teacher_name, locale, code, sheet=kind == "sheet"
+        )
     return Mail(to=mail.to, subject=mail.subject, text=mail.text, html=mail.html, envelope=envelope)
 
 
@@ -256,24 +258,29 @@ def _result_link_mail(
     teacher_name: str | None,
     locale: Literal["de", "en"],
     code: str | None,
+    *,
+    sheet: bool = False,
 ) -> Mail:
     if locale == "de":
         by = f" von {teacher_name}" if teacher_name else ""
+        it = "ihn" if sheet else "sie"
         second = (
-            f"Öffne sie über diesen Link und gib diesen Schlüssel ein: {code}"
+            f"Öffne {it} über diesen Link und gib diesen Schlüssel ein: {code}"
             if code
-            else "Öffne sie über diesen Link. Du brauchst dazu zusätzlich deinen persönlichen "
+            else f"Öffne {it} über diesen Link. Du brauchst dazu zusätzlich deinen persönlichen "
             "Schlüssel oder den Code, den du von deiner Lehrkraft bekommen hast."
         )
+        thing = "Bewertungsbogen" if sheet else "korrigierte Prüfung"
         return _compose(
             to,
-            f"Deine korrigierte Prüfung: {exam_title}",
+            f"Dein {thing}: {exam_title}" if sheet else f"Deine {thing}: {exam_title}",
             [
-                f"Deine Lehrkraft{by} hat dir deine korrigierte Prüfung „{exam_title}“ "
-                "freigegeben.",
+                f"Deine Lehrkraft{by} hat dir deinen {thing} „{exam_title}“ freigegeben."
+                if sheet
+                else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ freigegeben.",
                 second,
             ],
-            link=("Korrigierte Prüfung öffnen", url),
+            link=(f"{thing[0].upper()}{thing[1:]} öffnen", url),
             footer=[
                 f"Der Link ist bis {expires_at.strftime('%d.%m.%Y')} gültig. "
                 "Diese E-Mail wurde automatisch von Examance versendet.",
@@ -283,17 +290,18 @@ def _result_link_mail(
             greeting="Hallo,",
         )
     by = f" ({teacher_name})" if teacher_name else ""
+    thing = "assessment sheet" if sheet else "graded exam"
     return _compose(
         to,
-        f"Your graded exam: {exam_title}",
+        f"Your {thing}: {exam_title}",
         [
-            f'Your teacher{by} has released your graded exam "{exam_title}" to you.',
+            f'Your teacher{by} has released your {thing} "{exam_title}" to you.',
             f"Open it with this link and enter this key: {code}"
             if code
             else "Open it with this link. You also need your personal key or the code you got "
             "from your teacher.",
         ],
-        link=("Open graded exam", url),
+        link=(f"Open {thing}", url),
         footer=[
             f"The link is valid until {expires_at.strftime('%Y-%m-%d')}. "
             "This email was sent automatically by Examance.",
@@ -320,15 +328,15 @@ def bounce_forward_mail(to: str, exam_link: str | None, raw: bytes, message_id: 
             to,
             "Examance: Eine Ergebnis-Mail kam nicht an / A result mail was not delivered",
             [
-                "Eine E-Mail mit dem Link zu einer korrigierten Prüfung konnte nicht zugestellt "
-                "werden. Die Rückmeldung des Mailservers ist angehängt. Unter „Ergebnisse "
-                "teilen“ siehst du, wen es betrifft; korrigiere die Adresse auf der Schülerseite "
+                "Eine E-Mail mit dem Link zu einer korrigierten Prüfung oder einem Bewertungsbogen "
+                "konnte nicht zugestellt werden. Die Rückmeldung des Mailservers ist angehängt. "
+                "Beim Senden an die Schüler siehst du, wen es betrifft; korrigiere die Adresse "
                 "und sende erneut.",
-                "An e-mail with the link to a graded exam could not be delivered. The mail "
-                "server's report is attached. Share results shows who is affected; correct the "
-                "address on the Students page and send again.",
+                "An e-mail with the link to a graded exam or assessment sheet could not be "
+                "delivered. The mail server's report is attached. The send page shows who is "
+                "affected; correct the address and send again.",
             ],
-            link=("Prüfung öffnen / Open exam", exam_link),
+            link=("Öffnen / Open", exam_link),
             greeting="Hallo / Hello,",
         )
     return Mail(

@@ -136,7 +136,8 @@ async def _route(db: AsyncSession, raw: bytes) -> _Step:
     teacher = await db.get(Teacher, row.teacher_id)
     if teacher is None:
         return _Step(matched=True)
-    link = account_mail.frontend_link(f"/exam/{row.exam_id}")
+    path = f"/exam/{row.exam_id}" if row.exam_id is not None else f"/courses/{row.course_id}/grades"
+    link = account_mail.frontend_link(path)
     mail = account_mail.bounce_forward_mail(teacher.email, link, raw, forward_message_id())
     return _Step(matched=True, mail=mail)
 

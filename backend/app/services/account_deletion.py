@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.account_deletion_request import AccountDeletionRequest
+from app.models.course import Course
 from app.models.exam import Exam
 from app.models.exercise import Exercise
 from app.models.scan_submission import ScanSubmission
@@ -126,12 +127,18 @@ async def delete_account(
         await db.execute(select(Exam.id).where(Exam.teacher_id == teacher.id))
     ).scalars().all()
 
+    # Sheet share files (issue #427) are grouped by course; the rows go with the cascade.
+    course_ids = (
+        await db.execute(select(Course.id).where(Course.teacher_id == teacher.id))
+    ).scalars().all()
+    result_shares.forget_files(db, list(course_ids))
+
     purged_students = 0
     purged_submissions = 0
     if exam_ids:
         # Deleting the teacher cascades to the scan rows; their files follow the commit.
         await scan_storage.forget_scans_of_exams(db, list(exam_ids))
-        result_shares.forget_exams(db, list(exam_ids))
+        result_shares.forget_files(db, list(exam_ids))
         students_res = await db.execute(
             update(StudentIdentity)
             .where(

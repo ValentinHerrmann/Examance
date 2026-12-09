@@ -24,6 +24,7 @@ from app.schemas.result_share import (
 )
 from app.services import blob_store
 from app.services.blob_validation import UploadRejected, check_upload, upload_http_error
+from app.services.share_owner import ShareOwner
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ async def _forget(db: AsyncSession, shares: Iterable[ResultShare]) -> None:
 async def _store_ciphertext(db: AsyncSession, share: ResultShare, data: bytes) -> None:
     """Put *data* into whichever backend is active; a replaced file is deleted after the commit."""
     if blob_store.writes_to_files():
-        ref = await blob_store.put(KIND, str(share.exam_id), str(share.id), data)
+        ref = await blob_store.put(KIND, str(share.exam_id or share.course_id), str(share.id), data)
         blob_store.remember_written(db, ref)
         if share.blob_path is not None:
             blob_store.delete_after_commit(db, share.blob_path)
@@ -135,9 +136,9 @@ def _decode_wrapped_key(value: str | None) -> bytes | None:
 
 
 async def create_or_replace(
-    db: AsyncSession, teacher_id: uuid.UUID, exam_id: uuid.UUID, body: ResultShareCreate
+    db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner, body: ResultShareCreate
 ) -> ResultShare:
-    """Store a student's sealed PDF. Sent again under the student's own share id, the share is updated in place, so the link stays (issue #310); any other share of the student is replaced and its link stops working."""
+    """Store a student's sealed PDF for an exam or a sheet use. Sent again under the student's own share id, the share is updated in place, so the link stays (issue #310); any other share of the student is replaced and its link stops working."""
     if body.expiry_days not in settings.RESULT_SHARE_EXPIRY_DAYS:
         raise _bad_request(f"expiry_days must be one of {settings.RESULT_SHARE_EXPIRY_DAYS}.")
     if (body.factor == "none") != (body.kdf_salt_b64 is None):
@@ -151,17 +152,21 @@ async def create_or_replace(
     data = _checked_pdf(body.ciphertext_b64)
     wrapped = _decode_wrapped_key(body.wrapped_key_b64)
     now = datetime.now(UTC)
+    if owner.exam_id is None and (body.review_until is not None or body.review is not None):
+        raise _bad_request("Objections exist only for exam results.")
     review_until = _aware(body.review_until) if body.review_until is not None else None
 
     old = (
         await db.execute(
             select(ResultShare).where(
-                ResultShare.exam_id == exam_id,
+                *owner.where(ResultShare),
                 (ResultShare.student_key == body.student_key) | (ResultShare.id == body.id),
             )
         )
     ).scalars().all()
-    if any(s.id == body.id and s.student_key != body.student_key for s in old):
+    # Ids are minted by the browser: one held by another student or another owner is refused.
+    taken = await db.get(ResultShare, body.id)
+    if taken is not None and not any(s.id == body.id and s.student_key == body.student_key for s in old):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Share id in use.")
     kept = next((s for s in old if s.id == body.id), None)
     if kept is not None and not hmac.compare_digest(kept.lookup_hash, body.lookup_hash):
@@ -191,7 +196,7 @@ async def create_or_replace(
     share = ResultShare(
         id=body.id,
         teacher_id=teacher_id,
-        exam_id=exam_id,
+        **owner.columns(),
         student_key=body.student_key,
         lookup_hash=body.lookup_hash,
         factor=body.factor,
@@ -254,15 +259,15 @@ async def _reseal_review(db: AsyncSession, share_id: uuid.UUID, reseal: ReviewRe
         review.reply_iv, review.reply_ct = _sealed(reseal.reply_iv_b64, reseal.reply_ct_b64)
 
 
-async def list_for_exam(
-    db: AsyncSession, exam_id: uuid.UUID
+async def list_for(
+    db: AsyncSession, owner: ShareOwner
 ) -> list[tuple[ResultShare, ResultShareReview | None]]:
-    """The exam's live shares, each with its review state."""
+    """The owner's live shares, each with its review state."""
     now = datetime.now(UTC)
     rows = await db.execute(
         select(ResultShare, ResultShareReview)
         .outerjoin(ResultShareReview, ResultShareReview.share_id == ResultShare.id)
-        .where(ResultShare.exam_id == exam_id, ResultShare.expires_at > now)
+        .where(*owner.where(ResultShare), ResultShare.expires_at > now)
         .order_by(ResultShare.created_at)
     )
     return [(share, review) for share, review in rows.all()]
@@ -284,7 +289,7 @@ async def open_objection_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> 
         )
         .group_by(ResultShare.exam_id)
     )
-    return dict(rows.tuples().all())
+    return {exam_id: count for exam_id, count in rows.tuples().all() if exam_id is not None}
 
 
 async def unflagged_reply_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
@@ -303,12 +308,12 @@ async def unflagged_reply_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) ->
         )
         .group_by(ResultShare.exam_id)
     )
-    return dict(rows.tuples().all())
+    return {exam_id: count for exam_id, count in rows.tuples().all() if exam_id is not None}
 
 
-async def revoke(db: AsyncSession, exam_id: uuid.UUID, share_ids: Iterable[uuid.UUID] | None) -> int:
-    """Delete the given shares of the exam, or all of them (*share_ids* None); returns how many."""
-    query = select(ResultShare).where(ResultShare.exam_id == exam_id)
+async def revoke(db: AsyncSession, owner: ShareOwner, share_ids: Iterable[uuid.UUID] | None) -> int:
+    """Delete the given shares of the owner, or all of them (*share_ids* None); returns how many."""
+    query = select(ResultShare).where(*owner.where(ResultShare))
     if share_ids is not None:
         query = query.where(ResultShare.id.in_(list(share_ids)))
     shares = (await db.execute(query)).scalars().all()
@@ -318,13 +323,11 @@ async def revoke(db: AsyncSession, exam_id: uuid.UUID, share_ids: Iterable[uuid.
     return len(shares)
 
 
-async def revoke_student(db: AsyncSession, exam_id: uuid.UUID, student_key: str) -> int:
+async def revoke_student(db: AsyncSession, owner: ShareOwner, student_key: str) -> int:
     """For deleting a student: their link stops working with them; returns how many."""
     shares = (
         await db.execute(
-            select(ResultShare).where(
-                ResultShare.exam_id == exam_id, ResultShare.student_key == student_key
-            )
+            select(ResultShare).where(*owner.where(ResultShare), ResultShare.student_key == student_key)
         )
     ).scalars().all()
     await _forget(db, shares)
@@ -333,20 +336,28 @@ async def revoke_student(db: AsyncSession, exam_id: uuid.UUID, student_key: str)
     return len(shares)
 
 
-def forget_exams(db: AsyncSession, exam_ids: list[uuid.UUID]) -> None:
-    """For deletes that cascade in the DB: drop the exams' share files after the commit."""
+def forget_files(db: AsyncSession, owner_ids: list[uuid.UUID]) -> None:
+    """For deletes that cascade in the DB: drop the exams' (or courses') share files after the commit."""
     if blob_store.configured():
-        for exam_id in exam_ids:
-            blob_store.delete_group_after_commit(db, KIND, str(exam_id))
+        for owner_id in owner_ids:
+            blob_store.delete_group_after_commit(db, KIND, str(owner_id))
 
 
 async def drop_exams(db: AsyncSession, exam_ids: list[uuid.UUID]) -> None:
     """Delete the exams' shares outright (an exam delete never captures them: a restored exam must not revive links)."""
     if not exam_ids:
         return
-    forget_exams(db, exam_ids)
+    forget_files(db, exam_ids)
     await db.execute(delete(ResultShareReview).where(ResultShareReview.exam_id.in_(exam_ids)))
     await db.execute(delete(ResultShare).where(ResultShare.exam_id.in_(exam_ids)))
+
+
+async def drop_courses(db: AsyncSession, course_ids: list[uuid.UUID]) -> None:
+    """Delete the courses' sheet shares outright, as for exams (issue #427): a restored course must not revive links."""
+    if not course_ids:
+        return
+    forget_files(db, course_ids)
+    await db.execute(delete(ResultShare).where(ResultShare.course_id.in_(course_ids)))
 
 
 async def _by_lookup(db: AsyncSession, share_id: uuid.UUID, lookup_b64: str) -> ResultShare:
