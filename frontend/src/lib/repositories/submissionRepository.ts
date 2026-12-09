@@ -13,6 +13,7 @@ import { deleteUrl, trashHeaders, type DeleteOptions } from '#lib/trash/group';
 import { captureLocal, storedSubmissionRows } from '#lib/trash/localTrash';
 import { markStatisticsDirty } from '#lib/analytics/statisticsDirty';
 import { emitExamChanged } from '#lib/stores/examChanges';
+import { mapInBatches } from '#lib/utils/batches';
 
 
 /**
@@ -52,18 +53,12 @@ export async function fetchServerSubmissions(examId: string, opts: SubmissionLis
   const rawList = await api.get<any[]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
   const rows = rawList.map((s: any) => mapApiToSubmissionRecord(s, examId));
   if (!opts.includeScans) return rows;
-  for (let i = 0; i < rows.length; i += SCAN_FETCH_BATCH) {
-    await Promise.all( // NOSONAR: batches run one after another to bound memory
-      rows.slice(i, i + SCAN_FETCH_BATCH).map(async (row) => {
-        if (!row.hasScan) return;
-        const scan = await fetchServerScan(examId, row.id);
-        if (!scan) throw new Error(`The scan of submission ${row.id} could not be read.`);
-        row.scanCt = scan.ct;
-        row.scanIv = scan.iv;
-      })
-    );
-  }
-  return rows;
+  return mapInBatches(rows, SCAN_FETCH_BATCH, async (row) => {
+    if (!row.hasScan) return row;
+    const scan = await fetchServerScan(examId, row.id);
+    if (!scan) throw new Error(`The scan of submission ${row.id} could not be read.`);
+    return { ...row, scanCt: scan.ct, scanIv: scan.iv };
+  });
 }
 
 const blobParts = (opts: SubmissionListOpts): BlobParts => ({ scans: opts.includeScans, annotations: opts.includeAnnotations });

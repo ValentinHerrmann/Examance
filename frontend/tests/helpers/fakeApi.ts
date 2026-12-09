@@ -1463,21 +1463,25 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok(row);
   }
 
-  function submissionById(method: string, { examId, rows, sub, subId }: SubmissionTarget, action: string | undefined, more: string[], body: any, query: URLSearchParams): Handled {
-    if (!action) {
-      if (method === 'GET') return ok({ ...submissionResponse(sub, query.get('include_scan') !== 'false'), scan_iv_b64: sub.scan_iv_b64 ?? null });
-      if (method === 'DELETE') {
-        state.scores.delete(subId);
-        state.submissions.set(examId, rows.filter((row) => row !== sub));
-        return noContent();
-      }
-      return undefined;
-    }
-    // The sealed scan as raw bytes, its IV in a header (issue #414).
-    if (action === 'scan' && method === 'GET') {
-      if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
-      return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
-    }
+  /** The submission itself: read (with or without its scan) or delete. */
+  function submissionRecordRoute(method: string, { examId, rows, sub, subId }: SubmissionTarget, query: URLSearchParams): Handled {
+    if (method === 'GET') return ok({ ...submissionResponse(sub, query.get('include_scan') !== 'false'), scan_iv_b64: sub.scan_iv_b64 ?? null });
+    if (method !== 'DELETE') return undefined;
+    state.scores.delete(subId);
+    state.submissions.set(examId, rows.filter((row) => row !== sub));
+    return noContent();
+  }
+
+  /** The sealed scan as raw bytes, its IV in a header (issue #414). */
+  function scanBytesRoute(sub: any): Handled {
+    if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
+    return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
+  }
+
+  function submissionById(method: string, target: SubmissionTarget, action: string | undefined, more: string[], body: any, query: URLSearchParams): Handled {
+    const { examId, sub, subId } = target;
+    if (!action) return submissionRecordRoute(method, target, query);
+    if (action === 'scan' && method === 'GET') return scanBytesRoute(sub);
     if (action === 'score' && method === 'PATCH') {
       if (typeof body?.total_score === 'number' && body.total_score < 0) {
         return fail(422, 'total_score must be greater than or equal to 0', 'ERR_VALIDATION');
