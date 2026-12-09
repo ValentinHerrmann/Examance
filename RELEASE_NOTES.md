@@ -1,28 +1,8 @@
 ## What's Changed
+* AI agents can now plan presentations and projects with criterion sheets (groups, order, dates, topics) and suggest criterion values that count only after you confirm each student; read courses and sheet results through the connector (local AI only) (#387) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/406
+* See each student's development over the whole school year in the grade table, with report grade suggestions and a phone-friendly card view by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/407
+* Reusable rooms and a clearer editor for seating plans, seating plan export (4K PNG, SVG, PDF), participation always opens on the seating plan, and a reordered main menu by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/409
+* Create retakes from every exam step, assign students to the first version automatically and export a retake on its own (#405) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/410
 
-### 🎓 Courses & grades
-* New start page with your courses, newest exams and open tasks (#375) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/385
-* Gradebook for courses (#375) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/385, https://github.com/ValentinHerrmann/Examance/pull/396
-    * Enter grades in one tap or right in the table: 1–6 with +/−, 0–15 points or symbols, with undo
-    * Import grades from pasted lists, CSV files or Mebis grading worksheets
-    * Weighted categories and half-years; averages include the course's exams (tests and Stegreifaufgaben count as exams)
-    * Course cards show unfinished grades from this term, so you can pick up where you left off
-* Grade presentations and projects with criterion sheets: plan groups, topics and dates beforehand, grade on the day, print sheets or the schedule (#387) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/390
-* Log classroom participation on your phone and get a suggested participation grade (#389) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/393, https://github.com/ValentinHerrmann/Examance/pull/397
-    * Tap a student in the list or the full-screen seating plan, then a symbol or grade
 
-### ✍️ Grading
-* See where a stamp, pen or eraser will land, drag stamps and text to move them, tap text to edit it, and use a new question-mark stamp (#394) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/395
-
-### 📄 Scans
-* Each student's pages stay together and in order; merge split scans or assign unmatched ones to a student by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/400
-* Pages with a glued-on reprint are recognised; tilted scans are flagged and can be straightened after a preview by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/392
-
-### 📝 Exams
-* Choose a font size (10, 11 or 12 pt) for a whole exam (#402) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/403
-
-### 🔧 Maintenance
-* Bug fixes for the gradebook, criterion sheets, scans and grading; grades saved only in this browser are no longer lost when another account signs in by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/404
-* Dependency and developer tooling updates by @dependabot[bot] and @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/388, https://github.com/ValentinHerrmann/Examance/pull/399
-
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.9.3...0.10.0
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.0...0.10.1
