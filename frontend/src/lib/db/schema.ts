@@ -487,6 +487,8 @@ export interface GradeTerm {
   id: string;
   name: string;
   start: string;
+  /** The course's school year the term starts in (issue #408): 0 = first, absent = 0; an Oberstufe course has 1 for its last two half-years. */
+  yearOffset?: number;
 }
 
 /** A course's grading structure (issue #375, `lib/gradebook/schemes.ts`), sealed with the course details. */

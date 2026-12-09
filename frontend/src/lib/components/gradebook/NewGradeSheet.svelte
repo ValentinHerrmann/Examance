@@ -16,6 +16,8 @@
   interface Props {
     courseId: string;
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`), so dates find their term in a course over several years. */
+    startYear?: number | null;
     /** The item to grade now (not stored until its first grade). */
     onCreate: (item: GradeItemRecord) => void;
     /** "Oral" collects participation notes: the item (with its range) is stored at once and the participation page opens. */
@@ -28,7 +30,7 @@
     onClose: () => void;
   }
 
-  let { courseId, scheme, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose }: Props = $props();
+  let { courseId, scheme, startYear = null, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose }: Props = $props();
 
   type Method = "direct" | "sheet" | "participation" | "import";
   const METHODS: readonly Method[] = ["direct", "sheet", "participation", "import"];
@@ -68,14 +70,14 @@
   }
 
   function create(type: GradeItemType, name = translate(`gradebook.types.${type}`)) {
-    onCreate(newGradeItem(courseId, type, name, scheme, today()));
+    onCreate(newGradeItem(courseId, type, name, scheme, today(), startYear));
   }
 
   /** The term of today as the period; the date is its start, so the item sorts and counts in that term. */
   function createParticipation() {
-    const range = termRange(today(), scheme.terms);
-    const item = newGradeItem(courseId, "oral", translate("gradebook.types.oral"), scheme, range.from);
-    onParticipation({ ...item, termId: termOf(range.from, scheme.terms), participation: range });
+    const range = termRange(today(), scheme.terms, startYear);
+    const item = newGradeItem(courseId, "oral", translate("gradebook.types.oral"), scheme, range.from, startYear);
+    onParticipation({ ...item, termId: termOf(range.from, scheme.terms, startYear), participation: range });
   }
 
   /** A method, with or without its kind: participation and import need no kind, the others ask it when missing. */
@@ -143,7 +145,7 @@
   }
 
   function sheetNext() {
-    if (sheetFor && chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today()));
+    if (sheetFor && chosenSheet) onCreateRubric(newRubricItems(courseId, sheetFor, chosenSheet, scheme, today(), startYear));
   }
 </script>
 

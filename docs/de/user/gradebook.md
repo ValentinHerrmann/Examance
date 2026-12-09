@@ -13,7 +13,7 @@ Jeder [Kurs](courses.md) hat neben der Schülerliste den Reiter **Noten und Leis
 Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kurs bewertet wird. Vorlagen:
 
 - **Bayern Sek I**: Noten 1–6 mit Tendenzen (2+, 2-), große zu kleinen Leistungsnachweisen 2 : 1, dazu ein Durchschnitt für das ganze Schuljahr.
-- **Bayern Oberstufe**: 0–15 Punkte, Klausuren zu kleinen Leistungsnachweisen 1 : 1, je Halbjahr.
+- **Bayern Oberstufe**: 0–15 Punkte, Klausuren zu kleinen Leistungsnachweisen 1 : 1, vier Halbjahre (1. bis 4.) über zwei Schuljahre in einem Kurs, jedes mit eigener Zeugnisnote und ohne Jahresschnitt.
 - **Schriftlich : mündlich**: Noten 1–6, zwei Kategorien im Verhältnis 50 : 50.
 - **Einfacher Durchschnitt**: alle Noten zählen gleich.
 
@@ -22,9 +22,10 @@ Beim ersten Öffnen von **Noten und Leistungsnachweise** wählen Sie, wie im Kur
 - **Notenskala**: Noten 1–6 oder Punkte 0–15, mit oder ohne Tendenzen. Tendenzen (2+ … 6+, 1- … 5-; es gibt kein 1+ und kein 6-) sind nur Anzeige: 2+ und 2- zählen in jedem Durchschnitt als 2. Ändern Sie die Skala, wenn schon Noten eingetragen sind, fragt Examance nach und rechnet sie nach der amtlichen Tabelle um (z. B. 2+ = 12 Punkte, 10 Punkte = 2-); Prüfungsnoten werden ohnehin neu berechnet.
 - **Kategorien** mit ihren Gewichten (2 : 1, 50 : 50, 3 : 2 …). Jede Bewertung zählt in einer Kategorie; die mit **Prüfungen** markierte Kategorie nimmt die Prüfungen des Kurses auf.
 - **Halbjahre**: Jeder Zeitraum beginnt an einem Tag (etwa 15.02. für das 2. Halbjahr) und läuft bis zum Beginn des nächsten. Bewertungen ordnen sich nach ihrem Datum ein.
+- **Kurs läuft über zwei Schuljahre**: für einen Kurs wie in der Oberstufe, in dem alle Halbjahre zusammen zählen. Jeder Zeitraum sagt dann auch, ob er im 1. oder 2. Schuljahr liegt; das Schuljahr des Kurses ist das erste, und Daten im zweiten Jahr landen in dessen Halbjahren. Ein solcher Kurs hat keinen Schuljahresschnitt. Soll der Kurs wieder ein Jahr dauern, legen Sie alle Zeiträume zurück ins 1. Schuljahr.
 - **Symbole** wie ++, +, o, -, --: was jedes in der Notenskala zählt. Ein Symbol ohne Wert ist nur eine Notiz und zählt nie. Jedes Symbol braucht einen eigenen Namen. Benennen Sie eines um, ändert es sich in allen Noten und Mitarbeitsnotizen, die es verwenden; ein verwendetes Symbol lässt sich nicht entfernen. Ändert sich die Skala, werden die Werte eigener Symbole und die Punktestufen der Mitarbeit mit umgerechnet.
 
-Wählen Sie später eine andere Vorlage, übernimmt sie Skala und Kategorien; Ihre Halbjahre, eigenen Symbole und die Einstellungen zur Mitarbeit bleiben.
+Wählen Sie später eine andere Vorlage, übernimmt sie Skala und Kategorien; Ihre Halbjahre (außer die Vorlage dauert eine andere Zahl von Schuljahren, wie die Oberstufe), eigenen Symbole und die Einstellungen zur Mitarbeit bleiben.
 
 ![Bewertungsschema: Skala, gewichtete Kategorien, Halbjahre und Symbole](../../screenshots/pitch/33-grade-scheme.jpg)
 
@@ -108,7 +109,7 @@ Nach dem Import bietet eine Meldung unten **Rückgängig** für den ganzen Impor
 
 ## Durchschnitte und Zeugnisnoten {#averages}
 
-Die Tabelle zeigt immer das ganze Schuljahr: alle Noten nach Datum, mit einer gestrichelten Linie, wo ein neues Halbjahr beginnt. Nach den Noten folgen je Halbjahr der gewichtete Durchschnitt jeder Kategorie (nur bei zwei oder mehr Kategorien), der Halbjahresschnitt und die Zeugnisnote und, wenn das Schema es vorsieht, der Schnitt des ganzen Schuljahrs mit der Jahreszeugnisnote. Mit Schuljahresschnitt ist die Zeugnisnote des letzten Halbjahrs die des Schuljahrs: Sie steht beim Schuljahr, frühere Halbjahre behalten ihre eigene (Zwischenzeugnis). Durchschnitte haben zwei Stellen und werden nie gerundet. Der Klassendurchschnitt ist die erste Zeile. Ausgetretene Schüler sind ausgegraut.
+Die Tabelle zeigt immer den ganzen Kurs, meist ein Schuljahr (zwei bei einem Kurs über zwei Schuljahre): alle Noten nach Datum, mit einer gestrichelten Linie, wo ein neues Halbjahr beginnt. Nach den Noten folgen je Halbjahr der gewichtete Durchschnitt jeder Kategorie (nur bei zwei oder mehr Kategorien), der Halbjahresschnitt und die Zeugnisnote und, wenn das Schema es vorsieht, der Schnitt des ganzen Schuljahrs mit der Jahreszeugnisnote. Mit Schuljahresschnitt ist die Zeugnisnote des letzten Halbjahrs die des Schuljahrs: Sie steht beim Schuljahr, frühere Halbjahre behalten ihre eigene (Zwischenzeugnis). Durchschnitte haben zwei Stellen und werden nie gerundet. Der Klassendurchschnitt ist die erste Zeile. Ausgetretene Schüler sind ausgegraut.
 
 In der Spalte **Zeugnis** tragen Sie die Note ein, die Sie für das Halbjahr selbst festlegen; sie ändert die Durchschnitte nicht. Solange keine eingetragen ist, steht dort ein Vorschlag aus dem Halbjahres- bzw. Schuljahresschnitt in blasser farbiger Schrift: bei Noten bis x,50 die x, ab x,56 die x+1; zwischen x,51 und x,55 die x+1 mit einem kleinen Pfeil-Symbol, weil auch die x noch möglich ist. Bei Punkten wird einfach gerundet. Eine eingetragene Zeugnisnote ist farbig hinterlegt.
 

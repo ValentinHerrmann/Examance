@@ -44,9 +44,11 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 **Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
 
+Ein Kurs über zwei Schuljahre (die Vorlage Oberstufe im [Notenbuch](gradebook.md#scheme)) hat kein **Ins nächste Schuljahr**: Er umfasst beide Jahre schon und endet mit ihnen. Er zeigt beide Schuljahre (etwa *2025/26–2026/27*); sein Feld Schuljahr ist das erste.
+
 Jede Person bleibt dieselbe, auch über Jahre und Kurse hinweg. **Verlauf** (Uhr-Symbol in der Zeile) zeigt ihre Kurse mit Schuljahr und Austrittsdatum und die Prüfungen, in die sie übernommen wurde. Ihre Noten in jedem Kurs stehen im [Notenbuch](gradebook.md) des Kurses.
 
-Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das laufende und spätere sind aufgeklappt), dazu „Ohne Schuljahr“ und ganz unten das Archiv. Archivierte Kurse lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
+Die Seite Kurse ordnet die Kurse wie die Prüfungsliste nach Schuljahr (das laufende und spätere sind aufgeklappt; ein Kurs über zwei Schuljahre steht beim laufenden, solange er läuft), dazu „Ohne Schuljahr“ und ganz unten das Archiv. Archivierte Kurse lassen sich ansehen, aber nicht bearbeiten, bis Sie sie aus dem Archiv holen.
 
 ![Einen Kurs ins nächste Schuljahr übernehmen](../../screenshots/pitch/24-course-rollover.jpg)
 

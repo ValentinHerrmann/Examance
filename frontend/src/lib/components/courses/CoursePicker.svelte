@@ -5,6 +5,7 @@
   import { t } from "#lib/i18n";
   import { Field, Select } from "#lib/components/ui";
   import type { CourseRecord } from "#lib/db/schema";
+  import { courseYearsText } from "#lib/courses/rollover";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { sessionStore } from "#lib/stores/session";
   import { compareText } from "#lib/utils/listSort";
@@ -38,7 +39,7 @@
 
   // Archived courses are offered only when already linked.
   let shown = $derived(courses.filter((c) => !c.archivedAt || c.id === value));
-  const label = (c: CourseRecord) => [c.title, c.schoolYear].filter(Boolean).join(" · ");
+  const label = (c: CourseRecord) => [c.title, courseYearsText(c)].filter(Boolean).join(" · ");
 
   function changed(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;

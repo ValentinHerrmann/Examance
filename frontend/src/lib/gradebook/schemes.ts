@@ -1,6 +1,7 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
 import { convert } from './scales';
-import type { CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
+import { parseSchoolYear, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
+import type { CourseRecord, CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 
 export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_oral' | 'simple';
 
@@ -10,7 +11,7 @@ export const SCHEME_TEMPLATES: readonly SchemeTemplateId[] = ['bavaria_sek1', 'b
 export const ITEM_TYPES: readonly GradeItemType[] = ['oral', 'presentation', 'project', 'abfrage', 'practical', 'other'];
 
 /** Translated names a template needs: categories, terms, symbols stay text in the scheme once chosen. */
-export type SchemeLabel = (key: 'large' | 'small' | 'written' | 'oral' | 'all' | 'exams' | 'term1' | 'term2') => string;
+export type SchemeLabel = (key: 'large' | 'small' | 'written' | 'oral' | 'all' | 'exams' | 'term1' | 'term2' | 'term3' | 'term4') => string;
 
 const DEFAULT_SYMBOLS = ['++', '+', 'o', '-', '--'];
 const DEFAULT_POINTS = [2, 1, 0, -1, -2];
@@ -35,6 +36,13 @@ const halfYears = (label: SchemeLabel): GradeTerm[] => [
   { id: 'h2', name: label('term2'), start: '02-15' },
 ];
 
+/** Four half-years over two school years (Bavarian Oberstufe, issue #408): 12/1 and 12/2 count with 13/1 and 13/2. */
+const twoYearHalfYears = (label: SchemeLabel): GradeTerm[] => [
+  ...halfYears(label),
+  { id: 'h3', name: label('term3'), start: '08-01', yearOffset: 1 },
+  { id: 'h4', name: label('term4'), start: '02-15', yearOffset: 1 },
+];
+
 const category = (id: string, name: string, weight: number, examDefault = false): GradeCategory => ({ id, name, weight, ...(examDefault ? { examDefault } : {}) });
 
 /** A fresh scheme from a template. */
@@ -52,6 +60,7 @@ export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): Gr
     case 'bavaria_oberstufe':
       return {
         ...base,
+        terms: twoYearHalfYears(label),
         scale: 'points15',
         tendencies: false,
         symbols: symbolsFor('points15'),
@@ -89,11 +98,12 @@ export function withScale(scheme: GradingScheme, scale: CourseScale): GradingSch
   return { ...scheme, scale, tendencies: scale === 'grades' && scheme.tendencies, symbols, participation, riskThreshold };
 }
 
-/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms, participation settings, risk threshold and edited symbols stay (converted to the template's scale). */
+/** Another template on top of a scheme in use: the template's scale, categories and switches; the own terms (unless the template spans another number of school years), participation settings, risk threshold and edited symbols stay (converted to the template's scale). */
 export function applyTemplate(current: GradingScheme, id: SchemeTemplateId, label: SchemeLabel): GradingScheme {
   const fresh = schemeFromTemplate(id, label);
   const rescaled = withScale(current, fresh.scale);
-  return { ...fresh, symbols: rescaled.symbols, terms: current.terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
+  const terms = courseYears(current) === courseYears(fresh) ? current.terms : fresh.terms;
+  return { ...fresh, symbols: rescaled.symbols, terms, participation: rescaled.participation, riskThreshold: rescaled.riskThreshold };
 }
 
 /** The renamed symbols (old text → new text) from each row's text as loaded (`null` for an added row). */
@@ -113,13 +123,43 @@ function schoolDay(monthDay: string): number {
   return month * 31 + (d || 1);
 }
 
-/** The term a date (ISO) falls in: the last one started by then, the first before any start. */
-export function termOf(date: string | undefined, terms: readonly GradeTerm[]): string | undefined {
+/** The school years a course spans (issue #408): one more than the highest term offset, at least 1. */
+export function courseYears(scheme: { terms: readonly GradeTerm[] }): number {
+  return Math.max(0, ...scheme.terms.map(offsetOf)) + 1;
+}
+
+/** A term's school year in the course, as a whole number from 0. */
+const offsetOf = (term: Pick<GradeTerm, 'yearOffset'>): number => Math.max(0, Math.floor(term.yearOffset ?? 0));
+
+/** Where a term starts along the whole course: its school year, then its day in that year. */
+const position = (term: GradeTerm): number => offsetOf(term) * 372 + schoolDay(term.start);
+
+/** The terms in course order: by school year, then by start. */
+export function orderedTerms(terms: readonly GradeTerm[]): GradeTerm[] {
+  return [...terms].sort((a, b) => position(a) - position(b));
+}
+
+/** The first calendar year of a course's (first) school year: its typed school year, else the year it was created in; null without either. */
+export function courseStartYear(course: Pick<CourseRecord, 'schoolYear' | 'createdAt'>): number | null {
+  const typed = parseSchoolYear(course.schoolYear);
+  if (typed !== null) return typed;
+  const created = course.createdAt ? new Date(course.createdAt) : null;
+  return created && !Number.isNaN(created.getTime()) ? schoolYearOf(created) : null;
+}
+
+/** A date's school year in the course (0 = first), held inside the course; 0 without a start year. */
+function dateOffset(date: string, terms: readonly GradeTerm[], startYear: number | null | undefined): number {
+  if (startYear === null || startYear === undefined) return 0;
+  return Math.min(Math.max(schoolYearOfIso(date) - startYear, 0), courseYears({ terms }) - 1);
+}
+
+/** The term a date (ISO) falls in: the last one started by then, the first before any start; *startYear* (the course's) places the date in a course over several school years. */
+export function termOf(date: string | undefined, terms: readonly GradeTerm[], startYear?: number | null): string | undefined {
   if (!terms.length) return undefined;
-  if (!date) return terms[0].id;
-  const day = schoolDay(date.slice(5, 10));
-  const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
-  return [...ordered].reverse().find((t) => schoolDay(t.start) <= day)?.id ?? ordered[0].id;
+  const ordered = orderedTerms(terms);
+  if (!date) return ordered[0].id;
+  const at = dateOffset(date, terms, startYear) * 372 + schoolDay(date.slice(5, 10));
+  return [...ordered].reverse().find((t) => position(t) <= at)?.id ?? ordered[0].id;
 }
 
 /** The date (ISO) of a MM-DD in the school year starting on 1 August of *startYear*. */
@@ -140,24 +180,25 @@ function dayBefore(iso: string): string {
   return isoDay(y, m, d - 1);
 }
 
-/** The dates (ISO, inclusive) of the term that holds *date*, as `termOf` picks it: from its start to the day before the next term starts (the last term runs to 31 July). Without terms the whole school year; a date before the first start belongs to the first term, which then starts on 1 August. */
-export function termRange(date: string, terms: readonly GradeTerm[]): { from: string; to: string } {
-  const [y, m] = date.split('-').map(Number);
-  const startYear = m >= 8 ? y : y - 1;
-  const yearStart = isoDay(startYear, 8, 1);
-  const yearEnd = isoDay(startYear + 1, 7, 31);
-  if (!terms.length) return { from: yearStart, to: yearEnd };
-  const ordered = [...terms].sort((a, b) => schoolDay(a.start) - schoolDay(b.start));
-  const index = ordered.findIndex((t) => t.id === termOf(date, terms));
-  const start = schoolDate(ordered[index].start, startYear);
+/** The dates (ISO, inclusive) of the term that holds *date*, as `termOf` picks it: from its start to the day before the next term starts (the last term runs to 31 July of the course's last school year). Without terms the whole school year; a date before the first start belongs to the first term, which then starts on 1 August. */
+export function termRange(date: string, terms: readonly GradeTerm[], startYear?: number | null): { from: string; to: string } {
+  const own = schoolYearOfIso(date);
+  if (!terms.length) return { from: isoDay(own, 8, 1), to: isoDay(own + 1, 7, 31) };
+  // A course over several years has fixed years, so a date outside it gets its nearest real term; one-year terms repeat every school year.
+  const first = startYear !== null && startYear !== undefined && courseYears({ terms }) > 1 ? startYear : own;
+  const ordered = orderedTerms(terms);
+  const index = ordered.findIndex((t) => t.id === termOf(date, terms, startYear));
+  const yearOf = (t: GradeTerm) => first + offsetOf(t);
+  const start = schoolDate(ordered[index].start, yearOf(ordered[index]));
   const next = ordered[index + 1];
-  const to = next ? dayBefore(schoolDate(next.start, startYear)) : yearEnd;
+  const to = next ? dayBefore(schoolDate(next.start, yearOf(next))) : isoDay(yearOf(ordered[index]) + 1, 7, 31);
+  const yearStart = isoDay(yearOf(ordered[index]), 8, 1);
   return { from: start <= date ? start : yearStart, to };
 }
 
-/** The term an item counts in: its own when still in the scheme, else by its date. */
-export function itemTerm(item: Pick<GradeItemRecord, 'termId' | 'date'>, scheme: Pick<GradingScheme, 'terms'>): string | undefined {
-  return item.termId && scheme.terms.some((t) => t.id === item.termId) ? item.termId : termOf(item.date, scheme.terms);
+/** The term an item counts in: its own when still in the scheme, else by its date (in the course starting in *startYear*). */
+export function itemTerm(item: Pick<GradeItemRecord, 'termId' | 'date'>, scheme: Pick<GradingScheme, 'terms'>, startYear?: number | null): string | undefined {
+  return item.termId && scheme.terms.some((t) => t.id === item.termId) ? item.termId : termOf(item.date, scheme.terms, startYear);
 }
 
 /** The category an item counts in: its own when still in the scheme, else the exam category for exams and the first other one for the rest. */

@@ -13,7 +13,7 @@ Every [course](courses.md) has a **Grades and assessments** tab beside its class
 The first time you open **Grades and assessments**, choose how the course is graded. Templates:
 
 - **Bavaria lower secondary**: grades 1–6 with tendencies (2+, 2-), major to minor assessments 2 : 1, plus an average for the whole year.
-- **Bavaria upper secondary**: 0–15 points, exams to minor assessments 1 : 1, per term.
+- **Bavaria upper secondary**: 0–15 points, exams to minor assessments 1 : 1, four terms (1st to 4th) over two school years in one course, each with its own report grade and no year average.
 - **Written : oral**: grades 1–6, two categories weighted 50 : 50.
 - **Simple average**: every grade counts the same.
 
@@ -22,9 +22,10 @@ The first time you open **Grades and assessments**, choose how the course is gra
 - **Grade scale**: grades 1–6 or points 0–15, with or without tendencies. Tendencies (2+ … 6+, 1- … 5-; there is no 1+ and no 6-) only show: 2+ and 2- count as 2 in every average. If you change the scale once grades are entered, Examance asks and then converts them by the official table (for example 2+ = 12 points, 10 points = 2-); exam grades are recalculated anyway.
 - **Categories** with their weights (2 : 1, 50 : 50, 3 : 2 …). Each graded work counts in one category; the category marked **Exams** receives the course's exams.
 - **Terms**: each starts on a day (for example 15.02. for the second term) and runs until the next starts. Graded work is placed by its date.
+- **Course runs over two school years**: for a course such as the upper secondary years, where all terms count together. Each term then also says whether it is in the 1st or 2nd school year; the course's school year is the first one, and dates in the second year land in its terms. Such a course has no year average. To make a course one year again, put every term back into the 1st school year.
 - **Symbols** such as ++, +, o, -, --: what each counts in the grade scale. A symbol without a value is only a note and never counts. Each symbol needs a name of its own. Renaming one renames it in every grade and participation note that uses it; a symbol still in use cannot be removed. When the scale changes, the values of your own symbols and the points steps of participation are converted with it.
 
-Choosing another template later takes its scale and categories but keeps your terms, your own symbols and the participation settings.
+Choosing another template later takes its scale and categories but keeps your terms (unless the template runs over another number of school years, as the upper secondary one does), your own symbols and the participation settings.
 
 ![Grading structure: scale, weighted categories, terms and symbols](../screenshots/pitch/33-grade-scheme.jpg)
 
@@ -108,7 +109,7 @@ After the import a notice at the bottom offers **Undo** for the whole import. Th
 
 ## Averages and report grades {#averages}
 
-The table always shows the whole school year: every grade by date, with a dashed line where a new term starts. After the grades come, for each term, the weighted average of each category (only when there are two or more categories), the term average and the report grade, and, when the structure has it, the average of the whole year with the year's report grade. With a year average, the last term's report grade is the year's: it sits under the school year, and the earlier terms keep their own (mid-year report). Averages have two decimals and are never rounded. The class average is the first row. Students who left the course are greyed out.
+The table always shows the whole course, usually one school year (two for a course over two school years): every grade by date, with a dashed line where a new term starts. After the grades come, for each term, the weighted average of each category (only when there are two or more categories), the term average and the report grade, and, when the structure has it, the average of the whole year with the year's report grade. With a year average, the last term's report grade is the year's: it sits under the school year, and the earlier terms keep their own (mid-year report). Averages have two decimals and are never rounded. The class average is the first row. Students who left the course are greyed out.
 
 The **Report** column takes the grade you decide yourself for the term; it does not change the averages. Until you enter one, it shows a suggestion from the term (or year) average in muted coloured text: on grades, up to x.50 suggests x and from x.56 x+1; between x.51 and x.55 it suggests x+1 with a small arrows icon, because x is still possible. On points it rounds plainly. A report grade you entered has a coloured background.
 

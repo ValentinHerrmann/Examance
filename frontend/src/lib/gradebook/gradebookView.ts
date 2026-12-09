@@ -7,7 +7,7 @@ import type { ExamGrades } from './examGrades';
 import { isUnconfirmedAgentEntry } from './agentGrades';
 import { mostlyFilled, reportSuggestion, sortRows, type SortDirection } from './insights';
 import { entryValue, formatEntry, formatGrade, gradeStep, itemScale } from './scales';
-import { itemCategory, itemTerm } from './schemes';
+import { itemCategory, itemTerm, orderedTerms } from './schemes';
 import { planRows, slotOf, type PlanRow } from './sheetPlan';
 import { compareText } from '#lib/utils/listSort';
 
@@ -19,14 +19,14 @@ export interface YearColumn {
 }
 
 /** Every graded item of the year (no final grades, only categories still in the scheme) by date, then title. */
-export function yearColumns(scheme: GradingScheme, items: readonly GradeItemRecord[]): YearColumn[] {
+export function yearColumns(scheme: GradingScheme, items: readonly GradeItemRecord[], startYear?: number | null): YearColumn[] {
   const known = new Set(scheme.categories.map((c) => c.id));
   const ordered = items
     .filter((i) => i.type !== 'final' && known.has(itemCategory(i, scheme) ?? ''))
     .sort((a, b) => compareText(a.date ?? '', b.date ?? '') || compareText(a.title ?? '', b.title ?? ''));
   return ordered.map((item, i) => {
-    const termId = itemTerm(item, scheme);
-    return { item, termId, termStart: i > 0 && itemTerm(ordered[i - 1], scheme) !== termId };
+    const termId = itemTerm(item, scheme, startYear);
+    return { item, termId, termStart: i > 0 && itemTerm(ordered[i - 1], scheme, startYear) !== termId };
   });
 }
 
@@ -59,18 +59,18 @@ export interface GradebookRow {
 /** The headline average: the year average when the scheme has one, else the latest term that has a value. */
 export function headlineAverage(scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>, terms: ReadonlyMap<string, StudentAverages>, year: number | null): { value: number | null; termId: string | null } {
   if (scheme.yearAverage) return { value: year, termId: null };
-  const latest = [...scheme.terms].reverse().find((term) => (terms.get(term.id)?.overall ?? null) !== null);
-  return latest ? { value: terms.get(latest.id)?.overall ?? null, termId: latest.id } : { value: null, termId: scheme.terms.at(-1)?.id ?? null };
+  const latest = orderedTerms(scheme.terms).reverse().find((term) => (terms.get(term.id)?.overall ?? null) !== null);
+  return latest ? { value: terms.get(latest.id)?.overall ?? null, termId: latest.id } : { value: null, termId: orderedTerms(scheme.terms).at(-1)?.id ?? null };
 }
 
 /** The year's key among a row's term averages, the open blocks and the `cat:` sort keys. */
 export const YEAR = 'year';
 
 /** The averages blocks a scheme has: every term, then the year when it has a year average. */
-export const blockIds = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string[] => [...scheme.terms.map((term) => term.id), ...(scheme.yearAverage ? [YEAR] : [])];
+export const blockIds = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string[] => [...orderedTerms(scheme.terms).map((term) => term.id), ...(scheme.yearAverage ? [YEAR] : [])];
 
 /** With a year average, the last term's report grade is the year's (Jahreszeugnis) and shows in the year block; returns that term's id. */
-export const yearReportTerm = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string | null => (scheme.yearAverage ? (scheme.terms.at(-1)?.id ?? null) : null);
+export const yearReportTerm = (scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>): string | null => (scheme.yearAverage ? (orderedTerms(scheme.terms).at(-1)?.id ?? null) : null);
 
 /** The development sparkline belongs to the year block: hidden while the year is collapsed; always there without a year average. */
 export const developmentShown = (scheme: Pick<GradingScheme, 'yearAverage'>, open: ReadonlySet<string>) => !scheme.yearAverage || open.has(YEAR);
@@ -84,7 +84,7 @@ export function columnWidths(scheme: Pick<GradingScheme, 'terms' | 'yearAverage'
   const yearTerm = yearReportTerm(scheme);
   // A lone Ø column widens so the term name above it fits.
   const avg = (alone: boolean) => (alone ? BLOCK_MIN : 5);
-  const terms = scheme.terms.flatMap((term) => (open.has(term.id) ? [...cats, avg(!cats.length && term.id === yearTerm), ...(term.id === yearTerm ? [] : [4.5])] : [2]));
+  const terms = orderedTerms(scheme.terms).flatMap((term) => (open.has(term.id) ? [...cats, avg(!cats.length && term.id === yearTerm), ...(term.id === yearTerm ? [] : [4.5])] : [2]));
   let year: number[] = [];
   if (scheme.yearAverage) year = open.has(YEAR) ? [...cats, 5, 4.5] : [BLOCK_MIN];
   return [12, ...Array<null>(gradeColumns).fill(null), ...terms, ...year, ...(developmentShown(scheme, open) ? [7] : [])];
@@ -96,10 +96,10 @@ export const GRADE_COLUMN_MIN = 3;
 /** Category average columns only add something with two or more categories; with one they repeat Ø. */
 export const shownCategories = (scheme: Pick<GradingScheme, 'categories'>) => (scheme.categories.length > 1 ? scheme.categories : []);
 
-export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord[], members: readonly CourseMember[], valueOf: ValueOf): GradebookRow[] {
+export function buildRows(scheme: GradingScheme, items: readonly GradeItemRecord[], members: readonly CourseMember[], valueOf: ValueOf, startYear?: number | null): GradebookRow[] {
   return members.map((member) => {
     const sid = member.student.id;
-    const terms = new Map(blockIds(scheme).map((id) => [id, studentAverages(scheme, items, sid, valueOf, id)]));
+    const terms = new Map(blockIds(scheme).map((id) => [id, studentAverages(scheme, items, sid, valueOf, id, startYear)]));
     const year = terms.get(YEAR)?.overall ?? null;
     const head = headlineAverage(scheme, terms, year);
     return { member, sid, name: member.student.studentName ?? '', left: !isActive(member.enrolment), terms, year, headline: head.value, headlineTerm: head.termId };
@@ -211,12 +211,14 @@ export interface ViewInput {
   valueOf: ValueOf;
   changed: ReadonlySet<string>;
   formatDate: (date: string) => string;
+  /** The course's first school year (`courseStartYear`), so dated items find their term in a course over several years. */
+  startYear?: number | null;
 }
 
 export function buildView(input: ViewInput): GradebookView {
   const { scheme, items, members, valueOf } = input;
-  const columns = yearColumns(scheme, items);
-  const rows = buildRows(scheme, items, members, valueOf);
+  const columns = yearColumns(scheme, items, input.startYear);
+  const rows = buildRows(scheme, items, members, valueOf, input.startYear);
   const ids = rows.filter((r) => !r.left).map((r) => r.sid);
   const plans = new Map(items.filter((i) => i.schedule).map((i) => [i.id, planRows({ teams: i.teams ?? [], schedule: i.schedule ?? [] }, ids)]));
   const ctx: CellContext = { scheme, examGrades: input.examGrades, entryMap: new Map(input.entries.map((e) => [`${e.itemId}|${e.studentId}`, e])), changed: input.changed, plans, formatDate: input.formatDate };
@@ -242,7 +244,7 @@ export const gradeTextStyle = (v: number, scale: GradingScheme['scale']) => `col
 /** The averages blocks open on first visit: none with a year average (it shows collapsed), else the latest term anyone has an average in. Ids are term ids or `YEAR`. */
 export function defaultOpen(scheme: Pick<GradingScheme, 'terms' | 'yearAverage'>, rows: readonly Pick<GradebookRow, 'terms'>[]): Set<string> {
   if (scheme.yearAverage) return new Set();
-  const latest = [...scheme.terms].reverse().find((term) => rows.some((r) => (r.terms.get(term.id)?.overall ?? null) !== null));
+  const latest = orderedTerms(scheme.terms).reverse().find((term) => rows.some((r) => (r.terms.get(term.id)?.overall ?? null) !== null));
   return new Set(latest ? [latest.id] : []);
 }
 

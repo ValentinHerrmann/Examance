@@ -4,7 +4,8 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
 
-const { nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
+const { courseSectionYear, courseSpan, courseYearsText, nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
+const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
 const { asListRow, deleteStudents, isActive } = await import('#lib/courses/courseRoster');
@@ -27,6 +28,28 @@ describe('rollover suggestions', () => {
   it('starts the school year on 1 August', () => {
     expect(schoolYearText(new Date(2026, 6, 31))).toBe('2025/26');
     expect(schoolYearText(new Date(2026, 7, 1))).toBe('2026/27');
+  });
+});
+
+describe('courses over two school years (issue #408)', () => {
+  const label = (k: string) => k;
+  const q12: CourseRecord = { id: 'q', title: 'Q12', schoolYear: '2025/26', gradingScheme: schemeFromTemplate('bavaria_oberstufe', label) };
+  const sek1: CourseRecord = { id: 's', title: '9a', schoolYear: '2025/26', gradingScheme: schemeFromTemplate('bavaria_sek1', label) };
+
+  it('shows both school years', () => {
+    expect(courseSpan(q12)).toBe(2);
+    expect(courseYearsText(q12)).toBe('2025/26–2026/27');
+    expect(courseYearsText(sek1)).toBe('2025/26');
+    expect(courseYearsText({})).toBeUndefined();
+  });
+
+  it('lists the course under the current school year while it runs', () => {
+    expect(courseSectionYear(q12, new Date(2025, 9, 1))).toBe(2025);
+    expect(courseSectionYear(q12, new Date(2026, 9, 1))).toBe(2026);
+    expect(courseSectionYear(q12, new Date(2028, 9, 1))).toBe(2026);
+    expect(courseSectionYear(sek1, new Date(2026, 9, 1))).toBe(2025);
+    expect(courseSectionYear({})).toBeNull();
+    expect(courseSectionYear({ createdAt: '2025-09-15T10:00:00Z', gradingScheme: q12.gradingScheme }, new Date(2026, 9, 1))).toBe(2026);
   });
 });
 

@@ -19,6 +19,12 @@ export function schoolYearOf(date: Date): number {
   return date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
 }
 
+/** `schoolYearOf` for an ISO date (YYYY-MM-DD), read as written so no time zone shifts it. */
+export function schoolYearOfIso(date: string): number {
+  const [y, m] = date.split('-').map(Number);
+  return m >= 8 ? y : y - 1;
+}
+
 /** "2026/27" for the school year starting in 2026. */
 export function schoolYearLabel(year: number): string {
   return `${year}/${String((year + 1) % 100).padStart(2, '0')}`;

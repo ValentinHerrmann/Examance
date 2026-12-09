@@ -13,6 +13,7 @@ export const courses = {
         titleHint: 'Zum Beispiel „10a Mathematik“. Der Name wird wie die Klasse auf Prüfungen unverschlüsselt gespeichert.',
         subject: 'Fach',
         schoolYear: 'Schuljahr',
+        schoolYearFirst: 'Der Kurs läuft über zwei Schuljahre: hier das erste.',
         grade: 'Jahrgangsstufe',
         notes: 'Notizen',
     },

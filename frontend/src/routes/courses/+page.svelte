@@ -6,7 +6,7 @@
   import { t } from "#lib/i18n";
   import { Alert, Button, CollapsibleSection, ConfirmDialog, EmptyState, PageHeader, PageShell, Spinner, actionIcons } from "#lib/components/ui";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
-  import { parseSchoolYear, schoolYearLabel, sectionBySchoolYear, type ListSection } from "#lib/utils/listSections";
+  import { schoolYearLabel, sectionBySchoolYear, type ListSection } from "#lib/utils/listSections";
   import CourseCard from "#lib/components/courses/CourseCard.svelte";
   import CourseFormDialog from "#lib/components/courses/CourseFormDialog.svelte";
   import type { CourseRecord } from "#lib/db/schema";
@@ -14,6 +14,7 @@
   import { courseOpenSets, type OpenSet } from "#lib/gradebook/openSets";
   import { gradeEntryRepository, gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { formerStudents } from "#lib/courses/retentionReminder";
+  import { courseSectionYear } from "#lib/courses/rollover";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { compareText } from "#lib/utils/listSort";
@@ -57,7 +58,7 @@
   });
 
   // School-year sections like the exam list (issue #252); inside a section by title.
-  let sections = $derived(data ? sectionBySchoolYear([...data.courses].sort((a, b) => compareText(a.title, b.title)), (c) => parseSchoolYear(c.schoolYear), (c) => !!c.archivedAt) : []);
+  let sections = $derived(data ? sectionBySchoolYear([...data.courses].sort((a, b) => compareText(a.title, b.title)), (c) => courseSectionYear(c), (c) => !!c.archivedAt) : []);
   const openKey = (section: ListSection<CourseRecord>) => `courses:${section.key}`;
   const isOpen = (section: ListSection<CourseRecord>) => $sectionOpenState[openKey(section)] ?? section.defaultOpen;
   function sectionTitle(section: ListSection<CourseRecord>): string {

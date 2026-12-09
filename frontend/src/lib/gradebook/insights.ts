@@ -113,10 +113,10 @@ export function sortRows<T>(rows: readonly T[], valueOfRow: (row: T) => number |
 }
 
 /** Where a new term starts along a timeline (index of its first item), for the chart's dividers. */
-export function termStarts(scheme: GradingScheme, ordered: readonly GradeItemRecord[]): { at: number; termId: string }[] {
+export function termStarts(scheme: GradingScheme, ordered: readonly GradeItemRecord[], startYear?: number | null): { at: number; termId: string }[] {
   const starts: { at: number; termId: string }[] = [];
   ordered.forEach((item, at) => {
-    const termId = itemTerm(item, scheme);
+    const termId = itemTerm(item, scheme, startYear);
     if (termId && starts.at(-1)?.termId !== termId) starts.push({ at, termId });
   });
   return starts;

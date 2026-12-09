@@ -16,6 +16,23 @@ const item = (over: Partial<GradeItemRecord>): GradeItemRecord => ({ id: 'i', co
 const mark = (itemId: string, studentId: string, over: Partial<GradeEntryRecord> = {}): GradeEntryRecord => ({ id: `${itemId}-${studentId}`, itemId, studentId, value: 2, ...over });
 const open = (items: GradeItemRecord[], entries: GradeEntryRecord[]) => courseOpenSets(roster, items, entries, TODAY).get('c') ?? [];
 
+describe('courseOpenSets over two school years (issue #408)', () => {
+  const two = {
+    terms: [
+      { id: 'h1', name: '1', start: '08-01' },
+      { id: 'h2', name: '2', start: '02-15' },
+      { id: 'h3', name: '3', start: '08-01', yearOffset: 1 },
+      { id: 'h4', name: '4', start: '02-15', yearOffset: 1 },
+    ],
+  } as unknown as GradingScheme;
+  const q: CourseRecord = { id: 'c', title: 'Q12', schoolYear: '2025/26', gradingScheme: two };
+  const qRoster: RosterData = { ...roster, courses: [q] };
+  it('takes the third half-year as the current one in the second school year', () => {
+    const items = [item({ id: 'now', date: '2026-11-20', termId: 'h3' }), item({ id: 'first', date: '2025-11-20', termId: 'h1' }), item({ id: 'undated', date: undefined, termId: 'h3' })];
+    expect((courseOpenSets(qRoster, items, [], TODAY).get('c') ?? []).map((s) => s.key)).toEqual(['now', 'undated']);
+  });
+});
+
 describe('courseOpenSets', () => {
   it('lists a set an active student still lacks, with its class-list link', () => {
     expect(open([item({})], [mark('i', 'a')])).toMatchObject([{ key: 'i', kind: 'plain', graded: 1, total: 2, href: '/courses/c/grades?grade=i' }]);

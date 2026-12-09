@@ -5,7 +5,7 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { applyTemplate, defaultCategory, examCategory, itemCategory, itemTerm, schemeFromTemplate, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
+import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
@@ -150,6 +150,63 @@ describe('schemes', () => {
   });
 });
 
+describe('courses over two school years (issue #408)', () => {
+  it('gives the Oberstufe four half-years over two school years', () => {
+    expect(oberstufe.terms.map((term) => [term.id, term.start, term.yearOffset ?? 0])).toEqual([
+      ['h1', '08-01', 0],
+      ['h2', '02-15', 0],
+      ['h3', '08-01', 1],
+      ['h4', '02-15', 1],
+    ]);
+    expect(courseYears(oberstufe)).toBe(2);
+    expect(courseYears(sek1)).toBe(1);
+  });
+
+  it('places dates by the full date from the course start year', () => {
+    expect(termOf('2025-10-01', oberstufe.terms, 2025)).toBe('h1');
+    expect(termOf('2026-03-01', oberstufe.terms, 2025)).toBe('h2');
+    expect(termOf('2026-10-01', oberstufe.terms, 2025)).toBe('h3');
+    expect(termOf('2027-03-01', oberstufe.terms, 2025)).toBe('h4');
+  });
+
+  it('holds dates before and after the course inside it', () => {
+    expect(termOf('2024-10-01', oberstufe.terms, 2025)).toBe('h1');
+    expect(termOf('2028-03-01', oberstufe.terms, 2025)).toBe('h4');
+  });
+
+  it('keeps the first school year without a start year', () => {
+    expect(termOf('2026-10-01', oberstufe.terms)).toBe('h1');
+    expect(termOf('2027-03-01', oberstufe.terms, null)).toBe('h2');
+  });
+
+  it('gives term ranges in the right school year', () => {
+    expect(termRange('2025-12-01', oberstufe.terms, 2025)).toEqual({ from: '2025-08-01', to: '2026-02-14' });
+    expect(termRange('2026-03-01', oberstufe.terms, 2025)).toEqual({ from: '2026-02-15', to: '2026-07-31' });
+    expect(termRange('2026-12-01', oberstufe.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    expect(termRange('2027-05-01', oberstufe.terms, 2025)).toEqual({ from: '2027-02-15', to: '2027-07-31' });
+    expect(termRange('2026-12-01', sek1.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+    // After the course has ended a date keeps to the course's real last terms.
+    expect(termRange('2027-10-01', oberstufe.terms, 2025)).toEqual({ from: '2026-08-01', to: '2027-02-14' });
+  });
+
+  it('places an item without a term by its date in the course', () => {
+    expect(itemTerm({ date: '2026-11-01' }, oberstufe, 2025)).toBe('h3');
+    expect(itemTerm({ date: '2026-11-01', termId: 'h2' }, oberstufe, 2025)).toBe('h2');
+  });
+
+  it('orders terms by school year, then start', () => {
+    const shuffled = [oberstufe.terms[2], oberstufe.terms[1], oberstufe.terms[3], oberstufe.terms[0]];
+    expect(orderedTerms(shuffled).map((term) => term.id)).toEqual(['h1', 'h2', 'h3', 'h4']);
+  });
+
+  it('reads the start year from the school year, else from the creation date', () => {
+    expect(courseStartYear({ schoolYear: '2025/26' })).toBe(2025);
+    expect(courseStartYear({ schoolYear: 'Q12', createdAt: '2026-09-15T10:00:00Z' })).toBe(2026);
+    expect(courseStartYear({ createdAt: '2026-03-15T10:00:00Z' })).toBe(2025);
+    expect(courseStartYear({})).toBeNull();
+  });
+});
+
 describe('averages', () => {
   const items = [
     item({ id: 'exam', type: 'exam', categoryId: 'large', date: '2026-10-01' }),
@@ -260,7 +317,9 @@ describe('scheme edits (release review)', () => {
     const next = applyTemplate(own, 'bavaria_oberstufe', label);
     expect(next.scale).toBe('points15');
     expect(next.categories.map((c) => c.id)).toEqual(['exams', 'small']);
-    expect(next.terms).toEqual(own.terms);
+    // The Oberstufe spans two school years, so its four half-years replace the one-year terms (issue #408).
+    expect(next.terms.map((term) => term.id)).toEqual(['h1', 'h2', 'h3', 'h4']);
+    expect(applyTemplate(own, 'simple', label).terms).toEqual(own.terms);
     expect(next.symbols).toEqual([{ symbol: '!', value: 14, points: 3 }]);
     expect(next.participation?.thresholds).toEqual([{ minPoints: 3, value: 11 }]);
     expect(applyTemplate(sek1, 'bavaria_oberstufe', label).symbols).toEqual(oberstufe.symbols);

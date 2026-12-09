@@ -12,12 +12,14 @@
 
   interface Props {
     scheme: GradingScheme;
+    /** The course's first school year (`courseStartYear`), so dates find their term in a course over several years. */
+    startYear?: number | null;
     items: readonly GradeItemRecord[];
     members: readonly CourseMember[];
     valueOf: ValueOf;
   }
 
-  let { scheme, items, members, valueOf }: Props = $props();
+  let { scheme, startYear = null, items, members, valueOf }: Props = $props();
 
   let studentId = $state<string | null>(null);
 
@@ -40,7 +42,7 @@
       ? ordered.map((item) => ({ label: item.title ?? "", value: valueOf(item.id, studentId ?? ""), ref: mean(ids.map((id) => valueOf(item.id, id))) }))
       : []
   );
-  let boundaries = $derived(termStarts(scheme, ordered).map((s) => ({ at: s.at, label: scheme.terms.find((x) => x.id === s.termId)?.name ?? "" })));
+  let boundaries = $derived(termStarts(scheme, ordered, startYear).map((s) => ({ at: s.at, label: scheme.terms.find((x) => x.id === s.termId)?.name ?? "" })));
 
   /** Per term and for the whole year: the student's and the class's averages. */
   let averages = $derived.by(() => {
@@ -48,8 +50,8 @@
     const sid = studentId;
     const scopes = [...scheme.terms.map((term) => ({ id: term.id, name: term.name })), { id: "year", name: $t("gradebook.wholeYear") }];
     return scopes.map((scope) => {
-      const own = studentAverages(scheme, items, sid, valueOf, scope.id);
-      const all = ids.map((id) => studentAverages(scheme, items, id, valueOf, scope.id));
+      const own = studentAverages(scheme, items, sid, valueOf, scope.id, startYear);
+      const all = ids.map((id) => studentAverages(scheme, items, id, valueOf, scope.id, startYear));
       return {
         ...scope,
         own: own.overall,
