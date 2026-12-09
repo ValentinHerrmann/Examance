@@ -121,6 +121,11 @@ export const help = {
                 h: 'Sammeln statt kopieren',
                 p1: 'Aufgaben liegen in Ihrer Bibliothek, verschlagwortet nach Jahrgangsstufe, Fach und Thema. Die Filter oben grenzen die Bibliothek ein, „Sortieren nach“ ordnet sie. Ein aufgeklapptes Element zeigt, welche Klausuren die Aufgabe verwenden; „Vorschau“ zeigt das zuletzt kompilierte PDF.',
             },
+            noLatex: {
+                h: 'Ohne LaTeX-Kenntnisse',
+                p1: 'Sie müssen kein LaTeX lernen: Kopf, QR-Feld, Punktekästchen und Lösungsblatt setzt die Vorlage, Sie schreiben nur Aufgabe und Lösung. „LaTeX-Bausteine einfügen“ setzt Lösungsfelder, Formeln, Tabellen und Fachzeichnungen mit Platzhaltern ein; mit LaTeX im Browser tippen Sie direkt auf der Seite. Ankreuzaufgaben schreiben Sie im Formular, und schlägt das Setzen fehl, nennt Examance Zeile und Ursache.',
+                p2: 'Zum Start eignen sich fertige Aufgaben: aus der Fachschaft, aus den Beispieldaten oder als Entwurf Ihres KI-Agenten.',
+            },
             bulk: {
                 h: 'Mehrere Gruppen auf einmal',
                 p1: 'Haken Sie Aufgabengruppen an, um Thema, Jahrgangsstufe und Fach für alle zu ändern, sie zu exportieren, zu teilen oder zu löschen. Gruppen, die eine Prüfung verwendet, werden beim Löschen behalten.',

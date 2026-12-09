@@ -16,7 +16,7 @@ export interface Poster {
 export const POSTERS: readonly Poster[] = [
   { id: 'info', url: infoPdf, fileName: 'examance-info.pdf' },
   { id: 'ui', url: uiPdf, fileName: 'examance-ui.pdf' },
-  // Promotional A2 posters, three variants until the owner picks (docs/concept_pitch.md).
+  // Promotional A2 posters, a set of three (docs/concept_pitch.md).
   { id: 'sonntag', url: sonntagPdf, fileName: 'examance-story-sonntag.pdf' },
   { id: 'schuljahr', url: schuljahrPdf, fileName: 'examance-story-schuljahr.pdf' },
   { id: 'stimmen', url: stimmenPdf, fileName: 'examance-story-stimmen.pdf' },

@@ -23,7 +23,7 @@ export const nav = {
     latexMode: 'LaTeX: {mode}',
     dataLabel: 'Daten',
     latexLabel: 'LaTeX',
-    dataCloud: 'Cloud',
+    dataServer: 'Server',
     dataHybrid: 'Hybrid',
     latexServerShort: 'Server',
     latexLocalShort: 'Lokal',

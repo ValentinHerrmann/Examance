@@ -25,7 +25,7 @@ export const nav: Translations['nav'] = {
     latexMode: 'LaTeX: {mode}',
     dataLabel: 'Data',
     latexLabel: 'LaTeX',
-    dataCloud: 'Cloud',
+    dataServer: 'Server',
     dataHybrid: 'Hybrid',
     latexServerShort: 'Server',
     latexLocalShort: 'Local',

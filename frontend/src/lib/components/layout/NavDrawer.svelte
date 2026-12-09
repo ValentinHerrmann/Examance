@@ -40,7 +40,7 @@
   ]);
 
   // Phones: the navbar has no room for the data and LaTeX indicators (issue #67), so they are listed here.
-  const dataKeys: Record<StorageMode, TranslationKey> = { "all-server": "nav.dataCloud", hybrid: "nav.dataHybrid" };
+  const dataKeys: Record<StorageMode, TranslationKey> = { "all-server": "nav.dataServer", hybrid: "nav.dataHybrid" };
   const latexKeys: Record<"local" | "server", TranslationKey> = {
     local: "nav.latexLocalShort",
     server: "nav.latexServerShort",

@@ -122,6 +122,11 @@ export const help: Translations['help'] = {
                 h: 'Collect instead of copy',
                 p1: 'Exercises live in your library, tagged by grade, subject and topic. The filters at the top narrow it down, “Sort by” orders it. An expanded entry shows which exams use the exercise; “Preview” shows the last compiled PDF.',
             },
+            noLatex: {
+                h: 'Without LaTeX knowledge',
+                p1: 'You don\'t have to learn LaTeX: the template sets the header, QR field, score boxes and solution sheet, and you write only the exercise and its solution. “Insert LaTeX snippets” adds answer fields, formulas, tables and subject drawings with placeholders; with LaTeX in the browser you type right on the page. Multiple-choice exercises are written in a form, and when typesetting fails, Examance names the line and the cause.',
+                p2: 'Ready-made exercises are a good start: from your department, from the example data, or drafted by your AI agent.',
+            },
             bulk: {
                 h: 'Several groups at once',
                 p1: 'Tick exercise groups to change topic, grade and subject for all of them, export, share or delete them. Groups an exam uses are kept when deleting.',
