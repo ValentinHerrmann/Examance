@@ -51,7 +51,7 @@ Both modes now seal under the same account data key, and only the results move. 
 
 1. **Preconditions.** Flush the offline queue; refuse while writes for this workspace are still pending (`PendingWritesError`, "send now"). Record the move in `bg_pending_mode_switch`, so other tabs show a blocking overlay (`stores/workspaceSync.ts`).
 2. **Copy, per exam.** Read the results from the source side, then write them to the destination:
-   - **Server → browser:** `GET` students, `submissions?include_scans=true&include_annotations=true`, and scores.
+   - **Server → browser:** `GET` students, `submissions?include_annotations=true` plus each scan from `GET …/submissions/{id}/scan` (`fetchServerSubmissions`; a flagged scan that cannot be read aborts the move), and scores.
    - **Browser → server:** students by `POST` (upsert on pseudonym), submissions by `POST` with id (upsert), scores by `PUT` (upsert on submission+exercise).
 
    A record that fails to decrypt aborts the move rather than being re-sealed as blanks.
@@ -86,7 +86,7 @@ Both modes now seal under the same account data key, and only the results move. 
 
 **Submission blobs** (issue #414). A hybrid submission is stored in two tables: the `submissions` row (metadata, the sealed total, plain `hasScan`/`hasAnnotations` flags) and its `submissionBlobs` row (same id; `scanCt`, `scanIv`, `annotationCt`, `annotationIv`, sealed as before). List reads (dashboards, sidebars, statistics) used to structured-clone every scan out of IndexedDB just to read totals.
 - Only `db/submissionRows.ts` reads, writes and deletes the two together, each in one Dexie transaction; a transaction that writes submissions must cover `submissionTables()`. `putSubmissionRows` writes whole rows (an absent blob field erases it, as the former single-row put did) and refuses a row read without its blobs (flags set, bytes missing).
-- `submissionRepository` list reads (`getAll`, `getByExamId`) carry no scan and no annotation layer in **either** mode unless asked: `includeScans` adds `scanCt`/`scanIv`, `includeAnnotations` adds `annotationCt`/`annotationIv` (server: `include_scans=true`, `include_annotations=true`). The flags are always set. `getById` returns the whole record in both modes. The mover, archive export and trash capture read everything.
+- `submissionRepository` list reads (`getAll`, `getByExamId`) carry no scan and no annotation layer in **either** mode unless asked: `includeScans` adds `scanCt`/`scanIv`, `includeAnnotations` adds `annotationCt`/`annotationIv` (server: `include_annotations=true`; scans come one submission at a time as raw bytes from `GET …/submissions/{id}/scan`, never inside JSON). The flags are always set. `getById` returns the whole record in both modes. The mover, archive export and trash capture read everything.
 - Dexie v21 moves existing rows in its upgrade transaction, ten rows at a time, ciphertext as is (no key needed). A throw aborts the whole upgrade and leaves v20 intact. IndexedDB has no downgrade: once a browser has opened v21, an older build cannot open the database, so this bump is one-way.
 
 **Resetting the workspace** (`replaceWorkspace`) is one transaction: every data table is cleared and the new manifest written. It also clears the offline queue and the compile cache.

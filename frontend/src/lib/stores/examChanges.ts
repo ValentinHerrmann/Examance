@@ -23,24 +23,39 @@ export function emitAllExamsChanged(): void {
   emitExamChanged(null);
 }
 
-/** Calls `reload` once `delayMs` after the last change of `examId` (or of any exam); returns the unsubscribe, which also drops a pending call. */
-export function watchExamChanges(examId: string, reload: () => void, delayMs = 300): () => void {
+/** A running watch: `stop` drops a pending reload, `flush` runs a pending one now (the teacher moved to another page). */
+export interface ExamWatch {
+  stop(): void;
+  flush(): void;
+}
+
+/** Calls `reload` `delayMs` after the last change of `examId` (or of any exam), at most once per `minGapMs`: grading autosaves every few seconds and must not reload the sidebar each time. */
+export function watchExamChanges(examId: string, reload: () => void, { delayMs = 300, minGapMs = 0 }: { delayMs?: number; minGapMs?: number } = {}): ExamWatch {
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let lastRun = -Infinity;
   let seen = seq;
-  const stop = store.subscribe((change) => {
+  const run = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    lastRun = Date.now();
+    reload();
+  };
+  const stopStore = store.subscribe((change) => {
     // The subscribe call replays the current value: only later changes count.
     if (change.seq === seen) return;
     seen = change.seq;
     if (change.examId !== null && change.examId !== examId) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      reload();
-    }, delayMs);
+    timer = setTimeout(run, Math.max(delayMs, lastRun + minGapMs - Date.now()));
   });
-  return () => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    stop();
+  return {
+    stop() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      stopStore();
+    },
+    flush() {
+      if (timer) run();
+    },
   };
 }

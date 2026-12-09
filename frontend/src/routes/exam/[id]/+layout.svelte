@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import type { Snippet } from "svelte";
   import { browser } from "$app/env";
+  import { afterNavigate } from "$app/navigation";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
   import type { ExamRecord } from "#lib/db/schema";
@@ -12,7 +13,7 @@
   import { mcStatus, printStamps, printStatus } from "#lib/exam/examChecks";
   import { printSettingsOf } from "#lib/exam/printLayout";
   import { loadExamHeader } from "#lib/exam/examHeader";
-  import { watchExamChanges } from "#lib/stores/examChanges";
+  import { watchExamChanges, type ExamWatch } from "#lib/stores/examChanges";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { isGradeActivePath } from "#lib/stores/navigationStore";
 
@@ -36,6 +37,12 @@
 
   const guard = createLoadGuard();
   let loadedFor = "";
+  /** At most one sidebar reload per this gap while writes go on (grading autosaves every few seconds); a page change flushes a pending one. */
+  const SIDEBAR_RELOAD_GAP_MS = 15_000;
+  let watch: ExamWatch | null = null;
+
+  // Moving to another exam page shows a pending change at once, without a reload when nothing was written.
+  afterNavigate(() => watch?.flush());
 
   /** Loads the sidebar's data; a newer load (another exam, a later write) wins. Never called on navigation: writes announce themselves through `examChanges` (issue #414). */
   async function loadHeader(id: string) {
@@ -67,7 +74,11 @@
         counts = {};
       }
       void loadHeader(id);
-      return watchExamChanges(id, () => void loadHeader(id));
+      watch = watchExamChanges(id, () => void loadHeader(id), { minGapMs: SIDEBAR_RELOAD_GAP_MS });
+      return () => {
+        watch?.stop();
+        watch = null;
+      };
     });
   });
 

@@ -27,7 +27,7 @@ vi.mock('../src/lib/grading/mcRerun', () => ({ rereadWithVersionTemplates: vi.fn
 vi.mock('../src/lib/grading/omrTemplatePins', () => ({ versionCandidatesLoader: () => async () => ({ candidates: [{ payload: { pages: [{}, {}] } }] }) }));
 
 vi.mock('../src/lib/api/client', () => ({
-  api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+  api: { get: vi.fn(), getBinaryWithHeaders: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
 const EXAM = 'exam-1';
@@ -114,8 +114,10 @@ describe('scan split and delete (issue #292)', () => {
     vi.mocked(api.get).mockImplementation(async (path: string) =>
       (path.endsWith('/scores')
         ? []
-        : { id: 'sub-1', exam_id: EXAM, pseudonym_hmac: HMAC, pseudonym_version: 2, scan_ciphertext_b64: uint8ArrayToBase64(ct), scan_iv_b64: uint8ArrayToBase64(iv), created_at: item.createdAt }) as never,
+        : { id: 'sub-1', exam_id: EXAM, pseudonym_hmac: HMAC, pseudonym_version: 2, has_scan: true, scan_iv_b64: uint8ArrayToBase64(iv), created_at: item.createdAt }) as never,
     );
+    // The scan comes as raw bytes from its own endpoint (issue #414).
+    vi.mocked(api.getBinaryWithHeaders).mockResolvedValue({ bytes: ct.slice().buffer, headers: { 'X-Scan-Iv': uint8ArrayToBase64(iv) } });
     const unavailable = Object.assign(new Error('HTTP 503'), { status: 503 });
     vi.mocked(api.post).mockImplementation(async (path: string) => {
       if (path.endsWith('/submissions')) throw unavailable;
