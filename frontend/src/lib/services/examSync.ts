@@ -72,7 +72,7 @@ async function changedRecords<T extends { id: string; decryptFailed?: unknown }>
   codec: RecordCodec<T>,
   open: (row: T) => Promise<T>
 ): Promise<T[]> {
-  const opened = await Promise.all(stored.map((row) => (row ? open(row) : undefined)));
+  const opened = await Promise.all(stored.map((row) => (row ? open(row) : Promise.resolve(undefined))));
   return records.filter((rec, i) => {
     const old = opened[i];
     return !old || old.decryptFailed || fingerprint(old, codec) !== fingerprint(rec, codec);

@@ -284,7 +284,7 @@ async def open_objection_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> 
         )
         .group_by(ResultShare.exam_id)
     )
-    return {exam_id: count for exam_id, count in rows.all()}
+    return dict(rows.tuples().all())
 
 
 async def revoke(db: AsyncSession, exam_id: uuid.UUID, share_ids: Iterable[uuid.UUID] | None) -> int:

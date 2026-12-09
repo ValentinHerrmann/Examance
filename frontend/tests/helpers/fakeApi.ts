@@ -230,6 +230,12 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 /** `base` overlaid with `over`, skipping undefined values (JSON would drop them; direct callers would not). */
+/** The sealed scan as raw bytes, its IV in a header (issue #414). */
+function scanBytesRoute(sub: any): Handled {
+  if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
+  return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
+}
+
 function withDefaults<T extends object>(base: T, over: Record<string, any>): T {
   const out: Record<string, any> = { ...base };
   for (const [key, value] of Object.entries(over)) if (value !== undefined) out[key] = value;
@@ -1470,12 +1476,6 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     state.scores.delete(subId);
     state.submissions.set(examId, rows.filter((row) => row !== sub));
     return noContent();
-  }
-
-  /** The sealed scan as raw bytes, its IV in a header (issue #414). */
-  function scanBytesRoute(sub: any): Handled {
-    if (!sub.scan_ciphertext_b64) return notFound('This submission has no scan.');
-    return { status: 200, bytes: base64ToBytes(sub.scan_ciphertext_b64), headers: { 'X-Scan-Iv': sub.scan_iv_b64, 'content-type': 'application/vnd.examance.sealed' } };
   }
 
   function submissionById(method: string, target: SubmissionTarget, action: string | undefined, more: string[], body: any, query: URLSearchParams): Handled {

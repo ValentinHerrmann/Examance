@@ -42,7 +42,7 @@ async function joinBlobs(rows: SubmissionRecord[], parts: BlobParts): Promise<Su
 }
 
 /** One stored (still sealed) submission with its scan and annotations, or undefined. */
-export async function getSubmissionRow(id: string, parts: BlobParts = ALL_BLOB_PARTS): Promise<SubmissionRecord | undefined> {
+export function getSubmissionRow(id: string, parts: BlobParts = ALL_BLOB_PARTS): Promise<SubmissionRecord | undefined> {
   return db.transaction('r', submissionTables(), async () => {
     const row = await db.submissions.get(id);
     return row ? (await joinBlobs([row], parts))[0] : undefined;
@@ -50,7 +50,7 @@ export async function getSubmissionRow(id: string, parts: BlobParts = ALL_BLOB_P
 }
 
 /** Stored (still sealed) submissions of one exam, or of all exams without `examId`; blobs only for the asked parts. */
-export async function getSubmissionRows(examId: string | null, parts: BlobParts = {}): Promise<SubmissionRecord[]> {
+export function getSubmissionRows(examId: string | null, parts: BlobParts = {}): Promise<SubmissionRecord[]> {
   return db.transaction('r', submissionTables(), async () => {
     const rows = examId === null ? await db.submissions.toArray() : await db.submissions.where('examId').equals(examId).toArray();
     return joinBlobs(rows, parts);

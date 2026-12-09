@@ -185,7 +185,7 @@ async def load_exam_responses(exams: list[Exam], db: AsyncSession) -> list[ExamR
 
 
 async def _counts[K](db: AsyncSession, query: Select[K, int]) -> dict[K, int]:
-    return {exam_id: count for exam_id, count in (await db.execute(query)).all()}
+    return dict((await db.execute(query)).tuples().all())
 
 
 async def _exercise_counts(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[uuid.UUID, int]:

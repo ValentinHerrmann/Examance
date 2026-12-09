@@ -22,6 +22,7 @@ import {
   clearCapabilities,
   fetchCapabilities,
   loadCapabilities,
+  type Capabilities,
 } from '#lib/stores/capabilities';
 import { workspaceIdStore, workspaceStatusStore, type WorkspaceStatus } from '#lib/stores/workspaceState';
 import { clearOfflineQueue, hasQueuedWrites, stampUnboundQueueEntries } from '#lib/services/offlineQueue';
@@ -252,6 +253,27 @@ async function openAdminSession(): Promise<WorkspaceStatus> {
   return { state: 'admin' };
 }
 
+type ModeChoice = { mode: StorageMode | null; allowed: StorageMode[] };
+
+/** The account's mode and allowed modes from a fresh capabilities answer, published for the UI. */
+function serverModes(caps: Capabilities): ModeChoice {
+  capabilitiesStore.set(caps);
+  return { mode: caps.storageMode, allowed: allowedModesFrom(caps) };
+}
+
+/** Offline: the last answer this tab or browser saw. */
+async function cachedModes(err: unknown): Promise<ModeChoice> {
+  console.warn('[workspace] could not load capabilities, using the cached mode', err);
+  const cached = cachedCapabilities();
+  // The UI renders from the store: a reload left it empty, a previous account may have filled it.
+  capabilitiesStore.set(cached);
+  const current = await currentManifest();
+  const mode = cached?.storageMode ?? (current?.mode === 'all-server' || current?.mode === 'hybrid' ? current.mode : null);
+  // Without any cached answer, trust the mode this browser last worked in rather than allowing nothing, which would strand an offline tab in a choice it cannot make.
+  if (cached) return { mode, allowed: allowedModesFrom(cached) };
+  return { mode, allowed: mode ? [mode] : [] };
+}
+
 async function decide(): Promise<WorkspaceStatus> {
   if (!get(sessionStore).sessionKey) return { state: 'unchecked' };
   if (get(sessionStore).role === 'admin') return openAdminSession();
@@ -266,25 +288,9 @@ async function decide(): Promise<WorkspaceStatus> {
   if (owner.state !== 'ok') return owner;
 
   // The account's mode, from the server. Offline, fall back to the last answer this tab or browser saw.
-  let mode: StorageMode | null;
-  let allowed: StorageMode[];
   const { caps, err } = await answer;
-  if (caps) {
-    capabilitiesStore.set(caps);
-    mode = caps.storageMode;
-    allowed = allowedModesFrom(caps);
-  } else {
-    if (err instanceof AccountMismatchError) return lockForeignSession();
-    console.warn('[workspace] could not load capabilities, using the cached mode', err);
-    const cached = cachedCapabilities();
-    // The UI renders from the store: a reload left it empty, a previous account may have filled it.
-    capabilitiesStore.set(cached);
-    const current = await currentManifest();
-    mode = cached?.storageMode ?? (current?.mode === 'all-server' || current?.mode === 'hybrid' ? current.mode : null);
-    // Without any cached answer, trust the mode this browser last worked in rather than allowing nothing, which would strand an offline tab in a choice it cannot make.
-    if (cached) allowed = allowedModesFrom(cached);
-    else allowed = mode ? [mode] : [];
-  }
+  if (!caps && err instanceof AccountMismatchError) return lockForeignSession();
+  const { mode, allowed } = caps ? serverModes(caps) : await cachedModes(err);
 
   if (!mode || !allowed.includes(mode)) {
     applyMode(null);

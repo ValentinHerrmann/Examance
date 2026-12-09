@@ -277,15 +277,16 @@ export class BlindGradeDB extends Dexie {
       .upgrade(async (tx) => {
         const rows = tx.table('submissions');
         const blobs = tx.table('submissionBlobs');
-        let after: IndexableType | undefined;
-        for (;;) {
+        // One batch after another (each step chains the next), so a large browser never holds every scan at once.
+        const moveFrom = async (after: IndexableType | undefined): Promise<void> => {
           const batch = (await (after === undefined ? rows.orderBy('id') : rows.where('id').above(after)).limit(SPLIT_BATCH).toArray()) as SubmissionRecord[];
-          if (batch.length === 0) return;
-          after = batch[batch.length - 1].id;
+          const last = batch.at(-1);
+          if (!last) return;
           const split = batch.map(splitSubmissionRow);
-          await blobs.bulkPut(split.flatMap((s) => (s.blob ? [s.blob] : [])));
-          await rows.bulkPut(split.map((s) => s.meta));
-        }
+          await Promise.all([blobs.bulkPut(split.flatMap((s) => (s.blob ? [s.blob] : []))), rows.bulkPut(split.map((s) => s.meta))]);
+          return moveFrom(last.id);
+        };
+        await moveFrom(undefined);
       });
   }
 }
