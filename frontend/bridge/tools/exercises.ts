@@ -4,10 +4,13 @@ import { mapApiToExerciseRecord, mapExerciseRecordToApi } from '#lib/exercise-li
 import { draftPenalty, MC_DEFAULT_PENALTY, mcAnswerKey, mcBodyError, withoutMetaTags } from '#lib/exercise-library/exerciseDraft';
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { mapComments, MC_MAX_OPTIONS, parseMcOptions, printedMcOptions } from '#lib/latex/mcOptions';
-import { translateIn } from '#lib/i18n';
+import { loadLocale, translateIn } from '#lib/i18n';
 import { variantPoints } from '#lib/exercise-library/groupExercises';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
+
+// Agent-facing errors are English whatever the machine's language; checkBody below translates synchronously.
+await loadLocale('en');
 
 /** The fields an agent needs to pick an exercise; the full record comes from `exercise_get`. */
 function summary(raw: any) {

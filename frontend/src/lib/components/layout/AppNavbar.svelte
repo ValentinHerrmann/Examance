@@ -235,7 +235,7 @@
       class={control}
       title={$t("statusBar.languageHint", { language: LOCALE_LABELS[nextLocale] })}
       aria-label={$t("statusBar.languageHint", { language: LOCALE_LABELS[nextLocale] })}
-      onclick={toggleLocale}
+      onclick={() => void toggleLocale()}
     >
       {$locale.toUpperCase()}
     </button>

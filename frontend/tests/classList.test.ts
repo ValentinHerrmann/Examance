@@ -21,7 +21,7 @@ const { planImport, listedStudent, mergeStudents, duplicateCandidates, editWarni
 const { mergeScannedStudent } = await import('#lib/scan/ingest');
 const { shareCode } = await import('#lib/sharing/sendRun');
 const { createDelivery } = await import('#lib/sharing/delivery');
-const { setLocale } = await import('#lib/i18n');
+const { loadLocale, setLocale } = await import('#lib/i18n');
 
 const student = (name: string, raw?: string, extra: Partial<StudentRecord> = {}): StudentRecord => ({
   examId: 'e1',
@@ -185,7 +185,8 @@ describe('share codes', () => {
 
 describe('Artemis messages', () => {
   it('use the chosen language whatever the UI shows, and carry the key only when asked', async () => {
-    setLocale('en');
+    await setLocale('en');
+    await loadLocale('de');
     const delivery = createDelivery('artemis', {
       owner: { kind: 'exam', examId: 'exam-1' },
       title: 'Analysis',

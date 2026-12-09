@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { get } from 'svelte/store';
 import {
   locale,
@@ -92,25 +92,25 @@ describe('locale detection', () => {
 });
 
 describe('locale store', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
-    setLocale('de');
+    await setLocale('de');
   });
 
-  it('persists the selection', () => {
-    setLocale('en');
+  it('persists the selection', async () => {
+    await setLocale('en');
     expect(get(locale)).toBe('en');
     expect(localStorage.getItem('bg_locale')).toBe('en');
   });
 
-  it('toggles between the two supported languages', () => {
-    toggleLocale();
+  it('toggles between the two supported languages', async () => {
+    await toggleLocale();
     expect(get(locale)).toBe('en');
-    toggleLocale();
+    await toggleLocale();
     expect(get(locale)).toBe('de');
   });
 
-  it('exposes a native label for every supported locale', () => {
+  it('exposes a native label for every supported locale', async () => {
     for (const code of LOCALES) {
       expect(LOCALE_LABELS[code]).toBeTruthy();
     }
@@ -118,42 +118,42 @@ describe('locale store', () => {
 });
 
 describe('translate', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
-    setLocale('de');
+    await setLocale('de');
   });
 
-  it('resolves a nested key in the active language', () => {
+  it('resolves a nested key in the active language', async () => {
     expect(translate('common.cancel')).toBe(de.common.cancel);
-    setLocale('en');
+    await setLocale('en');
     expect(translate('common.cancel')).toBe(en.common.cancel);
   });
 
-  it('interpolates named placeholders', () => {
-    setLocale('en');
+  it('interpolates named placeholders', async () => {
+    await setLocale('en');
     expect(translate('settings.status.languageSet', { language: 'English' })).toContain('English');
   });
 
-  it('leaves an unmatched placeholder untouched', () => {
-    setLocale('en');
+  it('leaves an unmatched placeholder untouched', async () => {
+    await setLocale('en');
     expect(translate('settings.status.languageSet', {})).toContain('{language}');
   });
 
-  it('renders a nullish interpolation value as an empty string', () => {
-    setLocale('en');
+  it('renders a nullish interpolation value as an empty string', async () => {
+    await setLocale('en');
     const rendered = translate('settings.status.languageSet', { language: undefined });
     expect(rendered).not.toContain('undefined');
     expect(rendered).not.toContain('{language}');
   });
 
-  it('falls back to the key itself for an unknown key', () => {
+  it('falls back to the key itself for an unknown key', async () => {
     expect(translateOptional('nope.not.a.key')).toBeUndefined();
     // @ts-expect-error deliberately passing a key outside the catalog
     expect(translate('nope.not.a.key')).toBe('nope.not.a.key');
   });
 
-  it('exposes the same lookup through the reactive store', () => {
-    setLocale('en');
+  it('exposes the same lookup through the reactive store', async () => {
+    await setLocale('en');
     expect(get(t)('common.save')).toBe(en.common.save);
   });
 });
@@ -183,5 +183,45 @@ describe('catalog parity', () => {
         expect(value, `empty value at ${path}`).not.toBe('');
       }
     }
+  });
+});
+
+describe('lazy catalogs (#422)', () => {
+  /** A fresh copy of the module, without the test setup's preload of both languages. */
+  async function freshI18n(saved: 'de' | 'en') {
+    localStorage.setItem('bg_locale', saved);
+    vi.resetModules();
+    return import('../src/lib/i18n');
+  }
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('loads only the active language at boot and translates English without German', async () => {
+    const i18n = await freshI18n('en');
+    expect(i18n.translate('common.cancel')).toBe(en.common.cancel);
+    expect(() => i18n.translateIn('de', 'common.cancel')).toThrow(/loadLocale/);
+  });
+
+  it('loads a language before switching to it', async () => {
+    const i18n = await freshI18n('en');
+    await i18n.setLocale('de');
+    expect(get(i18n.locale)).toBe('de');
+    expect(i18n.translate('common.cancel')).toBe(de.common.cancel);
+  });
+
+  it('lets translateIn run once the language is loaded, whatever the UI shows', async () => {
+    const i18n = await freshI18n('en');
+    await i18n.loadLocale('de');
+    expect(get(i18n.locale)).toBe('en');
+    expect(i18n.translateIn('de', 'common.cancel')).toBe(de.common.cancel);
+  });
+
+  it('shares one load between concurrent callers', async () => {
+    const i18n = await freshI18n('en');
+    const first = i18n.loadLocale('de');
+    expect(i18n.loadLocale('de')).toBe(first);
+    await first;
   });
 });

@@ -58,6 +58,7 @@ export interface DeliveryContext {
   language: Locale;
 }
 
+/** Builds student messages synchronously in `context.language`: the caller loads that catalog first (`loadLocale`). */
 export function createDelivery(channel: ShareChannelId, context: DeliveryContext): Delivery {
   const none = () => Promise.resolve();
   if (channel === 'email') {
