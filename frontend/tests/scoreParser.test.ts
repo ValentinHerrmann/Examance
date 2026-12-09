@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseExerciseScore, formatExerciseLatex, formatMcGroupLatex, MC_CORRECTION_HINT } from '../src/lib/latex/scoreParser';
+import { DEFAULT_MC_GROUP_SCORING_TEXT } from '../src/lib/exam/mcGroupStaging';
 import { buildExerciseInputs } from '../src/lib/exam/examDocument';
 import type { ExerciseRecord } from '../src/lib/db/schema';
 import type { ExamItemRef } from '../src/lib/exam/examContext';
@@ -118,5 +119,12 @@ describe('MC correction legend (issue #192)', () => {
     const tex = buildExerciseInputs(items, exercises, [], [], null, true);
     expect(tex.split('McKorrekturHinweis').length - 1).toBe(1);
     expect(buildExerciseInputs(items, exercises, [], [], null)).not.toContain('McKorrekturHinweis');
+  });
+});
+
+describe('formatMcGroupLatex scoring text', () => {
+  it('writes the default scoring text as LaTeX, not escaped (#417)', () => {
+    const latex = formatMcGroupLatex([], 'G', DEFAULT_MC_GROUP_SCORING_TEXT);
+    expect(latex).toContain(String.raw`\LoesungLeer{Für jedes korrekte Kreuz 1BE; für jedes falsche Kreuz -0,5BE. Pro Teilaufgabe aber immer $\geq$0BE}{0pt}`);
   });
 });

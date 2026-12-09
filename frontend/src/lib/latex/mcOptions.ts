@@ -1,9 +1,9 @@
 /** Parse/build helpers for one MC question's options, matching the \LoesungMulti[N]{ \multi{wrong} \Lmulti{correct} ... } macros in backend/latex-assets/sty/Loesung.sty. */
 
-import { escapeLatex, unescapeLatex } from "./scoreParser";
+import { latexArgument } from "./scoreParser";
 
 export interface McOption {
-  /** Plain text as typed in the editor (escaped when written). */
+  /** The option's LaTeX as typed in the editor (#417), guarded by `latexArgument` when written. */
   text: string;
   correct: boolean;
   /** LaTeX the option was read from (as written, leading group included); kept while `text` matches it. */
@@ -103,9 +103,9 @@ function unwrapLeadingGroup(text: string): string {
   return close === -1 ? text : (text.slice(1, close) + text.slice(close + 1)).trim();
 }
 
-/** The plain text an option's source shows in the editor. */
+/** The LaTeX an option's source shows in the editor. */
 function sourceText(raw: string): string {
-  return unescapeLatex(unwrapLeadingGroup(raw));
+  return unwrapLeadingGroup(raw);
 }
 
 /** The options a body prints, one per answer box, wherever they stand: `\OmrExercise` numbers every `\multi`/`\Lmulti` of the body, so this is what the OMR template's `optionIndex` refers to. */
@@ -113,7 +113,7 @@ export function printedMcOptions(latexBody: string | undefined | null): McOption
   return scanOptions(latexBody ?? "").map(({ text, correct }) => ({ text, correct }));
 }
 
-/** Splits a MC exercise's latex body into the question (LaTeX, as written) and structured options (texts unescaped, sources kept), the inverse of buildMcOptionsLatex. Returns an empty options array if no \LoesungMulti block is found (e.g. a brand-new exercise). */
+/** Splits a MC exercise's latex body into the question (LaTeX, as written) and structured options (texts as LaTeX, sources kept), the inverse of buildMcOptionsLatex. Returns an empty options array if no \LoesungMulti block is found (e.g. a brand-new exercise). */
 export function parseMcOptions(latexBody: string | undefined | null): McOptionsParseResult {
   const body = latexBody || ""; // NOSONAR: null is allowed too, a default parameter would not cover it
   // Comments are blanked, not removed, so offsets in `masked` match `body`. A block that starts but never closes (mid-edit) is `malformed`: callers must not rebuild from it.
@@ -154,13 +154,13 @@ function autoColumns(optionCount: number): number {
   return clampColumns(optionCount);
 }
 
-/** An option's argument: its parsed source while the text is unchanged, else the escaped text. A source that is one group (`{a}`) is unwrapped; any other keeps its leading group's scope. */
+/** An option's argument: its parsed source while the text is unchanged, else the typed LaTeX. A source that is one group (`{a}`) is unwrapped; any other keeps its leading group's scope. */
 function optionLatex(o: McOption): string {
-  if (o.source === undefined || sourceText(o.source) !== o.text) return escapeLatex(o.text);
+  if (o.source === undefined || sourceText(o.source) !== o.text) return latexArgument(o.text);
   return leadingGroupEnd(o.source) === o.source.length - 1 ? o.source.slice(1, -1) : o.source;
 }
 
-/** Builds an MC exercise's latex body. The question is LaTeX (edited in a LaTeX editor) and written as is: escaping it again on every rebuild corrupted it. Option texts are plain input, escaped so a stray %/#/_/&/{/} cannot break the \LoesungMulti block the OMR template capture relies on. */
+/** Builds an MC exercise's latex body. The question is LaTeX (edited in a LaTeX editor) and written as is: escaping it again on every rebuild corrupted it. Option texts are LaTeX too (#417); `latexArgument` keeps a stray % or brace from breaking the \LoesungMulti block the OMR template capture relies on. */
 export function buildMcOptionsLatex(
   questionText: string,
   options: McOption[],

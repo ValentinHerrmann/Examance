@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildMcOptionsLatex, mapComments, parseMcOptions, printedMcOptions } from '../src/lib/latex/mcOptions';
-import { escapeLatex, unescapeLatex } from '../src/lib/latex/scoreParser';
+import { escapeLatex, latexArgument, latexArgumentFallback, unescapeLatex } from '../src/lib/latex/scoreParser';
 import { normalizeMcExercise } from '../src/lib/grading/mcExerciseHash';
 import type { ExerciseRecord } from '../src/lib/db/schema';
 import { randomStrings, timeMs } from './helpers/randomStrings';
@@ -40,18 +40,18 @@ describe('parseMcOptions', () => {
     expect(parsed.questionText).toBe('Frage');
   });
 
-  it('keeps nested braces inside an option and unescapes its text', () => {
+  it('keeps nested braces inside an option and shows its LaTeX as written (#417)', () => {
     const parsed = parseMcOptions('\\LoesungMulti[2]{\\Lmulti{\\textbf{fett} 50\\%}\\multi{a\\_b}}');
     expect(parsed.options).toEqual([
-      { text: String.raw`\textbf{fett} 50%`, correct: true, source: String.raw`{\textbf{fett} 50\%}` },
-      { text: 'a_b', correct: false, source: String.raw`{a\_b}` },
+      { text: String.raw`\textbf{fett} 50\%`, correct: true, source: String.raw`{\textbf{fett} 50\%}` },
+      { text: String.raw`a\_b`, correct: false, source: String.raw`{a\_b}` },
     ]);
   });
 
-  it('round-trips text written by buildMcOptionsLatex', () => {
+  it('round-trips LaTeX written by buildMcOptionsLatex', () => {
     const options = [
-      { text: '50% & mehr', correct: true },
-      { text: 'C:\\temp {x}', correct: false },
+      { text: String.raw`$\geq 0$ und 50\% \& mehr`, correct: true },
+      { text: String.raw`\textbf{x} {y}`, correct: false },
     ];
     expect(parseMcOptions(buildMcOptionsLatex('Frage', options)).options.map(({ text, correct }) => ({ text, correct }))).toEqual(options);
   });
@@ -71,7 +71,7 @@ describe('parseMcOptions', () => {
     expect(rebuilt).toBe(body);
   });
 
-  it('writes untouched options back as they were, edited ones as escaped plain text', () => {
+  it('writes untouched options back as they were, edited ones as LaTeX with a bare % escaped', () => {
     const parsed = parseMcOptions(String.raw`Frage
 \LoesungMulti[2]{\Lmulti{$x^2$}\multi{\textbf{a}}}`);
     const options = [{ ...parsed.options[0], correct: false }, { ...parsed.options[1], text: '50% neu' }];
@@ -137,7 +137,7 @@ describe('printedMcOptions', () => {
     expect(printedMcOptions(body)).toEqual([
       { text: 'a', correct: false },
       { text: 'b', correct: true },
-      { text: '100% sicher', correct: false },
+      { text: String.raw`100\% sicher`, correct: false },
     ]);
   });
 
@@ -169,8 +169,29 @@ describe('printedMcOptions', () => {
   });
 });
 
+describe('latexArgument', () => {
+  it('keeps LaTeX, escapes only a bare % and falls back to escaping on unbalanced braces (#417)', () => {
+    expect(latexArgument(String.raw`immer $\geq$0BE`)).toBe(String.raw`immer $\geq$0BE`);
+    expect(latexArgument(String.raw`50% und 50\% und \\%`)).toBe(String.raw`50\% und 50\% und \\\%`);
+    expect(latexArgument('a } b')).toBe(escapeLatex('a } b'));
+    expect(latexArgument(String.raw`\{ ok`)).toBe(String.raw`\{ ok`);
+  });
+
+  it('falls back on a trailing backslash, which would escape the closing brace', () => {
+    expect(latexArgument('C:\\')).toBe(escapeLatex('C:\\'));
+    expect(latexArgumentFallback('C:\\')).toBe(true);
+    expect(latexArgumentFallback(String.raw`a\\`)).toBe(false);
+  });
+
+  it('keeps comments on earlier lines, escapes a % only on the last line', () => {
+    const text = '% intern {\nimmer $\\geq$0BE, 50%';
+    expect(latexArgument(text)).toBe('% intern {\nimmer $\\geq$0BE, 50\\%');
+    expect(latexArgumentFallback(text)).toBe(false);
+  });
+});
+
 describe('unescapeLatex', () => {
-  it('inverts escapeLatex in one pass', () => {
+  it('inverts escapeLatex in one pass, for read-only views', () => {
     const text = '\\% 50% a_b {x} ~ ^ $ # &';
     expect(unescapeLatex(escapeLatex(text))).toBe(text);
   });

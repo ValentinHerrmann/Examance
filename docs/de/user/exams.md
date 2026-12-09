@@ -73,6 +73,8 @@ Mehrere Ankreuzaufgaben können gemeinsam als **MC-Gruppe** gedruckt werden. Gru
 
 Haken Sie im Aufgabendialog auf dem Reiter **MC-Gruppen** die Fragen an und geben Sie der Gruppe einen Titel. **Aufgaben und MC-Gruppe übernehmen** fügt die Gruppe zusammen mit den übrigen Aufgaben hinzu. Für mehrere Gruppen auf einmal klicken Sie nach jeder Gruppe auf **MC-Gruppe zur Prüfung hinzufügen**.
 
+Der **Bewertungstext** der Gruppe, der auf der Lösung steht, ist ebenfalls LaTeX (`$\geq$` druckt ≥; `%` beginnt einen Kommentar, nur in der letzten Zeile wird es als Prozentzeichen gedruckt). Bei unpaarigen Klammern oder einem `\` am Ende wird der Text wörtlich gedruckt; der Editor weist darauf hin.
+
 Gruppen betreffen nur das Layout: Korrektur und Statistik bleiben strikt pro Frage.
 
 ## Gruppen und Nachtermine {#versions}
