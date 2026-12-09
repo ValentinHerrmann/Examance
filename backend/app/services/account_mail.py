@@ -250,6 +250,44 @@ def _review_reply_mail(
     )
 
 
+def _result_link_mail_de(
+    to: str,
+    exam_title: str,
+    url: str,
+    expires_at: datetime,
+    teacher_name: str | None,
+    code: str | None,
+    sheet: bool,
+) -> Mail:
+    by = f" von {teacher_name}" if teacher_name else ""
+    it = "ihn" if sheet else "sie"
+    second = (
+        f"Öffne {it} über diesen Link und gib diesen Schlüssel ein: {code}"
+        if code
+        else f"Öffne {it} über diesen Link. Du brauchst dazu zusätzlich deinen persönlichen "
+        "Schlüssel oder den Code, den du von deiner Lehrkraft bekommen hast."
+    )
+    thing = "Bewertungsbogen" if sheet else "korrigierte Prüfung"
+    return _compose(
+        to,
+        f"Dein {thing}: {exam_title}" if sheet else f"Deine {thing}: {exam_title}",
+        [
+            f"Deine Lehrkraft{by} hat dir deinen {thing} „{exam_title}“ freigegeben."
+            if sheet
+            else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ freigegeben.",
+            second,
+        ],
+        link=(f"{thing[0].upper()}{thing[1:]} öffnen", url),
+        footer=[
+            f"Der Link ist bis {expires_at.strftime('%d.%m.%Y')} gültig. "
+            "Diese E-Mail wurde automatisch von Examance versendet.",
+            "Bitte antworte nicht auf diese E-Mail: Antworten erreichen deine Lehrkraft "
+            "nicht. Wende dich bei Fragen auf anderem Weg an sie, etwa im Unterricht.",
+        ],
+        greeting="Hallo,",
+    )
+
+
 def _result_link_mail(
     to: str,
     exam_title: str,
@@ -262,33 +300,7 @@ def _result_link_mail(
     sheet: bool = False,
 ) -> Mail:
     if locale == "de":
-        by = f" von {teacher_name}" if teacher_name else ""
-        it = "ihn" if sheet else "sie"
-        second = (
-            f"Öffne {it} über diesen Link und gib diesen Schlüssel ein: {code}"
-            if code
-            else f"Öffne {it} über diesen Link. Du brauchst dazu zusätzlich deinen persönlichen "
-            "Schlüssel oder den Code, den du von deiner Lehrkraft bekommen hast."
-        )
-        thing = "Bewertungsbogen" if sheet else "korrigierte Prüfung"
-        return _compose(
-            to,
-            f"Dein {thing}: {exam_title}" if sheet else f"Deine {thing}: {exam_title}",
-            [
-                f"Deine Lehrkraft{by} hat dir deinen {thing} „{exam_title}“ freigegeben."
-                if sheet
-                else f"Deine Lehrkraft{by} hat dir deine {thing} „{exam_title}“ freigegeben.",
-                second,
-            ],
-            link=(f"{thing[0].upper()}{thing[1:]} öffnen", url),
-            footer=[
-                f"Der Link ist bis {expires_at.strftime('%d.%m.%Y')} gültig. "
-                "Diese E-Mail wurde automatisch von Examance versendet.",
-                "Bitte antworte nicht auf diese E-Mail: Antworten erreichen deine Lehrkraft "
-                "nicht. Wende dich bei Fragen auf anderem Weg an sie, etwa im Unterricht.",
-            ],
-            greeting="Hallo,",
-        )
+        return _result_link_mail_de(to, exam_title, url, expires_at, teacher_name, code, sheet)
     by = f" ({teacher_name})" if teacher_name else ""
     thing = "assessment sheet" if sheet else "graded exam"
     return _compose(
