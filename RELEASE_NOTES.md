@@ -1,8 +1,9 @@
 ## What's Changed
-* AI agents can now plan presentations and projects with criterion sheets (groups, order, dates, topics) and suggest criterion values that count only after you confirm each student; read courses and sheet results through the connector (local AI only) (#387) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/406
-* See each student's development over the whole school year in the grade table, with report grade suggestions and a phone-friendly card view by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/407
-* Reusable rooms and a clearer editor for seating plans, seating plan export (4K PNG, SVG, PDF), participation always opens on the seating plan, and a reordered main menu by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/409
-* Create retakes from every exam step, assign students to the first version automatically and export a retake on its own (#405) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/410
+* Optionally show students the grading key and class statistics (average, grade distribution) on their result page (#413) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/415
+* Examance loads much faster: about 90 % smaller first download, far fewer repeated requests, and the home page shows data step by step (#414) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/423
+* Open Examance in one tap on phones: passkey sign-in starts by itself, a live session resumes with just your password or fingerprint, and sign-in computes faster by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/424
+* Updated presentations, posters and richer sample data for 0.10.1, telling a school year with Examance as a story, plus three new large promotional posters: exercises written with the department or your own AI agent, time extension and A3 print, anonymous grading, objections answered, the grade table as a development graph, seating plans in reusable rooms; backups now include criterion sheets and rooms by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/386
+* Oberstufe courses run over two school years with four half-years in one gradebook (#408) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/411
 
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.0...0.10.1
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.1...0.10.2
