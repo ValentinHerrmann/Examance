@@ -27,6 +27,7 @@
   import { forgetPasskeyUnlock, noteOpenedBy, passkeyUnlocksHere, type OpenedBy } from "#lib/auth/passkeyDevice";
   import { startPasskeyAutofill, stopPasskeyAutofill } from "#lib/auth/passkeyAutofill";
   import { timed } from "#lib/auth/unlockTrace";
+  import { withinTime } from "#lib/utils/withinTime";
   import { prefetchCapabilities } from "#lib/stores/capabilities";
   import { rememberOldPasskeySignIn } from "#lib/domainMove";
   import {
@@ -107,12 +108,15 @@
   /** Set on teardown, so a sign-in that settles after navigation starts no new passkey request. */
   let left = false;
 
+  /** Past this the form shows: a slow or stuck check must never leave the page on a spinner. */
+  const RESUME_CHECK_MS = 8_000;
+
   // A live session resumes; otherwise a device that opened with a passkey before asks for it at once (options fetched alongside the check), and the e-mail field offers passkeys.
   async function checkSession() {
     const options = canUsePasskeys && passkeyUnlocksHere() ? loginOptions().catch(() => undefined) : undefined;
     if (!get(isUnlocked)) {
       try {
-        const answer = await timed("resume check", () => refreshSession());
+        const answer = await timed("resume check", () => withinTime(refreshSession(), RESUME_CHECK_MS));
         if (answer?.status === "ok") {
           resumeAccount = { id: answer.id, email: answer.email, role: answer.role, status: "ok", satisfied: [], available: [] };
         }

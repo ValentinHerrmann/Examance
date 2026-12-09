@@ -280,6 +280,15 @@ function mfa(method: string, parts: string[]): Handled {
 
 function webauthn(method: string, parts: string[]): Handled {
   if (method === 'GET' && parts[1] === 'credentials') return ok({ credentials: [] });
+  // /unlock asks for these on load (passkey autofill); a challenge nobody answers.
+  if (method === 'POST' && parts[1] === 'login' && parts[2] === 'options') {
+    const challenge = 'AAAAAAAAAAAAAAAAAAAAAA';
+    return ok({
+      handle: 'fake-handle',
+      challenge_b64: challenge,
+      options_json: JSON.stringify({ challenge, rpId: 'localhost', allowCredentials: [], userVerification: 'required', timeout: 300000 }),
+    });
+  }
   return undefined;
 }
 

@@ -90,6 +90,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
 - Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
 - Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.
+- A deadline on a request that must not hold a page on a spinner → `utils/withinTime.ts`.
 - Overview lists, previews → see `docs/dev/ui_shell.md` (`ui/FilterLayout`, `ui/CollapsibleSection`, `ui/ExpandableCard`, `common/DeleteWithUsageModal`, `stores/previewFlow` + `common/PreviewHost`).
 - Cross-links → `ui/LinkButton` (dialog in place), `ui/CrossLink` (page in a new tab), hrefs from `utils/links.ts`.
 

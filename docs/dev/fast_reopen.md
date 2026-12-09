@@ -115,6 +115,8 @@ Goal: open with one biometric tap, or with only the password while a session is 
 - `buildSet` runs two Argon2 workers at once: about 128 MiB peak on phones during a reset or migration.
 - Unit tests were written but not run (repo rule); only svelte-check, eslint, and the KAT check in node.
 
+**Manual test finding 1 (fixed):** `/unlock` once stayed on its spinner until the app was reopened. Cause: `refreshSession()` waited without limit for the cross-tab refresh lock, which a frozen or suspended app instance can hold for good. Fix: the lock wait ends after `REFRESH_LOCK_WAIT_MS` (10 s) as a network error, and the resume check and the resume step's envelope read are each capped at 8 s (`utils/withinTime.ts`), then the normal form or the password field shows. Regression test: `tests/refreshLock.test.ts`.
+
 **Open, for the owner's manual test:**
 - iOS Safari: auto prompt without a gesture (expected to be refused silently), and autofill on the e-mail field.
 - `[unlock]` timings on a real phone.

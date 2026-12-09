@@ -101,11 +101,25 @@ let lastRefreshAt = 0;
 /** A 401 this soon after a successful refresh means the request raced the rotation, so retry it rather than refresh again: POST /auth/refresh treats a second use of a revoked refresh token as theft and revokes the whole family (logs the user out). */
 const REFRESH_GRACE_MS = 5000;
 
+/** A frozen or suspended tab (a phone app put away mid-refresh) can hold the refresh lock for good; past this wait the refresh fails as a network error instead of hanging. */
+export const REFRESH_LOCK_WAIT_MS = 10_000;
+
+/** Runs the rotation under the cross-tab lock, waiting at most `REFRESH_LOCK_WAIT_MS` for it. */
+async function refreshUnderLock(locks: LockManager): Promise<RefreshAnswer | null> {
+  try {
+    return await locks.request('examance-auth-refresh', { signal: AbortSignal.timeout(REFRESH_LOCK_WAIT_MS) }, () => refreshToken());
+  } catch (err) {
+    // Only the lock wait throws a DOMException (TimeoutError); refreshToken reports ApiErrors.
+    if (err instanceof DOMException) throw new ApiError(0, 'ERR_NETWORK', translate('errors.network'));
+    throw err;
+  }
+}
+
 /** Rotate the refresh cookie once for every concurrent caller in this tab. Tabs share the cookie, so the rotation runs under a cross-tab lock: a waiting tab then sends the new token, not the revoked one. */
 export function refreshSession(): Promise<RefreshAnswer | null> {
   if (!refreshPromise) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    const run = locks ? locks.request('examance-auth-refresh', () => refreshToken()) : refreshToken();
+    const run = locks ? refreshUnderLock(locks) : refreshToken();
     refreshPromise = run.finally(() => {
       refreshPromise = null;
     });

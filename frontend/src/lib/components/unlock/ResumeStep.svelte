@@ -18,6 +18,7 @@
     type OpenedVault,
   } from "#lib/services/keyEnvelopeService";
   import { isSupported as passkeysSupported } from "#lib/webauthn/client";
+  import { withinTime } from "#lib/utils/withinTime";
 
   interface Props {
     /** From the refresh answer; `status` is `ok`. */
@@ -36,7 +37,8 @@
 
   onMount(async () => {
     try {
-      const ids = await vaultPasskeyIds();
+      // Bounded: a stuck read falls back to password and recovery code instead of a spinner.
+      const ids = await withinTime(vaultPasskeyIds(), 8_000);
       if (ids === null) {
         // No key copy yet: only a full sign-in with the server-checked password may create the first one.
         await onSignOut();
