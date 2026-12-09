@@ -289,6 +289,8 @@ export const gradebook: Translations['gradebook'] = {
     plan: {
         hint: 'Decide beforehand who presents with whom, in which order, on which day and on which topic. Drag names between the rows, or tap a name and then "Here". Anyone in no group presents alone.',
         chipHint: 'Drag or tap to move',
+        projector: 'Projector view',
+        projectorHint: 'Show the plan large on the whole screen to sort students into groups together in class. Only names, groups, dates and topics are visible.',
         addMember: '+ Student…',
         rowActions: 'Actions',
         undated: 'No date',

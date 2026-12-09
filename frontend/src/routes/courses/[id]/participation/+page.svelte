@@ -16,7 +16,8 @@
   import ParticipationList from "#lib/components/participation/ParticipationList.svelte";
   import SeatingEditor from "#lib/components/participation/SeatingEditor.svelte";
   import SeatingExportDialog from "#lib/components/participation/SeatingExportDialog.svelte";
-  import SeatingFullscreen, { enterPhoneFullscreen } from "#lib/components/participation/SeatingFullscreen.svelte";
+  import SeatingFullscreen from "#lib/components/participation/SeatingFullscreen.svelte";
+  import { enterFullscreen } from "#lib/utils/fullscreen";
   import SeatingView from "#lib/components/participation/SeatingView.svelte";
   import StudentLog from "#lib/components/participation/StudentLog.svelte";
   import { classOrder, isActive, today } from "#lib/courses/courseRoster";
@@ -125,7 +126,7 @@
 
   /** The seating plan always opens on the whole screen; a history entry lets the back button leave it. */
   function openSeating() {
-    enterPhoneFullscreen();
+    enterFullscreen({ phoneOnly: true });
     view = "seating";
   }
 

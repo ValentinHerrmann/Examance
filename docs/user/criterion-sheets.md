@@ -30,6 +30,7 @@ The **Plan** tab sets everything up before the first talk. Each row is a group o
 - **Make groups of 3** (or any size) splits the class by list order or at random. **+ Group** adds an empty one.
 - Drag a name onto another group, or drag a row by its handle into a new place. Without a mouse, tap a name, then **Here** at the target group, or **Present alone**.
 - **+ Student…** in a group adds someone who has no group yet. A student who misses their group's day is taken out of the group (×) and gets a row of their own, on the group's date; change it there.
+- **Projector view** shows the plan large on the whole screen, for sorting students into groups together in class: you fill in the table at your laptop while the class watches on the projector. It shows only names, groups, dates and topics, never grades or notes, and everything in it can be edited as in the tab. **Esc** or the button at the top right closes it.
 - Anyone in no group presents alone. For individual presentations simply make no groups: every student has a row.
 
 ![Plan tab: groups with date and topic, grouped by day](../screenshots/pitch/35-presentation-plan.jpg)

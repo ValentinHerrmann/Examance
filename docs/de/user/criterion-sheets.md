@@ -30,6 +30,7 @@ Im Reiter **Plan** legen Sie alles vor dem ersten Vortrag fest. Jede Zeile ist e
 - **Gruppen à 3 bilden** (oder jede andere Größe) teilt die Klasse nach Liste oder zufällig auf. **+ Gruppe** fügt eine leere hinzu.
 - Ziehen Sie einen Namen in eine andere Gruppe oder eine Zeile am Griff an eine neue Stelle. Ohne Maus tippen Sie einen Namen an und dann **Hierher** bei der Zielgruppe oder **Allein präsentieren**.
 - **+ Schüler…** in einer Gruppe fügt jemanden ohne Gruppe hinzu. Wer am Tag der Gruppe fehlt, nehmen Sie aus der Gruppe (×); er bekommt eine eigene Zeile mit dem Datum der Gruppe, das Sie dort ändern.
+- **Beamer-Ansicht** zeigt den Plan groß auf dem ganzen Bildschirm, um Gruppen im Unterricht gemeinsam einzuteilen: Sie füllen die Tabelle am Laptop aus, die Klasse sieht am Beamer mit. Sichtbar sind nur Namen, Gruppen, Termine und Themen, nie Noten oder Notizen; bearbeiten können Sie dort alles wie im Reiter. **Esc** oder die Schaltfläche oben rechts schließt sie.
 - Wer in keiner Gruppe ist, präsentiert allein. Für Einzelreferate bilden Sie einfach keine Gruppen: Jede Schülerin und jeder Schüler hat eine Zeile.
 
 ![Reiter Plan: Gruppen mit Datum und Thema, nach Tagen geordnet](../../screenshots/pitch/35-presentation-plan.jpg)

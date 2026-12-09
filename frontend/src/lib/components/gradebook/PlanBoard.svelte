@@ -26,9 +26,11 @@
     /** The course, for the audit entry of the Artemis export. */
     courseId?: string;
     readonly?: boolean;
+    /** Big type for a projector (#430, `PlanProjector`): the toolbar keeps only "Add group", rows have no drag grip; everything stays editable. */
+    presentation?: boolean;
   }
 
-  let { plan, members, onChange, schedule = false, exportName = "", courseId = "", readonly = false }: Props = $props();
+  let { plan, members, onChange, schedule = false, exportName = "", courseId = "", readonly = false, presentation = false }: Props = $props();
 
   const STUDENT = "application/x-examance-student";
   const SLOT = "application/x-examance-slot";
@@ -131,13 +133,16 @@
     return date ? $fmt.date(date) : $t("gradebook.plan.undated");
   };
   let sorted = $derived(scheduleOrder(rows).every((r, i) => r === rows[i]));
-  const cell = "border-b border-line px-1.5 py-1 align-top";
+  let cell = $derived(presentation ? "border-b border-line px-2 py-2 align-top" : "border-b border-line px-1.5 py-1 align-top");
+  let field = $derived<"sm" | "md">(presentation ? "md" : "sm");
+  let grips = $derived(schedule && !presentation);
 </script>
 
 <div class="flex flex-col gap-3">
   {#if !readonly}
     <div class="flex flex-wrap items-center gap-2">
-      <Button size="sm" variant="outlined" icon={faPlus} onClick={() => change(addGroup(plan, ids, nextName()))}>{$t("gradebook.teams.add")}</Button>
+      <Button size={presentation ? "md" : "sm"} variant="outlined" icon={faPlus} onClick={() => change(addGroup(plan, ids, nextName()))}>{$t("gradebook.teams.add")}</Button>
+      {#if !presentation}
       <div class="flex items-center gap-1">
         <span class="text-sm text-muted">{$t("gradebook.plan.makeGroups")}</span>
         <TextInput size="sm" class="w-14" inputmode="numeric" bind:value={groupSize} aria-label={$t("gradebook.plan.groupSize")} />
@@ -157,17 +162,19 @@
         {/snippet}
       </Menu>
       <input bind:this={fileInput} type="file" accept=".json,application/json" class="hidden" onchange={filePicked} />
-      {#if picked}<span class="text-sm text-accent" role="status">{$t("gradebook.plan.pickedHint", { name: nameOf(picked) })}</span>{/if}
+      {/if}
+      {#if picked}<span class="{presentation ? 'text-lg' : 'text-sm'} text-accent" role="status">{$t("gradebook.plan.pickedHint", { name: nameOf(picked) })}</span>{/if}
     </div>
   {/if}
   {#if fileError}<p class="m-0 text-sm text-danger-fg" role="alert">{fileError}</p>{/if}
 
   <div class="min-w-0 overflow-x-auto">
-    <table class="w-full border-collapse text-sm">
-      <thead class="text-xs text-muted">
+    <table class="w-full border-collapse {presentation ? 'text-xl' : 'text-sm'}">
+      <thead class="{presentation ? 'text-base' : 'text-xs'} text-muted">
         <tr>
-          {#if schedule}<th class="w-8"><span class="sr-only">{$t("gradebook.plan.order")}</span></th><th class="w-8 px-1.5 text-start">{$t("gradebook.plan.number")}</th>{/if}
-          <th class="w-48 px-1.5 text-start">{$t("gradebook.plan.name")}</th>
+          {#if grips}<th class="w-8"><span class="sr-only">{$t("gradebook.plan.order")}</span></th>{/if}
+          {#if schedule}<th class="w-8 px-1.5 text-start">{$t("gradebook.plan.number")}</th>{/if}
+          <th class="{presentation ? 'w-64' : 'w-48'} px-1.5 text-start">{$t("gradebook.plan.name")}</th>
           <th class="px-1.5 text-start">{$t("gradebook.plan.members")}</th>
           {#if schedule}<th class="w-40 px-1.5 text-start">{$t("gradebook.plan.date")}</th><th class="w-[24%] px-1.5 text-start">{$t("gradebook.plan.topic")}</th>{/if}
           <th class="w-10"><span class="sr-only">{$t("gradebook.plan.rowActions")}</span></th>
@@ -177,7 +184,7 @@
         {#each schedule ? rows : groupRows as row, i (row.slot.id)}
           {@const heading = schedule ? dayHeading(i) : null}
           {#if heading}
-            <tr><td colspan="7" class="pt-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">{heading}</td></tr>
+            <tr><td colspan="7" class="pt-3 pb-1 {presentation ? 'text-lg' : 'text-xs'} font-semibold tracking-wide text-muted uppercase">{heading}</td></tr>
           {/if}
           <tr
             class="{dragOver === row.slot.id ? 'bg-highlight' : ''}"
@@ -185,10 +192,12 @@
             ondragleave={() => dragOver === row.slot.id && (dragOver = null)}
             ondrop={(e) => drop(e, { teamId: row.team?.id ?? null, index: i })}
           >
-            {#if schedule}
+            {#if grips}
               <td class="{cell} text-center text-muted">
                 {#if !readonly}<span role="img" draggable="true" class="inline-block cursor-grab px-1 py-1" aria-label={$t("gradebook.plan.dragRow")} title={$t("gradebook.plan.dragRow")} ondragstart={(e) => dragStart(e, SLOT, row.slot.id)}><Icon icon={faGripVertical} /></span>{/if}
               </td>
+            {/if}
+            {#if schedule}
               <td class="{cell} pt-2 tabular-nums text-muted">{i + 1}</td>
             {/if}
             <td class={cell}>
@@ -196,7 +205,7 @@
                 {@const teamId = row.team.id}
                 <div class="flex items-center gap-1.5">
                   <Icon icon={faUsers} class="shrink-0 text-accent" />
-                  <TextInput size="sm" class="min-w-0 flex-1" value={row.team.name} disabled={readonly} aria-label={$t("gradebook.teams.nameLabel")} onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { name: (e.currentTarget as HTMLInputElement).value.trim() || nextName() }))} />
+                  <TextInput size={field} class="min-w-0 flex-1" value={row.team.name} disabled={readonly} aria-label={$t("gradebook.teams.nameLabel")} onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { name: (e.currentTarget as HTMLInputElement).value.trim() || nextName() }))} />
                 </div>
                 {#if picked && !row.team.memberIds.includes(picked)}
                   <Button size="sm" variant="text" class="mt-1" onClick={() => picked && place(picked, teamId)}>{$t("gradebook.plan.placeHere")}</Button>
@@ -209,7 +218,7 @@
               <div class="flex flex-wrap items-center gap-1">
                 {#each row.studentIds as sid (sid)}
                   <span class="inline-flex items-center">
-                    <PlanChip name={nameOf(sid)} picked={picked === sid} {readonly} onDragStart={(e) => dragStart(e, STUDENT, sid)} onPick={(on) => (picked = on ? sid : null)} />
+                    <PlanChip name={nameOf(sid)} picked={picked === sid} {readonly} large={presentation} onDragStart={(e) => dragStart(e, STUDENT, sid)} onPick={(on) => (picked = on ? sid : null)} />
                     {#if row.team && !readonly}
                       <button type="button" class="-ms-1 cursor-pointer rounded-full border-0 bg-transparent p-1 text-muted hover:text-content" aria-label={$t("gradebook.plan.removeMember", { name: nameOf(sid) })} onclick={() => place(sid, null)}><Icon icon={faXmark} /></button>
                     {/if}
@@ -217,7 +226,7 @@
                 {/each}
                 {#if row.team && !readonly && alone.length}
                   {@const teamId = row.team.id}
-                  <Select size="sm" class="w-36" value="" aria-label={$t("gradebook.plan.addMember")} onchange={(e: Event) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) place(v, teamId); }}>
+                  <Select size={field} class={presentation ? "w-56" : "w-36"} value="" aria-label={$t("gradebook.plan.addMember")} onchange={(e: Event) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v) place(v, teamId); }}>
                     <option value="">{$t("gradebook.plan.addMember")}</option>
                     {#each alone as sid (sid)}<option value={sid}>{nameOf(sid)}</option>{/each}
                   </Select>
@@ -225,8 +234,8 @@
               </div>
             </td>
             {#if schedule}
-              <td class={cell}><TextInput size="sm" type="date" value={row.slot.date ?? ""} disabled={readonly} aria-label="{rowLabel(row)}: {$t('gradebook.plan.date')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { date: (e.currentTarget as HTMLInputElement).value }))} /></td>
-              <td class={cell}><TextInput size="sm" value={row.slot.topic ?? ""} disabled={readonly} placeholder={$t("gradebook.plan.topic")} aria-label="{rowLabel(row)}: {$t('gradebook.plan.topic')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { topic: (e.currentTarget as HTMLInputElement).value.trim() }))} /></td>
+              <td class={cell}><TextInput size={field} type="date" value={row.slot.date ?? ""} disabled={readonly} aria-label="{rowLabel(row)}: {$t('gradebook.plan.date')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { date: (e.currentTarget as HTMLInputElement).value }))} /></td>
+              <td class={cell}><TextInput size={field} value={row.slot.topic ?? ""} disabled={readonly} placeholder={$t("gradebook.plan.topic")} aria-label="{rowLabel(row)}: {$t('gradebook.plan.topic')}" onchange={(e: Event) => change(setSlot(plan, ids, row.slot.id, { topic: (e.currentTarget as HTMLInputElement).value.trim() }))} /></td>
             {/if}
             <td class="{cell} text-center">
               {#if !readonly && (schedule || row.team)}

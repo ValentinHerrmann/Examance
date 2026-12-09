@@ -287,6 +287,8 @@ export const gradebook = {
     plan: {
         hint: 'Legen Sie vorab fest, wer mit wem präsentiert, in welcher Reihenfolge, an welchem Tag und zu welchem Thema. Ziehen Sie Namen zwischen die Zeilen oder tippen Sie einen Namen an und dann „Hierher“. Wer in keiner Gruppe ist, präsentiert allein.',
         chipHint: 'Ziehen oder antippen, um zu verschieben',
+        projector: 'Beamer-Ansicht',
+        projectorHint: 'Den Plan groß auf dem ganzen Bildschirm zeigen, um Gruppen im Unterricht gemeinsam einzuteilen. Sichtbar sind nur Namen, Gruppen, Termine und Themen.',
         addMember: '+ Schüler…',
         rowActions: 'Aktionen',
         undated: 'Ohne Datum',
