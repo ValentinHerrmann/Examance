@@ -195,7 +195,9 @@ export async function rereadEach(
   for (const sub of submissions) {
     onProgress(++processed, submissions.length);
     const templates = await templatesOf(sub.versionId); // NOSONAR: loaded once per version
-    const scan = sub.scanCt && sub.scanIv ? { ct: sub.scanCt, iv: sub.scanIv } : await submissionRepository.getScan(deps.examId, sub.id); // NOSONAR: one scan at a time keeps memory bounded
+    const held = sub.scanCt && sub.scanIv ? { ct: sub.scanCt, iv: sub.scanIv } : null;
+    // A row flagged without a scan has nothing to fetch.
+    const scan = held ?? (sub.hasScan === false ? null : await submissionRepository.getScan(deps.examId, sub.id)); // NOSONAR: one scan at a time keeps memory bounded
     await rereadSubmission(scan ? { ...sub, scanCt: scan.ct, scanIv: scan.iv } : sub, { ...shared, templates }, counts); // NOSONAR: one booklet at a time keeps memory bounded
   }
 }

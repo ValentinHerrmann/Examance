@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearAllTables, db, examResultTables, vaultTables } from '../src/lib/db/db';
 import type { SubmissionRecord } from '../src/lib/db/schema';
 import { getSubmissionRow, putSubmissionRows } from '../src/lib/db/submissionRows';
+import { encryptSubmission } from '../src/lib/db/dbEncryption';
 import { localResultCount, workspaceIsEmpty } from '../src/lib/db/workspace';
 import { api } from '../src/lib/api/client';
 import { examRepository } from '../src/lib/repositories/examRepository';
@@ -84,6 +85,13 @@ describe('hybrid submissions keep scans and annotations in submissionBlobs (issu
   it('refuses to write a stored row that was read without its blobs', async () => {
     const listed = await db.submissions.get('sub-1');
     await expect(putSubmissionRows([listed!])).rejects.toThrow();
+    expect(blobFields(await getSubmissionRow('sub-1'))).toEqual(blobFields(graded()));
+  });
+
+  it('refuses a decrypted list row sealed again: its flags survive the codec, so the stored scan stays', async () => {
+    const [listed] = await submissionRepository.getByExamId(EXAM, key);
+    expect(listed).toMatchObject({ hasScan: true, scanCt: undefined });
+    await expect(putSubmissionRows([await encryptSubmission(listed, key)])).rejects.toThrow();
     expect(blobFields(await getSubmissionRow('sub-1'))).toEqual(blobFields(graded()));
   });
 

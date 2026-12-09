@@ -35,7 +35,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 ## Result sharing and delivery
 
-- Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207); unanswered objections per exam → `open_objection_counts` (the client sidebar's rule).
+- Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207); unanswered objections per exam → `open_objection_counts` (the client sidebar's rule); live replies without `reply_complete` → `unflagged_reply_counts`.
 - Delivery statuses → `services/result_deliveries.py`; result mailbox sending identity `email.result_sender()`, bounces `services/bounces.py` (issue #221). Never store or log an address or bounce text.
 
 ## LaTeX

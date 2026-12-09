@@ -62,10 +62,7 @@ function lacksJoinedBlobs(row: SubmissionRecord): boolean {
   return (row.hasScan === true && !row.scanCt) || (row.hasAnnotations === true && !row.annotationCt);
 }
 
-/**
- * Writes whole stored submissions: like the former single-row put, a row without blob fields has no scan and no annotations afterwards.
- * @throws for a row read without its blobs (flags set, bytes missing): writing it would erase them.
- */
+/** Writes whole stored submissions (a row without blob fields loses its blobs); throws for a row whose flags name bytes it lacks, which would erase them. */
 export async function putSubmissionRows(rows: SubmissionRecord[]): Promise<void> {
   if (rows.length === 0) return;
   if (rows.some(lacksJoinedBlobs)) throw new Error('Refusing to write a submission read without its scan or annotations.');

@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/api/client', async () => (await import('./helpers/fakeServer')).clientModule);
 
 import { fakeServer } from './helpers/fakeServer';
-import { emitAllExamsChanged, emitExamChanged, watchExamChanges } from '../src/lib/stores/examChanges';
+import { emitAllExamsChanged, emitExamChanged, revisitReloads, watchExamChanges } from '../src/lib/stores/examChanges';
 import { loadExamHeader } from '../src/lib/exam/examHeader';
 import { computeMcVerificationStats } from '../src/lib/grading/mcVerification';
 import { examRepository } from '../src/lib/repositories/examRepository';
 import { submissionRepository } from '../src/lib/repositories/submissionRepository';
-import { saveExerciseEncrypted, sealScan, openScan } from '../src/lib/db/dbEncryption';
+import { loadLocalMcGroups, saveExerciseEncrypted, sealScan, openScan } from '../src/lib/db/dbEncryption';
+import { db } from '../src/lib/db/db';
 import { ScanPrefetch } from '../src/lib/grading/scanPrefetch';
 import { rereadEach, emptyRereadCounts } from '../src/lib/grading/mcRerun';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
@@ -86,6 +87,29 @@ describe('examChanges signal (issue #414)', () => {
     watch.stop();
   });
 
+  it('a revisit reloads a pending change at once, else only data older than the stale limit', () => {
+    expect(revisitReloads(true, 1000, 1000, 60_000)).toBe(true);
+    expect(revisitReloads(false, 0, 60_000, 60_000)).toBe(false);
+    expect(revisitReloads(false, 0, 60_001, 60_000)).toBe(true);
+    // Without a limit only a pending change reloads.
+    expect(revisitReloads(false, 0, 1e12, Infinity)).toBe(false);
+
+    const reload = vi.fn();
+    const watch = watchExamChanges(EXAM, reload, { minGapMs: 15_000, staleAfterMs: 60_000 });
+    vi.advanceTimersByTime(59_000);
+    watch.flush();
+    expect(reload).not.toHaveBeenCalled();
+    // An objection or an agent suggestion announces nothing: the page change after a minute picks it up.
+    vi.advanceTimersByTime(2000);
+    watch.flush();
+    expect(reload).toHaveBeenCalledTimes(1);
+    // A successful load restarts the clock.
+    watch.loaded();
+    watch.flush();
+    expect(reload).toHaveBeenCalledTimes(1);
+    watch.stop();
+  });
+
   it('repository writes announce their exam', async () => {
     vi.useRealTimers();
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
@@ -127,6 +151,20 @@ describe('exam header and MC stats read the exam once (issue #414)', () => {
     expect(reqs.some((r) => r.startsWith(`GET /exams/${EXAM}/exercises`))).toBe(false);
     // The list read carries no scans: the header never downloads one.
     expect(reqs.some((r) => r.includes('/scan'))).toBe(false);
+  });
+
+  it('opening the exam refreshes its MC groups in the local mirror before they are read', async () => {
+    // This browser's mirror still holds another device's older group.
+    await db.examMcGroups.put({ id: 'g-1', examId: EXAM, title: 'Alt', scoringText: '', orderIndex: 1 } as never);
+    fakeServer.state.mcGroups.set(EXAM, [{ id: 'g-1', title: 'Neu', scoring_text: '', order_index: 1 }]);
+    fakeServer.state.links.set(EXAM, [{ exercise_id: 'ex-1', order_index: 1, mc_group_id: 'g-1', sub_index: 1 }]);
+    const header = loadExamHeader(EXAM, key, { resultDelivery: false });
+    // Read while the sidebar load still runs, as an MC check page opened with the exam does.
+    const groups = await loadLocalMcGroups(EXAM);
+    await header;
+    expect(groups).toEqual([expect.objectContaining({ id: 'g-1', title: 'Neu', memberIds: ['ex-1'] })]);
+    // No extra request: the mirror reuses the sidebar's exam read.
+    expect(fakeServer.state.requests.filter((r) => r === `GET /exams/${EXAM}`)).toHaveLength(1);
   });
 
   it('computeMcVerificationStats with injected data makes no exercise or submission read', async () => {
@@ -210,6 +248,15 @@ describe('MC re-run fetches scans one by one (issue #414)', () => {
     expect(fetched).toEqual(['a', 'b', 'c']);
     expect(peak).toBe(1);
     expect(progress).toEqual([1, 2, 3]);
+    spy.mockRestore();
+  });
+
+  it('fetches nothing for a submission flagged without a scan', async () => {
+    const spy = vi.spyOn(submissionRepository, 'getScan').mockResolvedValue(null);
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const subs = [{ id: 'none', examId: EXAM, pseudonymHmac: HMAC, hasScan: false, createdAt: '' } as SubmissionRecord];
+    await rereadEach(subs, { examId: EXAM, key, templatesOf: async () => [], answerKeys: [], omrRun: { params: {} } as never, runOmr: vi.fn() }, emptyRereadCounts(), () => {});
+    expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 });

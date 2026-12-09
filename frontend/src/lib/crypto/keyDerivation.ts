@@ -4,6 +4,7 @@ import { toArrayBuffer } from './aesGcm';
 
 import { Argon2UnavailableError, argon2idHash } from './argon2Core';
 import { spawnArgon2Worker } from '#lib/workers/spawn';
+import type { Argon2WorkerResponse } from '#lib/workers/argon2Worker';
 
 export { Argon2UnavailableError, ArgonType } from './argon2Core';
 
@@ -83,24 +84,31 @@ export async function derivePbkdf2Key(
   return { masterKey, rawKey };
 }
 
-/** Argon2id off the UI thread; a throwaway worker per derivation, so no secret outlives the call. A worker that cannot start (no `Worker`, blocked script) falls back to the identical main-thread hash; an error reported by a started worker is final, never retried. */
+/** Argon2id off the UI thread; a throwaway worker per derivation, so no secret outlives the call. A worker that cannot start (no `Worker`, blocked script) or cannot load Argon2 falls back to the identical main-thread hash; a hash error from a started worker is final, never retried. */
 async function argon2idOffMainThread(password: string, salt: Uint8Array): Promise<Uint8Array> {
   if (typeof Worker !== 'undefined') {
     try {
       return await hashInWorker(password, salt);
     } catch (err) {
-      if (!(err instanceof WorkerStartError)) throw new Argon2UnavailableError(err);
+      if (!(err instanceof WorkerFallbackError)) throw new Argon2UnavailableError(err);
     }
   }
   try {
     return await argon2idHash(password, salt);
   } catch (err) {
-    throw new Argon2UnavailableError(err);
+    throw err instanceof Argon2UnavailableError ? err : new Argon2UnavailableError(err);
   }
 }
 
-/** The worker never ran the hash (creation or script load failed). */
-class WorkerStartError extends Error {}
+/** The worker never ran the hash (creation, script load or Argon2 load failed): the main thread may. */
+class WorkerFallbackError extends Error {}
+
+/** Settles a worker reply: the hash, a fallback to the main thread, or a final error. */
+export function settleWorkerReply(reply: Argon2WorkerResponse): Uint8Array {
+  if ('hash' in reply) return reply.hash;
+  if ('unavailable' in reply) throw new WorkerFallbackError(reply.unavailable);
+  throw new Error(reply.error);
+}
 
 function hashInWorker(password: string, salt: Uint8Array): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -108,16 +116,22 @@ function hashInWorker(password: string, salt: Uint8Array): Promise<Uint8Array> {
     try {
       worker = spawnArgon2Worker();
     } catch (err) {
-      reject(new WorkerStartError(String(err)));
+      reject(new WorkerFallbackError(String(err)));
       return;
     }
     const finish = (settle: () => void) => {
       worker.terminate();
       settle();
     };
-    worker.onmessage = (e: MessageEvent<{ hash: Uint8Array } | { error: string }>) =>
-      finish(() => ('hash' in e.data ? resolve(e.data.hash) : reject(new Error(e.data.error))));
-    worker.onerror = (e) => finish(() => reject(new WorkerStartError(e.message)));
+    worker.onmessage = (e: MessageEvent<Argon2WorkerResponse>) =>
+      finish(() => {
+        try {
+          resolve(settleWorkerReply(e.data));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    worker.onerror = (e) => finish(() => reject(new WorkerFallbackError(e.message)));
     const pass = new TextEncoder().encode(password);
     const saltCopy = salt.slice();
     // Transferred: the main-thread copy of the password bytes is detached, not merely unreferenced.

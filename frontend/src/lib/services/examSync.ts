@@ -5,7 +5,7 @@ import { api } from '#lib/api/client';
 import { EXAM_CODEC, EXERCISE_CODEC, type RecordCodec } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
-import { decryptExam, decryptExercise, encryptExam, encryptExercise } from '#lib/db/dbEncryption';
+import { decryptExam, decryptExercise, encryptExam, encryptExercise, trackExamMirrorRefresh } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { examRepository } from '#lib/repositories/examRepository';
@@ -126,11 +126,28 @@ async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: any
   await db.examMcGroups.bulkDelete(staleGroups.map((group) => group.id));
 }
 
-/** Mirrors the server's full exam list, exercises, links and MC groups into IndexedDB and purges what the server no longer knows (except exams in the offline queue). Only changed rows are sealed and written. The mirror serves offline and failed-read fallbacks, the analytics page's exercise links, archive conflict checks and MC groups for graded PDFs. */
+/** Seals and writes the changed rows of these server exams (`GET /exams` or `GET /exams/{id}` items) and drops the links and MC groups they no longer have. */
+async function writeMirrorRows(remoteExamsRaw: any[], key: CryptoKey | null): Promise<void> {
+  const remoteExams: ExamRecord[] = remoteExamsRaw.map(mapApiToExamRecord);
+  // Pending local exams are already stored (and may not decrypt): only the server's rows are written.
+  const changedExams = await changedRecords(remoteExams, await db.exams.bulkGet(remoteExams.map((e) => e.id)), EXAM_CODEC, (row) => decryptExam(row, key));
+  if (changedExams.length) await db.exams.bulkPut(await Promise.all(changedExams.map((ex) => encryptExam(ex, key))));
+
+  // Nothing else writes these tables in all-server mode, so without this they stay empty.
+  const { remoteExercises, junctionRecords, mcGroupRecords } = flattenRemoteStructure(remoteExamsRaw);
+  // One row per exercise: the last link wins, as the former bulkPut stored it; diffing every link made the row flip each sync.
+  const exercises = [...new Map(remoteExercises.map((ex) => [ex.id, ex])).values()];
+  const changedExercises = await changedRecords(exercises, await db.exercises.bulkGet(exercises.map((e) => e.id)), EXERCISE_CODEC, (row) => decryptExercise(row, key));
+  if (changedExercises.length) await db.exercises.bulkPut(await Promise.all(changedExercises.map((ex) => encryptExercise(ex, key))));
+  await pruneStaleStructure(remoteExamsRaw.map((e: any) => e.id).filter(Boolean), junctionRecords, mcGroupRecords);
+  if (junctionRecords.length > 0) await db.examExercises.bulkPut(junctionRecords);
+  if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
+}
+
+/** Mirrors the server's full exam list, exercises, links and MC groups into IndexedDB and purges what the server no longer knows (except exams in the offline queue). Only changed rows are sealed and written. The mirror serves offline and failed-read fallbacks, the analytics page's exercise links, archive conflict checks and MC groups for the MC check, the grading viewer and graded PDFs. */
 export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
   const remoteExamsRaw = (await api.get('/exams', { silentError: true })) as any[];
-  const remoteExams: ExamRecord[] = remoteExamsRaw.map(mapApiToExamRecord);
-  const remoteIds = new Set(remoteExams.map((e) => e.id));
+  const remoteIds = new Set(remoteExamsRaw.map((e) => e.id));
   const pendingExamIds = pendingExamIdsInQueue();
 
   const staleIds = ((await db.exams.toCollection().primaryKeys()) as string[]).filter((id) => !remoteIds.has(id) && !pendingExamIds.has(id));
@@ -138,17 +155,15 @@ export async function syncExamMirror(key: CryptoKey | null): Promise<void> {
   await db.exercises.where('examId').anyOf(staleIds).delete();
   await db.examExercises.where('examId').anyOf(staleIds).delete();
 
-  // Pending local exams are already stored (and may not decrypt): only the server's rows are written.
-  const changedExams = await changedRecords(remoteExams, await db.exams.bulkGet(remoteExams.map((e) => e.id)), EXAM_CODEC, (row) => decryptExam(row, key));
-  if (changedExams.length) await db.exams.bulkPut(await Promise.all(changedExams.map((ex) => encryptExam(ex, key))));
+  await writeMirrorRows(remoteExamsRaw, key);
+}
 
-  // Nothing else writes these tables in all-server mode, so without this they stay empty.
-  const { remoteExercises, junctionRecords, mcGroupRecords } = flattenRemoteStructure(remoteExamsRaw);
-  const changedExercises = await changedRecords(remoteExercises, await db.exercises.bulkGet(remoteExercises.map((e) => e.id)), EXERCISE_CODEC, (row) => decryptExercise(row, key));
-  if (changedExercises.length) await db.exercises.bulkPut(await Promise.all(changedExercises.map((ex) => encryptExercise(ex, key))));
-  await pruneStaleStructure(remoteExamsRaw.map((e: any) => e.id).filter(Boolean), junctionRecords, mcGroupRecords);
-  if (junctionRecords.length > 0) await db.examExercises.bulkPut(junctionRecords);
-  if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
+/** Refreshes one exam's mirror rows from a `GET /exams/{id}` response the caller already holds (opening an exam), so its MC groups and links are never another device's stale copy; registered before the response arrives, so `loadLocalMcGroups` waits for it. */
+export function refreshExamMirror(examId: string, response: Promise<any | undefined>, key: CryptoKey | null): void {
+  trackExamMirrorRefresh(
+    examId,
+    response.then((raw) => (raw ? writeMirrorRows([raw], key) : undefined)).catch((err) => console.warn('Exam mirror not refreshed:', err))
+  );
 }
 
 let mirroredAt = 0;

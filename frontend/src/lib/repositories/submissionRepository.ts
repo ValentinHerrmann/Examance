@@ -16,11 +16,7 @@ import { emitExamChanged } from '#lib/stores/examChanges';
 import { mapInBatches } from '#lib/utils/batches';
 
 
-/**
- * What a list read carries besides the metadata, the same in both modes (issue #414); `hasScan`/`hasAnnotations` are always set.
- * `includeScans`: every scan's sealed bytes (`scanCt`/`scanIv`). `includeAnnotations`: every annotation layer (`annotationCt`/`annotationIv`).
- * Off by default: only export/archive, MC re-runs and the grading session's strokes need them; a single record comes whole from `getById`.
- */
+/** Blobs a list read adds to the metadata, off by default in both modes (issue #414, docs/dev/storage_modes.md "Submission blobs"); the presence flags are always set. */
 export type SubmissionListOpts = { includeScans?: boolean; includeAnnotations?: boolean };
 
 /** A submission's sealed scan, opened with `openScan` (AAD = submission id). */
@@ -44,10 +40,7 @@ async function fetchServerScan(examId: string, id: string): Promise<SealedScan |
   }
 }
 
-/**
- * The server's submissions of one exam (also the mover's server read). Scans come one submission at a time from the binary endpoint.
- * @throws when a row flagged with a scan has no readable bytes: integrity callers (mover, archive) must never carry it without its scan.
- */
+/** The server's submissions of one exam (also the mover's read), scans one at a time as bytes; throws for a flagged scan it cannot read, never drops it. */
 export async function fetchServerSubmissions(examId: string, opts: SubmissionListOpts = {}): Promise<SubmissionRecord[]> {
   // silentError: a failed read throws and the caller reports it; never "no submissions".
   const rawList = await api.get<any[]>(`/exams/${examId}/submissions${opts.includeAnnotations ? '?include_annotations=true' : ''}`, { silentError: true });
@@ -63,11 +56,9 @@ export async function fetchServerSubmissions(examId: string, opts: SubmissionLis
 
 const blobParts = (opts: SubmissionListOpts): BlobParts => ({ scans: opts.includeScans, annotations: opts.includeAnnotations });
 
-/** Decrypts stored rows; the presence flags are not codec fields, so they are carried over. */
+/** Decrypts stored rows (the codec carries the presence flags). */
 function openRows(rows: SubmissionRecord[], key: CryptoKey | null): Promise<SubmissionRecord[]> {
-  return Promise.all(
-    rows.map(async (row) => ({ ...(await decryptSubmission(row, key)), hasScan: row.hasScan, hasAnnotations: row.hasAnnotations }))
-  );
+  return Promise.all(rows.map((row) => decryptSubmission(row, key)));
 }
 
 /** The stored annotation layer changed since this tab read it (412 `ERR_ANNOTATIONS_CHANGED`, issue #361): an AI agent marked the scan meanwhile. Nothing was written; merge and save again. */
@@ -135,6 +126,9 @@ function mergeStoredRow(
     merged.payloadCt = stored.payloadCt;
     merged.payloadIv = stored.payloadIv;
   }
+  // The flags describe the merged bytes, not the caller's copy (a list row says "scan" without carrying it).
+  merged.hasScan = Boolean(merged.scanCt);
+  merged.hasAnnotations = Boolean(merged.annotationCt);
   return merged;
 }
 
@@ -310,6 +304,7 @@ export const submissionRepository = {
       sub.totalScore = undefined;
       sub.annotationCt = undefined;
       sub.annotationIv = undefined;
+      sub.hasAnnotations = false;
       const encrypted = await encryptSubmission(sub, key);
       await putSubmissionRows([encrypted]);
     } else {

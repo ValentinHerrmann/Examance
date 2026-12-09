@@ -70,4 +70,22 @@ describe('exam overview and mirror (issue #414)', () => {
     expect((await db.exams.get('same'))?.payloadIv).toEqual(stored?.payloadIv);
     expect((await decryptExam((await db.exams.get('new'))!, key)).title).toBe('Neu');
   });
+
+  it('mirror: an exercise linked in two exams is written once and not rewritten on the next sync', async () => {
+    await db.exercises.clear();
+    const shared = (order: number) => ({ id: 'ex-shared', name: 'Shared', max_points: 2, order_index: order, version_id: 'v-1' });
+    vi.mocked(api.get).mockResolvedValue([
+      { ...remote('a'), exercises: [shared(1)] },
+      { ...remote('b'), exercises: [shared(4)] },
+    ]);
+    const put = vi.spyOn(db.exercises, 'bulkPut');
+    await syncExamMirror(key);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][0]).toHaveLength(1);
+    const stored = await db.exercises.get('ex-shared');
+    await syncExamMirror(key);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect((await db.exercises.get('ex-shared'))?.payloadIv).toEqual(stored?.payloadIv);
+    put.mockRestore();
+  });
 });

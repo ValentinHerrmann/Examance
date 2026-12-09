@@ -2,6 +2,7 @@
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { loadExamEncrypted, loadExamExercisesEncrypted } from '#lib/db/dbEncryption';
 import { examRepository } from '#lib/repositories/examRepository';
+import { refreshExamMirror } from '#lib/services/examSync';
 import { submissionRepository } from '#lib/repositories/submissionRepository';
 import { studentRepository } from '#lib/repositories/studentRepository';
 import { listResultDeliveries, listResultShares } from '#lib/api/resultShares';
@@ -34,10 +35,14 @@ async function attempt<T>(read: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
-/** The exam and its exercises from one request; when that fails, each from its own read with its local fallback. */
+/** The exam and its exercises from one request, which also refreshes the exam's local mirror; when that fails, each from its own read with its local fallback. */
 async function examWithExercises(id: string, key: CryptoKey | null): Promise<{ exam?: ExamRecord; exercises?: ExerciseRecord[] }> {
+  const read = examRepository.getWithExercises(id);
+  // Registered before the first await, so an MC check or grading page opened with the exam waits for fresh MC groups.
+  refreshExamMirror(id, read.then((r) => r.raw), key);
   try {
-    return await examRepository.getWithExercises(id);
+    const { exam, exercises } = await read;
+    return { exam, exercises };
   } catch (err) {
     console.error(err);
     const [exam, exercises] = await Promise.all([attempt(() => loadExamEncrypted(id, key)), attempt(() => loadExamExercisesEncrypted(id, key))]);

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import NamedTuple
 
 from sqlalchemy import Select, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
+from app.models.grading_review import GradingReview
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
 from app.schemas.exam import (
@@ -24,7 +26,7 @@ from app.schemas.exam import (
     ExtraNotes,
 )
 from app.services.exam_versions import fetch_exam_versions, fetch_versions_for_exams
-from app.services.result_shares import open_objection_counts
+from app.services.result_shares import open_objection_counts, unflagged_reply_counts
 
 # (exercise, order_index, mc_group_id, sub_index, version_id): the exercise with its place in the exam; version None only for legacy links.
 ExerciseRow = tuple[Exercise, int, uuid.UUID | None, int | None, uuid.UUID | None]
@@ -208,6 +210,18 @@ async def _exercise_counts(exam_ids: list[uuid.UUID], db: AsyncSession) -> dict[
     return {**{exam_id: n for exam_id, n in legacy.items() if exam_id is not None}, **linked}
 
 
+class _SubmissionCounts(NamedTuple):
+    """Named after the summary's fields, so a row spreads straight into the response."""
+
+    submission_count: int
+    graded_count: int
+    avg_score: float | None
+    review_record_count: int
+
+
+_NO_SUBMISSIONS = _SubmissionCounts(0, 0, None, 0)
+
+
 async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamSummaryResponse]:
     """Overview rows for several exams: one grouped query per count, never one per exam (issue #414)."""
     ids = [e.id for e in exams]
@@ -221,14 +235,22 @@ async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamS
         .where(StudentIdentity.exam_id.in_(ids), StudentIdentity.deleted_at.is_(None))
         .group_by(StudentIdentity.exam_id),
     )
-    # COUNT(total_score) skips nulls: the graded ones, in the same pass.
+    # COUNT/AVG(total_score) skip nulls: the graded ones, in the same pass; a review record is 1:1 with its submission, so the join adds no rows.
     sub_rows = await db.execute(
-        select(ScanSubmission.exam_id, func.count(), func.count(ScanSubmission.total_score))
+        select(
+            ScanSubmission.exam_id,
+            func.count(),
+            func.count(ScanSubmission.total_score),
+            func.avg(ScanSubmission.total_score),
+            func.count(GradingReview.id),
+        )
+        .outerjoin(GradingReview, GradingReview.submission_id == ScanSubmission.id)
         .where(ScanSubmission.exam_id.in_(ids), ScanSubmission.deleted_at.is_(None))
         .group_by(ScanSubmission.exam_id)
     )
-    submissions = {exam_id: (total, graded) for exam_id, total, graded in sub_rows.all()}
+    submissions = {row[0]: _SubmissionCounts(*row[1:]) for row in sub_rows.tuples().all()}
     objections = await open_objection_counts(db, ids)
+    unflagged = await unflagged_reply_counts(db, ids)
     return [
         ExamSummaryResponse(
             **{name: getattr(e, name) for name in _SUMMARY_COLUMNS},
@@ -236,9 +258,9 @@ async def load_exam_summaries(exams: list[Exam], db: AsyncSession) -> list[ExamS
             versions=[ExamVersionResponse.model_validate(v, from_attributes=True) for v in versions[e.id]],
             exercise_count=exercises.get(e.id, 0),
             student_count=students.get(e.id, 0),
-            submission_count=submissions.get(e.id, (0, 0))[0],
-            graded_count=submissions.get(e.id, (0, 0))[1],
+            **submissions.get(e.id, _NO_SUBMISSIONS)._asdict(),
             open_objection_count=objections.get(e.id, 0),
+            unflagged_reply_count=unflagged.get(e.id, 0),
         )
         for e in exams
     ]

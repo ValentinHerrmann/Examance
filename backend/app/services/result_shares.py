@@ -287,6 +287,25 @@ async def open_objection_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> 
     return dict(rows.tuples().all())
 
 
+async def unflagged_reply_counts(db: AsyncSession, exam_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Per exam, live-share objections replied before `reply_complete` existed: only the browser can judge them, by their sealed items."""
+    if not exam_ids:
+        return {}
+    rows = await db.execute(
+        select(ResultShare.exam_id, func.count(distinct(ResultShare.student_key)))
+        .join(ResultShareReview, ResultShareReview.share_id == ResultShare.id)
+        .where(
+            ResultShare.exam_id.in_(exam_ids),
+            ResultShare.expires_at > datetime.now(UTC),
+            ResultShareReview.submitted_at.is_not(None),
+            ResultShareReview.replied_at.is_not(None),
+            ResultShareReview.reply_complete.is_(None),
+        )
+        .group_by(ResultShare.exam_id)
+    )
+    return dict(rows.tuples().all())
+
+
 async def revoke(db: AsyncSession, exam_id: uuid.UUID, share_ids: Iterable[uuid.UUID] | None) -> int:
     """Delete the given shares of the exam, or all of them (*share_ids* None); returns how many."""
     query = select(ResultShare).where(ResultShare.exam_id == exam_id)

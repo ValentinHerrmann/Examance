@@ -1560,17 +1560,21 @@ export function createFakeApi(opts: FakeApiOptions = {}): FakeApi {
     return ok([...live].flatMap((subId) => (state.scores.get(subId) ?? []).map(scoreResponse)));
   }
 
-  /** `GET /exams/summaries` (issue #414): the exam without LaTeX, exercises and MC groups, plus counts; nobody objects in the fake. */
+  /** `GET /exams/summaries` (issue #414): the exam without LaTeX, exercises and MC groups, plus counts; no result links in the fake. */
   function examSummary(exam: any) {
     const { latex_template: _latex, exercises, mc_groups: _groups, ...rest } = examResponse(exam);
     const subs = state.submissions.get(exam.id) ?? [];
+    const scores: number[] = subs.map((row) => row.total_score).filter((v): v is number => typeof v === 'number');
     return {
       ...rest,
       exercise_count: exercises.length,
       student_count: (state.students.get(exam.id) ?? []).length,
       submission_count: subs.length,
-      graded_count: subs.filter((row) => row.total_score !== null && row.total_score !== undefined).length,
+      graded_count: scores.length,
+      avg_score: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
       open_objection_count: 0,
+      review_record_count: subs.filter((row) => state.gradingReviews.has(row.id)).length,
+      unflagged_reply_count: 0,
     };
   }
 

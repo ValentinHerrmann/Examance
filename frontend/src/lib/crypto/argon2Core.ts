@@ -46,9 +46,28 @@ export async function getArgon2(): Promise<any> {
   throw new Error('Argon2 library could not be resolved');
 }
 
-/** Raw Argon2id bytes for the fixed key-derivation parameters; `argon2` is injectable for tests. */
+/** The library or its WASM could not be loaded here (not a hash error): another context (the main thread) may still manage. */
+export function isArgon2LoadFailure(err: unknown): boolean {
+  if (err instanceof Argon2UnavailableError) return true;
+  if (typeof WebAssembly === 'undefined') return true;
+  return err instanceof WebAssembly.CompileError || err instanceof WebAssembly.LinkError;
+}
+
+/** Raw Argon2id bytes for the fixed key-derivation parameters; a load failure throws `Argon2UnavailableError`, a hash error anything else. `argon2` is injectable for tests. */
 export async function argon2idHash(pass: string | Uint8Array, salt: Uint8Array, argon2?: any): Promise<Uint8Array> {
-  const lib = argon2 ?? (await getArgon2());
-  const result = await lib.hash({ pass, salt, ...ARGON2_PARAMS });
-  return new Uint8Array(result.hash);
+  let lib = argon2;
+  if (!lib) {
+    try {
+      lib = await getArgon2();
+    } catch (err) {
+      throw new Argon2UnavailableError(err);
+    }
+  }
+  try {
+    const result = await lib.hash({ pass, salt, ...ARGON2_PARAMS });
+    return new Uint8Array(result.hash);
+  } catch (err) {
+    // The bundled build compiles its WASM on the first hash, so a blocked compile surfaces here.
+    throw isArgon2LoadFailure(err) && !(err instanceof Argon2UnavailableError) ? new Argon2UnavailableError(err) : err;
+  }
 }

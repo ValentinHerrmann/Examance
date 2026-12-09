@@ -1,6 +1,6 @@
 /** The home page's figures (issue #375, docs/dev/ui_shell.md): courses by their last grade, the newest exams, and open tasks. Loaded in parts that settle on their own (issue #414); a part that fails leaves its figures out instead of failing the page. */
 
-import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord } from '#lib/db/schema';
+import type { CourseRecord, ExamRecord, GradeEntryRecord, GradeItemRecord, GradingReviewRecord } from '#lib/db/schema';
 import type { ExamSummary } from '#lib/exam/examMapping';
 import { loadResultCounts, type ResultCounts } from '#lib/exam/examCounts';
 import { courseOpenSets, entryLookup, gradeUnits, studentDone, type OpenSet } from '#lib/gradebook/openSets';
@@ -10,12 +10,17 @@ import { isActive, loadRoster, membersOf, today, type RosterData } from '#lib/co
 import { formerStudents } from '#lib/courses/retentionReminder';
 import { checkRetention } from '#lib/gdpr/retention';
 import { loadExamOverview, type ExamOverview } from '#lib/services/examSync';
+import { reviewRepository } from '#lib/repositories/reviewRepository';
+import { keptRecordOpen, loadReviewOverview, openRowCount } from '#lib/sharing/reviewOverview';
+import { resultsAreLocal } from '#lib/stores/storagePolicy';
+import { mapInBatches } from '#lib/utils/batches';
 import type { ExamStats } from '#lib/utils/examStats';
 import { courseGradesHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
+const OBJECTION_BATCH = 4;
 
 export interface HomeCourse {
   course: CourseRecord;
@@ -51,6 +56,7 @@ export interface HomeParts {
   exams?: ExamOverview;
   counts?: ResultCounts | null;
   roster?: RosterPart;
+  objections?: HomeTask[];
 }
 
 async function orNull<T>(read: Promise<T>): Promise<T | null> {
@@ -147,14 +153,33 @@ export async function loadHome(key: CryptoKey | null, publish: (patch: HomeParts
   const roster = Promise.all([orNull(loadRoster(key)), orNull(gradeItemRepository.getAll(key)), orNull(gradeEntryRepository.getAll(key))]).then(([r, items, entries]) =>
     publish({ roster: { roster: r, items, entries } })
   );
-  await Promise.all([exams, counts, roster]);
+  const objections = exams.then(async (o) => publish({ objections: o.failed ? [] : await objectionTasks(o.exams, key) }));
+  await Promise.all([exams, counts, roster, objections]);
 }
 
-/** Unanswered objections per live exam, from the summaries' `openObjectionCount` (result links live on the server in both modes). */
-export function objectionTasks(exams: readonly ExamSummary[]): HomeTask[] {
-  return exams
-    .filter((e) => !e.archivedAt && e.openObjectionCount > 0)
-    .map((e) => ({ kind: 'objections' as const, count: e.openObjectionCount, href: reviewsHref(e.id), title: e.title }));
+/** The exam's records when only the browser can count its open objections (a live reply without the completeness flag, or a kept record not answered), else null; hybrid records are local, so always looked at. */
+async function overviewRecords(exam: ExamSummary, key: CryptoKey | null): Promise<GradingReviewRecord[] | null> {
+  const unflagged = (exam.unflaggedReplyCount ?? 0) > 0;
+  if (!unflagged && !resultsAreLocal() && !exam.reviewRecordCount) return null;
+  const records = await reviewRepository.listByExam(exam.id, key);
+  return unflagged || records.some(keptRecordOpen) ? records : null;
+}
+
+/** The Objections tab's open rows (live threads and objections kept after the link expired or was revoked); the server's live-link count where nothing else can be open, or when the read fails. */
+async function openObjections(exam: ExamSummary, key: CryptoKey | null): Promise<number> {
+  try {
+    const records = await overviewRecords(exam, key);
+    return records ? openRowCount(await loadReviewOverview(exam.id, records)) : exam.openObjectionCount;
+  } catch {
+    return exam.openObjectionCount;
+  }
+}
+
+/** Unanswered objections per live exam, every exam, not only the newest; a few exams at a time when their threads must be opened. Never rejects. */
+export async function objectionTasks(exams: readonly ExamSummary[], key: CryptoKey | null): Promise<HomeTask[]> {
+  const live = exams.filter((e) => !e.archivedAt);
+  const counts = await mapInBatches(live, OBJECTION_BATCH, (exam) => openObjections(exam, key));
+  return live.flatMap((e, i) => (counts[i] > 0 ? [{ kind: 'objections' as const, count: counts[i], href: reviewsHref(e.id), title: e.title }] : []));
 }
 
 export interface HomeView {
@@ -186,7 +211,7 @@ export function homeView(parts: HomeParts, reminderMonths: number | null | undef
   const courses = roster ? homeCourses(roster, items ?? [], entries, on) : [];
   const examsFailed = !!parts.exams?.failed;
   const rosterFailed = !!parts.roster && (!roster || !items || !entries);
-  const loading = !parts.exams || parts.counts === undefined || !parts.roster;
+  const loading = !parts.exams || parts.counts === undefined || !parts.roster || !parts.objections;
   return {
     exams: recentExams(list),
     examCount: list.length,
@@ -195,7 +220,7 @@ export function homeView(parts: HomeParts, reminderMonths: number | null | undef
     tasks: [
       ...baseTasks(list, counts?.stats ?? null, roster, reminderMonths),
       ...(roster && items && entries ? sheetUseTasks(items, entries, roster, on) : []),
-      ...objectionTasks(list),
+      ...(parts.objections ?? []),
     ],
     stats: counts?.stats ?? null,
     studentCounts: counts?.students ?? null,
