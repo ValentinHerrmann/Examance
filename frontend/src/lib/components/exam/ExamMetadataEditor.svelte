@@ -8,7 +8,7 @@
   import { t, translate } from '#lib/i18n';
   import { Modal, Button, Field, actionIcons, controlClass, controlCompactClass } from '#lib/components/ui';
   import CoursePicker from '#lib/components/courses/CoursePicker.svelte';
-  import { courseExamFields } from '#lib/courses/courseExamFields';
+  import { courseExamFields, courseKlasse } from '#lib/courses/courseExamFields';
   import type { CourseRecord } from '#lib/db/schema';
 
   interface Props {
@@ -139,6 +139,7 @@
     if (!course) return;
     const filled = courseExamFields(course);
     editCourse = filled.course;
+    editKlasse = filled.klasse;
     if (filled.fach) editFach = filled.fach;
     if (filled.grade) editGrade = filled.grade;
   }
@@ -253,14 +254,15 @@
       variant="field"
       class="{field} @2xl:col-span-2"
       text={editKlasse}
-      custom={false}
+      custom={!!linked && editKlasse.trim() !== courseKlasse(linked.title, linked.grade)}
       maxlength={50}
       label={$t("exam.metadataEditor.klasse")}
       editLabel={$t("exam.metadataEditor.fieldEdit", { field: $t("exam.metadataEditor.klasse") })}
       resetLabel={$t("exam.metadataEditor.fieldReset")}
       customLabel={$t("exam.metadataEditor.fieldCustom")}
+      hint={$t("exam.metadataEditor.fieldHint")}
       onChange={(v) => (editKlasse = v)}
-      onReset={() => {}}
+      onReset={() => (editKlasse = linked ? courseKlasse(linked.title, linked.grade) : editKlasse)}
     />
     <!-- The printed course (\Klasse): the course name, without a course grade + class; the pen sets an own value. -->
     <OverridableText

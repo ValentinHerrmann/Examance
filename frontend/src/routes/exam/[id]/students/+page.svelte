@@ -20,7 +20,7 @@
   import { numberStudents } from "#lib/students/classList";
   import type { CourseRecord, ExamRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
   import { examRepository } from "#lib/repositories/examRepository";
-  import { courseExamFields } from "#lib/courses/courseExamFields";
+  import { courseLinkFields } from "#lib/courses/courseExamFields";
   import { loadRoster, membersOf, type CourseMember } from "#lib/courses/courseRoster";
   import { resetOverrides } from "#lib/courses/examSync";
   import type { SyncField } from "#lib/courses/examOverrides";
@@ -70,7 +70,7 @@
   /** Links the exam to a course, fills what the course knows into its details and offers the take-over. */
   async function linkCourse(course: CourseRecord) {
     if (!exam) return;
-    const fields = courseExamFields(course);
+    const fields = courseLinkFields(course, exam.klasse);
     await examRepository.saveCourseLink(exam.id, course.id, fields);
     exam = { ...exam, ...fields, courseId: course.id };
     courseMembers = null;
