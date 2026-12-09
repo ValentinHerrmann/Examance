@@ -319,6 +319,7 @@ export const gradebook: Translations['gradebook'] = {
         poolHint: 'Drag here to take out of the group',
         dnd: {
             instructions: 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.',
+            instructionsProjector: 'Press Space to pick up, the arrow keys to move, Space to drop; to cancel, drop outside a group. Escape closes the projector view.',
             pickedUp: '{name} picked up.',
             over: '{name} is over {target}.',
             dropped: '{name} dropped on {target}.',

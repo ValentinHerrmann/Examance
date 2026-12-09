@@ -40,7 +40,7 @@
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import type { Room } from "#lib/participation/rooms";
   import { fetchRooms } from "#lib/participation/roomsApi";
-  import { applyRoom } from "#lib/participation/seating";
+  import { activeSeatingPlan, applyRoom } from "#lib/participation/seating";
 
   const NOTICE_MS = 6000;
 
@@ -79,7 +79,7 @@
   let stats = $derived(scheme ? statsByStudent(writer.notes, scheme, period?.participation) : new Map<string, StudentStats>());
   // Plans show their room's current tables; an archived course keeps the tables it had.
   let plans = $derived((course?.seatingPlans ?? []).map((p) => (readonly ? p : applyRoom(p, rooms.find((r) => r.id === p.roomId)))));
-  let plan = $derived(plans.find((p) => p.id === (chosenPlanId ?? course?.activeSeatingPlanId)) ?? plans[0]);
+  let plan = $derived(activeSeatingPlan(plans, chosenPlanId ?? course?.activeSeatingPlanId));
 
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   /** Export of the shown plan, once it has tables. */

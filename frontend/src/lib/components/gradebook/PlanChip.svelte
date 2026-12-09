@@ -61,7 +61,7 @@
   {@attach drag.attach}
   role="button"
   tabindex={readonly ? -1 : 0}
-  class="inline-flex min-w-0 items-center gap-1 rounded-full border select-none {seat ? `w-full justify-center gap-0.5 px-0.5 py-0.5 ${seatSize}` : `max-w-full ${size}`} {tone} {readonly ? '' : 'cursor-grab'} {drag.isDragSource ? 'opacity-40' : ''}"
+  class="inline-flex min-w-0 touch-none items-center gap-1 rounded-full border select-none {seat ? `w-full justify-center gap-0.5 px-0.5 py-0.5 ${seatSize}` : `max-w-full ${size}`} {tone} {readonly ? '' : 'cursor-grab'} {drag.isDragSource ? 'opacity-40' : ''}"
   aria-pressed={picked}
   aria-label={group ? `${name}, ${$t("gradebook.plan.groupBadge", { n: group })}` : name}
   title={readonly ? name : `${name}: ${$t("gradebook.plan.chipHint")}`}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGroup, columnDate, groupNumbers, makeGroups, moveSlot, moveSlotTo, moveStudent, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { addGroup, columnDate, groupNumbers, makeGroups, moveSlot, moveSlotTo, moveStudent, planDrop, uniqueTeamName, planMembers, planRows, removeGroup, scheduleOrder, setSlot, withTeams, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
 
 const active = ['a', 'b', 'c', 'd', 'e'];
 const plan: SheetPlan = {
@@ -76,9 +76,10 @@ describe('edits', () => {
 });
 
 describe('order', () => {
-  it('sorts by date, undated first, keeping the order of a day', () => {
+  it('sorts by date, undated last, keeping the order of a day; the plan editor puts undated first', () => {
     const rows = planRows(plan, active);
-    expect(scheduleOrder(rows).map((r) => r.slot.id)).toEqual(['student:d', 'student:e', 'student:c', 'team:g1']);
+    expect(scheduleOrder(rows).map((r) => r.slot.id)).toEqual(['student:c', 'team:g1', 'student:d', 'student:e']);
+    expect(scheduleOrder(rows, { undatedFirst: true }).map((r) => r.slot.id)).toEqual(['student:d', 'student:e', 'student:c', 'team:g1']);
     expect(columnDate(plan.schedule)).toBe('2027-01-12');
   });
   it('moves a slot onto another day, taking its date (#430)', () => {
@@ -88,5 +89,26 @@ describe('order', () => {
   it('moves a slot within a day without changing its date, and undated stays undated', () => {
     const p = moveSlotTo(plan, active, 'student:e', 'student:d');
     expect(planRows(p, active).slice(2).map((r) => [r.slot.id, r.slot.date])).toEqual([['student:e', undefined], ['student:d', undefined]]);
+  });
+  it('puts a card dragged down after its target, one dragged up before it', () => {
+    const abc: SheetPlan = { teams: [], schedule: ['a', 'b', 'c'].map((sid) => ({ id: `student:${sid}`, studentId: sid })) };
+    const order = (p: SheetPlan) => planRows(p, ['a', 'b', 'c']).map((r) => r.studentIds[0]);
+    expect(order(moveSlotTo(abc, ['a', 'b', 'c'], 'student:a', 'student:b'))).toEqual(['b', 'a', 'c']);
+    expect(order(moveSlotTo(abc, ['a', 'b', 'c'], 'student:a', 'student:c'))).toEqual(['b', 'c', 'a']);
+    expect(order(moveSlotTo(abc, ['a', 'b', 'c'], 'student:c', 'student:a'))).toEqual(['c', 'a', 'b']);
+  });
+  it('ignores a chip from the students dropped back on the students, and takes a card chip out', () => {
+    const seat = { id: 'seat:1,2', type: 'student', data: { studentId: 'a' } };
+    expect(planDrop(seat, { id: 'pool' })).toBeNull();
+    expect(planDrop({ ...seat, id: 'pool:a' }, { id: 'pool' })).toBeNull();
+    expect(planDrop({ ...seat, id: 'card:g1:a' }, { id: 'pool' })).toEqual({ kind: 'place', studentId: 'a', teamId: null });
+    expect(planDrop(seat, { id: 'team:g1', data: { slotId: 'team:g1', teamId: 'g1' } })).toEqual({ kind: 'place', studentId: 'a', teamId: 'g1' });
+    expect(planDrop(seat, { id: 'new' })).toEqual({ kind: 'new', studentId: 'a' });
+    expect(planDrop({ id: 'card:team:g1', type: 'card', data: { slotId: 'team:g1' } }, { id: 'team:g2', data: { slotId: 'team:g2', teamId: 'g2' } })).toEqual({ kind: 'move', slotId: 'team:g1', targetId: 'team:g2' });
+  });
+  it('names a group after a student once, then numbers it', () => {
+    const teams = [{ id: '1', name: 'Anna', memberIds: [] }, { id: '2', name: 'Anna 2', memberIds: [] }];
+    expect(uniqueTeamName('Ben', teams)).toBe('Ben');
+    expect(uniqueTeamName('Anna', teams)).toBe('Anna 3');
   });
 });

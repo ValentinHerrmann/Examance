@@ -9,7 +9,7 @@
 
   interface Props {
     row: PlanRow & { team: NonNullable<PlanRow["team"]> };
-    /** Position among the groups, from 1. */
+    /** Position among the groups, from 1; the students show it as their group badge. */
     number: number;
     schedule: boolean;
     readonly: boolean;
@@ -69,7 +69,7 @@
     {#if schedule && !readonly}
       <span {@attach drag.attachHandle} role="button" tabindex="0" class="-ms-1 inline-flex cursor-grab touch-none items-center rounded p-1 text-muted hover:text-content" aria-label={$t("gradebook.plan.dragCard")} title={$t("gradebook.plan.dragCard")}><Icon icon={faGripVertical} /></span>
     {/if}
-    {#if schedule}<span class="shrink-0 rounded-full bg-primary/15 px-2 font-semibold tabular-nums {large ? 'text-lg' : 'text-xs'}">{number}</span>{/if}
+    <span class="shrink-0 rounded-full bg-primary/15 px-2 font-semibold tabular-nums {large ? 'text-lg' : 'text-xs'}">{number}</span>
     <TextInput size={field} class="min-w-0 flex-1 font-semibold" value={row.team.name} disabled={readonly} aria-label={$t("gradebook.teams.nameLabel")} onchange={(e: Event) => onSlot({ name: value(e) })} />
     {#if !readonly}
       <Menu label={$t("gradebook.plan.rowActions")} icon={faEllipsisVertical} showLabel={false} chevron={false} align="end" triggerClass="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted hover:bg-surface-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11">

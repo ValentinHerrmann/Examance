@@ -135,9 +135,9 @@ export function translate(key: TranslationKey, vars?: TranslationVars): string {
     return lookup(get(locale), key, vars);
 }
 
-/** Translator for text in a fixed language whatever the UI shows, e.g. a message to students; the caller must `await loadLocale(lang)` first (dev builds throw otherwise, never silently German). */
+/** Translator for text in a fixed language whatever the UI shows, e.g. a message to students; the caller must `await loadLocale(lang)` first: it throws otherwise, so students never get raw keys or silent German. */
 export function translateIn(lang: Locale, key: TranslationKey, vars?: TranslationVars): string {
-    if (!catalogs[lang] && import.meta.env?.DEV) throw new Error(`i18n: translateIn('${lang}') before loadLocale('${lang}')`);
+    if (!catalogs[lang]) throw new Error(`i18n: translateIn('${lang}') before loadLocale('${lang}')`);
     return lookup(lang, key, vars);
 }
 

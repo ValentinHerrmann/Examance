@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { get } from "svelte/store";
   import { DragDropProvider, DragOverlay, KeyboardSensor, PointerSensor } from "@dnd-kit/svelte";
-  import { Accessibility, type DragDropManagerInput, type DragEndEvent, type DragOverEvent, type DragStartEvent, type Draggable, type Droppable } from "@dnd-kit/dom";
+  import { Accessibility, PointerActivationConstraints, type DragDropManagerInput, type DragEndEvent, type DragOverEvent, type DragStartEvent, type Draggable, type Droppable } from "@dnd-kit/dom";
   import { faFileExport, faFileImport, faPlus, faShuffle } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
@@ -12,7 +12,7 @@
   import type { SeatingPlan } from "#lib/db/schema";
   import { ArtemisTeamsError, matchArtemisTeams, parseArtemisTeams, type ArtemisTeamsMatch, type TeamStudent } from "#lib/gradebook/artemisTeams";
   import { saveArtemisLogins } from "#lib/gradebook/gradebookData";
-  import { addGroup, groupNumbers, makeGroups, moveSlotTo, moveStudent, planRows, removeGroup, scheduleOrder, setSlot, shuffled, withTeams, type PlanRow, type SheetPlan } from "#lib/gradebook/sheetPlan";
+  import { addGroup, groupNumbers, makeGroups, moveSlotTo, moveStudent, planDrop, planRows, removeGroup, scheduleOrder, setSlot, shuffled, uniqueTeamName, withTeams, type PlanRow, type SheetPlan } from "#lib/gradebook/sheetPlan";
   import { sessionStore } from "#lib/stores/session";
   import ArtemisExport from "./ArtemisExport.svelte";
   import NewGroupCard from "./NewGroupCard.svelte";
@@ -49,7 +49,7 @@
   let ids = $derived(members.map((m) => m.student.id));
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   /** By date, undated first, as every tab shows the plan. */
-  let rows = $derived(scheduleOrder(planRows(plan, ids)));
+  let rows = $derived(scheduleOrder(planRows(plan, ids), { undatedFirst: true }));
   /** The groups, numbered; students alone have no card. */
   let cards = $derived(rows.flatMap((row) => (row.team ? [row as PlanRow & { team: NonNullable<PlanRow["team"]> }] : [])).map((row, i) => ({ row, number: i + 1 })));
   let numbers = $derived(groupNumbers(rows));
@@ -71,7 +71,7 @@
   /** Every change is stored in date order, so a new date moves its group at once. */
   const change = (next: SheetPlan) => {
     picked = null;
-    onChange(schedule ? { teams: next.teams, schedule: scheduleOrder(planRows(next, ids)).map((r) => r.slot) } : next);
+    onChange(schedule ? { teams: next.teams, schedule: scheduleOrder(planRows(next, ids), { undatedFirst: true }).map((r) => r.slot) } : next);
   };
   const place = (sid: string, teamId: string | null) => change(moveStudent(plan, ids, sid, teamId));
 
@@ -99,19 +99,15 @@
   function dragEnd(event: DragEndEvent) {
     const { source, target } = event.operation;
     if (event.canceled || !source || !target) return;
-    const data = target.data as { slotId?: string; teamId?: string };
-    if (source.type === "student") {
-      const sid = (source.data as { studentId: string }).studentId;
-      if (target.id === "pool") place(sid, null);
-      else if (target.id === "new") newGroup(sid);
-      else if (data.teamId) place(sid, data.teamId);
-    } else if (source.type === "card" && data.slotId) {
-      change(moveSlotTo(plan, ids, (source.data as { slotId: string }).slotId, data.slotId));
-    }
+    const drop = planDrop({ id: String(source.id), type: source.type === undefined ? undefined : String(source.type), data: source.data ?? {} }, { id: String(target.id), data: target.data ?? {} });
+    if (drop?.kind === "place") place(drop.studentId, drop.teamId);
+    else if (drop?.kind === "new") newGroup(drop.studentId);
+    else if (drop?.kind === "move") change(moveSlotTo(plan, ids, drop.slotId, drop.targetId));
   }
 
   /** An empty group, or a group of one named after the student. */
-  const newGroup = (sid?: string) => change(sid ? addGroup(plan, ids, nameOf(sid) || nextName(), undefined, [sid]) : addGroup(plan, ids, nextName()));
+  const groupNameOf = (sid: string) => (nameOf(sid) ? uniqueTeamName(nameOf(sid), plan.teams) : nextName());
+  const newGroup = (sid?: string) => change(sid ? addGroup(plan, ids, groupNameOf(sid), undefined, [sid]) : addGroup(plan, ids, nextName()));
 
   const labelOf = (item: Draggable | Droppable | null | undefined) => {
     if (!item) return "";
@@ -124,7 +120,8 @@
     defaults.map((p) =>
       p === Accessibility
         ? Accessibility.configure({
-            screenReaderInstructions: { draggable: translate("gradebook.plan.dnd.instructions") },
+            // In the projector view the browser keeps Escape to leave fullscreen, so cancelling there is a drop outside.
+            screenReaderInstructions: { draggable: translate(presentation ? "gradebook.plan.dnd.instructionsProjector" : "gradebook.plan.dnd.instructions") },
             announcements: {
               dragstart: ({ operation }: DragStartEvent) => translate("gradebook.plan.dnd.pickedUp", { name: labelOf(operation.source) }),
               dragover: ({ operation }: DragOverEvent) => (operation.target ? translate("gradebook.plan.dnd.over", { name: labelOf(operation.source), target: labelOf(operation.target) }) : undefined),
@@ -134,8 +131,13 @@
           })
         : p,
     );
-  /** Enter stays the pick (`PlanChip`); Space starts a keyboard drag. */
-  const sensors = [PointerSensor, KeyboardSensor.configure({ keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter", "Tab"], up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"] } })];
+  /** Touch and pen drag at once, not after a 250 ms hold (iPad: a quick swipe scrolled); 4 px keeps a tap the pick. Enter stays the pick (`PlanChip`), so only Space starts and ends a keyboard drag. */
+  const sensors = [
+    PointerSensor.configure({
+      activationConstraints: (event: PointerEvent) => (event.pointerType === "mouse" ? [new PointerActivationConstraints.Delay({ value: 200, tolerance: 10 }), new PointerActivationConstraints.Distance({ value: 5 })] : [new PointerActivationConstraints.Distance({ value: 4 })]),
+    }),
+    KeyboardSensor.configure({ keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Tab"], up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"] } }),
+  ];
 
   async function filePicked(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -175,7 +177,7 @@
   function shift(day: (typeof days)[number], i: number, step: -1 | 1) {
     const other = neighbour(day, i, step);
     const own = day.cards[i].row.slot.id;
-    if (other) change(step < 0 ? moveSlotTo(plan, ids, own, other) : moveSlotTo(plan, ids, other, own));
+    if (other) change(moveSlotTo(plan, ids, own, other));
   }
 
   /** Card and seat sizes in rem: two cards side by side, the students beside them while each seat keeps SEAT_MIN, else below. */
@@ -207,7 +209,8 @@
         <Button size="sm" class="self-end" icon={faShuffle} onClick={askGroups}>{$t("gradebook.plan.build")}</Button>
       </Popover>
     {/if}
-    {#if picked}<span class="{presentation ? 'text-lg' : 'text-sm'} text-accent" role="status">{$t("gradebook.plan.pickedHint", { name: nameOf(picked) })}</span>{/if}
+    {#if picked}<span class="{presentation ? 'text-lg' : 'text-sm'} text-accent" role="status">{$t("gradebook.plan.pickedHint", { name: nameOf(picked) })}</span>
+      <Button size={presentation ? "md" : "sm"} variant="text" onClick={() => (picked = null)}>{$t("common.cancel")}</Button>{/if}
     <span class="flex-1"></span>
     {#if !readonly && !presentation}
       {#if artemisExport}

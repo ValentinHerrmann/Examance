@@ -317,6 +317,7 @@ export const gradebook = {
         poolHint: 'Hierher ziehen, um aus der Gruppe zu nehmen',
         dnd: {
             instructions: 'Leertaste zum Aufnehmen, Pfeiltasten zum Bewegen, Leertaste zum Ablegen, Escape zum Abbrechen.',
+            instructionsProjector: 'Leertaste zum Aufnehmen, Pfeiltasten zum Bewegen, Leertaste zum Ablegen; zum Abbrechen außerhalb einer Gruppe ablegen. Escape schließt die Beamer-Ansicht.',
             pickedUp: '{name} aufgenommen.',
             over: '{name} über {target}.',
             dropped: '{name} auf {target} abgelegt.',

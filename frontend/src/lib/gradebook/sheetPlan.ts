@@ -65,15 +65,46 @@ export function moveSlot(plan: SheetPlan, activeIds: readonly string[], slotId: 
   return { teams: plan.teams, schedule };
 }
 
-/** Puts the slot *slotId* right before *beforeId*, on its day: a slot moved to another day takes that day's date or none (#430). */
-export function moveSlotTo(plan: SheetPlan, activeIds: readonly string[], slotId: string, beforeId: string): SheetPlan {
+/** Puts the slot *slotId* where *targetId* is, on its day: after it when dragged down, before it when dragged up; a slot moved to another day takes that day's date or none (#430). */
+export function moveSlotTo(plan: SheetPlan, activeIds: readonly string[], slotId: string, targetId: string): SheetPlan {
   const schedule = scheduleOf(planRows(plan, activeIds));
   const from = schedule.findIndex((s) => s.id === slotId);
-  const before = schedule.find((s) => s.id === beforeId);
-  if (from < 0 || !before || slotId === beforeId) return plan;
+  const to = schedule.findIndex((s) => s.id === targetId);
+  if (from < 0 || to < 0 || from === to) return plan;
+  const target = schedule[to];
   const [slot] = schedule.splice(from, 1);
-  schedule.splice(schedule.indexOf(before), 0, { ...slot, date: before.date });
+  schedule.splice(schedule.indexOf(target) + (from < to ? 1 : 0), 0, { ...slot, date: target.date });
   return { teams: plan.teams, schedule };
+}
+
+/** What a drop on the group editor does (#430): a student onto a group, onto "new" or back to the students; a group card onto another card. A chip from the students dropped on the students changes nothing. */
+export type PlanDrop = { kind: 'place'; studentId: string; teamId: string | null } | { kind: 'new'; studentId: string } | { kind: 'move'; slotId: string; targetId: string };
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
+const fromStudents = (sourceId: string) => sourceId.startsWith('pool:') || sourceId.startsWith('seat:');
+
+function studentDrop(sourceId: string, studentId: string, target: { id: string; data?: Record<string, unknown> }): PlanDrop | null {
+  if (target.id === 'pool') return fromStudents(sourceId) ? null : { kind: 'place', studentId, teamId: null };
+  if (target.id === 'new') return { kind: 'new', studentId };
+  const teamId = text(target.data?.teamId);
+  return teamId ? { kind: 'place', studentId, teamId } : null;
+}
+
+export function planDrop(source: { id: string; type?: string; data: Record<string, unknown> }, target: { id: string; data?: Record<string, unknown> }): PlanDrop | null {
+  const studentId = text(source.data.studentId);
+  if (source.type === 'student') return studentId ? studentDrop(source.id, studentId, target) : null;
+  const slotId = text(source.data.slotId);
+  const targetId = text(target.data?.slotId);
+  return source.type === 'card' && slotId && targetId && slotId !== targetId ? { kind: 'move', slotId, targetId } : null;
+}
+
+/** *name*, or "name 2", "name 3", … when a group already has it. */
+export function uniqueTeamName(name: string, teams: readonly GradeTeam[]): string {
+  const taken = new Set(teams.map((t) => t.name));
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(`${name} ${n}`)) n++;
+  return `${name} ${n}`;
 }
 
 /** A new group, placed before the students presenting alone; *memberIds* leave their former group or solo slot (a group of one, #430). */
@@ -142,11 +173,12 @@ export function withTeams(plan: SheetPlan, activeIds: readonly string[], teams: 
   return { teams: next.teams, schedule: scheduleOf(planRows(next, activeIds)) };
 }
 
-/** The slots by date, undated first (still to plan); a day keeps the plan's order. */
-export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[]): T[] {
+/** The slots by date, undated last as graded; `undatedFirst` for the plan editor and its PDF, where undated still has to be planned. A day keeps the plan's order. */
+export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[], { undatedFirst = false }: { undatedFirst?: boolean } = {}): T[] {
+  const none = undatedFirst ? '' : '9999';
   return rows
     .map((row, i) => ({ row, i }))
-    .sort((a, b) => (a.row.slot.date ?? '').localeCompare(b.row.slot.date ?? '') || a.i - b.i)
+    .sort((a, b) => (a.row.slot.date || none).localeCompare(b.row.slot.date || none) || a.i - b.i)
     .map((x) => x.row);
 }
 

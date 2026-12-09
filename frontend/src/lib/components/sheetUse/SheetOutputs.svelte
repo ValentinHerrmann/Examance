@@ -53,7 +53,8 @@
   const printPlan = () =>
     run(() => {
       const days = new Map<string, { name: string; members: string; topic: string }[]>();
-      for (const row of ordered) {
+      // The plan as the editor shows it: still undated first.
+      for (const row of scheduleOrder(rows, { undatedFirst: true }).filter((r) => r.studentIds.length)) {
         const day = row.slot.date ? $fmt.date(row.slot.date) : $t("gradebook.plan.undated");
         const list = days.get(day) ?? [];
         list.push({ name: row.team?.name ?? nameOf(row.studentIds[0]), members: row.team ? row.studentIds.map(nameOf).join(", ") : "", topic: row.slot.topic ?? "" });

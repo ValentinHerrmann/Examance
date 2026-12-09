@@ -204,6 +204,16 @@ describe('lazy catalogs (#422)', () => {
     expect(() => i18n.translateIn('de', 'common.cancel')).toThrow(/loadLocale/);
   });
 
+  it('refuses translateIn of an unloaded language in production builds too', async () => {
+    vi.stubEnv('DEV', false);
+    try {
+      const i18n = await freshI18n('en');
+      expect(() => i18n.translateIn('de', 'common.cancel')).toThrow(/loadLocale/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('loads a language before switching to it', async () => {
     const i18n = await freshI18n('en');
     await i18n.setLocale('de');

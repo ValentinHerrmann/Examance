@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SeatingPlan } from '../src/lib/db/schema';
 import {
+  activeSeatingPlan,
   applyRoom,
   cellKey,
   doubleSeated,
@@ -185,5 +186,15 @@ describe('freedStudents', () => {
     const p = withDayChange(plan({ cells: ['0,0', '1,0', '2,0'], seats: { '0,0': 'a', '1,0': 'b', '2,0': 'a' } }), '2026-12-08', { '2,0': 'c' });
     expect(freedStudents(p, ['0,0'])).toEqual(['b', 'a', 'c']);
     expect(freedStudents(p, ['0,0', '1,0', '2,0'])).toEqual([]);
+  });
+});
+
+describe('activeSeatingPlan', () => {
+  it('takes the chosen or active plan, else the first, else none', () => {
+    const plans = [{ id: 'a' }, { id: 'b' }];
+    expect(activeSeatingPlan(plans, 'b')?.id).toBe('b');
+    expect(activeSeatingPlan(plans, 'gone')?.id).toBe('a');
+    expect(activeSeatingPlan(plans, undefined)?.id).toBe('a');
+    expect(activeSeatingPlan(undefined, 'a')).toBeUndefined();
   });
 });
