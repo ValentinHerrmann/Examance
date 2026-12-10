@@ -31,6 +31,7 @@ import { trash } from './trash';
 import { sharing } from './sharing';
 import { lms } from './lms';
 import { review } from './review';
+import { signup } from './signup';
 import { agents } from './agents';
 import { versions } from './versions';
 import { courses } from './courses';
@@ -72,6 +73,7 @@ export const de = {
     sharing,
     lms,
     review,
+    signup,
     agents,
     versions,
     courses,

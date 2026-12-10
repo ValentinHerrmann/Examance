@@ -27,6 +27,7 @@ _RULES: tuple[tuple[Callable[[str, str], bool], str], ...] = (
     (lambda p, m: "/omr-template-pins/" in p and m == "PUT", "BODY_LIMIT_OMR_PIN"),
     (lambda p, _m: p == "/api/v1/integrations/artemis/files", "BODY_LIMIT_INTEGRATION_FILE"),
     (lambda p, _m: "/shares/" in p and "/review" in p, "BODY_LIMIT_SHARE_REVIEW"),
+    (lambda p, _m: p.startswith("/api/v1/signups/"), "BODY_LIMIT_SHARE_REVIEW"),
     (lambda p, _m: p.endswith("/content") and "/shares/" in p, "BODY_LIMIT_RESULT_SHARE"),
     (lambda p, m: p.endswith("/shares") and m == "POST", "BODY_LIMIT_RESULT_SHARE"),
     (lambda p, m: "/submissions" in p and m == "POST", "BODY_LIMIT_SUBMISSION"),

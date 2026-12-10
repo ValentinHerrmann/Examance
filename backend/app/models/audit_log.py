@@ -95,6 +95,9 @@ class AuditLog(Base):
             "CRITERION_SHEET_SHARED",
             "CRITERION_SHEET_UNSHARED",
             "CRITERION_SHEET_COPIED",
+            # Team sign-up links opened and closed (issue #434, migration 0090).
+            "TEAM_SIGNUP_OPENED",
+            "TEAM_SIGNUP_CLOSED",
             name="audit_action",
         ),
         nullable=False,

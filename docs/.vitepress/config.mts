@@ -158,6 +158,7 @@ export default withMermaid(defineConfig({
           { text: 'Courses and persistent students', link: '/dev/courses' },
           { text: 'Gradebook', link: '/dev/gradebook' },
           { text: 'Criterion sheets', link: '/dev/criterion_sheets' },
+          { text: 'Team sign-up links', link: '/dev/team_signup' },
           { text: 'Classroom participation', link: '/dev/participation' },
           { text: 'Grading review (objections)', link: '/dev/grading_review' },
           { text: 'Grading by exercise', link: '/dev/grading_by_exercise' },

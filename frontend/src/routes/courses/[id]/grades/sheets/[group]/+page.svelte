@@ -5,7 +5,8 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { faCalendarDays, faChartColumn, faClipboardCheck, faFileLines, faGear, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
-  import { t } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
+  import { apiErrorMessage } from "#lib/api/client";
   import { Alert, Button, PageHeader, PageShell, SaveStatus, Spinner, Tabs } from "#lib/components/ui";
   import type { CriterionSheet } from "#lib/api/criterionSheets";
   import { isActive } from "#lib/courses/courseRoster";
@@ -15,6 +16,8 @@
   import { courseStartYear } from "#lib/gradebook/schemes";
   import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
   import { planRows } from "#lib/gradebook/sheetPlan";
+  import { syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
+  import { featuresStore } from "#lib/stores/capabilities";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
@@ -114,6 +117,34 @@
     writer.reset(entries, data.stored);
   }
 
+  /** The team sign-up link (#434): undefined while loading, null when none. */
+  let signup = $state.raw<SignupLinkState | null | undefined>(undefined);
+  let signupError = $state("");
+  let signupNotice = $state("");
+  /** Bumped when teams from the link joined the plan, so the plan editor starts from them. */
+  let planVersion = $state(0);
+  let signupFor = "";
+
+  /** Opening the use adds the teams students submitted to the plan and deletes them on the server. */
+  async function syncSignupOnOpen(at: string) {
+    signup = undefined;
+    signupError = "";
+    signupNotice = "";
+    try {
+      const synced = await syncSignup({ courseId, courseTitle: course?.title ?? "", group, title, items, members, key: key() });
+      if (signupFor !== at) return;
+      signup = synced?.state ?? null;
+      if (synced?.added) {
+        itemsSaved(synced.items);
+        planVersion++;
+        signupNotice = translate("gradebook.signup.added", { count: synced.added });
+      }
+      if (synced?.skipped) signupNotice = `${signupNotice} ${translate("gradebook.signup.skipped", { count: synced.skipped })}`.trim();
+    } catch (err) {
+      if (signupFor === at) signupError = apiErrorMessage(err, translate("gradebook.signup.failed"));
+    }
+  }
+
   function setTab(next: string, at: { slot?: string; student?: string } = {}) {
     void goto(sheetUseHref(courseId, group, { tab: next as SheetUseTab, ...at }), { replace: true });
   }
@@ -121,6 +152,14 @@
   $effect.pre(() => {
     const id = courseId;
     if (id) untrack(() => load(id));
+  });
+
+  $effect.pre(() => {
+    const at = `${courseId}/${group}`;
+    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true;
+    if (!ready || at === signupFor) return;
+    signupFor = at;
+    untrack(() => void syncSignupOnOpen(at));
   });
 </script>
 
@@ -154,7 +193,8 @@
       {#if tab === "sheet"}
         <SheetTab {items} {graded} {readonly} onApply={applySheet} />
       {:else if tab === "plan"}
-        {#key group}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} />{/key}
+        {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
+        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
           <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />

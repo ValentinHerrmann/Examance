@@ -65,6 +65,18 @@ Groups are made in the **Plan** tab; they apply to every grade of the sheet. A s
 
 **Import from Artemis** in the Plan tab imports the groups from an Artemis team export (a JSON list with `teamName`, `username`, `firstName`, `lastName`). Each entry is matched to a course student by their Artemis username, else by name; a preview shows the groups, entries that fit no student or several, and students left without a group. **Apply** replaces all groups. **Export for Artemis** under **Print / export** writes the same format. Usernames come from an imported team file or from loading the class list from Artemis; students without one get an empty `username`, and Examance asks before exporting.
 
+### Students form their own teams {#team-signup}
+
+**Teams by link** in the Plan tab opens one link for the whole class. Set the smallest and largest team, whether students give a topic, an optional question of your own (for example "Link to your repository") and until when the link stays open (at most 90 days). Show the QR code in class or share the link.
+
+One student per team opens the link, picks every member, themselves included, from the classmates who are not in a group yet, and confirms. Each name can be signed up only once: the student cannot change it afterwards. To change a team, move students in the plan; a student you take out of a group is free on the link again.
+
+The teams appear as new groups in the plan as soon as you open the presentation or project, with their topic and answer on the group card. A team whose members you have all placed meanwhile is left out.
+
+- Anyone with the link sees the names of the students without a group. Share it only with the class.
+- With **Sign-up only with a one-time code**, print codes (**Print codes**) and hand one to each team; every code works once.
+- **Close link** ends the sign-up; teams already signed up stay in the plan. Your administrator can turn this feature off for your account.
+
 ## Sharing {#sharing}
 
 If your administrator allows sharing, **Share** makes a sheet visible to colleagues under **Shared by others**. They copy it with **Add to my sheets** and use their copy. When you change your sheet, their copy shows that a new version exists; **Take the new version** updates it. If they changed their copy in the meantime, Examance asks first, because their changes would be replaced. A copy cannot be shared again as one's own.

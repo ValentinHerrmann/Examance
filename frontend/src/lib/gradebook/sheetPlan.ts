@@ -14,7 +14,8 @@ export interface PlanRow {
   studentIds: string[];
 }
 
-const teamSlotId = (teamId: string) => `team:${teamId}`;
+/** A group's slot id. */
+export const teamSlotId = (teamId: string) => `team:${teamId}`;
 const soloSlotId = (studentId: string) => `student:${studentId}`;
 
 /** The plan's slots, normalised: one per group and one per active student without a group, in the stored order; missing ones are appended, stale ones dropped. */
@@ -134,14 +135,15 @@ export function removeGroup(plan: SheetPlan, activeIds: readonly string[], teamI
   return { teams: plan.teams.filter((t) => t.id !== teamId), schedule };
 }
 
-/** Changes a slot's date, topic or (for a group) name; an empty value clears it. */
-export function setSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, change: { date?: string; topic?: string; name?: string }): SheetPlan {
+/** Changes a slot's date, topic, note or (for a group) name; an empty value clears it. */
+export function setSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, change: { date?: string; topic?: string; note?: string; name?: string }): SheetPlan {
   const rows = planRows(plan, activeIds);
   const row = rows.find((r) => r.slot.id === slotId);
   if (!row) return plan;
   const slot = { ...row.slot };
   if (change.date !== undefined) slot.date = change.date || undefined;
   if (change.topic !== undefined) slot.topic = change.topic || undefined;
+  if (change.note !== undefined) slot.note = change.note || undefined;
   const teams = change.name !== undefined && row.team ? plan.teams.map((t) => (t.id === row.team?.id ? { ...t, name: change.name ?? t.name } : t)) : plan.teams;
   return { teams, schedule: rows.map((r) => (r === row ? slot : r.slot)) };
 }
