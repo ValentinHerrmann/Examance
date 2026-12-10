@@ -1,0 +1,214 @@
+/** Exam sharing and forks (issue #251, docs/dev/exam_sharing.md): share own exams with every account, browse, preview and copy shared ones, update and unlink forks. Online-only like exercise sharing (never the offline queue); every call is `silentError`, the callers report inline. */
+
+import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
+import type { McGroup } from '#lib/db/dbEncryption';
+import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
+import { mapRemoteMcGroups } from '#lib/exam/examContext';
+import { defaultRetentionUntil } from '#lib/exam/retention';
+import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
+import { api } from './client';
+
+const QUIET = { silentError: true };
+
+/** Another account's shared exam in the shared view: what it prints, its size and who shared it. */
+export interface SharedExamSummary {
+  id: string;
+  exam: ExamRecord;
+  exerciseCount: number;
+  totalPoints: number;
+  versionLabels: string[];
+  sharedAt: string | null;
+  sharedByEmail: string;
+  network: NetworkInfo | null;
+}
+
+/** Everything a shared exam prints, for the preview and the update diff; read only. */
+export interface SharedExamDetail {
+  id: string;
+  exam: ExamRecord;
+  /** Every version's exercises, placed as in the exam. */
+  exercises: ExerciseRecord[];
+  mcGroups: McGroup[];
+  sharedByEmail: string;
+  /** Echoed by a resync: the content the teacher reviewed. */
+  fingerprint: string;
+}
+
+export type ExamSyncState = 'up_to_date' | 'update_available' | 'source_unavailable';
+
+export interface ExamSyncStatus {
+  examId: string;
+  state: ExamSyncState;
+  locallyModified: boolean;
+}
+
+export type ExamResyncKind = 'new' | 'changed' | 'unchanged' | 'removed';
+
+export interface ExamResyncExercise {
+  kind: ExamResyncKind;
+  sourceExerciseId: string | null;
+  ownExerciseId: string | null;
+  locallyModified: boolean;
+  /** The server's view only; in hybrid mode the browser adds its own scores. */
+  graded: boolean;
+}
+
+export interface ExamResyncPreview {
+  examId: string;
+  state: ExamSyncState;
+  locallyModified: boolean;
+  headerChanged: boolean;
+  source: SharedExamDetail | null;
+  exercises: ExamResyncExercise[];
+}
+
+export interface ExamResyncChoice {
+  sourceFingerprint: string;
+  takeExerciseIds: string[];
+  keepExerciseIds: string[];
+  header: boolean;
+  force?: boolean;
+}
+
+function mapSummary(raw: any): SharedExamSummary {
+  return {
+    id: String(raw.id),
+    exam: mapApiToExamRecord(raw),
+    exerciseCount: Number(raw.exercise_count ?? 0),
+    totalPoints: Number(raw.total_points ?? 0),
+    versionLabels: Array.isArray(raw.version_labels) ? raw.version_labels.map(String) : [],
+    sharedAt: raw.shared_at ?? null,
+    sharedByEmail: raw.shared_by_email ?? '',
+    network: mapNetwork(raw.network),
+  };
+}
+
+/** Pure: the detail payload as records the exam compile path takes. */
+export function mapSharedExamDetail(raw: any): SharedExamDetail {
+  return {
+    id: String(raw.id),
+    exam: mapApiToExamRecord(raw),
+    exercises: (raw.exercises ?? []).map(mapApiToExerciseRecord),
+    mcGroups: Array.isArray(raw.mc_groups) ? mapRemoteMcGroups(raw.mc_groups) : [],
+    sharedByEmail: raw.shared_by_email ?? '',
+    fingerprint: String(raw.fingerprint ?? ''),
+  };
+}
+
+/** Every network other accounts share, head first, paged so no answer is unbounded. */
+export async function listSharedExams(search = ''): Promise<SharedExamSummary[]> {
+  const out: SharedExamSummary[] = [];
+  const pageSize = 200;
+  const query = search.trim() ? `&search=${encodeURIComponent(search.trim().slice(0, 200))}` : '';
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await api.get<any[]>(`/exams/shared?limit=${pageSize}&offset=${offset}${query}`, QUIET);
+    out.push(...page.map(mapSummary));
+    // Paged by network: a short page of items can still be a full page of networks, so only an empty page ends.
+    if (page.length === 0) return out;
+  }
+}
+
+export async function getSharedExam(examId: string): Promise<SharedExamDetail> {
+  return mapSharedExamDetail(await api.get<any>(`/exams/shared/${examId}`, QUIET));
+}
+
+/** The logo a shared exam prints; null when it prints none. */
+export async function fetchSharedExamLogo(examId: string): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await api.getBinary(`/exams/shared/${examId}/logo/file`, QUIET));
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
+/** Forks a shared exam into the own exams (its exercises become own forks in the library); retention and pseudonym version as for a duplicate. */
+export async function copySharedExam(examId: string): Promise<ExamRecord> {
+  const raw = await api.post<any>(`/exams/shared/${examId}/copy`, { retention_until: defaultRetentionUntil(), ...NEW_EXAM }, QUIET);
+  return mapApiToExamRecord(raw);
+}
+
+/**
+ * Shares (or stops sharing) one own exam; sharing also shares its own exercise groups in the library.
+ * @throws ApiError 400 `ERR_EXAM_SHARE_WITHHELD` when exercises without code are in it (see `withheldNames`).
+ */
+export async function setExamSharing(examId: string, shared: boolean): Promise<{ exam: ExamRecord; libraryGroupsShared: number }> {
+  const res = await api.put<any>(`/exams/${examId}/sharing`, { shared }, QUIET);
+  return { exam: mapApiToExamRecord(res.exam), libraryGroupsShared: Number(res.library_groups_shared ?? 0) };
+}
+
+/** The exercise names of an `ERR_EXAM_SHARE_WITHHELD` refusal, from the server's detail ("…: a, b"). */
+export function withheldNames(detail: unknown): string {
+  const text = typeof detail === 'string' ? detail : '';
+  const at = text.indexOf(': ');
+  return at >= 0 ? text.slice(at + 2) : '';
+}
+
+/** Shares or stops sharing the chosen own exams; exams with withheld exercise code are skipped and listed. */
+export async function bulkExamSharing(examIds: string[], shared: boolean): Promise<{ exams: number; libraryGroupsShared: number; skippedWithheld: string[] }> {
+  const res = await api.post<any>('/exams/sharing/bulk', { exam_ids: examIds, shared }, QUIET);
+  return {
+    exams: Number(res.exams ?? 0),
+    libraryGroupsShared: Number(res.library_groups_shared ?? 0),
+    skippedWithheld: (res.skipped_withheld ?? []).map(String),
+  };
+}
+
+/** Records that the owner answered the share question for this exam. */
+export async function markExamShareAsked(examId: string): Promise<void> {
+  await api.post(`/exams/${examId}/share-asked`, undefined, QUIET);
+}
+
+/** Remembers the answer to the share question on exam creation: null asks, true always shares, false never asks. */
+export async function setShareNewExamsDefault(value: boolean | null): Promise<void> {
+  await api.put('/exams/sharing/default', { share_new_exams: value }, QUIET);
+}
+
+/** Whether each own fork's parent changed since its last sync. */
+export async function examSyncStatus(): Promise<ExamSyncStatus[]> {
+  const rows = await api.get<any[]>('/exams/sync-status', QUIET);
+  return rows.map((r) => ({ examId: String(r.exam_id), state: r.state, locallyModified: r.locally_modified === true }));
+}
+
+export async function examResyncPreview(examId: string): Promise<ExamResyncPreview> {
+  const res = await api.get<any>(`/exams/${examId}/resync-preview`, QUIET);
+  return {
+    examId: String(res.exam_id),
+    state: res.state,
+    locallyModified: res.locally_modified === true,
+    headerChanged: res.header_changed === true,
+    source: res.source ? mapSharedExamDetail(res.source) : null,
+    exercises: (res.exercises ?? []).map((e: any) => ({
+      kind: e.kind,
+      sourceExerciseId: e.source_exercise_id ?? null,
+      ownExerciseId: e.own_exercise_id ?? null,
+      locallyModified: e.locally_modified === true,
+      graded: e.graded === true,
+    })),
+  };
+}
+
+/**
+ * Brings an own fork up to its parent; graded exercises keep their row, results are never touched.
+ * @throws ApiError 409 `ERR_EXAM_SOURCE_CHANGED` (review again) or `ERR_EXAM_LOCALLY_MODIFIED` (retry with `force`).
+ */
+export async function resyncExam(examId: string, choice: ExamResyncChoice): Promise<ExamRecord> {
+  const raw = await api.post<any>(
+    `/exams/${examId}/resync`,
+    {
+      source_fingerprint: choice.sourceFingerprint,
+      take_exercise_ids: choice.takeExerciseIds,
+      keep_exercise_ids: choice.keepExerciseIds,
+      header: choice.header,
+      force: choice.force ?? false,
+    },
+    QUIET,
+  );
+  return mapApiToExamRecord(raw);
+}
+
+/** Detaches an own fork from its parent: it becomes an original, its content stays. */
+export async function unlinkExam(examId: string): Promise<void> {
+  await api.delete(`/exams/${examId}/source`, QUIET);
+}

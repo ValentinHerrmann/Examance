@@ -166,6 +166,14 @@ export async function resolveCompileLogo(
   }
 }
 
+/** The logo of a shared exam's preview (issue #251), from bytes the shared endpoint gave. The server engine resolves only own exams and prints the account logo for a foreign id. */
+export async function sharedExamCompileLogo(examId: string, bytes: Uint8Array | null, useLocal: boolean): Promise<CompileLogo | undefined> {
+  if (!bytes) return undefined;
+  const fingerprint = `shared:${await sha256Hex(bytes)}`;
+  if (!useLocal) return { examId, fingerprint };
+  return { examId, fingerprint, file: { filename: logoFilename(sniffLogoMime(bytes)), content: bytes } };
+}
+
 /** Drops downloaded logo bytes (e.g. on lock). */
 export function clearLogoCache(): void {
   bytesCache.clear();
