@@ -318,6 +318,7 @@ export const gradebook = {
         failed: 'Der Gruppen-Link konnte nicht geladen oder gespeichert werden.',
         added: 'Neue Gruppen vom Link übernommen: {count}.',
         skipped: 'Nicht übernommen, weil alle Mitglieder schon eingeteilt sind: {count}.',
+        leftGraded: 'Nicht in ihre Gruppe übernommen, weil sie inzwischen eine Bewertung haben (bitte selbst einteilen): {count}.',
         slipName: 'Gruppe {n}',
         slipPdf: 'Gruppen-Codes: {title}',
         slipScan: 'Scanne den QR-Code oder öffne den Link unten, um deine Gruppe anzumelden.',
@@ -335,7 +336,7 @@ export const gradebook = {
         keep: 'Die übrigen Mitglieder behalten ihre Bewertung. Gelöschte Bewertungen liegen im Papierkorb.',
         confirm: 'Gruppen ändern und Bewertungen löschen',
         cancel: 'Abbrechen',
-        failed: 'Die Bewertungen konnten nicht angepasst werden. Bitte erneut versuchen.',
+        failed: 'Nicht alle Bewertungen konnten gelöscht werden; die Gruppen sind unverändert. Bereits gelöschte liegen im Papierkorb. Erneut bestätigen, um fertigzustellen, oder abbrechen.',
     },
     plan: {
         chipHint: 'Auf eine Gruppe ziehen, oder antippen und dann eine Gruppe antippen',

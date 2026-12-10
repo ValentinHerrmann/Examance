@@ -280,17 +280,20 @@ def _code_error() -> HTTPException:
     return _error(status.HTTP_403_FORBIDDEN, "Code not valid.", "ERR_SIGNUP_CODE")
 
 
+async def _require_code(db: AsyncSession, link: TeamSignupLink, code: str | None) -> None:
+    """On a link with codes, nothing (not even a validation answer) without an unspent code; checks, never spends."""
+    if not link.codes_required:
+        return
+    if not code or await db.get(TeamSignupCode, (link.id, code_hash(link.id, code))) is None:
+        raise _code_error()
+
+
 async def open_link(
     db: AsyncSession, link_id: uuid.UUID, lookup_b64: str, code: str | None = None
 ) -> SignupContent:
     """The sealed header and taken handles; a link with codes shows nothing without an unspent code."""
     link = await _by_lookup(db, link_id, lookup_b64)
-    if link.codes_required:
-        if not code:
-            raise _code_error()
-        known = await db.get(TeamSignupCode, (link.id, code_hash(link.id, code)))
-        if known is None:
-            raise _code_error()
+    await _require_code(db, link, code)
     return SignupContent(
         header=SignupSealed(iv_b64=encode_b64(link.header_iv), ciphertext_b64=encode_b64(link.header_ct)),
         taken=await _claims(db, link.id),
@@ -317,6 +320,7 @@ async def _spend_code(db: AsyncSession, link: TeamSignupLink, code: str | None) 
 async def submit(db: AsyncSession, link_id: uuid.UUID, body: SignupSubmit) -> None:
     """Claim every member and store the sealed team in one transaction; a member already in a team refuses it all."""
     link = await _by_lookup(db, link_id, body.lookup_b64)
+    await _require_code(db, link, body.code)
     members = _handles(body.members)
     if len(members) != len(body.members) or not link.min_size <= len(members) <= link.max_size:
         raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Team size not allowed.", "ERR_SIGNUP_SIZE")

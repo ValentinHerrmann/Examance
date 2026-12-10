@@ -115,7 +115,20 @@ export interface SignupSync {
   items: GradeItemRecord[];
   added: number;
   skipped: number;
+  /** Members left out because they got a grade meanwhile. */
+  graded: number;
   state: SignupLinkState;
+}
+
+/** What a sync changed, for the teacher; empty when nothing. */
+export function syncNotice(s: SignupSync | null): string {
+  if (!s) return '';
+  const parts = [
+    s.added ? translate('gradebook.signup.added', { count: s.added }) : '',
+    s.skipped ? translate('gradebook.signup.skipped', { count: s.skipped }) : '',
+    s.graded ? translate('gradebook.signup.leftGraded', { count: s.graded }) : '',
+  ];
+  return parts.filter(Boolean).join(' ');
 }
 
 let chain: Promise<unknown> = Promise.resolve();
@@ -147,7 +160,7 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
     for (const sub of o.info.submissions) await deleteSignupSubmission(use.courseId, o.scopeKey, sub.id); // NOSONAR: in order
     const state = await publish({ ...use, items }, o, settingsOf(o));
-    return { items, added: applied.added, skipped: applied.skipped, state };
+    return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
   });
 }
 

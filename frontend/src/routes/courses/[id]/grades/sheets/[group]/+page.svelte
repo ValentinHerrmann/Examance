@@ -16,7 +16,7 @@
   import { courseStartYear } from "#lib/gradebook/schemes";
   import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
   import { planRows } from "#lib/gradebook/sheetPlan";
-  import { syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
+  import { syncNotice, syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
   import { gradedStudents } from "#lib/gradebook/teamRegrade";
   import { featuresStore } from "#lib/stores/capabilities";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -138,9 +138,8 @@
       if (synced?.added) {
         itemsSaved(synced.items);
         planVersion++;
-        signupNotice = translate("gradebook.signup.added", { count: synced.added });
       }
-      if (synced?.skipped) signupNotice = `${signupNotice} ${translate("gradebook.signup.skipped", { count: synced.skipped })}`.trim();
+      signupNotice = syncNotice(synced);
     } catch (err) {
       if (signupFor === at) signupError = apiErrorMessage(err, translate("gradebook.signup.failed"));
     }
@@ -195,7 +194,7 @@
         <SheetTab {items} {graded} {readonly} onApply={applySheet} />
       {:else if tab === "plan"}
         {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
-        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} {writer} />{/key}
+        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
           <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />

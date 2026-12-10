@@ -44,7 +44,7 @@ Team grades live only as per-student cells tagged `fromTeam` (issue #434), so ev
 | A graded group is removed, replaced (make groups, Artemis import) or loses all its original members | its whole grading is deleted |
 | Remaining members of a group that lost or gained members | kept |
 
-An edit that deletes anything waits for `RegradeWarning` (danger dialog listing per student and group what goes); `MarkWriter.regroup` then deletes as one trash group and writes the inherited cells, and only then is the plan stored, so a failed write leaves groups and grades as they were. An edit that only hands over values runs without asking.
+An edit that deletes anything waits for `RegradeWarning` (danger dialog listing per student and group what goes); on confirm the impact is recomputed on the current plan (groups a sign-up added meanwhile are carried over with `sheetPlan.carryNewGroups`), `MarkWriter.regroup` deletes as one trash group and writes the inherited cells, and only then is the plan stored. A delete that fails partway keeps the groups and the dialog, which then lists what is left (deleted grades are in the trash). An edit that only hands over values changes the plan at once and queues the inherited cells, which are skipped if the student left that group before they are written.
 
 ## Sharing
 

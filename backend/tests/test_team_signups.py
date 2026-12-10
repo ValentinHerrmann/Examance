@@ -123,6 +123,8 @@ async def test_codes_are_spent_once_and_closing_answers_404(client: AsyncClient,
     assert (await client.post(open_url, json={"lookup_b64": _b64(lookup), "code": "ABCDEFGH"})).status_code == 200
     url = f"/api/v1/signups/{link_id}/submit"
     assert (await client.post(url, json=_team(lookup, [A, B]))).status_code == 403
+    # Without a code even a wrong team size answers only "code needed".
+    assert (await client.post(url, json=_team(lookup, [A, A]))).status_code == 403
     assert (await client.post(url, json=_team(lookup, [A, B], "WRONG-CODE"))).status_code == 403
     assert (await client.post(url, json=_team(lookup, [A, B], "abcd-efgh"))).status_code == 204
     assert (await client.post(url, json=_team(lookup, [C, "f" * 64], "ABCD-EFGH"))).status_code == 403

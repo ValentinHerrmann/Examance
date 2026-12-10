@@ -36,8 +36,9 @@ describe('team sign-up (issue #434)', () => {
     const empty: SheetPlan = { teams: [], schedule: [] };
     const graded = new Set(['s2']);
     expect(freeStudentIds(empty, ids, graded)).toEqual(['s1', 's3', 's4']);
-    const { plan, added } = applyTeams(empty, ids, [{ members: [h('a'), h('b')] }, { members: [h('b')] }], studentOf, nameOf, graded);
+    const { plan, added, graded: left } = applyTeams(empty, ids, [{ members: [h('a'), h('b')] }, { members: [h('b')] }], studentOf, nameOf, graded);
     expect(added).toBe(1);
+    expect(left).toBe(2);
     expect(plan.teams[0].memberIds).toEqual(['s1']);
   });
 

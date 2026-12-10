@@ -73,6 +73,8 @@ export interface AppliedTeams {
   added: number;
   /** Teams left out: every member was already in a group or left the course. */
   skipped: number;
+  /** Members left out of an added or skipped team because they got a grade on the use meanwhile; the teacher places them. */
+  graded: number;
 }
 
 /** Adds each submitted team as a new group with its topic and note; members the teacher has grouped meanwhile, and students with a grade on the use (*graded*), stay where they are. */
@@ -80,7 +82,9 @@ export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams:
   let next = plan;
   let added = 0;
   let skipped = 0;
+  let leftGraded = 0;
   for (const team of teams) {
+    leftGraded += team.members.filter((h) => graded.has(studentOf.get(h) ?? '')).length;
     const free = new Set(freeStudentIds(next, activeIds, graded));
     const memberIds = team.members.map((h) => studentOf.get(h)).filter((id): id is string => !!id && free.has(id));
     if (memberIds.length === 0) {
@@ -92,7 +96,7 @@ export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams:
     next = setSlot(next, activeIds, teamSlotId(id), { topic: team.topic ?? '', note: team.note ?? '' });
     added++;
   }
-  return { plan: next, added, skipped };
+  return { plan: next, added, skipped, graded: leftGraded };
 }
 
 /** The claim changes against what the server listed: grouped students are taken, everyone else is free. */

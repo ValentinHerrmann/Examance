@@ -72,14 +72,22 @@ export function inheritCells(item: GradeItemRecord, team: GradeTeam, stayerIds: 
   return Object.fromEntries(Object.entries(values).filter(([rowId]) => modes.get(rowId) !== 'individual'));
 }
 
+/** One joiner's inherited cells on one item. */
+export interface InheritWrite {
+  item: GradeItemRecord;
+  studentId: string;
+  teamId: string;
+  cells: Record<string, RubricCell>;
+}
+
 /** The inherited cells of every joiner on every rubric item of the use, read before any grade is deleted. */
-export function inheritWrites(impact: RegradeImpact, items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[]): { item: GradeItemRecord; studentId: string; cells: Record<string, RubricCell> }[] {
+export function inheritWrites(impact: RegradeImpact, items: readonly GradeItemRecord[], entries: readonly GradeEntryRecord[]): InheritWrite[] {
   const movers = new Set([...impact.cleared.map((c) => c.studentId), ...impact.inherit.map((i) => i.studentId)]);
   return impact.inherit.flatMap(({ studentId, team }) => {
     const stayers = team.memberIds.filter((id) => !movers.has(id));
     return items
       .filter((item) => item.rubric)
-      .map((item) => ({ item, studentId, cells: inheritCells(item, team, stayers, entries) }))
+      .map((item) => ({ item, studentId, teamId: team.id, cells: inheritCells(item, team, stayers, entries) }))
       .filter((w) => Object.keys(w.cells).length > 0);
   });
 }

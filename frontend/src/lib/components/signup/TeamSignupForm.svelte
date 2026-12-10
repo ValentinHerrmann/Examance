@@ -16,7 +16,7 @@
 
   let { header, taken, busy, error, onSubmit }: Props = $props();
 
-  /** Fewer letters show nothing: the link must not hand out the class list. */
+  /** Fewer letters show nothing, so the page never lays out the class at a glance; a UX gate only: the decrypted header holds every free name. */
   const MIN_SEARCH = 3;
   const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 

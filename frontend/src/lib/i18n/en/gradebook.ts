@@ -320,6 +320,7 @@ export const gradebook: Translations['gradebook'] = {
         failed: 'The team link could not be loaded or saved.',
         added: 'New teams taken over from the link: {count}.',
         skipped: 'Not taken over because all members are in groups already: {count}.',
+        leftGraded: 'Not added to their team because they have a grade meanwhile (please place them yourself): {count}.',
         slipName: 'Team {n}',
         slipPdf: 'Team codes: {title}',
         slipScan: 'Scan the QR code or open the link below to sign up your team.',
@@ -337,7 +338,7 @@ export const gradebook: Translations['gradebook'] = {
         keep: 'The other members keep their grading. Deleted grades go to the trash.',
         confirm: 'Change groups and delete grades',
         cancel: 'Cancel',
-        failed: 'The grades could not be updated. Please try again.',
+        failed: 'Not all grades could be deleted; the groups are unchanged. Grades already deleted are in the trash. Confirm again to finish, or cancel.',
     },
     plan: {
         chipHint: 'Drag onto a group, or tap and then tap a group',

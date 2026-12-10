@@ -95,6 +95,14 @@ export function teamValues(team: GradeTeam, itemId: string, entries: readonly Gr
   return out;
 }
 
+const sameCell = (a: RubricCell | undefined, b: RubricCell | undefined) => a?.value === b?.value && (a?.text ?? '') === (b?.text ?? '');
+
+/** A member's shared-but-changeable row against their group: still the group's copy, their own (empty group value or the same), or differing; a copy from a former group is never the group's. */
+export function memberRowState(cell: RubricCell | undefined, groupCell: RubricCell | undefined, teamId: string): 'team' | 'own' | 'differs' {
+  if (cell?.fromTeam === teamId) return 'team';
+  return !groupCell || sameCell(cell, groupCell) ? 'own' : 'differs';
+}
+
 /** How far grading got: every counting row of every grade filled (or the result typed) = done, some = partly, none = open; null when no row counts. */
 export type RubricProgress = 'done' | 'partly' | 'open';
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '../src/lib/db/schema';
 import { deletesGrades, inheritWrites, planImpact } from '../src/lib/gradebook/teamRegrade';
-import type { SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { carryNewGroups, planRows, type SheetPlan } from '../src/lib/gradebook/sheetPlan';
+import { memberRowState } from '../src/lib/gradebook/rubrics';
 
 const ids = ['s1', 's2', 's3', 's4', 's5'];
 const item = {
@@ -39,7 +40,7 @@ describe('grades follow group edits (issue #434)', () => {
     const after = plan({ ...teamA, memberIds: ['s1'] }, { ...teamB, memberIds: ['s3', 's2'] });
     const impact = planImpact(before, after, ids, items, graded);
     expect(impact.cleared.map((c) => c.studentId)).toEqual(['s2']);
-    expect(inheritWrites(impact, items, graded)).toEqual([{ item, studentId: 's2', cells: { shared: { value: 1, fromTeam: 'B' } } }]);
+    expect(inheritWrites(impact, items, graded)).toEqual([{ item, studentId: 's2', teamId: 'B', cells: { shared: { value: 1, fromTeam: 'B' } } }]);
   });
 
   it('removing a graded group deletes the grading of all its members', () => {
@@ -64,5 +65,23 @@ describe('grades follow group edits (issue #434)', () => {
   it('ungraded edits touch nothing', () => {
     const impact = planImpact(before, plan({ ...teamA, memberIds: ['s1', 's2', 's3'] }), ids, items, []);
     expect(impact).toEqual({ cleared: [], inherit: [], dropped: [] });
+  });
+
+  it('carries groups a sign-up added meanwhile onto a pending edit', () => {
+    const next = plan({ ...teamA, memberIds: ['s1'] }, teamB);
+    const synced: SheetPlan = { teams: [teamA, teamB, { id: 'N', name: 'Gruppe 3', memberIds: ['s4', 's5'] }], schedule: [{ id: 'team:N', teamId: 'N', topic: 'Wind' }] };
+    const merged = carryNewGroups(next, before, synced, ids);
+    expect(merged.teams.map((t) => [t.id, t.memberIds])).toEqual([['A', ['s1']], ['B', ['s3']], ['N', ['s4', 's5']]]);
+    expect(planRows(merged, ids).find((r) => r.team?.id === 'N')?.slot.topic).toBe('Wind');
+    expect(carryNewGroups(next, before, before, ids)).toBe(next);
+  });
+});
+
+describe('member row against the group (regression: a former group\'s copy read as the group\'s)', () => {
+  it('counts a copy only for the current group', () => {
+    expect(memberRowState({ value: 2, fromTeam: 'A' }, { value: 2, fromTeam: 'A' }, 'A')).toBe('team');
+    expect(memberRowState({ value: 2, fromTeam: 'OLD' }, { value: 3, fromTeam: 'A' }, 'A')).toBe('differs');
+    expect(memberRowState({ value: 3, fromTeam: 'OLD' }, { value: 3, fromTeam: 'A' }, 'A')).toBe('own');
+    expect(memberRowState({ value: 1 }, undefined, 'A')).toBe('own');
   });
 });
