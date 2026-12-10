@@ -1,9 +1,9 @@
 ## What's Changed
-* Optionally show students the grading key and class statistics (average, grade distribution) on their result page (#413) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/415
-* Examance loads much faster: about 90 % smaller first download, far fewer repeated requests, and the home page shows data step by step (#414) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/423
-* Open Examance in one tap on phones: passkey sign-in starts by itself, a live session resumes with just your password or fingerprint, and sign-in computes faster by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/424
-* Updated presentations, posters and richer sample data for 0.10.1, telling a school year with Examance as a story, plus three new large promotional posters: exercises written with the department or your own AI agent, time extension and A3 print, anonymous grading, objections answered, the grade table as a development graph, seating plans in reusable rooms; backups now include criterion sheets and rooms by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/386
-* Oberstufe courses run over two school years with four half-years in one gradebook (#408) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/411
+* Send filled criterion sheets to students by link, e-mail, Artemis or Mebis, like graded exams (#427) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/429
+* Multiple-choice answer options and the MC group scoring text accept LaTeX (the default '≥ 0 BE' now prints correctly); the student's name on corrected PDFs no longer covers the QR code (#417, #419) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/428
+* Editing a grade from the gradebook's info pop-up works again for oral quizzes and other non-exam grades (#412) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/431
+* Agent access with every permission can be created; seat notes stay inside their seat; exams created for a course take the course's class (#416, #418, #420) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/426
+* Examance starts faster because only your interface language is loaded; show presentation plans on a projector to sort students into groups live in class (#422, #430) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/432
 
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.1...0.10.2
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.2...0.10.3
