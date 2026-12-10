@@ -59,7 +59,8 @@ def module_blocked(teacher: Teacher, name: str) -> bool:
 def normalise_choices(current: Mapping[str, bool], change: Mapping[str, bool]) -> dict[str, bool]:
     """Merge *change* into *current*: a module switched on turns its parents on, one switched off turns its children off."""
     merged = {name: bool(value) for name, value in current.items() if name in MODULE_PARENTS}
-    for name, value in change.items():
+    # Switches on first, then off: in a contradictory request (parent off, child on) off wins, whatever the key order.
+    for name, value in sorted(change.items(), key=lambda item: not item[1]):
         if name not in MODULE_PARENTS:
             continue
         merged[name] = value
