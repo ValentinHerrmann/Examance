@@ -606,6 +606,8 @@ export interface GradeItemRubric {
   sheetName: string;
   content: RubricContent;
   gradeId: string;
+  /** Rows whose weight (grades) or factor (points) was set for this use (#437); a resync keeps them unless asked. */
+  adjusted?: string[];
 }
 
 /** One student's value on one row of a criterion sheet. */
@@ -614,6 +616,8 @@ export interface RubricCell {
   text?: string;
   /** Set while the value is the copy of this team's. */
   fromTeam?: string;
+  /** Kept from before a sheet change made it invalid (level gone, mode switched; #437): stored, shown, counted nowhere; the next write of the row replaces it. */
+  dormant?: true;
 }
 
 /** Something graded in a course (issue #375): everything but the ids is sealed. Exam items hold only the settings of a linked exam (grades come live from its results); final items hold manual term grades. */

@@ -7,7 +7,7 @@ import { newTrashGroup } from '#lib/trash/group';
 import type { InheritWrite } from './teamRegrade';
 import { saveMark } from './gradebookData';
 import { rubricEntryValue } from './sheetUse';
-import { compactCells, teamCells, teamModes } from './rubrics';
+import { compactCells, sleepCells, teamCells, teamModes } from './rubrics';
 import type { Mark } from './scales';
 import { markIsEmpty, teamEntries, teamTargets } from './teams';
 import { confirmedAgent, isUnconfirmedAgentEntry } from './agentGrades';
@@ -33,11 +33,11 @@ function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | un
   return { value, tendency: override ? mark.tendency : undefined, note, criteria: current?.criteria, override };
 }
 
-/** The rows after *patch*; a cell without `fromTeam` is the student's own. */
+/** The rows after *patch*; a cell without `fromTeam` is the student's own, one without `dormant` counts again (#437). */
 function patched(current: Readonly<Record<string, RubricCell>> | undefined, patch: RubricPatch): Record<string, RubricCell> {
   const next: Record<string, RubricCell> = { ...current };
   for (const [rowId, cell] of Object.entries(patch)) {
-    if (cell) next[rowId] = { value: cell.value, text: cell.text, ...(cell.fromTeam ? { fromTeam: cell.fromTeam } : {}) };
+    if (cell) next[rowId] = { value: cell.value, text: cell.text, ...(cell.fromTeam ? { fromTeam: cell.fromTeam } : {}), ...(cell.dormant ? { dormant: true as const } : {}) };
     else delete next[rowId];
   }
   return compactCells(next);
@@ -146,6 +146,22 @@ export class MarkWriter {
         const current = this.entryOf(item.id, studentId);
         const criteria = patched(current?.criteria, cells);
         await this.#apply(item, studentId, { value: rubricEntryValue(item, criteria, undefined), criteria }, current); // NOSONAR: one grade at a time
+      }
+      return true as const;
+    });
+  }
+
+  /** A use's columns got a new sheet snapshot (issues #387, #437): *dormant* rows (per column and student) stop counting, every result not typed is recomputed; null when a write failed. */
+  resheet(items: readonly GradeItemRecord[], dormant: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>> = new Map()): Promise<true | null> {
+    return this.#writes.run(async () => {
+      for (const item of items) {
+        for (const current of this.entries.filter((e) => e.itemId === item.id && e.criteria)) {
+          const rows = dormant.get(item.id)?.get(current.studentId) ?? [];
+          const criteria = rows.length && current.criteria ? sleepCells(current.criteria, rows) : current.criteria;
+          const value = current.override ? current.value : rubricEntryValue(item, criteria, undefined);
+          if (value === current.value && criteria === current.criteria) continue;
+          await this.#apply(item, current.studentId, { ...kept(current), value, criteria }, current); // NOSONAR: one grade at a time
+        }
       }
       return true as const;
     });

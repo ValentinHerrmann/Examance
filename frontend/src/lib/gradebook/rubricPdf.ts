@@ -2,7 +2,7 @@
 import type { PDFFont, PDFPage } from 'pdf-lib';
 import type { RubricCell, RubricContent, RubricGrade, RubricRow } from '#lib/db/schema';
 import { A4, CM, embedLabelFonts, wrapText, type LabelFonts } from '#lib/pdf/labelKit';
-import { countsRow, levelsOf } from './rubrics';
+import { countsRow, levelsOf, liveValue } from './rubrics';
 
 export interface RubricPdfLabels {
   criterion: string;
@@ -100,7 +100,7 @@ function columnsFor(content: RubricContent, labels: RubricPdfLabels): Column[] {
 
 function pointsCells(content: RubricContent, row: RubricRow, cell: RubricCell | undefined): { texts: string[]; ticked: number | null } {
   const factor = row.factor ?? 1;
-  const value = cell?.value;
+  const value = liveValue(cell);
   const levels = levelsOf(content);
   const counted = countsRow(row);
   const points = counted && typeof value === 'number' ? fmt(value * factor) : '';
@@ -115,7 +115,7 @@ function pointsCells(content: RubricContent, row: RubricRow, cell: RubricCell | 
 
 /** The texts of one row's cells and which cell is ticked (a level column). */
 function rowCells(content: RubricContent, row: RubricRow, cell: RubricCell | undefined): { texts: string[]; ticked: number | null } {
-  const value = cell?.value;
+  const value = liveValue(cell);
   if (content.mode === 'points') return pointsCells(content, row, cell);
   const desc = [row.description, cell?.text].filter(Boolean).join(' – ');
   const counted = countsRow(row);

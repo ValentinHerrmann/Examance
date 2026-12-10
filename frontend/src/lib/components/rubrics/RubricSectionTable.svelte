@@ -21,9 +21,13 @@
     newRow: (kind: RubricRow["kind"]) => RubricRow;
     /** The paper view only (a presentation's snapshot): no menus, no adding. */
     readonly?: boolean;
+    /** In the paper view: the weight (grades) or factor (points) stays editable for this use only (#437). */
+    onWeight?: (row: RubricRow, value: number) => void;
+    /** Rows whose weight or factor was set for this use, marked. */
+    adjusted?: readonly string[];
   }
 
-  let { section = $bindable(), mode, levels, first, last, removable, onChange, onMove, onRemove, newRow, readonly = false }: Props = $props();
+  let { section = $bindable(), mode, levels, first, last, removable, onChange, onMove, onRemove, newRow, readonly = false, onWeight = undefined, adjusted = [] }: Props = $props();
 
   const MODE_ICON: Record<RubricTeamMode, IconDefinition> = { common: faUsers, commonDeviation: faUserPen, individual: faUser };
   /** Cells look like the paper: no field chrome until focused. */
@@ -52,10 +56,20 @@
     };
   }
 
+  /** The weight cell's tooltip: marked as set for this use, else the factor's explanation. */
+  function weightTitle(own: boolean): string | undefined {
+    if (own) return $t("rubrics.editor.adjusted");
+    return points ? $t("rubrics.editor.factorInfo") : undefined;
+  }
+
   const valueOf = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
 
   function setNumber(row: RubricRow, field: "factor" | "weight", raw: string) {
     const n = parseDecimal(raw.replace("−", "-"));
+    if (onWeight) {
+      if (n !== null && (field === "factor" || n >= 0)) onWeight(row, n);
+      return;
+    }
     row[field] = n === null || n === 1 ? undefined : n;
     onChange();
   }
@@ -169,7 +183,8 @@
           <td class="border border-line p-0.5">
             {#if counts(row)}
               {@const value = points ? (row.factor ?? 1) : (row.weight ?? 1)}
-              <input {readonly} class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''}" inputmode="decimal" value={String(value)} aria-label="{row.title}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={points ? $t("rubrics.editor.factorInfo") : undefined} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
+              {@const own = adjusted.includes(row.id)}
+              <input readonly={readonly && !onWeight} class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''} {own ? 'text-accent font-semibold underline decoration-dotted' : ''} {onWeight ? 'bg-surface-inset' : ''}" inputmode="decimal" value={String(value)} aria-label="{row.title}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={weightTitle(own)} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
             {:else}
               <span class="block py-1 text-center text-muted">–</span>
             {/if}

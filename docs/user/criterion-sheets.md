@@ -43,7 +43,11 @@ An AI agent you allowed to [suggest criteria](./agents#criterion-suggestions) fi
 
 **Results** shows every student under their group with each grade of the sheet; a pen marks a result set by hand, a person icon a member who differs from their group. A name opens grading there. **Settings** holds the column's category, weight, term and grading key, and deletes the whole presentation. **Send** hands the sheets to the students ([below](#send)).
 
-The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it. After the first grade, changes wait for **Take over changes**, which recalculates the computed results (results set by hand stay).
+The **Sheet** tab shows the sheet as printed. **Edit in the sheet editor** opens it in the library; while nothing is graded the presentation takes the changes at once, and **Choose another sheet** swaps it.
+
+When the sheet in your library changes after the first grade (here or from another course), the Sheet tab shows a notice with the number of changes. **Review changes** lists every change with its own checkbox (new, changed, moved or removed criteria, weights, levels, grades), so you can take over only some of them; what you leave out is offered again next time. If a change would make given grading stop counting (a criterion with values is removed, a level no longer exists, the grading type changes, a whole grade goes), Examance lists every student and criterion concerned in red and asks you to confirm. Values of removed or invalid criteria stay stored and are shown as "earlier" while grading, but no longer count; a removed grade column goes to the trash. Computed results are recalculated, results set by hand stay.
+
+**Weights for this course** lets you change the weights (or, on a points sheet, the factors) of the criteria for this presentation only, without changing the sheet in the library. Rows changed this way are marked; **As on the sheet** puts the library's value back. When you later take over library changes, weights you set here stay unless you tick them.
 
 ![Grade tab: the group's content criteria, the talk per student](../screenshots/pitch/36-rubric-grading.jpg)
 
