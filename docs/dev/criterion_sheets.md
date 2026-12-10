@@ -20,6 +20,7 @@ Criterion sheets (Bewertungsbögen) grade any kind of work but oral participatio
   - `GradeTab` (was `RubricEntry`): `RubricTargetList` in schedule order with date headings, opening on today's first open slot; `RubricRowInput`, `RubricResult`.
   - `ResultsTab`: per slot and member, the values, overrides and members that differ from their group.
   - `SendTab` (#427): sending the filled sheets like exam results, see [result sharing](result_sharing.md#criterion-sheets).
+  - Team sign-up link (#434): the Plan tab's "Teams by link" opens `SignupPanel`; students sign up their own teams, which join the plan when the use is opened. See [team sign-up links](team_signup.md).
   - `SettingsTab`: the column form `GradeItemDialog inline` (frame `InlineFrame` instead of `Modal`) and deleting the whole use in one trash group.
   - `SheetOutputs`: the one Print / export menu in the header.
 - **The plan** of a use: `teams` plus `schedule: SheetSlot[]` (`{ id, teamId?, studentId?, date?, topic? }`, sealed on the grade item; array order is the order). Every column of a `rubricGroup` holds the same plan, written only through `saveSheetPlan`, which also sets each column's `date` to the first slot date (`columnDate`). The pure `gradebook/sheetPlan.ts` normalises it (`planRows`: one slot per team, one per active student without a group, stale ones dropped) and holds every edit (`moveStudent`, `moveSlot` for the agent connector, `moveSlotTo`, `addGroup`, `removeGroup`, `setSlot`, `makeGroups`, `withTeams`) and reader (`scheduleOrder`: by date, a day keeps its order; undated last for grading, results and sheet prints, `undatedFirst` in the plan editor and the plan PDF, where undated still has to be planned; `slotOf`). Drops in the editor are decided by the pure `planDrop` (a chip from the students dropped back on them does nothing); a group from a dropped student is named `uniqueTeamName`. Entries carry no date of their own. `PlanBoard` without `schedule` is also the group editor of a plain item's settings.
@@ -31,6 +32,19 @@ Criterion sheets (Bewertungsbögen) grade any kind of work but oral participatio
 Per row, overridden by its section's `teamMode`; absent = `DEFAULT_TEAM_MODE` (`commonDeviation`), so a stored sheet stores only the other two. `common`: one value for the group; changing it at a member writes through `rubricTeam`, so it reaches the whole group. `individual`: never copied, hidden in the group view. `commonDeviation`: copied to members whose cell still has `fromTeam`; a member's own value differs and can be reset to the group's.
 
 The item PUT answers a racing first insert of one item id with `409 ERR_GRADE_ITEM_EXISTS` (`serverWrite` `retryCode` sends it again as an update); an entry write whose student already has a grade on the item (`ERR_GRADE_ENTRY_EXISTS`, a stale view) is moved onto the stored entry's id by `saveMark`.
+
+## Group edits and grades
+
+Team grades live only as per-student cells tagged `fromTeam` (issue #434), so every plan edit goes through `PlanTab.change`, which asks `gradebook/teamRegrade.planImpact` what it does to grades:
+
+| Edit | Grades |
+|---|---|
+| A student changes group (leaves, moves, solo ↔ group) and has a grade on the use | every grade of theirs on the use is deleted |
+| …into a graded group | they take over its shared rows (`inheritCells`, read from the members who stayed); individual rows stay empty |
+| A graded group is removed, replaced (make groups, Artemis import) or loses all its original members | its whole grading is deleted |
+| Remaining members of a group that lost or gained members | kept |
+
+An edit that deletes anything waits for `RegradeWarning` (danger dialog listing per student and group what goes); on confirm the impact is recomputed on the current plan (groups a sign-up added meanwhile are carried over with `sheetPlan.carryNewGroups`), `MarkWriter.regroup` deletes as one trash group and writes the inherited cells, and only then is the plan stored. A delete that fails partway keeps the groups and the dialog, which then lists what is left (deleted grades are in the trash). An edit that only hands over values changes the plan at once and queues the inherited cells, which are skipped if the student left that group before they are written.
 
 ## Sharing
 

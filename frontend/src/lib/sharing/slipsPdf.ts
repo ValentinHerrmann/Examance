@@ -36,6 +36,8 @@ export interface SlipsInput {
   entries: readonly SlipEntry[];
   /** Only the code slips: the links went out another way (e-mail, Artemis; issue #209). */
   codesOnly?: boolean;
+  /** Other wording than a result link's, e.g. team sign-up codes (issue #434). */
+  texts?: { pdfTitle: string; scan: string; hint: string; codeTitle: string };
 }
 
 const LINK_GRID = { cols: 2, rows: 4 };
@@ -60,9 +62,9 @@ function drawLinkSlip(lib: PdfLib, page: PDFPage, fonts: LabelFonts, input: Slip
   const sideX = box.x + pad + QR_SIZE + 2;
   const sideWidth = box.x + box.w - pad - sideX;
   const lines = [
-    ...wrapText(fonts.regular, fonts.safe(translate('sharing.slips.scan')), 7.5, sideWidth),
+    ...wrapText(fonts.regular, fonts.safe(input.texts?.scan ?? translate('sharing.slips.scan')), 7.5, sideWidth),
     '',
-    ...wrapText(fonts.regular, fonts.safe(translate(HINT[input.factor])), 7.5, sideWidth),
+    ...wrapText(fonts.regular, fonts.safe(input.texts?.hint ?? translate(HINT[input.factor])), 7.5, sideWidth),
     '',
     ...wrapText(fonts.bold, fonts.safe(translate('sharing.slips.validUntil', { date: formatDate(entry.expiresAt) })), 7.5, sideWidth),
   ];
@@ -77,11 +79,11 @@ function drawLinkSlip(lib: PdfLib, page: PDFPage, fonts: LabelFonts, input: Slip
 export async function renderShareSlips(input: SlipsInput): Promise<Uint8Array> {
   const lib = await import('pdf-lib');
   const pdf = await lib.PDFDocument.create();
-  pdf.setTitle(translate('sharing.slips.pdfTitle', { exam: input.examTitle }));
+  pdf.setTitle(input.texts?.pdfTitle ?? translate('sharing.slips.pdfTitle', { exam: input.examTitle }));
   const fonts = await embedLabelFonts(lib, pdf);
   if (!input.codesOnly) placeOnPages(lib, pdf, LINK_GRID, input.entries.length, (page, box, i) => drawLinkSlip(lib, page, fonts, input, input.entries[i], box));
   if (input.factor === 'code') {
-    const codeTitle = translate('sharing.slips.codeTitle');
+    const codeTitle = input.texts?.codeTitle ?? translate('sharing.slips.codeTitle');
     placeOnPages(lib, pdf, KEY_SLIP_GRID, input.entries.length, (page, box, i) =>
       drawKeySlip(lib, page, fonts, { name: input.entries[i].name, subtitle: input.examTitle, title: codeTitle, code: input.entries[i].code ?? '' }, box, formatCode)
     );

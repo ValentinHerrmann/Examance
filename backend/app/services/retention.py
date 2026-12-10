@@ -37,6 +37,7 @@ from app.services import (
     result_deliveries,
     result_shares,
     scan_storage,
+    team_signups,
     trash,
 )
 
@@ -196,6 +197,8 @@ async def run(*, dry_run: bool = False) -> int:
         expired_trash = list(await db.scalars(select(TrashItem).where(TrashItem.purge_after < now)))
         # 14. Students' result links past their expiry (issue #207); their ciphertext goes with them.
         expired_share_count = await _count(db, ResultShare, ResultShare.expires_at <= now)
+        # 14b. Team sign-up links past their deadline (issue #434), with their claims, codes and submissions.
+        expired_signup_count = await team_signups.purge_expired(db, now, dry_run=True)
         # 15. Delivery statuses of result mails and Artemis messages (issue #221).
         delivery_cutoff = now - timedelta(days=settings.DELIVERY_STATUS_RETENTION_DAYS)
         stale_delivery_count = await result_deliveries.purge_older_than(
@@ -219,6 +222,7 @@ async def run(*, dry_run: bool = False) -> int:
             + expired_agent_count
             + len(expired_trash)
             + expired_share_count
+            + expired_signup_count
             + stale_delivery_count
         )
 
@@ -231,6 +235,7 @@ async def run(*, dry_run: bool = False) -> int:
         # An exam past its retention takes its students' links with it at once.
         await result_shares.drop_exams(db, list(expired_exam_ids))
         await result_shares.purge_expired(db, now)
+        await team_signups.purge_expired(db, now)
         await result_deliveries.drop_exams(db, list(expired_exam_ids))
         await result_deliveries.purge_older_than(db, delivery_cutoff)
 

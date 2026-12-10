@@ -88,6 +88,10 @@
       <TextInput size={field} type="date" class="w-40" value={row.slot.date ?? ""} disabled={readonly} aria-label="{row.team.name}: {$t('gradebook.plan.date')}" onchange={(e: Event) => onSlot({ date: value(e) })} />
       <TextInput size={field} class="min-w-32 flex-1" value={row.slot.topic ?? ""} disabled={readonly} placeholder={$t("gradebook.plan.topic")} aria-label="{row.team.name}: {$t('gradebook.plan.topic')}" onchange={(e: Event) => onSlot({ topic: value(e) })} />
     </div>
+    <!-- The projector shows only names, groups, dates and topics. -->
+    {#if row.slot.note && !large}
+      <p class="m-0 min-w-0 text-sm break-words text-muted"><span class="font-semibold">{$t("gradebook.plan.note")}:</span> {row.slot.note}</p>
+    {/if}
   {/if}
   <div class="flex min-h-11 flex-wrap items-center gap-1 rounded-md border border-dashed p-1.5 {drop.isDropTarget ? 'border-primary bg-highlight' : 'border-line'}">
     {#each row.studentIds as sid (sid)}

@@ -16,7 +16,7 @@
   import { today, type CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeTeam, GradingScheme, RubricCell, RubricTeamMode } from "#lib/db/schema";
   import type { MarkWriter, RubricPatch, Undo } from "#lib/gradebook/markWriter.svelte";
-  import { DEFAULT_TEAM_MODE, gradeOf, levelsOf, rubricProgress, teamModes, teamValues } from "#lib/gradebook/rubrics";
+  import { DEFAULT_TEAM_MODE, gradeOf, levelsOf, memberRowState, rubricProgress, teamModes, teamValues } from "#lib/gradebook/rubrics";
   import { formatEntry } from "#lib/gradebook/scales";
   import { planMembers, scheduleOrder, type PlanRow } from "#lib/gradebook/sheetPlan";
   import { teamOf } from "#lib/gradebook/teams";
@@ -132,7 +132,6 @@
     offerUndo(await writer.rubricTeam(item, teamId, patch, group ? activeMembers(group) : []));
   };
   const forStudent = async (item: GradeItemRecord, sid: string, patch: RubricPatch) => offerUndo(await writer.rubric(item, sid, patch));
-  const sameCell = (a: RubricCell | undefined, b: RubricCell | undefined) => a?.value === b?.value && (a?.text ?? "") === (b?.text ?? "");
 
   type RowState = { cell?: RubricCell; status?: string; onSet: (cell: RubricCell | null) => void; reset?: () => void };
 
@@ -151,9 +150,10 @@
       const status = $t("gradebook.rubric.appliesToGroup", { name: group.name, count: activeMembers(group).length });
       return { cell, status, onSet: (c) => void forTeam(item, group.id, { [rowId]: c }) };
     }
-    if (cell?.fromTeam) return { ...own, status: $t("gradebook.rubric.fromTeam", { name: group.name }) };
     const groupCell = teamValues(group, item.id, writer.entries)[rowId];
-    if (!groupCell || sameCell(cell, groupCell)) return own;
+    const state = memberRowState(cell, groupCell, group.id);
+    if (state === "team") return { ...own, status: $t("gradebook.rubric.fromTeam", { name: group.name }) };
+    if (state === "own" || !groupCell) return own;
     return { ...own, status: $t("gradebook.rubric.differs", { name: group.name }), reset: () => void forStudent(item, sid, { [rowId]: { ...groupCell, fromTeam: group.id } }) };
   }
 </script>

@@ -551,6 +551,8 @@ export interface SheetSlot {
   /** ISO date. */
   date?: string;
   topic?: string;
+  /** The team's answer to the teacher's question on the sign-up link (issue #434). */
+  note?: string;
 }
 
 /** How a criterion is scored in a team (issue #387): once for the team and locked, per student only, or once for the team with per-student changes. */

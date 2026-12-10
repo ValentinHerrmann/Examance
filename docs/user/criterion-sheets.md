@@ -61,9 +61,24 @@ Groups are made in the **Plan** tab; they apply to every grade of the sheet. A s
 - **Together**: one value for the whole group. You can also change it at a member; the change applies to the whole group.
 - **Individual**: every student is graded alone. These rows are not shown for the group; choose a student for them.
 
+**Changing groups after grading.** If a change in the plan would delete grades, Examance asks first and lists exactly what is deleted. A student who leaves a graded group loses all their grades for this presentation or project; the rest of the group keeps theirs. A student who joins a graded group takes over the group's values; individual criteria stay empty. Removing a graded group, **Make groups** and an Artemis import delete the grading of the groups they replace. Deleted grades go to the [trash](trash.md).
+
 ### Artemis team files {#artemis}
 
 **Import from Artemis** in the Plan tab imports the groups from an Artemis team export (a JSON list with `teamName`, `username`, `firstName`, `lastName`). Each entry is matched to a course student by their Artemis username, else by name; a preview shows the groups, entries that fit no student or several, and students left without a group. **Apply** replaces all groups. **Export for Artemis** under **Print / export** writes the same format. Usernames come from an imported team file or from loading the class list from Artemis; students without one get an empty `username`, and Examance asks before exporting.
+
+### Students form their own teams {#team-signup}
+
+**Teams by link** in the Plan tab opens one link for the whole class. Set the smallest and largest team, whether students give a topic, an optional question of your own (for example "Link to your repository") and until when the link stays open (at most 90 days). Show the QR code in class or share the link.
+
+One student per team opens the link, picks every member, themselves included, from the classmates who are not in a group yet, and confirms. Each name can be signed up only once: the student cannot change it afterwards. To change a team, move students in the plan; a student you take out of a group is free on the link again.
+
+The teams appear as new groups in the plan as soon as you open the presentation or project, with their topic and answer on the group card. A team whose members you have all placed meanwhile is left out.
+
+- Anyone with the link sees the names of the students without a group. Share it only with the class. Students type at least 3 letters of a name to find classmates.
+- With **Sign-up only with a one-time code**, print codes (**Print codes**) and hand one to each team; every code works once. Then the link shows no names until a valid code is entered.
+- Students who already have a grade for this presentation or project are not on the link; place them yourself.
+- **Close link** ends the sign-up; teams already signed up stay in the plan. Your administrator can turn this feature off for your account.
 
 ## Sharing {#sharing}
 
