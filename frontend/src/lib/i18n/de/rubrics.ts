@@ -62,6 +62,7 @@ export const rubrics = {
         levelText: 'Bei {level}',
         factor: 'Faktor',
         factorInfo: 'Multipliziert die Stufe. Ein negativer Faktor ist ein Abzug, z. B. −5 für Unpünktlichkeit.',
+        adjusted: 'In diesem Kurs geändert',
         weight: 'Gewicht',
         scored: 'Mit Bewertung',
         teamMode: 'Bei Gruppen',
