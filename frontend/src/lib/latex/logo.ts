@@ -1,6 +1,7 @@
 /** Exam header logos (issue #46). The account stores one logo; an exam follows it, prints none, or prints its own. The compile places it next to `main.tex` as `examance-logo.<ext>` and `Schulaufgabe.sty` prints whichever exists, so the LaTeX never names it. Mirrored by `backend/app/services/logo.py` (limits, types, names); the local engine gets the bytes from here. */
 import { api } from '#lib/api/client';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { sha256Hex } from '#lib/crypto/hex';
 import type { TranslationKey } from '#lib/i18n';
 import type { LatexResourceFile } from './resources';
 
@@ -166,7 +167,7 @@ export async function resolveCompileLogo(
   }
 }
 
-/** The logo of a shared exam's preview (issue #251), from bytes the shared endpoint gave. The server engine resolves only own exams and prints the account logo for a foreign id. */
+/** The logo of a shared exam's preview (issue #251), from bytes the shared endpoint gave; the server engine resolves the same logo for an exam shared with the viewer. */
 export async function sharedExamCompileLogo(examId: string, bytes: Uint8Array | null, useLocal: boolean): Promise<CompileLogo | undefined> {
   if (!bytes) return undefined;
   const fingerprint = `shared:${await sha256Hex(bytes)}`;

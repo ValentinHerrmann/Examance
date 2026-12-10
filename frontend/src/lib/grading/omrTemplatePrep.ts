@@ -30,7 +30,8 @@ import { parseOmrUri, scoreBoxKey } from "./omrUri";
 import { printedLines } from "./printedText";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";
-import { resolveCompileLogo } from "#lib/latex/logo";
+import { resolveCompileLogo, sharedExamCompileLogo, type CompileLogo } from "#lib/latex/logo";
+import { fetchSharedExamLogo, getSharedExam } from "#lib/api/examSharing";
 import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
 import { mapApiToExamRecord } from "#lib/exam/examMapping";
 import { bindContext, buildExamItems, mapRemoteMcGroups, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
@@ -82,6 +83,13 @@ export async function loadExamCompileContext(examId: string, key: CryptoKey | nu
   }
 
   return bindContext({ exam, exercises, libraryExercises, mcGroups }, versionId);
+}
+
+/** A shared exam's context for its preview (issue #251): read only from `GET /exams/shared/{id}`, never Dexie; nothing here writes compile status, OMR pins or step checks. */
+export async function loadSharedExamCompileContext(examId: string, versionId?: string | null): Promise<ExamCompileContext & { resolveLogo: (needBytes: boolean) => Promise<CompileLogo | undefined> }> {
+  const [detail, logoBytes] = await Promise.all([getSharedExam(examId), fetchSharedExamLogo(examId).catch(() => null)]);
+  const ctx = bindContext({ exam: detail.exam, exercises: detail.exercises, libraryExercises: [], mcGroups: detail.mcGroups }, versionId);
+  return { ...ctx, resolveLogo: (needBytes) => sharedExamCompileLogo(examId, logoBytes, needBytes) };
 }
 
 type OmrLayoutInput = ExamCompileContext & { examItems?: ExamItemRef[] };

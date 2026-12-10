@@ -20,7 +20,7 @@
   import { loadExamLogoPreview, type ExamLogoPreview } from '#lib/latex/logo';
   import { countActiveFilters, facetOptions, filterSections, matchesQuery, uniqueSorted } from '#lib/utils/listFilter';
   import { EXAM_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortExams } from '#lib/utils/listSort';
-  import { faPlus, faUpload } from '@fortawesome/free-solid-svg-icons';
+  import { faFileLines, faPlus, faShareNodes, faUpload } from '@fortawesome/free-solid-svg-icons';
 
   import DashboardSessionState from '#lib/components/dashboard/DashboardSessionState.svelte';
   import RetentionModal from '#lib/components/dashboard/RetentionModal.svelte';
@@ -29,7 +29,11 @@
   import { Selection } from '#lib/utils/selection.svelte';
   import ListFilterPanel from '#lib/components/common/ListFilterPanel.svelte';
   import ExamList from '#lib/components/dashboard/ExamList.svelte';
-  import { Alert, Button, FilterLayout, PageHeader, PageShell, SelectionToolbar, actionIcons } from '#lib/components/ui';
+  import { Alert, Button, FilterLayout, PageHeader, PageShell, SelectionToolbar, Tabs, actionIcons } from '#lib/components/ui';
+  import ExamShareFlow from '#lib/components/exam/ExamShareFlow.svelte';
+  import SharedExamList from '#lib/components/dashboard/SharedExamList.svelte';
+  import { examSyncStatus, type ExamSyncStatus } from '#lib/api/examSharing';
+  import { capabilitiesStore, featuresStore } from '#lib/stores/capabilities';
   import PreviewHost from '#lib/components/common/PreviewHost.svelte';
   import { createPreviewFlow } from '#lib/stores/previewFlow';
   import { compileExamPreview, getCurrentExamPreview } from '#lib/exam/examPreview';
@@ -84,6 +88,25 @@
   let refreshAgain = false;
 
   let bulkActions: ExamBulkActions | undefined = $state();
+
+  // Sharing (issue #251): other accounts' exams in their own tab; own forks know whether their original changed.
+  let view = $state<'own' | 'shared'>('own');
+  let sharingEnabled = $derived($featuresStore.exercise_sharing === true);
+  let sharingPaused = $derived($capabilitiesStore?.sharingPaused === true);
+  let activeView = $derived(sharingEnabled ? view : 'own');
+  let syncMap = $state.raw(new Map<string, ExamSyncStatus>());
+  let shareFlow: ExamShareFlow | undefined = $state();
+  let listSharing = $derived(
+    sharingEnabled
+      ? {
+          canShare: !sharingPaused,
+          syncOf: (id: string) => syncMap.get(id),
+          onShare: (exam: ExamRecord, shared: boolean) => shareFlow?.share([exam], shared),
+          onUpdate: (exam: ExamRecord) => shareFlow?.update(exam),
+          onUnlink: (exam: ExamRecord) => shareFlow?.unlink(exam),
+        }
+      : undefined,
+  );
   // Checkbox selection over the shown exams (issue #261).
   const selection = new Selection();
 
@@ -171,6 +194,7 @@
     }
     // The full exam mirror (offline copy, analytics links) refreshes once the list is shown.
     scheduleExamMirror(key);
+    await loadSyncStatus(loaded);
 
     for (const exam of exams) {
       if (exam.retentionUntil) {
@@ -188,6 +212,20 @@
     for (const id of expandedExams.ids()) {
       exerciseMap.ensure(id);
       logoMap.ensure(id);
+    }
+  }
+
+  /** Update notices of own forks; a failed check only hides them. */
+  async function loadSyncStatus(loaded: ExamRecord[]) {
+    if (!sharingEnabled || !loaded.some((e) => e.copiedFromExamId)) {
+      syncMap = new Map();
+      return;
+    }
+    try {
+      syncMap = new Map((await examSyncStatus()).map((s) => [s.examId, s]));
+    } catch (e) {
+      console.warn('Could not check shared originals for updates:', e);
+      syncMap = new Map();
     }
   }
 
@@ -297,6 +335,7 @@
   let selectedExams = $derived(filteredExams.filter((e) => selection.has(e.id)));
   let allSelectedFavorite = $derived(selectedExams.length > 0 && selectedExams.every((e) => e.isFavorite));
   let allSelectedArchived = $derived(selectedExams.length > 0 && selectedExams.every((e) => e.archivedAt));
+  let allSelectedShared = $derived(selectedExams.length > 0 && selectedExams.every((e) => e.isShared));
 
   $effect.pre(() => {
     const key = sortKey;
@@ -344,6 +383,22 @@
       {/snippet}
     </PageHeader>
 
+    {#if sharingEnabled}
+      <Tabs
+        class="mb-4"
+        label={$t('examSharing.tabsLabel')}
+        value={activeView}
+        onChange={(id) => (view = id === 'shared' ? 'shared' : 'own')}
+        items={[
+          { id: 'own', label: $t('examSharing.tabOwn'), icon: faFileLines },
+          { id: 'shared', label: $t('examSharing.tabShared'), icon: faShareNodes },
+        ]}
+      />
+      {#if sharingPaused}
+        <Alert severity="warning" class="mb-6">{$t('examSharing.paused')}</Alert>
+      {/if}
+    {/if}
+
     {#if importStatus}
       <Alert class="mb-6">{importStatus}</Alert>
     {/if}
@@ -367,7 +422,9 @@
       <Alert severity="danger" class="mb-6">{$t("dashboard.statsLoadFailed")}</Alert>
     {/if}
 
-    {#if exams.length === 0}
+    {#if activeView === 'shared'}
+      <SharedExamList />
+    {:else if exams.length === 0}
       {#if !examsLoadFailed}
         <OnboardingEmptyState onAdded={refreshExams} />
       {/if}
@@ -415,6 +472,11 @@
             <Button size="sm" variant="outlined" icon={allSelectedArchived ? actionIcons.unarchive : actionIcons.archive} disabled={!selectedExams.length} onClick={() => setExamFlags(selectedExams, { archived: !allSelectedArchived })}>
               {allSelectedArchived ? $t('common.listSections.unarchiveSelected') : $t('common.listSections.archiveSelected')}
             </Button>
+            {#if sharingEnabled}
+              <Button size="sm" variant="outlined" icon={actionIcons.share} disabled={!selectedExams.length || (!allSelectedShared && sharingPaused)} onClick={() => shareFlow?.share(selectedExams, !allSelectedShared)}>
+                {allSelectedShared ? $t('examSharing.bulkUnshare') : $t('examSharing.bulkShare')}
+              </Button>
+            {/if}
             <Button size="sm" variant="outlined" severity="danger" icon={actionIcons.delete} disabled={!selectedExams.length} onClick={() => bulkActions?.open('delete', selectedExams)}>{$t('common.delete')}</Button>
           {/snippet}
         </SelectionToolbar>
@@ -439,6 +501,7 @@
           duplicatingId={duplicatingExamId}
           onFavorite={(exam, on) => setExamFlags([exam], { isFavorite: on })}
           onArchive={(exam, on) => setExamFlags([exam], { archived: on })}
+          sharing={listSharing}
         />
         </div>
       </FilterLayout>
@@ -447,6 +510,11 @@
 </PageShell>
 
 <PreviewHost flow={examPreview} kind="exam" />
+
+<ExamShareFlow bind:this={shareFlow} onChanged={async () => {
+  selection.clear();
+  await refreshExams();
+}} />
 
 <ExamBulkActions
   bind:this={bulkActions}

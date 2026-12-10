@@ -464,6 +464,73 @@ class ExamResyncConflict(HTTPException):
         super().__init__(status.HTTP_409_CONFLICT, detail, headers={"code": code})
 
 
+def _check_resync(plan: ExamPlan, reviewed: str, force: bool) -> ExamParts:
+    """The parent to rebuild from, once the review and local edits allow it."""
+    if plan.source is None or plan.source_fp is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "The original of this exam is no longer shared.",
+            headers={"code": "ERR_EXAM_SOURCE_UNAVAILABLE"},
+        )
+    if plan.source_fp != reviewed:
+        raise ExamResyncConflict("ERR_EXAM_SOURCE_CHANGED", "The original changed meanwhile; review the update again.")
+    if plan.locally_modified and not force:
+        raise ExamResyncConflict("ERR_EXAM_LOCALLY_MODIFIED", "This exam was changed since its last sync.")
+    return plan.source
+
+
+async def _decide_links(
+    plan: ExamPlan, source: ExamParts, viewer: Teacher, db: AsyncSession, take: set[uuid.UUID], keep: set[uuid.UUID]
+) -> dict[uuid.UUID, Exercise]:
+    """Parent exercise id -> the own row the rebuilt exam links; parent exercises left out are not linked."""
+    decided: dict[uuid.UUID, Exercise] = {}
+    to_fork: list[Exercise] = []
+    for item in plan.items:
+        if item.source is None:
+            continue
+        if item.own is not None and (item.own.id in keep or item.source.id not in take or item.kind == "unchanged"):
+            decided[item.source.id] = item.own
+        elif item.own is not None:
+            row = ex_sharing.next_version(
+                item.own,
+                copied_from_exercise_id=item.source.id,
+                synced_fingerprint=source.fingerprints.get(item.source.id),
+                **ex_sharing.content_of(item.source),
+            )
+            db.add(row)
+            await db.flush()
+            await ex_sharing.copy_resources(item.source.id, row.id, db)
+            decided[item.source.id] = row
+        elif item.source.id in take:
+            to_fork.append(item.source)
+    forker = ExerciseForker(viewer, db, source.fingerprints)
+    await forker.prepare(to_fork)
+    for src in to_fork:
+        decided[src.id] = await forker(src)
+    return decided
+
+
+async def _pair_versions(
+    plan: ExamPlan, source: ExamParts, db: AsyncSession
+) -> tuple[dict[uuid.UUID, uuid.UUID], list[uuid.UUID]]:
+    """Kind and label pair the parent's versions with the fork's; returns the pairs and the fork versions to drop (never one with submissions)."""
+    fork_id = plan.fork.exam.id
+    by_key = {(v.kind, v.label): v for v in plan.fork.versions}
+    version_ids = {
+        v.id: by_key[(v.kind, v.label)].id for v in source.versions if (v.kind, v.label) in by_key
+    }
+    paired = set(version_ids.values())
+    with_results = set(
+        await db.scalars(
+            select(ScanSubmission.version_id)
+            .where(ScanSubmission.exam_id == fork_id, ScanSubmission.deleted_at.is_(None))
+            .distinct()
+        )
+    )
+    dropped = [v.id for v in plan.fork.versions if v.id not in paired and v.id not in with_results]
+    return version_ids, dropped
+
+
 async def apply_resync(
     plan: ExamPlan,
     viewer: Teacher,
@@ -476,68 +543,20 @@ async def apply_resync(
     force: bool,
 ) -> None:
     """Rebuild the own fork from its parent. Graded exercises (client *keep* plus server scores) keep their row and link; versions are matched by kind and label and updated in place; a version with submissions is never deleted. Never touches results."""
-    if plan.source is None or plan.source_fp is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            "The original of this exam is no longer shared.",
-            headers={"code": "ERR_EXAM_SOURCE_UNAVAILABLE"},
-        )
-    if plan.source_fp != reviewed:
-        raise ExamResyncConflict("ERR_EXAM_SOURCE_CHANGED", "The original changed meanwhile; review the update again.")
-    if plan.locally_modified and not force:
-        raise ExamResyncConflict("ERR_EXAM_LOCALLY_MODIFIED", "This exam was changed since its last sync.")
-    fork, source = plan.fork.exam, plan.source.exam
+    parent = _check_resync(plan, reviewed, force)
+    fork, source = plan.fork.exam, parent.exam
     keep = keep | {i.own.id for i in plan.items if i.graded and i.own is not None}
-
-    # Decide per parent exercise which own row the rebuilt exam links.
-    decided: dict[uuid.UUID, Exercise] = {}
-    to_fork: list[Exercise] = []
-    for item in plan.items:
-        if item.source is None:
-            continue
-        if item.own is not None and (item.own.id in keep or item.source.id not in take or item.kind == "unchanged"):
-            decided[item.source.id] = item.own
-        elif item.own is not None:
-            row = ex_sharing.next_version(
-                item.own,
-                copied_from_exercise_id=item.source.id,
-                synced_fingerprint=plan.source.fingerprints.get(item.source.id),
-                **ex_sharing.content_of(item.source),
-            )
-            db.add(row)
-            await db.flush()
-            await ex_sharing.copy_resources(item.source.id, row.id, db)
-            decided[item.source.id] = row
-        elif item.source.id in take:
-            to_fork.append(item.source)
-    forker = ExerciseForker(viewer, db, plan.source.fingerprints)
-    await forker.prepare(to_fork)
-    for src in to_fork:
-        decided[src.id] = await forker(src)
+    decided = await _decide_links(plan, parent, viewer, db, take, keep)
 
     # Graded links that the parent no longer places come back where they were.
     old_links = list(await db.scalars(select(ExamExercise).where(ExamExercise.exam_id == fork.id)))
     restore = [
         (link.version_id, link.exercise_id, link.order_index) for link in old_links if link.exercise_id in keep
     ]
-
-    # Versions: kind and label pair them; a dropped one with submissions stays.
-    by_key = {(v.kind, v.label): v for v in plan.fork.versions}
-    version_ids = {
-        v.id: by_key[(v.kind, v.label)].id for v in plan.source.versions if (v.kind, v.label) in by_key
-    }
-    paired = set(version_ids.values())
-    with_results = set(
-        await db.scalars(
-            select(ScanSubmission.version_id)
-            .where(ScanSubmission.exam_id == fork.id, ScanSubmission.deleted_at.is_(None))
-            .distinct()
-        )
-    )
+    version_ids, dropped = await _pair_versions(plan, parent, db)
     await db.execute(update(ExamExercise).where(ExamExercise.exam_id == fork.id).values(mc_group_id=None))
     await db.execute(delete(ExamMcGroup).where(ExamMcGroup.exam_id == fork.id))
     await db.execute(delete(ExamExercise).where(ExamExercise.exam_id == fork.id))
-    dropped = [v.id for v in plan.fork.versions if v.id not in paired and v.id not in with_results]
     if dropped:
         await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(dropped)))
     await db.flush()
@@ -546,13 +565,8 @@ async def apply_resync(
         for name in EXAM_CONTENT_FIELDS:
             setattr(fork, name, copy.deepcopy(getattr(source, name)))
 
-    async def linked(src: Exercise) -> Exercise | None:
-        # A parent exercise not taken over stays out; never the parent's own row.
-        return decided.get(src.id)
-
-    version_map = await clone_exam_structure(
-        source, fork, db, linked, version_ids=version_ids, logo=header
-    )
+    # A parent exercise not taken over stays out; never the parent's own row.
+    version_map = await clone_exam_structure(source, fork, db, decided, version_ids=version_ids, logo=header)
     present = set(
         (await db.execute(select(ExamExercise.version_id, ExamExercise.exercise_id).where(ExamExercise.exam_id == fork.id))).tuples().all()
     )

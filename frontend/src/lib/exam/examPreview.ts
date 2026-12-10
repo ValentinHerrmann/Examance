@@ -47,7 +47,7 @@ export function compileExtraSheet(paper: PaperStyle, onStatus?: (status: string)
 }
 
 /** What the sheet builders read: the exam's sources and the session key. */
-type ExamSourceInput = Pick<ExamPreviewInput, "exam" | "exercises" | "libraryExercises" | "mcGroups" | "examItems" | "key">;
+type ExamSourceInput = Pick<ExamPreviewInput, "exam" | "exercises" | "libraryExercises" | "mcGroups" | "examItems" | "key" | "resolveLogo">;
 
 export interface ExamPreviewInput {
   exam: ExamRecord;
@@ -63,6 +63,8 @@ export interface ExamPreviewInput {
   solution?: boolean;
   /** The Exam step's draft: the task sheet without the extra pages that fill whole sheets, in its own cache slot (issue #228). */
   draft?: boolean;
+  /** Overrides the own exam's logo lookup: a shared exam's preview reads it from the shared endpoint (issue #251). */
+  resolveLogo?: (needBytes: boolean) => Promise<CompileLogo | undefined>;
 }
 
 export interface ExamPreviewResult {
@@ -100,7 +102,7 @@ export async function prepareExamSources(
     loesungTex,
     resources: collected.inline,
     resourceExerciseIds: collected.exerciseIds,
-    logo: await resolveCompileLogo(exam.id, needBytes),
+    logo: await (input.resolveLogo ? input.resolveLogo(needBytes) : resolveCompileLogo(exam.id, needBytes)),
   };
 }
 

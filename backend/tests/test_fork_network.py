@@ -40,16 +40,21 @@ def test_unchanged_forks_are_counted_and_the_head_is_a_placeholder_when_gone() -
     (net,) = group_networks(
         [b, c], nodes, VIEWER, id_of=lambda i: i, shared_at=when.get, own_changes=changed.__getitem__
     )
-    assert net.head is None and net.head_state == "unavailable"
-    assert net.last_shared == c and net.unchanged_forks == 1
+    assert net.head is None
+    assert net.head_state == "unavailable"
+    assert net.last_shared == c
+    assert net.unchanged_forks == 1
     placed = placements([net], lambda i: i)
-    assert set(placed) == {c} and placed[c].role == "last_shared"
+    assert set(placed) == {c}
+    assert placed[c].role == "last_shared"
 
     changed[b] = True
     (net,) = group_networks(
         [a, b, c], nodes, VIEWER, id_of=lambda i: i, shared_at=when.get, own_changes=changed.__getitem__
     )
-    assert net.head == a and net.forks == [b] and net.unchanged_forks == 1
+    assert net.head == a
+    assert net.forks == [b]
+    assert net.unchanged_forks == 1
     assert net.last_shared is None
 
 
@@ -59,4 +64,5 @@ def test_the_viewers_own_original_heads_its_network() -> None:
     (net,) = group_networks(
         [b], nodes, VIEWER, id_of=lambda i: i, shared_at=lambda _: None, own_changes=lambda _: True
     )
-    assert net.head_state == "own" and net.forks == [b]
+    assert net.head_state == "own"
+    assert net.forks == [b]

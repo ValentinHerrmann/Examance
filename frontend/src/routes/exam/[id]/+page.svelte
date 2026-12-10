@@ -25,7 +25,9 @@
   import ExamDetailsForm from "#lib/components/exam/ExamDetailsForm.svelte";
   import ExamExportModal from "#lib/components/exam/ExamExportModal.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
-  import { faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import { faLinkSlash, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import ExamShareFlow from "#lib/components/exam/ExamShareFlow.svelte";
+  import { capabilitiesStore, featuresStore } from "#lib/stores/capabilities";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
@@ -54,6 +56,10 @@
   let keepStatistics = $state(true);
   let statisticsRecordIds: string[] = $state([]);
   let isDuplicating = $state(false);
+  let shareFlow: ExamShareFlow | undefined = $state();
+  // Sharing (issue #251): stopping is never gated; sharing waits while the teacher paused it.
+  let sharingEnabled = $derived($featuresStore.exercise_sharing === true);
+  let canShare = $derived(sharingEnabled && $capabilitiesStore?.sharingPaused !== true);
 
   const loadGuard = createLoadGuard();
   async function load(id: string) {
@@ -181,6 +187,15 @@
             <MenuItem icon={actionIcons.duplicate} disabled={isDuplicating} onSelect={() => { close(); void duplicateExam(); }}>
               {$t("common.duplicate")}
             </MenuItem>
+            {#if sharingEnabled && (exam?.isShared || canShare)}
+              <MenuItem icon={actionIcons.share} onSelect={() => { close(); if (exam) shareFlow?.share([exam], !exam.isShared); }}>
+                {exam?.isShared ? $t("examSharing.stopSharing") : $t("examSharing.share")}
+              </MenuItem>
+            {/if}
+            {#if sharingEnabled && exam?.copiedFromExamId}
+              <MenuItem icon={faRotate} onSelect={() => { close(); if (exam) shareFlow?.update(exam); }}>{$t("examSharing.update")}</MenuItem>
+              <MenuItem icon={faLinkSlash} onSelect={() => { close(); if (exam) shareFlow?.unlink(exam); }}>{$t("forks.unlink")}</MenuItem>
+            {/if}
             <MenuItem
               icon={actionIcons.delete}
               danger
@@ -245,6 +260,8 @@
 </PageShell>
 
 <ExamTimerDialog bind:this={timer} />
+
+<ExamShareFlow bind:this={shareFlow} onChanged={() => load(examId)} />
 
 {#if exportOpen}
   <ExamExportModal exams={[{ ...exam, id: examId, title: exam?.title ?? "" }]} onClose={() => (exportOpen = false)} />

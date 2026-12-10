@@ -41,3 +41,13 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 - The share question is asked once on exam creation (`askToShareExam`).
 - Trash hard-deletes the exam, which ends the share; restore brings it back (rows as captured), like exercises. Account deletion unshares.
 - Agent connector: `library:shared` reaches list, read, copy and resync of shared exams; sharing stays the teacher's consent.
+
+## Frontend
+
+- API `lib/api/examSharing.ts`; exam records carry `isShared`, `sharedAt`, `shareAskedAt`, `copiedFromExamId` (`exam/examMapping.ts`).
+- Shared views group by network with `components/forks/ForkNetworkList` over the pure `lib/sharing/forkNetwork.ts`; used by the exercise library, criterion sheets and `components/dashboard/SharedExamList` (the "Shared by others" tab of `/exams`).
+- Share, stop sharing, update and unlink of exams: `components/exam/ExamShareFlow` (exam list, bulk bar, exam Overview menu); the dialog is `ShareExerciseModal` with `kind="exam"`. Update: `components/exam/ExamResyncDialog`, which reads graded exercise ids through `scoreRepository` (both storage modes) and always sends them as kept.
+- The share questions: `exercise-library/askToShare.ts` queues exercise and exam questions (`askToShareExam` on creation, `askToShareAdded` for own exercises added to a shared exam), shown by `ShareQuestionHost`; defaults in Settings via `ShareDefaultCard kind`.
+- Preview of a shared exam: `grading/omrTemplatePrep.ts` `loadSharedExamCompileContext` (reads only `GET /exams/shared/{id}`, never Dexie, writes nothing), logo bytes via `latex/logo.ts` `sharedExamCompileLogo`; the server engine resolves the same logo for an exam shared with the viewer (`routers/compile.py` `_shared_logo_owner`).
+- Connector: `bridge/tools/examSharing.ts` (no share/unshare tool; `exam_resync` refuses in hybrid mode, where the connector cannot see graded exercises).
+- `ERR_EXAM_SHARE_WITHHELD` carries the exercise names in its detail text (`withheldNames` parses it); the bulk endpoint returns them as `skipped_withheld`.

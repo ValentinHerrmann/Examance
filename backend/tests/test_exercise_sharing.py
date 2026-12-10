@@ -287,7 +287,8 @@ async def test_forks_are_shared_and_grouped_under_their_original(shared, client_
     await sign_in(c, db, f"third-{uuid.uuid4().hex[:8]}@example.com")
     listing = (await c.get(f"{API}/shared")).json()
     ids = {r["id"] for r in listing}
-    assert ex_id in ids and row["id"] not in ids
+    assert ex_id in ids
+    assert row["id"] not in ids
     (head,) = [r for r in listing if r["id"] == ex_id]
     assert head["network"]["role"] == "head"
     assert head["network"]["unchanged_forks"] == 1
@@ -331,7 +332,8 @@ async def test_unlink_leaves_the_network_without_writing_the_parent(shared, db: 
     group = await db.get(ExerciseGroup, uuid.UUID(copied["group_id"]))
     assert group is not None
     await db.refresh(group)
-    assert group.source_group_id is None and group.network_root_group_id is None
+    assert group.source_group_id is None
+    assert group.network_root_group_id is None
     assert (await a.get(f"{API}/{ex_id}")).json() == before
 
 

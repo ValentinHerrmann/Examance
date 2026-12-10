@@ -322,23 +322,21 @@
         <CollapsibleSection title={sectionTitle(section)} count={section.items.length} open={isOpen(section)} onToggle={(open) => setSectionOpen(openKey(section), open)}>
           {#each section.items as group (group.groupId)}
             <!-- A favorite is listed twice; the scroll anchor stays on the All copy. -->
-            {@render groupCard(group, section.kind !== "favorites")}
+            {@render groupCard(group, null, section.kind !== "favorites")}
           {/each}
         </CollapsibleSection>
       {/each}
     </div>
   {:else}
-    <ForkNetworkList items={sharedItems} networkOf={(g) => rowOf(g)?.network ?? null} keyOf={(g) => g.groupId}>
-      {#snippet item(group, role)}{@render groupCard(group, true, role)}{/snippet}
-    </ForkNetworkList>
+    <ForkNetworkList items={sharedItems} networkOf={(g) => rowOf(g)?.network ?? null} keyOf={(g) => g.groupId} item={groupCard} />
   {/if}
 {/if}
 
-{#snippet groupCard(group: ExerciseGroup, anchor: boolean, role: NetworkRole | null = null)}
+{#snippet groupCard(group: ExerciseGroup, role: NetworkRole | null, anchor?: boolean)}
       {@const rep = getGroupRepresentative(group)}
       {@const variantCount = group.variants.size}
       {@const isExpanded = !!expandedGroups[group.groupId]}
-      <div id={anchor ? `exercise-group-${group.groupId}` : undefined} class="scroll-mt-24">
+      <div id={(anchor ?? true) ? `exercise-group-${group.groupId}` : undefined} class="scroll-mt-24">
       <ExpandableCard
         title={group.name || $t("exercises.untitled")}
         expanded={isExpanded}

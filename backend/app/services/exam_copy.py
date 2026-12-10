@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,14 +57,43 @@ async def clone_exam_structure(
     source: Exam,
     target: Exam,
     db: AsyncSession,
-    exercise_for: ExerciseMapper,
+    exercise_for: ExerciseMapper | Mapping[uuid.UUID, Exercise],
     *,
     version_ids: dict[uuid.UUID, uuid.UUID] | None = None,
     logo: bool = True,
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """Rebuild *target*'s versions, MC groups and links from *source*; returns source version id -> target version id. *target* must hold no links or MC groups, and no versions except those named in *version_ids* (source id -> kept target id, updated in place, so submissions keep theirs)."""
-    version_ids = version_ids or {}
+    """Rebuild *target*'s versions, MC groups and links from *source*; returns source version id -> target version id. *target* must hold no links or MC groups, and no versions except those named in *version_ids* (source id -> kept target id, updated in place, so submissions keep theirs). A mapping as *exercise_for* links only the source exercises it names."""
     source_versions = await fetch_exam_versions(source.id, db)
+    version_map = await _clone_versions(source_versions, target, db, version_ids or {})
+    group_map: dict[uuid.UUID, uuid.UUID] = {}
+    for g in await fetch_exam_mc_groups(source.id, db):
+        new_group = ExamMcGroup(
+            exam_id=target.id, version_id=version_map[g.version_id].id, title=g.title,
+            scoring_text=g.scoring_text, order_index=g.order_index,
+        )
+        db.add(new_group)
+        await db.flush()
+        group_map[g.id] = new_group.id
+
+    # Page breaks name exercise or MC-group ids, so they follow every id that changes.
+    item_map: dict[str, str] = {str(old): str(new) for old, new in group_map.items()}
+    item_map |= await _clone_links(
+        source, target, db, exercise_for, version_map, group_map, version_map[source_versions[0].id].id
+    )
+    for v in source_versions:
+        version_map[v.id].page_breaks = (
+            [item_map.get(item, item) for item in v.page_breaks] if v.page_breaks else None
+        )
+    if logo:
+        await copy_logo_override(source.id, target.id, db)
+    await db.flush()
+    return {sid: row.id for sid, row in version_map.items()}
+
+
+async def _clone_versions(
+    source_versions: list[ExamVersion], target: Exam, db: AsyncSession, version_ids: dict[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, ExamVersion]:
+    """Source version id -> the target's version: a kept one updated in place, else a new row."""
     existing = {v.id: v for v in await fetch_exam_versions(target.id, db)}
     version_map: dict[uuid.UUID, ExamVersion] = {}
     for v in source_versions:
@@ -80,25 +109,31 @@ async def clone_exam_structure(
         db.add(row)
         version_map[v.id] = row
     await db.flush()
-    first_version = version_map[source_versions[0].id].id
+    return version_map
 
-    group_map: dict[uuid.UUID, uuid.UUID] = {}
-    for g in await fetch_exam_mc_groups(source.id, db):
-        new_group = ExamMcGroup(
-            exam_id=target.id, version_id=version_map[g.version_id].id, title=g.title,
-            scoring_text=g.scoring_text, order_index=g.order_index,
-        )
-        db.add(new_group)
-        await db.flush()
-        group_map[g.id] = new_group.id
 
-    # Page breaks name exercise or MC-group ids, so they follow every id that changes.
-    item_map: dict[str, str] = {str(old): str(new) for old, new in group_map.items()}
+async def _map_exercise(exercise_for: ExerciseMapper | Mapping[uuid.UUID, Exercise], ex: Exercise) -> Exercise | None:
+    if isinstance(exercise_for, Mapping):
+        return exercise_for.get(ex.id)
+    return await exercise_for(ex)
+
+
+async def _clone_links(
+    source: Exam,
+    target: Exam,
+    db: AsyncSession,
+    exercise_for: ExerciseMapper | Mapping[uuid.UUID, Exercise],
+    version_map: dict[uuid.UUID, ExamVersion],
+    group_map: dict[uuid.UUID, uuid.UUID],
+    first_version: uuid.UUID,
+) -> dict[str, str]:
+    """Link the mapped exercises into *target*; returns old exercise id -> new id for page breaks."""
+    item_map: dict[str, str] = {}
     mapped: dict[uuid.UUID, Exercise | None] = {}
     taken: set[tuple[uuid.UUID, uuid.UUID]] = set()
     for ex, order, gid, sidx, vid in await fetch_exam_exercises(source.id, db):
         if ex.id not in mapped:
-            mapped[ex.id] = await exercise_for(ex)
+            mapped[ex.id] = await _map_exercise(exercise_for, ex)
         new_ex = mapped[ex.id]
         if new_ex is None:
             continue
@@ -118,15 +153,7 @@ async def clone_exam_structure(
                 sub_index=sidx,
             )
         )
-
-    for v in source_versions:
-        version_map[v.id].page_breaks = (
-            [item_map.get(item, item) for item in v.page_breaks] if v.page_breaks else None
-        )
-    if logo:
-        await copy_logo_override(source.id, target.id, db)
-    await db.flush()
-    return {sid: row.id for sid, row in version_map.items()}
+    return item_map
 
 
 async def copy_logo_override(source_id: uuid.UUID, target_id: uuid.UUID, db: AsyncSession) -> None:

@@ -1,6 +1,21 @@
+<script lang="ts" module>
+  import type { ExamRecord } from "#lib/db/schema";
+  import type { ExamSyncStatus } from "#lib/api/examSharing";
+
+  /** The exam rows' sharing actions and badges (issue #251); absent while the account may not share. */
+  export interface ExamListSharing {
+    /** False while sharing is paused: "Share…" is hidden, stopping stays. */
+    canShare: boolean;
+    syncOf: (examId: string) => ExamSyncStatus | undefined;
+    onShare: (exam: ExamRecord, shared: boolean) => void;
+    onUpdate: (exam: ExamRecord) => void;
+    onUnlink: (exam: ExamRecord) => void;
+  }
+</script>
+
 <script lang="ts">
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
-  import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
+  import type { ExerciseRecord } from "#lib/db/schema";
   import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { t } from "#lib/i18n";
@@ -9,13 +24,14 @@
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import { continueStep, examProgress, type ExamProgress } from "#lib/exam/examProgress";
   import type { ExamStats } from "#lib/utils/examStats";
-  import { faEye } from "@fortawesome/free-solid-svg-icons";
+  import { faCodeBranch, faEye, faLinkSlash, faRotate, faShareNodes } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Card, CollapsibleSection, EmptyState, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
   import FavoriteToggle from "#lib/components/common/FavoriteToggle.svelte";
   import { examDateUnclear, schoolYearLabel, sectionExams, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import ExamSummary from "#lib/components/exam/ExamSummary.svelte";
   import type { ExamLogoPreview } from "#lib/latex/logo";
+
 
   interface Props {
     exams: ExamRecord[];
@@ -45,6 +61,7 @@
     /** Favorite and archive (issue #252). */
     onFavorite: (exam: ExamRecord, on: boolean) => void;
     onArchive: (exam: ExamRecord, on: boolean) => void;
+    sharing?: ExamListSharing;
   }
 
   let {
@@ -67,6 +84,7 @@
     duplicatingId = null,
     onFavorite,
     onArchive,
+    sharing,
   }: Props = $props();
 
   let sections = $derived(sectionExams(exams));
@@ -129,6 +147,15 @@
           {#if hasSeveralVersions(exam)}
             <Badge severity="secondary">{$t("dashboard.examList.versionsCount", { count: versionsOf(exam).length })}</Badge>
           {/if}
+          {#if sharing && exam.isShared}
+            <Badge severity="info" icon={faShareNodes} title={$t("examSharing.sharedBadgeTitle")}>{$t("examSharing.sharedBadge")}</Badge>
+          {/if}
+          {#if sharing && exam.copiedFromExamId}
+            <Badge icon={faCodeBranch} title={$t("examSharing.forkTitle")}>{$t("forks.fork")}</Badge>
+            {#if sharing.syncOf(exam.id)?.state === "update_available"}
+              <Badge severity="warning">{$t("examSharing.updateBadge")}</Badge>
+            {/if}
+          {/if}
           {#if examDateUnclear(exam)}
             <Badge severity="warning" title={$t("exam.metadataEditor.datumUnclear")}>{$t("common.listSections.unclearBadge")}</Badge>
           {/if}
@@ -171,6 +198,17 @@
               <MenuItem icon={actionIcons.duplicate} disabled={!!duplicatingId} onSelect={() => { close(); onDuplicate(exam); }}>
                 {duplicatingId === exam.id ? $t("dashboard.examList.duplicating") : $t("common.duplicate")}
               </MenuItem>
+              {#if sharing && (exam.isShared || sharing.canShare)}
+                <MenuItem icon={actionIcons.share} onSelect={() => { close(); sharing.onShare(exam, !exam.isShared); }}>
+                  {exam.isShared ? $t("examSharing.stopSharing") : $t("examSharing.share")}
+                </MenuItem>
+              {/if}
+              {#if sharing && exam.copiedFromExamId}
+                {#if sharing.syncOf(exam.id)?.state === "update_available"}
+                  <MenuItem icon={faRotate} onSelect={() => { close(); sharing.onUpdate(exam); }}>{$t("examSharing.update")}</MenuItem>
+                {/if}
+                <MenuItem icon={faLinkSlash} onSelect={() => { close(); sharing.onUnlink(exam); }}>{$t("forks.unlink")}</MenuItem>
+              {/if}
               <MenuItem icon={exam.archivedAt ? actionIcons.unarchive : actionIcons.archive} onSelect={() => { close(); onArchive(exam, !exam.archivedAt); }}>
                 {exam.archivedAt ? $t("common.listSections.unarchiveItem") : $t("common.listSections.archiveItem")}
               </MenuItem>

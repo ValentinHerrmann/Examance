@@ -104,8 +104,8 @@ export async function listSharedExams(search = ''): Promise<SharedExamSummary[]>
   for (let offset = 0; ; offset += pageSize) {
     const page = await api.get<any[]>(`/exams/shared?limit=${pageSize}&offset=${offset}${query}`, QUIET);
     out.push(...page.map(mapSummary));
-    // Paged by network: a short page of items can still be a full page of networks, so only an empty page ends.
-    if (page.length === 0) return out;
+    // Paged by network, and a network has at least one item: fewer items than the page size means the last page.
+    if (page.length < pageSize) return out;
   }
 }
 

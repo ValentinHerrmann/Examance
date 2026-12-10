@@ -80,7 +80,8 @@ async def test_sharing_an_exam_shares_its_own_exercises_and_hides_the_owner(setu
     (item,) = (await b.get(f"{EXAMS}/shared")).json()
     assert item["shared_by_email"] == setup["owner"].email
     assert item["lehrernachname"] == "Muster"
-    assert "teacher_id" not in item and "course_id" not in item
+    assert "teacher_id" not in item
+    assert "course_id" not in item
     assert item["network"]["role"] == "head"
     detail = (await b.get(f"{EXAMS}/shared/{setup['exam']['id']}")).json()
     assert [e["id"] for e in detail["exercises"]] == [ex["id"]]
@@ -108,8 +109,10 @@ async def test_withheld_code_refuses_sharing(setup, db: AsyncSession) -> None:
 async def test_a_fork_links_only_own_rows_and_survives_the_parent(setup, db: AsyncSession) -> None:
     a, b, ex, exam = setup["a"], setup["b"], setup["ex"], setup["exam"]
     fork = await _fork(b, exam["id"])
-    assert fork["title"] == exam["title"] and fork["copied_from_exam_id"] == exam["id"]
-    assert fork["course_id"] is None and fork["is_public"] is False
+    assert fork["title"] == exam["title"]
+    assert fork["copied_from_exam_id"] == exam["id"]
+    assert fork["course_id"] is None
+    assert fork["is_public"] is False
     (own,) = fork["exercises"]
     assert own["id"] != ex["id"]
     rows = await db.scalars(
@@ -169,12 +172,15 @@ async def test_resync_keeps_graded_exercises_and_checks_the_review(setup) -> Non
     await a.patch(f"{API}/{ex['id']}", json={"latex_body": "\\BE Teil A neu"})
     await a.patch(f"{EXAMS}/{exam['id']}", json={"topic": "Brüche 2"})
     preview = (await b.get(f"{EXAMS}/{fork['id']}/resync-preview")).json()
-    assert preview["state"] == "update_available" and preview["header_changed"] is True
+    assert preview["state"] == "update_available"
+    assert preview["header_changed"] is True
     (item,) = preview["exercises"]
-    assert item["kind"] == "changed" and item["own_exercise_id"] == own_id
+    assert item["kind"] == "changed"
+    assert item["own_exercise_id"] == own_id
 
     stale = await b.post(f"{EXAMS}/{fork['id']}/resync", json={"source_fingerprint": "0" * 64})
-    assert stale.status_code == 409 and stale.headers.get("code") == "ERR_EXAM_SOURCE_CHANGED"
+    assert stale.status_code == 409
+    assert stale.headers.get("code") == "ERR_EXAM_SOURCE_CHANGED"
 
     body = {
         "source_fingerprint": preview["source"]["fingerprint"],
@@ -210,7 +216,8 @@ async def test_a_changed_fork_needs_force(setup) -> None:
     assert preview["locally_modified"] is True
     body = {"source_fingerprint": preview["source"]["fingerprint"]}
     refused = await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)
-    assert refused.status_code == 409 and refused.headers.get("code") == "ERR_EXAM_LOCALLY_MODIFIED"
+    assert refused.status_code == 409
+    assert refused.headers.get("code") == "ERR_EXAM_LOCALLY_MODIFIED"
     forced = await b.post(f"{EXAMS}/{fork['id']}/resync", json={**body, "force": True})
     assert forced.json()["topic"] == "Seins"
 
