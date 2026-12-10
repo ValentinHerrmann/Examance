@@ -94,11 +94,21 @@ The switch **Always load all subject packages** (saved at once) makes every docu
 
 ## Sharing new exercises {#share-default}
 
-*Stored with your account; shown only if your account may share.* After you save an own exercise that is not shared yet, Examance asks once whether to share it (see [Sharing exercises](./sharing#ask-after-save)). Here you choose:
+*Stored with your account; shown only if your account may share.* After you save an own exercise that is not shared yet, Examance asks once whether to share it (see [Sharing exercises and exams](./sharing#ask-after-save)). Here you choose:
 
 - **Ask every time** (default): the question appears once per exercise.
 - **Always share**: new exercises are shared without asking. Choosing it needs the confirmation that your exercises contain no personal data of pupils and that you may pass them on.
 - **Never share**: you are not asked; you can still share from the library.
+
+Own exercises you add to a [shared exam](./sharing#share-exam) follow the same choice; with **Ask every time** you are asked each time you add one.
+
+## Sharing new exams {#share-exam-default}
+
+*Stored with your account; shown only if your account may share.* After you create a new exam, Examance asks once whether to share it (see [Share an exam](./sharing#share-exam)). Here you choose:
+
+- **Ask every time** (default): the question appears once per new exam.
+- **Always share**: new exams are shared without asking, with the same confirmation as above.
+- **Never share**: you are not asked; you can still share from the exam list.
 
 ## Rooms {#rooms}
 

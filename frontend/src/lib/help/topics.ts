@@ -129,6 +129,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { headingKey: "help.topics.examCreation.s5.h", bodyKeys: ["help.topics.examCreation.s5.p1"], docs: "exams#typeset" },
       { headingKey: "help.topics.examCreation.s6.h", bodyKeys: ["help.topics.examCreation.s6.p1"], docs: "students#special-needs" },
       { headingKey: "help.topics.examCreation.s7.h", bodyKeys: ["help.topics.examCreation.s7.p1"], docs: "exams#versions" },
+      { headingKey: "help.topics.examCreation.share.h", bodyKeys: ["help.topics.examCreation.share.p1"], docs: "sharing#share-exam" },
     ],
   },
   {

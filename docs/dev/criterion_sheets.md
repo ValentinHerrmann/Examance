@@ -34,7 +34,7 @@ The item PUT answers a racing first insert of one item id with `409 ERR_GRADE_IT
 
 ## Sharing
 
-Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is never shared as one's own), `GET /shared` (never names the owner), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. No contributions.
+Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is a fork and may be shared again, `docs/dev/exam_sharing.md`), `GET /shared` (never names the owner; grouped by fork network, unchanged forks hidden), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. No contributions.
 
 ## Agent scopes, trash, GDPR
 

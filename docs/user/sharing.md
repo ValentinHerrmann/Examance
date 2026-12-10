@@ -2,11 +2,11 @@
 editLink: false
 ---
 
-# Sharing exercises
+# Sharing exercises and exams
 
-Colleagues on the same Examance installation can share exercises with each other, copy them and propose improvements back to the original. Whether your account may share is decided by the administrators of your installation; if it may not, the sharing buttons are not shown.
+Colleagues on the same Examance installation can share exercises and whole exams with each other, copy them and propose improvements to exercises back to the original. Whether your account may share is decided by the administrators of your installation; if it may not, the sharing buttons are not shown.
 
-Sharing concerns **exercises only**. Exams, students and results are never shared.
+Sharing concerns **exercises, exams and [criterion sheets](./criterion-sheets#sharing)**. Students, scans, scores and results are never shared.
 
 ## Share an exercise {#share}
 
@@ -26,8 +26,6 @@ After you save a new exercise, or an own exercise that was never shared and neve
 - Closing the question without an answer asks again the next time you save it.
 - **Remember my decision** skips the question from then on. You can change the remembered choice in [Settings](./settings#share-default).
 
-Exercises you copied from others are never asked about.
-
 **Pause sharing** hides everything you share for a while without forgetting your choices.
 
 Before you confirm, check two things: the exercise contains **no personal data of pupils**, and you are **allowed to pass it on** (for example, no copyrighted textbook material).
@@ -42,7 +40,7 @@ The **Shared by others** view of the library lists what colleagues share. It is 
 - changes or deletion by the person who shared it never affect your exams;
 - if the original is no longer shared, your copy stays.
 
-Exercises you copied from others are never shared again as your own.
+Your copy is a **fork**: it stands on its own, you may share it again, and it keeps receiving updates from the version you copied it from (see [Copies and forks](#forks)).
 
 ![Exercises shared by others](../screenshots/pitch/19-shared-library.jpg)
 
@@ -54,7 +52,49 @@ When the original changes, your copy shows **Update available**. **Update…** s
 - edit the result right in the dialog;
 - the result is saved as a **new version** of your copy. Your previous version, and every exam that uses it, stay unchanged.
 
-**Unlink from source** keeps your copy as it is but stops the update notices for good.
+**Unlink from source** keeps your copy as it is but stops the update notices for good. Your copy then counts as an original of its own.
+
+## Share an exam {#share-exam}
+
+**Share…** in an exam's menu, in the exam list or in the exam's header makes the whole exam visible to every account of this installation, together with your e-mail address: all versions, multiple-choice groups, order, page breaks, layout, header and logo. Several exams can be shared or unshared at once from the selection bar of the exam list.
+
+- The exam is shared **as it is stored**, including the teacher name, class, course name and date in its header. Check them before you confirm.
+- Your own exercises in the exam are **shared in the library too**; the confirmation lists them. Exercises you add to a shared exam later are asked about each time (following your [default](./settings#share-default)).
+- Exams with exercises whose LaTeX code was not imported (results-only archives) cannot be shared; Examance names those exercises.
+- **Stop sharing** hides the exam again. Its exercises stay shared in the library; stop those in the library if you want.
+- Archived exams stay shared. Moving an exam to the trash stops the share; restoring it shares it again.
+
+When you create a new exam, Examance asks once whether to share it. **Remember my decision** skips the question from then on; you can change it in [Settings](./settings#share-exam-default).
+
+## Copy a shared exam {#copy-exam}
+
+The **Shared by others** tab of the exam list shows the exams colleagues share. **Preview** compiles the exam without saving anything. **Copy to my exams** creates a new exam of your own with everything listed above:
+
+- its exercises become your own copies in your library; copies you already have and did not change are reused;
+- course, students and results are not copied; you choose the course afterwards;
+- changes by the person who shared it never change your exam.
+
+## Take over exam updates {#exam-updates}
+
+When the shared exam changes, your copy shows **Update available**. **Update…** shows what changed: the header and layout, and each exercise as new, changed, unchanged or removed. Choose what to take over:
+
+- changed exercises arrive as a **new version** of your copy; new ones are copied into your library;
+- exercises you already graded in this exam always **keep** their current version, so no score is lost;
+- versions that already have scans are never removed;
+- if you changed the exam yourself since the last update, Examance asks before replacing your changes.
+
+Updating is possible at any time, also after printing. If you already printed or scanned the exam, check the new layout before you print again.
+
+## Copies and forks {#forks}
+
+Every copy of a shared exercise, exam or criterion sheet is a **fork**: your own item that you may change, use and share again. It receives updates from the version you copied it from, and only when you choose **Update…**; nothing you or others do changes someone else's items.
+
+So that the **Shared by others** views do not fill up with identical copies, they group each original with its forks:
+
+- the original comes first;
+- below it, **forks with own changes** fold out, each with the person it was copied from;
+- copies without own changes are only counted;
+- if the original is no longer shared, the group stays together under **Original no longer shared**.
 
 ## Propose a change to the original {#proposals}
 

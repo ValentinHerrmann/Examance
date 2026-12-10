@@ -67,6 +67,6 @@ Gruppen legen Sie im Reiter **Plan** an; sie gelten für alle Noten des Bogens. 
 
 ## Teilen {#sharing}
 
-Erlaubt Ihre Administration das Teilen, macht **Teilen** einen Bogen für Kolleginnen und Kollegen unter **Von anderen geteilt** sichtbar. Sie übernehmen ihn mit **In meine Bögen übernehmen** und arbeiten mit ihrer Kopie. Ändern Sie Ihren Bogen, zeigt deren Kopie eine neue Fassung an; **Neue Fassung übernehmen** aktualisiert sie. Wurde die Kopie inzwischen geändert, fragt Examance vorher, weil diese Änderungen ersetzt würden. Eine Kopie lässt sich nicht als eigener Bogen weiter teilen.
+Erlaubt Ihre Administration das Teilen, macht **Teilen** einen Bogen für Kolleginnen und Kollegen unter **Von anderen geteilt** sichtbar. Sie übernehmen ihn mit **In meine Bögen übernehmen** und arbeiten mit ihrer Kopie. Ändern Sie Ihren Bogen, zeigt deren Kopie eine neue Fassung an; **Neue Fassung übernehmen** aktualisiert sie. Wurde die Kopie inzwischen geändert, fragt Examance vorher, weil diese Änderungen ersetzt würden. Eine Kopie ist eine Abwandlung, die Sie weiterteilen dürfen; die geteilte Ansicht zeigt sie unter dem Original, sobald sie eigene Änderungen hat (siehe [Kopien und Abwandlungen](./sharing#forks)).
 
 Gelöschte Bögen landen im [Papierkorb](trash.md).

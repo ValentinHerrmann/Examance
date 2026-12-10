@@ -506,9 +506,13 @@ teacher's consent; stopping the share withdraws it.
   standing consent, given once with the same tick and audited as `EXERCISE_SHARE_DEFAULT_CHANGED`),
   bulk share/unshare of all own groups, and a **pause** (`teachers.sharing_paused`,
   checked per query like the admin switch): it hides everything the teacher shares without
-  forgetting the per-group choices. A group copied from another account (`exercise_groups.copied_at`,
-  set on copy and never cleared, not even by unlink) is **never shared as one's own**
-  (`400 ERR_SHARE_COPY`; bulk share skips it): the author consented to share it, not the copier.
+  forgetting the per-group choices.
+* **Forks** (issue #251). A copy of a shared exercise group, exam or criterion sheet is a standalone
+  fork owned by the copier, who may share it again under their own consent (the same tick). Stopping
+  the original's share stops further copies and updates from it; it never reaches into forks
+  already made, which are the copier's own data. Shared views group forks under their original by
+  following provenance pointers in memory (`services/fork_network.py`); the parent's sharer is named
+  only while the parent itself is shared with the viewer, and criterion sheets never name anyone.
 * **Contributions back to the original** (`exercise_contributions`, migration `0031`). From a
   linked copy, a teacher proposes changed variants (as new versions) and variants they added (as new
   variants) to the author. The proposal is an **immutable snapshot** (LaTeX, answer key, points,
@@ -550,6 +554,28 @@ teacher's consent; stopping the share withdraws it.
   combined `EXERCISE_SHARING_CHANGED`. `GET /user/me/export` lists the account's shared exercises. Copy and resync are
   rate-limited (60 per hour) and run in one transaction each; sharing, copying and resync are
   online-only in the client (never in the offline queue).
+
+### Exam sharing (issue #251)
+
+A teacher may share a whole exam with every account of the installation, read-only, under the same
+`exercise_sharing` switch, pause and consent tick as exercises. Exams are plaintext on the server, so
+sharing touches no key material. The exam is shared **as stored**, including the header's teacher
+name, class, course name, date and logo; the confirmation says so. Never shared: `course_id`,
+retention, results and everything about pupils (students, submissions, scans, scores, statistics).
+
+* **Visibility** is decided only in `backend/app/services/exam_sharing.py` (`shared_with_clause`);
+  exercises linked into a shared exam become readable to the viewer through
+  `exercise_sharing.readable_clause`, read-only. Sharing an exam also shares the sharer's own
+  exercise groups in the library (one consent, listed in the confirmation). Exams with code-withheld
+  exercises are refused (`400 ERR_EXAM_SHARE_WITHHELD`).
+* **Copy** (`POST /exams/shared/{id}/copy`) creates a new exam of the viewer's whose exercises are
+  the viewer's own forks; a foreign exercise is never linked into an exam.
+* **Resync** of a forked exam only rewrites the viewer's own exam. It is compare-and-set against the
+  reviewed fingerprint (`409 ERR_EXAM_SOURCE_CHANGED`), refuses to overwrite local edits without
+  confirmation (`409 ERR_EXAM_LOCALLY_MODIFIED`), keeps the rows of exercises that already have scores
+  (the browser computes that set in both storage modes) and never deletes a version with submissions,
+  so results are never touched.
+* Account deletion unshares the account's exams; trashing an exam ends its share.
 
 ### Result sharing with students (issue #207)
 
@@ -693,7 +719,8 @@ An admin sets three switches per account (issues #53, #65), and all are enforced
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
-  resyncing exercises from, other accounts (§3 "Exercise sharing").
+  resyncing exercises, exams and criterion sheets from, other accounts (§3 "Exercise sharing",
+  "Exam sharing").
 * `result_delivery`: sending result links by e-mail and results through
   Artemis (§3 "Result delivery by e-mail and Artemis").
 

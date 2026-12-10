@@ -2,11 +2,11 @@
 editLink: false
 ---
 
-# Aufgaben teilen
+# Aufgaben und Prüfungen teilen
 
-Kolleginnen und Kollegen auf derselben Examance-Installation können Aufgaben miteinander teilen, übernehmen und dem Original Verbesserungen vorschlagen. Ob Ihr Konto teilen darf, legt die Administration Ihrer Installation fest; falls nicht, werden die Schaltflächen zum Teilen nicht angezeigt.
+Kolleginnen und Kollegen auf derselben Examance-Installation können Aufgaben und ganze Prüfungen miteinander teilen, übernehmen und dem Original einer Aufgabe Verbesserungen vorschlagen. Ob Ihr Konto teilen darf, legt die Administration Ihrer Installation fest; falls nicht, werden die Schaltflächen zum Teilen nicht angezeigt.
 
-Geteilt werden **nur Aufgaben**. Prüfungen, Schülerdaten und Ergebnisse werden nie geteilt.
+Geteilt werden **Aufgaben, Prüfungen und [Kriterienbögen](./criterion-sheets#sharing)**. Schülerdaten, Scans, Punkte und Ergebnisse werden nie geteilt.
 
 ## Eine Aufgabe teilen {#share}
 
@@ -26,8 +26,6 @@ Nach dem Speichern einer neuen Aufgabe oder einer eigenen Aufgabe, die noch nie 
 - Schließen Sie die Frage ohne Antwort, wird beim nächsten Speichern erneut gefragt.
 - **Entscheidung merken** überspringt die Frage künftig. Die gemerkte Wahl ändern Sie in den [Einstellungen](./settings#share-default).
 
-Zu Aufgaben, die Sie von anderen übernommen haben, wird nie gefragt.
-
 **Teilen pausieren** blendet alles, was Sie teilen, vorübergehend aus, ohne Ihre Auswahl zu vergessen.
 
 Prüfen Sie vor dem Bestätigen zwei Dinge: Die Aufgabe enthält **keine personenbezogenen Daten von Schülerinnen und Schülern**, und Sie **dürfen sie weitergeben** (zum Beispiel kein urheberrechtlich geschütztes Schulbuchmaterial).
@@ -42,7 +40,7 @@ Die Ansicht **Von anderen geteilt** der Bibliothek listet auf, was Kolleginnen u
 - Änderungen oder das Löschen durch die Person, die geteilt hat, wirken sich nie auf Ihre Prüfungen aus;
 - wird das Original nicht mehr geteilt, bleibt Ihre Kopie bestehen.
 
-Aufgaben, die Sie von anderen übernommen haben, werden nie als Ihre eigenen weitergeteilt.
+Ihre Kopie ist eine **Abwandlung**: Sie steht für sich, Sie dürfen sie weiterteilen, und sie erhält weiter Aktualisierungen von der Fassung, von der Sie sie übernommen haben (siehe [Kopien und Abwandlungen](#forks)).
 
 ![Von anderen geteilte Aufgaben](../../screenshots/pitch/19-shared-library.jpg)
 
@@ -54,7 +52,49 @@ Aufgaben, die Sie von anderen übernommen haben, werden nie als Ihre eigenen wei
 - Sie bearbeiten das Ergebnis direkt im Dialog;
 - das Ergebnis wird als **neue Version** Ihrer Kopie gespeichert. Ihre bisherige Version und jede Prüfung, die sie verwendet, bleiben unverändert.
 
-**Von der Quelle lösen** behält Ihre Kopie, wie sie ist, und beendet die Hinweise auf Aktualisierungen dauerhaft.
+**Von der Quelle lösen** behält Ihre Kopie, wie sie ist, und beendet die Hinweise auf Aktualisierungen dauerhaft. Ihre Kopie gilt danach als eigenes Original.
+
+## Eine Prüfung teilen {#share-exam}
+
+**Teilen…** im Menü einer Prüfung, in der Prüfungsliste oder im Kopf der Prüfung macht die ganze Prüfung für jedes Konto dieser Installation sichtbar, zusammen mit Ihrer E-Mail-Adresse: alle Gruppen, Multiple-Choice-Gruppen, Reihenfolge, Seitenumbrüche, Layout, Kopfzeile und Logo. Über die Auswahlleiste der Prüfungsliste teilen Sie mehrere Prüfungen auf einmal oder beenden das Teilen.
+
+- Die Prüfung wird **so geteilt, wie sie gespeichert ist**, einschließlich Lehrkraft, Klasse, Kursname und Datum in der Kopfzeile. Prüfen Sie diese vor dem Bestätigen.
+- Ihre eigenen Aufgaben der Prüfung werden **auch in der Bibliothek geteilt**; die Bestätigung listet sie auf. Zu Aufgaben, die Sie später zu einer geteilten Prüfung hinzufügen, wird jedes Mal gefragt (gemäß Ihrer [Voreinstellung](./settings#share-default)).
+- Prüfungen mit Aufgaben, deren LaTeX-Code nicht importiert wurde (Archive nur mit Ergebnissen), lassen sich nicht teilen; Examance nennt diese Aufgaben.
+- **Nicht mehr teilen** blendet die Prüfung wieder aus. Ihre Aufgaben bleiben in der Bibliothek geteilt; dort beenden Sie das Teilen bei Bedarf.
+- Archivierte Prüfungen bleiben geteilt. Verschieben Sie eine Prüfung in den Papierkorb, endet das Teilen; beim Wiederherstellen wird sie wieder geteilt.
+
+Wenn Sie eine neue Prüfung anlegen, fragt Examance einmal, ob Sie sie teilen möchten. **Entscheidung merken** überspringt die Frage künftig; ändern lässt sich das in den [Einstellungen](./settings#share-exam-default).
+
+## Eine geteilte Prüfung übernehmen {#copy-exam}
+
+Der Reiter **Von anderen geteilt** der Prüfungsliste zeigt die Prüfungen, die Kolleginnen und Kollegen teilen. **Vorschau** übersetzt die Prüfung, ohne etwas zu speichern. **In meine Prüfungen übernehmen** legt eine eigene Prüfung mit allem oben Genannten an:
+
+- ihre Aufgaben werden Ihre eigenen Kopien in Ihrer Bibliothek; Kopien, die Sie schon haben und nicht verändert haben, werden wiederverwendet;
+- Kurs, Schülerinnen und Schüler und Ergebnisse werden nicht übernommen; den Kurs wählen Sie danach;
+- Änderungen der Person, die geteilt hat, ändern Ihre Prüfung nie.
+
+## Aktualisierungen einer Prüfung übernehmen {#exam-updates}
+
+Ändert sich die geteilte Prüfung, zeigt Ihre Kopie **Aktualisierung verfügbar**. **Aktualisieren…** zeigt, was sich geändert hat: Kopfzeile und Layout sowie jede Aufgabe als neu, geändert, unverändert oder entfernt. Sie wählen, was Sie übernehmen:
+
+- geänderte Aufgaben kommen als **neue Version** Ihrer Kopie, neue werden in Ihre Bibliothek übernommen;
+- Aufgaben, die Sie in dieser Prüfung schon korrigiert haben, **behalten** immer ihre aktuelle Version, damit keine Punkte verloren gehen;
+- Gruppen, zu denen schon Scans gehören, werden nie entfernt;
+- haben Sie die Prüfung seit der letzten Aktualisierung selbst geändert, fragt Examance, bevor Ihre Änderungen ersetzt werden.
+
+Aktualisieren ist jederzeit möglich, auch nach dem Drucken. Haben Sie die Prüfung schon gedruckt oder gescannt, prüfen Sie das neue Layout, bevor Sie erneut drucken.
+
+## Kopien und Abwandlungen {#forks}
+
+Jede Kopie einer geteilten Aufgabe, Prüfung oder eines Kriterienbogens ist eine **Abwandlung**: Ihr eigenes Element, das Sie ändern, verwenden und weiterteilen dürfen. Sie erhält Aktualisierungen von der Fassung, von der Sie sie übernommen haben, und nur, wenn Sie **Aktualisieren…** wählen; nichts, was Sie oder andere tun, ändert die Elemente anderer.
+
+Damit sich die Ansichten **Von anderen geteilt** nicht mit gleichen Kopien füllen, fassen sie jedes Original mit seinen Abwandlungen zusammen:
+
+- zuerst steht das Original;
+- darunter klappen die **Abwandlungen mit eigenen Änderungen** auf, jeweils mit der Person, von der übernommen wurde;
+- Kopien ohne eigene Änderungen werden nur gezählt;
+- wird das Original nicht mehr geteilt, bleibt die Gruppe unter **Original nicht mehr geteilt** zusammen.
 
 ## Dem Original eine Änderung vorschlagen {#proposals}
 
