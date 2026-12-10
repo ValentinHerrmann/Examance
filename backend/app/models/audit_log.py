@@ -95,7 +95,10 @@ class AuditLog(Base):
             "CRITERION_SHEET_SHARED",
             "CRITERION_SHEET_UNSHARED",
             "CRITERION_SHEET_COPIED",
-            # Exam sharing and forks (issue #251, migration 0090).
+            # Team sign-up links opened and closed (issue #434, migration 0090).
+            "TEAM_SIGNUP_OPENED",
+            "TEAM_SIGNUP_CLOSED",
+            # Exam sharing and forks (issue #251, migration 0091).
             "EXAM_SHARED",
             "EXAM_UNSHARED",
             "EXAM_COPIED",

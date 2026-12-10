@@ -78,6 +78,10 @@ class Teacher(Base):
     allow_result_delivery: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # Students form their own teams through a class link (issue #434); on like the other switches, an admin may turn it off.
+    allow_student_signup: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     # Agent tokens for the local MCP bridge, and student data through them (issue #361); off unless an admin allows them.
     allow_agent_access: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()

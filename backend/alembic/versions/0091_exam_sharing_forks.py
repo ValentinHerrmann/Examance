@@ -1,7 +1,7 @@
 """Exam sharing and fork networks (issue #251): exam share state and provenance, network roots for every shared kind, share_new_exams, audit actions
 
-Revision ID: 0090_exam_sharing_forks
-Revises: 0089_sheet_result_shares
+Revision ID: 0091_exam_sharing_forks
+Revises: 0090_team_signups
 Create Date: 2026-12-10
 """
 from __future__ import annotations
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0090_exam_sharing_forks"
-down_revision = "0089_sheet_result_shares"
+revision = "0091_exam_sharing_forks"
+down_revision = "0090_team_signups"
 branch_labels = None
 depends_on = None
 

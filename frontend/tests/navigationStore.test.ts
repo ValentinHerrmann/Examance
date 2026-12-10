@@ -13,6 +13,7 @@ describe('navigationStore public path helpers', () => {
     expect(isPublicPath('/register')).toBe(true);
     expect(isPublicPath('/verify-email?token=abcdef')).toBe(true);
     expect(isPublicPath('/result')).toBe(true);
+    expect(isPublicPath('/teams')).toBe(true);
   });
 
   it('rejects protected paths', () => {
@@ -21,6 +22,7 @@ describe('navigationStore public path helpers', () => {
     expect(isPublicPath('/exam/new')).toBe(false);
     expect(isPublicPath('/exercises')).toBe(false);
     expect(isPublicPath('/results')).toBe(false);
+    expect(isPublicPath('/teams/x')).toBe(false);
   });
 
   it('identifies unlock path correctly', () => {

@@ -98,7 +98,8 @@ export function formatCode(code: string): string {
   return normalizeCode(code).replace(/(.{4})(?=.)/g, '$1-');
 }
 
-async function hkdf(ikm: Uint8Array, shareId: string, info: string): Promise<Uint8Array> {
+/** HKDF-SHA-256 with the link id as salt; also derives team sign-up keys (`signupCrypto.ts`). */
+export async function hkdf(ikm: Uint8Array, shareId: string, info: string): Promise<Uint8Array> {
   const base = await crypto.subtle.importKey('raw', toArrayBuffer(ikm), 'HKDF', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(shareId), info: encoder.encode(info) },

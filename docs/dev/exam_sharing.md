@@ -31,7 +31,7 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 
 ## Exams
 
-- Columns on `exams`: `is_public`, `shared_at`, `share_asked_at`, `copied_from_exam_id`, `synced_fingerprint`, `network_root_id`; `teachers.share_new_exams` (null asks, true always shares, false never asks). Migration `0090_exam_sharing_forks`.
+- Columns on `exams`: `is_public`, `shared_at`, `share_asked_at`, `copied_from_exam_id`, `synced_fingerprint`, `network_root_id`; `teachers.share_new_exams` (null asks, true always shares, false never asks). Migration `0091_exam_sharing_forks`.
 - `services/exam_sharing.py`: `shared_with_clause` (same owner gate as exercises), `EXAM_CONTENT_FIELDS` (a test classifies every `Exam` column), `exam_fingerprint` (content fields, versions, MC groups, links by position with each exercise's `content_fingerprint`, page breaks as positions, logo bytes; identical for an unchanged fork), copy, resync, unlink. The structure copy is `services/exam_copy.py` `clone_exam_structure`, shared with Duplicate.
 - **What is shared**: everything an exam prints (teacher name, class, course text, date, logo included; the dialog says so). Never `course_id`, retention, favourite/archive state, step checks or anything result-related.
 - **Sharing an exam** refuses code-withheld exercises (`ERR_EXAM_SHARE_WITHHELD`, lists them) and shares every own exercise group it links in the library too (`exercise_sharing.share_group`). Exercises added later are asked about each time (`askToShare(..., { force: true })`). Copied exercises in it are forks and shown like any other.

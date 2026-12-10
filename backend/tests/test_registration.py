@@ -58,6 +58,7 @@ ALL_FEATURES = {
     "server_latex": True,
     "exercise_sharing": True,
     "result_delivery": True,
+    "student_signup": True,
     **AGENT_OFF,
 }
 
@@ -672,6 +673,7 @@ async def test_feature_switches_drive_the_account_capabilities(
         "server_latex": True,
         "exercise_sharing": True,
         "result_delivery": True,
+        "student_signup": True,
         **AGENT_OFF,
     }
     caps = await capabilities()
@@ -731,6 +733,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "server_latex": False,
         "exercise_sharing": True,
         "result_delivery": True,
+        "student_signup": True,
         **AGENT_OFF,
     }
 
@@ -748,6 +751,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "server_latex": False,
         "exercise_sharing": True,
         "result_delivery": True,
+        "student_signup": True,
         **AGENT_OFF,
     }
 

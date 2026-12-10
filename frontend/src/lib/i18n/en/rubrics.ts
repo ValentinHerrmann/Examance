@@ -63,6 +63,7 @@ export const rubrics: Translations['rubrics'] = {
         levelText: 'At {level}',
         factor: 'Factor',
         factorInfo: 'Multiplies the level. A negative factor is a deduction, e.g. −5 for being late.',
+        adjusted: 'Changed in this course',
         weight: 'Weight',
         scored: 'With a score',
         teamMode: 'In groups',

@@ -38,11 +38,14 @@ export function rubricMax(content: RubricContent, gradeId: string): number {
     .reduce((sum, row) => sum + Math.max(0, factorOf(row)) * top, 0);
 }
 
+/** A cell's value while it counts: a dormant one (kept after a sheet change, #437) counts nowhere. */
+export const liveValue = (cell: RubricCell | undefined): number | undefined => (cell?.dormant || typeof cell?.value !== 'number' ? undefined : cell.value);
+
 /** The result of one grade from the row values: points = Σ value × factor, never below 0; grades = weighted mean of the rows given. Null while no counting row has a value. */
 export function rubricValue(content: RubricContent, gradeId: string, cells: Readonly<Record<string, RubricCell>> | undefined): number | null {
-  const scored = rowsOf(gradeOf(content, gradeId)).filter((row) => countsRow(row) && typeof cells?.[row.id]?.value === 'number');
+  const scored = rowsOf(gradeOf(content, gradeId)).filter((row) => countsRow(row) && liveValue(cells?.[row.id]) !== undefined);
   if (scored.length === 0) return null;
-  const valueOf = (row: RubricRow) => cells?.[row.id]?.value as number;
+  const valueOf = (row: RubricRow) => liveValue(cells?.[row.id]) as number;
   if (content.mode === 'points') {
     const total = scored.reduce((sum, row) => sum + valueOf(row) * factorOf(row), 0);
     return Math.max(0, Math.round(total * 100) / 100);
@@ -54,6 +57,13 @@ export function rubricValue(content: RubricContent, gradeId: string, cells: Read
 
 /** Whether any row holds a value or a text. */
 export const hasCells = (cells: Readonly<Record<string, RubricCell>> | undefined): boolean => Object.values(cells ?? {}).some((c) => c.value !== undefined || !!c.text);
+
+/** *cells* with *rowIds* marked dormant. */
+export function sleepCells(cells: Readonly<Record<string, RubricCell>>, rowIds: readonly string[]): Record<string, RubricCell> {
+  const out = { ...cells };
+  for (const id of rowIds) if (out[id]) out[id] = { ...out[id], dormant: true };
+  return out;
+}
 
 /** Cells without empty rows, so a cleared row leaves nothing behind. */
 export function compactCells(cells: Readonly<Record<string, RubricCell>>): Record<string, RubricCell> {
@@ -76,7 +86,7 @@ export function teamCells(
     const mode = modes.get(rowId) ?? DEFAULT_TEAM_MODE;
     const mine = current?.[rowId];
     if (mode === 'individual') continue;
-    if (mode === 'commonDeviation' && mine && (mine.value !== undefined || mine.text) && mine.fromTeam !== teamId) continue;
+    if (mode === 'commonDeviation' && mine && !mine.dormant && (mine.value !== undefined || mine.text) && mine.fromTeam !== teamId) continue;
     next[rowId] = { ...cell, fromTeam: teamId };
     changed = true;
   }
@@ -89,10 +99,18 @@ export function teamValues(team: GradeTeam, itemId: string, entries: readonly Gr
   for (const entry of entries) {
     if (entry.itemId !== itemId || !team.memberIds.includes(entry.studentId)) continue;
     for (const [rowId, cell] of Object.entries(entry.criteria ?? {})) {
-      if (cell.fromTeam === team.id && !out[rowId]) out[rowId] = cell;
+      if (cell.fromTeam === team.id && !cell.dormant && !out[rowId]) out[rowId] = cell;
     }
   }
   return out;
+}
+
+const sameCell = (a: RubricCell | undefined, b: RubricCell | undefined) => a?.value === b?.value && (a?.text ?? '') === (b?.text ?? '');
+
+/** A member's shared-but-changeable row against their group: still the group's copy, their own (empty group value or the same), or differing; a copy from a former group is never the group's. */
+export function memberRowState(cell: RubricCell | undefined, groupCell: RubricCell | undefined, teamId: string): 'team' | 'own' | 'differs' {
+  if (cell?.fromTeam === teamId) return 'team';
+  return !groupCell || sameCell(cell, groupCell) ? 'own' : 'differs';
 }
 
 /** How far grading got: every counting row of every grade filled (or the result typed) = done, some = partly, none = open; null when no row counts. */
@@ -113,7 +131,7 @@ export function rubricProgress(
     const rows = rowsOf(grade).filter((r) => countsRow(r) && include(modes.get(r.id) ?? DEFAULT_TEAM_MODE));
     const cells = cellsOf(item.id);
     total += rows.length;
-    filled += cells === null ? rows.length : rows.filter((r) => typeof cells?.[r.id]?.value === 'number').length;
+    filled += cells === null ? rows.length : rows.filter((r) => liveValue(cells?.[r.id]) !== undefined).length;
   }
   if (total === 0) return null;
   if (filled === 0) return 'open';

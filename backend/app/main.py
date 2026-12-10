@@ -51,6 +51,7 @@ from app.routers import (
     sheet_shares,
     students,
     submissions,
+    team_signups,
     texlive_tree,
     training,
     trash,
@@ -324,6 +325,9 @@ def create_app() -> FastAPI:
     app.include_router(result_shares.public_router, prefix=API_PREFIX)
     app.include_router(result_shares.deliveries_router, prefix=API_PREFIX)
     app.include_router(result_shares.reviews_router, prefix=API_PREFIX)
+    # Before sheet_shares: its DELETE /{share_id} would otherwise take the path /signup.
+    app.include_router(team_signups.router, prefix=API_PREFIX)
+    app.include_router(team_signups.public_router, prefix=API_PREFIX)
     app.include_router(sheet_shares.router, prefix=API_PREFIX)
     app.include_router(sheet_shares.students_router, prefix=API_PREFIX)
     app.include_router(integrations.router, prefix=API_PREFIX)

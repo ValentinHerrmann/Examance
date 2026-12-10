@@ -33,6 +33,12 @@ from app.models.result_share import ResultShare, ResultShareReview
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
 from app.models.teacher import Teacher
+from app.models.team_signup import (
+    TeamSignupClaim,
+    TeamSignupCode,
+    TeamSignupLink,
+    TeamSignupSubmission,
+)
 from app.models.trash_item import TrashItem
 from app.models.webauthn_credential import WebAuthnCredential
 
@@ -81,4 +87,8 @@ __all__ = [
     "LayoutReport",
     "LayoutReportFile",
     "TrashItem",
+    "TeamSignupLink",
+    "TeamSignupClaim",
+    "TeamSignupCode",
+    "TeamSignupSubmission",
 ]
