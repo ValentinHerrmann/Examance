@@ -19,7 +19,7 @@ class AuditLogResponse(BaseModel):
 
 
 class AccountFeatures(BaseModel):
-    """The per-account admin switches (app/services/capabilities.py): server_results ("all-server" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), agent_access and agent_student_data (MCP bridge, issue #361; off by default)."""
+    """The per-account admin switches (app/services/capabilities.py): server_results ("all-server" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), agent_access and agent_student_data (MCP bridge, issue #361; off by default), blocked_modules (issue #219)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -29,6 +29,8 @@ class AccountFeatures(BaseModel):
     result_delivery: bool = True
     agent_access: bool = False
     agent_student_data: bool = False
+    # App modules hidden from the account (issue #219, app/services/app_modules.py); unknown names are dropped.
+    blocked_modules: list[str] = Field(default_factory=list, max_length=32)
 
 
 class AccountFeaturesUpdate(BaseModel):
@@ -42,6 +44,7 @@ class AccountFeaturesUpdate(BaseModel):
     result_delivery: bool | None = None
     agent_access: bool | None = None
     agent_student_data: bool | None = None
+    blocked_modules: list[str] | None = Field(default=None, max_length=32)
 
 
 class AdminCreateUserRequest(BaseModel):

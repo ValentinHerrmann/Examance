@@ -1,0 +1,56 @@
+import type { Translations } from '../types';
+
+export const modules: Translations['modules'] = {
+    names: {
+        courses: 'Courses',
+        gradebook: 'Gradebook & criterion sheets',
+        participation: 'Participation & seating plans',
+        grading: 'Grading',
+        scan_grading: 'On-screen grading (scans)',
+        omr: 'Automatic MC detection',
+        analytics: 'Analytics',
+        result_sharing: 'Send results to students',
+        objections: 'Objections',
+        exam_timer: 'Exam timer',
+    },
+    descriptions: {
+        courses: 'Classes and courses with student lists that exams take their participants from.',
+        gradebook: 'Grades per course, criterion sheets and their library.',
+        participation: 'Participation notes, seating plans and rooms.',
+        grading: 'Points, results and grading keys. Off: exams end with printing.',
+        scan_grading: 'Upload scans and grade on screen. Off: type in the points of papers graded on paper.',
+        omr: 'Detects ticked MC answers on the scans. Off: you type MC points like any other exercise.',
+        analytics: 'Statistics across several exams.',
+        result_sharing: 'Send results to students by link, sticker, e-mail or Artemis.',
+        objections: 'Students can object through their result link.',
+        exam_timer: 'Shows the remaining working time in the exam room.',
+    },
+    settings: {
+        heading: 'Features',
+        description: 'Switch off what you do not use: its menus, steps and settings disappear. Your data stays and is back as soon as you switch the feature on.',
+        blocked: 'Turned off by your administrator',
+        saveFailed: 'Saving failed: {message}',
+    },
+    question: {
+        title: 'Which features do you use?',
+        intro: 'Examance can do a lot. Choose what you need and the interface stays simple.',
+        introNew: 'There are new features. Choose whether you want to use them.',
+        later: 'You can change this at any time under Settings › Features.',
+        isNew: 'New',
+        save: 'Apply',
+        snooze: 'Remind me in 2 days',
+    },
+    off: {
+        title: '{name} is switched off',
+        text: 'This page belongs to a feature you switched off. Your data is still there.',
+        blockedText: 'This page belongs to a feature your administrator turned off for your account.',
+        openSettings: 'Choose features',
+    },
+    admin: {
+        heading: 'Visible features',
+        blockedCount: '{count} hidden',
+        noneBlocked: 'all visible',
+        dialogTitle: 'Visible features for {name}',
+        hint: 'Hidden features disappear from the teacher\'s app. The server also refuses courses, gradebook, participation, scans, MC donations, sending results and objections; data stays readable and deletable.',
+    },
+};

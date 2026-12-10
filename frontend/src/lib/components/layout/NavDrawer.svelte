@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { mainNavLinks } from "./mainNav";
+  import { moduleOn } from "#lib/modules/modules";
   import { onDestroy, untrack } from "svelte";
   import { page } from "$app/state";
   import { afterNavigate } from "$app/navigation";
@@ -13,7 +15,6 @@
   import { Button, Icon } from "#lib/components/ui";
   import { examNavItems } from "./examNavItems";
   import ExamStepBadge from "./ExamStepBadge.svelte";
-  import { ADMIN_HOME } from "#lib/stores/navigationStore";
 
   /** Navigation drawer below `xl`, opened by the navbar burger. Lists the current exam's steps first (phones have no exam sidebar), then the main links; workspace and account actions stay in the navbar menus. */
   interface Props {
@@ -24,16 +25,7 @@
 
   // Admins manage users and the server only (issue #58).
   let links = $derived([
-    ...(userRole === "admin"
-      ? [{ href: ADMIN_HOME, label: $t("nav.userManagement") }]
-      : [
-          { href: "/", label: $t("nav.home") },
-          { href: "/courses", label: $t("nav.courses") },
-          { href: "/exams", label: $t("nav.dashboard") },
-          { href: "/exercises", label: $t("nav.exerciseLibrary") },
-          { href: "/rubrics", label: $t("nav.rubrics") },
-          { href: "/analytics", label: $t("nav.analytics") },
-        ]),
+    ...mainNavLinks(userRole === "admin", $moduleOn).map((l) => ({ href: l.href, label: $t(l.labelKey) })),
     { href: "/settings", label: $t("nav.settings") },
     ...(userRole === "admin" ? [] : [{ href: "/trash", label: $t("nav.trash") }]),
     { href: "/help", label: $t("help.ui.navLabel") },
@@ -53,7 +45,7 @@
     // An exam's own pages belong to the exam list.
     return href === "/exams" ? currentPath.startsWith("/exam") : currentPath.startsWith(href);
   }
-  let examItems = $derived($examNavContext ? examNavItems($examNavContext.examId, currentPath, $examNavContext.exam?.digitalGrading) : []);
+  let examItems = $derived($examNavContext ? examNavItems($examNavContext.examId, currentPath, $examNavContext.exam?.digitalGrading, $moduleOn) : []);
 
   let release: (() => void) | null = null;
   onDestroy(() => release?.());

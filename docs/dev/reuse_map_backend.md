@@ -10,7 +10,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`).
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
 - Uploads → `services/blob_validation.check_upload`.
-- Feature gates (per-account switches) → `services/capabilities.py`.
+- Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
 
 ## Ownership and responses
 

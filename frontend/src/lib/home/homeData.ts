@@ -17,6 +17,7 @@ import { mapInBatches } from '#lib/utils/batches';
 import type { ExamStats } from '#lib/utils/examStats';
 import { courseGradesHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
+import type { ModuleName } from '#lib/stores/capabilities';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
@@ -87,6 +88,24 @@ export function homeCourses(roster: RosterData, items: readonly GradeItemRecord[
 export function recentExams<T extends ExamRecord>(exams: readonly T[]): T[] {
   const live = sortExams(exams.filter((e) => !e.archivedAt), 'newest');
   return [...live.filter((e) => e.isFavorite), ...live.filter((e) => !e.isFavorite)].slice(0, RECENT_EXAMS);
+}
+
+/** The app module a task belongs to (issue #219): its task disappears with it. */
+const TASK_MODULES: Partial<Record<HomeTaskKind, ModuleName>> = {
+  ungraded: 'scan_grading',
+  objections: 'objections',
+  former: 'courses',
+  today: 'gradebook',
+  partlyGraded: 'gradebook',
+  week: 'gradebook',
+};
+
+/** Tasks of modules this account shows. */
+export function shownTasks(tasks: readonly HomeTask[], moduleOn: (name: ModuleName) => boolean): HomeTask[] {
+  return tasks.filter((task) => {
+    const needs = TASK_MODULES[task.kind];
+    return !needs || moduleOn(needs);
+  });
 }
 
 /** Ungraded scans per live exam, exams past their retention date, and former students due for deletion. */

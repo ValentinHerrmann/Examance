@@ -44,6 +44,7 @@ from app.services import audit as audit_svc
 from app.services import mfa as mfa_svc
 from app.services import webauthn as webauthn_svc
 from app.services.account_deletion import delete_account, ensure_not_last_admin
+from app.services.app_modules import clean_blocked
 from app.services.password_reset import create_and_send_reset_token
 from app.services.tokens import rowcount
 
@@ -177,6 +178,7 @@ async def approve_user(
             allow_result_delivery=body.features.result_delivery,
             allow_agent_access=body.features.agent_access,
             allow_agent_student_data=body.features.agent_student_data,
+            blocked_modules=clean_blocked(body.features.blocked_modules) or None,
         )
     )
     user = await _load_user(db, user_id)

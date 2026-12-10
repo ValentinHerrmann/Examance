@@ -70,7 +70,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).
-- Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix`.
+- Factor cards → `security/FactorCard`; admin feature tables → `admin/FeatureMatrix` (hidden app modules per row: `admin/ModuleBlocks`).
+- Whether a part of the app shows (app modules, #219) → `modules/modules.ts` (`$moduleOn`, `moduleEnabled`, `modulesForPath`, `applyModuleSwitch`); the switch tree → `modules/ModuleToggles`; exam steps of switched-off modules → `visibleExamSteps`/`stepHidden` in `layout/examNavItems.ts`; main menu → `layout/mainNav.ts`; home tasks → `home/homeData.ts` `shownTasks` (`docs/dev/app_modules.md`).
 - Passkey and code steps of sign-in and reset → `services/secondFactor.ts`.
 - Passkey ceremony helpers (pinned credentials, conditional mediation, `isCeremonyCancelled`, `hasPlatformAuthenticator`) → `webauthn/client.ts`; passkey autofill → `auth/passkeyAutofill.ts`; device sign-in hints (`bg_passkey_unlock`, opened-by, nudge) → `auth/passkeyDevice.ts`; `[unlock]` timings → `auth/unlockTrace.ts` `timed()` (#424).
 - Opening the data of a signed-in account with one factor (password, recovery code, optional passkey) → `security/VaultUnlockStep`; resume screen → `unlock/ResumeStep`; recovery after a reset → `unlock/RecoveryStep`.

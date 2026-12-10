@@ -1,6 +1,7 @@
-"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_agent_access` and `allow_agent_student_data` (issue #361). The frontend renders from `capabilities_for`; endpoints enforce it."""
+"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_agent_access` and `allow_agent_student_data` (issue #361), and the app modules an admin blocked (issue #219, `services/app_modules.py`). The frontend renders from `capabilities_for`; endpoints enforce it."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from fastapi import Depends, HTTPException, status
@@ -15,6 +16,7 @@ from app.services.agent_scopes import (
     LIBRARY_SHARED,
     STUDENT_SCOPES,
 )
+from app.services.app_modules import MODULE_PARENTS, module_blocked
 
 # The switches an admin can set per account, by their API name. Order is display order.
 ACCOUNT_FEATURES = (
@@ -71,7 +73,8 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
         ),
         features={
             **account_features(teacher),
-            "training_donation": settings.TRAINING_DONATION_ENABLED,
+            # Donated crops come from the MC detection, so a blocked OMR module withdraws the offer.
+            "training_donation": settings.TRAINING_DONATION_ENABLED and not module_blocked(teacher, "omr"),
             "result_mail": teacher.allow_result_delivery and mail_configured(),
             # Whether the share dialog waits for bounces after an e-mail run (issue #221).
             "result_bounces": teacher.allow_result_delivery
@@ -155,3 +158,22 @@ def agent_scope_allowed(teacher: Teacher, scope: str) -> str | None:
         if teacher.storage_mode != "all-server":
             return "storage_mode"
     return None
+
+
+def ensure_module(teacher: Teacher, name: str) -> None:
+    """403 if an admin blocked app module *name* for *teacher* (issue #219). Only for modules that load the server or write personal data; the teacher's own choice is never enforced here."""
+    if module_blocked(teacher, name):
+        raise _not_allowed("This feature is turned off for this account by an administrator.")
+
+
+def require_module(name: str) -> Callable[..., Awaitable[Teacher]]:
+    """Route dependency: the signed-in teacher, unless an admin blocked module *name*. Reads and deletes stay ungated so existing data can be seen and removed."""
+    if name not in MODULE_PARENTS:
+        raise ValueError(f"unknown module {name!r}")
+
+    # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
+    async def dependency(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503) # noqa: RUF029
+        ensure_module(teacher, name)
+        return teacher
+
+    return dependency

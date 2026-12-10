@@ -23,13 +23,15 @@ from app.schemas.capabilities import (
     CapabilitiesOut,
     GradingControlsSideUpdate,
     GradingScratchOutUpdate,
+    ModuleChoicesUpdate,
+    ModuleState,
     PreviewDrawnPagesUpdate,
     ReviewMailUpdate,
     StorageModeUpdate,
 )
 from app.schemas.courses import RosterReminderUpdate
 from app.schemas.user import AccountDeletionRequestIn
-from app.services import account_mail
+from app.services import account_mail, app_modules
 from app.services import audit as audit_svc
 from app.services.account_deletion import create_deletion_request, ensure_not_last_admin
 from app.services.account_export import build_export
@@ -56,6 +58,8 @@ def _capabilities_out(teacher: Teacher) -> CapabilitiesOut:
         grading_scratch_out=teacher.grading_scratch_out is not False,
         preview_drawn_pages=teacher.preview_drawn_pages is not False,
         roster_reminder_months=teacher.roster_reminder_months,
+        modules=[ModuleState.model_validate(state) for state in app_modules.module_states(teacher)],
+        modules_question=app_modules.question_due(teacher),
     )
 
 
@@ -142,6 +146,23 @@ async def set_roster_reminder(
 ) -> CapabilitiesOut:
     """When former students are offered for deletion (issue #374); null restores 24 months."""
     teacher.roster_reminder_months = body.roster_reminder_months
+    return await _saved(teacher, db)
+
+
+@router.put("/modules")
+async def set_module_choices(
+    body: ModuleChoicesUpdate, teacher: TeachingTeacher, db: DB
+) -> CapabilitiesOut:
+    """Switch app modules on or off for this account (issue #219); parents and children follow. Answers the module question."""
+    teacher.module_choices = app_modules.normalise_choices(teacher.module_choices or {}, body.choices)
+    teacher.modules_snoozed_until = None
+    return await _saved(teacher, db)
+
+
+@router.post("/modules/snooze")
+async def snooze_module_question(teacher: TeachingTeacher, db: DB) -> CapabilitiesOut:
+    """"Ask me later": the module question waits two days (issue #219)."""
+    teacher.modules_snoozed_until = app_modules.snooze_until()
     return await _saved(teacher, db)
 
 

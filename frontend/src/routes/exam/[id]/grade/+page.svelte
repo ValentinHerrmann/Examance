@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleEnabled } from "#lib/modules/modules";
   // The grade step (issue #236): the full review per student (`submissionId` or `view=full`), an exercise pass (`exercise`), else the landing that opens the MC tab while MC items are open and "By exercise" otherwise.
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -24,7 +25,7 @@
     if (!landing || (!stats && !failed)) return;
     untrack(() => {
       const s = stats ? summarizeMcCheck(stats.items, stats.agentItems) : null;
-      const mcOpen = !!s && s.open - s.agentOpen > 0;
+      const mcOpen = !!s && s.open - s.agentOpen > 0 && moduleEnabled("omr");
       void goto(mcOpen ? mcCheckHref(examId) : gradingStartHref(examId), { replaceState: true });
     });
   });

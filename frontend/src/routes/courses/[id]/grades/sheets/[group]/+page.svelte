@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -57,9 +58,11 @@
   let rows = $derived(items[0] ? planRows({ teams: items[0].teams ?? [], schedule: items[0].schedule ?? [] }, members.map((m) => m.student.id)) : []);
   let graded = $derived(writer.entries.some((e) => items.some((i) => i.id === e.itemId)));
   let title = $derived(items[0]?.rubric?.sheetName ?? items[0]?.title ?? "");
+  // Sending filled sheets belongs to the result-sharing app module (issue #219).
+  let tabs = $derived(TABS.filter((id) => id !== "send" || $moduleOn("result_sharing")));
   let tab = $derived.by<SheetUseTab>(() => {
     const asked = page.url.searchParams.get("tab") as SheetUseTab | null;
-    if (asked && TABS.includes(asked)) return asked;
+    if (asked && tabs.includes(asked)) return asked;
     return graded ? "grade" : "plan";
   });
 
@@ -148,7 +151,7 @@
       {/snippet}
     </PageHeader>
     {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
-    <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={TABS.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id] }))} />
+    <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={tabs.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id] }))} />
 
     <div class="@container flex min-h-0 flex-1 flex-col">
       {#if tab === "sheet"}

@@ -11,6 +11,7 @@ from app.middleware.rate_limit import limiter
 from app.schemas.result_share import ResultDeliveryOut, ResultShareCreate, ResultShareOut
 from app.services import audit as audit_svc
 from app.services import bounces, result_deliveries, result_shares, sealed_rows
+from app.services.capabilities import ensure_module
 from app.services.share_owner import ShareOwner
 
 _HEX64 = r"^[0-9a-f]{64}$"
@@ -42,6 +43,7 @@ async def create_sheet_share(
     body: ResultShareCreate, request: Request, db: DB, owner: SheetOwner, teacher: TeachingTeacher
 ) -> ResultShareOut:
     """Store one student's sealed filled sheet; sent again under their share id it updates that share in place, so the link stays."""
+    ensure_module(teacher, "result_sharing")
     share = await result_shares.create_or_replace(db, teacher.id, owner, body)
     await audit_svc.log(db, request, teacher, "RESULT_SHARED", owner.audit_target)
     return result_shares.to_out(share)

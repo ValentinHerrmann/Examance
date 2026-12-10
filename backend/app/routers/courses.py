@@ -24,7 +24,7 @@ from app.schemas.courses import (
 )
 from app.services import audit as audit_svc
 from app.services import result_deliveries, result_shares, sealed_rows, trash
-from app.services.capabilities import require_server_results_writable
+from app.services.capabilities import require_module, require_server_results_writable
 from app.services.overview_flags import archived_since
 
 router = APIRouter(tags=["courses"], dependencies=[Depends(get_teaching_teacher)])
@@ -175,7 +175,7 @@ async def list_roster_students(db: DB, teacher: TeachingTeacher) -> list[RosterS
 
 @router.put(
     "/roster/students/{student_id}",
-    dependencies=[Depends(require_server_results_writable)],
+    dependencies=[Depends(require_server_results_writable), Depends(require_module("courses"))],
 )
 async def put_roster_student(
     student_id: uuid.UUID, body: RosterStudentIn, db: DB, teacher: TeachingTeacher
@@ -226,7 +226,7 @@ async def list_enrolments(db: DB, teacher: TeachingTeacher) -> list[EnrolmentRes
 
 @router.put(
     "/roster/enrolments/{enrolment_id}",
-    dependencies=[Depends(require_server_results_writable)],
+    dependencies=[Depends(require_server_results_writable), Depends(require_module("courses"))],
 )
 async def put_enrolment(
     enrolment_id: uuid.UUID, body: EnrolmentIn, db: DB, teacher: TeachingTeacher

@@ -26,6 +26,8 @@
   import RosterReminderCard from "#lib/components/settings/RosterReminderCard.svelte";
   import RoomsCard from "#lib/components/settings/RoomsCard.svelte";
   import AgentAccessCard from "#lib/components/settings/AgentAccessCard.svelte";
+  import ModulesCard from "#lib/components/modules/ModulesCard.svelte";
+  import { moduleOn } from "#lib/modules/modules";
   import AccountLogoCard from "#lib/components/logo/AccountLogoCard.svelte";
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
   import { trainingDonationStore } from "#lib/stores/trainingDonation";
@@ -158,16 +160,17 @@
   let navItems = $derived([
     ...(isAdmin ? [] : [
       { id: "group-workspace", label: $t("settings.groups.workspace"), group: true },
+      { id: "features", label: $t("modules.settings.heading") },
       { id: "latex", label: $t("settings.latex.heading") },
-      { id: "omr", label: $t("settings.omr.heading") },
+      ...($moduleOn("omr") ? [{ id: "omr", label: $t("settings.omr.heading") }] : []),
       { id: "logo", label: $t("logo.account.heading") },
       { id: "latex-packages", label: $t("latexPackages.account.heading") },
-      { id: "examtimer", label: $t("settings.examTimer.heading") },
+      ...($moduleOn("exam_timer") ? [{ id: "examtimer", label: $t("settings.examTimer.heading") }] : []),
       { id: "storage-policy", label: $t("settings.storage.heading") },
       ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }] : []),
-      { id: "roster-reminder", label: $t("courses.settings.reminderLabel") },
-      { id: "rooms", label: $t("participation.rooms.heading") },
-      ...(donationAvailable || $trainingDonationStore.enabled
+      ...($moduleOn("courses") ? [{ id: "roster-reminder", label: $t("courses.settings.reminderLabel") }] : []),
+      ...($moduleOn("participation") ? [{ id: "rooms", label: $t("participation.rooms.heading") }] : []),
+      ...($moduleOn("omr") && (donationAvailable || $trainingDonationStore.enabled)
         ? [{ id: "donation", label: $t("settings.donation.heading") }]
         : []),
     ]),
@@ -175,7 +178,7 @@
     { id: "language", label: $t("settings.language.heading") },
     { id: "theme", label: $t("settings.theme.heading") },
     { id: "pen-input", label: $t("settings.penInput.heading") },
-    ...(isAdmin ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
+    ...(isAdmin || !$moduleOn("scan_grading") ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
     { id: "group-account", label: $t("settings.groups.account"), group: true },
     ...accountSections(isAdmin, $isAuthenticated).map((id) => ({ id, label: accountSectionLabel(id) })),
   ]);
@@ -213,6 +216,7 @@
 
         {#if !isAdmin}
         <SettingsGroupHeading id="group-workspace" title={$t("settings.groups.workspace")} />
+        <ModulesCard />
 
         <SettingsForm
           part="latex"
@@ -226,15 +230,17 @@
           serverLatexEnabled={$featuresStore.server_latex === true}
         />
 
-        <OmrDetectionSettingsCard
-          profile={$omrSettingsStore}
-          onSave={(params) => omrSettingsStore.save(params)}
-          onReset={() => omrSettingsStore.reset()}
-        />
+        {#if $moduleOn("omr")}
+          <OmrDetectionSettingsCard
+            profile={$omrSettingsStore}
+            onSave={(params) => omrSettingsStore.save(params)}
+            onReset={() => omrSettingsStore.reset()}
+          />
+        {/if}
 
         <AccountLogoCard />
         <AccountPackagesCard />
-        <ExamTimerSettingCard />
+        {#if $moduleOn("exam_timer")}<ExamTimerSettingCard />{/if}
 
         <SettingsForm
           part="storage"
@@ -255,12 +261,13 @@
 
         <ShareDefaultCard />
 
-        <ReviewMailCard />
+        {#if $moduleOn("objections")}<ReviewMailCard />{/if}
 
-        <RosterReminderCard />
+        {#if $moduleOn("courses")}<RosterReminderCard />{/if}
 
-        <RoomsCard />
+        {#if $moduleOn("participation")}<RoomsCard />{/if}
 
+        {#if $moduleOn("omr")}
         <OmrDonationCard
           enabled={$trainingDonationStore.enabled}
           available={donationAvailable && $featuresStore.training_donation === true}
@@ -268,6 +275,7 @@
           host={apiHost()}
           onChange={(enabled) => trainingDonationStore.setEnabled(enabled)}
         />
+        {/if}
         {/if}
 
         <SettingsGroupHeading id="group-general" title={$t("settings.groups.general")} />
@@ -286,7 +294,7 @@
 
         <PenInputCard scratchOut={!isAdmin} />
 
-        {#if !isAdmin}
+        {#if !isAdmin && $moduleOn("scan_grading")}
           <GradingLayoutCard />
         {/if}
 

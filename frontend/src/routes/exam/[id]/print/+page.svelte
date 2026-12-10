@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   // The Print step (issue #212): the print plan with its jobs and ticks beside the compiled exam (the Exam tab's compile card).
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -390,7 +391,7 @@
           bind:shown
         >
           {#snippet pins()}
-            {#if pinnable}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
+            {#if pinnable && $moduleOn("scan_grading")}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
           {/snippet}
         </PrintPlan>
       </div>

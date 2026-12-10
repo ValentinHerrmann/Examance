@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   // Digital grading (issues #236, #368): MC check, grading by exercise and the whole-exam review as route tabs over one shared check load; the pass, the full review and the MC item have their own back link and no tabs.
   import type { Snippet } from "svelte";
   import { onMount, untrack } from "svelte";
@@ -74,7 +75,8 @@
       label={$t("exam.sidebar.grade")}
       value={active}
       items={[
-        { id: "mc", label: $t("grading.tabs.mc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) },
+        // Without automatic MC detection (issue #219) MC points are typed like any other exercise.
+        ...($moduleOn("omr") ? [{ id: "mc", label: $t("grading.tabs.mc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) }] : []),
         { id: "exercises", label: $t("grading.tabs.exercises"), href: gradingStartHref(examId), icon: faPenToSquare, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
         { id: "full", label: $t("grading.tabs.full"), href: fullReviewStartHref(examId), icon: faUserCheck },
       ]}

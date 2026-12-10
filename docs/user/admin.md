@@ -46,6 +46,8 @@ Under **Accounts** you decide for every account what it may use:
 
 Both AI-agent switches are off for new accounts and domains until you turn them on. Exams and exercises always live on the server. Options an account may not use show as "not enabled" for the teacher. Features can be changed at any time; turning off "student data on the server" makes the app move that teacher's results into their browser the next time it opens. Nothing is lost.
 
+**Visible features** hides parts of the app from an account, the same ones teachers can switch off themselves under [Settings › Features](./settings#features); for a domain they apply to future registrations. Hiding is for a simpler interface; where a feature loads the server or stores personal data, the server also refuses new data for it: course lists, grades, participation notes, scans, MC training donations, results sent to students and objection windows. Existing data stays readable and deletable.
+
 You can also delete accounts here (with the option to keep the exercises without a name).
 
 ![Account management](../screenshots/pitch/14-admin-accounts.jpg)

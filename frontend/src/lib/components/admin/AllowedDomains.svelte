@@ -1,7 +1,7 @@
 <script lang="ts">
   // Always-allowed domains (issue #53): a verified registration from a listed domain is approved on the spot with that domain's features. Changes apply to future registrations only.
   import { faTrash } from "@fortawesome/free-solid-svg-icons";
-  import { DEFAULT_FEATURES, type AccountFeature, type AccountFeatures, type AllowedDomain } from "#lib/api/admin";
+  import { DEFAULT_FEATURES, type AccountFeatures, type AllowedDomain } from "#lib/api/admin";
   import { t } from "#lib/i18n";
   import { Alert, Button, Field, TextInput } from "#lib/components/ui";
   import FeatureMatrix from "./FeatureMatrix.svelte";
@@ -12,7 +12,7 @@
     busy: boolean;
     /** Resolves true when the domain was added, which clears the form. */
     onAdd: (domain: string, features: AccountFeatures) => Promise<boolean>;
-    onToggleFeature: (domain: AllowedDomain, key: AccountFeature, value: boolean) => void;
+    onToggleFeature: (domain: AllowedDomain, change: Partial<AccountFeatures>) => void;
     onRemove: (domain: AllowedDomain) => void;
   }
 
@@ -79,7 +79,7 @@
       <FeatureSwitches
         {features}
         disabled={busy}
-        onChange={(key, value) => (features = { ...features, [key]: value })}
+        onChange={(change) => (features = { ...features, ...change })}
       />
     </fieldset>
     <div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
   import { contentHref } from "#lib/utils/links";
@@ -114,9 +115,13 @@
     {:else}
       <!-- One strip for what belongs to the whole exam: its course (students come from it, issue #374) and the exam tools. -->
       <div class="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-xl border border-line bg-surface-raised p-3">
-        <ExamCoursePanel courseId={exam?.courseId} hasStudents={students.length > 0} disabled={!exam} onSync={() => (syncing = true)} onLink={linkCourse} />
+        {#if $moduleOn("courses")}
+          <ExamCoursePanel courseId={exam?.courseId} hasStudents={students.length > 0} disabled={!exam} onSync={() => (syncing = true)} onLink={linkCourse} />
+        {/if}
         <div class="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+          {#if $moduleOn("exam_timer")}
+            <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} disabled={!exam} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+          {/if}
           {#if exam && hasSeveralVersions(exam)}
             <Button size="sm" variant="outlined" severity="secondary" icon={faLayerGroup} disabled={!students.length} onClick={() => exam && assign?.open(exam, students)}>{$t("versions.assign.action")}</Button>
           {/if}

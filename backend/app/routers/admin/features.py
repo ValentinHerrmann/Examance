@@ -7,6 +7,7 @@ from app.models.allowed_email_domain import AllowedEmailDomain
 from app.models.teacher import Teacher
 from app.schemas.admin import AccountFeatures, AccountFeaturesUpdate
 from app.services import agent_tokens
+from app.services.app_modules import clean_blocked
 
 
 def features_of(row: Teacher | AllowedEmailDomain) -> AccountFeatures:
@@ -17,6 +18,7 @@ def features_of(row: Teacher | AllowedEmailDomain) -> AccountFeatures:
         result_delivery=row.allow_result_delivery,
         agent_access=row.allow_agent_access,
         agent_student_data=row.allow_agent_student_data,
+        blocked_modules=clean_blocked(row.blocked_modules or ()),
     )
 
 
@@ -27,6 +29,7 @@ def apply_features(row: Teacher | AllowedEmailDomain, features: AccountFeatures)
     row.allow_result_delivery = features.result_delivery
     row.allow_agent_access = features.agent_access
     row.allow_agent_student_data = features.agent_student_data
+    row.blocked_modules = clean_blocked(features.blocked_modules) or None
 
 
 def patch_features(row: Teacher | AllowedEmailDomain, change: AccountFeaturesUpdate) -> None:
@@ -43,6 +46,8 @@ def patch_features(row: Teacher | AllowedEmailDomain, change: AccountFeaturesUpd
         row.allow_agent_access = change.agent_access
     if change.agent_student_data is not None:
         row.allow_agent_student_data = change.agent_student_data
+    if change.blocked_modules is not None:
+        row.blocked_modules = clean_blocked(change.blocked_modules) or None
 
 
 async def withdraw_agent_rights(db: AsyncSession, teacher: Teacher) -> None:

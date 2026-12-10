@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { gradingStore } from "#lib/grading/gradingStore";
   import { t } from "#lib/i18n";
@@ -72,7 +73,7 @@
         <!-- MC answers are checked in their own tab, never in the narrow score card (issue #367). -->
         {#if locked && submissionId}
           <CrossLink href={mcCheckHref(examId, { submissionId, exerciseId: ex.id, queue: "all" })} title={$t("grading.scoreEntry.mcCheckHint")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
-        {:else if mc}
+        {:else if mc && $moduleOn("omr")}
           <!-- No reading the MC check could open: its overview, and the score is typed here. -->
           <CrossLink href={mcCheckHref(examId)} title={$t("grading.scoreEntry.mcCheckNoReading")} class="text-xs">{$t("grading.scoreEntry.mcCheck")}</CrossLink>
         {/if}

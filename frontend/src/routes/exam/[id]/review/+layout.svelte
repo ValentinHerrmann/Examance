@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   // The Review step (issue #276): Send to students and Objections as route tabs.
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
@@ -23,7 +24,7 @@
     value={active}
     items={[
       { id: "share", label: $t("exam.review.tabShare"), href: shareHref(examId), icon: actionIcons.share },
-      { id: "objections", label: $t("exam.review.tabObjections"), href: reviewsHref(examId), icon: faCommentDots, ...(objections ? { count: objections } : {}) },
+      ...($moduleOn("objections") ? [{ id: "objections", label: $t("exam.review.tabObjections"), href: reviewsHref(examId), icon: faCommentDots, ...(objections ? { count: objections } : {}) }] : []),
     ]}
   />
 </div>

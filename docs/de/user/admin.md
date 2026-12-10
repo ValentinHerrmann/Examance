@@ -46,6 +46,8 @@ Unter **Konten** legen Sie für jedes Konto fest, was es nutzen darf:
 
 Beide KI-Agenten-Schalter sind für neue Konten und Domains aus, bis Sie sie einschalten. Prüfungen und Aufgaben liegen immer auf dem Server. Optionen, die ein Konto nicht nutzen darf, zeigt die App der Lehrkraft als „nicht freigeschaltet“ an. Funktionen lassen sich jederzeit ändern; schalten Sie „Schülerdaten auf dem Server“ ab, verschiebt die App die Ergebnisse dieser Lehrkraft beim nächsten Öffnen in ihren Browser. Dabei geht nichts verloren.
 
+**Sichtbare Funktionen** blendet Teile der App für ein Konto aus, dieselben, die Lehrkräfte unter [Einstellungen › Funktionen](./settings#features) selbst abschalten können; bei einer Domain gilt das für künftige Registrierungen. Ausblenden dient einer schlichteren Oberfläche; wo eine Funktion den Server belastet oder personenbezogene Daten speichert, lehnt der Server auch neue Daten dazu ab: Kurslisten, Noten, Mitarbeitsnotizen, Scans, MC-Trainingsspenden, an Schüler gesendete Ergebnisse und Einspruchsfristen. Vorhandene Daten bleiben lesbar und löschbar.
+
 Hier können Sie auch Konten löschen (mit der Option, die Aufgaben ohne Namen zu behalten).
 
 ![Kontenverwaltung](../../screenshots/pitch/14-admin-accounts.jpg)

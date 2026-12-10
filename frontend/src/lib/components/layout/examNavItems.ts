@@ -13,6 +13,8 @@ import {
     faLayerGroup,
 } from '@fortawesome/free-solid-svg-icons';
 import type { TranslationKey } from '#lib/i18n';
+import type { ModuleName } from '#lib/stores/capabilities';
+import { EXAM_STEP_MODULES } from '#lib/modules/modules';
 
 /** Exam steps in flow order: the one list behind the sidebar, the phone drawer, the "Next" button and the exam-list cards (issue #212). */
 export type ExamStep = 'overview' | 'content' | 'layout' | 'students' | 'print' | 'scan' | 'grade' | 'manual' | 'results' | 'review' | 'export';
@@ -50,14 +52,41 @@ export const EXAM_STEPS: { step: ExamStep; suffix: string; labelKey: Translation
     { step: 'export', suffix: '/export', labelKey: 'exam.sidebar.export', icon: faBoxArchive },
 ];
 
-/** The step's number as shown ("1"…"4", "5A", "6A", "B", "7"…"9"); null for the overview. Branch B replaces the whole of A, so it has a letter only and the steps after it count on from A. */
-export function stepNumber(step: ExamStep): string | null {
-    const index = EXAM_STEPS.findIndex((s) => s.step === step);
-    const entry = EXAM_STEPS[index];
+/** Looks up whether an app module is on (issue #219); `$moduleOn` from `lib/modules/modules.ts`. */
+export type ModuleLookup = (name: ModuleName) => boolean;
+const allOn: ModuleLookup = () => true;
+
+/** A step of a switched-off app module is left out entirely (issue #219). */
+export function stepHidden(step: ExamStep, moduleOn: ModuleLookup = allOn): boolean {
+    return (EXAM_STEP_MODULES[step] ?? []).some((name) => !moduleOn(name));
+}
+
+/** The steps this account shows, in flow order. */
+export function visibleExamSteps(moduleOn: ModuleLookup = allOn): typeof EXAM_STEPS {
+    return EXAM_STEPS.filter((s) => !stepHidden(s.step, moduleOn));
+}
+
+/** Whether A and B are both shown as alternatives; without A (scan grading off) B is an ordinary step. */
+export function stepsBranch(moduleOn: ModuleLookup = allOn): boolean {
+    const visible = visibleExamSteps(moduleOn);
+    return visible.some((s) => s.branch === 'A') && visible.some((s) => s.branch === 'B');
+}
+
+/** The step's branch as shown: none when the other branch is hidden. */
+export function shownBranch(step: ExamStep, moduleOn: ModuleLookup = allOn): StepBranch | undefined {
+    return stepsBranch(moduleOn) ? EXAM_STEPS.find((s) => s.step === step)?.branch : undefined;
+}
+
+/** The step's number as shown ("1"…"4", "5A", "6A", "B", "7"…"9"); null for the overview. Branch B replaces the whole of A, so it has a letter only and the steps after it count on from A. Hidden steps are not counted. */
+export function stepNumber(step: ExamStep, moduleOn: ModuleLookup = allOn): string | null {
+    const visible = visibleExamSteps(moduleOn);
+    const branched = stepsBranch(moduleOn);
+    const index = visible.findIndex((s) => s.step === step);
+    const entry = visible[index];
     if (!entry || step === 'overview') return null;
-    if (entry.branch === 'B') return 'B';
-    const n = EXAM_STEPS.slice(1, index + 1).filter((s) => s.branch !== 'B').length;
-    return entry.branch ? `${n}${entry.branch}` : String(n);
+    if (branched && entry.branch === 'B') return 'B';
+    const n = visible.slice(1, index + 1).filter((s) => !(branched && s.branch === 'B')).length;
+    return branched && entry.branch ? `${n}${entry.branch}` : String(n);
 }
 
 export function examStepHref(examId: string, step: ExamStep): string {
@@ -71,13 +100,14 @@ export function stepDisabledReason(step: ExamStep, digitalGrading: boolean | und
     return EXAM_STEPS.find((s) => s.step === step)?.branch === 'A' ? 'exam.layout.grading.off' : null;
 }
 
-export function examNavItems(examId: string, pathname: string, digitalGrading?: boolean): ExamNavItem[] {
+export function examNavItems(examId: string, pathname: string, digitalGrading?: boolean, moduleOn: ModuleLookup = allOn): ExamNavItem[] {
     const base = `/exam/${encodeURIComponent(examId)}`;
-    return EXAM_STEPS.map(({ step, suffix, labelKey, hintKey, icon, branch }) => {
+    return visibleExamSteps(moduleOn).map(({ step, suffix, labelKey, hintKey, icon }) => {
+        const branch = shownBranch(step, moduleOn);
         const href = base + suffix;
         const active =
             step === 'overview' ? pathname === base || pathname === `${base}/` : pathname.startsWith(href);
         const disabledReason = stepDisabledReason(step, digitalGrading) ?? undefined;
-        return { step, number: stepNumber(step), branch, href, labelKey, hintKey, icon, active, disabledReason };
+        return { step, number: stepNumber(step, moduleOn), branch, href, labelKey, hintKey: branch ? hintKey : undefined, icon, active, disabledReason };
     });
 }

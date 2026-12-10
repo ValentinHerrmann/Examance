@@ -8,6 +8,27 @@ Die **Einstellungen** (dorthin führt auch die Angabe **Daten** in der Navigatio
 
 ![Speicherort in den Einstellungen](../../screenshots/guide/settings-storage.jpg)
 
+## Funktionen {#features}
+
+Examance kann vieles, und nicht alle brauchen alles. Unter **Arbeitsbereich › Funktionen** schalten Sie aus, was Sie nicht nutzen; Menüs, Prüfungsschritte, Aufgaben auf der Startseite und Einstellungen dazu verschwinden. Ihre Daten bleiben erhalten und sind wieder da, sobald Sie die Funktion einschalten. Die Auswahl gehört zu Ihrem Konto und gilt in jedem Browser.
+
+| Funktion | Wenn aus |
+|---|---|
+| **Kurse** | kein Menü Kurse und kein Kursbereich auf der Startseite; Prüfungen bekommen ihre Schüler nur aus eingegebenen oder importierten Listen |
+| **Notenbuch & Bewertungsbögen** | kein Reiter Noten in Kursen und keine Bibliothek der Bewertungsbögen |
+| **Mitarbeit & Sitzpläne** | kein Reiter Mitarbeit und keine Räume |
+| **Korrektur** | Prüfungen enden mit Drucken und Export: keine Schritte für Korrektur, Ergebnisse und Versand |
+| **Korrektur am Bildschirm (Scans)** | kein Hochladen von Scans und keine Korrektur am Bildschirm; Sie tippen die Punkte von Papierkorrekturen ein, und neue Prüfungen sind für die Papierkorrektur eingerichtet |
+| **Automatische MC-Erkennung** | hochgeladene Scans werden nicht auf Kreuze geprüft, und es gibt keine MC-Kontrolle; MC-Punkte tippen Sie wie andere Aufgaben ein |
+| **Auswertungen** | kein Menü Auswertungen (die Ergebnisse einer Prüfung bleiben) |
+| **Ergebnisse an Schüler senden** | kein Versandschritt für Prüfungen und Bewertungsbögen |
+| **Einsprüche** | Ergebnisse gehen ohne Einspruchsmöglichkeit hinaus |
+| **Examtimer** | keine Timer-Knöpfe |
+
+Manche Funktionen brauchen andere: Wer eine einschaltet, schaltet mit ein, was sie braucht (die MC-Erkennung braucht die Korrektur am Bildschirm, diese die Korrektur), und wer eine ausschaltet, schaltet mit aus, was auf ihr aufbaut. Eine Funktion, die Ihre Administration abgeschaltet hat, erscheint ausgegraut.
+
+Nach dem Update, das diese Schalter bringt, und immer wenn ein späteres Update eine Funktion hinzufügt, fragt Examance Sie einmal, welche Funktionen Sie nutzen möchten. **In 2 Tagen erinnern** verschiebt die Frage.
+
 ## Speicherort {#storage}
 
 *Gehört zu Ihrem Konto.* Legt fest, wo die **Ergebnisse** (Schülerdaten, Abgaben mit Scans, Punkte) liegen. Aufgaben und Prüfungen liegen immer auf dem Server.
