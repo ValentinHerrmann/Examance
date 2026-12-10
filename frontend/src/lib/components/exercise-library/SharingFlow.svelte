@@ -83,7 +83,7 @@
       const res = await bulkSetSharing(bulkMode === "bulkShare");
       onNotice(
         bulkMode === "bulkShare"
-          ? translate("exercises.sharing.bulk.sharedDone", { groups: res.groups, skipped: res.skippedCopies })
+          ? translate("exercises.sharing.bulk.sharedDone", { groups: res.groups })
           : translate("exercises.sharing.bulk.unsharedDone", { groups: res.groups }),
       );
       bulkMode = null;

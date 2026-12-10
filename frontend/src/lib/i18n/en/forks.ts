@@ -4,6 +4,7 @@ export const forks: Translations['forks'] = {
     forkedFrom: 'Forked from {email}',
     fork: 'Fork',
     original: 'Original',
+    headOwn: 'Your original',
     headUnavailable: 'Original no longer shared',
     lastShared: 'Last shared version',
     showForks: '{count} fork(s) with own changes',

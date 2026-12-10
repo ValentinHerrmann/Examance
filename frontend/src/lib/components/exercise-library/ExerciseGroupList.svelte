@@ -2,11 +2,13 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { usageKey, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
-  import { getGroupRepresentative, groupFlags, groupIsCopy, groupIsShared, variantPoints, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { getGroupRepresentative, groupExercises, groupFlags, groupIsShared, variantPoints, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { sectionByFlags, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import FavoriteToggle from "#lib/components/common/FavoriteToggle.svelte";
-  import type { SyncStatus } from "#lib/api/exerciseSharing";
+  import type { SharedExercise, SyncStatus } from "#lib/api/exerciseSharing";
+  import type { NetworkRole } from "#lib/sharing/forkNetwork";
+  import ForkNetworkList from "#lib/components/forks/ForkNetworkList.svelte";
   import type { PendingForGroup } from "#lib/api/exerciseContributions";
   import { t } from "#lib/i18n";
   import {
@@ -23,6 +25,7 @@
     faLinkSlash,
     faCopy,
     faCodePullRequest,
+    faCodeBranch,
     faFileZipper
   } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, CollapsibleSection, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
@@ -81,8 +84,8 @@
   /** Other accounts' exercises (issue #65): preview and copy only. */
   interface SharedProps extends CommonProps {
     mode: "shared";
-    /** The sharer's e-mail by group id. */
-    sharedBy?: Map<string, string>;
+    /** Every shared row: sharer and fork network (issue #251) of each group. */
+    rows?: SharedExercise[];
     onCopy: (group: ExerciseGroup) => void;
     /** Group id of a copy in progress. */
     copyingGroupId?: string;
@@ -104,6 +107,20 @@
     if (section.kind === "favorites") return $t("common.listSections.favorites");
     return section.kind === "archive" ? $t("common.listSections.archive") : $t("common.listSections.all");
   }
+
+  let sharedRowOf = $derived(new Map((shared?.rows ?? []).map((r) => [r.exercise.id, r])));
+  const rowOf = (group: ExerciseGroup) => sharedRowOf.get(getGroupRepresentative(group).id);
+  /** Filters may hide a network's original: it (or its last shared version) stays beside matching forks, so the list never calls it gone. */
+  let sharedItems = $derived.by(() => {
+    if (!shared) return [];
+    const roots = new Set(filteredGroups.map((g) => rowOf(g)?.network?.rootId));
+    const shown = new Set(filteredGroups.map((g) => g.groupId));
+    const peers = groupExercises((shared.rows ?? []).map((r) => r.exercise)).filter((g) => {
+      const network = rowOf(g)?.network;
+      return !!network && network.role !== "fork" && roots.has(network.rootId) && !shown.has(g.groupId);
+    });
+    return [...filteredGroups, ...peers];
+  });
 
   const variantPillBase =
     "rounded-xl border border-line bg-surface-sunken px-2 py-0.5 text-xs text-muted";
@@ -239,7 +256,7 @@
     title={$t("exercises.groupList.duplicateTitle")}
     onClick={() => o.onDuplicate(group, rep)}
   >{$t("common.duplicate")}</Button>
-  {#if (sharingEnabled && !groupIsCopy(group)) || groupIsShared(group)}
+  {#if sharingEnabled || groupIsShared(group)}
     <Button
       variant="outlined"
       severity="secondary"
@@ -311,15 +328,13 @@
       {/each}
     </div>
   {:else}
-    <div class="flex flex-col gap-2 xl:gap-3">
-      {#each filteredGroups as group (group.groupId)}
-        {@render groupCard(group, true)}
-      {/each}
-    </div>
+    <ForkNetworkList items={sharedItems} networkOf={(g) => rowOf(g)?.network ?? null} keyOf={(g) => g.groupId}>
+      {#snippet item(group, role)}{@render groupCard(group, true, role)}{/snippet}
+    </ForkNetworkList>
   {/if}
 {/if}
 
-{#snippet groupCard(group: ExerciseGroup, anchor: boolean)}
+{#snippet groupCard(group: ExerciseGroup, anchor: boolean, role: NetworkRole | null = null)}
       {@const rep = getGroupRepresentative(group)}
       {@const variantCount = group.variants.size}
       {@const isExpanded = !!expandedGroups[group.groupId]}
@@ -352,7 +367,10 @@
             <Badge>{variantCount !== 1 ? $t("exercises.groupList.variantCountPlural", { count: variantCount }) : $t("exercises.groupList.variantCountSingular", { count: variantCount })}</Badge>
           {/if}
           {#if shared}
-            <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: shared.sharedBy?.get(group.groupId) ?? "" })}</Badge>
+            {@const row = rowOf(group)}
+            <Badge severity="contrast">{$t("exercises.sharing.sharedBy", { email: row?.sharedByEmail ?? "" })}</Badge>
+            {#if role === "fork"}<Badge icon={faCodeBranch}>{$t("forks.fork")}</Badge>{/if}
+            {#if row?.network?.forkedFromEmail}<Badge>{$t("forks.forkedFrom", { email: row.network.forkedFromEmail })}</Badge>{/if}
           {:else if own}
             {@render ownBadges(group, own)}
           {/if}

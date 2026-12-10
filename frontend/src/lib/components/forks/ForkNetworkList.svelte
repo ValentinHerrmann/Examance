@@ -34,7 +34,7 @@
         {@render item(group.head, "head")}
       {:else}
         <div class="flex min-w-0 flex-col gap-2 rounded-lg border border-dashed border-line p-3">
-          <p class="m-0 text-sm text-muted">{$t("forks.headUnavailable")}</p>
+          <p class="m-0 text-sm text-muted">{group.headState === "own" ? $t("forks.headOwn") : $t("forks.headUnavailable")}</p>
           {#if group.lastShared}
             <Badge size="xs">{$t("forks.lastShared")}</Badge>
             {@render item(group.lastShared, "last_shared")}

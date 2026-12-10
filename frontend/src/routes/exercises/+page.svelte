@@ -135,7 +135,6 @@
   const exercisePreview = createLibraryPreviewFlow();
 
   let sharedExercises = $derived(sharedRows.map((r) => r.exercise));
-  let sharedBy = $derived(new Map(sharedRows.map((r) => [r.exercise.exerciseGroupId ?? "", r.sharedByEmail])));
   /** The list the filters apply to: the own library or what others share. */
   let viewExercises = $derived(activeView === "shared" ? sharedExercises : exercises);
 
@@ -475,7 +474,7 @@
       expandedGroups={$expandedGroups}
       onToggleGroup={expandedGroups.toggle}
       onPreview={exercisePreview.open}
-      {sharedBy}
+      rows={sharedRows}
       onCopy={(group) => sharingFlow?.copy(group)}
       {copyingGroupId}
     />
