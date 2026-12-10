@@ -23,6 +23,8 @@ export interface SignupUse {
   items: readonly GradeItemRecord[];
   /** Active members, class-list order. */
   members: readonly CourseMember[];
+  /** Students with a grade on the use: never on the link, and claimed so a forged submit is refused (`gradedStudents`). */
+  gradedIds: ReadonlySet<string>;
   key: CryptoKey | null;
 }
 
@@ -77,7 +79,7 @@ function settingsOf(o: Opened): SignupSettings {
 
 function headerFor(use: SignupUse, plan: SheetPlan, handleOf: Map<string, string>, settings: SignupSettings): SignupHeader {
   const byId = new Map(use.members.map((m) => [m.student.id, m.student]));
-  const students = freeStudentIds(plan, idsOf(use)).map((id) => ({ h: handleOf.get(id) ?? '', name: formatStudentName(byId.get(id)?.studentName) || '?' }));
+  const students = freeStudentIds(plan, idsOf(use), use.gradedIds).map((id) => ({ h: handleOf.get(id) ?? '', name: formatStudentName(byId.get(id)?.studentName) || '?' }));
   return { v: 1, title: use.title, courseTitle: use.courseTitle, students, minSize: settings.minSize, maxSize: settings.maxSize, askTopic: settings.askTopic, question: settings.question || undefined };
 }
 
@@ -98,7 +100,7 @@ async function writeLink(use: SignupUse, scopeKey: string, link: ShareLink, cont
 async function publish(use: SignupUse, o: Opened, settings: SignupSettings): Promise<SignupLinkState> {
   const plan = planOf(use.items);
   const handleOf = await handles(o.link.shareId, use);
-  const free = new Set(freeStudentIds(plan, idsOf(use)));
+  const free = new Set(freeStudentIds(plan, idsOf(use), use.gradedIds));
   const grouped = idsOf(use).filter((id) => !free.has(id)).map((id) => handleOf.get(id) ?? '');
   const diff = claimDiff(o.info.claims, grouped);
   if (diff.add.length || diff.remove.length) await changeSignupClaims(use.courseId, o.scopeKey, diff);
@@ -137,7 +139,7 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
       if (team) teams.push(team);
     }
     let items = [...use.items];
-    const applied = applyTeams(planOf(items), idsOf(use), teams, studentOf, (n) => translate('gradebook.teams.name', { n }));
+    const applied = applyTeams(planOf(items), idsOf(use), teams, studentOf, (n) => translate('gradebook.teams.name', { n }), use.gradedIds);
     if (applied.added) {
       const normal = { teams: applied.plan.teams, schedule: planRows(applied.plan, idsOf(use)).map((r) => r.slot) };
       items = await saveSheetPlan(items, normal, use.key);

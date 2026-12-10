@@ -117,9 +117,9 @@ export interface SignupContent {
   expiresAt: string;
 }
 
-/** Public: 404 `ERR_SIGNUP_NOT_FOUND` for unknown, closed, expired or wrong links alike. */
-export async function openSignupLink(linkId: string, lookup: Uint8Array): Promise<SignupContent> {
-  const out = await api.post<{ header: SealedOut; taken: string[]; min_size: number; max_size: number; codes_required: boolean; expires_at: string }>(`/signups/${linkId}/open`, { lookup_b64: uint8ArrayToBase64(lookup) }, quiet);
+/** Public: 404 `ERR_SIGNUP_NOT_FOUND` for unknown, closed, expired or wrong links alike; 403 `ERR_SIGNUP_CODE` without a valid code where codes are required (nothing is shown before). */
+export async function openSignupLink(linkId: string, lookup: Uint8Array, code: string | null = null): Promise<SignupContent> {
+  const out = await api.post<{ header: SealedOut; taken: string[]; min_size: number; max_size: number; codes_required: boolean; expires_at: string }>(`/signups/${linkId}/open`, { lookup_b64: uint8ArrayToBase64(lookup), code }, quiet);
   return { header: sealedIn(out.header), taken: out.taken, minSize: out.min_size, maxSize: out.max_size, codesRequired: out.codes_required, expiresAt: out.expires_at };
 }
 

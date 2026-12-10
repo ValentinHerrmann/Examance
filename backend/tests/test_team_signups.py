@@ -112,6 +112,15 @@ async def test_codes_are_spent_once_and_closing_answers_404(client: AsyncClient,
     cookies = dict(client.cookies)
 
     client.cookies.clear()
+    open_url = f"/api/v1/signups/{link_id}/open"
+    for code in (None, "WRONG-CODE"):
+        refused = await client.post(open_url, json={"lookup_b64": _b64(lookup), "code": code})
+        assert refused.status_code == 403
+        assert "header" not in refused.text
+    opened = await client.post(open_url, json={"lookup_b64": _b64(lookup), "code": "abcd efgh"})
+    assert opened.status_code == 200
+    # Opening checks the code without spending it.
+    assert (await client.post(open_url, json={"lookup_b64": _b64(lookup), "code": "ABCDEFGH"})).status_code == 200
     url = f"/api/v1/signups/{link_id}/submit"
     assert (await client.post(url, json=_team(lookup, [A, B]))).status_code == 403
     assert (await client.post(url, json=_team(lookup, [A, B], "WRONG-CODE"))).status_code == 403

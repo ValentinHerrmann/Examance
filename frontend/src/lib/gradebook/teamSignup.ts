@@ -62,9 +62,9 @@ export function sanitizeTeam(payload: unknown): SignupTeam | null {
 }
 
 /** Students the teacher has not put into a group, in class-list order. */
-export function freeStudentIds(plan: SheetPlan, activeIds: readonly string[]): string[] {
+export function freeStudentIds(plan: SheetPlan, activeIds: readonly string[], graded: ReadonlySet<string> = new Set()): string[] {
   const grouped = new Set(planRows(plan, activeIds).flatMap((r) => (r.team ? r.studentIds : [])));
-  return activeIds.filter((id) => !grouped.has(id));
+  return activeIds.filter((id) => !grouped.has(id) && !graded.has(id));
 }
 
 export interface AppliedTeams {
@@ -75,13 +75,13 @@ export interface AppliedTeams {
   skipped: number;
 }
 
-/** Adds each submitted team as a new group with its topic and note; members the teacher has grouped meanwhile stay where they are. */
-export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams: readonly SignupTeam[], studentOf: ReadonlyMap<string, string>, nameOf: (n: number) => string): AppliedTeams {
+/** Adds each submitted team as a new group with its topic and note; members the teacher has grouped meanwhile, and students with a grade on the use (*graded*), stay where they are. */
+export function applyTeams(plan: SheetPlan, activeIds: readonly string[], teams: readonly SignupTeam[], studentOf: ReadonlyMap<string, string>, nameOf: (n: number) => string, graded: ReadonlySet<string> = new Set()): AppliedTeams {
   let next = plan;
   let added = 0;
   let skipped = 0;
   for (const team of teams) {
-    const free = new Set(freeStudentIds(next, activeIds));
+    const free = new Set(freeStudentIds(next, activeIds, graded));
     const memberIds = team.members.map((h) => studentOf.get(h)).filter((id): id is string => !!id && free.has(id));
     if (memberIds.length === 0) {
       skipped++;

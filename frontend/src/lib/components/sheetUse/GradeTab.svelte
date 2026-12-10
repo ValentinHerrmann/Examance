@@ -151,7 +151,7 @@
       const status = $t("gradebook.rubric.appliesToGroup", { name: group.name, count: activeMembers(group).length });
       return { cell, status, onSet: (c) => void forTeam(item, group.id, { [rowId]: c }) };
     }
-    if (cell?.fromTeam) return { ...own, status: $t("gradebook.rubric.fromTeam", { name: group.name }) };
+    if (cell?.fromTeam === group.id) return { ...own, status: $t("gradebook.rubric.fromTeam", { name: group.name }) };
     const groupCell = teamValues(group, item.id, writer.entries)[rowId];
     if (!groupCell || sameCell(cell, groupCell)) return own;
     return { ...own, status: $t("gradebook.rubric.differs", { name: group.name }), reset: () => void forStudent(item, sid, { [rowId]: { ...groupCell, fromTeam: group.id } }) };

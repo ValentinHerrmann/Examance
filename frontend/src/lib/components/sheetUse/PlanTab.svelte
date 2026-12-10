@@ -15,6 +15,9 @@
   import { featuresStore } from "#lib/stores/capabilities";
   import PlanProjector from "./PlanProjector.svelte";
   import SignupPanel from "./SignupPanel.svelte";
+  import RegradeWarning from "./RegradeWarning.svelte";
+  import type { MarkWriter } from "#lib/gradebook/markWriter.svelte";
+  import { deletesGrades, gradedStudents, inheritWrites, planImpact, type RegradeImpact } from "#lib/gradebook/teamRegrade";
 
   interface Props {
     items: readonly GradeItemRecord[];
@@ -36,15 +39,17 @@
     signup: SignupLinkState | null | undefined;
     signupError?: string;
     onSignup: (state: SignupLinkState | null) => void;
+    /** The page's grade writer: group edits delete or hand over grades through it (`teamRegrade.ts`). */
+    writer: MarkWriter;
   }
 
-  let { items, members, readonly = false, title, courseTitle, seating, seatNames, keyOf, onSaved, courseId, group, signup, signupError = "", onSignup }: Props = $props();
+  let { items, members, readonly = false, title, courseTitle, seating, seatNames, keyOf, onSaved, courseId, group, signup, signupError = "", onSignup, writer }: Props = $props();
 
   const ids = () => members.map((m) => m.student.id);
   /** The plan as edited; stored normalised, so a reload shows the same rows. */
   let plan = $state.raw<SheetPlan>(untrack(() => ({ teams: items[0]?.teams ?? [], schedule: items[0]?.schedule ?? [] })));
 
-  const signupUse = (current: readonly GradeItemRecord[] = items) => ({ courseId, courseTitle, group, title, items: current, members, key: keyOf() });
+  const signupUse = (current: readonly GradeItemRecord[] = items) => ({ courseId, courseTitle, group, title, items: current, members, gradedIds: gradedStudents(current, writer.entries), key: keyOf() });
 
   const autosave = createAutosave({
     run: async () => {
@@ -70,9 +75,39 @@
     projecting = true;
   }
 
+  /** A group edit that would delete grades waits for the teacher's confirmation. */
+  let pending = $state.raw<{ next: SheetPlan; impact: RegradeImpact } | null>(null);
+  let regradeBusy = $state(false);
+  let regradeError = $state("");
+
   function change(next: SheetPlan) {
+    const impact = planImpact(plan, next, ids(), items, writer.entries);
+    if (deletesGrades(impact)) pending = { next, impact };
+    else if (impact.inherit.length) void regroup(next, impact);
+    else {
+      plan = next;
+      autosave.schedule();
+    }
+  }
+
+  /** Grades first, then the plan: a failed grade write leaves the groups as they were, so grades and groups never drift apart. */
+  async function regroup(next: SheetPlan, impact: RegradeImpact): Promise<boolean> {
+    const done = await writer.regroup(items, impact.cleared.map((c) => c.studentId), inheritWrites(impact, items, writer.entries));
+    if (!done) return false;
     plan = next;
     autosave.schedule();
+    await autosave.flush();
+    return true;
+  }
+
+  async function confirmRegrade() {
+    if (!pending) return;
+    regradeBusy = true;
+    regradeError = "";
+    const ok = await regroup(pending.next, pending.impact);
+    regradeBusy = false;
+    if (ok) pending = null;
+    else regradeError = $t("gradebook.regrade.failed");
   }
 
   onDestroy(() => void autosave.flush());
@@ -94,4 +129,8 @@
   <PlanProjector {title} context={courseTitle} {plan} {members} {seating} {seatNames} {readonly} onChange={change} onExit={() => (projecting = false)}>
     {#snippet status()}<SaveStatus status={$autosave} />{/snippet}
   </PlanProjector>
+{/if}
+
+{#if pending}
+  <RegradeWarning impact={pending.impact} {members} busy={regradeBusy} error={regradeError} onConfirm={() => void confirmRegrade()} onCancel={() => ((pending = null), (regradeError = ""))} />
 {/if}

@@ -33,6 +33,19 @@ Per row, overridden by its section's `teamMode`; absent = `DEFAULT_TEAM_MODE` (`
 
 The item PUT answers a racing first insert of one item id with `409 ERR_GRADE_ITEM_EXISTS` (`serverWrite` `retryCode` sends it again as an update); an entry write whose student already has a grade on the item (`ERR_GRADE_ENTRY_EXISTS`, a stale view) is moved onto the stored entry's id by `saveMark`.
 
+## Group edits and grades
+
+Team grades live only as per-student cells tagged `fromTeam` (issue #434), so every plan edit goes through `PlanTab.change`, which asks `gradebook/teamRegrade.planImpact` what it does to grades:
+
+| Edit | Grades |
+|---|---|
+| A student changes group (leaves, moves, solo ↔ group) and has a grade on the use | every grade of theirs on the use is deleted |
+| …into a graded group | they take over its shared rows (`inheritCells`, read from the members who stayed); individual rows stay empty |
+| A graded group is removed, replaced (make groups, Artemis import) or loses all its original members | its whole grading is deleted |
+| Remaining members of a group that lost or gained members | kept |
+
+An edit that deletes anything waits for `RegradeWarning` (danger dialog listing per student and group what goes); `MarkWriter.regroup` then deletes as one trash group and writes the inherited cells, and only then is the plan stored, so a failed write leaves groups and grades as they were. An edit that only hands over values runs without asking.
+
 ## Sharing
 
 Gated by `exercise_sharing`, as exercises. Share/unshare (`PUT /{id}/sharing`; a copy is never shared as one's own), `GET /shared` (never names the owner), `POST /{id}/copy`, `POST /{id}/resync`: takes the source when the copy is unchanged since the last sync (`synced_fingerprint`, canonical JSON SHA-256), else `409 ERR_CRITERION_SHEET_CHANGED` unless `force`. No contributions.

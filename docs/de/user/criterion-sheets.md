@@ -61,6 +61,8 @@ Gruppen legen Sie im Reiter **Plan** an; sie gelten für alle Noten des Bogens. 
 - **Gemeinsam**: ein Wert für die ganze Gruppe. Sie können ihn auch bei einem Mitglied ändern; die Änderung gilt dann für die ganze Gruppe.
 - **Einzeln**: Jede Schülerin und jeder Schüler wird für sich bewertet. Diese Zeilen erscheinen nicht bei der Gruppe; wählen Sie dafür einen Schüler.
 
+**Gruppen nach der Bewertung ändern.** Würde eine Änderung im Plan Bewertungen löschen, fragt Examance vorher und zeigt genau, was gelöscht wird. Wer eine bewertete Gruppe verlässt, verliert alle Bewertungen für dieses Referat oder Projekt; der Rest der Gruppe behält seine. Wer in eine bewertete Gruppe wechselt, übernimmt die Werte der Gruppe; Einzelkriterien bleiben leer. Eine bewertete Gruppe entfernen, **Gruppen bilden** und ein Artemis-Import löschen die Bewertung der ersetzten Gruppen. Gelöschte Bewertungen landen im [Papierkorb](trash.md).
+
 ### Artemis-Teamdateien {#artemis}
 
 **Aus Artemis importieren** im Reiter Plan übernimmt die Gruppen aus einem Artemis-Teamexport (eine JSON-Liste mit `teamName`, `username`, `firstName`, `lastName`). Jeder Eintrag wird über den Artemis-Benutzernamen einem Schüler des Kurses zugeordnet, sonst über den Namen; eine Vorschau zeigt die Gruppen, Einträge ohne oder mit mehreren passenden Schülern und Schüler ohne Gruppe. **Übernehmen** ersetzt alle Gruppen. **Für Artemis exportieren** unter **Drucken / Exportieren** schreibt dasselbe Format. Benutzernamen kommen aus einer importierten Teamdatei oder beim Laden der Klassenliste aus Artemis; wer keinen hat, bekommt ein leeres `username`, und Examance fragt vor dem Export nach.
@@ -73,8 +75,9 @@ Pro Gruppe öffnet eine Person den Link, wählt alle Mitglieder aus, sich selbst
 
 Die Gruppen erscheinen als neue Gruppen im Plan, sobald Sie das Referat oder Projekt öffnen, mit Thema und Antwort auf der Gruppenkarte. Eine Gruppe, deren Mitglieder Sie inzwischen alle eingeteilt haben, wird nicht übernommen.
 
-- Wer den Link hat, sieht die Namen der Schüler ohne Gruppe. Teilen Sie ihn nur mit der Klasse.
-- Mit **Nur mit Einmal-Code anmelden** drucken Sie Codes (**Codes drucken**) und geben jeder Gruppe einen; jeder Code gilt einmal.
+- Wer den Link hat, sieht die Namen der Schüler ohne Gruppe. Teilen Sie ihn nur mit der Klasse. Die Schüler tippen mindestens 3 Buchstaben eines Namens, um Mitschüler zu finden.
+- Mit **Nur mit Einmal-Code anmelden** drucken Sie Codes (**Codes drucken**) und geben jeder Gruppe einen; jeder Code gilt einmal. Dann zeigt der Link erst nach einem gültigen Code Namen an.
+- Schüler, die für dieses Referat oder Projekt schon eine Bewertung haben, stehen nicht auf dem Link; teilen Sie sie selbst ein.
 - **Link schließen** beendet die Anmeldung; bereits angemeldete Gruppen bleiben im Plan. Ihre Administration kann die Funktion für Ihr Konto abschalten.
 
 ## Teilen {#sharing}

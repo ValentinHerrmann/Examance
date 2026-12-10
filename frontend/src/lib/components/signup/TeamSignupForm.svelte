@@ -1,35 +1,36 @@
 <script lang="ts">
-  /** The student's side of a team sign-up link (issue #434): pick the team from the free classmates, optional topic and answer, optional code, then a loud confirmation. */
-  import { faPaperPlane } from "@fortawesome/free-solid-svg-icons";
+  /** The student's side of a team sign-up link (issue #434): search classmates (from 3 letters, never the whole list), pick the team, optional topic and answer, then a loud confirmation. */
+  import { faPaperPlane, faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Button, Checkbox, ConfirmDialog, Field, TextInput } from "#lib/components/ui";
+  import { Alert, Button, Checkbox, ConfirmDialog, Field, Icon, TextInput } from "#lib/components/ui";
   import { SIGNUP_TEXT_MAX, type SignupHeader, type SignupStudent } from "#lib/gradebook/teamSignup";
 
   interface Props {
     header: SignupHeader;
     /** Handles already in a team. */
     taken: ReadonlySet<string>;
-    codesRequired: boolean;
     busy: boolean;
     error: string;
-    codeError: string;
-    onSubmit: (team: { members: SignupStudent[]; topic: string; note: string; code: string }) => void;
+    onSubmit: (team: { members: SignupStudent[]; topic: string; note: string }) => void;
   }
 
-  let { header, taken, codesRequired, busy, error, codeError, onSubmit }: Props = $props();
+  let { header, taken, busy, error, onSubmit }: Props = $props();
+
+  /** Fewer letters show nothing: the link must not hand out the class list. */
+  const MIN_SEARCH = 3;
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
   let picked = $state.raw<string[]>([]);
   let search = $state("");
   let topic = $state("");
   let note = $state("");
-  let code = $state("");
   let confirming = $state(false);
 
   let free = $derived(header.students.filter((s) => !taken.has(s.h)));
-  let shown = $derived(free.filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase())));
+  let query = $derived(fold(search.trim()));
+  let shown = $derived(query.length >= MIN_SEARCH ? free.filter((s) => fold(s.name).includes(query)) : []);
   let members = $derived(free.filter((s) => picked.includes(s.h)));
-  let sizeOk = $derived(members.length >= header.minSize && members.length <= header.maxSize);
-  let ready = $derived(sizeOk && (!codesRequired || !!code.trim()));
+  let ready = $derived(members.length >= header.minSize && members.length <= header.maxSize);
 
   function toggle(h: string, on: boolean) {
     picked = on ? [...picked.filter((x) => x !== h), h] : picked.filter((x) => x !== h);
@@ -37,7 +38,7 @@
 
   function confirm() {
     confirming = false;
-    onSubmit({ members, topic: topic.trim(), note: note.trim(), code: code.trim() });
+    onSubmit({ members, topic: topic.trim(), note: note.trim() });
   }
 </script>
 
@@ -46,19 +47,37 @@
   <Alert severity="warning">{$t("signup.once")}</Alert>
   {#if error}<Alert severity="danger">{error}</Alert>{/if}
 
-  <Field label={$t("signup.members", { min: header.minSize, max: header.maxSize })} hint={$t("signup.picked", { count: members.length })}>
+  <div class="flex flex-col gap-2">
+    <p class="m-0 text-sm font-semibold">{$t("signup.members", { min: header.minSize, max: header.maxSize })} · {$t("signup.picked", { count: members.length })}</p>
+    {#if members.length}
+      <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {#each members as m (m.h)}
+          <li class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-line bg-surface-raised py-1 ps-3 pe-1 text-sm">
+            <span class="truncate">{m.name}</span>
+            <button type="button" class="inline-flex cursor-pointer items-center rounded-full border-0 bg-transparent p-1 text-muted hover:text-content pointer-coarse:p-2" aria-label={$t("signup.remove", { name: m.name })} disabled={busy} onclick={() => toggle(m.h, false)}><Icon icon={faXmark} /></button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+
+  <Field label={$t("signup.search")} hint={$t("signup.searchHint", { count: MIN_SEARCH })}>
     {#snippet children({ id })}
-      <TextInput {id} type="search" bind:value={search} placeholder={$t("signup.search")} autocomplete="off" />
+      <TextInput {id} type="search" bind:value={search} autocomplete="off" spellcheck={false} disabled={busy} />
     {/snippet}
   </Field>
   {#if free.length === 0}
     <p class="m-0 text-sm text-muted">{$t("signup.noneFree")}</p>
-  {:else}
-    <ul class="m-0 grid max-h-80 list-none gap-1 overflow-y-auto rounded-md border border-line p-2 sm:grid-cols-2">
-      {#each shown as student (student.h)}
-        <li class="min-w-0"><Checkbox checked={picked.includes(student.h)} label={student.name} disabled={busy} onChange={(on) => toggle(student.h, on)} /></li>
-      {/each}
-    </ul>
+  {:else if query.length >= MIN_SEARCH}
+    {#if shown.length === 0}
+      <p class="m-0 text-sm text-muted">{$t("signup.noMatch")}</p>
+    {:else}
+      <ul class="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto rounded-md border border-line p-2">
+        {#each shown as student (student.h)}
+          <li class="min-w-0"><Checkbox checked={picked.includes(student.h)} label={student.name} disabled={busy} onChange={(on) => toggle(student.h, on)} /></li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
 
   {#if header.askTopic}
@@ -66,13 +85,6 @@
   {/if}
   {#if header.question}
     <Field label={header.question}>{#snippet children({ id })}<TextInput {id} bind:value={note} maxlength={SIGNUP_TEXT_MAX} disabled={busy} />{/snippet}</Field>
-  {/if}
-  {#if codesRequired}
-    <Field label={$t("signup.code")} hint={$t("signup.codeHint")} error={codeError || undefined}>
-      {#snippet children({ id })}
-        <TextInput {id} bind:value={code} placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck={false} invalid={!!codeError} disabled={busy} class="font-mono tracking-widest" />
-      {/snippet}
-    </Field>
   {/if}
 
   <Button type="submit" block icon={faPaperPlane} loading={busy} disabled={busy || !ready}>{$t("signup.submit")}</Button>

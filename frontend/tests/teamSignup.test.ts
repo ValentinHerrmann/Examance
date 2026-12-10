@@ -32,6 +32,15 @@ describe('team sign-up (issue #434)', () => {
     expect(plan.teams.at(-1)).toMatchObject({ name: 'Gruppe 2', memberIds: ['s3'] });
   });
 
+  it('keeps graded students off the link and out of submitted teams', () => {
+    const empty: SheetPlan = { teams: [], schedule: [] };
+    const graded = new Set(['s2']);
+    expect(freeStudentIds(empty, ids, graded)).toEqual(['s1', 's3', 's4']);
+    const { plan, added } = applyTeams(empty, ids, [{ members: [h('a'), h('b')] }, { members: [h('b')] }], studentOf, nameOf, graded);
+    expect(added).toBe(1);
+    expect(plan.teams[0].memberIds).toEqual(['s1']);
+  });
+
   it('diffs claims against the server list', () => {
     expect(claimDiff([h('a'), h('b')], [h('b'), h('c')])).toEqual({ add: [h('c')], remove: [h('a')] });
   });

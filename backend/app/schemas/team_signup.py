@@ -64,6 +64,8 @@ class SignupLinkOut(BaseModel):
 
 class SignupOpen(BaseModel):
     lookup_b64: str
+    # Required when the link asks for one-time codes: checked here, spent only on submit.
+    code: str | None = Field(default=None, max_length=16)
 
 
 class SignupContent(BaseModel):

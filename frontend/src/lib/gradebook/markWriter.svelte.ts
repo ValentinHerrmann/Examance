@@ -3,6 +3,7 @@ import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/sche
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
+import { newTrashGroup } from '#lib/trash/group';
 import { saveMark } from './gradebookData';
 import { rubricEntryValue } from './sheetUse';
 import { compactCells, teamCells, teamModes } from './rubrics';
@@ -125,6 +126,27 @@ export class MarkWriter {
       const criteria = patched(current?.criteria, patch);
       const value = rubricEntryValue(item, criteria, current?.override ? current.value : undefined);
       return { value, tendency: current?.override ? current.tendency : undefined, note: current?.note, criteria, override: current?.override };
+    });
+  }
+
+  /** A group edit's grade changes (issue #434, `teamRegrade.ts`): every grade of *clearedIds* on *items* goes to the trash as one group, then joiners get their group's shared rows; null when a write failed. */
+  regroup(items: readonly GradeItemRecord[], clearedIds: readonly string[], inherit: readonly { item: GradeItemRecord; studentId: string; cells: Record<string, RubricCell> }[]): Promise<true | null> {
+    return this.#writes.run(async () => {
+      const cleared = new Set(clearedIds);
+      const group = newTrashGroup();
+      for (const item of items) {
+        const gone = this.entries.filter((e) => e.itemId === item.id && cleared.has(e.studentId));
+        if (!gone.length) continue;
+        for (const entry of gone) await gradeEntryRepository.delete(entry.id, { group }); // NOSONAR: one grade at a time
+        const ids = new Set(gone.map((e) => e.id));
+        this.#remember(item, this.entries.filter((e) => !ids.has(e.id)));
+      }
+      for (const { item, studentId, cells } of inherit) {
+        const current = this.entryOf(item.id, studentId);
+        const criteria = patched(current?.criteria, cells);
+        await this.#apply(item, studentId, { value: rubricEntryValue(item, criteria, undefined), criteria }, current); // NOSONAR: one grade at a time
+      }
+      return true as const;
     });
   }
 

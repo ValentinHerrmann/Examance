@@ -99,8 +99,8 @@ async def open_signup_link(
     request: Request,  # required by slowapi
     db: DB,
 ) -> SignupContent:
-    """Public, no session: the sealed list of free students and the handles already in a team."""
-    return await team_signups.open_link(db, link_id, body.lookup_b64)
+    """Public, no session: the sealed list of free students and the handles already in a team; 403 `ERR_SIGNUP_CODE` without a valid code where codes are required."""
+    return await team_signups.open_link(db, link_id, body.lookup_b64, body.code)
 
 
 @public_router.post("/{link_id}/submit", status_code=status.HTTP_204_NO_CONTENT)

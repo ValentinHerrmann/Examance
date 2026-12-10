@@ -276,8 +276,21 @@ async def _by_lookup(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> T
     return link
 
 
-async def open_link(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> SignupContent:
+def _code_error() -> HTTPException:
+    return _error(status.HTTP_403_FORBIDDEN, "Code not valid.", "ERR_SIGNUP_CODE")
+
+
+async def open_link(
+    db: AsyncSession, link_id: uuid.UUID, lookup_b64: str, code: str | None = None
+) -> SignupContent:
+    """The sealed header and taken handles; a link with codes shows nothing without an unspent code."""
     link = await _by_lookup(db, link_id, lookup_b64)
+    if link.codes_required:
+        if not code:
+            raise _code_error()
+        known = await db.get(TeamSignupCode, (link.id, code_hash(link.id, code)))
+        if known is None:
+            raise _code_error()
     return SignupContent(
         header=SignupSealed(iv_b64=encode_b64(link.header_iv), ciphertext_b64=encode_b64(link.header_ct)),
         taken=await _claims(db, link.id),
@@ -289,7 +302,7 @@ async def open_link(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> Si
 
 
 async def _spend_code(db: AsyncSession, link: TeamSignupLink, code: str | None) -> None:
-    wrong = _error(status.HTTP_403_FORBIDDEN, "Code not valid.", "ERR_SIGNUP_CODE")
+    wrong = _code_error()
     if not code:
         raise wrong
     spent = await db.execute(

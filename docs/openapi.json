@@ -12704,7 +12704,7 @@
           "team-signups"
         ],
         "summary": "Open Signup Link",
-        "description": "Public, no session: the sealed list of free students and the handles already in a team.",
+        "description": "Public, no session: the sealed list of free students and the handles already in a team; 403 `ERR_SIGNUP_CODE` without a valid code where codes are required.",
         "operationId": "open_signup_link_api_v1_signups__link_id__open_post",
         "parameters": [
           {
@@ -24236,6 +24236,18 @@
           "lookup_b64": {
             "type": "string",
             "title": "Lookup B64"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           }
         },
         "type": "object",
