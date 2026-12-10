@@ -27,7 +27,7 @@
   import RoomsCard from "#lib/components/settings/RoomsCard.svelte";
   import AgentAccessCard from "#lib/components/settings/AgentAccessCard.svelte";
   import ModulesCard from "#lib/components/modules/ModulesCard.svelte";
-  import { moduleOn } from "#lib/modules/modules";
+  import { moduleOn, moduleStates } from "#lib/modules/modules";
   import AccountLogoCard from "#lib/components/logo/AccountLogoCard.svelte";
   import AccountPackagesCard from "#lib/components/latex-packages/AccountPackagesCard.svelte";
   import { trainingDonationStore } from "#lib/stores/trainingDonation";
@@ -160,7 +160,7 @@
   let navItems = $derived([
     ...(isAdmin ? [] : [
       { id: "group-workspace", label: $t("settings.groups.workspace"), group: true },
-      { id: "features", label: $t("modules.settings.heading") },
+      ...($moduleStates.length > 0 ? [{ id: "features", label: $t("modules.settings.heading") }] : []),
       { id: "latex", label: $t("settings.latex.heading") },
       ...($moduleOn("omr") ? [{ id: "omr", label: $t("settings.omr.heading") }] : []),
       { id: "logo", label: $t("logo.account.heading") },

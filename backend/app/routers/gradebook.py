@@ -64,7 +64,9 @@ async def list_grade_items(
     return [_item_out(r) for r in await db.scalars(query)]
 
 
-@router.put("/items/{item_id}", dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
+@router.put(
+    "/items/{item_id}",
+    dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
 )
 async def put_grade_item(
     item_id: uuid.UUID, body: GradeItemIn, db: DB, teacher: TeachingTeacher
@@ -124,7 +126,9 @@ async def list_grade_entries(
     return [_entry_out(r) for r in await db.scalars(query)]
 
 
-@router.put("/entries/{entry_id}", dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
+@router.put(
+    "/entries/{entry_id}",
+    dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
 )
 async def put_grade_entry(
     entry_id: uuid.UUID, body: GradeEntryIn, db: DB, teacher: TeachingTeacher

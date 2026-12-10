@@ -76,12 +76,12 @@ const CONTINUE_ORDER: ExamStep[] = ['content', 'students', 'print', 'scan', 'gra
 /** The first step of the main path that is known and not done; unknown steps (a failed or skipped read) are skipped. Its last shown step (Results, or Print without grading) when everything is done. */
 export function continueStep(progress: ExamProgress, digitalGrading?: boolean, moduleOn?: ModuleLookup): ExamStep {
     const order = CONTINUE_ORDER.filter((step) => !stepHidden(step, moduleOn));
-    const last = order[order.length - 1];
+    const last = order.at(-1);
     for (const step of order) {
         if (step === last) return step;
         if (stepDisabledReason(step, digitalGrading)) continue;
         const status = progress[step];
         if (status && !status.done) return step;
     }
-    return last;
+    return last ?? 'content';
 }

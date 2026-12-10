@@ -56,7 +56,10 @@ async def list_participation_notes(
 
 @router.put(
     "/notes/{note_id}",
-    dependencies=[Depends(require_server_results_writable), Depends(require_module("participation"))],
+    dependencies=[
+        Depends(require_server_results_writable),
+        Depends(require_module("participation")),
+    ],
 )
 async def put_participation_note(
     note_id: uuid.UUID, body: ParticipationNoteIn, db: DB, teacher: TeachingTeacher

@@ -3,7 +3,7 @@
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
   import { saveModuleChoices, type ModuleName } from "#lib/stores/capabilities";
-  import { applyModuleSwitch, moduleStates } from "#lib/modules/modules";
+  import { moduleStates } from "#lib/modules/modules";
   import { Alert, Card } from "#lib/components/ui";
   import ModuleToggles from "./ModuleToggles.svelte";
 
@@ -15,7 +15,8 @@
     busy = true;
     error = "";
     try {
-      await saveModuleChoices(applyModuleSwitch($moduleStates, values, name, on));
+      // Only the switched module: the server turns parents on and children off, and blocked or never-asked modules keep their answer.
+      await saveModuleChoices({ [name]: on });
     } catch (err) {
       error = translate("modules.settings.saveFailed", { message: apiErrorMessage(err, "") });
     } finally {
