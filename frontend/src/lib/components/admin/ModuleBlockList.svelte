@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The switches of `ModuleBlocks` (issue #219): on = visible; a module under a hidden one shows off and locked.
+  // The switches of `ModuleBlocks` (issue #219): on = visible; a module that needs a hidden one shows off and locked.
   import type { ModuleName } from "#lib/stores/capabilities";
-  import { moduleDepth, moduleStates } from "#lib/modules/modules";
+  import { moduleDepth, moduleNeeds, moduleStates } from "#lib/modules/modules";
   import { t } from "#lib/i18n";
   import { Switch } from "#lib/components/ui";
 
@@ -14,14 +14,9 @@
   let { blocked, disabled = false, onChange }: Props = $props();
   const indents = ["", "ml-6", "ml-12", "ml-18"];
 
+  // Blocked through any module it needs.
   function ancestorBlocked(module: ModuleName): boolean {
-    let parent = $moduleStates.find((m) => m.name === module)?.parent ?? null;
-    while (parent) {
-      if (blocked.includes(parent)) return true;
-      const current: ModuleName = parent;
-      parent = $moduleStates.find((m) => m.name === current)?.parent ?? null;
-    }
-    return false;
+    return moduleNeeds($moduleStates, module).some((need) => blocked.includes(need));
   }
 
   function set(module: ModuleName, allowed: boolean) {

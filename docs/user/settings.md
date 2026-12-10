@@ -15,17 +15,22 @@ Examance can do a lot, and not everyone needs everything. Under **Workspace › 
 | Feature | When off |
 |---|---|
 | **Courses** | no Courses menu or course block on the home page; exams take their students only from lists you enter or import |
-| **Gradebook & criterion sheets** | no Grades tab in courses and no criterion-sheet library |
-| **Participation & seating plans** | no Participation tab and no rooms |
+| **Gradebook** | no Grades tab in courses |
+| **Participation** | no Participation tab, and oral grades do not collect from notes |
+| **Seating plans** | no Seating plan tab and no rooms |
+| **Criterion sheets** | no criterion-sheet library and no Criterion sheets tab in courses (the library works without courses) |
+| **Planning presentations and projects** | a presentation's plan only holds the groups: no dates, topics, projector view or schedule PDF |
+| **Team sign-up by students** | no sign-up link: you form the groups yourself |
 | **Grading** | exams end with printing and export: no grading, results or sending steps |
-| **On-screen grading (scans)** | no scan upload or grading on screen; you type in the points of papers graded on paper, and new exams are set up for paper grading |
-| **Automatic MC detection** | uploaded scans are not checked for ticked boxes and there is no MC check; you type MC points like any other exercise |
 | **Analytics** | no Analytics menu (an exam's own results stay) |
-| **Send results to students** | no sending step for exams and criterion sheets |
-| **Objections** | results go out without the objection option |
+| **Scans** | no scan upload; you type in the points of papers graded on paper, and new exams are set up for paper grading |
+| **Automatic MC detection** | uploaded scans are not checked for ticked boxes and there is no MC check; you type MC points like any other exercise |
+| **On-screen grading** | you grade with pen on paper, scan afterwards if you like, and type the points in |
+| **Send results to students** | no sending step for exams and criterion sheets (sending exam results also needs Scans) |
+| **Objections** | results go out without the objection option (needs on-screen grading too, where you answer) |
 | **Exam timer** | no Timer buttons |
 
-Some features need others: switching one on also switches on what it needs (MC detection needs on-screen grading, which needs grading), and switching one off also switches off what needs it. A feature your administrator turned off shows greyed out.
+Some features need others: switching one on also switches on what it needs (MC detection needs Scans, which need Grading), and switching one off also switches off what needs it. A feature that needs two others says so under its name. A feature your administrator turned off shows greyed out.
 
 After an update that brings these switches, and whenever a later update adds a feature, Examance asks you once which features you want to use. **Remind me in 2 days** puts the question off.
 

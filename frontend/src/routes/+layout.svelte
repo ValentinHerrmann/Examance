@@ -108,7 +108,7 @@
     workspaceReady && $storagePolicyStore.storageMode === "hybrid" && localResults === 0,
   );
   // A page of a switched-off app module (issue #219) shows a notice instead.
-  let moduleOff = $derived(workspaceReady ? (modulesForPath(page.url.pathname).find((m) => !$moduleOn(m)) ?? null) : null);
+  let moduleOff = $derived(workspaceReady ? (modulesForPath(page.url.pathname, page.url.search).find((m) => !$moduleOn(m)) ?? null) : null);
   let mustChooseMode = $derived(
     $workspaceStatusStore.state === "needs-choice" && page.url.pathname !== "/unlock",
   );

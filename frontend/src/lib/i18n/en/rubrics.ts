@@ -16,6 +16,7 @@ export const rubrics: Translations['rubrics'] = {
     copied: 'Copy',
     updateAvailable: 'New version available',
     actions: {
+        useInCourse: 'Use in course…',
         edit: 'Edit',
         duplicate: 'Duplicate',
         delete: 'Delete',

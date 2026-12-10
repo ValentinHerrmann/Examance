@@ -15,17 +15,22 @@ Examance kann vieles, und nicht alle brauchen alles. Unter **Arbeitsbereich › 
 | Funktion | Wenn aus |
 |---|---|
 | **Kurse** | kein Menü Kurse und kein Kursbereich auf der Startseite; Prüfungen bekommen ihre Schüler nur aus eingegebenen oder importierten Listen |
-| **Notenbuch & Bewertungsbögen** | kein Reiter Noten in Kursen und keine Bibliothek der Bewertungsbögen |
-| **Mitarbeit & Sitzpläne** | kein Reiter Mitarbeit und keine Räume |
+| **Notenbuch** | kein Reiter Noten in Kursen |
+| **Mitarbeit** | kein Reiter Mitarbeit, und mündliche Noten sammeln keine Notizen |
+| **Sitzpläne** | kein Reiter Sitzplan und keine Räume |
+| **Bewertungsbögen** | keine Bibliothek der Bewertungsbögen und kein Reiter Bewertungsbögen in Kursen (die Bibliothek geht auch ohne Kurse) |
+| **Planung von Referaten und Projekten** | der Plan einer Präsentation enthält nur die Gruppen: keine Termine, Themen, Beamer-Ansicht oder Ablaufplan |
+| **Gruppenanmeldung durch Schüler** | kein Anmeldelink: Sie bilden die Gruppen selbst |
 | **Korrektur** | Prüfungen enden mit Drucken und Export: keine Schritte für Korrektur, Ergebnisse und Versand |
-| **Korrektur am Bildschirm (Scans)** | kein Hochladen von Scans und keine Korrektur am Bildschirm; Sie tippen die Punkte von Papierkorrekturen ein, und neue Prüfungen sind für die Papierkorrektur eingerichtet |
-| **Automatische MC-Erkennung** | hochgeladene Scans werden nicht auf Kreuze geprüft, und es gibt keine MC-Kontrolle; MC-Punkte tippen Sie wie andere Aufgaben ein |
 | **Auswertungen** | kein Menü Auswertungen (die Ergebnisse einer Prüfung bleiben) |
-| **Ergebnisse an Schüler senden** | kein Versandschritt für Prüfungen und Bewertungsbögen |
-| **Einsprüche** | Ergebnisse gehen ohne Einspruchsmöglichkeit hinaus |
+| **Scans** | kein Hochladen von Scans; Sie tippen die Punkte von Papierkorrekturen ein, und neue Prüfungen sind für die Papierkorrektur eingerichtet |
+| **Automatische MC-Erkennung** | hochgeladene Scans werden nicht auf Kreuze geprüft, und es gibt keine MC-Kontrolle; MC-Punkte tippen Sie wie andere Aufgaben ein |
+| **Korrektur am Bildschirm** | Sie korrigieren mit Stift auf Papier, scannen bei Bedarf danach und tippen die Punkte ein |
+| **Ergebnisse an Schüler senden** | kein Versandschritt für Prüfungen und Bewertungsbögen (Prüfungsergebnisse zu senden braucht auch Scans) |
+| **Einsprüche** | Ergebnisse gehen ohne Einspruchsmöglichkeit hinaus (braucht auch die Korrektur am Bildschirm, dort antworten Sie) |
 | **Examtimer** | keine Timer-Knöpfe |
 
-Manche Funktionen brauchen andere: Wer eine einschaltet, schaltet mit ein, was sie braucht (die MC-Erkennung braucht die Korrektur am Bildschirm, diese die Korrektur), und wer eine ausschaltet, schaltet mit aus, was auf ihr aufbaut. Eine Funktion, die Ihre Administration abgeschaltet hat, erscheint ausgegraut.
+Manche Funktionen brauchen andere: Wer eine einschaltet, schaltet mit ein, was sie braucht (die MC-Erkennung braucht Scans, diese die Korrektur), und wer eine ausschaltet, schaltet mit aus, was auf ihr aufbaut. Braucht eine Funktion zwei andere, steht das unter ihrem Namen. Eine Funktion, die Ihre Administration abgeschaltet hat, erscheint ausgegraut.
 
 Nach dem Update, das diese Schalter bringt, und immer wenn ein späteres Update eine Funktion hinzufügt, fragt Examance Sie einmal, welche Funktionen Sie nutzen möchten. **In 2 Tagen erinnern** verschiebt die Frage.
 

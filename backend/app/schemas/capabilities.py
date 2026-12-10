@@ -14,13 +14,15 @@ class ModuleState(BaseModel):
     """One app module for this account (issue #219, app/services/app_modules.py)."""
 
     name: str
-    # The module it needs; null at a root.
+    # The module it sits under in the tree (its first need); null at a root.
     parent: str | None
+    # Every module it needs directly; all must be on.
+    needs: list[str] = Field(default_factory=list)
     # An admin blocked it (or a module it needs): shown, never switchable.
     blocked: bool
     # The teacher's own answer; null = never asked (reads as on).
     choice: bool | None
-    # What the app shows: not blocked, not switched off, and its parent enabled.
+    # What the app shows: not blocked, not switched off, and everything it needs enabled.
     enabled: bool
 
 

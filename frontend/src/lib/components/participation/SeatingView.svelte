@@ -18,10 +18,11 @@
     /** Nicknames by student id (the course's `seatNames`), shown instead of the name. */
     seatNames?: Record<string, string>;
     members: readonly CourseMember[];
-    statsOf: (studentId: string) => StudentStats;
+    /** Participation figures per seat; absent on the plain seating tab (issue #219), where seats only show names. */
+    statsOf?: (studentId: string) => StudentStats;
     readonly: boolean;
     padded?: boolean;
-    onOpen: (studentId: string) => void;
+    onOpen?: (studentId: string) => void;
     /** Opens the seating editor (empty state). */
     onEdit: () => void;
     /** `screen` also shrinks the plan to its box's height (the fullscreen view, which fills its parent and never scrolls). */
@@ -37,6 +38,7 @@
   let names = $derived(new Map(members.map((m) => [m.student.id, m.student.studentName ?? ""])));
   let classmates = $derived([...names.values()]);
   let used = $derived(usedCells(plan));
+  let emptyBody = $derived(statsOf ? $t("participation.seating.emptyBody") : $t("participation.seating.emptyBodyPlain"));
   /** Seat width in rem before scaling; the plan shrinks as a whole (CSS zoom keeps taps on the right seat) instead of scrolling sideways. The plan always gets a definite width, so long names or many marks never widen a seat past it. */
   const SEAT_REM = 4;
   /** Room left free beside the scaled plan, so subpixel rounding never makes it scroll by a pixel. */
@@ -98,7 +100,7 @@
 <svelte:document onvisibilitychange={() => (day = today())} />
 
 {#if !plan || !used.cells.length}
-  <EmptyState title={plan ? $t("participation.seating.noTablesTitle") : $t("participation.seating.emptyTitle")} description={plan ? $t("participation.seating.noTablesBody") : $t("participation.seating.emptyBody")}>
+  <EmptyState title={plan ? $t("participation.seating.noTablesTitle") : $t("participation.seating.emptyTitle")} description={plan ? $t("participation.seating.noTablesBody") : emptyBody}>
     {#snippet actions()}
       {#if !readonly}<Button icon={faChair} onClick={onEdit}>{plan ? $t("participation.seatingPlans") : $t("participation.seating.edit")}</Button>{/if}
     {/snippet}
@@ -117,20 +119,24 @@
               {@const name = studentId ? names.get(studentId) : undefined}
               {#if !tableOf.has(key)}
                 <div class="min-h-14"></div>
-              {:else if studentId && name !== undefined}
+              {:else if studentId && name !== undefined && statsOf}
                 {@const stats = statsOf(studentId)}
                 <div class="min-h-14 min-w-0 overflow-hidden border-line-strong bg-surface-raised p-0.5 {edgeClass(tableOf, c, r)}">
                   <button
                     type="button"
                     class="flex h-full w-full min-w-0 cursor-pointer touch-manipulation flex-col items-center justify-center gap-0.5 rounded-md border-0 bg-transparent px-0.5 py-1 text-content select-none hover:bg-surface-inset disabled:cursor-default disabled:hover:bg-transparent"
                     aria-label="{name}, {$t('participation.count', { count: stats.count })}{stats.marks.length ? `, ${stats.marks.join(' ')}` : ''}{stats.commented ? `, ${$t('participation.commented')}` : ''}"
-                    disabled={readonly}
-                    onclick={() => onOpen(studentId)}
+                    disabled={readonly || !onOpen}
+                    onclick={() => onOpen?.(studentId)}
                   >
                     <span class="max-w-full truncate text-sm font-medium" use:fitLabel={seatLabels(name, classmates, seatNames?.[studentId])}></span>
                     <Badge severity={stats.suggestion?.belowMin ? "warning" : "secondary"} size="xs" class="tabular-nums">{stats.count}</Badge>
                     <MarkChips marks={stats.marks} commented={stats.commented} max={3} class="max-w-full flex-wrap justify-center" />
                   </button>
+                </div>
+              {:else if studentId && name !== undefined}
+                <div class="flex min-h-14 min-w-0 items-center justify-center overflow-hidden border-line-strong bg-surface-raised px-1 py-1 {edgeClass(tableOf, c, r)}">
+                  <span class="max-w-full truncate text-sm font-medium" use:fitLabel={seatLabels(name, classmates, seatNames?.[studentId])}></span>
                 </div>
               {:else}
                 <div class="min-h-14 border-line-strong bg-surface-raised {edgeClass(tableOf, c, r)}" aria-hidden="true"></div>

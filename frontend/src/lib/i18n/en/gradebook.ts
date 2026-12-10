@@ -20,6 +20,8 @@ export const gradebook: Translations['gradebook'] = {
         students: 'Students',
         grades: 'Grades and assessments',
         participation: 'Participation',
+        sheets: 'Criterion sheets',
+        seating: 'Seating plan',
     },
     empty: {
         title: 'No grading structure yet',
@@ -425,7 +427,7 @@ export const gradebook: Translations['gradebook'] = {
     },
     sheetUse: {
         title: 'Presentation',
-        back: 'To the grades',
+        back: 'To the criterion sheets',
         missing: 'This presentation no longer exists.',
         tabs: { sheet: 'Sheet', plan: 'Plan', grade: 'Grade', results: 'Results', send: 'Send', settings: 'Settings' },
         send: {
@@ -461,6 +463,14 @@ export const gradebook: Translations['gradebook'] = {
         column: 'Column',
         delete: 'Delete presentation',
         deleteMessage: 'All {count} columns with their grades go to the trash ({days} days).',
+    },
+    sheetList: {
+        title: 'Criterion sheets',
+        new: 'New with criterion sheet',
+        emptyTitle: 'No assessment with a sheet yet',
+        emptyBody: 'Grade presentations, projects and practical work here with a criterion sheet from your library: with a plan, groups and dates.',
+        progress: '{graded} of {total} graded',
+        scheme: 'Grading scale',
     },
     newGrade: {
         toPlan: 'On to the plan',

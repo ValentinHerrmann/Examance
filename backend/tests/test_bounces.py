@@ -175,7 +175,7 @@ async def test_late_sheet_bounce_links_to_the_sheet_use(
     await db.commit()
     mailbox["inbox"] = [_dsn(token)]
     assert await bounces.poll_bounces(db)
-    assert f"/courses/{course.id}/grades?sheet={'c' * 64}" in mailbox["sent"][0].text
+    assert f"/courses/{course.id}/sheets?sheet={'c' * 64}" in mailbox["sent"][0].text
 
 
 @pytest.mark.asyncio

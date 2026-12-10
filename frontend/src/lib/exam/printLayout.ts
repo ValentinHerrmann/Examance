@@ -43,7 +43,7 @@ type PrintFields = Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'printMode' | 
 
 /** What a new exam starts with; older exams read as no page codes, a cover sticker and empty writing paper. */
 export const NEW_EXAM_PRINT = { pageCodes: true, printLayout: 'duplex', printMode: 'stickers', stickerSpots: 'sheet', paperStyle: 'squared', extraPages: 0, bookletOffsetMm: 0, digitalGrading: true, resultsQrBox: false, cutCorner: true, foldStrip: true, dottedFields: false, fontSize: 10 } as const satisfies PrintFields;
-/** A new exam's scan settings when on-screen grading is switched off (issue #219): graded on paper, no scan aids. */
+/** A new exam's scan settings when scans are switched off (issue #219): graded on paper, no scan aids. */
 export const NEW_EXAM_PAPER = { digitalGrading: false, pageCodes: false, foldStrip: false } as const satisfies PrintFields;
 
 const SPOTS: ReadonlySet<string> = new Set<StickerSpots>(['cover', 'sheet', 'a3', 'leaf']);

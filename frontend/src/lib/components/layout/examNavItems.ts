@@ -14,7 +14,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import type { TranslationKey } from '#lib/i18n';
 import type { ModuleName } from '#lib/stores/capabilities';
-import { EXAM_STEP_MODULES } from '#lib/modules/modules';
+import { EXAM_STEP_MODULES, GRADE_TAB_MODULES } from '#lib/modules/modules';
 
 /** Exam steps in flow order: the one list behind the sidebar, the phone drawer, the "Next" button and the exam-list cards (issue #212). */
 export type ExamStep = 'overview' | 'content' | 'layout' | 'students' | 'print' | 'scan' | 'grade' | 'manual' | 'results' | 'review' | 'export';
@@ -58,7 +58,9 @@ const allOn: ModuleLookup = () => true;
 
 /** A step of a switched-off app module is left out entirely (issue #219). */
 export function stepHidden(step: ExamStep, moduleOn: ModuleLookup = allOn): boolean {
-    return (EXAM_STEP_MODULES[step] ?? []).some((name) => !moduleOn(name));
+    if ((EXAM_STEP_MODULES[step] ?? []).some((name) => !moduleOn(name))) return true;
+    // The grade step is its tabs: hidden when none of them is on.
+    return step === 'grade' && !Object.values(GRADE_TAB_MODULES).some((name) => moduleOn(name));
 }
 
 /** The steps this account shows, in flow order. */
@@ -66,8 +68,9 @@ export function visibleExamSteps(moduleOn: ModuleLookup = allOn): typeof EXAM_ST
     return EXAM_STEPS.filter((s) => !stepHidden(s.step, moduleOn));
 }
 
-/** Whether A and B are both shown as alternatives; without A (scan grading off) B is an ordinary step. */
+/** Whether A and B are shown as alternatives: only with on-screen grading. Without it, scans (pen grading scanned afterwards, MC detection) come before typing the points, all ordinary steps. */
 export function stepsBranch(moduleOn: ModuleLookup = allOn): boolean {
+    if (!moduleOn('onscreen_grading')) return false;
     const visible = visibleExamSteps(moduleOn);
     return visible.some((s) => s.branch === 'A') && visible.some((s) => s.branch === 'B');
 }

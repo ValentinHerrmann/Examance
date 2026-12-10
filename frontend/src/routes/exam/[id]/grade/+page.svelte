@@ -26,7 +26,9 @@
     untrack(() => {
       const s = stats ? summarizeMcCheck(stats.items, stats.agentItems) : null;
       const mcOpen = !!s && s.open - s.agentOpen > 0 && moduleEnabled("omr");
-      void goto(mcOpen ? mcCheckHref(examId) : gradingStartHref(examId), { replaceState: true });
+      // Without on-screen grading (issue #219) the MC check is the only tab.
+      const mcFirst = mcOpen || !moduleEnabled("onscreen_grading");
+      void goto(mcFirst ? mcCheckHref(examId) : gradingStartHref(examId), { replaceState: true });
     });
   });
 </script>

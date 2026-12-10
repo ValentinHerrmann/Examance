@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The app-module switches as a tree (issue #219), shared by the settings card and the sign-in question. Rendered from the server's catalogue; switching follows `applyModuleSwitch` (on turns parents on, off turns children off).
+  // The app-module switches as a tree (issue #219), shared by the settings card and the sign-in question. Rendered from the server's catalogue; switching follows `applyModuleSwitch` (on turns on what a module needs, off turns off what needs it).
   import type { ModuleName, ModuleState } from "#lib/stores/capabilities";
   import { moduleDepth } from "#lib/modules/modules";
   import { t } from "#lib/i18n";
@@ -36,6 +36,12 @@
       <p class="m-0 ml-12 text-xs text-muted">
         {state.blocked ? $t("modules.settings.blocked") : $t(`modules.descriptions.${state.name}`)}
       </p>
+      {#if !state.blocked && state.needs.length > 1}
+        <!-- The tree shows the first need; the others are named. -->
+        <p class="m-0 ml-12 text-xs text-muted">
+          {$t("modules.settings.alsoNeeds", { names: state.needs.slice(1).map((need) => $t(`modules.names.${need}`)).join(", ") })}
+        </p>
+      {/if}
     </li>
   {/each}
 </ul>

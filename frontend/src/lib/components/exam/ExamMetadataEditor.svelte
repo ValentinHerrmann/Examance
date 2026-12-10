@@ -8,6 +8,7 @@
   import { t, translate } from '#lib/i18n';
   import { Modal, Button, Field, actionIcons, controlClass, controlCompactClass } from '#lib/components/ui';
   import CoursePicker from '#lib/components/courses/CoursePicker.svelte';
+  import { moduleOn } from '#lib/modules/modules';
   import { courseExamFields, courseKlasse } from '#lib/courses/courseExamFields';
   import type { CourseRecord } from '#lib/db/schema';
 
@@ -221,7 +222,7 @@
   />
   <!-- The course row first (issue #374): the course and the values it fills, shown as text with a pen so they read as filled in, not typed. -->
   <div class="mb-2.5 grid grid-cols-2 items-start gap-x-3 gap-y-2.5 rounded-md bg-surface-sunken p-2 @lg:grid-cols-6 @2xl:grid-cols-12">
-    <CoursePicker compact emphasize class="{field} col-span-2 @2xl:col-span-3" value={editCourseId} onChange={pickCourse} onResolve={(c) => (linkedCourse = c)} />
+    {#if $moduleOn("courses")}<CoursePicker compact emphasize class="{field} col-span-2 @2xl:col-span-3" value={editCourseId} onChange={pickCourse} onResolve={(c) => (linkedCourse = c)} />{/if}
     <OverridableText
       variant="field"
       class="{field} @lg:col-span-2 @2xl:col-span-3"

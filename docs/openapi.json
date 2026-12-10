@@ -21650,6 +21650,13 @@
             ],
             "title": "Parent"
           },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
           "blocked": {
             "type": "boolean",
             "title": "Blocked"

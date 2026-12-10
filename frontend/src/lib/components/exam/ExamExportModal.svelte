@@ -11,6 +11,7 @@
   import { examFileBase, type ExamFileFields } from "#lib/export/fileName";
   import { examHasReviews } from "#lib/sharing/reviewService";
   import { examExportOptions } from "#lib/export/examExportOptions";
+  import { moduleOn } from "#lib/modules/modules";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { archiveHref } from "#lib/utils/links";
 
@@ -43,7 +44,7 @@
     }
   });
 
-  let options: ExportOption[] = $derived(examExportOptions(!!withheld, $t, versions));
+  let options: ExportOption[] = $derived(examExportOptions(!!withheld, $t, versions, $moduleOn("scans")));
 </script>
 
 {#if withheld !== null}

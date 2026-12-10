@@ -77,7 +77,7 @@
       nameLine,
       mcCorrectionHint,
       ...NEW_EXAM_PRINT,
-      ...(moduleEnabled("scan_grading") ? {} : NEW_EXAM_PAPER),
+      ...(moduleEnabled("scans") ? {} : NEW_EXAM_PAPER),
       gradingKey,
       retentionUntil,
       compilationStatus: "pending",

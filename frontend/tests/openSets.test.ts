@@ -51,7 +51,7 @@ describe('courseOpenSets', () => {
   it('lists a criterion sheet use once, opening its Grade tab', () => {
     const rubric = { sheetId: 's', sheetName: 'Referat', content, gradeId: 'g' };
     const items = [item({ id: 'r1', type: 'presentation', rubric, rubricGroup: 'u' }), item({ id: 'r2', type: 'presentation', rubric, rubricGroup: 'u' })];
-    expect(open(items, [mark('r1', 'a', { criteria: { r: { value: 2 } } }), mark('r2', 'a', { criteria: { r: { value: 1 } } })])).toMatchObject([{ key: 'u', kind: 'sheet', title: 'Referat', graded: 1, href: '/courses/c/grades/sheets/u?tab=grade' }]);
+    expect(open(items, [mark('r1', 'a', { criteria: { r: { value: 2 } } }), mark('r2', 'a', { criteria: { r: { value: 1 } } })])).toMatchObject([{ key: 'u', kind: 'sheet', title: 'Referat', graded: 1, href: '/courses/c/sheets/u?tab=grade' }]);
   });
   it('links a participation period to its period and sorts newest first', () => {
     const items = [item({ id: 'old1', date: '2026-09-20' }), item({ id: 'm', type: 'oral', date: '2026-09-01', termId: 'h1', participation: { from: '2026-09-01', to: '2027-02-14' } }), item({ id: 'new1', date: '2026-12-01' })];

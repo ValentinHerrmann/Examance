@@ -77,8 +77,13 @@
       items={[
         // Without automatic MC detection (issue #219) MC points are typed like any other exercise.
         ...($moduleOn("omr") ? [{ id: "mc", label: $t("grading.tabs.mc"), href: mcCheckHref(examId), icon: faListCheck, ...(mcOpen ? { count: mcOpen } : {}) }] : []),
-        { id: "exercises", label: $t("grading.tabs.exercises"), href: gradingStartHref(examId), icon: faPenToSquare, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
-        { id: "full", label: $t("grading.tabs.full"), href: fullReviewStartHref(examId), icon: faUserCheck },
+        // Pen grading scanned afterwards (issue #219): only the MC check is left here.
+        ...($moduleOn("onscreen_grading")
+          ? [
+              { id: "exercises", label: $t("grading.tabs.exercises"), href: gradingStartHref(examId), icon: faPenToSquare, ...(summary?.agentOpen ? { count: summary.agentOpen } : {}) },
+              { id: "full", label: $t("grading.tabs.full"), href: fullReviewStartHref(examId), icon: faUserCheck },
+            ]
+          : []),
       ]}
     />
   </div>

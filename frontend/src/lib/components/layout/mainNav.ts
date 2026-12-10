@@ -12,7 +12,7 @@ const TEACHING_LINKS: (MainNavLink & { needs?: ModuleName })[] = [
     { href: '/courses', labelKey: 'nav.courses', needs: 'courses' },
     { href: '/exams', labelKey: 'nav.dashboard' },
     { href: '/exercises', labelKey: 'nav.exerciseLibrary' },
-    { href: '/rubrics', labelKey: 'nav.rubrics', needs: 'gradebook' },
+    { href: '/rubrics', labelKey: 'nav.rubrics', needs: 'criterion_sheets' },
     { href: '/analytics', labelKey: 'nav.analytics', needs: 'analytics' },
 ];
 

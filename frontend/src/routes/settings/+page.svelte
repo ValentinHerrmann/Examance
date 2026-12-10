@@ -169,7 +169,7 @@
       { id: "storage-policy", label: $t("settings.storage.heading") },
       ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }] : []),
       ...($moduleOn("courses") ? [{ id: "roster-reminder", label: $t("courses.settings.reminderLabel") }] : []),
-      ...($moduleOn("participation") ? [{ id: "rooms", label: $t("participation.rooms.heading") }] : []),
+      ...($moduleOn("seating_plans") ? [{ id: "rooms", label: $t("participation.rooms.heading") }] : []),
       ...($moduleOn("omr") && (donationAvailable || $trainingDonationStore.enabled)
         ? [{ id: "donation", label: $t("settings.donation.heading") }]
         : []),
@@ -178,7 +178,7 @@
     { id: "language", label: $t("settings.language.heading") },
     { id: "theme", label: $t("settings.theme.heading") },
     { id: "pen-input", label: $t("settings.penInput.heading") },
-    ...(isAdmin || !$moduleOn("scan_grading") ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
+    ...(isAdmin || !$moduleOn("onscreen_grading") ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
     { id: "group-account", label: $t("settings.groups.account"), group: true },
     ...accountSections(isAdmin, $isAuthenticated).map((id) => ({ id, label: accountSectionLabel(id) })),
   ]);
@@ -265,7 +265,7 @@
 
         {#if $moduleOn("courses")}<RosterReminderCard />{/if}
 
-        {#if $moduleOn("participation")}<RoomsCard />{/if}
+        {#if $moduleOn("seating_plans")}<RoomsCard />{/if}
 
         {#if $moduleOn("omr")}
         <OmrDonationCard
@@ -294,7 +294,7 @@
 
         <PenInputCard scratchOut={!isAdmin} />
 
-        {#if !isAdmin && $moduleOn("scan_grading")}
+        {#if !isAdmin && $moduleOn("onscreen_grading")}
           <GradingLayoutCard />
         {/if}
 

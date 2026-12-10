@@ -1,6 +1,6 @@
 <script lang="ts">
+  /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. Lives in the course's Criterion sheets tab (issue #219), not in the gradebook. */
   import { moduleOn } from "#lib/modules/modules";
-  /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -25,7 +25,7 @@
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { courseGradesHref, sheetUseHref, type SheetUseTab } from "#lib/utils/links";
+  import { courseSheetsHref, sheetUseHref, type SheetUseTab } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
   import GradeTab, { type GradeTarget } from "#lib/components/sheetUse/GradeTab.svelte";
   import PlanTab from "#lib/components/sheetUse/PlanTab.svelte";
@@ -194,7 +194,7 @@
 
   $effect.pre(() => {
     const at = `${courseId}/${group}`;
-    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true;
+    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true && $moduleOn("team_signup");
     if (!ready || at === signupFor) return;
     signupFor = at;
     untrack(() => void syncSignupOnOpen(at));
@@ -215,10 +215,10 @@
     <div class="flex justify-center py-8"><Spinner /></div>
   {:else if !scheme || !items.length}
     <Alert severity="warning" title={$t("gradebook.sheetUse.missing")}>
-      <a href={courseGradesHref(courseId)} class="text-accent">{$t("gradebook.sheetUse.back")}</a>
+      <a href={courseSheetsHref(courseId)} class="text-accent">{$t("gradebook.sheetUse.back")}</a>
     </Alert>
   {:else}
-    <PageHeader level="h1" {title} context={course.title} back={{ href: courseGradesHref(courseId), label: $t("gradebook.sheetUse.back") }} helpTopic="rubrics">
+    <PageHeader level="h1" {title} context={course.title} back={{ href: courseSheetsHref(courseId), label: $t("gradebook.sheetUse.back") }} helpTopic="rubrics">
       {#snippet actions()}
         <SaveStatus status={writer.status} />
         <SheetOutputs {title} {scheme} {items} {members} {rows} {writer} target={tab === "grade" ? target : null} />
@@ -232,7 +232,7 @@
         <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
       {:else if tab === "plan"}
         {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
-        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}
+        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={$moduleOn("seating_plans") ? activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId) : undefined} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
           <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />
@@ -242,7 +242,7 @@
       {:else if tab === "send"}
         {#key group}<SendTab {courseId} courseTitle={course.title} {group} {title} {scheme} {items} {members} {rows} {writer} />{/key}
       {:else}
-        <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseGradesHref(courseId))} />
+        <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseSheetsHref(courseId))} />
       {/if}
     </div>
   {/if}

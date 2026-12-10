@@ -14,6 +14,7 @@ export const rubrics = {
     copied: 'Kopie',
     updateAvailable: 'Neue Fassung verfügbar',
     actions: {
+        useInCourse: 'In Kurs verwenden…',
         edit: 'Bearbeiten',
         duplicate: 'Duplizieren',
         delete: 'Löschen',

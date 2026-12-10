@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { moduleOn } from "#lib/modules/modules";
+  import { moduleEnabled, moduleOn } from "#lib/modules/modules";
   /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
   import { contentHref } from "#lib/utils/links";
@@ -100,7 +100,7 @@
     }
     await load();
     // A linked exam without students offers the take-over at once (preview first, nothing written unasked).
-    if (exam?.courseId && (page.url.searchParams.get("sync") === "1" || (!error && students.length === 0))) syncing = true;
+    if (exam?.courseId && moduleEnabled("courses") && (page.url.searchParams.get("sync") === "1" || (!error && students.length === 0))) syncing = true;
   });
 </script>
 

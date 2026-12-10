@@ -13,6 +13,7 @@ from app.services import app_modules
 from tests.conftest import ClientFactory
 
 from .factors import sign_in
+from .test_courses import SEALED, _course
 from .test_training import URL as DONATION_URL
 from .test_training import _sample
 
@@ -27,19 +28,36 @@ def _states(body: dict[str, object]) -> dict[str, dict[str, object]]:
     return {m["name"]: m for m in modules}
 
 
-def test_switching_a_child_on_turns_its_parents_on() -> None:
+def test_switching_a_module_on_turns_on_everything_it_needs() -> None:
     assert app_modules.normalise_choices({}, {"omr": True}) == {
         "omr": True,
-        "scan_grading": True,
+        "scans": True,
         "grading": True,
+    }
+    # Objections need sending and on-screen grading.
+    merged = app_modules.normalise_choices({}, {"objections": True})
+    assert {name for name, on in merged.items() if on} == {
+        "objections",
+        "result_sharing",
+        "onscreen_grading",
+        "scans",
+        "grading",
     }
 
 
-def test_switching_a_parent_off_answers_every_child() -> None:
-    merged = app_modules.normalise_choices({"grading": True}, {"grading": False})
-    assert merged["scan_grading"] is False
+def test_switching_a_module_off_answers_everything_that_needs_it() -> None:
+    merged = app_modules.normalise_choices({"grading": True}, {"scans": False})
     assert merged["omr"] is False
-    assert merged["analytics"] is False
+    assert merged["onscreen_grading"] is False
+    assert merged["objections"] is False
+    assert "analytics" not in merged
+    assert "result_sharing" not in merged
+
+
+def test_contradictory_change_switches_off() -> None:
+    merged = app_modules.normalise_choices({}, {"omr": True, "scans": False})
+    assert merged["scans"] is False
+    assert merged["omr"] is False
 
 
 def test_unknown_names_are_ignored() -> None:
@@ -47,12 +65,31 @@ def test_unknown_names_are_ignored() -> None:
     assert app_modules.clean_blocked(["omr", "nope", "courses", "omr"]) == ["courses", "omr"]
 
 
-def test_block_covers_children() -> None:
+def test_block_covers_everything_that_needs_it() -> None:
     teacher = Teacher(email="t@example.com", role="teacher", blocked_modules=["courses"])
-    assert app_modules.blocked_modules(teacher) == {"courses", "gradebook", "participation"}
+    assert app_modules.blocked_modules(teacher) == {
+        "courses",
+        "gradebook",
+        "participation",
+        "seating_plans",
+        "sheet_planning",
+        "team_signup",
+    }
+    # The criterion-sheet library needs no course.
+    assert not app_modules.module_blocked(teacher, "criterion_sheets")
 
 
-def test_question_waits_for_snooze_and_skips_modules_under_a_parent_that_is_off() -> None:
+def test_module_with_two_needs_is_off_when_either_is_off() -> None:
+    teacher = Teacher(email="t@example.com", role="teacher", module_choices={"onscreen_grading": False})
+    states = {s["name"]: s for s in app_modules.module_states(teacher)}
+    assert states["objections"]["needs"] == ["result_sharing", "onscreen_grading"]
+    assert states["objections"]["parent"] == "result_sharing"
+    assert states["objections"]["enabled"] is False
+    assert states["result_sharing"]["enabled"] is True
+    assert states["omr"]["enabled"] is True
+
+
+def test_question_waits_for_snooze_and_skips_modules_whose_needs_are_off() -> None:
     now = datetime.now(UTC)
     teacher = Teacher(email="t@example.com", role="teacher")
     assert app_modules.question_due(teacher, now)
@@ -61,9 +98,9 @@ def test_question_waits_for_snooze_and_skips_modules_under_a_parent_that_is_off(
     teacher.modules_snoozed_until = None
     teacher.module_choices = {name: True for name in app_modules.MODULES}
     assert not app_modules.question_due(teacher, now)
-    # A module added by a later release, under a parent the teacher switched off: not asked about.
+    # A module added by a later release whose need the teacher switched off: not asked about.
     teacher.module_choices = {name: True for name in app_modules.MODULES if name != "omr"}
-    teacher.module_choices["scan_grading"] = False
+    teacher.module_choices["scans"] = False
     assert not app_modules.question_due(teacher, now)
 
 
@@ -80,15 +117,16 @@ async def test_new_account_is_asked_and_everything_is_on(client: AsyncClient, db
 @pytest.mark.asyncio
 async def test_choices_round_trip_and_answer_the_question(client: AsyncClient, db: AsyncSession) -> None:
     await sign_in(client, db, _email())
-    choices = {name: True for name in app_modules.MODULES} | {"scan_grading": False}
+    choices = {name: True for name in app_modules.MODULES} | {"scans": False}
     res = await client.put("/api/v1/user/modules", json={"choices": choices})
     assert res.status_code == 200
     body = res.json()
     assert body["modules_question"] is False
     states = _states(body)
-    assert states["scan_grading"]["enabled"] is False
-    # The child follows its parent.
+    assert states["scans"]["enabled"] is False
+    # What needs scans follows.
     assert states["omr"]["choice"] is False
+    assert states["objections"]["choice"] is False
     assert states["grading"]["enabled"] is True
 
 
@@ -133,3 +171,21 @@ async def test_own_choice_is_never_enforced(client: AsyncClient, db: AsyncSessio
     await client.put("/api/v1/user/modules", json={"choices": {"omr": False}})
     res = await client.post(DONATION_URL, json={"samples": [_sample()]})
     assert res.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_grade_rows_stay_writable_while_one_of_their_modules_is_allowed(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    teacher = await sign_in(client, db, _email())
+    course_id = await _course(client)
+    teacher.blocked_modules = ["gradebook", "participation"]
+    await db.commit()
+    body = {**SEALED, "course_id": course_id}
+    # Criterion sheets still write grade rows.
+    assert (await client.put(f"/api/v1/gradebook/items/{uuid.uuid4()}", json=body)).status_code == 200
+    teacher.blocked_modules = ["gradebook", "participation", "criterion_sheets"]
+    await db.commit()
+    res = await client.put(f"/api/v1/gradebook/items/{uuid.uuid4()}", json=body)
+    assert res.status_code == 403
+    assert res.headers.get("code") == "ERR_FEATURE_NOT_ALLOWED"

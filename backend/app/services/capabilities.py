@@ -16,7 +16,7 @@ from app.services.agent_scopes import (
     LIBRARY_SHARED,
     STUDENT_SCOPES,
 )
-from app.services.app_modules import MODULE_PARENTS, module_blocked
+from app.services.app_modules import MODULE_NEEDS, module_blocked
 
 # The switches an admin can set per account, by their API name. Order is display order.
 ACCOUNT_FEATURES = (
@@ -176,14 +176,16 @@ def ensure_module(teacher: Teacher, name: str) -> None:
         raise _not_allowed("This feature is turned off for this account by an administrator.")
 
 
-def require_module(name: str) -> Callable[..., Awaitable[Teacher]]:
-    """Route dependency: the signed-in teacher, unless an admin blocked module *name*. Reads and deletes stay ungated so existing data can be seen and removed."""
-    if name not in MODULE_PARENTS:
-        raise ValueError(f"unknown module {name!r}")
+def require_module(*names: str) -> Callable[..., Awaitable[Teacher]]:
+    """Route dependency: the signed-in teacher, unless an admin blocked every one of *names* (any one suffices: e.g. grade rows serve the gradebook, criterion sheets and participation). Reads and deletes stay ungated so existing data can be seen and removed."""
+    unknown = [name for name in names if name not in MODULE_NEEDS]
+    if not names or unknown:
+        raise ValueError(f"unknown modules {unknown!r}")
 
     # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
     async def dependency(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503) # noqa: RUF029
-        ensure_module(teacher, name)
+        if all(module_blocked(teacher, name) for name in names):
+            ensure_module(teacher, names[0])
         return teacher
 
     return dependency

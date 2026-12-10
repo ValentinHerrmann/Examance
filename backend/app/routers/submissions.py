@@ -371,7 +371,7 @@ async def upload_submission(
     """Upload encrypted scan submission."""
     if body.scan_ciphertext_b64:
         # Scans fill the server's storage: an admin may block them (issue #219); paper points need none.
-        ensure_module(teacher, "scan_grading")
+        ensure_module(teacher, "scans")
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
     await _require_exam_version(body, exam, db)
     await _ensure_student_identity(body, exam, db)

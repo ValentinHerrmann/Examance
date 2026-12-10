@@ -391,7 +391,7 @@
           bind:shown
         >
           {#snippet pins()}
-            {#if pinnable && $moduleOn("scan_grading")}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
+            {#if pinnable && $moduleOn("scans")}<OmrPinList pins={pinList} error={pinError} {currentHash} onRemove={removePin} />{/if}
           {/snippet}
         </PrintPlan>
       </div>

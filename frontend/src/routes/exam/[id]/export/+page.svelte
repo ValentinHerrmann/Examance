@@ -8,6 +8,7 @@
   import { get } from "svelte/store";
   import { faArrowsRotate, faCopy, faFile, faLock, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
+  import { moduleEnabled, moduleOn } from "#lib/modules/modules";
   import { Alert, Button, Icon, OptionTile, PageShell, Spinner, actionIcons } from "#lib/components/ui";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
@@ -57,7 +58,7 @@
   let done = $state(false);
 
   let versions = $state.raw<ExamVersion[]>([]);
-  let options = $derived(examExportOptions(withheld, $t, versions));
+  let options = $derived(examExportOptions(withheld, $t, versions, $moduleOn("scans")));
   let selected = $derived(new Set(options.filter((o) => !o.disabled && checked[o.key]).map((o) => o.key)));
   // The re-importable, password-protected backup: its own file next to the ZIP.
   let backup = $state(false);
@@ -94,7 +95,7 @@
       fileExam = exam ?? {};
       versions = exam?.versions ?? [];
       withheld = examHasWithheldCode(await loadExamExercisesEncrypted(id, key));
-      checked = Object.fromEntries(examExportOptions(withheld, (k) => k, versions).map((o) => [o.key, !o.disabled]));
+      checked = Object.fromEntries(examExportOptions(withheld, (k) => k, versions, moduleEnabled("scans")).map((o) => [o.key, !o.disabled]));
       hasReviews = await examHasReviews(id);
       ready = true;
     } catch (err) {
@@ -294,7 +295,10 @@
     <!-- From 2xl one row of fixed height: equal boxes; the PDFs and the option list fill and scroll inside. -->
     <div class="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 2xl:h-[max(32rem,calc(100dvh-15.5rem))] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(20rem,0.8fr)]">
       {@render box($t("exam.archive.sheetTitle"), $t("exam.archive.sheetIntro"), sheetAction, sheetControls, sheetBody)}
+      <!-- Graded papers are built from the scans (issue #219). -->
+      {#if $moduleOn("scans")}
       {@render box($t("exam.archive.gradedTitle"), $t("exam.archive.gradedIntro"), gradedAction, gradedControls, gradedBody)}
+      {/if}
       {@render box($t("exam.archive.zipTitle"), "", zipAction, zipControls, zipBody, "lg:col-span-2 2xl:col-span-1")}
     </div>
   {/if}

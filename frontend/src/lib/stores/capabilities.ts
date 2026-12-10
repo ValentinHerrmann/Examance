@@ -7,12 +7,14 @@ import { isStorageMode, storagePolicyStore, type StorageMode } from '#lib/stores
 import { safeSessionStorage } from '#lib/utils/storage';
 
 /** App modules a teacher may switch off and an admin may block (issue #219); the catalogue comes from the server (`backend/app/services/app_modules.py`). */
-export type ModuleName = 'courses' | 'gradebook' | 'participation' | 'grading' | 'scan_grading' | 'omr' | 'analytics' | 'result_sharing' | 'objections' | 'exam_timer';
+export type ModuleName = 'courses' | 'gradebook' | 'participation' | 'seating_plans' | 'criterion_sheets' | 'sheet_planning' | 'team_signup' | 'grading' | 'analytics' | 'scans' | 'omr' | 'onscreen_grading' | 'result_sharing' | 'objections' | 'exam_timer';
 
 export interface ModuleState {
   name: ModuleName;
-  /** The module it needs; null at a root. */
+  /** The module it sits under in the tree (its first need); null at a root. */
   parent: ModuleName | null;
+  /** Every module it needs directly; all must be on. */
+  needs: ModuleName[];
   /** An admin blocked it (or a module it needs): never switchable. */
   blocked: boolean;
   /** The teacher's own answer; null = never asked (reads as on). */
@@ -119,7 +121,7 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
     gradingScratchOut: res.grading_scratch_out !== false,
     previewDrawnPages: res.preview_drawn_pages !== false,
     rosterReminderMonths: typeof res.roster_reminder_months === 'number' ? res.roster_reminder_months : null,
-    modules: Array.isArray(res.modules) ? res.modules : [],
+    modules: Array.isArray(res.modules) ? res.modules.map((m) => ({ ...m, needs: m.needs ?? [] })) : [],
     modulesQuestion: res.modules_question === true,
   };
 }

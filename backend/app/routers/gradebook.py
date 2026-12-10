@@ -21,6 +21,9 @@ from app.services import audit as audit_svc
 from app.services import sealed_rows, trash
 from app.services.capabilities import require_module, require_server_results_writable
 
+# Grade rows serve the gradebook, criterion sheets and participation periods (sealed type): writable while any is allowed.
+_grade_rows_module = require_module("gradebook", "criterion_sheets", "participation")
+
 router = APIRouter(
     prefix="/gradebook", tags=["gradebook"], dependencies=[Depends(get_teaching_teacher)]
 )
@@ -66,7 +69,7 @@ async def list_grade_items(
 
 @router.put(
     "/items/{item_id}",
-    dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
+    dependencies=[Depends(require_server_results_writable), Depends(_grade_rows_module)],
 )
 async def put_grade_item(
     item_id: uuid.UUID, body: GradeItemIn, db: DB, teacher: TeachingTeacher
@@ -128,7 +131,7 @@ async def list_grade_entries(
 
 @router.put(
     "/entries/{entry_id}",
-    dependencies=[Depends(require_server_results_writable), Depends(require_module("gradebook"))],
+    dependencies=[Depends(require_server_results_writable), Depends(_grade_rows_module)],
 )
 async def put_grade_entry(
     entry_id: uuid.UUID, body: GradeEntryIn, db: DB, teacher: TeachingTeacher
