@@ -109,6 +109,11 @@ export function doubleSeated(seats: Seats): Set<string> {
   return twice;
 }
 
+/** The plan shown by default: the chosen or active one, else the first (participation page, group editor #430). */
+export function activeSeatingPlan<T extends { id: string }>(plans: readonly T[] | undefined, id: string | undefined): T | undefined {
+  return plans?.find((p) => p.id === id) ?? plans?.[0];
+}
+
 /** The seats that hold on *today* (ISO date): the day change on its own day, else the plan's. */
 export function effectiveSeats(plan: SeatingPlan, today: string): Seats {
   return plan.dayChange?.date === today ? plan.dayChange.seats : plan.seats;

@@ -55,7 +55,7 @@ export function moveStudent(plan: SheetPlan, activeIds: readonly string[], stude
   return { teams, schedule: scheduleOf(planRows({ teams, schedule }, activeIds)) };
 }
 
-/** Moves the slot *slotId* to position *to* of the list. */
+/** Moves the slot *slotId* to position *to* of the list (the agent connector's `move_slot`). */
 export function moveSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, to: number): SheetPlan {
   const schedule = scheduleOf(planRows(plan, activeIds));
   const from = schedule.findIndex((s) => s.id === slotId);
@@ -65,12 +65,62 @@ export function moveSlot(plan: SheetPlan, activeIds: readonly string[], slotId: 
   return { teams: plan.teams, schedule };
 }
 
-/** A new empty group, placed before the students presenting alone. */
-export function addGroup(plan: SheetPlan, activeIds: readonly string[], name: string, id: string = crypto.randomUUID()): SheetPlan {
+/** Puts the slot *slotId* where *targetId* is, on its day: after it when dragged down, before it when dragged up; a slot moved to another day takes that day's date or none (#430). */
+export function moveSlotTo(plan: SheetPlan, activeIds: readonly string[], slotId: string, targetId: string): SheetPlan {
+  const schedule = scheduleOf(planRows(plan, activeIds));
+  const from = schedule.findIndex((s) => s.id === slotId);
+  const to = schedule.findIndex((s) => s.id === targetId);
+  if (from < 0 || to < 0 || from === to) return plan;
+  const target = schedule[to];
+  const [slot] = schedule.splice(from, 1);
+  schedule.splice(schedule.indexOf(target) + (from < to ? 1 : 0), 0, { ...slot, date: target.date });
+  return { teams: plan.teams, schedule };
+}
+
+/** What a drop on the group editor does (#430): a student onto a group, onto "new" or back to the students; a group card onto another card. A chip from the students dropped on the students changes nothing. */
+export type PlanDrop = { kind: 'place'; studentId: string; teamId: string | null } | { kind: 'new'; studentId: string } | { kind: 'move'; slotId: string; targetId: string };
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
+const fromStudents = (sourceId: string) => sourceId.startsWith('pool:') || sourceId.startsWith('seat:');
+
+function studentDrop(sourceId: string, studentId: string, target: { id: string; data?: Record<string, unknown> }): PlanDrop | null {
+  if (target.id === 'pool') return fromStudents(sourceId) ? null : { kind: 'place', studentId, teamId: null };
+  if (target.id === 'new') return { kind: 'new', studentId };
+  const teamId = text(target.data?.teamId);
+  return teamId ? { kind: 'place', studentId, teamId } : null;
+}
+
+export function planDrop(source: { id: string; type?: string; data: Record<string, unknown> }, target: { id: string; data?: Record<string, unknown> }): PlanDrop | null {
+  const studentId = text(source.data.studentId);
+  if (source.type === 'student') return studentId ? studentDrop(source.id, studentId, target) : null;
+  const slotId = text(source.data.slotId);
+  const targetId = text(target.data?.slotId);
+  return source.type === 'card' && slotId && targetId && slotId !== targetId ? { kind: 'move', slotId, targetId } : null;
+}
+
+/** *name*, or "name 2", "name 3", … when a group already has it. */
+export function uniqueTeamName(name: string, teams: readonly GradeTeam[]): string {
+  const taken = new Set(teams.map((t) => t.name));
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(`${name} ${n}`)) n++;
+  return `${name} ${n}`;
+}
+
+/** A new group, placed before the students presenting alone; *memberIds* leave their former group or solo slot (a group of one, #430). */
+export function addGroup(plan: SheetPlan, activeIds: readonly string[], name: string, id: string = crypto.randomUUID(), memberIds: readonly string[] = []): SheetPlan {
   const schedule = scheduleOf(planRows(plan, activeIds));
   const firstSolo = schedule.findIndex((s) => !s.teamId);
   schedule.splice(firstSolo < 0 ? schedule.length : firstSolo, 0, { id: teamSlotId(id), teamId: id });
-  return { teams: [...plan.teams, { id, name, memberIds: [] }], schedule };
+  const added = { teams: [...plan.teams, { id, name, memberIds: [] }], schedule };
+  return memberIds.reduce((next, sid) => moveStudent(next, activeIds, sid, id), added);
+}
+
+/** Each grouped student's group number: the position of the group among the plan's groups, from 1. */
+export function groupNumbers(rows: readonly PlanRow[]): Map<string, number> {
+  const out = new Map<string, number>();
+  rows.filter((r) => r.team).forEach((r, i) => r.studentIds.forEach((sid) => out.set(sid, i + 1)));
+  return out;
 }
 
 /** Removes a group; its members present alone, in its place and on its date. */
@@ -123,11 +173,12 @@ export function withTeams(plan: SheetPlan, activeIds: readonly string[], teams: 
   return { teams: next.teams, schedule: scheduleOf(planRows(next, activeIds)) };
 }
 
-/** The slots by date, undated last; a day keeps the plan's order. */
-export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[]): T[] {
+/** The slots by date, undated last as graded; `undatedFirst` for the plan editor and its PDF, where undated still has to be planned. A day keeps the plan's order. */
+export function scheduleOrder<T extends { slot: SheetSlot }>(rows: readonly T[], { undatedFirst = false }: { undatedFirst?: boolean } = {}): T[] {
+  const none = undatedFirst ? '' : '9999';
   return rows
     .map((row, i) => ({ row, i }))
-    .sort((a, b) => (a.row.slot.date || '9999').localeCompare(b.row.slot.date || '9999') || a.i - b.i)
+    .sort((a, b) => (a.row.slot.date || none).localeCompare(b.row.slot.date || none) || a.i - b.i)
     .map((x) => x.row);
 }
 

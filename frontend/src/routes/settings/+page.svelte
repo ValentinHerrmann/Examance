@@ -124,9 +124,14 @@
     requestedModeSwitch.set(val);
   }
 
-  function handleLocaleChange(val: Locale) {
+  async function handleLocaleChange(val: Locale) {
     if (val === $locale) return;
-    setLocale(val);
+    try {
+      await setLocale(val);
+    } catch {
+      statusMsg = translate("statusBar.languageFailed");
+      return;
+    }
     statusMsg = translate("settings.status.languageSet", {
       language: LOCALE_LABELS[val],
     });

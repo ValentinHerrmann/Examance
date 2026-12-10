@@ -6,7 +6,7 @@ import { createResultShare, listResultShares, type ExamReviewInfo, type Resealed
 import { ApiError } from '#lib/api/client';
 import { personalKey } from '#lib/crypto/stickerKey';
 import { examFileName, FILE_KIND, type ExamFileFields } from '#lib/export/fileName';
-import { translate } from '#lib/i18n';
+import { loadLocale, translate } from '#lib/i18n';
 import type { Locale } from '#lib/i18n/types';
 import { awaitSessionReady, sessionStore } from '#lib/stores/session';
 import { compareText } from '#lib/utils/listSort';
@@ -266,6 +266,7 @@ export interface ShareRun {
 /** Starts a send to *chosen* for *owner*: *title* is what students read, *files* names the downloaded files. Throws when the channel cannot carry the factor. */
 export async function openRun(options: SendOptions, context: { owner: ShareOwner; title: string; files: ExamFileFields; header?: Partial<ShareHeader> }, chosen: readonly RunRecipient[]): Promise<ShareRun> {
   const channel = SHARE_CHANNELS.find((c) => c.id === options.channel);
+  await loadLocale(options.language);
   const delivery = createDelivery(options.channel, { owner: context.owner, title: context.title, files: context.files, artemis: options.artemis, language: options.language });
   // A channel that hands the link to a third party carries only factors with a second secret (docs/dev/result_sharing.md).
   if (!channel || (!delivery.sendsPdf && !channel.factors.includes(options.factor))) throw new Error(translate('sharing.errors.factorChannel'));

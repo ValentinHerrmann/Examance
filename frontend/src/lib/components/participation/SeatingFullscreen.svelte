@@ -1,21 +1,11 @@
-<script module lang="ts">
-  import { get } from "svelte/store";
-  import { isPhone } from "#lib/stores/viewport";
-
-  /** Browser fullscreen on phones only (hides the address and status bar); call from the tap that opens the plan, refusals (iPhone Safari) are ignored. */
-  export function enterPhoneFullscreen() {
-    if (!get(isPhone) || typeof document === "undefined" || document.fullscreenElement) return;
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
-  }
-</script>
-
 <script lang="ts">
   /** The seating plan on the whole screen for quick logging (participation page): a `Modal` of size `cover` whose header holds the page's controls (period, view switch, seating plans, symbols), course and period, the lesson date, the plan choice and the save status. It sits below other dialogs and notices, so the quick sheet and Undo open on top; Escape, the close button and leaving browser fullscreen exit. */
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { faCompress } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Modal, Select } from "#lib/components/ui";
   import type { SeatingPlan } from "#lib/db/schema";
+  import { followFullscreen } from "#lib/utils/fullscreen";
   import LessonDateBar from "./LessonDateBar.svelte";
 
   interface Props {
@@ -39,25 +29,8 @@
 
   let { title, date = $bindable(), plans, planId, onChoosePlan, onExit, error = "", status, tools, children }: Props = $props();
 
-  /** Set once the browser went fullscreen, so leaving it (Android back, system gesture) also leaves the plan. */
-  let wentFull = false;
-
-  function onFullscreenChange() {
-    if (document.fullscreenElement) wentFull = true;
-    else if (wentFull) {
-      wentFull = false;
-      onExit();
-    }
-  }
-
-  onMount(() => (wentFull = !!document.fullscreenElement));
-
-  onDestroy(() => {
-    if (typeof document !== "undefined" && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  });
+  followFullscreen(() => onExit());
 </script>
-
-<svelte:document onfullscreenchange={onFullscreenChange} />
 
 <Modal open size="cover" bare focusField={false} {title} {error} {status} closeIcon={faCompress} closeLabel={$t("participation.fullscreen.exit")} onClose={onExit}>
   {#snippet header()}

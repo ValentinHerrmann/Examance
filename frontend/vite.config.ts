@@ -126,6 +126,8 @@ export default defineConfig(({ mode }) => {
       // No-op outside Vitest; inside it, resolves Svelte's browser build for jsdom.
       svelteTesting(),
     ],
+    // Dependencies the dev scanner cannot see (dnd-kit's Svelte package, worker imports): found late, they reload open pages (broke Playwright).
+    optimizeDeps: { include: ['@dnd-kit/dom', '@dnd-kit/dom/sortable', '@dnd-kit/svelte > @dnd-kit/abstract', '@dnd-kit/svelte > @dnd-kit/state', 'zxing-wasm/reader'] },
     define: {
       __APP_VERSION__: JSON.stringify(computeAppVersion()),
       __IS_PREVIEW__: JSON.stringify(computeIsPreview()),
@@ -139,6 +141,7 @@ export default defineConfig(({ mode }) => {
     test: {
       // Vitest must only pick up unit tests: the Playwright specs under e2e/ are named *.spec.ts, which Vitest's default include pattern also matches.
       include: ['tests/**/*.test.ts'],
+      setupFiles: ['tests/setup/i18n.ts'],
       // Real Argon2id at 64 MiB per call would slow every crypto test; the known-answer test imports the real module as `hash-wasm-real`.
       alias: [
         { find: /^hash-wasm$/, replacement: fileURLToPath(new URL('./tests/mocks/argon2Mock.ts', import.meta.url)) },

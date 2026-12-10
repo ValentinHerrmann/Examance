@@ -28,6 +28,7 @@
   import SettingsTab from "#lib/components/sheetUse/SettingsTab.svelte";
   import SheetOutputs from "#lib/components/sheetUse/SheetOutputs.svelte";
   import SheetTab from "#lib/components/sheetUse/SheetTab.svelte";
+  import { activeSeatingPlan } from "#lib/participation/seating";
 
   const TABS: readonly SheetUseTab[] = ["sheet", "plan", "grade", "results", "send", "settings"];
   const ICONS = { sheet: faFileLines, plan: faCalendarDays, grade: faClipboardCheck, results: faChartColumn, send: faPaperPlane, settings: faGear } as const;
@@ -153,7 +154,7 @@
       {#if tab === "sheet"}
         <SheetTab {items} {graded} {readonly} onApply={applySheet} />
       {:else if tab === "plan"}
-        {#key group}<PlanTab {items} {members} {readonly} keyOf={key} onSaved={itemsSaved} />{/key}
+        {#key group}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
           <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />

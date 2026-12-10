@@ -1,7 +1,5 @@
 import { derived, get, writable } from 'svelte/store';
 import { safeLocalStorage } from '#lib/utils/storage';
-import { de } from './de';
-import { en } from './en';
 import type { Locale, TranslationKey, TranslationVars, Translations } from './types';
 
 export type { Locale, TranslationKey, TranslationVars, Translations };
@@ -16,7 +14,29 @@ export const LOCALE_LABELS: Record<Locale, string> = {
     en: 'English',
 };
 
-const catalogs: Record<Locale, Translations> = { de, en };
+/** One lazy chunk per language (#422): only the active catalog is downloaded. */
+const loaders: Record<Locale, () => Promise<Translations>> = {
+    de: () => import('./de').then((m) => m.de),
+    en: () => import('./en').then((m) => m.en),
+};
+
+const catalogs: Partial<Record<Locale, Translations>> = {};
+const pending: Partial<Record<Locale, Promise<void>>> = {};
+
+/** Loads a catalog once; a failed load (offline, stale chunk) is retried on the next call. */
+export function loadLocale(lang: Locale): Promise<void> {
+    if (catalogs[lang]) return Promise.resolve();
+    pending[lang] ??= loaders[lang]().then(
+        (catalog) => {
+            catalogs[lang] = catalog;
+        },
+        (err: unknown) => {
+            delete pending[lang];
+            throw err;
+        }
+    );
+    return pending[lang];
+}
 
 function isLocale(value: unknown): value is Locale {
     return value === 'de' || value === 'en';
@@ -34,7 +54,7 @@ export function detectLocale(): Locale {
     return 'en';
 }
 
-function resolve(catalog: Translations, key: string): string | undefined {
+function resolve(catalog: Translations | undefined, key: string): string | undefined {
     let node: unknown = catalog;
     for (const segment of key.split('.')) {
         if (typeof node !== 'object' || node === null) return undefined;
@@ -52,22 +72,46 @@ function interpolate(template: string, vars?: TranslationVars): string {
     });
 }
 
-/** Falls back to German and then to the key itself: a missing translation degrades to readable text instead of an empty label or a crash. */
+/** Falls back to German when it is loaded and then to the key itself: a missing translation degrades to readable text instead of an empty label or a crash. */
 function lookup(activeLocale: Locale, key: string, vars?: TranslationVars): string {
-    const template = resolve(catalogs[activeLocale], key) ?? resolve(de, key) ?? key;
+    const template = resolve(catalogs[activeLocale], key) ?? resolve(catalogs.de, key) ?? key;
     return interpolate(template, vars);
 }
 
-export const locale = writable<Locale>(detectLocale());
+function lookupOptional(activeLocale: Locale, key: string, vars?: TranslationVars): string | undefined {
+    const template = resolve(catalogs[activeLocale], key) ?? resolve(catalogs.de, key);
+    return template === undefined ? undefined : interpolate(template, vars);
+}
 
-export function setLocale(next: Locale): void {
+/** The preferred language, retried once, then the other one; if none loads the app still starts and shows keys (a stale deploy reloads through app.html). */
+async function bootLocale(preferred: Locale): Promise<Locale> {
+    const other: Locale = preferred === 'de' ? 'en' : 'de';
+    for (const lang of [preferred, preferred, other]) {
+        try {
+            await loadLocale(lang);
+            return lang;
+        } catch {
+            // Next attempt.
+        }
+    }
+    return preferred;
+}
+
+// Top-level await: every importer (the root layout first) renders only once the active catalog is there, so the first paint is never a key.
+const initial = await bootLocale(detectLocale());
+
+export const locale = writable<Locale>(initial);
+
+/** Loads the catalog before switching, so no frame shows keys; on a failed load the language stays and the error propagates. */
+export async function setLocale(next: Locale): Promise<void> {
+    await loadLocale(next);
     safeLocalStorage.setItem(STORAGE_KEY, next);
     locale.set(next);
 }
 
 /** Flip between the two supported languages. */
-export function toggleLocale(): void {
-    setLocale(get(locale) === 'de' ? 'en' : 'de');
+export function toggleLocale(): Promise<void> {
+    return setLocale(get(locale) === 'de' ? 'en' : 'de');
 }
 
 /** Reactive translator for markup: `{$t('common.cancel')}`. */
@@ -82,10 +126,8 @@ export const t = derived(
 export const tOptional = derived(
     locale,
     ($locale) =>
-        (key: string, vars?: TranslationVars): string | undefined => {
-            const template = resolve(catalogs[$locale], key) ?? resolve(de, key);
-            return template === undefined ? undefined : interpolate(template, vars);
-        }
+        (key: string, vars?: TranslationVars): string | undefined =>
+            lookupOptional($locale, key, vars)
 );
 
 /** Imperative translator for plain modules, `alert()` and event handlers. */
@@ -93,13 +135,13 @@ export function translate(key: TranslationKey, vars?: TranslationVars): string {
     return lookup(get(locale), key, vars);
 }
 
-/** Translator for text in a fixed language whatever the UI shows, e.g. a message to students. */
+/** Translator for text in a fixed language whatever the UI shows, e.g. a message to students; the caller must `await loadLocale(lang)` first: it throws otherwise, so students never get raw keys or silent German. */
 export function translateIn(lang: Locale, key: TranslationKey, vars?: TranslationVars): string {
+    if (!catalogs[lang]) throw new Error(`i18n: translateIn('${lang}') before loadLocale('${lang}')`);
     return lookup(lang, key, vars);
 }
 
 /** Translate a key that is only known at runtime (e.g. a backend error code), returning `undefined` when no catalog entry exists so the caller can fall back to the server-supplied text. */
 export function translateOptional(key: string, vars?: TranslationVars): string | undefined {
-    const template = resolve(catalogs[get(locale)], key) ?? resolve(de, key);
-    return template === undefined ? undefined : interpolate(template, vars);
+    return lookupOptional(get(locale), key, vars);
 }

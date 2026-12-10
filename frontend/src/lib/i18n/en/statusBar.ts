@@ -2,6 +2,7 @@ import type { Translations } from '../types';
 
 export const statusBar: Translations['statusBar'] = {
     languageHint: 'Switch language ({language})',
+    languageFailed: 'The language could not be loaded. Check your connection.',
     previewBanner: 'Preview',
     versionMatch: 'App and server both run v{version}',
     versionMismatch: 'App v{version} — versions differ but stay compatible',

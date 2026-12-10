@@ -274,7 +274,7 @@
     <section class="mt-6">
       <h3 class="mt-0 mb-1 text-base font-semibold">{$t("gradebook.teams.title")}</h3>
       <p class="mt-0 mb-2 text-sm text-muted">{$t("gradebook.teams.hint")}</p>
-      <PlanBoard plan={{ teams, schedule: [] }} {members} exportName={draft.title} {courseId} onChange={(next) => (teams = next.teams)} />
+      <PlanBoard plan={{ teams, schedule: [] }} {members} exportName={draft.title} {courseId} artemisExport onChange={(next) => (teams = next.teams)} />
     </section>
   {/if}
 </Frame>
