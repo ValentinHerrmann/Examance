@@ -127,6 +127,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
             "features": account_features(teacher),
             "sharing_paused": teacher.sharing_paused,
             "share_new_exercises": teacher.share_new_exercises,
+            "share_new_exams": teacher.share_new_exams,
             "review_mail": teacher.review_mail,
             "grading_controls_side": teacher.grading_controls_side,
             "grading_scratch_out": teacher.grading_scratch_out,
@@ -161,6 +162,9 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "retention_until": _iso(exam.retention_until),
                 "deleted_at": _iso(exam.deleted_at),
                 "results_purged_at": _iso(exam.results_purged_at),
+                # Shared exams disclose the account's e-mail to every other account (issue #251).
+                "shared_at": _iso(exam.shared_at) if exam.is_public else None,
+                "copied_from_exam_id": str(exam.copied_from_exam_id) if exam.copied_from_exam_id else None,
                 # "account": prints the account's exam_logo; "none": no logo; "custom": own file.
                 "logo": _exam_logo_export(exam_logos.get(exam.id)),
                 # Printed versions (A/B groups, retakes) with their own page breaks and dates.

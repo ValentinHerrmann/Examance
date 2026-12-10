@@ -51,6 +51,7 @@ def _capabilities_out(teacher: Teacher) -> CapabilitiesOut:
         features=caps.features,
         sharing_paused=teacher.sharing_paused,
         share_new_exercises=teacher.share_new_exercises,
+        share_new_exams=teacher.share_new_exams,
         review_mail=teacher.review_mail,
         grading_controls_side="right" if teacher.grading_controls_side == "right" else "left",
         grading_scratch_out=teacher.grading_scratch_out is not False,

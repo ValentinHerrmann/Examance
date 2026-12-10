@@ -95,6 +95,13 @@ class AuditLog(Base):
             "CRITERION_SHEET_SHARED",
             "CRITERION_SHEET_UNSHARED",
             "CRITERION_SHEET_COPIED",
+            # Exam sharing and forks (issue #251, migration 0090).
+            "EXAM_SHARED",
+            "EXAM_UNSHARED",
+            "EXAM_COPIED",
+            "EXAM_RESYNCED",
+            "EXAM_UNLINKED",
+            "EXAM_SHARE_DEFAULT_CHANGED",
             name="audit_action",
         ),
         nullable=False,

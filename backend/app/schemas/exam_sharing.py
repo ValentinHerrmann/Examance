@@ -1,0 +1,138 @@
+"""Schemas for exam sharing, forking and resync (issue #251, docs/dev/exam_sharing.md)."""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.exam import (
+    ExamContentFields,
+    ExamMcGroupResponse,
+    ExamResponse,
+    ExamVersionResponse,
+    PseudonymVersion,
+)
+from app.schemas.exercise_sharing import SharedExerciseResponse
+from app.schemas.fork_network import NetworkInfo
+
+
+class SharedExamSummary(ExamContentFields):
+    """Another account's shared exam in the shared view: no owner id, course or retention, only the sharer's e-mail, which they agreed to disclose."""
+
+    id: uuid.UUID
+    exercise_count: int = 0
+    total_points: float = 0.0
+    version_labels: list[str] = []
+    shared_at: datetime | None = None
+    shared_by_email: str
+    network: NetworkInfo
+
+
+class SharedExamExercise(SharedExerciseResponse):
+    """An exercise as placed in a shared exam (read only; copying the exam forks it)."""
+
+    code_withheld: bool = False
+    order_index: int = 1
+    mc_group_id: uuid.UUID | None = None
+    sub_index: int | None = None
+    version_id: uuid.UUID | None = None
+
+
+class SharedExamDetail(ExamContentFields):
+    """Everything a shared exam prints, for the preview and the resync diff."""
+
+    id: uuid.UUID
+    latex_template: str = ""
+    shared_at: datetime | None = None
+    shared_by_email: str
+    fingerprint: str = Field(description="Echo it in a resync request: the content the teacher reviewed.")
+    versions: list[ExamVersionResponse] = []
+    mc_groups: list[ExamMcGroupResponse] = []
+    exercises: list[SharedExamExercise] = []
+
+
+class ExamSharingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shared: bool
+
+
+class ExamSharingResult(BaseModel):
+    exam: ExamResponse
+    library_groups_shared: int = Field(
+        0, description="Own exercise groups of the exam newly shared in the library with it."
+    )
+
+
+class ExamBulkSharingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    exam_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    shared: bool
+
+
+class ExamBulkSharingResult(BaseModel):
+    exams: int
+    library_groups_shared: int = 0
+    skipped_withheld: list[uuid.UUID] = Field(
+        [], description="Exams not shared because they hold exercises whose code is withheld."
+    )
+
+
+class ExamShareDefaultUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    share_new_exams: bool | None
+
+
+class ExamCopyRequest(BaseModel):
+    """Like a duplicate: the fork's own retention and pseudonym version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    retention_until: date
+    pseudonym_version: PseudonymVersion = 1
+
+
+SyncState = Literal["up_to_date", "update_available", "source_unavailable"]
+
+
+class ExamSyncStatusItem(BaseModel):
+    exam_id: uuid.UUID
+    state: SyncState
+    locally_modified: bool
+
+
+class ExamResyncExercise(BaseModel):
+    """How one exercise of the parent relates to the fork. `graded` is the server's view only: in hybrid mode the browser adds its own."""
+
+    kind: Literal["new", "changed", "unchanged", "removed"]
+    source_exercise_id: uuid.UUID | None = None
+    own_exercise_id: uuid.UUID | None = None
+    locally_modified: bool = False
+    graded: bool = False
+
+
+class ExamResyncPreview(BaseModel):
+    exam_id: uuid.UUID
+    state: SyncState
+    locally_modified: bool
+    header_changed: bool
+    source: SharedExamDetail | None = None
+    exercises: list[ExamResyncExercise] = []
+
+
+class ExamResyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_fingerprint: str = Field(min_length=64, max_length=64)
+    take_exercise_ids: list[uuid.UUID] = Field(
+        [], max_length=500, description="Parent exercises to take over (new or changed)."
+    )
+    keep_exercise_ids: list[uuid.UUID] = Field(
+        [], max_length=2000, description="Own exercises that have scores in this exam: their rows and links stay."
+    )
+    header: bool = Field(True, description="Take over title, header and layout.")
+    force: bool = Field(False, description="Overwrite changes made to the fork since its last sync.")

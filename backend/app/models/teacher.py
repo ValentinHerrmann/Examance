@@ -91,6 +91,8 @@ class Teacher(Base):
     )
     # Answer to the share question after saving an exercise (issue #263): null asks, true always shares, false never.
     share_new_exercises: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # Answer to the share question on exam creation (issue #251): null asks, true always shares, false never.
+    share_new_exams: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Mail on a student's objection (issue #226): null = on, false = off.
     review_mail: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Side of the grading controls (issue #328): null = left (right-handed), "right" for left-handed teachers.

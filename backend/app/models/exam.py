@@ -11,11 +11,13 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +29,15 @@ if TYPE_CHECKING:
 
 class Exam(Base):
     __tablename__ = "exams"
+    # Partial index on shared exams (migration 0090); declared so autogenerate keeps it.
+    __table_args__ = (
+        Index(
+            "ix_exams_shared",
+            "is_public",
+            postgresql_where=text("is_public"),
+            sqlite_where=text("is_public"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
@@ -107,6 +118,16 @@ class Exam(Base):
     # Overview-list flags (issue #252); never copied by Duplicate.
     is_favorite: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Shared with every account (issue #251, docs/dev/exam_sharing.md); read a foreign exam only through app/services/exam_sharing.py.
+    is_public: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set once the owner answered the share question asked on creation; never asked again.
+    share_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Fork provenance: the direct parent (no FK, its deletion never reaches a fork) and the content at the last sync.
+    copied_from_exam_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
+    synced_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The network root at fork time (no FK); used only when the parent chain is cut (services/fork_network.py).
+    network_root_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
     exercises: Mapped[list[Exercise]] = relationship(
         "Exercise", backref="exam", cascade="all, delete-orphan"

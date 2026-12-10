@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.exam import ExerciseResponse
+from app.schemas.fork_network import NetworkInfo
 
 
 class SharedExerciseResponse(BaseModel):
@@ -28,6 +29,8 @@ class SharedExerciseResponse(BaseModel):
     penalty: float = 0.0
     shared_at: datetime | None = None
     shared_by_email: str
+    # Where the row's group sits among the forks of one original (issue #251); null for a row without a group.
+    network: NetworkInfo | None = None
 
 
 class ExerciseSharingUpdate(BaseModel):
@@ -93,8 +96,6 @@ class BulkSharingUpdate(BaseModel):
 
 class BulkSharingResult(BaseModel):
     groups: int
-    # Groups copied from another account: never shared as one's own.
-    skipped_copies: int
 
 
 class SharingPauseUpdate(BaseModel):

@@ -114,9 +114,10 @@ async def test_share_copy_and_resync(client_factory, db: AsyncSession) -> None:
     assert (await other.patch(f"{URL}/{sheet['id']}", json={"name": "x"})).status_code == 404
     copy = (await other.post(f"{URL}/{sheet['id']}/copy")).json()
     assert copy["copied_from_id"] == sheet["id"]
-    # A copy is never shared as one's own.
-    refused = await other.put(f"{URL}/{copy['id']}/sharing", json={"shared": True})
-    assert refused.status_code == 403
+    # A fork may be shared again (issue #251); unchanged, it only counts under its original.
+    forked = await other.put(f"{URL}/{copy['id']}/sharing", json={"shared": True})
+    assert forked.status_code == 200, forked.text
+    assert copy["id"] not in [s["id"] for s in (await owner.get(f"{URL}/shared")).json()]
     # The source changes: the copy sees an update and takes it.
     await owner.patch(f"{URL}/{sheet['id']}", json={"content": _content(title="Vollständig?")})
     listed = (await other.get(URL)).json()

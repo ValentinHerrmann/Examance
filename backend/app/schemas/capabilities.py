@@ -20,6 +20,8 @@ class CapabilitiesOut(BaseModel):
     sharing_paused: bool = False
     # Remembered answer to the share question after saving (issue #263): null asks.
     share_new_exercises: bool | None = None
+    # Remembered answer to the share question on exam creation (issue #251): null asks.
+    share_new_exams: bool | None = None
     # Mail on a student's objection (issue #226): null and true send, false does not.
     review_mail: bool | None = None
     # Side of the grading view's controls (issue #328); a stored null reads as left.
