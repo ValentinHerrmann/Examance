@@ -14,7 +14,8 @@ export interface PlanRow {
   studentIds: string[];
 }
 
-const teamSlotId = (teamId: string) => `team:${teamId}`;
+/** A group's slot id. */
+export const teamSlotId = (teamId: string) => `team:${teamId}`;
 const soloSlotId = (studentId: string) => `student:${studentId}`;
 
 /** The plan's slots, normalised: one per group and one per active student without a group, in the stored order; missing ones are appended, stale ones dropped. */
@@ -116,6 +117,21 @@ export function addGroup(plan: SheetPlan, activeIds: readonly string[], name: st
   return memberIds.reduce((next, sid) => moveStudent(next, activeIds, sid, id), added);
 }
 
+/** *target* plus the groups *source* gained over *base* (sign-up teams added while an edit was pending), with their slot; members *target* already grouped stay where they are. */
+export function carryNewGroups(target: SheetPlan, base: SheetPlan, source: SheetPlan, activeIds: readonly string[]): SheetPlan {
+  const known = new Set([...base.teams, ...target.teams].map((t) => t.id));
+  let next = target;
+  for (const team of source.teams.filter((t) => !known.has(t.id))) {
+    const grouped = new Set(next.teams.flatMap((t) => t.memberIds));
+    const memberIds = team.memberIds.filter((id) => !grouped.has(id));
+    if (memberIds.length === 0) continue;
+    const slot = source.schedule.find((s) => s.teamId === team.id);
+    next = addGroup(next, activeIds, team.name, team.id, memberIds);
+    if (slot) next = setSlot(next, activeIds, teamSlotId(team.id), { date: slot.date, topic: slot.topic ?? '', note: slot.note ?? '' });
+  }
+  return next;
+}
+
 /** Each grouped student's group number: the position of the group among the plan's groups, from 1. */
 export function groupNumbers(rows: readonly PlanRow[]): Map<string, number> {
   const out = new Map<string, number>();
@@ -134,14 +150,15 @@ export function removeGroup(plan: SheetPlan, activeIds: readonly string[], teamI
   return { teams: plan.teams.filter((t) => t.id !== teamId), schedule };
 }
 
-/** Changes a slot's date, topic or (for a group) name; an empty value clears it. */
-export function setSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, change: { date?: string; topic?: string; name?: string }): SheetPlan {
+/** Changes a slot's date, topic, note or (for a group) name; an empty value clears it. */
+export function setSlot(plan: SheetPlan, activeIds: readonly string[], slotId: string, change: { date?: string; topic?: string; note?: string; name?: string }): SheetPlan {
   const rows = planRows(plan, activeIds);
   const row = rows.find((r) => r.slot.id === slotId);
   if (!row) return plan;
   const slot = { ...row.slot };
   if (change.date !== undefined) slot.date = change.date || undefined;
   if (change.topic !== undefined) slot.topic = change.topic || undefined;
+  if (change.note !== undefined) slot.note = change.note || undefined;
   const teams = change.name !== undefined && row.team ? plan.teams.map((t) => (t.id === row.team?.id ? { ...t, name: change.name ?? t.name } : t)) : plan.teams;
   return { teams, schedule: rows.map((r) => (r === row ? slot : r.slot)) };
 }

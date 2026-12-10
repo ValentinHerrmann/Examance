@@ -54,3 +54,8 @@ export async function sheetScopeKey(group: string): Promise<string> {
 export async function rosterShareKey(studentId: string): Promise<string> {
   return bytesToHex(await mac(`roster:${studentId}`));
 }
+
+/** A roster student's handle on one team sign-up link (issue #434): opaque to the server and different per link. */
+export async function signupHandle(linkId: string, studentId: string): Promise<string> {
+  return bytesToHex(await mac(`signup:${linkId}:${studentId}`));
+}

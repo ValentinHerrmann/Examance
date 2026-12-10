@@ -21,7 +21,7 @@ export interface ModuleState {
   enabled: boolean;
 }
 
-export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
+export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'student_signup' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
 
 /** Side of the grading view that holds the score panel, stamps and zoom controls (issue #328). */
 export type ControlsSide = 'left' | 'right';

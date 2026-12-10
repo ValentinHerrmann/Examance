@@ -1,4 +1,4 @@
-"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_agent_access` and `allow_agent_student_data` (issue #361), and the app modules an admin blocked (issue #219, `services/app_modules.py`). The frontend renders from `capabilities_for`; endpoints enforce it."""
+"""What an account may use (issue #53), decided only here. Admin switches: `allow_server_results` (all-server), `allow_server_latex`, `allow_exercise_sharing` (issue #65), `allow_result_delivery` (issue #209), `allow_student_signup` (issue #434), `allow_agent_access` and `allow_agent_student_data` (issue #361), and the app modules an admin blocked (issue #219, `services/app_modules.py`). The frontend renders from `capabilities_for`; endpoints enforce it."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -24,6 +24,7 @@ ACCOUNT_FEATURES = (
     "server_latex",
     "exercise_sharing",
     "result_delivery",
+    "student_signup",
     "agent_access",
     "agent_student_data",
 )
@@ -52,6 +53,7 @@ def account_features(teacher: Teacher) -> dict[str, bool]:
         "server_latex": teacher.allow_server_latex,
         "exercise_sharing": teacher.allow_exercise_sharing,
         "result_delivery": teacher.allow_result_delivery,
+        "student_signup": teacher.allow_student_signup,
         "agent_access": teacher.allow_agent_access,
         # Without agent access the student switch means nothing, so it never reads as on alone.
         "agent_student_data": teacher.allow_agent_access and teacher.allow_agent_student_data,
@@ -117,6 +119,14 @@ def require_result_delivery(teacher: Teacher = Depends(get_teaching_teacher)) ->
     """The signed-in teacher, if their account may send graded results to students (Artemis, e-mail)."""
     if not teacher.allow_result_delivery:
         raise _not_allowed("Result delivery is not enabled for this account.")
+    return teacher
+
+
+# Async without await on purpose: keeps the dependency on the event loop, not the threadpool.
+async def require_student_signup(teacher: Teacher = Depends(get_teaching_teacher)) -> Teacher:  # NOSONAR(S7503) # noqa: RUF029
+    """The signed-in teacher, if their account may let students form teams through a class link."""
+    if not teacher.allow_student_signup:
+        raise _not_allowed("Team sign-up links are not enabled for this account.")
     return teacher
 
 

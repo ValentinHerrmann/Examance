@@ -1,7 +1,7 @@
 """App modules a teacher switches off or an admin blocks (#219)
 
-Revision ID: 0090_app_modules
-Revises: 0089_sheet_result_shares
+Revision ID: 0091_app_modules
+Revises: 0090_team_signups
 Create Date: 2026-12-10
 """
 from __future__ import annotations
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "0090_app_modules"
-down_revision = "0089_sheet_result_shares"
+revision = "0091_app_modules"
+down_revision = "0090_team_signups"
 branch_labels = None
 depends_on = None
 

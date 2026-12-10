@@ -41,6 +41,7 @@ Under **Accounts** you decide for every account what it may use:
 | **Compile LaTeX on the server** | the browser compiles |
 | **Share and copy exercises** | no sharing, no copying of shared exercises |
 | **Send graded exams by e-mail and Artemis** | only slips; with it on, e-mail addresses and Artemis tokens pass through the server, see [Send by e-mail](./students#email); e-mail also needs a mail server configured on this installation (teachers see it greyed out otherwise) |
+| **Students form their own teams through a link** | the Plan tab offers no team link and open links stop working; names of pupils without a team are readable by anyone holding a link, see [Students form their own teams](./criterion-sheets#team-signup) |
 | **Let AI agents (MCP) work with exams and exercises** | the account cannot create agent tokens; switching it off revokes all of them at once, see [AI agents](./agents#admin) |
 | **Let AI agents access student data (local AI only)** | agent tokens get no access to results, names or scans; only effective with results on the server, and meant only for a local AI |
 

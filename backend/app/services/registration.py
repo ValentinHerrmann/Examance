@@ -125,6 +125,7 @@ async def complete_registration(
         teacher.allow_server_latex = rule.allow_server_latex
         teacher.allow_exercise_sharing = rule.allow_exercise_sharing
         teacher.allow_result_delivery = rule.allow_result_delivery
+        teacher.allow_student_signup = rule.allow_student_signup
         teacher.allow_agent_access = rule.allow_agent_access
         teacher.allow_agent_student_data = rule.allow_agent_student_data
         teacher.blocked_modules = list(rule.blocked_modules or []) or None

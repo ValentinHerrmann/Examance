@@ -23,7 +23,7 @@ from app.schemas.courses import (
     SealedOut,
 )
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, sealed_rows, trash
+from app.services import result_deliveries, result_shares, sealed_rows, team_signups, trash
 from app.services.capabilities import require_module, require_server_results_writable
 from app.services.overview_flags import archived_since
 
@@ -161,6 +161,7 @@ async def delete_course(
     # Sheet result links are never captured: a restored course must not revive them (issue #427).
     await result_shares.drop_courses(db, [course.id])
     await result_deliveries.drop_courses(db, [course.id])
+    await team_signups.drop_courses(db, [course.id])
     await snap.delete(db)
 
 

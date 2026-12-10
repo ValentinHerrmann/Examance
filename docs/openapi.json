@@ -12364,6 +12364,551 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/sheet-shares/{scope_key}/signup": {
+      "put": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Put Signup Link",
+        "description": "Open the sheet use's link (a new id closes the old one) or change its settings and sealed header.",
+        "operationId": "put_signup_link_api_v1_courses__course_id__sheet_shares__scope_key__signup_put",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupLinkWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Get Signup Link",
+        "description": "The live link with claims and waiting submissions, or null.",
+        "operationId": "get_signup_link_api_v1_courses__course_id__sheet_shares__scope_key__signup_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SignupLinkOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Signup Link Api V1 Courses  Course Id  Sheet Shares  Scope Key  Signup Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Close Signup Link",
+        "description": "Close the link: link, claims, codes and submissions are deleted.",
+        "operationId": "close_signup_link_api_v1_courses__course_id__sheet_shares__scope_key__signup_delete",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/sheet-shares/{scope_key}/signup/claims": {
+      "post": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Change Signup Claims",
+        "description": "Mark students the teacher put into teams as taken and free those taken out.",
+        "operationId": "change_signup_claims_api_v1_courses__course_id__sheet_shares__scope_key__signup_claims_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupClaimsChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/sheet-shares/{scope_key}/signup/codes": {
+      "post": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Add Signup Codes",
+        "description": "Store hashes of new one-time codes; answers how many are unspent.",
+        "operationId": "add_signup_codes_api_v1_courses__course_id__sheet_shares__scope_key__signup_codes_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupCodesAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Add Signup Codes Api V1 Courses  Course Id  Sheet Shares  Scope Key  Signup Codes Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/sheet-shares/{scope_key}/signup/submissions/{submission_id}": {
+      "delete": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Delete Signup Submission",
+        "description": "The team is in the plan now; forget the submission.",
+        "operationId": "delete_signup_submission_api_v1_courses__course_id__sheet_shares__scope_key__signup_submissions__submission_id__delete",
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Submission Id"
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "scope_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Scope Key"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/signups/{link_id}/open": {
+      "post": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Open Signup Link",
+        "description": "Public, no session: the sealed list of free students and the handles already in a team; 403 `ERR_SIGNUP_CODE` without a valid code where codes are required.",
+        "operationId": "open_signup_link_api_v1_signups__link_id__open_post",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Link Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupOpen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupContent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/signups/{link_id}/submit": {
+      "post": {
+        "tags": [
+          "team-signups"
+        ],
+        "summary": "Submit Signup Team",
+        "description": "Public, no session: one team, sealed; 409 `ERR_SIGNUP_TAKEN` when a member is already in a team.",
+        "operationId": "submit_signup_team_api_v1_signups__link_id__submit_post",
+        "parameters": [
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Link Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupSubmit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/sheet-shares/{scope_key}": {
       "post": {
         "tags": [
@@ -13758,6 +14303,11 @@
             "title": "Result Delivery",
             "default": true
           },
+          "student_signup": {
+            "type": "boolean",
+            "title": "Student Signup",
+            "default": true
+          },
           "agent_access": {
             "type": "boolean",
             "title": "Agent Access",
@@ -13780,7 +14330,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "AccountFeatures",
-        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), agent_access and agent_student_data (MCP bridge, issue #361; off by default), blocked_modules (issue #219)."
+        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), student_signup (team sign-up links, issue #434), agent_access and agent_student_data (MCP bridge, issue #361; off by default), blocked_modules (issue #219)."
       },
       "AccountFeaturesUpdate": {
         "properties": {
@@ -13827,6 +14377,17 @@
               }
             ],
             "title": "Result Delivery"
+          },
+          "student_signup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Signup"
           },
           "agent_access": {
             "anyOf": [
@@ -23671,6 +24232,339 @@
           "paused"
         ],
         "title": "SharingPauseUpdate"
+      },
+      "SignupClaimsChange": {
+        "properties": {
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Add"
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Remove"
+          }
+        },
+        "type": "object",
+        "title": "SignupClaimsChange",
+        "description": "Claim diffs, never a full list: a student's submit between the teacher's read and write must survive."
+      },
+      "SignupCodesAdd": {
+        "properties": {
+          "code_hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Code Hashes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code_hashes"
+        ],
+        "title": "SignupCodesAdd"
+      },
+      "SignupContent": {
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/SignupSealed"
+          },
+          "taken": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Taken"
+          },
+          "min_size": {
+            "type": "integer",
+            "title": "Min Size"
+          },
+          "max_size": {
+            "type": "integer",
+            "title": "Max Size"
+          },
+          "codes_required": {
+            "type": "boolean",
+            "title": "Codes Required"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "header",
+          "taken",
+          "min_size",
+          "max_size",
+          "codes_required",
+          "expires_at"
+        ],
+        "title": "SignupContent",
+        "description": "What a student's browser needs: the sealed header and the handles already in a team."
+      },
+      "SignupLinkOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "wrapped_key_b64": {
+            "type": "string",
+            "title": "Wrapped Key B64"
+          },
+          "header": {
+            "$ref": "#/components/schemas/SignupSealed"
+          },
+          "min_size": {
+            "type": "integer",
+            "title": "Min Size"
+          },
+          "max_size": {
+            "type": "integer",
+            "title": "Max Size"
+          },
+          "codes_required": {
+            "type": "boolean",
+            "title": "Codes Required"
+          },
+          "codes_left": {
+            "type": "integer",
+            "title": "Codes Left"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "submissions": {
+            "items": {
+              "$ref": "#/components/schemas/SignupSubmissionOut"
+            },
+            "type": "array",
+            "title": "Submissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "wrapped_key_b64",
+          "header",
+          "min_size",
+          "max_size",
+          "codes_required",
+          "codes_left",
+          "created_at",
+          "expires_at",
+          "claims",
+          "submissions"
+        ],
+        "title": "SignupLinkOut"
+      },
+      "SignupLinkWrite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "lookup_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Lookup Hash"
+          },
+          "wrapped_key_b64": {
+            "type": "string",
+            "title": "Wrapped Key B64"
+          },
+          "header": {
+            "$ref": "#/components/schemas/SignupSealed"
+          },
+          "min_size": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Min Size"
+          },
+          "max_size": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Size"
+          },
+          "codes_required": {
+            "type": "boolean",
+            "title": "Codes Required",
+            "default": false
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "lookup_hash",
+          "wrapped_key_b64",
+          "header",
+          "min_size",
+          "max_size",
+          "expires_at"
+        ],
+        "title": "SignupLinkWrite",
+        "description": "Create the sheet use's link (a new id replaces the old link and everything on it) or update its settings (same id)."
+      },
+      "SignupOpen": {
+        "properties": {
+          "lookup_b64": {
+            "type": "string",
+            "title": "Lookup B64"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lookup_b64"
+        ],
+        "title": "SignupOpen"
+      },
+      "SignupSealed": {
+        "properties": {
+          "iv_b64": {
+            "type": "string",
+            "title": "Iv B64"
+          },
+          "ciphertext_b64": {
+            "type": "string",
+            "title": "Ciphertext B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "iv_b64",
+          "ciphertext_b64"
+        ],
+        "title": "SignupSealed"
+      },
+      "SignupSubmissionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "iv_b64": {
+            "type": "string",
+            "title": "Iv B64"
+          },
+          "ciphertext_b64": {
+            "type": "string",
+            "title": "Ciphertext B64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "iv_b64",
+          "ciphertext_b64",
+          "created_at"
+        ],
+        "title": "SignupSubmissionOut"
+      },
+      "SignupSubmit": {
+        "properties": {
+          "lookup_b64": {
+            "type": "string",
+            "title": "Lookup B64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Members"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "iv_b64": {
+            "type": "string",
+            "title": "Iv B64"
+          },
+          "ciphertext_b64": {
+            "type": "string",
+            "title": "Ciphertext B64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lookup_b64",
+          "id",
+          "members",
+          "iv_b64",
+          "ciphertext_b64"
+        ],
+        "title": "SignupSubmit"
       },
       "StorageModeUpdate": {
         "properties": {

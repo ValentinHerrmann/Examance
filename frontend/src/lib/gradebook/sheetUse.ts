@@ -32,7 +32,7 @@ export function newRubricItems(courseId: string, type: GradeItemType, sheet: { i
   });
 }
 
-/** A use's columns for another sheet, or the newer version of its sheet (issue #387): one per grade, keeping ids, settings, a title set by hand and the plan by position; columns past the new sheet's grades come back as `removed`. */
+/** A use's columns for another sheet, or for (a selective merge of) its own sheet's newer version (issues #387, #437): one per grade, keeping ids, settings, a title set by hand, the plan and weights set for the use. The same sheet matches columns by grade, another by position; columns left over come back as `removed`. */
 export function resheetItems(items: readonly GradeItemRecord[], sheet: { id: string; name: string; content: RubricContent }, scheme: GradingScheme): { items: GradeItemRecord[]; removed: GradeItemRecord[] } {
   const first = items[0];
   if (!first) return { items: [], removed: [] };
@@ -41,13 +41,20 @@ export function resheetItems(items: readonly GradeItemRecord[], sheet: { id: str
     const grade = r?.content.grades.find((g) => g.id === r.gradeId);
     return r && r.content.grades.length > 1 ? `${r.sheetName}: ${grade?.title ?? ''}` : r?.sheetName;
   };
+  const sameSheet = first.rubric?.sheetId === sheet.id;
+  const rowIds = new Set(sheet.content.grades.flatMap((g) => g.sections.flatMap((s) => s.rows.map((r) => r.id))));
   const fresh = newRubricItems(first.courseId, first.type ?? 'presentation', sheet, scheme, first.date ?? '');
+  const used = new Set<string>();
   const next = fresh.map((template, i) => {
-    const old = items[i] ?? first;
-    const keep = items[i] ? { id: old.id, title: old.title === autoTitle(old) ? template.title : old.title, excluded: old.excluded, weight: old.weight, gradingKey: template.gradingKey && (old.gradingKey ?? template.gradingKey) } : {};
-    return { ...template, ...keep, categoryId: old.categoryId, termId: old.termId, date: old.date, rubricGroup: first.rubricGroup, teams: first.teams, schedule: first.schedule };
+    const match = sameSheet ? items.find((it) => it.rubric?.gradeId === template.rubric?.gradeId) : items[i];
+    if (match) used.add(match.id);
+    const old = match ?? first;
+    const adjusted = sameSheet ? old.rubric?.adjusted?.filter((id) => rowIds.has(id)) : undefined;
+    const rubric = template.rubric && adjusted?.length ? { ...template.rubric, adjusted } : template.rubric;
+    const keep = match ? { id: old.id, title: old.title === autoTitle(old) ? template.title : old.title, excluded: old.excluded, weight: old.weight, gradingKey: template.gradingKey && (old.gradingKey ?? template.gradingKey) } : {};
+    return { ...template, ...keep, rubric, categoryId: old.categoryId, termId: old.termId, date: old.date, rubricGroup: first.rubricGroup, teams: first.teams, schedule: first.schedule };
   });
-  return { items: next, removed: items.slice(fresh.length) };
+  return { items: next, removed: items.filter((it) => !used.has(it.id)) };
 }
 
 /** The result a rubric entry stores in `value`: the typed override, or what its rows give. */

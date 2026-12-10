@@ -38,7 +38,7 @@ A new module: add it to `MODULE_PARENTS`, to `ModuleName` in `frontend/src/lib/s
 
 ## Handoff (implementation phase)
 
-Done: catalogue, migration `0090_app_modules`, `/user/modules` and `/user/modules/snooze`, admin blocks (accounts, domains, invite, approve, registration), server enforcement for admin blocks, the sign-in question, Settings › Features, the "switched off" page notice, gating in menus, exam steps, home, settings, course tabs, grade and review tabs, scan-time MC detection, send options and the new-exam default. Tests: `backend/tests/test_app_modules.py`, `frontend/tests/appModules.test.ts` (written, not run here).
+Done: catalogue, migration `0091_app_modules`, `/user/modules` and `/user/modules/snooze`, admin blocks (accounts, domains, invite, approve, registration), server enforcement for admin blocks, the sign-in question, Settings › Features, the "switched off" page notice, gating in menus, exam steps, home, settings, course tabs, grade and review tabs, scan-time MC detection, send options and the new-exam default. Tests: `backend/tests/test_app_modules.py`, `frontend/tests/appModules.test.ts`.
 
 Next: owner tests by hand, then code review.
 

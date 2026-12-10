@@ -176,6 +176,7 @@ async def approve_user(
             allow_server_latex=body.features.server_latex,
             allow_exercise_sharing=body.features.exercise_sharing,
             allow_result_delivery=body.features.result_delivery,
+            allow_student_signup=body.features.student_signup,
             allow_agent_access=body.features.agent_access,
             allow_agent_student_data=body.features.agent_student_data,
             blocked_modules=clean_blocked(body.features.blocked_modules) or None,

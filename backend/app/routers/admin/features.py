@@ -16,6 +16,7 @@ def features_of(row: Teacher | AllowedEmailDomain) -> AccountFeatures:
         server_latex=row.allow_server_latex,
         exercise_sharing=row.allow_exercise_sharing,
         result_delivery=row.allow_result_delivery,
+        student_signup=row.allow_student_signup,
         agent_access=row.allow_agent_access,
         agent_student_data=row.allow_agent_student_data,
         blocked_modules=clean_blocked(row.blocked_modules or ()),
@@ -27,6 +28,7 @@ def apply_features(row: Teacher | AllowedEmailDomain, features: AccountFeatures)
     row.allow_server_latex = features.server_latex
     row.allow_exercise_sharing = features.exercise_sharing
     row.allow_result_delivery = features.result_delivery
+    row.allow_student_signup = features.student_signup
     row.allow_agent_access = features.agent_access
     row.allow_agent_student_data = features.agent_student_data
     row.blocked_modules = clean_blocked(features.blocked_modules) or None
@@ -42,6 +44,8 @@ def patch_features(row: Teacher | AllowedEmailDomain, change: AccountFeaturesUpd
         row.allow_exercise_sharing = change.exercise_sharing
     if change.result_delivery is not None:
         row.allow_result_delivery = change.result_delivery
+    if change.student_signup is not None:
+        row.allow_student_signup = change.student_signup
     if change.agent_access is not None:
         row.allow_agent_access = change.agent_access
     if change.agent_student_data is not None:

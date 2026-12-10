@@ -6,16 +6,21 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { faCalendarDays, faChartColumn, faClipboardCheck, faFileLines, faGear, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
-  import { t } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
+  import { apiErrorMessage } from "#lib/api/client";
   import { Alert, Button, PageHeader, PageShell, SaveStatus, Spinner, Tabs } from "#lib/components/ui";
-  import type { CriterionSheet } from "#lib/api/criterionSheets";
+  import { getCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeEntryRecord, GradeItemRecord } from "#lib/db/schema";
   import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
   import { resheetItems } from "#lib/gradebook/sheetUse";
+  import { diffRubric } from "#lib/gradebook/rubricDiff";
   import { courseStartYear } from "#lib/gradebook/schemes";
   import { MarkWriter } from "#lib/gradebook/markWriter.svelte";
   import { planRows } from "#lib/gradebook/sheetPlan";
+  import { syncNotice, syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
+  import { gradedStudents } from "#lib/gradebook/teamRegrade";
+  import { featuresStore } from "#lib/stores/capabilities";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
@@ -95,17 +100,44 @@
     data = { ...data, items: [...data.items.map((i) => byId.get(i.id) ?? i), ...next.filter((i) => !data?.items.some((x) => x.id === i.id))] };
   }
 
-  /** Another sheet, or the newer version of this one: the columns follow and given results are recalculated. */
-  async function applySheet(sheet: CriterionSheet) {
+  /** Another sheet, or (the chosen changes of) the newer version of this one (#437): the columns follow, *dormant* rows stop counting and given results are recalculated. */
+  async function applySheet(sheet: CriterionSheet, dormant: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>> = new Map()) {
     if (!scheme || !data) return;
     const { items: next, removed } = resheetItems(items, sheet, scheme);
+    await saveColumns(next, removed);
+    await writer.resheet(next, dormant);
+  }
+
+  /** Weights or factors set for this use (#437): the columns are stored, given results are recalculated. */
+  async function applyWeights(next: GradeItemRecord[]) {
+    await saveColumns(next, []);
+    await writer.resheet(next);
+  }
+
+  async function saveColumns(next: readonly GradeItemRecord[], removed: readonly GradeItemRecord[]) {
+    if (!data) return;
     for (const item of next) await gradeItemRepository.save(item, key()); // NOSONAR: one column at a time
     const group = newTrashGroup();
     for (const item of removed) await gradeItemRepository.delete(item.id, { group }, course?.title); // NOSONAR: as above
     data = { ...data, items: [...data.items.filter((i) => !removed.some((r) => r.id === i.id) && !next.some((n) => n.id === i.id)), ...next], stored: new Set([...data.stored, ...next.map((i) => i.id)]) };
-    writer.reset(data.entries, data.stored);
-    for (const item of next) {
-      for (const entry of writer.entries.filter((e) => e.itemId === item.id && e.criteria && !e.override)) await writer.rubric(item, entry.studentId, {}); // NOSONAR: one grade at a time
+    writer.reset(data.entries.filter((e) => !removed.some((r) => r.id === e.itemId)), data.stored);
+  }
+
+  /** The use's sheet as the library has it now (#437); null when it is gone or not loaded. */
+  let library = $state.raw<CriterionSheet | null>(null);
+  let libraryFor = "";
+  let snapshot = $derived(items[0]?.rubric);
+  let changes = $derived(library && snapshot && library.id === snapshot.sheetId ? diffRubric(snapshot.content, library.content, snapshot.adjusted) : []);
+
+  let notable = $derived(changes.filter((c) => !c.adjusted).length);
+
+  async function loadLibrary(sheetId: string) {
+    library = null;
+    try {
+      const sheet = await getCriterionSheet(sheetId);
+      if (libraryFor === sheetId) library = sheet;
+    } catch {
+      // A deleted or unreachable library sheet only means no update notice.
     }
   }
 
@@ -117,6 +149,33 @@
     writer.reset(entries, data.stored);
   }
 
+  /** The team sign-up link (#434): undefined while loading, null when none. */
+  let signup = $state.raw<SignupLinkState | null | undefined>(undefined);
+  let signupError = $state("");
+  let signupNotice = $state("");
+  /** Bumped when teams from the link joined the plan, so the plan editor starts from them. */
+  let planVersion = $state(0);
+  let signupFor = "";
+
+  /** Opening the use adds the teams students submitted to the plan and deletes them on the server. */
+  async function syncSignupOnOpen(at: string) {
+    signup = undefined;
+    signupError = "";
+    signupNotice = "";
+    try {
+      const synced = await syncSignup({ courseId, courseTitle: course?.title ?? "", group, title, items, members, gradedIds: gradedStudents(items, writer.entries), key: key() });
+      if (signupFor !== at) return;
+      signup = synced?.state ?? null;
+      if (synced?.added) {
+        itemsSaved(synced.items);
+        planVersion++;
+      }
+      signupNotice = syncNotice(synced);
+    } catch (err) {
+      if (signupFor === at) signupError = apiErrorMessage(err, translate("gradebook.signup.failed"));
+    }
+  }
+
   function setTab(next: string, at: { slot?: string; student?: string } = {}) {
     void goto(sheetUseHref(courseId, group, { tab: next as SheetUseTab, ...at }), { replace: true });
   }
@@ -124,6 +183,21 @@
   $effect.pre(() => {
     const id = courseId;
     if (id) untrack(() => load(id));
+  });
+
+  $effect.pre(() => {
+    const sheetId = snapshot?.sheetId ?? "";
+    if (!sheetId || sheetId === libraryFor) return;
+    libraryFor = sheetId;
+    untrack(() => void loadLibrary(sheetId));
+  });
+
+  $effect.pre(() => {
+    const at = `${courseId}/${group}`;
+    const ready = !!data && items.length > 0 && !readonly && $featuresStore.student_signup === true;
+    if (!ready || at === signupFor) return;
+    signupFor = at;
+    untrack(() => void syncSignupOnOpen(at));
   });
 </script>
 
@@ -151,13 +225,14 @@
       {/snippet}
     </PageHeader>
     {#if readonly}<Alert severity="info" class="mb-4">{$t("courses.detail.archivedNote")}</Alert>{/if}
-    <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={tabs.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id] }))} />
+    <Tabs class="mb-4" compact value={tab} label={title} onChange={(id) => setTab(id)} items={tabs.map((id) => ({ id, label: $t(`gradebook.sheetUse.tabs.${id}`), icon: ICONS[id], count: id === "sheet" && notable && !readonly ? notable : undefined }))} />
 
     <div class="@container flex min-h-0 flex-1 flex-col">
       {#if tab === "sheet"}
-        <SheetTab {items} {graded} {readonly} onApply={applySheet} />
+        <SheetTab {items} {graded} {readonly} {library} {changes} entries={writer.entries} {members} onLibrary={(sheet) => (library = sheet)} onApply={applySheet} onWeights={applyWeights} />
       {:else if tab === "plan"}
-        {#key group}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} />{/key}
+        {#if signupNotice}<Alert severity="success" class="mb-3">{signupNotice}</Alert>{/if}
+        {#key `${group}:${planVersion}`}<PlanTab {items} {members} {readonly} {title} courseTitle={course.title} seating={activeSeatingPlan(course.seatingPlans, course.activeSeatingPlanId)} seatNames={course.seatNames} keyOf={key} onSaved={itemsSaved} {courseId} {group} {signup} {signupError} onSignup={(state) => (signup = state)} onNotice={(text) => (signupNotice = text)} {writer} />{/key}
       {:else if tab === "grade"}
         {#key `${page.url.searchParams.get("slot")}|${page.url.searchParams.get("student")}`}
           <GradeTab {scheme} {items} {members} {rows} {writer} startSlot={page.url.searchParams.get("slot") ?? undefined} startStudent={page.url.searchParams.get("student") ?? undefined} bind:target onPlan={() => setTab("plan")} />
