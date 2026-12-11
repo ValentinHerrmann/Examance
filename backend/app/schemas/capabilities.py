@@ -4,10 +4,26 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 StorageMode = Literal["all-server", "hybrid"]
 ControlsSide = Literal["left", "right"]
+
+
+class ModuleState(BaseModel):
+    """One app module for this account (issue #219, app/services/app_modules.py)."""
+
+    name: str
+    # The module it sits under in the tree (its first need); null at a root.
+    parent: str | None
+    # Every module it needs directly; all must be on.
+    needs: list[str] = Field(default_factory=list)
+    # An admin blocked it (or a module it needs): shown, never switchable.
+    blocked: bool
+    # The teacher's own answer; null = never asked (reads as on).
+    choice: bool | None
+    # What the app shows: not blocked, not switched off, and everything it needs enabled.
+    enabled: bool
 
 
 class CapabilitiesOut(BaseModel):
@@ -30,6 +46,10 @@ class CapabilitiesOut(BaseModel):
     preview_drawn_pages: bool = True
     # Months after which students without an active course are offered for deletion (issue #374); null = 24.
     roster_reminder_months: int | None = None
+    # App modules in display order (issue #219); the frontend renders the toggles from this list.
+    modules: list[ModuleState] = Field(default_factory=list)
+    # Whether to ask the teacher about modules now: one they may use was never answered, and "ask me later" has run out.
+    modules_question: bool = False
 
 
 class StorageModeUpdate(BaseModel):
@@ -63,3 +83,10 @@ class PreviewDrawnPagesUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     preview_drawn_pages: bool
+
+
+class ModuleChoicesUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # On/off per module name; omitted modules keep their answer, unknown names are ignored.
+    choices: dict[str, bool] = Field(max_length=32)

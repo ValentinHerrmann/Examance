@@ -46,7 +46,7 @@
           <FeatureSwitches
             features={draftFor(user.id)}
             disabled={busy.has(user.id)}
-            onChange={(key, value) => (drafts = { ...drafts, [user.id]: { ...draftFor(user.id), [key]: value } })}
+            onChange={(change) => (drafts = { ...drafts, [user.id]: { ...draftFor(user.id), ...change } })}
           />
           <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button

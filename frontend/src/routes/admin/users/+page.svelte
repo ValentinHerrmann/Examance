@@ -16,7 +16,6 @@
     resendSetPasswordLink,
     updateAllowedDomain,
     updateUserFeatures,
-    type AccountFeature,
     type AccountFeatures,
     type AdminUser,
     type AllowedDomain,
@@ -145,15 +144,15 @@
     rejecting = null;
   }
 
-  function handleToggleUserFeature(user: AdminUser, key: AccountFeature, value: boolean) {
+  function handleToggleUserFeature(user: AdminUser, change: Partial<AccountFeatures>) {
     // Optimistic; a failure puts the row back.
-    replaceUser({ ...user, features: { ...user.features, [key]: value } });
+    replaceUser({ ...user, features: { ...user.features, ...change } });
     return run(
       "accounts",
       user.id,
       "admin.accounts.failed",
       async () => {
-        replaceUser(await updateUserFeatures(user.id, { [key]: value }));
+        replaceUser(await updateUserFeatures(user.id, change));
         // The admin's own switches apply to this tab right away.
         if (user.id === $sessionStore.teacherId) void refreshCapabilities();
       },
@@ -205,13 +204,13 @@
     });
   }
 
-  function handleToggleDomainFeature(domain: AllowedDomain, key: AccountFeature, value: boolean) {
-    replaceDomain({ ...domain, features: { ...domain.features, [key]: value } });
+  function handleToggleDomainFeature(domain: AllowedDomain, change: Partial<AccountFeatures>) {
+    replaceDomain({ ...domain, features: { ...domain.features, ...change } });
     return run(
       "domains",
       DOMAINS,
       "admin.domains.failed",
-      async () => replaceDomain(await updateAllowedDomain(domain.id, { [key]: value })),
+      async () => replaceDomain(await updateAllowedDomain(domain.id, change)),
       () => replaceDomain(domain),
     );
   }

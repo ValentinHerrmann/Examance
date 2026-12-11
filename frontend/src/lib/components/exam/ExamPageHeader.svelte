@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
   import { examNavContext } from "#lib/stores/shell";
@@ -23,7 +24,8 @@
   let { examId, step, title, hint, helpTopic, next = true, actions: actions_ }: Props = $props();
 
   let examTitle = $derived($examNavContext?.examId === examId ? $examNavContext.exam?.title || $t("exam.nav.examFallback") : undefined);
-  let nextOf = $derived(next ? nextStep(step, $examNavContext?.examId === examId ? $examNavContext.exam?.digitalGrading : undefined) : null);
+  let digitalGrading = $derived($examNavContext?.examId === examId ? $examNavContext.exam?.digitalGrading : undefined);
+  let nextOf = $derived(next ? nextStep(step, digitalGrading, $moduleOn) : null);
   let nextLabel = $derived(EXAM_STEPS.find((s) => s.step === nextOf)?.labelKey);
 </script>
 

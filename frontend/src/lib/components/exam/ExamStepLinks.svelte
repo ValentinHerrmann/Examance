@@ -1,7 +1,8 @@
 <script lang="ts">
   import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { EXAM_STEPS, examStepHref, stepDisabledReason, stepNumber, type ExamStep } from "#lib/components/layout/examNavItems";
+  import { examStepHref, stepDisabledReason, stepNumber, stepsBranch, visibleExamSteps, type ExamStep } from "#lib/components/layout/examNavItems";
+  import { moduleOn } from "#lib/modules/modules";
   import ExamStepBadge from "#lib/components/layout/ExamStepBadge.svelte";
   import { continueStep, type ExamProgress } from "#lib/exam/examProgress";
   import { Icon, Tooltip } from "#lib/components/ui";
@@ -17,14 +18,16 @@
 
   let { examId, progress, layout = "row", digitalGrading }: Props = $props();
 
-  const STEPS = EXAM_STEPS.filter((s) => s.step !== "overview");
-  const firstBranch = STEPS.findIndex((s) => s.branch);
-  const lastBranch = STEPS.length - 1 - [...STEPS].reverse().findIndex((s) => s.branch);
-  const BEFORE = STEPS.slice(0, firstBranch);
-  const BRANCH_A = STEPS.filter((s) => s.branch === "A");
-  const BRANCH_B = STEPS.filter((s) => s.branch === "B");
-  const AFTER = STEPS.slice(lastBranch + 1);
-  let next = $derived<ExamStep>(continueStep(progress, digitalGrading));
+  // Steps of switched-off app modules are left out (issue #219); without branch A there is no fork.
+  let STEPS = $derived(visibleExamSteps($moduleOn).filter((s) => s.step !== "overview"));
+  let branched = $derived(stepsBranch($moduleOn));
+  let firstBranch = $derived(branched ? STEPS.findIndex((s) => s.branch) : STEPS.length);
+  let lastBranch = $derived(branched ? STEPS.length - 1 - [...STEPS].reverse().findIndex((s) => s.branch) : STEPS.length - 1);
+  let BEFORE = $derived(STEPS.slice(0, firstBranch));
+  let BRANCH_A = $derived(STEPS.filter((s) => branched && s.branch === "A"));
+  let BRANCH_B = $derived(STEPS.filter((s) => branched && s.branch === "B"));
+  let AFTER = $derived(STEPS.slice(lastBranch + 1));
+  let next = $derived<ExamStep>(continueStep(progress, digitalGrading, $moduleOn));
 </script>
 
 {#snippet arrow()}<Icon icon={faChevronRight} class="w-2.5 shrink-0 text-xs text-muted" />{/snippet}
@@ -40,7 +43,7 @@
       ? 'border-primary bg-highlight font-medium text-on-highlight'
       : 'border-line text-content hover:bg-surface-inset hover:text-accent'}"
   >
-    <span class="tabular-nums {isNext ? '' : 'text-muted'}">{stepNumber(entry.step)}</span>
+    <span class="tabular-nums {isNext ? '' : 'text-muted'}">{stepNumber(entry.step, $moduleOn)}</span>
     <Icon icon={entry.icon} class="w-3.5 shrink-0" />
     <span class="min-w-0 group-hover:underline">{$t(entry.labelKey)}</span>
     <ExamStepBadge status={progress[entry.step]} step={entry.step} />
@@ -50,7 +53,7 @@
 {#if layout === "row"}
   <ul class="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted" aria-label={$t("dashboard.examList.progress")}>
     {#each STEPS as entry (entry.step)}
-      {#if entry.branch === "B"}<li class="self-center text-xs text-muted" title={$t("exam.sidebar.orHint")}>{$t("exam.sidebar.or")}</li>{/if}
+      {#if branched && entry.branch === "B"}<li class="self-center text-xs text-muted" title={$t("exam.sidebar.orHint")}>{$t("exam.sidebar.or")}</li>{/if}
       {@const off = stepDisabledReason(entry.step, digitalGrading)}
       <li class="min-w-0">
         <Tooltip text={off ? $t(off) : $t("dashboard.examList.openStep", { step: $t(entry.labelKey) })}>
@@ -76,6 +79,7 @@
         {@render stepLink(entry)}
       </li>
     {/each}
+    {#if branched}
     <li class="flex min-w-0 items-center gap-1">
       {@render arrow()}
       <div class="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed border-line-strong p-1.5">
@@ -96,6 +100,7 @@
         </div>
       </div>
     </li>
+    {/if}
     {#each AFTER as entry (entry.step)}
       <li class="flex min-w-0 items-center gap-1">
         {@render arrow()}

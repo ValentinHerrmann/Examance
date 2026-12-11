@@ -7,6 +7,7 @@
   import { courseYearsText } from "#lib/courses/rollover";
   import type { OpenSet } from "#lib/gradebook/openSets";
   import { fmt } from "#lib/utils/format";
+  import { courseTabsShown, moduleOn } from "#lib/modules/modules";
   import { courseGradesHref, courseStartHref, newGradeHref } from "#lib/utils/links";
 
   interface Props {
@@ -23,12 +24,15 @@
   const SHOWN = 3;
 
   let { course, active, left, note, open = [] }: Props = $props();
-  let canGrade = $derived(active > 0 && !course.archivedAt);
-  let shown = $derived(canGrade ? open.slice(0, SHOWN) : []);
+  /** Each open set's app module (issue #219): plain grades live in the gradebook. */
+  const SET_MODULES = { plain: "gradebook", sheet: "criterion_sheets", participation: "participation" } as const;
+  let canGrade = $derived(active > 0 && !course.archivedAt && $moduleOn("gradebook"));
+  let listed = $derived(active > 0 && !course.archivedAt ? open.filter((set) => $moduleOn(SET_MODULES[set.kind])) : []);
+  let shown = $derived(listed.slice(0, SHOWN));
 </script>
 
 <Card class="flex h-full flex-col gap-2 transition-colors hover:border-line-hover">
-  <a href={courseStartHref(course.id, active)} class="flex min-w-0 flex-1 flex-col gap-1 rounded-md no-underline focus-visible:outline-2">
+  <a href={courseStartHref(course.id, active, courseTabsShown($moduleOn)[0])} class="flex min-w-0 flex-1 flex-col gap-1 rounded-md no-underline focus-visible:outline-2">
     <span class="truncate text-base font-semibold text-content">{course.title}</span>
     <span class="text-sm text-muted">{[course.subject, courseYearsText(course)].filter(Boolean).join(" · ") || " "}</span>
     <span class="flex flex-wrap gap-1">
@@ -49,8 +53,8 @@
         </li>
       {/each}
     </ul>
-    {#if open.length > SHOWN}
-      <a href={courseGradesHref(course.id)} class="link self-start text-sm">{$t("gradebook.openSets.showAll", { count: open.length })}</a>
+    {#if listed.length > SHOWN && canGrade}
+      <a href={courseGradesHref(course.id)} class="link self-start text-sm">{$t("gradebook.openSets.showAll", { count: listed.length })}</a>
     {/if}
   {/if}
   {#if canGrade}

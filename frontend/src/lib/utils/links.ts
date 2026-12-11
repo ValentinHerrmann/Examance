@@ -5,15 +5,28 @@ const q = encodeURIComponent;
 export const examHref = (examId: string) => `/exam/${q(examId)}`;
 export const courseHref = (courseId: string) => `/courses/${q(courseId)}`;
 export const courseGradesHref = (courseId: string) => `/courses/${q(courseId)}/grades`;
-/** Where a course opens: its grades once it has students, else its class list to fill (issue #375). */
-export const courseStartHref = (courseId: string, activeStudents: number) => (activeStudents > 0 ? courseGradesHref(courseId) : courseHref(courseId));
+/** A course's criterion-sheet uses (issue #219); `use` starts a new use of that library sheet. */
+export function courseSheetsHref(courseId: string, opts: { use?: string } = {}): string {
+  const base = `/courses/${q(courseId)}/sheets`;
+  return opts.use ? `${base}?use=${q(opts.use)}` : base;
+}
+/** A course's seating plans (issue #219). */
+export const courseSeatingHref = (courseId: string) => `/courses/${q(courseId)}/seating`;
+/** Course tabs a course can open on, in tab order (issue #219). */
+export type CourseTab = 'grades' | 'sheets' | 'participation' | 'seating' | 'students';
+/** Where a course opens: its first shown tab once it has students, else its class list to fill (issues #375, #219). */
+export function courseStartHref(courseId: string, activeStudents: number, firstTab: CourseTab = 'grades'): string {
+  if (activeStudents === 0) return courseHref(courseId);
+  const hrefs: Record<CourseTab, (id: string) => string> = { grades: courseGradesHref, sheets: (id) => courseSheetsHref(id), participation: (id) => courseParticipationHref(id), seating: courseSeatingHref, students: courseHref };
+  return hrefs[firstTab](courseId);
+}
 /** Tabs of a presentation or project page (issue #387). */
 export type SheetUseTab = 'sheet' | 'plan' | 'grade' | 'results' | 'send' | 'settings';
 /** The page of one use of a criterion sheet (a presentation or project), optionally on a tab and a slot or student. */
 export function sheetUseHref(courseId: string, group: string, at: { tab?: SheetUseTab; slot?: string; student?: string } = {}): string {
   const params = new URLSearchParams(Object.entries(at).filter((e): e is [string, string] => !!e[1]));
   const query = params.toString();
-  const base = `${courseGradesHref(courseId)}/sheets/${q(group)}`;
+  const base = `${courseSheetsHref(courseId)}/${q(group)}`;
   return query ? `${base}?${query}` : base;
 }
 /** A course's participation tab (issue #389); `item` opens that period, `student` that student's log. */

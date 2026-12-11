@@ -190,3 +190,15 @@ async def test_a_new_link_replaces_the_old_one_and_goes_with_the_course(
 
     await sign_in(client, db, "signup-intruder@example.com")
     assert (await client.get(_base(course_id))).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_blocked_module_refuses_a_new_link(client: AsyncClient, db: AsyncSession) -> None:
+    teacher = await sign_in(client, db, "signup-module@example.com")
+    course_id = await _course(client)
+    # Blocking criterion sheets blocks planning and the sign-up link that need them (issue #219).
+    await db.execute(update(Teacher).where(Teacher.id == teacher.id).values(blocked_modules=["criterion_sheets"]))
+    await db.commit()
+    resp = await client.put(_base(course_id), json=_link(os.urandom(32)))
+    assert resp.status_code == 403
+    assert resp.headers.get("code") == "ERR_FEATURE_NOT_ALLOWED"

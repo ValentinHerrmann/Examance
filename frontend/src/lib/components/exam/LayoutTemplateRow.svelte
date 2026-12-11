@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "#lib/i18n";
+  import { moduleOn } from "#lib/modules/modules";
   import type { ExamRecord } from "#lib/db/schema";
   import type { SketchPart } from "#lib/exam/sheetSketch";
   import type { LayoutField } from "#lib/exam/saveExamLayout";
@@ -28,7 +29,8 @@
   let loadFailed = $state(false);
   /** The account's list arrived; until then a save would overwrite edits it does not know. */
   let loaded = $state(false);
-  let templates = $derived(effectiveTemplates(stored));
+  // Without scans (issue #219) the scan presets are left out; an exam already set up for them still shows its match.
+  let templates = $derived(effectiveTemplates(stored).filter((tpl) => $moduleOn("scans") || tpl.fields.digitalGrading === false || current.digitalGrading));
   let matched = $derived(matchPreset(current, templates));
 
   const icons: Record<LayoutPresetId, IconDefinition> = { examanceBooklet: faBook, examanceAnonymous: faQrcode, paperAnonymous: faUserSecret, paperClassic: faPenNib };

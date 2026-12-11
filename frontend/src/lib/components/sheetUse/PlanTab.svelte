@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The plan of a presentation or project (issue #387): groups, students presenting alone, order, date and topic in `PlanBoard`; saves itself to every column of the use (`saveSheetPlan`), then syncs a live team sign-up link (#434). */
+  /** The plan of a presentation or project (issue #387): groups, students presenting alone, order, date and topic in `PlanBoard`; saves itself to every column of the use (`saveSheetPlan`), then syncs a live team sign-up link (#434). Without the planning module (issue #219) only the groups are shown. */
   import { onDestroy, untrack } from "svelte";
   import { faDisplay, faUsersLine } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -13,6 +13,7 @@
   import PlanBoard from "#lib/components/gradebook/PlanBoard.svelte";
   import { syncNotice, syncSignup, type SignupLinkState } from "#lib/gradebook/teamSignupSync";
   import { featuresStore } from "#lib/stores/capabilities";
+  import { moduleOn } from "#lib/modules/modules";
   import PlanProjector from "./PlanProjector.svelte";
   import SignupPanel from "./SignupPanel.svelte";
   import RegradeWarning from "./RegradeWarning.svelte";
@@ -128,10 +129,10 @@
   onDestroy(() => void autosave.flush());
 </script>
 
-<PlanBoard {plan} {members} {seating} {seatNames} schedule {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change}>
+<PlanBoard {plan} {members} {seating} {seatNames} schedule={$moduleOn("sheet_planning")} {readonly} exportName={items[0]?.rubric?.sheetName} courseId={items[0]?.courseId} onChange={change}>
   {#snippet toolbarEnd()}
-    {#if !readonly}<Button size="sm" variant="outlined" icon={faDisplay} title={$t("gradebook.plan.projectorHint")} onClick={project}>{$t("gradebook.plan.projector")}</Button>{/if}
-    {#if !readonly && $featuresStore.student_signup}<Button size="sm" variant={signup ? "solid" : "outlined"} icon={faUsersLine} title={$t("gradebook.signup.buttonHint")} onClick={() => (signupOpen = true)}>{signup ? $t("gradebook.signup.buttonLive") : $t("gradebook.signup.button")}</Button>{/if}
+    {#if !readonly && $moduleOn("sheet_planning")}<Button size="sm" variant="outlined" icon={faDisplay} title={$t("gradebook.plan.projectorHint")} onClick={project}>{$t("gradebook.plan.projector")}</Button>{/if}
+    {#if !readonly && $featuresStore.student_signup && $moduleOn("team_signup")}<Button size="sm" variant={signup ? "solid" : "outlined"} icon={faUsersLine} title={$t("gradebook.signup.buttonHint")} onClick={() => (signupOpen = true)}>{signup ? $t("gradebook.signup.buttonLive") : $t("gradebook.signup.button")}</Button>{/if}
     <SaveStatus status={$autosave} />
   {/snippet}
 </PlanBoard>

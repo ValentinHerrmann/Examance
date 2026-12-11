@@ -12,6 +12,7 @@ from sqlalchemy.orm import defer
 
 from app.dependencies import (
     DB,
+    TeachingTeacher,
     agent_lacks,
     agent_scope_refused,
     get_exam_for_teacher,
@@ -32,7 +33,7 @@ from app.schemas.submission import (
 )
 from app.services import scan_storage, trash
 from app.services.agent_scopes import SCANS_READ
-from app.services.capabilities import require_server_results_writable
+from app.services.capabilities import ensure_module, require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.scan_storage import (
     SCAN_IV_HEADER,
@@ -365,8 +366,12 @@ async def upload_submission(
     trash_scope: trash.Trash,
     db: DB,
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
+    teacher: TeachingTeacher,
 ) -> SubmissionResponse:
     """Upload encrypted scan submission."""
+    if body.scan_ciphertext_b64:
+        # Scans fill the server's storage: an admin may block them (issue #219); paper points need none.
+        ensure_module(teacher, "scans")
     await require_pseudonym_version(db, exam.id, body.pseudonym_version)
     await _require_exam_version(body, exam, db)
     await _ensure_student_identity(body, exam, db)

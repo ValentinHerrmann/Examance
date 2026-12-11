@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { mainNavLinks } from "./mainNav";
+  import { moduleOn } from "#lib/modules/modules";
   import { page } from "$app/state";
   import {
     faArrowRightFromBracket,
@@ -64,18 +66,7 @@
   }: Props = $props();
 
   let isAdmin = $derived(userRole === "admin");
-  let links = $derived(
-    isAdmin
-      ? [{ href: ADMIN_HOME, label: $t("nav.userManagement") }]
-      : [
-          { href: "/", label: $t("nav.home") },
-          { href: "/courses", label: $t("nav.courses") },
-          { href: "/exams", label: $t("nav.dashboard") },
-          { href: "/exercises", label: $t("nav.exerciseLibrary") },
-          { href: "/rubrics", label: $t("nav.rubrics") },
-          { href: "/analytics", label: $t("nav.analytics") },
-        ],
-  );
+  let links = $derived(mainNavLinks(isAdmin, $moduleOn).map((l) => ({ href: l.href, label: $t(l.labelKey) })));
 
   let currentPath = $derived(page.url.pathname);
   function isActive(href: string) {

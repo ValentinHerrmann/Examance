@@ -19,6 +19,7 @@ from app.schemas.training import (
     TrainingStatus,
 )
 from app.services import ephemeral_store
+from app.services.capabilities import ensure_module
 
 router = APIRouter(prefix="/training", tags=["training"])
 
@@ -52,6 +53,7 @@ async def donate_omr_samples(
     """Store a batch of teacher-verified checkbox crops, unlinked from the account."""
     if not settings.TRAINING_DONATION_ENABLED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+    ensure_module(teacher, "omr")
 
     n = len(body.samples)
     now = datetime.now(tz=UTC)

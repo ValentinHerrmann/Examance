@@ -12,7 +12,8 @@
   import { PageShell } from "#lib/components/ui";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
   import { DEFAULT_KLASSE } from "#lib/courses/courseExamFields";
-  import { NEW_EXAM_PRINT } from "#lib/exam/printLayout";
+  import { NEW_EXAM_PAPER, NEW_EXAM_PRINT } from "#lib/exam/printLayout";
+  import { moduleEnabled } from "#lib/modules/modules";
 
   // Exam content printed in the German PDF, not UI copy: deliberately not translated.
   const INFO_TEXT = `\\begin{itemize}
@@ -76,6 +77,7 @@
       nameLine,
       mcCorrectionHint,
       ...NEW_EXAM_PRINT,
+      ...(moduleEnabled("scans") ? {} : NEW_EXAM_PAPER),
       gradingKey,
       retentionUntil,
       compilationStatus: "pending",

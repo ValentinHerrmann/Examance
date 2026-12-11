@@ -5,6 +5,7 @@
   import { Alert, Button, PageHeader, PageShell, Spinner } from "#lib/components/ui";
   import CourseTabs from "#lib/components/courses/CourseTabs.svelte";
   import type { CourseRecord } from "#lib/db/schema";
+  import type { CourseTab } from "#lib/utils/links";
   import type { HelpTopicId } from "#lib/help/topics";
 
   interface Props {
@@ -17,7 +18,7 @@
     errorTitle: string;
     /** The browser tab's title while no course is loaded. */
     fallbackTitle: string;
-    active: "students" | "grades" | "participation";
+    active: CourseTab;
     subtitle?: string;
     helpTopic: HelpTopicId;
     onRetry: () => void;

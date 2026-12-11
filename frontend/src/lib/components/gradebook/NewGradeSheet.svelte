@@ -1,5 +1,6 @@
 <script lang="ts">
   /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
+  import { untrack } from "svelte";
   import { faClipboardList, faComments, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, Icon, Modal, TextInput, actionIcons } from "#lib/components/ui";
@@ -28,12 +29,17 @@
     /** "Import from list…": grades from a pasted list or file. */
     onImport: () => void;
     onClose: () => void;
+    /** The methods offered (app modules, issue #219); with only "sheet" the dialog starts at the kind of work. */
+    methods?: readonly Method[];
+    /** A sheet to choose first ("Use in course…" from the library). */
+    preselect?: string;
   }
 
-  let { courseId, scheme, startYear = null, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose }: Props = $props();
-
   type Method = "direct" | "sheet" | "participation" | "import";
-  const METHODS: readonly Method[] = ["direct", "sheet", "participation", "import"];
+  const ALL_METHODS: readonly Method[] = ["direct", "sheet", "participation", "import"];
+  let { courseId, scheme, startYear = null, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose, methods = ALL_METHODS, preselect = "" }: Props = $props();
+  // Only criterion sheets: no method to pick, and nothing to go back to.
+  let sheetOnly = $derived(methods.length === 1 && methods[0] === "sheet");
   /** Kinds of work per method, in the order shown; participation is always oral. */
   const KINDS: Record<"direct" | "sheet", readonly GradeItemType[]> = {
     direct: ["abfrage", "practical", "presentation", "project", "other"],
@@ -41,8 +47,8 @@
   };
   const METHOD_ICONS: Record<Method, IconDefinition> = { direct: actionIcons.edit, sheet: faClipboardList, participation: faComments, import: actionIcons.import };
 
-  let step = $state<"method" | "kind" | "sheet">("method");
-  let kindFor = $state<"direct" | "sheet">("direct");
+  let step = $state<"method" | "kind" | "sheet">(untrack(() => (sheetOnly ? "kind" : "method")));
+  let kindFor = $state<"direct" | "sheet">(untrack(() => (sheetOnly ? "sheet" : "direct")));
   let sheetFor = $state<GradeItemType | null>(null);
   let sheets = $state.raw<CriterionSheet[] | null>(null);
   let sheetsError = $state("");
@@ -103,14 +109,16 @@
     }
     sheetFor = kind;
     step = "sheet";
-    if (!sheets) void loadSheets();
+    if (!sheets) void loadSheets(preselect || undefined);
   }
 
   async function loadSheets(select?: string) {
     sheetsError = "";
     try {
       sheets = await listCriterionSheets();
-      chosen = select ?? (sheets.some((s) => s.id === chosen) ? chosen : (sheets[0]?.id ?? ""));
+      const list = sheets;
+      // The asked-for sheet, else the one chosen before, else the first.
+      chosen = [select, chosen].find((id) => !!id && list.some((s) => s.id === id)) ?? list[0]?.id ?? "";
     } catch (err) {
       sheetsError = errorText(err);
     }
@@ -150,7 +158,9 @@
 </script>
 
 {#snippet stepFooter()}
-  <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => { step = "method"; askingName = false; }}>{$t("gradebook.newGrade.back")}</Button>
+  {#if !sheetOnly || step === "sheet"}
+    <Button variant="outlined" severity="secondary" class="me-auto" onClick={() => { step = sheetOnly ? "kind" : "method"; askingName = false; }}>{$t("gradebook.newGrade.back")}</Button>
+  {/if}
   {#if step === "sheet"}<Button disabled={!chosenSheet} onClick={sheetNext}>{$t("gradebook.newGrade.toPlan")}</Button>{/if}
 {/snippet}
 
@@ -161,7 +171,7 @@
     {#if step === "method"}
       <p class="mt-0 mb-3 text-sm text-muted">{$t("gradebook.newGrade.hint")}</p>
       <div class="flex flex-col gap-2">
-        {#each METHODS as method (method)}
+        {#each methods as method (method)}
           <div class="rounded-md border border-line bg-surface-raised">
             <button type="button" class="flex w-full cursor-pointer items-center gap-3 rounded-md p-3 pb-1 text-start hover:bg-surface-inset focus-visible:outline-2" onclick={() => choose(method)}>
               <Icon icon={METHOD_ICONS[method]} class="shrink-0 text-lg text-accent" />

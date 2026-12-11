@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { faClipboardList } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, PageHeader, PageShell, Spinner, Tabs, actionIcons } from "#lib/components/ui";
+  import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Menu, MenuItem, PageHeader, PageShell, Spinner, Tabs, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
   import {
     copyCriterionSheet,
@@ -25,6 +25,13 @@
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { compareText } from "#lib/utils/listSort";
+  import { get } from "svelte/store";
+  import { faSchool } from "@fortawesome/free-solid-svg-icons";
+  import type { CourseRecord } from "#lib/db/schema";
+  import { moduleEnabled, moduleOn } from "#lib/modules/modules";
+  import { courseRepository } from "#lib/repositories/rosterRepository";
+  import { sessionStore } from "#lib/stores/session";
+  import { courseSheetsHref } from "#lib/utils/links";
 
   let own = $state.raw<CriterionSheet[] | null>(null);
   let shared = $state.raw<SharedCriterionSheet[] | null>(null);
@@ -35,6 +42,8 @@
   let deleting = $state.raw<CriterionSheet | null>(null);
   let resyncing = $state.raw<CriterionSheet | null>(null);
   let busy = $state(false);
+  /** Open courses for "Use in course…" (issue #219); empty without the courses module. */
+  let courses = $state.raw<CourseRecord[]>([]);
 
   let sharingOn = $derived(!!$capabilitiesStore?.features.exercise_sharing);
   let sorted = $derived(own ? [...own].sort((a, b) => compareText(a.name, b.name)) : []);
@@ -51,9 +60,19 @@
     }
   }
 
+  /** A failed course read only hides "Use in course…". */
+  async function loadCourses() {
+    if (!moduleEnabled("courses")) return;
+    try {
+      courses = (await courseRepository.getAll(get(sessionStore).sessionKey)).filter((c) => !c.archivedAt).sort((a, b) => compareText(a.title, b.title));
+    } catch {
+      courses = [];
+    }
+  }
+
   onMount(async () => {
     await awaitSessionReady();
-    await refresh();
+    await Promise.all([refresh(), loadCourses()]);
   });
 
   /** Runs one action with the page's busy state and inline error. */
@@ -168,6 +187,11 @@
                 <Button size="sm" variant="outlined" icon={actionIcons.edit} onClick={() => (editing = sheet)}>{$t("rubrics.actions.edit")}</Button>
                 <Button size="sm" variant="text" icon={actionIcons.print} disabled={busy} onClick={() => print(sheet)}>{$t("rubrics.actions.print")}</Button>
                 <Button size="sm" variant="text" icon={actionIcons.duplicate} disabled={busy} onClick={() => duplicate(sheet)}>{$t("rubrics.actions.duplicate")}</Button>
+                {#if $moduleOn("courses") && courses.length}
+                  <Menu label={$t("rubrics.actions.useInCourse")} icon={faSchool} showLabel chevron triggerClass="text-sm">
+                    {#each courses as course (course.id)}<MenuItem href={courseSheetsHref(course.id, { use: sheet.id })}>{course.title}</MenuItem>{/each}
+                  </Menu>
+                {/if}
                 {#if sheet.updateAvailable}
                   <Button size="sm" variant="text" icon={actionIcons.compile} disabled={busy} onClick={() => resync(sheet)}>{$t("rubrics.actions.resync")}</Button>
                 {/if}

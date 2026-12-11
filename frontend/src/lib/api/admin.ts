@@ -1,15 +1,17 @@
 /** Account administration (admin only): registrations awaiting approval, invitations, per-account feature switches and the always-allowed domains. Every call is `silentError`; the admin page reports failures inline. */
 
 import type { TranslationKey } from '#lib/i18n';
+import type { ModuleName } from '#lib/stores/capabilities';
 import { api } from './client';
 
 /** The switches an admin sets per account. Exams and exercises always live on the server and need none. Keys mirror `AccountFeatures` in backend/app/schemas/admin.py; the UI renders them in this order. */
 export const ACCOUNT_FEATURES = ['server_results', 'server_latex', 'exercise_sharing', 'result_delivery', 'student_signup', 'agent_access', 'agent_student_data'] as const;
 export type AccountFeature = (typeof ACCOUNT_FEATURES)[number];
-export type AccountFeatures = Record<AccountFeature, boolean>;
+/** The switches, plus the app modules hidden from the account (issue #219); unknown module names are dropped by the server. */
+export type AccountFeatures = Record<AccountFeature, boolean> & { blocked_modules: ModuleName[] };
 
 /** What a new account or domain gets unless the admin changes it; agent access stays off until an admin allows it (issue #361). */
-export const DEFAULT_FEATURES: AccountFeatures = { server_results: true, server_latex: true, exercise_sharing: true, result_delivery: true, student_signup: true, agent_access: false, agent_student_data: false };
+export const DEFAULT_FEATURES: AccountFeatures = { server_results: true, server_latex: true, exercise_sharing: true, result_delivery: true, student_signup: true, agent_access: false, agent_student_data: false, blocked_modules: [] };
 
 /** Short column headers for the switches in the admin tables. */
 export const FEATURE_COLUMNS = {

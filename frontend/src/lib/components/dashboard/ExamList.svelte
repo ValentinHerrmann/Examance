@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
@@ -153,7 +154,7 @@
           >
             {#snippet actions()}
               {@const progress = progressOf(exam)}
-              {@const next = continueStep(progress, exam.digitalGrading)}
+              {@const next = continueStep(progress, exam.digitalGrading, $moduleOn)}
               <ExamStepLinks examId={exam.id} {progress} digitalGrading={exam.digitalGrading} />
               <Button href={examStepHref(exam.id, next)} size="sm" iconRight={actionIcons.next}>
                 {$t("exam.flow.continue", { step: $t(stepEntry(next).labelKey) })}

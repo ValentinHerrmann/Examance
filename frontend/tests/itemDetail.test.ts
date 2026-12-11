@@ -5,7 +5,7 @@ const rubric = { sheetId: 's', sheetName: 'S', content: { mode: 'points' as cons
 
 describe('gradeItemDetail', () => {
   it('sends a sheet column to its sheet use page', () => {
-    expect(gradeItemDetail({ id: 'i', type: 'presentation', rubric, rubricGroup: 'u' }, 'c')).toEqual({ kind: 'page', href: '/courses/c/grades/sheets/u', label: 'openPage' });
+    expect(gradeItemDetail({ id: 'i', type: 'presentation', rubric, rubricGroup: 'u' }, 'c')).toEqual({ kind: 'page', href: '/courses/c/sheets/u', label: 'openPage' });
   });
   it('sends an exam to its overview and oral grades to participation', () => {
     expect(gradeItemDetail({ id: 'i', type: 'exam', examId: 'e' }, 'c')).toMatchObject({ href: '/exam/e', label: 'openExam' });

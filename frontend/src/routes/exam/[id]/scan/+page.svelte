@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -142,7 +143,8 @@
     const key = get(sessionStore).sessionKey;
     examRepository.getById(examId, key).then((exam) => { if (exam) fileExam = exam; }).catch(() => undefined);
     const mcExercises = await loadExamMcExercises(examId, key).catch(() => []);
-    examHasMc = mcExercises.length > 0;
+    // Without automatic MC detection (issue #219) the scans are read like an exam without MC: MC points are typed in grading.
+    examHasMc = mcExercises.length > 0 && moduleEnabled("omr");
     if (!examHasMc) {
       omrAvailable = false;
       omrBanner = "";

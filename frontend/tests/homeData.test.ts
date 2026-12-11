@@ -54,7 +54,7 @@ describe('sheetUseTasks', () => {
   });
   it('lists a partly graded presentation with its open students', () => {
     const [task] = sheetUseTasks([item()], [graded('a')], roster, TODAY);
-    expect(task).toMatchObject({ kind: 'partlyGraded', count: 2, href: '/courses/c/grades/sheets/u?tab=grade' });
+    expect(task).toMatchObject({ kind: 'partlyGraded', count: 2, href: '/courses/c/sheets/u?tab=grade' });
   });
   it('lists a criterion sheet used for another kind of work, but not a plain one', () => {
     expect(sheetUseTasks([item({ type: 'practical' })], [graded('a')], roster, TODAY)).toMatchObject([{ kind: 'partlyGraded', count: 2 }]);
@@ -68,7 +68,7 @@ describe('sheetUseTasks', () => {
     const schedule = [{ id: 'student:a', studentId: 'a', date: TODAY }, { id: 'student:b', studentId: 'b', date: '2027-01-15' }, { id: 'student:c', studentId: 'c', date: '2027-01-18' }];
     expect(sheetUseTasks([item({ schedule })], [graded('a')], roster, TODAY)).toMatchObject([{ kind: 'today', count: 1 }]);
     const later = schedule.slice(1);
-    expect(sheetUseTasks([item({ schedule: later })], [], roster, TODAY)).toMatchObject([{ kind: 'week', count: 1, date: '2027-01-15', href: '/courses/c/grades/sheets/u?tab=plan' }]);
+    expect(sheetUseTasks([item({ schedule: later })], [], roster, TODAY)).toMatchObject([{ kind: 'week', count: 1, date: '2027-01-15', href: '/courses/c/sheets/u?tab=plan' }]);
   });
 });
 

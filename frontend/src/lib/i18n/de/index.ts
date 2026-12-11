@@ -39,6 +39,7 @@ import { gradebook } from './gradebook';
 import { participation } from './participation';
 import { home } from './home';
 import { rubrics } from './rubrics';
+import { modules } from './modules';
 
 export const de = {
     common,
@@ -81,4 +82,5 @@ export const de = {
     participation,
     home,
     rubrics,
+    modules,
 } as const;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   /** Step 3 of sharing results (issue #212): link protection, the code in the message, the sample solution, grading key and class statistics (#413) and how long links stay valid. */
   import { t } from "#lib/i18n";
   import { faChartColumn, faFileCircleCheck, faKey, faTableList, faLink, faMessage, faTag } from "@fortawesome/free-solid-svg-icons";
@@ -112,6 +113,8 @@
     {/if}
 
     {#if examOptions}
+    <!-- Objections are an app module (issue #219): switched off, the window is never offered. -->
+    {#if $moduleOn("objections")}
     <div class="flex flex-col gap-2">
       <OptionTile type="checkbox" compact checked={reviewOn} disabled={running} icon={faMessage} title={$t("review.share.title")} text={$t("review.share.text")} onToggle={(on) => (reviewOn = on)} />
       {#if reviewOn}
@@ -122,6 +125,7 @@
         </Field>
       {/if}
     </div>
+    {/if}
 
     <ReviewPrintOptions bind:options={reviewPrint} scope="share" {hasReviews} disabled={running} attachUnavailable={$t("export.review.options.attachShare")} />
 

@@ -13,6 +13,7 @@
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
+  import { moduleOn } from "#lib/modules/modules";
   import InlineFrame from "./InlineFrame.svelte";
   import PlanBoard from "./PlanBoard.svelte";
 
@@ -202,7 +203,8 @@
     <Field label={$t("gradebook.item.weight")} info={$t("gradebook.item.weightInfo")}>
       {#snippet children({ id })}<TextInput {id} bind:value={draft.weight} inputmode="decimal" invalid={weight === null || weight < 0} />{/snippet}
     </Field>
-    {#if !isExam && draft.type === "oral"}
+    <!-- Collecting from notes needs the participation module (issue #219); an item that already collects keeps its switch. -->
+    {#if !isExam && draft.type === "oral" && ($moduleOn("participation") || draft.collect)}
       <div class="@md:col-span-2">
         <Checkbox checked={draft.collect} label={$t("gradebook.item.collect")} onChange={setCollect} />
         <p class="mt-1 mb-0 text-sm text-muted">{$t("gradebook.item.collectHint")}</p>

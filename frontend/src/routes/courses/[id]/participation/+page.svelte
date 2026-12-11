@@ -38,6 +38,7 @@
   import { fmt } from "#lib/utils/format";
   import { courseGradesHref, courseHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
+  import { moduleEnabled, moduleOn } from "#lib/modules/modules";
   import type { Room } from "#lib/participation/rooms";
   import { fetchRooms } from "#lib/participation/roomsApi";
   import { activeSeatingPlan, applyRoom } from "#lib/participation/seating";
@@ -51,7 +52,7 @@
   let actionError = $state("");
   let creating = $state(false);
   /** Always opens on the seating plan; the list is only a switch for this visit (nothing is remembered). */
-  let view = $state<"list" | "seating">("seating");
+  let view = $state<"list" | "seating">(moduleEnabled("seating_plans") ? "seating" : "list");
   let rooms = $state.raw<Room[]>([]);
   let schemeOpen = $state(false);
   let lessonDate = $state(today());
@@ -95,7 +96,7 @@
     if (clear) {
       data = null;
       chosenPlanId = undefined;
-      view = "seating";
+      view = moduleEnabled("seating_plans") ? "seating" : "list";
     }
     lessonDate = today();
     loadError = "";
@@ -285,7 +286,7 @@
 
 <!-- Period, view switch, seating plans and symbols: above the list and in the fullscreen plan's header. -->
 {#snippet controls()}
-  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
+  <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} seating={$moduleOn("seating_plans")} />
 {/snippet}
 
 <CoursePageFrame
@@ -311,13 +312,17 @@
     {#if actionError}<Alert severity="danger" class="mb-4" onDismiss={() => (actionError = "")}>{actionError}</Alert>{/if}
     {#if !scheme}
       <EmptyState title={$t("participation.noScheme.title")} description={$t("participation.noScheme.body")}>
-        {#snippet actions()}<Button href={courseGradesHref(current.id)}>{$t("participation.noScheme.action")}</Button>{/snippet}
+        <!-- Without the gradebook (issue #219) the scale is chosen here. -->
+        {#snippet actions()}
+          {#if $moduleOn("gradebook")}<Button href={courseGradesHref(current.id)}>{$t("participation.noScheme.action")}</Button>
+          {:else if !readonly}<Button onClick={() => (schemeOpen = true)}>{$t("gradebook.empty.choose")}</Button>{/if}
+        {/snippet}
       </EmptyState>
     {:else if !activeMembers.length}
       <p class="m-0 text-muted">{$t("participation.noStudents")} <a href={courseHref(current.id)} class="text-accent">{$t("participation.toStudents")}</a></p>
     {:else if view === "list"}
       <div class="mb-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} />
+        <ParticipationControls {periods} {period} {view} {readonly} onPeriod={selectPeriod} onList={leaveSeating} onSeating={openSeating} onSeatingPlans={() => void editor?.open()} onSymbols={() => (schemeOpen = true)} onExport={exportShown} seating={$moduleOn("seating_plans")} />
       </div>
       <p class="mt-0 mb-2 text-sm text-muted">
         {#if period}
@@ -368,7 +373,7 @@
   <StudentLog bind:this={log} {course} {scheme} members={logMembers} {writer} {readonly} />
 {/if}
 {#if course && schemeOpen}
-  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus="participation" onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
+  <SchemeDialog {course} key={key()} gradebook={data ?? undefined} focus={scheme ? "participation" : undefined} onSaved={schemeSaved} onClose={() => (schemeOpen = false)} />
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} onExport={exportPlan} />

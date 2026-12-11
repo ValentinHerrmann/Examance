@@ -13,7 +13,7 @@ from app.models.participation import ParticipationNote
 from app.schemas.gradebook import ParticipationNoteIn, ParticipationNoteResponse
 from app.services import audit as audit_svc
 from app.services import sealed_rows
-from app.services.capabilities import require_server_results_writable
+from app.services.capabilities import require_module, require_server_results_writable
 
 router = APIRouter(
     prefix="/participation",
@@ -54,7 +54,13 @@ async def list_participation_notes(
     return [_out(r) for r in await db.scalars(query)]
 
 
-@router.put("/notes/{note_id}", dependencies=[Depends(require_server_results_writable)])
+@router.put(
+    "/notes/{note_id}",
+    dependencies=[
+        Depends(require_server_results_writable),
+        Depends(require_module("participation")),
+    ],
+)
 async def put_participation_note(
     note_id: uuid.UUID, body: ParticipationNoteIn, db: DB, teacher: TeachingTeacher
 ) -> ParticipationNoteResponse:

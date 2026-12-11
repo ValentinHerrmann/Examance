@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   // The exam's Overview (issue #212): its details, the key figures the step badges don't show, the linked workflow, the exam-wide actions and "Continue" into the next unfinished step. Navigation lives in the sidebar only.
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { page } from "$app/state";
@@ -83,7 +84,7 @@
   let totalPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints ?? 0), 0));
   let stats = $derived(computeExamStats(submissions).get(examId));
   let progress = $derived($examNavContext?.examId === examId ? $examNavContext.progress : {});
-  let next = $derived(continueStep(progress, exam?.digitalGrading));
+  let next = $derived(continueStep(progress, exam?.digitalGrading, $moduleOn));
   let nextLabel = $derived(EXAM_STEPS.find((s) => s.step === next)?.labelKey);
   let course = $derived(exam ? examCourse(exam) : "");
   let subtitle = $derived(exam ? [exam.testart, [course, exam.fach].filter(Boolean).join(", "), exam.datum].filter(Boolean).join(" · ") : "");
@@ -175,7 +176,9 @@
           </Button>
           <InfoTip text={$t("exam.overview.backupHint")} />
         </span>
-        <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+        {#if $moduleOn("exam_timer")}
+          <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
+        {/if}
         <Menu label={$t("exam.overview.more")} icon={actionIcons.more} align="end">
           {#snippet children({ close })}
             <MenuItem icon={actionIcons.duplicate} disabled={isDuplicating} onSelect={() => { close(); void duplicateExam(); }}>
