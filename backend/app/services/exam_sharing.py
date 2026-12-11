@@ -5,7 +5,7 @@ import copy
 import hashlib
 import json
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Literal
@@ -26,7 +26,16 @@ from app.models.scan_submission import ScanSubmission
 from app.models.teacher import Teacher
 from app.services import exercise_sharing as ex_sharing
 from app.services import fork_network
-from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure
+from app.services.exam_copy import (
+    EXAM_HEADER_FIELDS,
+    ExamStructure,
+    KeyMapper,
+    VersionSpec,
+    apply_structure,
+    clone_exam_structure,
+    copy_logo_override,
+    structure_of,
+)
 from app.services.exam_queries import (
     ExerciseRow,
     fetch_exercises_for_exams,
@@ -226,6 +235,8 @@ class ExerciseForker:
     reusable: dict[uuid.UUID, Exercise] = field(default_factory=dict)
     groups: dict[uuid.UUID, ExerciseGroup] = field(default_factory=dict)
     group_nodes: dict[uuid.UUID, fork_network.Node] = field(default_factory=dict)
+    # Parent row id -> the teacher's merged LaTeX; such a row is always forked, never reused.
+    overrides: dict[uuid.UUID, str] = field(default_factory=dict)
 
     async def prepare(self, sources: Iterable[Exercise]) -> None:
         srcs = list(sources)
@@ -255,7 +266,7 @@ class ExerciseForker:
         if src.teacher_id == self.viewer.id and src.exam_id is None:
             return src
         reused = self.reusable.get(src.id)
-        if reused is not None:
+        if reused is not None and src.id not in self.overrides:
             return reused
         return await self.fork(src)
 
@@ -297,7 +308,7 @@ class ExerciseForker:
             code_withheld=src.code_withheld,
             copied_from_exercise_id=src.id if linked else None,
             synced_fingerprint=self.fingerprints.get(src.id) if linked else None,
-            **ex_sharing.content_of(src),
+            **ex_sharing.edited_content(ex_sharing.content_of(src), self.overrides.get(src.id)),
         )
         self.db.add(row)
         await self.db.flush()
@@ -483,9 +494,15 @@ def _check_resync(plan: ExamPlan, reviewed: str, force: bool) -> ExamParts:
 
 
 async def _decide_links(
-    plan: ExamPlan, source: ExamParts, viewer: Teacher, db: AsyncSession, take: set[uuid.UUID], keep: set[uuid.UUID]
+    plan: ExamPlan,
+    source: ExamParts,
+    viewer: Teacher,
+    db: AsyncSession,
+    take: set[uuid.UUID],
+    keep: set[uuid.UUID],
+    overrides: dict[uuid.UUID, str],
 ) -> dict[uuid.UUID, Exercise]:
-    """Parent exercise id -> the own row the rebuilt exam links; parent exercises left out are not linked."""
+    """Parent exercise id -> the own row the rebuilt exam links; parent exercises left out are not linked. *overrides* holds merged LaTeX for taken ones."""
     decided: dict[uuid.UUID, Exercise] = {}
     to_fork: list[Exercise] = []
     for item in plan.items:
@@ -498,7 +515,7 @@ async def _decide_links(
                 item.own,
                 copied_from_exercise_id=item.source.id,
                 synced_fingerprint=source.fingerprints.get(item.source.id),
-                **ex_sharing.content_of(item.source),
+                **ex_sharing.edited_content(ex_sharing.content_of(item.source), overrides.get(item.source.id)),
             )
             db.add(row)
             await db.flush()
@@ -506,7 +523,7 @@ async def _decide_links(
             decided[item.source.id] = row
         elif item.source.id in take:
             to_fork.append(item.source)
-    forker = ExerciseForker(viewer, db, source.fingerprints)
+    forker = ExerciseForker(viewer, db, source.fingerprints, overrides=overrides)
     await forker.prepare(to_fork)
     for src in to_fork:
         decided[src.id] = await forker(src)
@@ -515,39 +532,84 @@ async def _decide_links(
 
 @dataclass
 class VersionPlan:
-    """How the fork's versions follow the parent's."""
+    """How the target's versions follow a structure's."""
 
-    # Parent version id -> the fork version updated in place.
-    paired: dict[uuid.UUID, uuid.UUID]
-    # Fork versions the parent no longer has and that hold no submissions.
+    # Structure version key -> the target version updated in place.
+    paired: dict[str, uuid.UUID]
+    # Target versions the structure no longer has and that hold no submissions.
     dropped: list[uuid.UUID]
-    # Fork versions the parent no longer has but that hold submissions: left exactly as they are.
+    # Target versions the structure no longer has but that hold submissions: left exactly as they are.
     kept: set[uuid.UUID]
 
 
 async def _pair_versions(
-    plan: ExamPlan, source: ExamParts, db: AsyncSession, with_submissions: set[uuid.UUID]
+    target: ExamParts, specs: Sequence[VersionSpec], db: AsyncSession, with_submissions: set[uuid.UUID]
 ) -> VersionPlan:
-    """Kind and label pair the parent's versions with the fork's. A version with submissions (server rows, or *with_submissions* from the browser in hybrid mode) is never dropped."""
-    fork_id = plan.fork.exam.id
-    by_key = {(v.kind, v.label): v for v in plan.fork.versions}
-    paired = {
-        v.id: by_key[(v.kind, v.label)].id for v in source.versions if (v.kind, v.label) in by_key
-    }
+    """Kind and label pair the structure's versions with the target's. A version with submissions (server rows, or *with_submissions* from the browser in hybrid mode) is never dropped."""
+    by_key = {(v.kind, v.label): v for v in target.versions}
+    paired = {v.key: by_key[(v.kind, v.label)].id for v in specs if (v.kind, v.label) in by_key}
     taken = set(paired.values())
     with_results = with_submissions | set(
         await db.scalars(
             select(ScanSubmission.version_id)
-            .where(ScanSubmission.exam_id == fork_id)
+            .where(ScanSubmission.exam_id == target.exam.id)
             .distinct()
         )
     )
-    unpaired = [v.id for v in plan.fork.versions if v.id not in taken]
+    unpaired = [v.id for v in target.versions if v.id not in taken]
     return VersionPlan(
         paired=paired,
         dropped=[vid for vid in unpaired if vid not in with_results],
         kept={vid for vid in unpaired if vid in with_results},
     )
+
+
+async def rebuild_exam(
+    target: ExamParts,
+    structure: ExamStructure,
+    exercise_for: KeyMapper,
+    db: AsyncSession,
+    *,
+    keep: set[uuid.UUID],
+    keep_versions: set[uuid.UUID],
+) -> None:
+    """Rebuild *target*'s versions, MC groups and links from *structure*: the one keeper for exam resync and accepted exam proposals. Versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the structure no longer has stays untouched; links of *keep* (graded) exercises the structure no longer places come back where they were. Never touches results."""
+    exam = target.exam
+    old_links = list(await db.scalars(select(ExamExercise).where(ExamExercise.exam_id == exam.id)))
+    restore = [
+        (link.version_id, link.exercise_id, link.order_index) for link in old_links if link.exercise_id in keep
+    ]
+    versions = await _pair_versions(target, structure.versions, db, keep_versions)
+    # A kept version keeps its links and MC groups as students wrote them; the rest is rebuilt.
+    rebuilt = [v.id for v in target.versions if v.id not in versions.kept]
+    if rebuilt:
+        links = and_(ExamExercise.exam_id == exam.id, ExamExercise.version_id.in_(rebuilt))
+        await db.execute(update(ExamExercise).where(links).values(mc_group_id=None))
+        await db.execute(
+            delete(ExamMcGroup).where(ExamMcGroup.exam_id == exam.id, ExamMcGroup.version_id.in_(rebuilt))
+        )
+        await db.execute(delete(ExamExercise).where(links))
+    if versions.dropped:
+        await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(versions.dropped)))
+    await db.flush()
+
+    version_map = await apply_structure(structure, exam, db, exercise_for, version_ids=versions.paired)
+    present = set(
+        (await db.execute(select(ExamExercise.version_id, ExamExercise.exercise_id).where(ExamExercise.exam_id == exam.id))).tuples().all()
+    )
+    remaining = {v.id for v in target.versions if v.id not in versions.dropped} | set(version_map.values())
+    for vid, eid, order in restore:
+        if (vid, eid) not in present and vid in remaining:
+            db.add(ExamExercise(exam_id=exam.id, version_id=vid, exercise_id=eid, order_index=order))
+            present.add((vid, eid))
+    await db.flush()
+
+
+def take_header(target: Exam, values: Mapping[str, Any]) -> None:
+    """Copy the content fields (title, header, layout) present in *values* onto *target*."""
+    for name in EXAM_CONTENT_FIELDS:
+        if name in values:
+            setattr(target, name, copy.deepcopy(values[name]))
 
 
 async def apply_resync(
@@ -561,45 +623,24 @@ async def apply_resync(
     keep_versions: set[uuid.UUID],
     header: bool,
     force: bool,
+    overrides: dict[uuid.UUID, str] | None = None,
 ) -> None:
-    """Rebuild the own fork from its parent. Graded exercises (client *keep* plus server scores) keep their row and link; versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the parent no longer has stays untouched. Never touches results."""
+    """Rebuild the own fork from its parent through `rebuild_exam`; graded exercises (client *keep* plus server scores) keep their row and link. *overrides* holds merged LaTeX for taken exercises."""
     parent = _check_resync(plan, reviewed, force)
+    overrides = overrides or {}
+    if not set(overrides) <= take:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Merged exercises must be taken over.")
     fork, source = plan.fork.exam, parent.exam
     keep = keep | {i.own.id for i in plan.items if i.graded and i.own is not None}
-    decided = await _decide_links(plan, parent, viewer, db, take, keep)
-
-    # Graded links that the parent no longer places come back where they were.
-    old_links = list(await db.scalars(select(ExamExercise).where(ExamExercise.exam_id == fork.id)))
-    restore = [
-        (link.version_id, link.exercise_id, link.order_index) for link in old_links if link.exercise_id in keep
-    ]
-    versions = await _pair_versions(plan, parent, db, keep_versions)
-    # A kept version keeps its links and MC groups as students wrote them; the rest is rebuilt.
-    rebuilt = [v.id for v in plan.fork.versions if v.id not in versions.kept]
-    if rebuilt:
-        links = and_(ExamExercise.exam_id == fork.id, ExamExercise.version_id.in_(rebuilt))
-        await db.execute(update(ExamExercise).where(links).values(mc_group_id=None))
-        await db.execute(
-            delete(ExamMcGroup).where(ExamMcGroup.exam_id == fork.id, ExamMcGroup.version_id.in_(rebuilt))
-        )
-        await db.execute(delete(ExamExercise).where(links))
-    if versions.dropped:
-        await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(versions.dropped)))
-    await db.flush()
-
+    decided = await _decide_links(plan, parent, viewer, db, take, keep, overrides)
     if header:
-        for name in EXAM_CONTENT_FIELDS:
-            setattr(fork, name, copy.deepcopy(getattr(source, name)))
+        take_header(fork, {n: getattr(source, n) for n in EXAM_CONTENT_FIELDS})
+        await copy_logo_override(source.id, fork.id, db)
+
+    structure = await structure_of(source.id, db)
 
     # A parent exercise not taken over stays out; never the parent's own row.
-    version_map = await clone_exam_structure(source, fork, db, decided, version_ids=versions.paired, logo=header)
-    present = set(
-        (await db.execute(select(ExamExercise.version_id, ExamExercise.exercise_id).where(ExamExercise.exam_id == fork.id))).tuples().all()
-    )
-    remaining_versions = {v.id for v in plan.fork.versions if v.id not in versions.dropped} | set(version_map.values())
-    for vid, eid, order in restore:
-        if (vid, eid) not in present and vid in remaining_versions:
-            db.add(ExamExercise(exam_id=fork.id, version_id=vid, exercise_id=eid, order_index=order))
-            present.add((vid, eid))
+    by_key = {str(sid): row for sid, row in decided.items()}
+    await rebuild_exam(plan.fork, structure, by_key, db, keep=keep, keep_versions=keep_versions)
     fork.synced_fingerprint = plan.source_fp
     await db.flush()

@@ -22,7 +22,6 @@
     faEllipsisVertical,
     faShareNodes,
     faRotate,
-    faLinkSlash,
     faCopy,
     faCodePullRequest,
     faCodeBranch,
@@ -30,6 +29,7 @@
   } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, CollapsibleSection, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
   import ExerciseMetaBadges from "#lib/components/exercise/ExerciseMetaBadges.svelte";
+  import SharingButtons from "#lib/components/sharing/SharingButtons.svelte";
 
   interface CommonProps {
     isLoading?: boolean;
@@ -256,37 +256,17 @@
     title={$t("exercises.groupList.duplicateTitle")}
     onClick={() => o.onDuplicate(group, rep)}
   >{$t("common.duplicate")}</Button>
-  {#if sharingEnabled || groupIsShared(group)}
-    <Button
-      variant="outlined"
-      severity="secondary"
-      size="sm"
-      icon={faShareNodes}
-      onClick={() => o.onShare(group)}
-    >{groupIsShared(group) ? $t("exercises.sharing.stopSharing") : $t("exercises.sharing.share")}</Button>
-  {/if}
-  {#if sync && sharingEnabled && sync.state !== "source_unavailable"}
-    <Button
-      variant={sync.state === "update_available" ? "solid" : "outlined"}
-      severity={sync.state === "update_available" ? "primary" : "secondary"}
-      size="sm"
-      icon={faRotate}
-      onClick={() => o.onResync(group)}
-    >{$t("exercises.sharing.resync")}</Button>
-  {/if}
-  {#if sync && sharingEnabled && sync.state !== "source_unavailable" && (sync.locallyModified || sync.localVariants > 0)}
-    <Button
-      variant="outlined"
-      severity="secondary"
-      size="sm"
-      icon={faCodePullRequest}
-      onClick={() => o.onContribute(group)}
-    >{$t("exercises.contributions.propose")}</Button>
-  {/if}
-  {#if sync}
-    <Button variant="text" severity="secondary" size="sm" icon={faLinkSlash} onClick={() => o.onUnlink(group)}
-    >{$t("exercises.sharing.unlink")}</Button>
-  {/if}
+  <SharingButtons
+    shared={groupIsShared(group)}
+    {sharingEnabled}
+    isFork={!!sync}
+    sync={sync?.state}
+    proposable={!!sync && (sync.locallyModified || sync.localVariants > 0)}
+    onShare={() => o.onShare(group)}
+    onUpdate={() => o.onResync(group)}
+    onPropose={() => o.onContribute(group)}
+    onUnlink={() => o.onUnlink(group)}
+  />
   <Button variant="text" severity="secondary" size="sm" icon={archived ? actionIcons.unarchive : actionIcons.archive} onClick={() => o.onArchive(group, !archived)}
   >{archived ? $t("common.listSections.unarchiveItem") : $t("common.listSections.archiveItem")}</Button>
 {/snippet}

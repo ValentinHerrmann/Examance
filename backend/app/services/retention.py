@@ -14,6 +14,7 @@ from app.database import AsyncSessionLocal
 from app.models.account_deletion_request import AccountDeletionRequest
 from app.models.audit_log import AuditLog
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import (
     ExerciseContribution,
@@ -167,6 +168,22 @@ async def run(*, dry_run: bool = False) -> int:
             ),
         )
         expired_contribution_count = await _count(db, ExerciseContribution, contribution_filter)
+        # 8b. Exam proposals (issue #251), by the same rule; their exercise parts go with them.
+        exam_contribution_filter = or_(
+            and_(
+                ExamContribution.status != "pending",
+                ExamContribution.decided_at < now - timedelta(
+                    days=settings.CONTRIBUTION_RETENTION_DAYS
+                ),
+            ),
+            and_(
+                ExamContribution.status == "pending",
+                ExamContribution.created_at < now - timedelta(
+                    days=settings.CONTRIBUTION_PENDING_MAX_DAYS
+                ),
+            ),
+        )
+        expired_exam_contribution_count = await _count(db, ExamContribution, exam_contribution_filter)
 
         # 10. Layout reports (plaintext shared with the admins), resolved or not.
         report_filter = LayoutReport.created_at < now - timedelta(
@@ -215,6 +232,7 @@ async def run(*, dry_run: bool = False) -> int:
             + len(stale_pending)
             + expired_deletion_count
             + expired_contribution_count
+            + expired_exam_contribution_count
             + expired_report_count
             + len(purge_exam_ids)
             + stale_refresh_count
@@ -291,6 +309,21 @@ async def run(*, dry_run: bool = False) -> int:
                 )
             )
             await db.execute(delete(ExerciseContribution).where(contribution_filter))
+
+        if expired_exam_contribution_count:
+            # Parts and their files first: SQLite (tests) does not enforce the ON DELETE CASCADE.
+            parts = select(ExerciseContribution.id).where(
+                ExerciseContribution.exam_contribution_id.in_(
+                    select(ExamContribution.id).where(exam_contribution_filter)
+                )
+            )
+            await db.execute(
+                delete(ExerciseContributionResource).where(
+                    ExerciseContributionResource.contribution_id.in_(parts)
+                )
+            )
+            await db.execute(delete(ExerciseContribution).where(ExerciseContribution.id.in_(parts)))
+            await db.execute(delete(ExamContribution).where(exam_contribution_filter))
 
         if expired_report_count:
             await db.execute(

@@ -105,6 +105,11 @@ class AuditLog(Base):
             "EXAM_RESYNCED",
             "EXAM_UNLINKED",
             "EXAM_SHARE_DEFAULT_CHANGED",
+            # Exam proposals (issue #251, migration 0093).
+            "EXAM_CONTRIBUTION_SUBMITTED",
+            "EXAM_CONTRIBUTION_ACCEPTED",
+            "EXAM_CONTRIBUTION_REJECTED",
+            "EXAM_CONTRIBUTION_WITHDRAWN",
             name="audit_action",
         ),
         nullable=False,

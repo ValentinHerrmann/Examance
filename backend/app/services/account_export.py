@@ -11,6 +11,7 @@ from app.models.audit_log import AuditLog
 from app.models.course import Course
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution
@@ -86,6 +87,14 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
             select(ExerciseContribution)
             .where(ExerciseContribution.contributor_id == teacher.id)
             .order_by(ExerciseContribution.created_at.asc())
+        )
+    ).scalars().all()
+
+    exam_submitted = (
+        await db.execute(
+            select(ExamContribution)
+            .where(ExamContribution.contributor_id == teacher.id)
+            .order_by(ExamContribution.created_at.asc())
         )
     ).scalars().all()
 
@@ -228,6 +237,18 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "decided_at": _iso(c.decided_at),
             }
             for c in submitted
+        ],
+        # Exam proposals this account sent (issue #251); the snapshot is kept only while undecided.
+        "exam_contributions_submitted": [
+            {
+                "id": str(c.id),
+                "status": c.status,
+                "message": c.message,
+                "header": c.header,
+                "created_at": _iso(c.created_at),
+                "decided_at": _iso(c.decided_at),
+            }
+            for c in exam_submitted
         ],
         # Sealed client-side (issue #238); the client-side export carries the readable content.
         "exam_statistics": [

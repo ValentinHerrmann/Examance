@@ -111,7 +111,7 @@
     {:else}
       <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
       {#if stopping}
-        <Button severity="danger" loading={busy} onClick={() => onConfirm(false)}>{$t("exercises.sharing.stopSharing")}</Button>
+        <Button severity="danger" loading={busy} onClick={() => onConfirm(false)}>{$t("forks.stopSharing")}</Button>
       {:else}
         <Button loading={busy} disabled={!confirmed} onClick={() => onConfirm(false)}>{$t("exercises.sharing.shareModal.submit")}</Button>
       {/if}

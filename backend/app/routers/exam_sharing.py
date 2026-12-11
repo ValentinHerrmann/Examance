@@ -193,9 +193,13 @@ async def exam_sync_status(db: DB, teacher: SharingTeacher) -> list[ExamSyncStat
             else "up_to_date" if src_fp == fork.synced_fingerprint
             else "update_available"
         )
+        modified = fps[fork.id] != fork.synced_fingerprint
         out.append(
             ExamSyncStatusItem(
-                exam_id=fork.id, state=state, locally_modified=fps[fork.id] != fork.synced_fingerprint
+                exam_id=fork.id,
+                state=state,
+                locally_modified=modified,
+                proposable=src_fp is not None and modified and fps[fork.id] != src_fp,
             )
         )
     return out
@@ -362,6 +366,7 @@ async def resync_exam(
         keep_versions=set(body.keep_version_ids),
         header=body.header,
         force=body.force,
+        overrides={sid: o.latex_body for sid, o in body.overrides.items()},
     )
     await audit_svc.log(db, request, teacher, "EXAM_RESYNCED", exam.id)
     return await load_exam_response(exam, db)

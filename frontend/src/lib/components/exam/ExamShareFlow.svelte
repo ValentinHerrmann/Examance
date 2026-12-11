@@ -7,7 +7,7 @@
   import { sessionStore } from "#lib/stores/session";
   import { ConfirmDialog, FloatingNotice } from "#lib/components/ui";
   import ShareExerciseModal from "#lib/components/exercise-library/ShareExerciseModal.svelte";
-  import ExamResyncDialog from "./ExamResyncDialog.svelte";
+  import ExamResyncFlow from "./ExamResyncFlow.svelte";
 
   /** The sharing actions on own exams (issue #251): share or stop sharing one or several, update a fork from its parent, unlink it. Used by the exam list and the exam Overview; opened through `share()`, `update()`, `unlink()`. */
   interface Props {
@@ -23,7 +23,7 @@
   let busy = $state(false);
   let error = $state("");
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
-  let resync: ReturnType<typeof ExamResyncDialog> | undefined = $state();
+  let resync: ReturnType<typeof ExamResyncFlow> | undefined = $state();
 
   const titleOf = (exam: ExamRecord) => exam.title || translate("dashboard.examList.untitledExam");
 
@@ -142,6 +142,6 @@
   onCancel={() => (unlinking = null)}
 />
 
-<ExamResyncDialog bind:this={resync} onDone={resynced} />
+<ExamResyncFlow bind:this={resync} onDone={resynced} />
 
 <FloatingNotice bind:this={notice} placement="bottom" />

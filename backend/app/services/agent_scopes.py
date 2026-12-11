@@ -110,6 +110,9 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exams/shared"): frozenset({LIBRARY_SHARED}),
     ("GET", f"{_V1}/exams/shared/{{exam_id}}"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/exams/shared/{{exam_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    # Exam proposals (issue #251): read only; proposing and deciding stay in the app.
+    ("GET", f"{_V1}/exam-contributions"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/exam-contributions/{{contribution_id}}"): frozenset({LIBRARY_SHARED}),
     ("GET", f"{_V1}/exams/sync-status"): frozenset({LIBRARY_SHARED}),
     ("GET", f"{_V1}/exams/{{exam_id}}/resync-preview"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/exams/{{exam_id}}/resync"): frozenset({LIBRARY_SHARED}),

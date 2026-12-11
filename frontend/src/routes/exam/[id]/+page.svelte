@@ -26,8 +26,10 @@
   import ExamDetailsForm from "#lib/components/exam/ExamDetailsForm.svelte";
   import ExamExportModal from "#lib/components/exam/ExamExportModal.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
-  import { faLinkSlash, faRotate, faStopwatch } from "@fortawesome/free-solid-svg-icons";
+  import { faStopwatch } from "@fortawesome/free-solid-svg-icons";
   import ExamShareFlow from "#lib/components/exam/ExamShareFlow.svelte";
+  import SharingButtons from "#lib/components/sharing/SharingButtons.svelte";
+  import { examSyncStatus, type ExamSyncStatus } from "#lib/api/examSharing";
   import { capabilitiesStore, featuresStore } from "#lib/stores/capabilities";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
@@ -61,6 +63,8 @@
   // Sharing (issue #251): stopping is never gated; sharing waits while the teacher paused it.
   let sharingEnabled = $derived($featuresStore.exercise_sharing === true);
   let canShare = $derived(sharingEnabled && $capabilitiesStore?.sharingPaused !== true);
+  /** This fork's state against its original; undefined for an original or while unknown. */
+  let sync = $state.raw<ExamSyncStatus | undefined>(undefined);
 
   const loadGuard = createLoadGuard();
   async function load(id: string) {
@@ -78,6 +82,7 @@
       // The first version's exercises: points and counts of one printed exam (issues #339, #348).
       exercises = record ? exercisesOfVersion(exs, record) : exs;
       if (!record) loadError = translate("exam.page.examNotFoundOrDeleted");
+      void loadSync(record, isStale);
     } catch (err) {
       if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
     }
@@ -85,6 +90,18 @@
     if (!loaded) return;
     submissions = loaded.submissions;
     submissionsLoadError = loaded.error;
+  }
+
+  /** A failed check only leaves the Update button outlined. */
+  async function loadSync(record: ExamRecord | null, isStale: () => boolean) {
+    sync = undefined;
+    if (!record?.copiedFromExamId || !sharingEnabled) return;
+    try {
+      const found = (await examSyncStatus()).find((s) => s.examId === record.id);
+      if (!isStale()) sync = found;
+    } catch (err) {
+      console.warn("Could not check the shared original for updates:", err);
+    }
   }
 
   let totalPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints ?? 0), 0));
@@ -185,20 +202,25 @@
         {#if $moduleOn("exam_timer")}
           <Button size="sm" variant="outlined" severity="secondary" icon={faStopwatch} onClick={() => exam && timer?.open(exam)}>{$t("export.timer.action")}</Button>
         {/if}
+        {#if sharingEnabled}
+          {@const current = exam}
+          <SharingButtons
+            shared={!!current.isShared}
+            {sharingEnabled}
+            {canShare}
+            isFork={!!current.copiedFromExamId}
+            sync={sync?.state}
+            proposable={sync?.proposable}
+            onShare={() => shareFlow?.share([current], !current.isShared)}
+            onUpdate={() => shareFlow?.update(current)}
+            onUnlink={() => shareFlow?.unlink(current)}
+          />
+        {/if}
         <Menu label={$t("exam.overview.more")} icon={actionIcons.more} align="end">
           {#snippet children({ close })}
             <MenuItem icon={actionIcons.duplicate} disabled={isDuplicating} onSelect={() => { close(); void duplicateExam(); }}>
               {$t("common.duplicate")}
             </MenuItem>
-            {#if sharingEnabled && (exam?.isShared || canShare)}
-              <MenuItem icon={actionIcons.share} onSelect={() => { close(); if (exam) shareFlow?.share([exam], !exam.isShared); }}>
-                {exam?.isShared ? $t("examSharing.stopSharing") : $t("examSharing.share")}
-              </MenuItem>
-            {/if}
-            {#if sharingEnabled && exam?.copiedFromExamId}
-              <MenuItem icon={faRotate} onSelect={() => { close(); if (exam) shareFlow?.update(exam); }}>{$t("examSharing.update")}</MenuItem>
-              <MenuItem icon={faLinkSlash} onSelect={() => { close(); if (exam) shareFlow?.unlink(exam); }}>{$t("forks.unlink")}</MenuItem>
-            {/if}
             <MenuItem
               icon={actionIcons.delete}
               danger

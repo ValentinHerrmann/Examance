@@ -38,7 +38,7 @@ from app.schemas.exam import (
 from app.services import audit as audit_svc
 from app.services import result_deliveries, result_shares, trash
 from app.services.capabilities import require_server_results_writable
-from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure
+from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure, own_row_for
 from app.services.exam_queries import (
     ExerciseRow,
     exam_response,
@@ -389,24 +389,7 @@ async def duplicate_exam(
     await db.flush()
 
     async def own_row(ex: Exercise) -> Exercise:
-        if ex.exam_id is None:
-            return ex
-        # A legacy row belongs to its exam and dies with it: give the copy its own row.
-        row = Exercise(
-            teacher_id=teacher.id,
-            name=ex.name,
-            topic_tag=ex.topic_tag,
-            latex_body=ex.latex_body,
-            code_withheld=ex.code_withheld,
-            max_points=ex.max_points,
-            version=1,
-            question_type=ex.question_type,
-            correct_answers=copy.deepcopy(ex.correct_answers),
-            penalty=ex.penalty,
-        )
-        db.add(row)
-        await db.flush()
-        return row
+        return await own_row_for(ex, exam, db)
 
     await clone_exam_structure(source, exam, db, own_row)
     await audit_svc.log(db, request, teacher, "EXAM_DUPLICATED", exam.id)

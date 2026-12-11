@@ -41,6 +41,8 @@ export interface ExamSyncStatus {
   examId: string;
   state: ExamSyncState;
   locallyModified: boolean;
+  /** The fork has changes its original's author could take over. */
+  proposable: boolean;
 }
 
 export type ExamResyncKind = 'new' | 'changed' | 'unchanged' | 'removed';
@@ -70,6 +72,8 @@ export interface ExamResyncChoice {
   /** Fork versions that hold submissions (read in the browser, so hybrid mode counts): never dropped. */
   keepVersionIds: string[];
   header: boolean;
+  /** Hand-merged LaTeX by source exercise id, only for taken exercises whose merge differs from the source. */
+  overrides: Record<string, string>;
   force?: boolean;
 }
 
@@ -99,12 +103,11 @@ export function mapSharedExamDetail(raw: any): SharedExamDetail {
 }
 
 /** Every network other accounts share, head first, paged so no answer is unbounded. */
-export async function listSharedExams(search = ''): Promise<SharedExamSummary[]> {
+export async function listSharedExams(): Promise<SharedExamSummary[]> {
   const out: SharedExamSummary[] = [];
   const pageSize = 200;
-  const query = search.trim() ? `&search=${encodeURIComponent(search.trim().slice(0, 200))}` : '';
   for (let offset = 0; ; offset += pageSize) {
-    const page = await api.get<any[]>(`/exams/shared?limit=${pageSize}&offset=${offset}${query}`, QUIET);
+    const page = await api.get<any[]>(`/exams/shared?limit=${pageSize}&offset=${offset}`, QUIET);
     out.push(...page.map(mapSummary));
     // Paged by network, and a network has at least one item: fewer items than the page size means the last page.
     if (page.length < pageSize) return out;
@@ -169,7 +172,12 @@ export async function setShareNewExamsDefault(value: boolean | null): Promise<vo
 /** Whether each own fork's parent changed since its last sync. */
 export async function examSyncStatus(): Promise<ExamSyncStatus[]> {
   const rows = await api.get<any[]>('/exams/sync-status', QUIET);
-  return rows.map((r) => ({ examId: String(r.exam_id), state: r.state, locallyModified: r.locally_modified === true }));
+  return rows.map((r) => ({
+    examId: String(r.exam_id),
+    state: r.state,
+    locallyModified: r.locally_modified === true,
+    proposable: r.proposable === true,
+  }));
 }
 
 export async function examResyncPreview(examId: string): Promise<ExamResyncPreview> {
@@ -203,6 +211,7 @@ export async function resyncExam(examId: string, choice: ExamResyncChoice): Prom
       keep_exercise_ids: choice.keepExerciseIds,
       keep_version_ids: choice.keepVersionIds,
       header: choice.header,
+      overrides: choice.overrides,
       force: choice.force ?? false,
     },
     QUIET,

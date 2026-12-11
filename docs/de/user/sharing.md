@@ -56,7 +56,7 @@ Ihre Kopie ist eine **Abwandlung**: Sie steht für sich, Sie dürfen sie weitert
 
 ## Eine Prüfung teilen {#share-exam}
 
-**Teilen…** im Menü einer Prüfung, in der Prüfungsliste oder im Kopf der Prüfung macht die ganze Prüfung für jedes Konto dieser Installation sichtbar, zusammen mit Ihrer E-Mail-Adresse: alle Gruppen, Multiple-Choice-Gruppen, Reihenfolge, Seitenumbrüche, Layout, Kopfzeile und Logo. Über die Auswahlleiste der Prüfungsliste teilen Sie mehrere Prüfungen auf einmal oder beenden das Teilen.
+**Teilen…** auf der Karte einer Prüfung in der Prüfungsliste oder im Kopf der Prüfung macht die ganze Prüfung für jedes Konto dieser Installation sichtbar, zusammen mit Ihrer E-Mail-Adresse: alle Gruppen, Multiple-Choice-Gruppen, Reihenfolge, Seitenumbrüche, Layout, Kopfzeile und Logo. Über die Auswahlleiste der Prüfungsliste teilen Sie mehrere Prüfungen auf einmal oder beenden das Teilen; das Menü **Teilen** über der Liste teilt alle Ihre Prüfungen, beendet das Teilen aller Prüfungen oder pausiert das Teilen.
 
 - Die Prüfung wird **so geteilt, wie sie gespeichert ist**, einschließlich Lehrkraft, Klasse, Kursname und Datum in der Kopfzeile. Prüfen Sie diese vor dem Bestätigen.
 - Ihre eigenen Aufgaben der Prüfung werden **auch in der Bibliothek geteilt**; die Bestätigung listet sie auf. Zu Aufgaben, die Sie später zu einer geteilten Prüfung hinzufügen, wird jedes Mal gefragt (gemäß Ihrer [Voreinstellung](./settings#share-default)).
@@ -78,7 +78,8 @@ Der Reiter **Von anderen geteilt** der Prüfungsliste zeigt die Prüfungen, die 
 
 Ändert sich die geteilte Prüfung, zeigt Ihre Kopie **Aktualisierung verfügbar**. **Aktualisieren…** zeigt, was sich geändert hat: Kopfzeile und Layout sowie jede Aufgabe als neu, geändert, unverändert oder entfernt. Sie wählen, was Sie übernehmen:
 
-- geänderte Aufgaben kommen als **neue Version** Ihrer Kopie, neue werden in Ihre Bibliothek übernommen;
+- geänderte Aufgaben kommen als **neue Version** Ihrer Kopie, neue werden in Ihre Bibliothek übernommen. Wie bei Aufgaben können Sie den zusammengeführten Text vor dem Übernehmen bearbeiten;
+- im Original entfernte Aufgaben bleiben in Ihrer Prüfung, außer Sie setzen das Häkchen bei **Auch hier entfernen**;
 - Aufgaben, die Sie in dieser Prüfung schon korrigiert haben, **behalten** immer ihre aktuelle Version, damit keine Punkte verloren gehen;
 - Gruppen, zu denen schon Scans gehören, werden nie entfernt;
 - haben Sie die Prüfung seit der letzten Aktualisierung selbst geändert, fragt Examance, bevor Ihre Änderungen ersetzt werden.

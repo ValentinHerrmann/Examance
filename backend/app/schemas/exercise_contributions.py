@@ -37,7 +37,8 @@ class ContributionSummary(BaseModel):
     id: uuid.UUID
     direction: Literal["incoming", "outgoing"]
     exercise_name: str | None = None
-    kind: Literal["version", "variant"]
+    # "group": an exercise an exam fork added (part of an exam proposal, issue #251).
+    kind: Literal["version", "variant", "group"]
     variant_key: str | None = None
     message: str | None = None
     status: Literal["pending", "accepted", "rejected", "withdrawn"]

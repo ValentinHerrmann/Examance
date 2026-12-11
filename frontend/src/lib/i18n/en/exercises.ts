@@ -203,7 +203,6 @@ export const exercises: Translations['exercises'] = {
     },
     contributions: {
         tab: 'Proposals',
-        propose: 'Propose to original…',
         openInLibrary: 'Open in library',
         tagIncoming: '{count} proposals',
         tagOutgoing: 'Proposal pending',
@@ -298,8 +297,6 @@ export const exercises: Translations['exercises'] = {
         sharedBy: 'Shared by {email}',
         sharedBadge: 'Shared',
         sharedBadgeTitle: 'Visible to every account of this installation',
-        share: 'Share…',
-        stopSharing: 'Stop sharing',
         copy: 'Copy to my library',
         copied: '“{name}” was copied to your library.',
         copyFailed: 'The exercise could not be copied.',
@@ -307,12 +304,9 @@ export const exercises: Translations['exercises'] = {
         linkedTitle: 'Copy of a shared exercise; changes to the source can be taken over.',
         updateBadge: 'Update available',
         unavailableBadge: 'Source no longer available',
-        resync: 'Update…',
-        unlink: 'Unlink from source',
         unlinkTitle: 'Unlink from source?',
         unlinkBody: 'Your copy stays as it is. You will no longer be told about changes to the source, updating is no longer possible, and your version becomes an original of its own.',
         unlinkFailed: 'Unlinking from the source failed.',
-        menu: 'Sharing',
         bulk: {
             shareAll: 'Share all my exercises…',
             unshareAll: 'Stop sharing all…',
@@ -322,12 +316,6 @@ export const exercises: Translations['exercises'] = {
             unshareBody: 'None of your exercises will be visible to others afterwards. Copies already taken stay with their owners.',
             sharedDone: '{groups} exercise groups shared.',
             unsharedDone: '{groups} exercise groups are no longer shared.',
-        },
-        pause: {
-            pause: 'Pause sharing',
-            resume: 'Resume sharing',
-            banner: 'Your sharing is paused: your shared exercises are temporarily hidden from others. Your choices are kept.',
-            failed: 'Sharing could not be paused or resumed.',
         },
         shareModal: {
             title: 'Share exercise',

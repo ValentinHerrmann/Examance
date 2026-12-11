@@ -5,7 +5,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { db } from "#lib/db/db";
   import { sessionStore, awaitSessionReady } from "#lib/stores/session";
-  import { capabilitiesStore, featuresStore } from "#lib/stores/capabilities";
+  import { featuresStore } from "#lib/stores/capabilities";
   import { page } from "$app/state";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { apiErrorMessage } from "#lib/api/client";
@@ -17,14 +17,14 @@
 
   import ExerciseEditorModal from "#lib/components/ExerciseEditorModal.svelte";
   import ListFilterPanel from "#lib/components/common/ListFilterPanel.svelte";
-  import { Alert, Button, FilterLayout, Menu, MenuItem, PageHeader, PageShell, SelectionToolbar, Tabs, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, FilterLayout, PageHeader, PageShell, SelectionToolbar, Tabs, actionIcons } from "#lib/components/ui";
   import PreviewHost from "#lib/components/common/PreviewHost.svelte";
   import { createLibraryPreviewFlow } from "#lib/exercise-library/libraryPreview";
   import { loadLibraryExercises } from "#lib/exercise-library/loadLibrary";
   import { loadExamUsage, usageKey, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
   import { createExpandSet } from "#lib/utils/expandSet";
   import { createLazyMap } from "#lib/utils/lazyMap";
-  import { faBook, faCodePullRequest, faPause, faPlay, faPlus, faShareNodes, faTag, faEyeSlash, faFileZipper, faFileImport } from "@fortawesome/free-solid-svg-icons";
+  import { faBook, faCodePullRequest, faPlus, faShareNodes, faTag, faEyeSlash, faFileZipper, faFileImport } from "@fortawesome/free-solid-svg-icons";
   import { importArchiveInteractively } from "#lib/services/archiveService";
   import { IMPORT_ACCEPT } from "#lib/archive/format";
   import ExerciseGroupList from "#lib/components/exercise-library/ExerciseGroupList.svelte";
@@ -38,6 +38,8 @@
   import VariantFlow from "#lib/components/exercise-library/VariantFlow.svelte";
   import DiffFlow from "#lib/components/exercise-library/DiffFlow.svelte";
   import SharingFlow from "#lib/components/exercise-library/SharingFlow.svelte";
+  import SharingMenu from "#lib/components/sharing/SharingMenu.svelte";
+  import SharingPauseBanner from "#lib/components/sharing/SharingPauseBanner.svelte";
   import ContributionFlow from "#lib/components/exercise-library/ContributionFlow.svelte";
   import ContributionList from "#lib/components/exercise-library/ContributionList.svelte";
   import {
@@ -69,7 +71,6 @@
   /** Groups being exported as ZIP: one group, or the whole library. */
   let summaryExamId = $state<string | null>(null);
   let exportTarget: { groups: ExerciseGroup[]; library: boolean } | null = $state.raw(null);
-  let sharingPaused = $derived($capabilitiesStore?.sharingPaused === true);
   let flagError = $state("");
   let isPauseBusy = $state(false);
   let sharingFlow: ReturnType<typeof SharingFlow> | undefined = $state();
@@ -360,15 +361,11 @@
   >
     {#snippet actions()}
       {#if sharingAvailable}
-        <Menu label={$t("exercises.sharing.menu")} icon={faShareNodes} showLabel labelClass="hidden sm:inline" align="end">
-          {#snippet children({ close })}
-            <MenuItem icon={faShareNodes} onSelect={() => { sharingFlow?.bulk("bulkShare"); close(); }}>{$t("exercises.sharing.bulk.shareAll")}</MenuItem>
-            <MenuItem icon={faEyeSlash} onSelect={() => { sharingFlow?.bulk("bulkUnshare"); close(); }}>{$t("exercises.sharing.bulk.unshareAll")}</MenuItem>
-            <MenuItem icon={sharingPaused ? faPlay : faPause} onSelect={() => { close(); sharingFlow?.togglePause(); }}>
-              {sharingPaused ? $t("exercises.sharing.pause.resume") : $t("exercises.sharing.pause.pause")}
-            </MenuItem>
-          {/snippet}
-        </Menu>
+        <SharingMenu
+          onShareAll={() => sharingFlow?.bulk("bulkShare")}
+          onUnshareAll={() => sharingFlow?.bulk("bulkUnshare")}
+          onTogglePause={() => sharingFlow?.togglePause()}
+        />
       {/if}
       {#if activeView === "own"}
         <Button variant="outlined" severity="secondary" icon={faFileImport} disabled={isImporting} onClick={() => importInput?.click()}
@@ -398,13 +395,8 @@
   {#if sharingError}
     <Alert severity="danger" class="mb-3 xl:mb-6" onDismiss={() => (sharingError = "")}>{sharingError}</Alert>
   {/if}
-  {#if sharingEnabled && sharingPaused}
-    <Alert severity="warning" class="mb-3 xl:mb-6">
-      {$t("exercises.sharing.pause.banner")}
-      {#snippet actions()}
-        <Button size="sm" variant="outlined" severity="secondary" icon={faPlay} loading={isPauseBusy} onClick={() => sharingFlow?.togglePause()}>{$t("exercises.sharing.pause.resume")}</Button>
-      {/snippet}
-    </Alert>
+  {#if sharingEnabled}
+    <SharingPauseBanner busy={isPauseBusy} onResume={() => sharingFlow?.togglePause()} />
   {/if}
   {#if sharingAvailable}
     <Tabs

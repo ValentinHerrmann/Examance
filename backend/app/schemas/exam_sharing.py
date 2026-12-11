@@ -14,7 +14,7 @@ from app.schemas.exam import (
     ExamVersionResponse,
     PseudonymVersion,
 )
-from app.schemas.exercise_sharing import SharedExerciseResponse
+from app.schemas.exercise_sharing import ResyncOverride, SharedExerciseResponse
 from app.schemas.fork_network import NetworkInfo
 
 
@@ -103,6 +103,9 @@ class ExamSyncStatusItem(BaseModel):
     exam_id: uuid.UUID
     state: SyncState
     locally_modified: bool
+    proposable: bool = Field(
+        False, description="The fork has own changes its still-shared parent lacks: changes can be proposed."
+    )
 
 
 class ExamResyncExercise(BaseModel):
@@ -136,6 +139,9 @@ class ExamResyncRequest(BaseModel):
     )
     keep_version_ids: list[uuid.UUID] = Field(
         [], max_length=200, description="Own versions that hold submissions (read in the browser, so hybrid mode counts): never dropped."
+    )
+    overrides: dict[uuid.UUID, ResyncOverride] = Field(
+        default_factory=dict, description="Merged LaTeX by parent exercise id, for taken exercises."
     )
     header: bool = Field(True, description="Take over title, header and layout.")
     force: bool = Field(False, description="Overwrite changes made to the fork since its last sync.")

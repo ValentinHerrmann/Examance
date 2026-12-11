@@ -56,7 +56,7 @@ When the original changes, your copy shows **Update available**. **Update…** s
 
 ## Share an exam {#share-exam}
 
-**Share…** in an exam's menu, in the exam list or in the exam's header makes the whole exam visible to every account of this installation, together with your e-mail address: all versions, multiple-choice groups, order, page breaks, layout, header and logo. Several exams can be shared or unshared at once from the selection bar of the exam list.
+**Share…** on an exam's card in the exam list or in the exam's header makes the whole exam visible to every account of this installation, together with your e-mail address: all versions, multiple-choice groups, order, page breaks, layout, header and logo. Several exams can be shared or unshared at once from the selection bar of the exam list; the **Sharing** menu above the list shares or stops sharing all your exams and pauses sharing.
 
 - The exam is shared **as it is stored**, including the teacher name, class, course name and date in its header. Check them before you confirm.
 - Your own exercises in the exam are **shared in the library too**; the confirmation lists them. Exercises you add to a shared exam later are asked about each time (following your [default](./settings#share-default)).
@@ -78,7 +78,8 @@ The **Shared by others** tab of the exam list shows the exams colleagues share. 
 
 When the shared exam changes, your copy shows **Update available**. **Update…** shows what changed: the header and layout, and each exercise as new, changed, unchanged or removed. Choose what to take over:
 
-- changed exercises arrive as a **new version** of your copy; new ones are copied into your library;
+- changed exercises arrive as a **new version** of your copy; new ones are copied into your library. As for exercises, you can edit the merged text of each one before you take it over;
+- exercises removed from the original stay in your exam unless you tick **Remove here too**;
 - exercises you already graded in this exam always **keep** their current version, so no score is lost;
 - versions that already have scans are never removed;
 - if you changed the exam yourself since the last update, Examance asks before replacing your changes.

@@ -201,7 +201,6 @@ export const exercises = {
     },
     contributions: {
         tab: 'Vorschläge',
-        propose: 'Dem Original vorschlagen…',
         openInLibrary: 'In der Bibliothek öffnen',
         tagIncoming: '{count} Vorschläge',
         tagOutgoing: 'Vorschlag offen',
@@ -296,8 +295,6 @@ export const exercises = {
         sharedBy: 'Geteilt von {email}',
         sharedBadge: 'Geteilt',
         sharedBadgeTitle: 'Für alle Konten dieser Installation sichtbar',
-        share: 'Teilen…',
-        stopSharing: 'Nicht mehr teilen',
         copy: 'In meine Bibliothek übernehmen',
         copied: '„{name}“ wurde in Ihre Bibliothek übernommen.',
         copyFailed: 'Die Aufgabe konnte nicht übernommen werden.',
@@ -305,12 +302,9 @@ export const exercises = {
         linkedTitle: 'Kopie einer geteilten Aufgabe; Änderungen der Quelle lassen sich übernehmen.',
         updateBadge: 'Aktualisierung verfügbar',
         unavailableBadge: 'Quelle nicht mehr verfügbar',
-        resync: 'Aktualisieren…',
-        unlink: 'Von der Quelle lösen',
         unlinkTitle: 'Von der Quelle lösen?',
         unlinkBody: 'Ihre Kopie bleibt unverändert. Sie erhalten danach keine Hinweise auf Änderungen der Quelle mehr, das Aktualisieren ist nicht mehr möglich, und Ihre Fassung wird ein eigenes Original.',
         unlinkFailed: 'Das Lösen von der Quelle ist fehlgeschlagen.',
-        menu: 'Teilen',
         bulk: {
             shareAll: 'Alle meine Aufgaben teilen…',
             unshareAll: 'Keine Aufgabe mehr teilen…',
@@ -320,12 +314,6 @@ export const exercises = {
             unshareBody: 'Keine Ihrer Aufgaben ist danach für andere sichtbar. Bereits übernommene Kopien bleiben bei ihren Besitzern.',
             sharedDone: '{groups} Aufgabengruppen geteilt.',
             unsharedDone: '{groups} Aufgabengruppen werden nicht mehr geteilt.',
-        },
-        pause: {
-            pause: 'Teilen pausieren',
-            resume: 'Teilen fortsetzen',
-            banner: 'Ihr Teilen ist pausiert: Ihre geteilten Aufgaben sind für andere vorübergehend nicht sichtbar. Ihre Auswahl bleibt erhalten.',
-            failed: 'Das Teilen konnte nicht pausiert oder fortgesetzt werden.',
         },
         shareModal: {
             title: 'Aufgabe teilen',

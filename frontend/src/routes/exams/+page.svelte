@@ -32,6 +32,9 @@
   import { Alert, Button, FilterLayout, PageHeader, PageShell, SelectionToolbar, Tabs, actionIcons } from '#lib/components/ui';
   import ExamShareFlow from '#lib/components/exam/ExamShareFlow.svelte';
   import SharedExamList from '#lib/components/dashboard/SharedExamList.svelte';
+  import SharingMenu from '#lib/components/sharing/SharingMenu.svelte';
+  import SharingPauseBanner from '#lib/components/sharing/SharingPauseBanner.svelte';
+  import { toggleSharingPause } from '#lib/sharing/sharingPause';
   import { examSyncStatus, type ExamSyncStatus } from '#lib/api/examSharing';
   import { capabilitiesStore, featuresStore } from '#lib/stores/capabilities';
   import PreviewHost from '#lib/components/common/PreviewHost.svelte';
@@ -96,6 +99,8 @@
   let activeView = $derived(sharingEnabled ? view : 'own');
   let syncMap = $state.raw(new Map<string, ExamSyncStatus>());
   let shareFlow: ExamShareFlow | undefined = $state();
+  let pauseBusy = $state(false);
+  let pauseError = $state('');
   let listSharing = $derived(
     sharingEnabled
       ? {
@@ -213,6 +218,12 @@
       exerciseMap.ensure(id);
       logoMap.ensure(id);
     }
+  }
+
+  async function togglePause() {
+    pauseBusy = true;
+    pauseError = await toggleSharingPause();
+    pauseBusy = false;
   }
 
   /** Update notices of own forks; a failed check only hides them. */
@@ -361,6 +372,16 @@
       helpTopic="gettingStarted"
     >
       {#snippet actions()}
+        {#if sharingEnabled}
+          <SharingMenu
+            kind="exam"
+            shareAllDisabled={!exams.some((e) => !e.isShared)}
+            unshareAllDisabled={!exams.some((e) => e.isShared)}
+            onShareAll={() => shareFlow?.share(exams.filter((e) => !e.isShared), true)}
+            onUnshareAll={() => shareFlow?.share(exams.filter((e) => e.isShared), false)}
+            onTogglePause={togglePause}
+          />
+        {/if}
         <Button
           variant="outlined"
           severity="secondary"
@@ -384,6 +405,10 @@
     </PageHeader>
 
     {#if sharingEnabled}
+      <SharingPauseBanner busy={pauseBusy} onResume={togglePause} />
+      {#if pauseError}
+        <Alert severity="danger" class="mb-3 xl:mb-6" onDismiss={() => (pauseError = '')}>{pauseError}</Alert>
+      {/if}
       <Tabs
         class="mb-4"
         label={$t('examSharing.tabsLabel')}
@@ -394,9 +419,6 @@
           { id: 'shared', label: $t('examSharing.tabShared'), icon: faShareNodes },
         ]}
       />
-      {#if sharingPaused}
-        <Alert severity="warning" class="mb-6">{$t('examSharing.paused')}</Alert>
-      {/if}
     {/if}
 
     {#if importStatus}
