@@ -76,10 +76,16 @@ Der Reiter **Von anderen geteilt** der Prüfungsliste zeigt die Prüfungen, die 
 
 ## Aktualisierungen einer Prüfung übernehmen {#exam-updates}
 
-Ändert sich die geteilte Prüfung, zeigt Ihre Kopie **Aktualisierung verfügbar**. **Aktualisieren…** zeigt, was sich geändert hat: Kopfzeile und Layout sowie jede Aufgabe als neu, geändert, unverändert oder entfernt. Sie wählen, was Sie übernehmen:
+Ändert sich die geteilte Prüfung, zeigt Ihre Kopie **Aktualisierung verfügbar**. **Aktualisieren…** zeigt Teil für Teil, was sich geändert hat, neben einer kompilierten Vorschau Ihrer Prüfung, wie sie mit Ihrer Auswahl aussehen wird (**Vorschau aktualisieren** nach dem Ändern von Häkchen):
+
+- **Titel, Kopfzeile und Layout** als Tabelle, ein Häkchen je geändertem Feld. Klasse, Kurs, Lehrkraft und Datum sind zunächst nicht angehakt, weil sie sich von Kurs zu Kurs meist unterscheiden;
+- **Reihenfolge und Aufbau** (Reihenfolge der Aufgaben, Gruppen, Multiple-Choice-Blöcke, Seitenumbrüche) nebeneinander, nur als Ganzes übernehmbar;
+- jede Aufgabe als neu, geändert, unverändert oder entfernt. Geänderte und neue Aufgaben zeigen LaTeX, Angabe und Lösung als Reiter.
+
+Sie wählen, was Sie übernehmen:
 
 - geänderte Aufgaben kommen als **neue Version** Ihrer Kopie, neue werden in Ihre Bibliothek übernommen. Wie bei Aufgaben können Sie den zusammengeführten Text vor dem Übernehmen bearbeiten;
-- im Original entfernte Aufgaben bleiben in Ihrer Prüfung, außer Sie setzen das Häkchen bei **Auch hier entfernen**;
+- im Original entfernte Aufgaben bleiben in Ihrer Prüfung, außer Sie setzen das Häkchen bei **Auch hier entfernen**; Aufgaben, die Sie selbst hinzugefügt haben, bleiben immer;
 - Aufgaben, die Sie in dieser Prüfung schon korrigiert haben, **behalten** immer ihre aktuelle Version, damit keine Punkte verloren gehen;
 - Gruppen, zu denen schon Scans gehören, werden nie entfernt;
 - haben Sie die Prüfung seit der letzten Aktualisierung selbst geändert, fragt Examance, bevor Ihre Änderungen ersetzt werden.
@@ -131,17 +137,18 @@ Vorschläge für Aufgaben, die Sie teilen, erscheinen unter **Vorschläge**, und
 
 ## Einer geteilten Prüfung Änderungen vorschlagen {#exam-proposals}
 
-Haben Sie Ihre Kopie einer geteilten Prüfung verbessert, schickt **Dem Original vorschlagen…** auf ihrer Karte oder in ihrer Kopfzeile Ihre Änderungen an die Person, von der Sie sie übernommen haben. Sie wählen, was Sie senden:
+Haben Sie Ihre Kopie einer geteilten Prüfung verbessert, schickt **Dem Original vorschlagen…** auf ihrer Karte oder in ihrer Kopfzeile Ihre Änderungen an die Person, von der Sie sie übernommen haben. Sie wählen, was Sie senden, mit einer kompilierten Vorschau des Originals, wie es dann aussähe:
 
-- **Titel, Kopfzeile und Layout**, zusammen mit Reihenfolge, Gruppen und Multiple-Choice-Gruppen;
+- jedes geänderte Feld von **Titel, Kopfzeile und Layout** in einer Tabelle (Klasse, Kurs, Lehrkraft und Datum sind zunächst nicht angehakt);
+- **Reihenfolge und Aufbau** (Reihenfolge der Aufgaben, Gruppen, Multiple-Choice-Blöcke, Seitenumbrüche);
 - jede Aufgabe, die Sie **geändert** haben, neben dem Original angezeigt;
-- jede Aufgabe, die Sie **hinzugefügt** haben.
+- jede Aufgabe, die Sie **hinzugefügt**, und jede, die Sie **entfernt** haben.
 
 Ihre E-Mail-Adresse wird der Person angezeigt. Ein neuer Vorschlag aus derselben Prüfung ersetzt Ihren offenen; Sie können ihn unter **Vorschläge** jederzeit zurückziehen.
 
-Vorschläge zu Prüfungen, die Sie teilen, erscheinen im Reiter **Vorschläge** der Prüfungsliste, mit einer kurzen E-Mail-Benachrichtigung. Bei jedem Vorschlag wählen Sie die gewünschten Teile aus, bearbeiten bei Bedarf den zusammengeführten Text jeder Aufgabe und entscheiden dann:
+Vorschläge zu Prüfungen, die Sie teilen, erscheinen im Reiter **Vorschläge** der Prüfungsliste, mit einer kurzen E-Mail-Benachrichtigung. Der Dialog zeigt die Teile wie oben, mit der kompilierten Prüfung, wie sie nach dem Übernehmen Ihrer aktuellen Auswahl aussieht; jede geänderte oder hinzugefügte Aufgabe hat Reiter für LaTeX, Angabe und Lösung (**Aktuelle Version zeigen** kompiliert zum Vergleich Ihre). Zuerst wird die Prüfung kompiliert, danach die Aufgaben. Bei jedem Vorschlag wählen Sie die gewünschten Teile aus, bearbeiten bei Bedarf den zusammengeführten Text jeder Aufgabe und entscheiden dann:
 
 - **Auf das Original anwenden**: Ihre Prüfung übernimmt die gewählten Teile. Aufgaben, die Sie schon korrigiert haben, behalten ihre aktuelle Version, und Gruppen mit Scans werden nie entfernt;
 - **Als neue Prüfung speichern**: Aus Ihrer Prüfung und den gewählten Teilen entsteht eine neue eigene Prüfung; Ihre Prüfung bleibt, wie sie ist.
 
-Geänderte Aufgaben werden immer eine neue Version in Ihrer Bibliothek, hinzugefügte eine neue Aufgabe. Hat sich Ihre Prüfung geändert, seit die Kollegin oder der Kollege die Kopie zuletzt aktualisiert hat, weist Examance darauf hin; Sie können trotzdem übernehmen. Prüfungsvorschläge werden wie [Vorschläge zu Aufgaben](#proposal-retention) aufbewahrt.
+Geänderte Aufgaben werden immer eine neue Version in Ihrer Bibliothek, hinzugefügte eine neue Aufgabe. Was Sie nicht anhaken, bleibt in Ihrer Prüfung, wie es ist: Eine Aufgabe, deren Entfernen Sie nicht anhaken, bleibt; eine nicht angehakte hinzugefügte Aufgabe kommt nicht dazu; ohne den Teil Reihenfolge stehen hinzugefügte Aufgaben hinter der Aufgabe, auf die sie im Vorschlag folgten. Hat sich Ihre Prüfung geändert, seit die Kollegin oder der Kollege die Kopie zuletzt aktualisiert hat, weist Examance darauf hin; Sie können trotzdem übernehmen. Prüfungsvorschläge werden wie [Vorschläge zu Aufgaben](#proposal-retention) aufbewahrt.

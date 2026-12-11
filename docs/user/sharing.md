@@ -76,10 +76,16 @@ The **Shared by others** tab of the exam list shows the exams colleagues share. 
 
 ## Take over exam updates {#exam-updates}
 
-When the shared exam changes, your copy shows **Update available**. **Update…** shows what changed: the header and layout, and each exercise as new, changed, unchanged or removed. Choose what to take over:
+When the shared exam changes, your copy shows **Update available**. **Update…** shows what changed, part by part, next to a compiled preview of your exam as it will look with your choices (**Refresh preview** after changing ticks):
+
+- **title, header and layout** as a table, one tick per changed field. Class, course, teacher name and date start unticked, because they usually differ from course to course;
+- **order and structure** (order of the exercises, groups, multiple-choice blocks, page breaks) side by side, taken or left as a whole;
+- each exercise as new, changed, unchanged or removed. Changed and new exercises show their LaTeX, the task sheet and the solution as tabs.
+
+Choose what to take over:
 
 - changed exercises arrive as a **new version** of your copy; new ones are copied into your library. As for exercises, you can edit the merged text of each one before you take it over;
-- exercises removed from the original stay in your exam unless you tick **Remove here too**;
+- exercises removed from the original stay in your exam unless you tick **Remove here too**; exercises you added yourself always stay;
 - exercises you already graded in this exam always **keep** their current version, so no score is lost;
 - versions that already have scans are never removed;
 - if you changed the exam yourself since the last update, Examance asks before replacing your changes.
@@ -131,17 +137,18 @@ Accepted changes reach the proposer's copy through **Update…**. If you accepte
 
 ## Propose changes to a shared exam {#exam-proposals}
 
-If you improved your copy of a shared exam, **Propose to original…** on its card or in its header sends your changes to the person you copied it from. You choose what to send:
+If you improved your copy of a shared exam, **Propose to original…** on its card or in its header sends your changes to the person you copied it from. You choose what to send, with a compiled preview of the original as it would look:
 
-- the **title, header and layout**, together with the order, versions and multiple-choice groups;
+- each changed field of the **title, header and layout**, in a table (class, course, teacher name and date start unticked);
+- the **order and structure** (order of the exercises, groups, multiple-choice blocks, page breaks);
 - each exercise you **changed**, shown next to the original;
-- each exercise you **added**.
+- each exercise you **added**, and each one you **removed**.
 
 Your e-mail address is shown to them. A new proposal from the same exam replaces your open one; you can withdraw it under **Proposals** at any time.
 
-Proposals for exams you share appear in the **Proposals** tab of the exam list, with a short e-mail notice. For each proposal you tick the parts you want, edit the merged text of each exercise if needed and then choose:
+Proposals for exams you share appear in the **Proposals** tab of the exam list, with a short e-mail notice. The dialog shows the parts as above, with the compiled exam as it will look after accepting your current selection; each changed or added exercise has tabs for its LaTeX, task sheet and solution (**Show current version** compiles yours for comparison). The exam compiles first, the exercises after it. For each proposal you tick the parts you want, edit the merged text of each exercise if needed and then choose:
 
 - **Apply to the original**: your exam takes over the chosen parts. Exercises you already graded keep their current version, and versions with scans are never removed;
 - **Save as new exam**: a new exam of your own is created from your exam and the chosen parts; your exam stays as it is.
 
-Changed exercises always become a new version in your library, added ones a new exercise. If your exam changed since the colleague last updated their copy, Examance warns you; you can still accept. Exam proposals are kept like [exercise proposals](#proposal-retention).
+Changed exercises always become a new version in your library, added ones a new exercise. Parts you do not tick stay as they are in your exam: an exercise whose removal you leave unticked stays, an added exercise you leave unticked is not added, and without the order part added exercises are placed next to the exercise they followed in the proposal. If your exam changed since the colleague last updated their copy, Examance warns you; you can still accept. Exam proposals are kept like [exercise proposals](#proposal-retention).

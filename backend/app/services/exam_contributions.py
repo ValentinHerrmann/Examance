@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import copy
-import json
 import uuid
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -20,6 +19,7 @@ from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.logo import ExamLogo
 from app.models.teacher import Teacher
+from app.schemas.exam_sharing import ExamMergePreview
 from app.services import account_mail
 from app.services import exam_sharing as sharing
 from app.services import exercise_contributions as ex_contrib
@@ -32,6 +32,16 @@ from app.services.exam_copy import (
     own_row_for,
     structure_of,
 )
+from app.services.exam_merge import (
+    LOGO_FIELD,
+    exercise_keys,
+    merge_fields,
+    merge_structure,
+    rekey,
+    structure_differs,
+    without,
+)
+from app.services.exam_merge_preview import LogoSource, PreviewRow, build_preview
 from app.services.exercise_sharing import (
     content_of,
     edited_content,
@@ -43,6 +53,8 @@ from app.services.logo import get_exam_logo
 
 ContributionError = ex_contrib.ContributionError
 AcceptMode = Literal["in_place", "new_exam"]
+# Key of the offered fields, structure flag and removals in a proposal's stored structure.
+PROPOSED = "proposed"
 
 
 def _not_found() -> ContributionError:
@@ -69,42 +81,41 @@ class Proposable:
     """The parts a fork could send to its parent right now."""
 
     plan: sharing.ExamPlan
-    # Title, header, layout or structure differ from the parent.
-    header: bool = False
+    # Content fields (and the logo) that differ from the parent.
+    fields: list[str] = field(default_factory=list)
+    # Order, versions, MC blocks or page breaks differ.
+    structure: bool = False
     # Own exercise id -> (part kind, the parent row it changes; None for one the fork added).
     exercises: dict[uuid.UUID, tuple[Literal["version", "group"], Exercise | None]] = field(default_factory=dict)
     # Own exercise id -> parent exercise id, for every matched exercise.
     matched: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
+    # Parent exercises the fork once had and no longer links.
+    removed: dict[uuid.UUID, Exercise] = field(default_factory=dict)
 
 
-def _shape(structure: ExamStructure, key_of: dict[str, str]) -> str:
-    """The structure with exercise keys renamed by *key_of* and version/group keys by position, as canonical JSON."""
-    versions = sorted(structure.versions, key=lambda v: (v.order_index, v.label))
-    vpos = {v.key: i for i, v in enumerate(versions)}
-    groups = sorted(structure.groups, key=lambda g: (vpos.get(g.version_key, -1), g.order_index, g.title))
-    gpos = {g.key: f"g{i}" for i, g in enumerate(groups)}
-
-    def item(key: str) -> str:
-        return gpos.get(key) or key_of.get(key, "?")
-
-    doc = {
-        "versions": [[v.kind, v.label, v.datum, [item(k) for k in v.page_breaks or []]] for v in versions],
-        "groups": [[vpos.get(g.version_key), g.title, g.scoring_text] for g in groups],
-        "links": sorted(
-            (
-                [
-                    vpos.get(link.version_key or "", 0),
-                    link.order_index,
-                    key_of.get(link.exercise_key, "?"),
-                    gpos.get(link.group_key or ""),
-                    link.sub_index,
-                ]
-                for link in structure.links
-            ),
-            key=lambda x: json.dumps(x, default=str),
-        ),
+async def _fork_had(contributor: Teacher, sources: Sequence[Exercise], db: AsyncSession) -> set[uuid.UUID]:
+    """Parent exercises *contributor* holds a copy of (of that row or its group and variant): the fork had them, so their absence is a removal, not a later addition of the parent."""
+    if not sources:
+        return set()
+    groups = {s.exercise_group_id for s in sources if s.exercise_group_id}
+    origin = await db.execute(
+        select(Exercise.id, Exercise.exercise_group_id, Exercise.variant_key).where(
+            Exercise.id.in_([s.id for s in sources]) | Exercise.exercise_group_id.in_(groups)
+        )
+    )
+    lineage = {rid: (gid, vk) for rid, gid, vk in origin.tuples().all()}
+    copies = set(
+        await db.scalars(
+            select(Exercise.copied_from_exercise_id).where(
+                Exercise.teacher_id == contributor.id, Exercise.copied_from_exercise_id.in_(list(lineage))
+            )
+        )
+    )
+    had = {lineage[c] for c in copies if c in lineage}
+    return {
+        s.id for s in sources
+        if s.id in copies or (s.exercise_group_id is not None and (s.exercise_group_id, s.variant_key) in had)
     }
-    return json.dumps(doc, sort_keys=True, default=str)
 
 
 async def proposable(fork: Exam, contributor: Teacher, db: AsyncSession) -> Proposable:
@@ -114,7 +125,7 @@ async def proposable(fork: Exam, contributor: Teacher, db: AsyncSession) -> Prop
     if plan.source is None:
         return out
     owner_id = plan.source.exam.teacher_id
-    origins = await _origin_owners(
+    origins = await sharing.origin_owners(
         [i.own for i in plan.items if i.kind == "removed" and i.own is not None], db
     )
     for item in plan.items:
@@ -130,60 +141,61 @@ async def proposable(fork: Exam, contributor: Teacher, db: AsyncSession) -> Prop
         elif not own.code_withheld and origins.get(own.id) != owner_id:
             # Added in the fork; one forked from the parent that the parent later removed is not offered back.
             out.exercises[own.id] = ("group", None)
-    mine = await structure_of(fork.id, db)
-    theirs = await structure_of(plan.source.exam.id, db)
-    mine_keys = {k: str(out.matched.get(uuid.UUID(k), k)) for k in mine.exercises}
-    out.header = plan.header_changed or _shape(mine, mine_keys) != _shape(theirs, {k: k for k in theirs.exercises})
+    missing = [i.source for i in plan.items if i.kind == "new" and i.source is not None]
+    had = await _fork_had(contributor, missing, db)
+    out.removed = {src.id: src for src in missing if src.id in had}
+    out.fields = plan.changed_fields
+    mine = rekey(await structure_of(fork.id, db), {str(o): str(s) for o, s in out.matched.items()})
+    out.structure = structure_differs(mine, await structure_of(plan.source.exam.id, db))
     return out
 
 
-async def _origin_owners(rows: Iterable[Exercise], db: AsyncSession) -> dict[uuid.UUID, uuid.UUID | None]:
-    """Own row id -> owner of the row it was copied from, if any."""
-    by_origin = {r.copied_from_exercise_id: r.id for r in rows if r.copied_from_exercise_id}
-    if not by_origin:
-        return {}
-    res = await db.execute(select(Exercise.id, Exercise.teacher_id).where(Exercise.id.in_(list(by_origin))))
-    return {by_origin[oid]: tid for oid, tid in res.tuples().all()}
-
-
 # --- Submitting -----------------------------------------------------------
+
+
+@dataclass
+class Pick:
+    """What a contributor sends: fields, the structure, own exercises and removals of parent exercises."""
+
+    fields: list[str]
+    structure: bool
+    exercise_ids: list[uuid.UUID]
+    removed_ids: list[uuid.UUID]
+
+    @property
+    def empty(self) -> bool:
+        return not (self.fields or self.structure or self.exercise_ids or self.removed_ids)
 
 
 def _header_of(exam: Exam) -> dict[str, Any]:
     return {name: copy.deepcopy(getattr(exam, name)) for name in sharing.EXAM_CONTENT_FIELDS}
 
 
-def _proposal_structure(
-    fork_structure: ExamStructure, matched: dict[uuid.UUID, uuid.UUID], group_parts: dict[uuid.UUID, uuid.UUID]
-) -> ExamStructure:
-    """The fork's structure keyed for the owner: a parent exercise id, or `p:<part id>` for an added exercise; other exercises are left out."""
-    key_of: dict[str, str] = {}
-    for key in fork_structure.exercises:
-        own_id = uuid.UUID(key)
-        if own_id in matched:
-            key_of[key] = str(matched[own_id])
-        elif own_id in group_parts:
-            key_of[key] = _group_key(group_parts[own_id])
-    out = ExamStructure(versions=copy.deepcopy(fork_structure.versions), groups=list(fork_structure.groups))
-    for link in fork_structure.links:
-        if link.exercise_key in key_of:
-            out.links.append(
-                LinkSpec(key_of[link.exercise_key], link.order_index, link.version_key, link.group_key, link.sub_index)
-            )
-    linked = set(fork_structure.exercises)
-    for v in out.versions:
-        if v.page_breaks:
-            v.page_breaks = [key_of.get(k, k) for k in v.page_breaks if k not in linked or k in key_of] or None
+def _keys_for_owner(offer: Proposable, added: Mapping[uuid.UUID, str]) -> dict[str, str]:
+    """Fork exercise key -> key in the owner's space: the parent id for a matched one, *added*'s key for a sent addition."""
+    out = {str(own): str(src) for own, src in offer.matched.items()}
+    out |= {str(own): key for own, key in added.items()}
     return out
 
 
-def _check_pick(offer: Proposable, picked: Sequence[uuid.UUID], header: bool) -> Exam:
-    """The parent to propose to, once the picked parts are all proposable."""
+async def _proposal_structure(fork: Exam, key_of: Mapping[str, str], db: AsyncSession) -> ExamStructure:
+    """The fork's structure keyed for the owner; exercises without a key (not sent) are left out."""
+    mine = await structure_of(fork.id, db)
+    return rekey(without(mine, exercise_keys(mine) - set(key_of)), key_of)
+
+
+def _check_pick(offer: Proposable, pick: Pick) -> Exam:
+    """The parent to propose to, once every picked part is proposable."""
     if offer.plan.source is None:
         raise ContributionError(404, "The original is no longer shared.", "ERR_EXAM_SOURCE_UNAVAILABLE")
-    if any(eid not in offer.exercises for eid in picked) or (header and not offer.header):
+    if (
+        any(eid not in offer.exercises for eid in pick.exercise_ids)
+        or any(f not in offer.fields for f in pick.fields)
+        or any(rid not in offer.removed for rid in pick.removed_ids)
+        or (pick.structure and not offer.structure)
+    ):
         raise _nothing()
-    if not picked and not header:
+    if pick.empty:
         raise ContributionError(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
     return offer.plan.source.exam
 
@@ -205,12 +217,20 @@ async def _check_limit(contributor: Teacher, fork: Exam, db: AsyncSession) -> No
 
 
 async def _snapshot_header(
-    row: ExamContribution, fork: Exam, offer: Proposable, group_parts: dict[uuid.UUID, uuid.UUID], db: AsyncSession
+    row: ExamContribution, fork: Exam, offer: Proposable, pick: Pick, group_parts: dict[uuid.UUID, uuid.UUID], db: AsyncSession
 ) -> None:
-    """Title, header, layout, structure and logo choice of the fork, keyed for the owner."""
-    row.header = _header_of(fork)
-    row.structure = _proposal_structure(await structure_of(fork.id, db), offer.matched, group_parts).to_json()
-    logo = await get_exam_logo(fork.id, db)
+    """The picked fields, the structure keyed for the owner (always: it places added exercises), the removals and the logo choice."""
+    values = _header_of(fork)
+    row.header = {f: values[f] for f in pick.fields if f in values}
+    key_of = _keys_for_owner(offer, {own: _group_key(pid) for own, pid in group_parts.items()})
+    structure = (await _proposal_structure(fork, key_of, db)).to_json()
+    structure[PROPOSED] = {
+        "fields": pick.fields,
+        "structure": pick.structure,
+        "removed": [{"id": str(rid), "name": offer.removed[rid].name} for rid in pick.removed_ids],
+    }
+    row.structure = structure
+    logo = await get_exam_logo(fork.id, db) if LOGO_FIELD in pick.fields else None
     if logo is not None:
         row.logo_mode, row.logo_mime_type = logo.mode, logo.mime_type
         row.logo_byte_size, row.logo_content = logo.byte_size, logo.content
@@ -242,19 +262,22 @@ async def _snapshot_part(
         db.add(ExerciseContributionResource(contribution_id=part.id, **file_fields(f)))
 
 
+def _clean_pick(pick: Pick) -> Pick:
+    return Pick(
+        list(dict.fromkeys(pick.fields)),
+        pick.structure,
+        list(dict.fromkeys(pick.exercise_ids)),
+        list(dict.fromkeys(pick.removed_ids)),
+    )
+
+
 async def submit(
-    contributor: Teacher,
-    fork: Exam,
-    *,
-    header: bool,
-    exercise_ids: Sequence[uuid.UUID],
-    message: str | None,
-    db: AsyncSession,
+    contributor: Teacher, fork: Exam, pick: Pick, *, message: str | None, db: AsyncSession
 ) -> ExamContribution:
     """Snapshot the picked parts of *contributor*'s fork as one proposal to its direct parent. A newer proposal from the same fork replaces (withdraws) the older."""
     offer = await proposable(fork, contributor, db)
-    picked = list(dict.fromkeys(exercise_ids))
-    source = _check_pick(offer, picked, header)
+    pick = _clean_pick(pick)
+    source = _check_pick(offer, pick)
     await _check_limit(contributor, fork, db)
     row = ExamContribution(
         id=uuid.uuid4(),
@@ -266,17 +289,39 @@ async def submit(
         message=(message or "").strip() or None,
         status="pending",
     )
-    group_parts = {eid: uuid.uuid4() for eid in picked if offer.exercises[eid][0] == "group"}
-    if header:
-        await _snapshot_header(row, fork, offer, group_parts, db)
+    group_parts = {eid: uuid.uuid4() for eid in pick.exercise_ids if offer.exercises[eid][0] == "group"}
+    await _snapshot_header(row, fork, offer, pick, group_parts, db)
     db.add(row)
     await db.flush()
     own_rows = {ex.id: ex for ex, *_ in offer.plan.fork.rows}
-    for eid in picked:
+    for eid in pick.exercise_ids:
         kind, target = offer.exercises[eid]
         await _snapshot_part(row, own_rows[eid], kind, target, group_parts.get(eid, uuid.uuid4()), db)
     await db.flush()
     return row
+
+
+async def submit_preview(contributor: Teacher, fork: Exam, pick: Pick, db: AsyncSession) -> ExamMergePreview:
+    """The original as it would look if its author took every picked part; writes nothing."""
+    offer = await proposable(fork, contributor, db)
+    pick = _clean_pick(pick)
+    parent = _check_pick(offer, pick)
+    added = {eid: str(eid) for eid in pick.exercise_ids if offer.exercises[eid][0] == "group"}
+    theirs = await _proposal_structure(fork, _keys_for_owner(offer, added), db)
+    ours = await structure_of(parent.id, db)
+    structure = merge_structure(
+        ours, theirs, take_structure=pick.structure, add=set(added.values()), remove={str(r) for r in pick.removed_ids}
+    )
+    own_rows = {ex.id: ex for ex, *_ in offer.plan.fork.rows}
+    rows = {key: PreviewRow(ex) for key, ex in ours.exercises.items()}
+    for eid in pick.exercise_ids:
+        kind, target = offer.exercises[eid]
+        rows[str(eid) if kind == "group" or target is None else str(target.id)] = PreviewRow(own_rows[eid])
+    values = merge_fields(_header_of(parent), _header_of(fork), pick.fields)
+    logo: LogoSource = "own_exam" if LOGO_FIELD in pick.fields else "shared_exam"
+    return build_preview(
+        parent.id, values, structure, rows, logo_source=logo, logo_id=fork.id if logo == "own_exam" else parent.id
+    )
 
 
 async def notice_mails(db: AsyncSession, owner_id: uuid.UUID, new_id: uuid.UUID) -> list[account_mail.Mail]:
@@ -389,19 +434,52 @@ async def decide_without_merge(
 
 
 @dataclass
+class Proposed:
+    """What a stored proposal offers besides its exercise parts."""
+
+    fields: list[str]
+    structure: bool
+    # Parent exercise id -> its name when proposed.
+    removed: dict[uuid.UUID, str | None]
+
+
+def proposed_of(row: ExamContribution) -> Proposed:
+    """The offered fields, structure and removals; a proposal from before field-level picks offered its whole header and the structure together."""
+    meta = (row.structure or {}).get(PROPOSED)
+    if isinstance(meta, dict):
+        return Proposed(
+            [str(f) for f in meta.get("fields") or []],
+            bool(meta.get("structure")),
+            {uuid.UUID(r["id"]): r.get("name") for r in meta.get("removed") or []},
+        )
+    if row.header is None:
+        return Proposed([], False, {})
+    return Proposed([*row.header, LOGO_FIELD], True, {})
+
+
+@dataclass
 class AcceptChoice:
     mode: AcceptMode
-    header: bool
+    # Proposed content fields (and the logo) to take.
+    fields: list[str]
+    # Take the proposed order, versions, MC blocks and page breaks.
+    structure: bool
     # Exercise part ids to take; the rest is declined with the proposal.
     parts: set[uuid.UUID]
+    # Proposed removals (parent exercise ids) to take.
+    removed: set[uuid.UUID]
     # Part id -> the owner's merged LaTeX.
     merges: dict[uuid.UUID, str]
     # In place: own exercises with scores and versions with submissions (read in the browser, so hybrid mode counts).
-    keep_exercise_ids: set[uuid.UUID]
-    keep_version_ids: set[uuid.UUID]
+    keep_exercise_ids: set[uuid.UUID] = field(default_factory=set)
+    keep_version_ids: set[uuid.UUID] = field(default_factory=set)
     # New exam: its retention and pseudonym version, like a duplicate.
     retention_until: date | None = None
     pseudonym_version: int = 1
+
+    @property
+    def empty(self) -> bool:
+        return not (self.fields or self.structure or self.parts or self.removed)
 
 
 async def _part_files(part: ExerciseContribution, db: AsyncSession) -> list[dict[str, object]]:
@@ -437,7 +515,7 @@ async def _accept_part(
 
 
 def _with_added_parts(structure: ExamStructure, added: Iterable[uuid.UUID]) -> ExamStructure:
-    """The original's structure with added exercises appended to its first version (title/layout not taken)."""
+    """*structure* with added exercises appended to its first version."""
     order = max((link.order_index for link in structure.links), default=0)
     for i, part_id in enumerate(added, start=1):
         structure.links.append(LinkSpec(_group_key(part_id), order + i))
@@ -463,7 +541,7 @@ async def _set_logo(target: Exam, row: ExamContribution, db: AsyncSession) -> No
 
 
 async def _load_for_accept(
-    owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoice, db: AsyncSession
+    owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoice, db: AsyncSession, *, lock: bool = True
 ) -> tuple[ExamContribution, Exam, dict[uuid.UUID, ExerciseContribution]]:
     """The pending proposal, its original (locked: accepts into one original run one at a time) and its parts, once *choice* fits them."""
     row = await db.get(ExamContribution, contribution_id)
@@ -471,33 +549,43 @@ async def _load_for_accept(
         raise _not_found()
     if row.status != "pending":
         raise _decided()
-    original = await db.get(Exam, row.source_exam_id, with_for_update=True)
+    original = await db.get(Exam, row.source_exam_id, with_for_update=lock)
     if original is None or original.teacher_id != owner.id or original.deleted_at is not None:
         raise ContributionError(409, "The original exam no longer exists.", "ERR_CONTRIBUTION_TARGET_GONE")
     parts = {p.id: p for p in await parts_of(row, db)}
-    if not choice.parts <= set(parts) or not set(choice.merges) <= choice.parts:
+    offered = proposed_of(row)
+    if (
+        not choice.parts <= set(parts)
+        or not set(choice.merges) <= choice.parts
+        or not set(choice.fields) <= set(offered.fields)
+        or not choice.removed <= set(offered.removed)
+        or (choice.structure and not offered.structure)
+    ):
         raise _nothing()
-    if choice.header and row.header is None:
-        raise _nothing()
-    if not choice.parts and not choice.header:
+    if choice.empty:
         raise ContributionError(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
-    if choice.mode == "new_exam" and choice.retention_until is None:
+    if lock and choice.mode == "new_exam" and choice.retention_until is None:
         raise ContributionError(422, "A new exam needs a retention date.")
     return row, original, parts
 
 
-async def _structure_for(
-    row: ExamContribution,
-    choice: AcceptChoice,
-    original: Exam,
-    parts: dict[uuid.UUID, ExerciseContribution],
-    db: AsyncSession,
+def _structure_for(
+    row: ExamContribution, choice: AcceptChoice, ours: ExamStructure, parts: dict[uuid.UUID, ExerciseContribution]
 ) -> ExamStructure:
-    """The proposed structure when taken, else the original's with the taken added exercises appended."""
-    if choice.header and row.structure is not None:
-        return ExamStructure.from_json(row.structure)
+    """The original's structure merged with the proposal's by the author's choice."""
     added = [pid for pid in choice.parts if parts[pid].kind == "group"]
-    return _with_added_parts(await structure_of(original.id, db), added)
+    if row.structure is None:
+        # Older proposal without its structure: added exercises go to the end of the first version.
+        theirs = _with_added_parts(copy.deepcopy(ours), added)
+    else:
+        theirs = ExamStructure.from_json(row.structure)
+    return merge_structure(
+        ours,
+        theirs,
+        take_structure=choice.structure,
+        add={_group_key(pid) for pid in added},
+        remove={str(r) for r in choice.removed},
+    )
 
 
 async def accept(owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoice, db: AsyncSession) -> Exam:
@@ -512,7 +600,8 @@ async def accept(owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoic
     by_target = {
         parts[pid].target_exercise_id: ex for pid, ex in results.items() if parts[pid].target_exercise_id
     }
-    structure = await _structure_for(row, choice, original, parts, db)
+    ours = await structure_of(original.id, db)
+    structure = _structure_for(row, replace(choice, removed=choice.removed - keep), ours, parts)
     target = await _target_exam(owner, original, row, choice, db)
     exercise_for = _mapper(owner, target, results, by_target, keep, db)
     if choice.mode == "in_place":
@@ -529,10 +618,35 @@ async def accept(owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoic
     return target
 
 
+async def accept_preview(
+    owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoice, db: AsyncSession
+) -> ExamMergePreview:
+    """The original (or new exam) as accepting with *choice* would leave it, graded links as the server knows them; writes nothing."""
+    row, original, parts = await _load_for_accept(owner, contribution_id, choice, db, lock=False)
+    graded = await sharing.graded_exercise_ids(original.id, db) if choice.mode == "in_place" else set()
+    ours = await structure_of(original.id, db)
+    structure = _structure_for(row, replace(choice, removed=choice.removed - graded), ours, parts)
+    rows = {key: PreviewRow(ex) for key, ex in ours.exercises.items()}
+    for pid in choice.parts:
+        part = parts[pid]
+        target = part.target_exercise_id
+        if part.kind == "group":
+            rows[_group_key(pid)] = PreviewRow(part, choice.merges.get(pid))
+        elif target is not None and target not in graded:
+            rows[str(target)] = PreviewRow(part, choice.merges.get(pid))
+    values = merge_fields(_header_of(original), row.header or {}, choice.fields)
+    logo: LogoSource = "own_exam"
+    if LOGO_FIELD in choice.fields:
+        logo = "contribution" if row.logo_mode is not None else "account"
+    return build_preview(
+        original.id, values, structure, rows, logo_source=logo, logo_id=row.id if logo == "contribution" else original.id
+    )
+
+
 async def _target_exam(
     owner: Teacher, original: Exam, row: ExamContribution, choice: AcceptChoice, db: AsyncSession
 ) -> Exam:
-    """The exam the proposal goes into, with the proposed title, header and layout when taken."""
+    """The exam the proposal goes into, with the taken fields and logo."""
     if choice.mode == "in_place":
         target = original
     else:
@@ -544,10 +658,11 @@ async def _target_exam(
         )
         db.add(target)
         await db.flush()
-        if not choice.header:
+        if LOGO_FIELD not in choice.fields:
             await copy_logo_override(original.id, target.id, db)
-    if choice.header and row.header is not None:
-        sharing.take_header(target, row.header)
+    header = row.header or {}
+    sharing.take_header(target, {f: header[f] for f in choice.fields if f in header})
+    if LOGO_FIELD in choice.fields:
         await _set_logo(target, row, db)
     await db.flush()
     return target

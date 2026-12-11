@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from fastapi import (
@@ -24,28 +25,37 @@ from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.teacher import Teacher
-from app.schemas.exam import ExamContentFields
 from app.schemas.exam_contributions import (
     ExamContributionAccept,
+    ExamContributionChoice,
     ExamContributionCount,
     ExamContributionDetail,
+    ExamContributionPick,
     ExamContributionReject,
     ExamContributionSubmit,
     ExamContributionSummary,
     ExamProposable,
     ExamProposablePart,
+    ExamRemovedExercise,
 )
+from app.schemas.exam_sharing import ExamMergePreview
 from app.services import account_mail, trash
 from app.services import audit as audit_svc
 from app.services import contribution_views as views
 from app.services import exam_contributions as contrib
 from app.services.capabilities import require_exercise_sharing
+from app.services.exam_merge import LOGO_FIELD
 from app.services.latex_resources import resource_response
 
 router = APIRouter(tags=["exam-contributions"], dependencies=[Depends(get_teaching_teacher)])
 
 SharingTeacher = Annotated[Teacher, Depends(require_exercise_sharing)]
 OwnExam = Annotated[Exam, Depends(get_exam_for_teacher)]
+
+
+def _proposes_exam(row: ExamContribution) -> bool:
+    offered = contrib.proposed_of(row)
+    return bool(offered.fields or offered.structure or offered.removed)
 
 
 async def _pairs(db: AsyncSession, stmt: Any) -> dict[Any, Any]:
@@ -92,7 +102,7 @@ async def _summaries(
                 created_at=row.created_at,
                 decided_at=row.decided_at,
                 counterpart_email=emails.get(row.contributor_id if incoming else row.owner_id),
-                header_proposed=row.header is not None,
+                header_proposed=_proposes_exam(row),
                 part_count=counts.get(row.id, 0),
                 stale=st.stale,
                 target_gone=st.target_gone,
@@ -104,19 +114,33 @@ async def _summaries(
 
 @router.get("/exams/{exam_id}/proposable")
 async def exam_proposable(db: DB, exam: OwnExam, teacher: SharingTeacher) -> ExamProposable:
-    """Which parts of an own fork could be proposed to its parent: title/header/layout, changed exercises, added exercises."""
+    """Which parts of an own fork could be proposed to its parent: changed fields, the structure, changed, added and removed exercises."""
     offer = await contrib.proposable(exam, teacher, db)
     return ExamProposable(
         exam_id=exam.id,
         source_available=offer.plan.source is not None,
-        header=offer.header,
+        fields=offer.fields,
+        structure=offer.structure,
         exercises=[
             ExamProposablePart(
                 own_exercise_id=eid, kind=kind, source_exercise_id=src.id if src is not None else None
             )
             for eid, (kind, src) in offer.exercises.items()
         ],
+        removed=[ExamRemovedExercise(source_exercise_id=sid, name=src.name) for sid, src in offer.removed.items()],
     )
+
+
+def _pick(body: ExamContributionSubmit | ExamContributionPick) -> contrib.Pick:
+    return contrib.Pick(body.fields, body.structure, body.exercise_ids, body.removed_ids)
+
+
+@router.post("/exams/{exam_id}/contributions/merge-preview")
+async def exam_contribution_submit_preview(
+    body: ExamContributionPick, db: DB, exam: OwnExam, teacher: SharingTeacher
+) -> ExamMergePreview:
+    """The original as its author would get it by taking every picked part, for the compiled preview; writes nothing."""
+    return await contrib.submit_preview(teacher, exam, _pick(body), db)
 
 
 @router.post("/exams/{exam_id}/contributions", status_code=status.HTTP_201_CREATED)
@@ -130,9 +154,7 @@ async def submit_exam_contribution(
     teacher: SharingTeacher,
 ) -> ExamContributionSummary:
     """Propose picked parts of an own fork to its parent's author; a newer proposal from the same fork replaces the older. The author is notified and decides."""
-    row = await contrib.submit(
-        teacher, exam, header=body.header, exercise_ids=body.exercise_ids, message=body.message, db=db
-    )
+    row = await contrib.submit(teacher, exam, _pick(body), message=body.message, db=db)
     await audit_svc.log(db, request, teacher, "EXAM_CONTRIBUTION_SUBMITTED", row.id)
     background_tasks.add_task(account_mail.send_all, await contrib.notice_mails(db, row.owner_id, row.id))
     (summary,) = await _summaries([row], teacher, db)
@@ -190,12 +212,37 @@ async def get_exam_contribution(contribution_id: uuid.UUID, db: DB, teacher: Cur
     row = await contrib.load_for(teacher, contribution_id, db)
     (summary,) = await _summaries([row], teacher, db)
     parts = [await views.detail(p, teacher, db) for p in await contrib.parts_of(row, db)]
+    offered = contrib.proposed_of(row)
+    structure = {k: v for k, v in (row.structure or {}).items() if k != contrib.PROPOSED} or None
     return ExamContributionDetail(
         **summary.model_dump(),
-        header=ExamContentFields.model_validate(row.header) if row.header is not None else None,
-        logo_mode=row.logo_mode if row.header is not None else None,
-        structure=row.structure,
+        fields=offered.fields,
+        header=row.header,
+        logo_mode=row.logo_mode if LOGO_FIELD in offered.fields else None,
+        proposes_structure=offered.structure,
+        structure=structure,
+        removed=[ExamRemovedExercise(source_exercise_id=sid, name=name) for sid, name in offered.removed.items()],
         parts=parts,
+    )
+
+
+@router.post("/exam-contributions/{contribution_id}/merge-preview")
+async def exam_contribution_accept_preview(
+    contribution_id: uuid.UUID, body: ExamContributionChoice, db: DB, teacher: SharingTeacher,
+    mode: Annotated[Literal["in_place", "new_exam"], Query()] = "in_place",
+) -> ExamMergePreview:
+    """The author's exam as accepting with these choices would leave it, for the compiled preview; writes nothing."""
+    return await contrib.accept_preview(teacher, contribution_id, _choice(body, mode), db)
+
+
+def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"]) -> contrib.AcceptChoice:
+    return contrib.AcceptChoice(
+        mode=mode,
+        fields=list(dict.fromkeys(body.fields)),
+        structure=body.structure,
+        parts=set(body.part_ids),
+        removed=set(body.removed_ids),
+        merges={pid: o.latex_body for pid, o in body.merges.items()},
     )
 
 
@@ -233,11 +280,8 @@ async def accept_exam_contribution(
     await contrib.accept(
         teacher,
         contribution_id,
-        contrib.AcceptChoice(
-            mode=body.mode,
-            header=body.header,
-            parts=set(body.part_ids),
-            merges={pid: o.latex_body for pid, o in body.merges.items()},
+        replace(
+            _choice(body, body.mode),
             keep_exercise_ids=set(body.keep_exercise_ids),
             keep_version_ids=set(body.keep_version_ids),
             retention_until=body.retention_until,

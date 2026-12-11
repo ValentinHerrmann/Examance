@@ -36,6 +36,7 @@ from app.services.exam_copy import (
     copy_logo_override,
     structure_of,
 )
+from app.services.exam_merge import LOGO_FIELD, merge_structure, rekey
 from app.services.exam_queries import (
     ExerciseRow,
     fetch_exercises_for_exams,
@@ -376,12 +377,19 @@ class ExamPlan:
         return self.fork_fp != self.fork.exam.synced_fingerprint
 
     @property
-    def header_changed(self) -> bool:
+    def changed_fields(self) -> list[str]:
+        """Content fields (and the logo) that differ between fork and parent, in field order."""
         if self.source is None:
-            return False
-        return any(
-            getattr(self.source.exam, n) != getattr(self.fork.exam, n) for n in EXAM_CONTENT_FIELDS
-        ) or _logo_key(self.source.logo) != _logo_key(self.fork.logo)
+            return []
+        out = [n for n in EXAM_CONTENT_FIELDS if getattr(self.source.exam, n) != getattr(self.fork.exam, n)]
+        if _logo_key(self.source.logo) != _logo_key(self.fork.logo):
+            out.append(LOGO_FIELD)
+        return out
+
+    @property
+    def matched(self) -> dict[uuid.UUID, uuid.UUID]:
+        """Own exercise id -> parent exercise id, for every matched exercise."""
+        return {i.own.id: i.source.id for i in self.items if i.own is not None and i.source is not None}
 
 
 def _logo_key(logo: ExamLogo | None) -> tuple[str, str] | None:
@@ -478,19 +486,25 @@ class ExamResyncConflict(HTTPException):
         super().__init__(status.HTTP_409_CONFLICT, detail, headers={"code": code})
 
 
-def _check_resync(plan: ExamPlan, reviewed: str, force: bool) -> ExamParts:
-    """The parent to rebuild from, once the review and local edits allow it."""
+def require_source(plan: ExamPlan) -> ExamParts:
+    """The fork's parent; 404 once it is no longer shared."""
     if plan.source is None or plan.source_fp is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             "The original of this exam is no longer shared.",
             headers={"code": "ERR_EXAM_SOURCE_UNAVAILABLE"},
         )
+    return plan.source
+
+
+def _check_resync(plan: ExamPlan, reviewed: str, force: bool) -> ExamParts:
+    """The parent to rebuild from, once the review and local edits allow it."""
+    source = require_source(plan)
     if plan.source_fp != reviewed:
         raise ExamResyncConflict("ERR_EXAM_SOURCE_CHANGED", "The original changed meanwhile; review the update again.")
     if plan.locally_modified and not force:
         raise ExamResyncConflict("ERR_EXAM_LOCALLY_MODIFIED", "This exam was changed since its last sync.")
-    return plan.source
+    return source
 
 
 async def _decide_links(
@@ -612,6 +626,45 @@ def take_header(target: Exam, values: Mapping[str, Any]) -> None:
             setattr(target, name, copy.deepcopy(values[name]))
 
 
+async def origin_owners(rows: Iterable[Exercise], db: AsyncSession) -> dict[uuid.UUID, uuid.UUID | None]:
+    """Own row id -> owner of the row it was copied from, if any."""
+    by_origin = {r.copied_from_exercise_id: r.id for r in rows if r.copied_from_exercise_id}
+    if not by_origin:
+        return {}
+    res = await db.execute(select(Exercise.id, Exercise.teacher_id).where(Exercise.id.in_(list(by_origin))))
+    return {by_origin[oid]: tid for oid, tid in res.tuples().all()}
+
+
+async def parent_removed(plan: ExamPlan, db: AsyncSession) -> set[uuid.UUID]:
+    """Own exercises of the fork that came from the parent's owner but the parent no longer links: offered for removal on update. Exercises the fork added itself always stay."""
+    if plan.source is None:
+        return set()
+    own = [i.own for i in plan.items if i.kind == "removed" and i.own is not None]
+    owners = await origin_owners(own, db)
+    return {ex.id for ex in own if owners.get(ex.id) == plan.source.exam.teacher_id}
+
+
+async def resync_structure(
+    plan: ExamPlan, db: AsyncSession, *, take_structure: bool, take: set[uuid.UUID], drop: set[uuid.UUID]
+) -> ExamStructure:
+    """The fork's structure after an update, keyed by parent exercise id (matched and taken new ones) or own id (exercises only the fork links)."""
+    source = require_source(plan)
+    matched = plan.matched
+    ours = rekey(await structure_of(plan.fork.exam.id, db), {str(o): str(s) for o, s in matched.items()})
+    theirs = await structure_of(source.exam.id, db)
+    return merge_structure(
+        ours, theirs, take_structure=take_structure, add={str(t) for t in take}, remove={str(d) for d in drop}
+    )
+
+
+def _check_fields(fields: Iterable[str]) -> list[str]:
+    allowed = {*EXAM_CONTENT_FIELDS, LOGO_FIELD}
+    picked = list(dict.fromkeys(fields))
+    if any(f not in allowed for f in picked):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown exam field.")
+    return picked
+
+
 async def apply_resync(
     plan: ExamPlan,
     viewer: Teacher,
@@ -621,26 +674,32 @@ async def apply_resync(
     take: set[uuid.UUID],
     keep: set[uuid.UUID],
     keep_versions: set[uuid.UUID],
-    header: bool,
+    fields: Iterable[str],
+    take_structure: bool,
+    drop: set[uuid.UUID],
     force: bool,
     overrides: dict[uuid.UUID, str] | None = None,
 ) -> None:
-    """Rebuild the own fork from its parent through `rebuild_exam`; graded exercises (client *keep* plus server scores) keep their row and link. *overrides* holds merged LaTeX for taken exercises."""
+    """Update the own fork from its parent part by part through `exam_merge` and `rebuild_exam`: picked *fields*, the parent's order and layout when *take_structure*, *take*n parent exercises, *drop*ped own exercises the parent removed. Graded exercises (client *keep* plus server scores) keep their row and link; exercises the fork added stay."""
     parent = _check_resync(plan, reviewed, force)
     overrides = overrides or {}
     if not set(overrides) <= take:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Merged exercises must be taken over.")
+    if not drop <= await parent_removed(plan, db):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only exercises the original removed can be dropped.")
+    picked = _check_fields(fields)
     fork, source = plan.fork.exam, parent.exam
     keep = keep | {i.own.id for i in plan.items if i.graded and i.own is not None}
     decided = await _decide_links(plan, parent, viewer, db, take, keep, overrides)
-    if header:
-        take_header(fork, {n: getattr(source, n) for n in EXAM_CONTENT_FIELDS})
+    take_header(fork, {n: getattr(source, n) for n in picked if n != LOGO_FIELD})
+    if LOGO_FIELD in picked:
         await copy_logo_override(source.id, fork.id, db)
 
-    structure = await structure_of(source.id, db)
-
-    # A parent exercise not taken over stays out; never the parent's own row.
-    by_key = {str(sid): row for sid, row in decided.items()}
+    structure = await resync_structure(plan, db, take_structure=take_structure, take=take, drop=drop - keep)
+    by_key: dict[str, Exercise] = {str(sid): row for sid, row in decided.items()}
+    for item in plan.items:
+        if item.kind == "removed" and item.own is not None:
+            by_key[str(item.own.id)] = item.own
     await rebuild_exam(plan.fork, structure, by_key, db, keep=keep, keep_versions=keep_versions)
     fork.synced_fingerprint = plan.source_fp
     await db.flush()

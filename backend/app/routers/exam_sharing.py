@@ -19,8 +19,10 @@ from app.schemas.exam_sharing import (
     ExamBulkSharingResult,
     ExamBulkSharingUpdate,
     ExamCopyRequest,
+    ExamMergePreview,
     ExamResyncExercise,
     ExamResyncPreview,
+    ExamResyncPreviewRequest,
     ExamResyncRequest,
     ExamShareDefaultUpdate,
     ExamSharingResult,
@@ -32,10 +34,13 @@ from app.schemas.exam_sharing import (
 )
 from app.schemas.fork_network import NetworkInfo
 from app.services import audit as audit_svc
+from app.services import exam_merge_preview as merge_preview
 from app.services import exam_sharing as sharing
 from app.services import exercise_sharing as ex_sharing
 from app.services import fork_network
 from app.services.capabilities import ensure_exercise_sharing, require_exercise_sharing
+from app.services.exam_copy import structure_of
+from app.services.exam_merge import rekey, structure_differs
 from app.services.exam_queries import ExerciseRow, exam_response, load_exam_response
 from app.services.latex_resources import resource_response
 from app.services.logo import resolve_logo
@@ -327,14 +332,21 @@ async def exam_resync_preview(db: DB, exam: OwnExam, teacher: SharingTeacher) ->
     """How an own fork differs from its parent: header, and per exercise new, changed, unchanged or removed, with the fingerprint the resync must echo."""
     plan = await sharing.plan_resync(exam, teacher, db)
     source = None
+    structure_changed = False
+    droppable: set[uuid.UUID] = set()
     if plan.source is not None:
         email = await db.scalar(select(Teacher.email).where(Teacher.id == plan.source.exam.teacher_id))
         source = _detail(plan.source, email or "")
+        mine = await structure_of(exam.id, db)
+        ours = rekey(mine, {str(o): str(s) for o, s in plan.matched.items()})
+        structure_changed = structure_differs(ours, await structure_of(plan.source.exam.id, db))
+        droppable = await sharing.parent_removed(plan, db)
     return ExamResyncPreview(
         exam_id=exam.id,
         state=plan.state,
         locally_modified=plan.locally_modified,
-        header_changed=plan.header_changed,
+        changed_fields=plan.changed_fields,
+        structure_changed=structure_changed,
         source=source,
         exercises=[
             ExamResyncExercise(
@@ -343,9 +355,27 @@ async def exam_resync_preview(db: DB, exam: OwnExam, teacher: SharingTeacher) ->
                 own_exercise_id=i.own.id if i.own else None,
                 locally_modified=i.locally_modified,
                 graded=i.graded,
+                droppable=i.own is not None and i.own.id in droppable,
             )
             for i in plan.items
         ],
+    )
+
+
+@router.post("/{exam_id}/resync/merge-preview")
+async def exam_resync_merge_preview(
+    body: ExamResyncPreviewRequest, db: DB, exam: OwnExam, teacher: SharingTeacher
+) -> ExamMergePreview:
+    """The fork as an update with these choices would leave it, for its compiled preview; writes nothing."""
+    plan = await sharing.plan_resync(exam, teacher, db)
+    return await merge_preview.resync_preview(
+        plan,
+        db,
+        take=set(body.take_exercise_ids),
+        overrides={sid: o.latex_body for sid, o in body.overrides.items()},
+        fields=body.fields,
+        take_structure=body.structure,
+        drop=set(body.drop_exercise_ids),
     )
 
 
@@ -364,7 +394,9 @@ async def resync_exam(
         take=set(body.take_exercise_ids),
         keep=set(body.keep_exercise_ids),
         keep_versions=set(body.keep_version_ids),
-        header=body.header,
+        fields=body.fields,
+        take_structure=body.structure,
+        drop=set(body.drop_exercise_ids),
         force=body.force,
         overrides={sid: o.latex_body for sid, o in body.overrides.items()},
     )

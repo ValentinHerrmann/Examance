@@ -116,13 +116,15 @@ class ExamResyncExercise(BaseModel):
     own_exercise_id: uuid.UUID | None = None
     locally_modified: bool = False
     graded: bool = False
+    droppable: bool = Field(False, description="Removed: the parent removed it, so the update offers to drop it.")
 
 
 class ExamResyncPreview(BaseModel):
     exam_id: uuid.UUID
     state: SyncState
     locally_modified: bool
-    header_changed: bool
+    changed_fields: list[str] = Field([], description="Content fields (and `logo`) that differ from the parent.")
+    structure_changed: bool = Field(False, description="Order, versions, MC blocks or page breaks differ.")
     source: SharedExamDetail | None = None
     exercises: list[ExamResyncExercise] = []
 
@@ -143,5 +145,42 @@ class ExamResyncRequest(BaseModel):
     overrides: dict[uuid.UUID, ResyncOverride] = Field(
         default_factory=dict, description="Merged LaTeX by parent exercise id, for taken exercises."
     )
-    header: bool = Field(True, description="Take over title, header and layout.")
+    fields: list[str] = Field(
+        [], max_length=64, description="Content fields (and `logo`) to take over from the parent."
+    )
+    structure: bool = Field(False, description="Take over the parent's order, versions, MC blocks and page breaks.")
+    drop_exercise_ids: list[uuid.UUID] = Field(
+        [], max_length=500, description="Own exercises the parent removed that leave the fork too."
+    )
     force: bool = Field(False, description="Overwrite changes made to the fork since its last sync.")
+
+
+class MergePreviewExercise(SharedExamExercise):
+    """An exercise of a merge preview: a readable row, or an exam proposal's part (its files come from the proposal)."""
+
+    contribution_part_id: uuid.UUID | None = None
+
+
+class ExamMergePreview(ExamContentFields):
+    """What an update or exam proposal would produce with the given choices, for its compiled preview (issue #251). A dry run: nothing is written."""
+
+    id: uuid.UUID
+    latex_template: str = ""
+    # Where the printed logo comes from: an own exam, a shared exam, the exam proposal, or the viewer's account logo.
+    logo_source: Literal["own_exam", "shared_exam", "contribution", "account"] = "own_exam"
+    logo_id: uuid.UUID
+    versions: list[ExamVersionResponse] = []
+    mc_groups: list[ExamMcGroupResponse] = []
+    exercises: list[MergePreviewExercise] = []
+
+
+class ExamResyncPreviewRequest(BaseModel):
+    """The choices of an update, without the safety fields of the real request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    take_exercise_ids: list[uuid.UUID] = Field([], max_length=500)
+    overrides: dict[uuid.UUID, ResyncOverride] = Field(default_factory=dict)
+    fields: list[str] = Field([], max_length=64)
+    structure: bool = False
+    drop_exercise_ids: list[uuid.UUID] = Field([], max_length=500)

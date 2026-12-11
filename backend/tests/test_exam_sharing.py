@@ -175,7 +175,7 @@ async def test_resync_keeps_graded_exercises_and_checks_the_review(setup) -> Non
     await a.patch(f"{EXAMS}/{exam['id']}", json={"topic": "Brüche 2"})
     preview = (await b.get(f"{EXAMS}/{fork['id']}/resync-preview")).json()
     assert preview["state"] == "update_available"
-    assert preview["header_changed"] is True
+    assert "topic" in preview["changed_fields"]
     (item,) = preview["exercises"]
     assert item["kind"] == "changed"
     assert item["own_exercise_id"] == own_id
@@ -188,6 +188,7 @@ async def test_resync_keeps_graded_exercises_and_checks_the_review(setup) -> Non
         "source_fingerprint": preview["source"]["fingerprint"],
         "take_exercise_ids": [item["source_exercise_id"]],
         "keep_exercise_ids": [own_id],
+        "fields": preview["changed_fields"],
     }
     done = await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)
     assert done.status_code == 200, done.text
@@ -243,7 +244,7 @@ async def test_a_changed_fork_needs_force(setup) -> None:
     refused = await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)
     assert refused.status_code == 409
     assert refused.headers.get("code") == "ERR_EXAM_LOCALLY_MODIFIED"
-    forced = await b.post(f"{EXAMS}/{fork['id']}/resync", json={**body, "force": True})
+    forced = await b.post(f"{EXAMS}/{fork['id']}/resync", json={**body, "fields": ["topic"], "force": True})
     assert forced.json()["topic"] == "Seins"
 
 
@@ -279,3 +280,40 @@ def test_content_fields_match_the_exam_columns() -> None:
     columns = set(Exam.__table__.columns.keys())
     assert set(EXAM_CONTENT_FIELDS) | _NOT_CONTENT == columns
     assert not set(EXAM_CONTENT_FIELDS) & _NOT_CONTENT
+
+
+@pytest.mark.asyncio
+async def test_an_update_keeps_the_forks_own_exercises_and_asks_about_removals(setup) -> None:
+    # Regression: an update used to rebuild the fork from the parent's structure alone, dropping the fork's own exercises.
+    a, b, ex = setup["a"], setup["b"], setup["ex"]
+    second = (await a.post(API, json={"name": "Dezimal", "latex_body": "\\BE Teil B"})).json()
+    links = [{"exercise_id": ex["id"], "order_index": 1}, {"exercise_id": second["id"], "order_index": 2}]
+    exam = (await a.post(EXAMS, json={"title": "Zwei", "retention_until": RETENTION, "exercise_links": links})).json()
+    await a.put(f"{EXAMS}/{exam['id']}/sharing", json={"shared": True})
+    fork = await _fork(b, exam["id"])
+    own = (await b.post(API, json={"name": "Meins", "latex_body": "\\BE Meins"})).json()
+    version = fork["versions"][0]["id"]
+    mine = [{"exercise_id": e["id"], "version_id": version, "order_index": e["order_index"]} for e in fork["exercises"]]
+    mine.append({"exercise_id": own["id"], "version_id": version, "order_index": 3})
+    assert (await b.patch(f"{EXAMS}/{fork['id']}", json={"exercise_links": mine})).status_code == 200
+    # A drops "Dezimal" and renames the exam.
+    kept = [{"exercise_id": ex["id"], "version_id": exam["versions"][0]["id"], "order_index": 1}]
+    await a.patch(f"{EXAMS}/{exam['id']}", json={"title": "Eins", "exercise_links": kept})
+    preview = (await b.get(f"{EXAMS}/{fork['id']}/resync-preview")).json()
+    assert preview["changed_fields"] == ["title"]
+    removed = {i["own_exercise_id"]: i["droppable"] for i in preview["exercises"] if i["kind"] == "removed"}
+    second_own = next(e["id"] for e in fork["exercises"] if e["name"] == "Dezimal")
+    assert removed == {second_own: True, own["id"]: False}
+    choice = {"fields": [], "structure": False, "drop_exercise_ids": [second_own]}
+    dry = await b.post(f"{EXAMS}/{fork['id']}/resync/merge-preview", json=choice)
+    assert dry.status_code == 200, dry.text
+    assert sorted(e["name"] for e in dry.json()["exercises"]) == ["Brüche", "Meins"]
+    assert dry.json()["title"] == "Zwei"
+    assert len((await b.get(f"{EXAMS}/{fork['id']}")).json()["exercises"]) == 3
+    body = {"source_fingerprint": preview["source"]["fingerprint"], "force": True, **choice}
+    # Only exercises the parent removed may be dropped.
+    refused = await b.post(f"{EXAMS}/{fork['id']}/resync", json={**body, "drop_exercise_ids": [own["id"]]})
+    assert refused.status_code == 422
+    result = (await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)).json()
+    assert result["title"] == "Zwei"
+    assert sorted(e["name"] for e in result["exercises"]) == ["Brüche", "Meins"]

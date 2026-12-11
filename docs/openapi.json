@@ -1476,6 +1476,76 @@
         }
       }
     },
+    "/api/v1/exams/{exam_id}/resync/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Exam Resync Merge Preview",
+        "description": "The fork as an update with these choices would leave it, for its compiled preview; writes nothing.",
+        "operationId": "exam_resync_merge_preview_api_v1_exams__exam_id__resync_merge_preview_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamResyncPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exams/{exam_id}/resync": {
       "post": {
         "tags": [
@@ -3808,7 +3878,7 @@
           "exam-contributions"
         ],
         "summary": "Exam Proposable",
-        "description": "Which parts of an own fork could be proposed to its parent: title/header/layout, changed exercises, added exercises.",
+        "description": "Which parts of an own fork could be proposed to its parent: changed fields, the structure, changed, added and removed exercises.",
         "operationId": "exam_proposable_api_v1_exams__exam_id__proposable_get",
         "parameters": [
           {
@@ -3845,6 +3915,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExamProposable"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/contributions/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Contribution Submit Preview",
+        "description": "The original as its author would get it by taking every picked part, for the compiled preview; writes nothing.",
+        "operationId": "exam_contribution_submit_preview_api_v1_exams__exam_id__contributions_merge_preview_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
                 }
               }
             }
@@ -4093,6 +4233,90 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExamContributionDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Contribution Accept Preview",
+        "description": "The author's exam as accepting with these choices would leave it, for the compiled preview; writes nothing.",
+        "operationId": "exam_contribution_accept_preview_api_v1_exam_contributions__contribution_id__merge_preview_post",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "in_place",
+                "new_exam"
+              ],
+              "type": "string",
+              "default": "in_place",
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
                 }
               }
             }
@@ -18362,293 +18586,22 @@
         ],
         "title": "ExamBulkSharingUpdate"
       },
-      "ExamContentFields": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "testart": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Testart"
-          },
-          "grade": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grade"
-          },
-          "klasse": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Klasse"
-          },
-          "course": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Course"
-          },
-          "datum": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Datum"
-          },
-          "duration_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration Minutes"
-          },
-          "reading_minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reading Minutes"
-          },
-          "nr": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nr"
-          },
-          "fach": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fach"
-          },
-          "topic": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Topic"
-          },
-          "lehrernachname": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lehrernachname"
-          },
-          "info_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Info Text"
-          },
-          "grading_key": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grading Key"
-          },
-          "name_line": {
-            "type": "boolean",
-            "title": "Name Line",
-            "default": false
-          },
-          "mc_correction_hint": {
-            "type": "boolean",
-            "title": "Mc Correction Hint",
-            "default": false
-          },
-          "page_codes": {
-            "type": "boolean",
-            "title": "Page Codes",
-            "default": false
-          },
-          "print_layout": {
-            "type": "string",
-            "enum": [
-              "duplex",
-              "booklet"
-            ],
-            "title": "Print Layout",
-            "default": "duplex"
-          },
-          "sticker_spots": {
-            "type": "string",
-            "enum": [
-              "cover",
-              "sheet",
-              "a3",
-              "leaf"
-            ],
-            "title": "Sticker Spots",
-            "default": "cover"
-          },
-          "print_mode": {
-            "type": "string",
-            "enum": [
-              "stickers",
-              "copies"
-            ],
-            "title": "Print Mode",
-            "default": "stickers"
-          },
-          "paper_style": {
-            "type": "string",
-            "enum": [
-              "empty",
-              "squared",
-              "dotted",
-              "lined"
-            ],
-            "title": "Paper Style",
-            "default": "empty"
-          },
-          "extra_pages": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 0.0,
-            "title": "Extra Pages",
-            "default": 0
-          },
-          "booklet_offset_mm": {
-            "type": "number",
-            "maximum": 10.0,
-            "minimum": -10.0,
-            "title": "Booklet Offset Mm",
-            "default": 0
-          },
-          "digital_grading": {
-            "type": "boolean",
-            "title": "Digital Grading",
-            "default": true
-          },
-          "results_qr_box": {
-            "type": "boolean",
-            "title": "Results Qr Box",
-            "default": false
-          },
-          "cut_corner": {
-            "type": "boolean",
-            "title": "Cut Corner",
-            "default": true
-          },
-          "fold_strip": {
-            "type": "boolean",
-            "title": "Fold Strip",
-            "default": true
-          },
-          "dotted_fields": {
-            "type": "boolean",
-            "title": "Dotted Fields",
-            "default": false
-          },
-          "font_size": {
-            "type": "integer",
-            "enum": [
-              10,
-              11,
-              12
-            ],
-            "title": "Font Size",
-            "default": 10
-          },
-          "extra_notes": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ExtraNotes"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "title": "ExamContentFields",
-        "description": "What an exam prints besides its LaTeX template: shared with others and carried by forks (issue #251)."
-      },
       "ExamContributionAccept": {
         "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "in_place",
-              "new_exam"
-            ],
-            "title": "Mode",
-            "description": "Apply to the original (graded exercises and versions with submissions stay) or save as a new exam."
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`) to take.",
+            "default": []
           },
-          "header": {
+          "structure": {
             "type": "boolean",
-            "title": "Header",
-            "description": "Take the proposed title, header, layout and structure.",
+            "title": "Structure",
+            "description": "Take the proposed order, versions, MC blocks and page breaks.",
             "default": false
           },
           "part_ids": {
@@ -18662,6 +18615,17 @@
             "description": "Exercise parts to take; the rest is declined.",
             "default": []
           },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Proposed removals to take.",
+            "default": []
+          },
           "merges": {
             "additionalProperties": {
               "$ref": "#/components/schemas/ResyncOverride"
@@ -18672,6 +18636,15 @@
             "type": "object",
             "title": "Merges",
             "description": "Merged LaTeX by part id."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "in_place",
+              "new_exam"
+            ],
+            "title": "Mode",
+            "description": "Apply to the original (graded exercises and versions with submissions stay) or save as a new exam."
           },
           "keep_exercise_ids": {
             "items": {
@@ -18724,6 +18697,63 @@
           "mode"
         ],
         "title": "ExamContributionAccept"
+      },
+      "ExamContributionChoice": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`) to take.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Take the proposed order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "part_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Part Ids",
+            "description": "Exercise parts to take; the rest is declined.",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Proposed removals to take.",
+            "default": []
+          },
+          "merges": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Merges",
+            "description": "Merged LaTeX by part id."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionChoice",
+        "description": "The parts an author takes, for the merge preview."
       },
       "ExamContributionCount": {
         "properties": {
@@ -18850,6 +18880,7 @@
           "header_proposed": {
             "type": "boolean",
             "title": "Header Proposed",
+            "description": "Any content field, the logo or the structure is proposed.",
             "default": false
           },
           "part_count": {
@@ -18879,15 +18910,27 @@
             ],
             "title": "Result Exam Id"
           },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`).",
+            "default": []
+          },
           "header": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ExamContentFields"
+                "additionalProperties": true,
+                "type": "object"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Header",
+            "description": "Proposed values of `fields` (snake_case, as the exam)."
           },
           "logo_mode": {
             "anyOf": [
@@ -18900,6 +18943,11 @@
             ],
             "title": "Logo Mode"
           },
+          "proposes_structure": {
+            "type": "boolean",
+            "title": "Proposes Structure",
+            "default": false
+          },
           "structure": {
             "anyOf": [
               {
@@ -18911,6 +18959,14 @@
               }
             ],
             "title": "Structure"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/ExamRemovedExercise"
+            },
+            "type": "array",
+            "title": "Removed",
+            "default": []
           },
           "parts": {
             "items": {
@@ -18929,7 +18985,49 @@
           "created_at"
         ],
         "title": "ExamContributionDetail",
-        "description": "The snapshot: proposed title/header/layout with the structure (keys: the original's exercise ids, or `p:<part id>` for an added exercise), and the exercise parts."
+        "description": "The snapshot: proposed fields with their values, the structure (keys: the original's exercise ids, or `p:<part id>` for an added exercise), removals and the exercise parts."
+      },
+      "ExamContributionPick": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "default": false
+          },
+          "exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Exercise Ids",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionPick",
+        "description": "The parts a contributor is about to send, for the merge preview."
       },
       "ExamContributionReject": {
         "properties": {
@@ -18952,10 +19050,20 @@
       },
       "ExamContributionSubmit": {
         "properties": {
-          "header": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Content fields (and `logo`) to send.",
+            "default": []
+          },
+          "structure": {
             "type": "boolean",
-            "title": "Header",
-            "description": "Send title, header, layout and structure.",
+            "title": "Structure",
+            "description": "Send the order, versions, MC blocks and page breaks.",
             "default": false
           },
           "exercise_ids": {
@@ -18967,6 +19075,17 @@
             "maxItems": 200,
             "title": "Exercise Ids",
             "description": "Own exercises of the fork to send.",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Exercises of the original to propose removing.",
             "default": []
           },
           "message": {
@@ -19087,6 +19206,7 @@
           "header_proposed": {
             "type": "boolean",
             "title": "Header Proposed",
+            "description": "Any content field, the logo or the structure is proposed.",
             "default": false
           },
           "part_count": {
@@ -19758,6 +19878,330 @@
         ],
         "title": "ExamMcGroupResponse"
       },
+      "ExamMergePreview": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "testart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Testart"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "klasse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klasse"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nr"
+          },
+          "fach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fach"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "lehrernachname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lehrernachname"
+          },
+          "info_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Text"
+          },
+          "grading_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Key"
+          },
+          "name_line": {
+            "type": "boolean",
+            "title": "Name Line",
+            "default": false
+          },
+          "mc_correction_hint": {
+            "type": "boolean",
+            "title": "Mc Correction Hint",
+            "default": false
+          },
+          "page_codes": {
+            "type": "boolean",
+            "title": "Page Codes",
+            "default": false
+          },
+          "print_layout": {
+            "type": "string",
+            "enum": [
+              "duplex",
+              "booklet"
+            ],
+            "title": "Print Layout",
+            "default": "duplex"
+          },
+          "sticker_spots": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "sheet",
+              "a3",
+              "leaf"
+            ],
+            "title": "Sticker Spots",
+            "default": "cover"
+          },
+          "print_mode": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "copies"
+            ],
+            "title": "Print Mode",
+            "default": "stickers"
+          },
+          "paper_style": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "squared",
+              "dotted",
+              "lined"
+            ],
+            "title": "Paper Style",
+            "default": "empty"
+          },
+          "extra_pages": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Extra Pages",
+            "default": 0
+          },
+          "booklet_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Booklet Offset Mm",
+            "default": 0
+          },
+          "digital_grading": {
+            "type": "boolean",
+            "title": "Digital Grading",
+            "default": true
+          },
+          "results_qr_box": {
+            "type": "boolean",
+            "title": "Results Qr Box",
+            "default": false
+          },
+          "cut_corner": {
+            "type": "boolean",
+            "title": "Cut Corner",
+            "default": true
+          },
+          "fold_strip": {
+            "type": "boolean",
+            "title": "Fold Strip",
+            "default": true
+          },
+          "dotted_fields": {
+            "type": "boolean",
+            "title": "Dotted Fields",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
+          "extra_notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "latex_template": {
+            "type": "string",
+            "title": "Latex Template",
+            "default": ""
+          },
+          "logo_source": {
+            "type": "string",
+            "enum": [
+              "own_exam",
+              "shared_exam",
+              "contribution",
+              "account"
+            ],
+            "title": "Logo Source",
+            "default": "own_exam"
+          },
+          "logo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Logo Id"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionResponse"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
+          },
+          "mc_groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExamMcGroupResponse"
+            },
+            "type": "array",
+            "title": "Mc Groups",
+            "default": []
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/MergePreviewExercise"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "id",
+          "logo_id"
+        ],
+        "title": "ExamMergePreview",
+        "description": "What an update or exam proposal would produce with the given choices, for its compiled preview (issue #251). A dry run: nothing is written."
+      },
       "ExamProposable": {
         "properties": {
           "exam_id": {
@@ -19769,10 +20213,19 @@
             "type": "boolean",
             "title": "Source Available"
           },
-          "header": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Content fields (and `logo`) that differ from the parent.",
+            "default": []
+          },
+          "structure": {
             "type": "boolean",
-            "title": "Header",
-            "description": "Title, header, layout or structure differ from the parent.",
+            "title": "Structure",
+            "description": "Order, versions, MC blocks or page breaks differ.",
             "default": false
           },
           "exercises": {
@@ -19781,6 +20234,14 @@
             },
             "type": "array",
             "title": "Exercises",
+            "default": []
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/ExamRemovedExercise"
+            },
+            "type": "array",
+            "title": "Removed",
             "default": []
           }
         },
@@ -19826,6 +20287,32 @@
           "kind"
         ],
         "title": "ExamProposablePart"
+      },
+      "ExamRemovedExercise": {
+        "properties": {
+          "source_exercise_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Exercise Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_exercise_id"
+        ],
+        "title": "ExamRemovedExercise",
+        "description": "An exercise of the original that the fork no longer links."
       },
       "ExamResponse": {
         "properties": {
@@ -20300,6 +20787,12 @@
             "type": "boolean",
             "title": "Graded",
             "default": false
+          },
+          "droppable": {
+            "type": "boolean",
+            "title": "Droppable",
+            "description": "Removed: the parent removed it, so the update offers to drop it.",
+            "default": false
           }
         },
         "type": "object",
@@ -20329,9 +20822,20 @@
             "type": "boolean",
             "title": "Locally Modified"
           },
-          "header_changed": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed Fields",
+            "description": "Content fields (and `logo`) that differ from the parent.",
+            "default": []
+          },
+          "structure_changed": {
             "type": "boolean",
-            "title": "Header Changed"
+            "title": "Structure Changed",
+            "description": "Order, versions, MC blocks or page breaks differ.",
+            "default": false
           },
           "source": {
             "anyOf": [
@@ -20356,10 +20860,61 @@
         "required": [
           "exam_id",
           "state",
-          "locally_modified",
-          "header_changed"
+          "locally_modified"
         ],
         "title": "ExamResyncPreview"
+      },
+      "ExamResyncPreviewRequest": {
+        "properties": {
+          "take_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Take Exercise Ids",
+            "default": []
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Overrides"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "default": false
+          },
+          "drop_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Drop Exercise Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamResyncPreviewRequest",
+        "description": "The choices of an update, without the safety fields of the real request."
       },
       "ExamResyncRequest": {
         "properties": {
@@ -20413,11 +20968,32 @@
             "title": "Overrides",
             "description": "Merged LaTeX by parent exercise id, for taken exercises."
           },
-          "header": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Content fields (and `logo`) to take over from the parent.",
+            "default": []
+          },
+          "structure": {
             "type": "boolean",
-            "title": "Header",
-            "description": "Take over title, header and layout.",
-            "default": true
+            "title": "Structure",
+            "description": "Take over the parent's order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "drop_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Drop Exercise Ids",
+            "description": "Own exercises the parent removed that leave the fork too.",
+            "default": []
           },
           "force": {
             "type": "boolean",
@@ -24133,6 +24709,215 @@
           "server_time"
         ],
         "title": "MaintenanceStatus"
+      },
+      "MergePreviewExercise": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "exercise_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Group Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "topic_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Tag"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "latex_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Body"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points",
+            "default": 0.0
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "variant_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Key"
+          },
+          "question_type": {
+            "type": "string",
+            "title": "Question Type",
+            "default": "free_text"
+          },
+          "correct_answers": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Answers"
+          },
+          "penalty": {
+            "type": "number",
+            "title": "Penalty",
+            "default": 0.0
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by_email": {
+            "type": "string",
+            "title": "Shared By Email"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code_withheld": {
+            "type": "boolean",
+            "title": "Code Withheld",
+            "default": false
+          },
+          "order_index": {
+            "type": "integer",
+            "title": "Order Index",
+            "default": 1
+          },
+          "mc_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc Group Id"
+          },
+          "sub_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Index"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "contribution_part_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Part Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shared_by_email"
+        ],
+        "title": "MergePreviewExercise",
+        "description": "An exercise of a merge preview: a readable row, or an exam proposal's part (its files come from the proposal)."
       },
       "MfaBackupCodesResponse": {
         "properties": {

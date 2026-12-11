@@ -529,9 +529,10 @@ teacher's consent; stopping the share withdraws it.
   `CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`. The export lists the proposals an
   account sent.
 * **Exam proposals** (`exam_contributions`, migration `0093`, issue #251). From an exam fork, a
-  teacher proposes picked parts to the direct parent's author: the title, header and layout with the
-  exam structure (plaintext, as the shared exam itself; logo bytes included), and changed or added
-  exercises as snapshot rows of `exercise_contributions` (`exam_contribution_id`). Nothing reaches
+  teacher proposes picked parts to the direct parent's author: the picked content fields (plaintext,
+  as the shared exam itself; logo bytes only when the logo is picked), the exam structure, removals
+  of the original's exercises by id and name, and changed or added exercises as snapshot rows of
+  `exercise_contributions` (`exam_contribution_id`). Nothing reaches
   the author's rows until they accept; accepting writes only their rows: exercises as new versions or
   new own exercises, the original exam rebuilt in place under the resync rules (exercises with scores
   keep their row, versions with submissions stay; both lists also come from the author's browser, so
@@ -539,7 +540,9 @@ teacher's consent; stopping the share withdraws it.
   proposal. Same participants-only visibility, payload clearing at decision, retention, notice mail
   (count and link only), limits (20 pending per contributor, 60 submissions per hour, a newer
   proposal from the same fork withdraws the older) and export as exercise proposals. Audit:
-  `EXAM_CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`.
+  `EXAM_CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`. The merge previews
+  (`.../merge-preview` for update, proposal and review) are dry runs: they write nothing and return
+  only what the caller may already read (own exams, the shared parent, the proposal they take part in).
 * **Content-equal means in sync.** When a copy's variant has the same content fingerprint as its
   source (a proposal accepted unchanged, or the same edit made by hand), the copy owner's next status
   check advances its sync point (`synced_fingerprint`, `copied_from_exercise_id`) instead of offering
