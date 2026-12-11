@@ -213,6 +213,7 @@
             proposable={sync?.proposable}
             onShare={() => shareFlow?.share([current], !current.isShared)}
             onUpdate={() => shareFlow?.update(current)}
+            onPropose={() => shareFlow?.propose(current)}
             onUnlink={() => shareFlow?.unlink(current)}
           />
         {/if}

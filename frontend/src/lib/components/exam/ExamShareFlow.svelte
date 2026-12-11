@@ -7,9 +7,10 @@
   import { sessionStore } from "#lib/stores/session";
   import { ConfirmDialog, FloatingNotice } from "#lib/components/ui";
   import ShareExerciseModal from "#lib/components/exercise-library/ShareExerciseModal.svelte";
+  import ContributionFlow from "#lib/components/exercise-library/ContributionFlow.svelte";
   import ExamResyncFlow from "./ExamResyncFlow.svelte";
 
-  /** The sharing actions on own exams (issue #251): share or stop sharing one or several, update a fork from its parent, unlink it. Used by the exam list and the exam Overview; opened through `share()`, `update()`, `unlink()`. */
+  /** The sharing actions on own exams (issue #251): share or stop sharing one or several, update a fork from its parent, propose its changes back, unlink it. Used by the exam list and the exam Overview; opened through `share()`, `update()`, `propose()`, `unlink()`. */
   interface Props {
     /** Reloads the caller's data after a change. */
     onChanged: () => Promise<void> | void;
@@ -24,6 +25,7 @@
   let error = $state("");
   let notice: ReturnType<typeof FloatingNotice> | undefined = $state();
   let resync: ReturnType<typeof ExamResyncFlow> | undefined = $state();
+  let proposals: ReturnType<typeof ContributionFlow> | undefined = $state();
 
   const titleOf = (exam: ExamRecord) => exam.title || translate("dashboard.examList.untitledExam");
 
@@ -37,6 +39,11 @@
 
   export function update(exam: ExamRecord): void {
     resync?.open(exam);
+  }
+
+  /** Proposes the fork's changes to its original's author. */
+  export function propose(exam: ExamRecord): void {
+    proposals?.contributeExam(exam);
   }
 
   export function unlink(exam: ExamRecord): void {
@@ -143,5 +150,7 @@
 />
 
 <ExamResyncFlow bind:this={resync} onDone={resynced} />
+
+<ContributionFlow bind:this={proposals} kind="exam" onNotice={show} onError={(message) => message && show(message)} onSubmitted={onChanged} />
 
 <FloatingNotice bind:this={notice} placement="bottom" />

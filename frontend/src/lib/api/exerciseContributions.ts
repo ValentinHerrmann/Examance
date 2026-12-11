@@ -10,7 +10,8 @@ export interface ContributionSummary {
   id: string;
   direction: 'incoming' | 'outgoing';
   exerciseName: string | null;
-  kind: 'version' | 'variant';
+  /** `group`: an exercise an exam proposal adds (issue #251). */
+  kind: 'version' | 'variant' | 'group';
   variantKey: string | null;
   message: string | null;
   status: ContributionStatus;
@@ -78,14 +79,18 @@ export async function loadContributionSummary(): Promise<{ incomingPending: numb
   };
 }
 
-export async function loadContribution(id: string): Promise<ContributionDetail> {
-  const raw = await api.get<any>(`/exercises/contributions/${id}`, { silentError: true });
+/** Pure: one proposal detail; also the exercise parts of an exam proposal. */
+export function mapContributionDetail(raw: any): ContributionDetail {
   return {
     ...toSummary(raw),
     latexBody: raw.latex_body ?? null,
     base: raw.base ? mapApiToExerciseRecord(raw.base) : null,
-    files: (raw.files as any[]).map((f) => ({ filename: f.filename, change: f.change })),
+    files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change })),
   };
+}
+
+export async function loadContribution(id: string): Promise<ContributionDetail> {
+  return mapContributionDetail(await api.get<any>(`/exercises/contributions/${id}`, { silentError: true }));
 }
 
 /** Proposes variants of an own linked copy (changed ones as versions, added ones as variants). */

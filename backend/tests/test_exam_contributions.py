@@ -106,9 +106,11 @@ async def test_accept_in_place_keeps_graded_links_and_never_touches_the_fork(set
             Exercise.exercise_group_id == uuid.UUID(ex["exercise_group_id"]), Exercise.is_current.is_(True)
         )
     )
-    assert current is not None and current.latex_body == "\\BE Teil A besser"
+    assert current is not None
+    assert current.latex_body == "\\BE Teil A besser"
     group = await db.get(ExerciseGroup, uuid.UUID(added["exercise_group_id"]))
-    assert group is not None and group.teacher_id == setup["owner"].id
+    assert group is not None
+    assert group.teacher_id == setup["owner"].id
     # B's fork is untouched until B updates it.
     fork = (await b.get(f"{EXAMS}/{state['fork']['id']}")).json()
     assert {e["id"] for e in fork["exercises"]} == {state["own"]["id"], state["added"]["id"]}

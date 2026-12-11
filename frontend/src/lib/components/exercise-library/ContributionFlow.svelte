@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Change proposals between shared exercises (issue #65, docs/dev/exercise_sharing.md): proposing changes back to a source (`contribute`), deciding on a received one (`review`) and withdrawing an own one (`withdraw`). The lists stay on the page; this flow reports what to reload.
+  // Change proposals between shared exercises (issue #65, docs/dev/exercise_sharing.md) or exams (`kind="exam"`, issue #251, docs/dev/exam_sharing.md): proposing changes back to a source (`contribute` / `contributeExam`), deciding on a received one (`review`) and withdrawing an own one (`withdraw`). The lists stay on the page; this flow reports what to reload.
+  import { get } from "svelte/store";
   import { ApiError, apiErrorMessage } from "#lib/api/client";
   import {
     acceptContribution,
@@ -8,62 +9,97 @@
     submitContributions,
     withdrawContribution,
     type ContributionDetail,
-    type ContributionSummary,
   } from "#lib/api/exerciseContributions";
+  import {
+    acceptExamContribution,
+    loadExamContribution,
+    rejectExamContribution,
+    submitExamContribution,
+    withdrawExamContribution,
+    type ExamAcceptChoice,
+    type ExamContributionDetail,
+  } from "#lib/api/examContributions";
   import { loadResyncPreview, type ResyncPreview } from "#lib/api/exerciseSharing";
+  import type { ExamRecord } from "#lib/db/schema";
+  import { loadExamContributeView } from "#lib/exam/examProposals";
+  import { loadResultsInUse } from "#lib/exam/resultsInUse";
   import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { translate, type TranslationKey } from "#lib/i18n";
+  import { examRepository } from "#lib/repositories/examRepository";
+  import { scheduleExamMirror } from "#lib/services/examSync";
+  import { emitExamChanged } from "#lib/stores/examChanges";
   import { sessionStore } from "#lib/stores/session";
-  import ContributeModal from "./ContributeModal.svelte";
+  import ReviewExamProposalModal from "#lib/components/exam/ReviewExamProposalModal.svelte";
+  import ContributeModal, { type ExamContributeView } from "./ContributeModal.svelte";
   import ReviewContributionModal from "./ReviewContributionModal.svelte";
 
   interface Props {
+    kind?: "exercise" | "exam";
     /** The proposal being withdrawn, for the list's busy state. */
     withdrawingId?: string;
     /** Success line for the page's notice. */
     onNotice: (message: string) => void;
     /** Error line for the page (withdraw has no dialog of its own). */
     onError: (message: string) => void;
-    /** After an accepted proposal: the proposals and the library changed. */
-    onAccepted: () => Promise<void> | void;
+    /** After an accepted proposal: the proposals and the library (or the exams) changed. */
+    onAccepted?: () => Promise<void> | void;
     /** After a rejection or a withdrawal: the proposals and the sync status changed. */
-    onDecided: () => Promise<void> | void;
+    onDecided?: () => Promise<void> | void;
     /** After a submitted proposal: the sync status changed. */
-    onSubmitted: () => Promise<void> | void;
+    onSubmitted?: () => Promise<void> | void;
   }
 
-  let { withdrawingId = $bindable(""), onNotice, onError, onAccepted, onDecided, onSubmitted }: Props = $props();
+  let { kind = "exercise", withdrawingId = $bindable(""), onNotice, onError, onAccepted, onDecided, onSubmitted }: Props = $props();
+
+  const API = {
+    exercise: { load: loadContribution, reject: rejectContribution, withdraw: withdrawContribution },
+    exam: { load: loadExamContribution, reject: rejectExamContribution, withdraw: withdrawExamContribution },
+  };
+  let ops = $derived(API[kind]);
 
   /** The server's message, else the given fallback text. */
   const failText = (err: unknown, fallback: TranslationKey) => apiErrorMessage(err, translate(fallback));
+  const sessionKey = () => get(sessionStore).sessionKey;
 
   let reviewId = $state("");
-  let reviewDetail: ContributionDetail | null = $state.raw(null);
+  let reviewDetail: ContributionDetail | ExamContributionDetail | null = $state.raw(null);
+  /** Exam kind: the author's original as it is now (header comparison, results to keep). */
+  let reviewExam: ExamRecord | null = $state.raw(null);
   let isReviewBusy = $state(false);
   let reviewError = $state("");
   /** Set after a 409 on accept: the reloaded detail keeps the author's hand-merged text. */
   let reviewKeepEdits = $state(false);
-  let contributeGroupId = $state("");
+  /** The group id or exam id being proposed from. */
+  let contributeId = $state("");
   let contributePreview: ResyncPreview | null = $state.raw(null);
+  let contributeExamView: ExamContributeView | null = $state.raw(null);
   let isContributeBusy = $state(false);
   let contributeError = $state("");
 
-  export function review(item: ContributionSummary) {
+  export function review(item: { id: string; ownExamId?: string | null }) {
     reviewId = item.id;
     reviewDetail = null;
+    reviewExam = null;
     reviewKeepEdits = false;
     fetchReviewDetail(item.id);
+    if (kind === "exam" && item.ownExamId) fetchReviewExam(item.id, item.ownExamId);
   }
 
   /** Applies the answer only while `id` is still the open review (a late one must not land on another). */
   async function fetchReviewDetail(id: string) {
     reviewError = "";
     try {
-      const detail = await loadContribution(id);
+      const detail = await ops.load(id);
       if (reviewId === id) reviewDetail = detail;
     } catch (err) {
       if (reviewId === id) reviewError = failText(err, "exercises.contributions.loadFailed");
     }
+  }
+
+  /** Unreadable stays null: the header shows no comparison and applying in place is refused. */
+  async function fetchReviewExam(id: string, examId: string) {
+    const exam = await examRepository.getById(examId, sessionKey()).catch(() => undefined);
+    if (reviewId === id) reviewExam = exam ?? null;
   }
 
   function closeReview() {
@@ -71,19 +107,20 @@
     reviewDetail = null;
   }
 
-  async function handleAcceptProposal(id: string, opts: { latexBody?: string; asVariant: boolean; variantKey?: string }) {
+  /** Runs an accept; a 409 reloads the detail and keeps the author's edits. */
+  async function runAccept(id: string, accept: () => Promise<void>, doneKey: TranslationKey) {
     isReviewBusy = true;
     reviewError = "";
     try {
-      await acceptContribution(id, opts);
+      await accept();
       if (reviewId === id) closeReview();
-      onNotice(translate("exercises.contributions.accepted"));
-      await onAccepted();
+      onNotice(translate(doneKey));
+      await onAccepted?.();
     } catch (err) {
       if (reviewId !== id) return;
       reviewError = failText(err, "exercises.contributions.decideFailed");
       if (err instanceof ApiError && err.status === 409) {
-        const fresh = await loadContribution(id).catch(() => null);
+        const fresh = await ops.load(id).catch(() => null);
         if (fresh && reviewId === id) {
           reviewKeepEdits = true;
           reviewDetail = fresh;
@@ -94,13 +131,40 @@
     }
   }
 
+  function handleAcceptProposal(id: string, opts: { latexBody?: string; asVariant: boolean; variantKey?: string }) {
+    return runAccept(id, () => acceptContribution(id, opts), "exercises.contributions.accepted");
+  }
+
+  /** In place, graded exercises and versions with submissions of the original are read here (hybrid results count) and kept. */
+  async function handleAcceptExamProposal(id: string, choice: Omit<ExamAcceptChoice, "keepExerciseIds" | "keepVersionIds">) {
+    const original = reviewExam;
+    const key = sessionKey();
+    let keep = {};
+    if (choice.mode === "in_place") {
+      isReviewBusy = true;
+      const used = original ? await loadResultsInUse(original, key) : null;
+      isReviewBusy = false;
+      if (!used) {
+        if (reviewId === id) reviewError = translate("examSharing.proposals.resultsFailed");
+        return;
+      }
+      keep = { keepExerciseIds: [...used.gradedExerciseIds], keepVersionIds: [...used.versionsWithSubmissions] };
+    }
+    const doneKey = choice.mode === "in_place" ? "examSharing.proposals.acceptedInPlace" : "examSharing.proposals.acceptedNewExam";
+    await runAccept(id, async () => {
+      await acceptExamContribution(id, { ...choice, ...keep });
+      if (original && choice.mode === "in_place") emitExamChanged(original.id);
+      scheduleExamMirror(key);
+    }, doneKey);
+  }
+
   async function handleRejectProposal(id: string, note: string) {
     isReviewBusy = true;
     reviewError = "";
     try {
-      await rejectContribution(id, note);
+      await ops.reject(id, note);
       if (reviewId === id) closeReview();
-      await onDecided();
+      await onDecided?.();
     } catch (err) {
       if (reviewId === id) reviewError = failText(err, "exercises.contributions.decideFailed");
     } finally {
@@ -108,12 +172,12 @@
     }
   }
 
-  export async function withdraw(item: ContributionSummary) {
+  export async function withdraw(item: { id: string }) {
     withdrawingId = item.id;
     onError("");
     try {
-      await withdrawContribution(item.id);
-      await onDecided();
+      await ops.withdraw(item.id);
+      await onDecided?.();
     } catch (err) {
       onError(failText(err, "exercises.contributions.decideFailed"));
     } finally {
@@ -121,34 +185,51 @@
     }
   }
 
+  let contributeExamTarget: ExamRecord | null = null;
+
   export function contribute(group: ExerciseGroup) {
-    contributeGroupId = group.groupId;
+    contributeId = group.groupId;
     contributePreview = null;
-    fetchContributePreview(group.groupId);
+    fetchContribute(group.groupId);
   }
 
-  async function fetchContributePreview(groupId: string) {
+  export function contributeExam(exam: ExamRecord) {
+    contributeExamTarget = exam;
+    contributeId = exam.id;
+    contributeExamView = null;
+    fetchContribute(exam.id);
+  }
+
+  async function fetchContribute(id: string) {
     contributeError = "";
     try {
-      const preview = await loadResyncPreview(groupId);
-      if (contributeGroupId === groupId) contributePreview = preview;
+      if (kind === "exercise") {
+        const preview = await loadResyncPreview(id);
+        if (contributeId === id) contributePreview = preview;
+        return;
+      }
+      const view = contributeExamTarget ? await loadExamContributeView(contributeExamTarget, sessionKey()) : null;
+      if (contributeId !== id) return;
+      if (view) contributeExamView = view;
+      else contributeError = translate("examSharing.proposals.unavailable");
     } catch (err) {
-      if (contributeGroupId === groupId) contributeError = failText(err, "exercises.contributions.loadFailed");
+      if (contributeId === id) contributeError = failText(err, "exercises.contributions.loadFailed");
     }
   }
 
-  async function handleSubmitContribution(exerciseIds: string[], message: string) {
-    const groupId = contributeGroupId;
-    if (!groupId) return;
+  async function handleSubmitContribution(exerciseIds: string[], message: string, header: boolean) {
+    const id = contributeId;
+    if (!id) return;
     isContributeBusy = true;
     contributeError = "";
     try {
-      await submitContributions(groupId, exerciseIds, message);
-      if (contributeGroupId === groupId) contributeGroupId = "";
-      onNotice(translate("exercises.contributions.submitted"));
-      await onSubmitted();
+      if (kind === "exam") await submitExamContribution(id, header, exerciseIds, message);
+      else await submitContributions(id, exerciseIds, message);
+      if (contributeId === id) contributeId = "";
+      onNotice(translate(kind === "exam" ? "examSharing.proposals.submitted" : "exercises.contributions.submitted"));
+      await onSubmitted?.();
     } catch (err) {
-      if (contributeGroupId === groupId) contributeError = failText(err, "exercises.contributions.submitFailed");
+      if (contributeId === id) contributeError = failText(err, "exercises.contributions.submitFailed");
     } finally {
       isContributeBusy = false;
     }
@@ -156,24 +237,41 @@
 </script>
 
 <ContributeModal
-  open={!!contributeGroupId}
+  open={!!contributeId}
+  {kind}
   preview={contributePreview}
+  exam={contributeExamView}
   email={$sessionStore.email ?? ""}
   busy={isContributeBusy}
   error={contributeError}
-  onRetry={() => fetchContributePreview(contributeGroupId)}
+  onRetry={() => fetchContribute(contributeId)}
   onSubmit={handleSubmitContribution}
-  onClose={() => (contributeGroupId = "")}
+  onClose={() => (contributeId = "")}
 />
 
-<ReviewContributionModal
-  open={!!reviewId}
-  detail={reviewDetail}
-  busy={isReviewBusy}
-  error={reviewError}
-  keepEdits={reviewKeepEdits}
-  onRetry={() => fetchReviewDetail(reviewId)}
-  onAccept={handleAcceptProposal}
-  onReject={handleRejectProposal}
-  onClose={closeReview}
-/>
+{#if kind === "exam"}
+  <ReviewExamProposalModal
+    open={!!reviewId}
+    detail={reviewDetail as ExamContributionDetail | null}
+    current={reviewExam}
+    busy={isReviewBusy}
+    error={reviewError}
+    keepEdits={reviewKeepEdits}
+    onRetry={() => fetchReviewDetail(reviewId)}
+    onAccept={handleAcceptExamProposal}
+    onReject={handleRejectProposal}
+    onClose={closeReview}
+  />
+{:else}
+  <ReviewContributionModal
+    open={!!reviewId}
+    detail={reviewDetail as ContributionDetail | null}
+    busy={isReviewBusy}
+    error={reviewError}
+    keepEdits={reviewKeepEdits}
+    onRetry={() => fetchReviewDetail(reviewId)}
+    onAccept={handleAcceptProposal}
+    onReject={handleRejectProposal}
+    onClose={closeReview}
+  />
+{/if}

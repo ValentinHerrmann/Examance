@@ -452,8 +452,8 @@
       busyId={withdrawingId}
       onReview={(item) => contributionFlow?.review(item)}
       onWithdraw={(item) => contributionFlow?.withdraw(item)}
-      onOpenGroup={openGroupInLibrary}
-      focusGroupId={proposalFocusGroupId}
+      onOpen={openGroupInLibrary}
+      focusId={proposalFocusGroupId}
       focusName={proposalFocusName}
       onClearFocus={() => switchView("proposals")}
     />

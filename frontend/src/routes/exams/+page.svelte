@@ -11,6 +11,7 @@
   import { examRepository } from '#lib/repositories/examRepository';
   import { exerciseRepository } from '#lib/repositories/exerciseRepository';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { t, translate } from '#lib/i18n';
   import { loadExamOverview, scheduleExamMirror } from '#lib/services/examSync';
   import { loadResultCounts } from '#lib/exam/examCounts';
@@ -20,7 +21,7 @@
   import { loadExamLogoPreview, type ExamLogoPreview } from '#lib/latex/logo';
   import { countActiveFilters, facetOptions, filterSections, matchesQuery, uniqueSorted } from '#lib/utils/listFilter';
   import { EXAM_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortExams } from '#lib/utils/listSort';
-  import { faFileLines, faPlus, faShareNodes, faUpload } from '@fortawesome/free-solid-svg-icons';
+  import { faCodePullRequest, faFileLines, faPlus, faShareNodes, faUpload } from '@fortawesome/free-solid-svg-icons';
 
   import DashboardSessionState from '#lib/components/dashboard/DashboardSessionState.svelte';
   import RetentionModal from '#lib/components/dashboard/RetentionModal.svelte';
@@ -31,6 +32,7 @@
   import ExamList from '#lib/components/dashboard/ExamList.svelte';
   import { Alert, Button, FilterLayout, PageHeader, PageShell, SelectionToolbar, Tabs, actionIcons } from '#lib/components/ui';
   import ExamShareFlow from '#lib/components/exam/ExamShareFlow.svelte';
+  import ExamProposals from '#lib/components/exam/ExamProposals.svelte';
   import SharedExamList from '#lib/components/dashboard/SharedExamList.svelte';
   import SharingMenu from '#lib/components/sharing/SharingMenu.svelte';
   import SharingPauseBanner from '#lib/components/sharing/SharingPauseBanner.svelte';
@@ -92,13 +94,16 @@
 
   let bulkActions: ExamBulkActions | undefined = $state();
 
-  // Sharing (issue #251): other accounts' exams in their own tab; own forks know whether their original changed.
-  let view = $state<'own' | 'shared'>('own');
+  // Sharing (issue #251): other accounts' exams and proposals in their own tabs; own forks know whether their original changed.
+  let view = $state<'own' | 'shared' | 'proposals'>('own');
   let sharingEnabled = $derived($featuresStore.exercise_sharing === true);
   let sharingPaused = $derived($capabilitiesStore?.sharingPaused === true);
   let activeView = $derived(sharingEnabled ? view : 'own');
   let syncMap = $state.raw(new Map<string, ExamSyncStatus>());
   let shareFlow: ExamShareFlow | undefined = $state();
+  let proposals: ExamProposals | undefined = $state();
+  let pendingProposals = $state(0);
+  let proposalsByExam = $state.raw(new Map<string, number>());
   let pauseBusy = $state(false);
   let pauseError = $state('');
   let listSharing = $derived(
@@ -108,7 +113,10 @@
           syncOf: (id: string) => syncMap.get(id),
           onShare: (exam: ExamRecord, shared: boolean) => shareFlow?.share([exam], shared),
           onUpdate: (exam: ExamRecord) => shareFlow?.update(exam),
+          onPropose: (exam: ExamRecord) => shareFlow?.propose(exam),
           onUnlink: (exam: ExamRecord) => shareFlow?.unlink(exam),
+          pendingOf: (id: string) => proposalsByExam.get(id) ?? 0,
+          onOpenProposals: (exam: ExamRecord) => switchView('proposals', exam),
         }
       : undefined,
   );
@@ -148,6 +156,9 @@
   }));
 
   onMount(async () => {
+    // The proposal notice e-mails link here (`?view=proposals`).
+    const requested = page.url.searchParams.get('view');
+    if (requested === 'shared' || requested === 'proposals') view = requested;
     try {
       // Must run before the check below, or it can run against a session the layout hasn't restored yet, bouncing a reload to /unlock.
       await awaitSessionReady();
@@ -199,7 +210,7 @@
     }
     // The full exam mirror (offline copy, analytics links) refreshes once the list is shown.
     scheduleExamMirror(key);
-    await loadSyncStatus(loaded);
+    await Promise.all([loadSyncStatus(loaded), proposals?.refreshSummary()]);
 
     for (const exam of exams) {
       if (exam.retentionUntil) {
@@ -218,6 +229,12 @@
       exerciseMap.ensure(id);
       logoMap.ensure(id);
     }
+  }
+
+  /** Changing the tab by hand drops a focus set from a card's proposal tag. */
+  function switchView(next: string, focus?: ExamRecord) {
+    proposals?.focus(focus?.id, focus?.title);
+    view = next === 'shared' || next === 'proposals' ? next : 'own';
   }
 
   async function togglePause() {
@@ -413,12 +430,14 @@
         class="mb-4"
         label={$t('examSharing.tabsLabel')}
         value={activeView}
-        onChange={(id) => (view = id === 'shared' ? 'shared' : 'own')}
+        onChange={(id) => switchView(id)}
         items={[
           { id: 'own', label: $t('examSharing.tabOwn'), icon: faFileLines },
           { id: 'shared', label: $t('examSharing.tabShared'), icon: faShareNodes },
+          { id: 'proposals', label: $t('exercises.contributions.tab'), icon: faCodePullRequest, count: pendingProposals || undefined },
         ]}
       />
+      <ExamProposals bind:this={proposals} active={activeView === 'proposals'} bind:pending={pendingProposals} bind:byExam={proposalsByExam} onOpenExam={(id) => goto(`/exam/${id}`)} onChanged={refreshExams} />
     {/if}
 
     {#if importStatus}
@@ -444,7 +463,9 @@
       <Alert severity="danger" class="mb-6">{$t("dashboard.statsLoadFailed")}</Alert>
     {/if}
 
-    {#if activeView === 'shared'}
+    {#if activeView === 'proposals'}
+      <!-- Shown by ExamProposals above, which stays mounted for the counts. -->
+    {:else if activeView === 'shared'}
       <SharedExamList />
     {:else if exams.length === 0}
       {#if !examsLoadFailed}

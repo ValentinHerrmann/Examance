@@ -5,16 +5,14 @@
   import { examResyncPreview, resyncExam, type ExamResyncExercise, type ExamResyncPreview } from "#lib/api/examSharing";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
-  import { scoreRepository } from "#lib/repositories/scoreRepository";
-  import { submissionRepository } from "#lib/repositories/submissionRepository";
-  import { versionsOf } from "#lib/exam/versions";
+  import { loadResultsInUse } from "#lib/exam/resultsInUse";
   import { scheduleExamMirror } from "#lib/services/examSync";
   import { emitExamChanged } from "#lib/stores/examChanges";
   import { sessionStore } from "#lib/stores/session";
   import { ConfirmDialog } from "#lib/components/ui";
   import ResyncModal, { type ExamResyncView, type ResyncSection } from "#lib/components/exercise-library/ResyncModal.svelte";
 
-  /** "Update…" of a forked exam (issue #251): loads the diff against its parent and shows it in `ResyncModal kind="exam"`. Graded exercises and versions with submissions are read here from the repositories (both storage modes) and always kept. Opened through `open()`. */
+  /** "Update…" of a forked exam (issue #251): loads the diff against its parent and shows it in `ResyncModal kind="exam"`. Graded exercises and versions with submissions come from `loadResultsInUse` (both storage modes) and are always kept. Opened through `open()`. */
   interface Props {
     /** The updated exam, after the mirror refresh was scheduled. */
     onDone: (exam: ExamRecord) => void;
@@ -82,19 +80,16 @@
     loading = true;
     const key = get(sessionStore).sessionKey;
     try {
-      const [next, scores, submissions, own] = await Promise.all([
+      const [next, used, own] = await Promise.all([
         examResyncPreview(examId),
-        scoreRepository.getByExamId(examId, key).catch(() => null),
-        submissionRepository.getByExamId(examId, key).catch(() => null),
+        target ? loadResultsInUse(target, key) : Promise.resolve(null),
         exerciseRepository.getByExamId(examId, key).catch(() => [] as ExerciseRecord[]),
       ]);
       if (mine !== seq) return;
-      const blocked = scores === null || submissions === null;
+      const blocked = used === null;
       if (blocked) error = translate("examSharing.resync.scoresFailed");
-      graded = new Set((scores ?? []).map((s) => s.exerciseId));
-      // A submission without a version belongs to the first one.
-      const first = target ? versionsOf(target)[0]?.id : undefined;
-      scannedVersions = new Set((submissions ?? []).map((s) => s.versionId ?? first).filter((id): id is string => !!id));
+      graded = used?.gradedExerciseIds ?? new Set();
+      scannedVersions = used?.versionsWithSubmissions ?? new Set();
       const byId = new Map([...own, ...(next.source?.exercises ?? [])].map((ex) => [ex.id, ex]));
       preview = next;
       view = {

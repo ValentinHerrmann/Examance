@@ -15,6 +15,20 @@ vi.mock('../../src/lib/api/exerciseContributions', () => ({
   withdrawContribution: vi.fn(),
 }));
 vi.mock('../../src/lib/api/exerciseSharing', () => ({ loadResyncPreview: vi.fn() }));
+const acceptExamContribution = vi.fn(async () => ({}));
+vi.mock('../../src/lib/api/examContributions', () => ({
+  acceptExamContribution: (...a: unknown[]) => acceptExamContribution(...(a as [])),
+  loadExamContribution: vi.fn(async (id: string) => ({ id, parts: [] })),
+  rejectExamContribution: vi.fn(),
+  submitExamContribution: vi.fn(),
+  withdrawExamContribution: vi.fn(),
+}));
+const loadResultsInUse = vi.fn();
+vi.mock('../../src/lib/exam/resultsInUse', () => ({ loadResultsInUse: (...a: unknown[]) => loadResultsInUse(...a) }));
+vi.mock('../../src/lib/exam/examProposals', () => ({ loadExamContributeView: vi.fn() }));
+vi.mock('../../src/lib/repositories/examRepository', () => ({ examRepository: { getById: vi.fn(async (id: string) => ({ id })) } }));
+vi.mock('../../src/lib/services/examSync', () => ({ scheduleExamMirror: vi.fn() }));
+vi.mock('../../src/lib/components/exam/ReviewExamProposalModal.svelte', async () => import('./stubs/PropsList.svelte'));
 vi.mock('../../src/lib/components/exercise-library/ContributeModal.svelte', async () => import('./stubs/PropsList.svelte'));
 vi.mock('../../src/lib/components/exercise-library/ReviewContributionModal.svelte', async () => import('./stubs/PropsList.svelte'));
 
@@ -58,5 +72,30 @@ describe('ContributionFlow', () => {
     expect(cb.onAccepted).not.toHaveBeenCalled();
     expect(review().open).toBe(true);
     expect(review().keepEdits).toBe(true);
+  });
+
+  it('applies an exam proposal in place keeping the graded exercises and scanned versions read in the browser', async () => {
+    loadResultsInUse.mockResolvedValueOnce({ gradedExerciseIds: new Set(['x1']), versionsWithSubmissions: new Set(['v1']) });
+    const cb = callbacks();
+    const { component } = render(ContributionFlow, { ...cb, kind: 'exam' });
+    (component as unknown as { review: (c: object) => void }).review({ id: 'c1', ownExamId: 'e1' });
+    await settle();
+    await (review().onAccept as (id: string, o: object) => Promise<void>)('c1', { mode: 'in_place', header: true, partIds: [], merges: {} });
+    await settle();
+    expect(acceptExamContribution).toHaveBeenCalledWith('c1', expect.objectContaining({ keepExerciseIds: ['x1'], keepVersionIds: ['v1'] }));
+    expect(cb.onAccepted).toHaveBeenCalledTimes(1);
+  });
+
+  it('never applies an exam proposal in place when the results cannot be read', async () => {
+    loadResultsInUse.mockResolvedValueOnce(null);
+    const cb = callbacks();
+    const { component } = render(ContributionFlow, { ...cb, kind: 'exam' });
+    (component as unknown as { review: (c: object) => void }).review({ id: 'c1', ownExamId: 'e1' });
+    await settle();
+    await (review().onAccept as (id: string, o: object) => Promise<void>)('c1', { mode: 'in_place', header: true, partIds: [], merges: {} });
+    await settle();
+    expect(acceptExamContribution).not.toHaveBeenCalled();
+    expect(review().open).toBe(true);
+    expect(review().error).toBeTruthy();
   });
 });

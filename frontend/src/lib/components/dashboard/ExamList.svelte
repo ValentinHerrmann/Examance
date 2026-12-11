@@ -12,6 +12,9 @@
     /** Propose the fork's changes to the original's author; without it the button stays hidden. */
     onPropose?: (exam: ExamRecord) => void;
     onUnlink: (exam: ExamRecord) => void;
+    /** Pending proposals about the exam; the tag opens the Proposals tab for it. */
+    pendingOf?: (examId: string) => number;
+    onOpenProposals?: (exam: ExamRecord) => void;
   }
 </script>
 
@@ -27,7 +30,7 @@
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import { continueStep, examProgress, type ExamProgress } from "#lib/exam/examProgress";
   import type { ExamStats } from "#lib/utils/examStats";
-  import { faCodeBranch, faEye, faShareNodes } from "@fortawesome/free-solid-svg-icons";
+  import { faCodeBranch, faCodePullRequest, faEye, faShareNodes } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Card, CollapsibleSection, EmptyState, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
   import FavoriteToggle from "#lib/components/common/FavoriteToggle.svelte";
   import { examDateUnclear, schoolYearLabel, sectionExams, type ListSection } from "#lib/utils/listSections";
@@ -167,6 +170,11 @@
 
         {#snippet actions()}
           <FavoriteToggle favorite={!!exam.isFavorite} onToggle={(on) => onFavorite(exam, on)} />
+          {@const proposals = sharing?.pendingOf?.(exam.id) ?? 0}
+          {#if proposals > 0 && sharing?.onOpenProposals}
+            <Button variant="outlined" severity="warning" size="sm" icon={faCodePullRequest} onClick={() => sharing.onOpenProposals?.(exam)}
+            >{$t("exercises.contributions.tagIncoming", { count: proposals })}</Button>
+          {/if}
         {/snippet}
 
         {#snippet preview()}

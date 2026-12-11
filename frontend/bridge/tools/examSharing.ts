@@ -1,4 +1,4 @@
-/** Shared-exam tools (`library:shared`, issue #251): browse and read exams other teachers shared, copy one as an own fork, and update an own fork from its original. Sharing and unsharing stay the teacher's consent, so there is no tool for them. */
+/** Shared-exam tools (`library:shared`, issue #251): browse and read exams other teachers shared, copy one as an own fork, update an own fork from its original, and list and read exam proposals. Sharing, unsharing, proposing and deciding stay the teacher's consent, so there is no tool for them. */
 import { z } from 'zod';
 import { NEW_EXAM } from '#lib/exam/examMapping';
 import { defaultRetentionUntil } from '#lib/exam/retention';
@@ -96,6 +96,35 @@ export function registerExamSharingTools(ctx: ToolContext): void {
           force: args.force ?? false,
         });
         return { id: e.id, title: e.title, updated: true };
+      }),
+  );
+  server.registerTool(
+    'list_exam_proposals',
+    {
+      title: 'List exam proposals',
+      description: "Proposals for own shared exams (incoming, default) or sent from own copied exams (outgoing): status, message, header_proposed (title, header and layout), part_count (exercises), stale and target_gone (author only). Read-only: read one with read_exam_proposal; proposing and deciding stay the teacher's in the app.",
+      inputSchema: { direction: z.enum(['incoming', 'outgoing']).optional() },
+      ...READ_TOOL,
+    },
+    ({ direction }) => answer(ctx, 'list_exam_proposals', () => api.get('/exam-contributions', { direction: direction ?? 'incoming' })),
+  );
+  server.registerTool(
+    'read_exam_proposal',
+    {
+      title: 'Read an exam proposal',
+      description: 'One exam proposal: the proposed header fields (null when not part of it) and per exercise part its kind (version: changes an exercise of the original; group: adds one), name, proposed LaTeX and, for the author, the current LaTeX it changes.',
+      inputSchema: { proposal_id: z.string() },
+      ...READ_TOOL,
+    },
+    ({ proposal_id }) =>
+      answer(ctx, 'read_exam_proposal', async () => {
+        const raw = await api.get<any>(`/exam-contributions/${idPart(proposal_id)}`);
+        // The structure is opaque (keyed by internal ids); undefined drops it from the answer.
+        return {
+          ...raw,
+          structure: undefined,
+          parts: (raw.parts ?? []).map((p: any) => ({ id: p.id, kind: p.kind, exercise_name: p.exercise_name, latex_body: p.latex_body, current_latex: p.base?.latex_body ?? null, stale: p.stale, target_gone: p.target_gone, files: p.files })),
+        };
       }),
   );
 }
