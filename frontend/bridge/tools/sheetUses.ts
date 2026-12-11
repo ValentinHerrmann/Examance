@@ -2,8 +2,9 @@
 import { z } from 'zod';
 import type { GradeItemRecord, GradeItemType, RubricContent } from '#lib/db/schema';
 import { defaultSelection, diffRubric, mergeRubric, withRowWeights } from '#lib/gradebook/rubricDiff';
-import { validateRubric } from '#lib/gradebook/rubrics';
+import { rowsOf, validateRubric } from '#lib/gradebook/rubrics';
 import { resheetItems } from '#lib/gradebook/sheetUse';
+import type { EntryApi, ItemApi } from '#lib/repositories/sealedMapping';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { ApiError } from '../api';
 import { RUBRIC_TYPES, loadCourseBook, putItem, schemeOf, useItems, type CourseBook } from '../gradebook';
@@ -11,6 +12,7 @@ import { answer, idPart, READ_TOOL } from './common';
 import { requireStudentScope, type StudentContext } from './student';
 
 const GRADED = 'Students already have grades on this sheet use, and the agent never changes or deletes grades: the teacher does this in Examance on the sheet use page (Sheet or Settings tab).';
+const STALE = 'The sheet use changed since it was read (edited in Examance meanwhile); nothing was saved. Read it again and retry.';
 
 interface LibrarySheet {
   id: string;
@@ -40,13 +42,40 @@ async function loadUse(ctx: StudentContext, courseId: string, useId: string) {
   return { book, items: useItems(book, useId) };
 }
 
-/** Stores the new columns and moves the left-over ones to the trash as one group. */
-async function saveColumns(ctx: StudentContext, before: readonly GradeItemRecord[], next: readonly GradeItemRecord[], removed: readonly GradeItemRecord[]): Promise<void> {
+/** Re-reads the use right before writing, so a column edited or a grade given since the load refuses the whole save instead of half of it. */
+async function recheck(ctx: StudentContext, before: readonly GradeItemRecord[], ungraded: boolean): Promise<void> {
+  const query = `?course_id=${idPart(before[0].courseId)}`;
+  const [items, entries] = await Promise.all([
+    ctx.api.get<ItemApi[]>(`/gradebook/items${query}`),
+    ungraded ? ctx.api.get<EntryApi[]>(`/gradebook/entries${query}`) : Promise.resolve([]),
+  ]);
+  const stamps = new Map(items.map((i) => [i.id, i.updated_at]));
+  if (before.some((i) => stamps.get(i.id) !== i.updatedAt)) throw new Error(STALE);
+  const ids = new Set(before.map((i) => i.id));
+  if (entries.some((e) => ids.has(e.item_id))) throw new Error(GRADED);
+}
+
+/** Stores the new columns and moves the left-over ones to the trash as one group; *ungraded* re-checks that no grade arrived since the load. */
+export async function saveColumns(ctx: StudentContext, before: readonly GradeItemRecord[], next: readonly GradeItemRecord[], removed: readonly GradeItemRecord[], ungraded: boolean): Promise<void> {
+  if (!next.length && !removed.length) return;
+  await recheck(ctx, before, ungraded);
   const stamps = new Map(before.map((i) => [i.id, i.updatedAt]));
-  for (const item of next) await putItem(ctx, ctx.keys, item, stamps.get(item.id)); // NOSONAR: one column at a time, like the app
-  if (!removed.length) return;
-  const headers = trashHeaders({ group: newTrashGroup() });
-  for (const item of removed) await ctx.api.delete(`/gradebook/items/${idPart(item.id)}`, headers); // NOSONAR: one trash group
+  const done: string[] = [];
+  try {
+    for (const item of next) {
+      await putItem(ctx, ctx.keys, item, stamps.get(item.id)); // NOSONAR: one column at a time, like the app
+      done.push(`saved "${item.title}"`);
+    }
+    const headers = trashHeaders({ group: newTrashGroup() });
+    for (const item of removed) {
+      await ctx.api.delete(`/gradebook/items/${idPart(item.id)}`, headers); // NOSONAR: one trash group
+      done.push(`trashed "${item.title}"`);
+    }
+  } catch (err: unknown) {
+    if (!done.length) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`Stopped part way (${reason}); already done: ${done.join(', ')}. Read the use again with sheet_use_get and finish or undo it.`);
+  }
 }
 
 const columnsOut = (items: readonly GradeItemRecord[]) => items.map((i) => ({ item_id: i.id, title: i.title, grade_id: i.rubric?.gradeId, max_points: i.maxPoints, adjusted_rows: i.rubric?.adjusted }));
@@ -97,6 +126,7 @@ function registerResync(ctx: StudentContext): void {
         requireUngraded(book, items);
         const snap = items[0].rubric;
         const other = args.sheet_id && args.sheet_id !== snap?.sheetId;
+        if (other && args.keys) throw new Error('keys pick changes of the own library sheet; another sheet_id is taken whole, so leave keys out');
         const library = await librarySheet(ctx, other ? args.sheet_id : snap?.sheetId);
         if (!snap || !library) throw new Error(other ? `No criterion sheet ${args.sheet_id}. Call rubrics_list.` : 'The library sheet of this use was deleted.');
         let content = library.content;
@@ -111,7 +141,7 @@ function registerResync(ctx: StudentContext): void {
         const problem = validateRubric(content);
         if (problem) throw new Error(`the merged sheet is invalid (${problem}); choose other changes`);
         const { items: next, removed } = resheetItems(items, { id: library.id, name: library.name, content }, schemeOf(book.course));
-        await saveColumns(ctx, items, next, removed);
+        await saveColumns(ctx, items, next, removed, true);
         return { columns: columnsOut(next), removed_to_trash: removed.length ? removed.map((i) => i.title) : undefined };
       }),
   );
@@ -137,14 +167,14 @@ function registerWeights(ctx: StudentContext): void {
         requireUngraded(book, items);
         const weights = args.weights ?? {};
         const content = items[0].rubric?.content;
-        const rowIds = new Set(content?.grades.flatMap((g) => g.sections.flatMap((s) => s.rows.map((r) => r.id))) ?? []);
+        const rowIds = new Set((content?.grades ?? []).flatMap(rowsOf).map((r) => r.id));
         const unknown = [...Object.keys(weights), ...(args.reset ?? [])].filter((id) => !rowIds.has(id));
         if (unknown.length) throw new Error(`no rows ${unknown.join(', ')} on this use. Call sheet_use_get.`);
         if (content?.mode === 'grades' && Object.values(weights).some((w) => w < 0)) throw new Error('grades mode: weights must not be negative');
         const library = args.reset?.length ? await librarySheet(ctx, items[0].rubric?.sheetId) : null;
         if (args.reset?.length && !library) throw new Error('The library sheet of this use was deleted, so there is no value to reset to.');
         const next = withRowWeights(items, weights, args.reset ?? [], library?.content);
-        await saveColumns(ctx, items, next, []);
+        await saveColumns(ctx, items, next, [], true);
         return { columns: columnsOut(next) };
       }),
   );
@@ -164,6 +194,12 @@ const settingsSchema = {
   term_id: z.string().optional(),
 };
 type SettingsArgs = { [K in keyof typeof settingsSchema]: z.infer<(typeof settingsSchema)[K]> };
+
+/** A YYYY-MM-DD string naming a day that exists (the regex alone takes 2026-02-30). */
+export function realDate(date: string): boolean {
+  const day = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
+}
 
 function withSettings(item: GradeItemRecord, a: SettingsArgs): GradeItemRecord {
   const next: GradeItemRecord = { ...item };
@@ -196,9 +232,11 @@ function registerSettings(ctx: StudentContext): void {
         if (!targets.length) throw new Error(`No column ${args.item_id} on this use. Call sheet_use_get.`);
         if (args.title !== undefined && targets.length > 1) throw new Error('title needs item_id: each column has its own title');
         if (args.category_id !== undefined && !scheme.categories.some((c) => c.id === args.category_id)) throw new Error(`no category ${args.category_id}`);
+        if (args.date !== undefined && !realDate(args.date)) throw new Error(`no such date ${args.date}`);
+        if (args.custom_type !== undefined && targets.some((i) => (args.type ?? i.type) !== 'other')) throw new Error('custom_type names an "other" type; send type "other" with it');
         if (args.term_id !== undefined && !scheme.terms.some((t) => t.id === args.term_id)) throw new Error(`no term ${args.term_id}`);
         const changed = targets.map((i) => withSettings(i, args)).filter((n, k) => JSON.stringify(n) !== JSON.stringify(targets[k]));
-        await saveColumns(ctx, items, changed, []);
+        await saveColumns(ctx, items, changed, [], false);
         const now = items.map((i) => changed.find((c) => c.id === i.id) ?? i);
         return {
           columns: now.map((i) => ({ item_id: i.id, title: i.title, type: i.type, custom_type: i.customType, date: i.date, weight: i.weight ?? 1, excluded: i.excluded || undefined, category_id: i.categoryId, term_id: i.termId })),
@@ -223,7 +261,7 @@ function registerDelete(ctx: StudentContext): void {
         requireStudentScope(ctx, 'gradebook:write');
         const { book, items } = await loadUse(ctx, args.course_id, args.use_id);
         requireUngraded(book, items);
-        await saveColumns(ctx, items, [], items);
+        await saveColumns(ctx, items, [], items, true);
         return { deleted: items.map((i) => i.title) };
       }),
   );

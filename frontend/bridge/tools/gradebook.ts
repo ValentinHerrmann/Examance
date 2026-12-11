@@ -1,4 +1,4 @@
-/** Courses and criterion sheet uses (issue #387, docs/dev/criterion_sheets.md "Agent scopes"): `gradebook:read` reads courses, students, plans and grades; `gradebook:write` puts a library sheet into a course and edits its plan (more use edits in `sheetUses.ts`, #440); `grades:suggest` writes criterion SUGGESTIONS the teacher confirms per student. Never deletes or touches a grade. */
+/** Courses and criterion sheet uses (issue #387, docs/dev/criterion_sheets.md "Agent scopes"): `gradebook:read` reads courses, students, plans and grades; `gradebook:write` puts a library sheet into a course and edits its plan (more use edits in `sheetUses.ts`, #440); `grades:suggest` writes criterion SUGGESTIONS the teacher confirms per student. Never writes, rewrites or deletes a grade; deletes only ungraded sheet uses, to the trash. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent, RubricRow } from '#lib/db/schema';
@@ -213,7 +213,6 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
 }
 
 // --- registration ----------------------------------------------------------------------------------
-
 
 /** Scopes that read courses and their students (gradebook, seating plans, participation). */
 const COURSE_SCOPES = ['gradebook:read', 'seating:read', 'participation:read'] as const;
