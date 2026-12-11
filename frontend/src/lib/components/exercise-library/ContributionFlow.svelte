@@ -12,14 +12,23 @@
   } from "#lib/api/exerciseContributions";
   import {
     acceptExamContribution,
+    acceptMergePreview,
+    contributeMergePreview,
+    examPartResourcePath,
+    fetchExamContributionLogo,
     loadExamContribution,
     rejectExamContribution,
     submitExamContribution,
     withdrawExamContribution,
     type ExamAcceptChoice,
     type ExamContributionDetail,
+    type ExamPick,
   } from "#lib/api/examContributions";
+  import { loadExamStructure } from "#lib/api/examSharing";
+  import { loadContributionFiles } from "#lib/api/exerciseContributions";
   import { loadResyncPreview, type ResyncPreview } from "#lib/api/exerciseSharing";
+  import type { ExamStructureView } from "#lib/exam/examStructure";
+  import { loadExamLogoPreview } from "#lib/latex/logo";
   import type { ExamRecord } from "#lib/db/schema";
   import { loadExamContributeView } from "#lib/exam/examProposals";
   import { loadResultsInUse } from "#lib/exam/resultsInUse";
@@ -63,8 +72,9 @@
 
   let reviewId = $state("");
   let reviewDetail: ContributionDetail | ExamContributionDetail | null = $state.raw(null);
-  /** Exam kind: the author's original as it is now (header comparison, results to keep). */
+  /** Exam kind: the author's original as it is now (field comparison, results to keep) and its structure (outline, removals). */
   let reviewExam: ExamRecord | null = $state.raw(null);
+  let reviewStructure: ExamStructureView | null = $state.raw(null);
   let isReviewBusy = $state(false);
   let reviewError = $state("");
   /** Set after a 409 on accept: the reloaded detail keeps the author's hand-merged text. */
@@ -80,6 +90,7 @@
     reviewId = item.id;
     reviewDetail = null;
     reviewExam = null;
+    reviewStructure = null;
     reviewKeepEdits = false;
     fetchReviewDetail(item.id);
     if (kind === "exam" && item.ownExamId) fetchReviewExam(item.id, item.ownExamId);
@@ -96,11 +107,28 @@
     }
   }
 
-  /** Unreadable stays null: the header shows no comparison and applying in place is refused. */
+  /** Unreadable stays null: the table shows no current values, the outline is left out and applying in place is refused. */
   async function fetchReviewExam(id: string, examId: string) {
-    const exam = await examRepository.getById(examId, sessionKey()).catch(() => undefined);
-    if (reviewId === id) reviewExam = exam ?? null;
+    const [exam, structure] = await Promise.all([
+      examRepository.getById(examId, sessionKey()).catch(() => undefined),
+      loadExamStructure(examId).catch(() => null),
+    ]);
+    if (reviewId !== id) return;
+    reviewExam = exam ?? null;
+    reviewStructure = structure;
   }
+
+  /** The proposal part's files, for its PDFs and the exam preview. */
+  function reviewPartFiles(id: string, partId: string) {
+    const part = (reviewDetail as ExamContributionDetail | null)?.parts.find((p) => p.id === partId);
+    return part ? loadContributionFiles(examPartResourcePath(id, partId), part.files) : Promise.resolve([]);
+  }
+
+  let reviewLogos = $derived(
+    reviewExam && reviewId
+      ? { current: async () => (await loadExamLogoPreview(reviewExam!.id)).bytes, proposed: () => fetchExamContributionLogo(reviewId) }
+      : undefined,
+  );
 
   function closeReview() {
     reviewId = "";
@@ -217,14 +245,14 @@
     }
   }
 
-  async function handleSubmitContribution(exerciseIds: string[], message: string, header: boolean) {
+  async function handleSubmitContribution(pick: ExamPick, message: string) {
     const id = contributeId;
     if (!id) return;
     isContributeBusy = true;
     contributeError = "";
     try {
-      if (kind === "exam") await submitExamContribution(id, header, exerciseIds, message);
-      else await submitContributions(id, exerciseIds, message);
+      if (kind === "exam") await submitExamContribution(id, pick, message);
+      else await submitContributions(id, pick.exerciseIds, message);
       if (contributeId === id) contributeId = "";
       onNotice(translate(kind === "exam" ? "examSharing.proposals.submitted" : "exercises.contributions.submitted"));
       await onSubmitted?.();
@@ -245,6 +273,7 @@
   busy={isContributeBusy}
   error={contributeError}
   onRetry={() => fetchContribute(contributeId)}
+  loadPreview={(pick) => contributeMergePreview(contributeId, pick)}
   onSubmit={handleSubmitContribution}
   onClose={() => (contributeId = "")}
 />
@@ -254,6 +283,10 @@
     open={!!reviewId}
     detail={reviewDetail as ExamContributionDetail | null}
     current={reviewExam}
+    currentStructure={reviewStructure}
+    logos={reviewLogos}
+    loadPreview={acceptMergePreview}
+    partFiles={reviewPartFiles}
     busy={isReviewBusy}
     error={reviewError}
     keepEdits={reviewKeepEdits}

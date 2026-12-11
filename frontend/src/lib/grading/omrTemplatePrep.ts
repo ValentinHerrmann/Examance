@@ -30,8 +30,10 @@ import { parseOmrUri, scoreBoxKey } from "./omrUri";
 import { printedLines } from "./printedText";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { stripSourceMarkers } from "#lib/latex/sourceMap";
-import { resolveCompileLogo, sharedExamCompileLogo, type CompileLogo } from "#lib/latex/logo";
-import { fetchSharedExamLogo, getSharedExam } from "#lib/api/examSharing";
+import { inlineCompileLogo, resolveCompileLogo, sharedExamCompileLogo, type CompileLogo } from "#lib/latex/logo";
+import { fetchSharedExamLogo, getSharedExam, type ExamMergePreviewData } from "#lib/api/examSharing";
+import { fetchExamContributionLogo } from "#lib/api/examContributions";
+import type { LatexResourceFile } from "#lib/latex/resources";
 import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
 import { mapApiToExamRecord } from "#lib/exam/examMapping";
 import { bindContext, buildExamItems, mapRemoteMcGroups, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
@@ -90,6 +92,39 @@ export async function loadSharedExamCompileContext(examId: string, versionId?: s
   const [detail, logoBytes] = await Promise.all([getSharedExam(examId), fetchSharedExamLogo(examId).catch(() => null)]);
   const ctx = bindContext({ exam: detail.exam, exercises: detail.exercises, libraryExercises: [], mcGroups: detail.mcGroups }, versionId);
   return { ...ctx, resolveLogo: (needBytes) => sharedExamCompileLogo(examId, logoBytes, needBytes) };
+}
+
+type ResolveLogo = (needBytes: boolean) => Promise<CompileLogo | undefined>;
+
+/** Where a merge preview's logo comes from: the own or shared exam it names, the proposal's file, or the viewer's account. */
+async function mergePreviewLogo(data: ExamMergePreviewData): Promise<ResolveLogo> {
+  switch (data.logoSource) {
+    case "account":
+      return (needBytes) => resolveCompileLogo(null, needBytes);
+    case "shared_exam": {
+      const bytes = await fetchSharedExamLogo(data.logoId).catch(() => null);
+      return (needBytes) => sharedExamCompileLogo(data.logoId, bytes, needBytes);
+    }
+    case "contribution": {
+      const bytes = await fetchExamContributionLogo(data.logoId).catch(() => null);
+      return () => inlineCompileLogo(bytes);
+    }
+    default:
+      return (needBytes) => resolveCompileLogo(data.logoId, needBytes);
+  }
+}
+
+/** A merge preview's context (issue #251), read only like a shared exam's: proposal parts get their files inline from `partFiles`, since no exercise row holds them. */
+export async function loadMergePreviewCompileContext(
+  data: ExamMergePreviewData,
+  versionId: string | null,
+  partFiles?: (partId: string) => Promise<LatexResourceFile[]>
+): Promise<ExamCompileContext & { resolveLogo: ResolveLogo; inlineFiles: Map<string, LatexResourceFile[]> }> {
+  const { detail } = data;
+  const ctx = bindContext({ exam: detail.exam, exercises: detail.exercises, libraryExercises: [], mcGroups: detail.mcGroups }, versionId);
+  const inlineFiles = new Map<string, LatexResourceFile[]>();
+  for (const [exerciseId, partId] of data.partIds) inlineFiles.set(exerciseId, partFiles ? await partFiles(partId) : []); // NOSONAR: parts are few; one at a time keeps memory bounded
+  return { ...ctx, inlineFiles, resolveLogo: await mergePreviewLogo(data) };
 }
 
 type OmrLayoutInput = ExamCompileContext & { examItems?: ExamItemRef[] };

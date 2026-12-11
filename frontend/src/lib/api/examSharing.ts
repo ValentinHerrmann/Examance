@@ -4,6 +4,7 @@ import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
 import { mapRemoteMcGroups } from '#lib/exam/examContext';
+import { structureFromExam, type ExamStructureView } from '#lib/exam/examStructure';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
@@ -54,27 +55,51 @@ export interface ExamResyncExercise {
   locallyModified: boolean;
   /** The server's view only; in hybrid mode the browser adds its own scores. */
   graded: boolean;
+  /** Removed: the parent removed it, so the update offers to drop it (never a fork's own addition). */
+  droppable: boolean;
 }
 
 export interface ExamResyncPreview {
   examId: string;
   state: ExamSyncState;
   locallyModified: boolean;
-  headerChanged: boolean;
+  /** Content fields (snake_case, and `logo`) that differ from the parent. */
+  changedFields: string[];
+  /** Order, versions, MC blocks or page breaks differ. */
+  structureChanged: boolean;
   source: SharedExamDetail | null;
+  /** The parent's structure, keyed by its exercise ids. */
+  sourceStructure: ExamStructureView | null;
   exercises: ExamResyncExercise[];
 }
 
-export interface ExamResyncChoice {
-  sourceFingerprint: string;
+/** What an update takes; the merge preview gets the same minus fingerprint, keeps and force. */
+export interface ExamResyncPick {
   takeExerciseIds: string[];
+  /** Hand-merged LaTeX by source exercise id, only for taken exercises whose merge differs from the source. */
+  overrides: Record<string, string>;
+  fields: string[];
+  structure: boolean;
+  /** Own exercises the parent removed that leave the fork too. */
+  dropExerciseIds: string[];
+}
+
+export interface ExamResyncChoice extends ExamResyncPick {
+  sourceFingerprint: string;
   keepExerciseIds: string[];
   /** Fork versions that hold submissions (read in the browser, so hybrid mode counts): never dropped. */
   keepVersionIds: string[];
-  header: boolean;
-  /** Hand-merged LaTeX by source exercise id, only for taken exercises whose merge differs from the source. */
-  overrides: Record<string, string>;
   force?: boolean;
+}
+
+/** An exam as a proposal or update would leave it (dry run, issue #251): what its compiled preview prints. */
+export interface ExamMergePreviewData {
+  detail: SharedExamDetail;
+  /** Whose logo prints: `logoId` is an own exam, a shared exam or an exam proposal; `account` prints the viewer's. */
+  logoSource: 'own_exam' | 'shared_exam' | 'contribution' | 'account';
+  logoId: string;
+  /** Exercise id -> exam proposal part id, for exercises whose files come from the proposal. */
+  partIds: Map<string, string>;
 }
 
 function mapSummary(raw: any): SharedExamSummary {
@@ -100,6 +125,21 @@ export function mapSharedExamDetail(raw: any): SharedExamDetail {
     sharedByEmail: raw.shared_by_email ?? '',
     fingerprint: String(raw.fingerprint ?? ''),
   };
+}
+
+/** Pure: a merge preview payload. */
+export function mapMergePreview(raw: any): ExamMergePreviewData {
+  return {
+    detail: mapSharedExamDetail(raw),
+    logoSource: raw.logo_source ?? 'own_exam',
+    logoId: String(raw.logo_id ?? raw.id),
+    partIds: new Map((raw.exercises ?? []).filter((e: any) => e.contribution_part_id).map((e: any) => [String(e.id), String(e.contribution_part_id)])),
+  };
+}
+
+/** An own exam's structure for the side-by-side outline; `keyOf` renames its exercise ids (a fork's rows to its parent's ids). */
+export async function loadExamStructure(examId: string, keyOf?: (id: string) => string): Promise<ExamStructureView> {
+  return structureFromExam(await api.get<any>(`/exams/${examId}`, QUIET), keyOf);
 }
 
 /** Every network other accounts share, head first, paged so no answer is unbounded. */
@@ -186,16 +226,34 @@ export async function examResyncPreview(examId: string): Promise<ExamResyncPrevi
     examId: String(res.exam_id),
     state: res.state,
     locallyModified: res.locally_modified === true,
-    headerChanged: res.header_changed === true,
+    changedFields: (res.changed_fields ?? []).map(String),
+    structureChanged: res.structure_changed === true,
     source: res.source ? mapSharedExamDetail(res.source) : null,
+    sourceStructure: res.source ? structureFromExam(res.source) : null,
     exercises: (res.exercises ?? []).map((e: any) => ({
       kind: e.kind,
       sourceExerciseId: e.source_exercise_id ?? null,
       ownExerciseId: e.own_exercise_id ?? null,
       locallyModified: e.locally_modified === true,
       graded: e.graded === true,
+      droppable: e.droppable === true,
     })),
   };
+}
+
+function resyncPickBody(pick: ExamResyncPick) {
+  return {
+    take_exercise_ids: pick.takeExerciseIds,
+    overrides: Object.fromEntries(Object.entries(pick.overrides).map(([id, latex]) => [id, { latex_body: latex }])),
+    fields: pick.fields,
+    structure: pick.structure,
+    drop_exercise_ids: pick.dropExerciseIds,
+  };
+}
+
+/** The fork as the update with `pick` would leave it; writes nothing. */
+export async function resyncMergePreview(examId: string, pick: ExamResyncPick): Promise<ExamMergePreviewData> {
+  return mapMergePreview(await api.post<any>(`/exams/${examId}/resync/merge-preview`, resyncPickBody(pick), QUIET));
 }
 
 /**
@@ -206,12 +264,10 @@ export async function resyncExam(examId: string, choice: ExamResyncChoice): Prom
   const raw = await api.post<any>(
     `/exams/${examId}/resync`,
     {
+      ...resyncPickBody(choice),
       source_fingerprint: choice.sourceFingerprint,
-      take_exercise_ids: choice.takeExerciseIds,
       keep_exercise_ids: choice.keepExerciseIds,
       keep_version_ids: choice.keepVersionIds,
-      header: choice.header,
-      overrides: choice.overrides,
       force: choice.force ?? false,
     },
     QUIET,

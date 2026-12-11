@@ -2,7 +2,18 @@
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import { ApiError, apiErrorMessage } from "#lib/api/client";
-  import { examResyncPreview, resyncExam, type ExamResyncExercise, type ExamResyncPreview } from "#lib/api/examSharing";
+  import {
+    examResyncPreview,
+    fetchSharedExamLogo,
+    loadExamStructure,
+    resyncExam,
+    resyncMergePreview,
+    type ExamResyncExercise,
+    type ExamResyncPick,
+    type ExamResyncPreview,
+  } from "#lib/api/examSharing";
+  import { examRepository } from "#lib/repositories/examRepository";
+  import { loadExamLogoPreview } from "#lib/latex/logo";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { loadResultsInUse } from "#lib/exam/resultsInUse";
@@ -10,9 +21,9 @@
   import { emitExamChanged } from "#lib/stores/examChanges";
   import { sessionStore } from "#lib/stores/session";
   import { ConfirmDialog } from "#lib/components/ui";
-  import ResyncModal, { type ExamResyncView, type ResyncSection } from "#lib/components/exercise-library/ResyncModal.svelte";
+  import ResyncModal, { type ExamResyncExtra, type ExamResyncView, type ResyncSection } from "#lib/components/exercise-library/ResyncModal.svelte";
 
-  /** "Update…" of a forked exam (issue #251): loads the diff against its parent and shows it in `ResyncModal kind="exam"`. Graded exercises and versions with submissions come from `loadResultsInUse` (both storage modes) and are always kept. Opened through `open()`. */
+  /** "Update…" of a forked exam (issue #251): loads the diff against its parent and shows it in `ResyncModal kind="exam"` (fields, structure, exercises, the parent's removals, a compiled preview). Graded exercises and versions with submissions come from `loadResultsInUse` (both storage modes) and are always kept. Opened through `open()`. */
   interface Props {
     /** The updated exam, after the mirror refresh was scheduled. */
     onDone: (exam: ExamRecord) => void;
@@ -30,7 +41,7 @@
   let busy = $state(false);
   let error = $state("");
   /** The last choice, resent with `force` once the teacher agrees to overwrite own edits. */
-  let pending = $state.raw<{ selected: Set<string>; overrides: Record<string, string>; header: boolean } | null>(null);
+  let pending = $state.raw<{ selected: Set<string>; overrides: Record<string, string>; extra: ExamResyncExtra } | null>(null);
   let askForce = $state(false);
   let seq = 0;
 
@@ -60,7 +71,8 @@
     const kept = isGraded(item) && item.kind !== "unchanged";
     let choice: ResyncSection["choice"] = null;
     if (!kept && (item.kind === "new" || item.kind === "changed")) choice = "take";
-    else if (!kept && item.kind === "removed") choice = "remove";
+    // Only what the parent removed is offered; the fork's own additions always stay.
+    else if (!kept && item.kind === "removed" && item.droppable) choice = "remove";
     const pointsDiffer = item.kind === "changed" && !!own && !!source && own.maxPoints !== source.maxPoints;
     return {
       key: keyOf(item),
@@ -72,6 +84,8 @@
       points: pointsDiffer ? { own: own!.maxPoints, source: source!.maxPoints } : undefined,
       editedHere: item.locallyModified,
       kept,
+      sourceId: item.sourceExerciseId,
+      ownId: item.ownExerciseId,
     };
   }
 
@@ -80,11 +94,17 @@
     loading = true;
     const key = get(sessionStore).sessionKey;
     try {
-      const [next, used, own] = await Promise.all([
+      const [next, used, own, full] = await Promise.all([
         examResyncPreview(examId),
         target ? loadResultsInUse(target, key) : Promise.resolve(null),
         exerciseRepository.getByExamId(examId, key).catch(() => [] as ExerciseRecord[]),
+        // The list passes a summary; the full record carries every header field.
+        examRepository.getById(examId, key).catch(() => undefined),
       ]);
+      if (mine !== seq) return;
+      // The fork's rows are named by the parent's ids, so the outline compares like with like.
+      const toSource = new Map(next.exercises.filter((i) => i.ownExerciseId && i.sourceExerciseId).map((i) => [i.ownExerciseId!, i.sourceExerciseId!]));
+      const ownStructure = next.structureChanged ? await loadExamStructure(examId, (id) => toSource.get(id) ?? id).catch(() => null) : null;
       if (mine !== seq) return;
       const blocked = used === null;
       if (blocked) error = translate("examSharing.resync.scoresFailed");
@@ -97,7 +117,12 @@
         sourceEmail: next.source ? next.source.sharedByEmail : null,
         upToDate: next.state === "up_to_date",
         locallyModified: next.locallyModified,
-        headerChanged: next.headerChanged,
+        fields: next.changedFields,
+        structure: next.structureChanged,
+        current: full ?? target,
+        proposed: next.source?.exam ?? null,
+        outline: next.sourceStructure && ownStructure ? { current: ownStructure, proposed: next.sourceStructure } : null,
+        logos: next.source ? { current: async () => (await loadExamLogoPreview(examId)).bytes, proposed: () => fetchSharedExamLogo(next.source!.id) } : undefined,
         blocked,
         sections: next.exercises.map((item) => sectionOf(item, byId)),
       };
@@ -108,20 +133,31 @@
     }
   }
 
-  async function submit(selected: Set<string>, overrides: Record<string, string>, header: boolean, force = false): Promise<void> {
+  /** The update's take, drop and overrides from the dialog's ticks; graded rows are never taken or dropped. */
+  function pickOf(items: ExamResyncExercise[], selected: Set<string>, overrides: Record<string, string>, extra: ExamResyncExtra): ExamResyncPick {
+    const take = items.filter((i) => (i.kind === "new" || i.kind === "changed") && !isGraded(i) && selected.has(keyOf(i))).map((i) => i.sourceExerciseId!);
+    const drop = items.filter((i) => i.kind === "removed" && i.droppable && i.ownExerciseId && !isGraded(i) && selected.has(keyOf(i))).map((i) => i.ownExerciseId!);
+    // Row keys of taken exercises are their source ids, which is what the server expects.
+    const sent = Object.fromEntries(Object.entries(overrides).filter(([id]) => take.includes(id)));
+    return { takeExerciseIds: take, overrides: sent, fields: extra.fields, structure: extra.structure, dropExerciseIds: drop };
+  }
+
+  function loadPreview(selected: Set<string>, overrides: Record<string, string>, extra: ExamResyncExtra) {
+    if (!target || !preview) return Promise.reject(new Error(translate("examSharing.resync.failed")));
+    return resyncMergePreview(target.id, pickOf(preview.exercises, selected, overrides, extra));
+  }
+
+  async function submit(selected: Set<string>, overrides: Record<string, string>, extra: ExamResyncExtra, force = false): Promise<void> {
     if (!target || !preview?.source || view?.blocked) return;
     const exam = target;
     const items = preview.exercises;
-    const take = items.filter((i) => (i.kind === "new" || i.kind === "changed") && !isGraded(i) && selected.has(keyOf(i))).map((i) => i.sourceExerciseId!);
-    // Graded rows always stay (results); a removed row stays unless its box asks to drop it.
-    const keep = new Set([...graded, ...items.filter((i) => i.ownExerciseId && (isGraded(i) || (i.kind === "removed" && !selected.has(keyOf(i))))).map((i) => i.ownExerciseId!)]);
-    // Row keys of taken exercises are their source ids, which is what the server expects.
-    const sent = Object.fromEntries(Object.entries(overrides).filter(([id]) => take.includes(id)));
-    pending = { selected, overrides, header };
+    // Graded rows always stay (results).
+    const keep = new Set([...graded, ...items.filter((i) => i.ownExerciseId && isGraded(i)).map((i) => i.ownExerciseId!)]);
+    pending = { selected, overrides, extra };
     busy = true;
     error = "";
     try {
-      const updated = await resyncExam(exam.id, { sourceFingerprint: preview.source.fingerprint, takeExerciseIds: take, keepExerciseIds: [...keep], keepVersionIds: [...scannedVersions], header, overrides: sent, force });
+      const updated = await resyncExam(exam.id, { ...pickOf(items, selected, overrides, extra), sourceFingerprint: preview.source.fingerprint, keepExerciseIds: [...keep], keepVersionIds: [...scannedVersions], force });
       emitExamChanged(exam.id);
       scheduleExamMirror(get(sessionStore).sessionKey);
       askForce = false;
@@ -149,7 +185,8 @@
   exam={view}
   busy={busy || loading}
   {error}
-  onApply={(selected, overrides, header) => submit(selected, overrides, header)}
+  {loadPreview}
+  onApply={(selected, overrides, extra) => submit(selected, overrides, extra)}
   onClose={close}
 />
 
@@ -161,6 +198,6 @@
   cancelText={$t("common.cancel")}
   severity="danger"
   {busy}
-  onConfirm={() => pending && submit(pending.selected, pending.overrides, pending.header, true)}
+  onConfirm={() => pending && submit(pending.selected, pending.overrides, pending.extra, true)}
   onCancel={() => (askForce = false)}
 />

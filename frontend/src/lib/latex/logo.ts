@@ -42,8 +42,10 @@ export interface CompileLogo {
   examId: string | null;
   /** Changes whenever the printed logo does, so cached PDFs with an old logo are not reused. */
   fingerprint: string;
-  /** Present for local compiles only. */
+  /** Present for local compiles only, and for `inline` logos. */
   file?: LatexResourceFile;
+  /** The server cannot resolve it (an exam proposal's logo, issue #251): `file` goes to the server as a resource. */
+  inline?: boolean;
 }
 
 /** An exam's logo choice staged in the metadata editor, applied on save with `setExamLogo`. */
@@ -173,6 +175,13 @@ export async function sharedExamCompileLogo(examId: string, bytes: Uint8Array | 
   const fingerprint = `shared:${await sha256Hex(bytes)}`;
   if (!useLocal) return { examId, fingerprint };
   return { examId, fingerprint, file: { filename: logoFilename(sniffLogoMime(bytes)), content: bytes } };
+}
+
+/** A logo the server cannot resolve by exam (an exam proposal's, issue #251): its bytes go to both engines. */
+export async function inlineCompileLogo(bytes: Uint8Array | null): Promise<CompileLogo | undefined> {
+  if (!bytes) return undefined;
+  const file = { filename: logoFilename(sniffLogoMime(bytes)), content: bytes };
+  return { examId: null, fingerprint: `inline:${await sha256Hex(bytes)}`, file, inline: true };
 }
 
 /** Drops downloaded logo bytes (e.g. on lock). */

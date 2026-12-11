@@ -2,7 +2,9 @@
 
 import type { ExamRecord } from '#lib/db/schema';
 import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
+import { structureFromJson, type ExamStructureView } from '#lib/exam/examStructure';
 import { api } from './client';
+import { mapMergePreview, type ExamMergePreviewData } from './examSharing';
 import { mapContributionDetail, type ContributionDetail, type ContributionStatus } from './exerciseContributions';
 
 const QUIET = { silentError: true };
@@ -19,7 +21,7 @@ export interface ExamContributionSummary {
   createdAt: string;
   /** Incoming: who proposed it. Outgoing: the author it was sent to. */
   counterpartEmail: string | null;
-  /** Title, header, layout and structure are part of it. */
+  /** Content fields, the logo or the structure are part of it. */
   headerProposed: boolean;
   /** Exercises in it. */
   partCount: number;
@@ -31,25 +33,55 @@ export interface ExamContributionSummary {
   resultExamId: string | null;
 }
 
+export interface ExamRemovedExercise {
+  /** The original's exercise. */
+  sourceExerciseId: string;
+  name: string | null;
+}
+
 export interface ExamContributionDetail extends ExamContributionSummary {
-  /** The proposed title, header and layout (content fields only); null when not proposed. */
+  /** Proposed content fields (snake_case, and `logo`). */
+  fields: string[];
+  /** The proposed values of `fields`; null when none is proposed. */
   header: ExamRecord | null;
+  /** The proposed logo's mode when `logo` is proposed. */
+  logoMode: string | null;
+  proposesStructure: boolean;
+  /** The proposed order, versions, MC blocks and page breaks, keyed by the original's exercise ids or `p:<part id>`; names are the caller's. */
+  structure: ExamStructureView | null;
+  /** Exercises of the original the proposal removes. */
+  removed: ExamRemovedExercise[];
   parts: ContributionDetail[];
 }
 
 /** What an own fork could propose right now. */
 export interface ExamProposable {
   sourceAvailable: boolean;
-  /** Title, header, layout or structure differ from the original. */
-  header: boolean;
+  /** Content fields (snake_case, and `logo`) that differ from the original. */
+  fields: string[];
+  /** Order, versions, MC blocks or page breaks differ. */
+  structure: boolean;
   /** `version`: changed in the fork; `group`: added by the fork. */
   exercises: { ownExerciseId: string; kind: 'version' | 'group'; sourceExerciseId: string | null }[];
+  /** Exercises of the original the fork removed. */
+  removed: ExamRemovedExercise[];
 }
 
+/** The parts of a fork a proposal sends. */
+export interface ExamPick {
+  fields: string[];
+  structure: boolean;
+  exerciseIds: string[];
+  removedIds: string[];
+}
+
+/** What the author takes; the merge preview gets the same. */
 export interface ExamAcceptChoice {
   mode: 'in_place' | 'new_exam';
-  header: boolean;
+  fields: string[];
+  structure: boolean;
   partIds: string[];
+  removedIds: string[];
   /** Hand-merged LaTeX by part id, only where it differs from the proposal. */
   merges: Record<string, string>;
   /** In place: own exercises with scores and versions with submissions, read in the browser (hybrid results count). */
@@ -78,25 +110,36 @@ function toSummary(raw: any): ExamContributionSummary {
   };
 }
 
+const mapRemoved = (raw: any): ExamRemovedExercise[] => (raw ?? []).map((r: any) => ({ sourceExerciseId: String(r.source_exercise_id), name: r.name ?? null }));
+
 export async function loadExamProposable(examId: string): Promise<ExamProposable> {
   const raw = await api.get<any>(`/exams/${examId}/proposable`, QUIET);
   return {
     sourceAvailable: !!raw.source_available,
-    header: !!raw.header,
+    fields: (raw.fields ?? []).map(String),
+    structure: !!raw.structure,
     exercises: (raw.exercises ?? []).map((e: any) => ({
       ownExerciseId: String(e.own_exercise_id),
       kind: e.kind,
       sourceExerciseId: e.source_exercise_id ?? null,
     })),
+    removed: mapRemoved(raw.removed),
   };
 }
+
+const pickBody = (pick: ExamPick) => ({ fields: pick.fields, structure: pick.structure, exercise_ids: pick.exerciseIds, removed_ids: pick.removedIds });
 
 /**
  * Proposes picked parts of an own fork; a newer proposal from the same fork withdraws the older one.
  * @throws ApiError 404 `ERR_EXAM_SOURCE_UNAVAILABLE`, 400 `ERR_NOT_CONTRIBUTABLE`, 429 `ERR_CONTRIBUTION_LIMIT`.
  */
-export async function submitExamContribution(examId: string, header: boolean, exerciseIds: string[], message: string): Promise<void> {
-  await api.post(`/exams/${examId}/contributions`, { header, exercise_ids: exerciseIds, message: message.trim() || null }, QUIET);
+export async function submitExamContribution(examId: string, pick: ExamPick, message: string): Promise<void> {
+  await api.post(`/exams/${examId}/contributions`, { ...pickBody(pick), message: message.trim() || null }, QUIET);
+}
+
+/** The original as its author would get it taking every picked part; writes nothing. */
+export async function contributeMergePreview(examId: string, pick: ExamPick): Promise<ExamMergePreviewData> {
+  return mapMergePreview(await api.post<any>(`/exams/${examId}/contributions/merge-preview`, pickBody(pick), QUIET));
 }
 
 export async function listExamContributions(direction: 'incoming' | 'outgoing'): Promise<ExamContributionSummary[]> {
@@ -114,9 +157,42 @@ export async function loadExamContribution(id: string): Promise<ExamContribution
   const raw = await api.get<any>(`/exam-contributions/${id}`, QUIET);
   return {
     ...toSummary(raw),
+    fields: (raw.fields ?? []).map(String),
     header: raw.header ? mapApiToExamRecord({ ...raw.header, id: '' }) : null,
+    logoMode: raw.logo_mode ?? null,
+    proposesStructure: !!raw.proposes_structure,
+    structure: raw.structure ? structureFromJson(raw.structure) : null,
+    removed: mapRemoved(raw.removed),
     parts: (raw.parts ?? []).map(mapContributionDetail),
   };
+}
+
+/** The proposed custom logo; null when the proposal carries none. */
+export async function fetchExamContributionLogo(id: string): Promise<Uint8Array | null> {
+  try {
+    return new Uint8Array(await api.getBinary(`/exam-contributions/${id}/logo`, QUIET));
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
+/** Where an exam proposal part's files are served, for `loadContributionFiles`. */
+export const examPartResourcePath = (id: string, partId: string) => `/exam-contributions/${id}/parts/${partId}/resources`;
+
+function choiceBody(choice: ExamAcceptChoice) {
+  return {
+    fields: choice.fields,
+    structure: choice.structure,
+    part_ids: choice.partIds,
+    removed_ids: choice.removedIds,
+    merges: Object.fromEntries(Object.entries(choice.merges).map(([partId, latex]) => [partId, { latex_body: latex }])),
+  };
+}
+
+/** The original (or new exam) as accepting `choice` would leave it; writes nothing. */
+export async function acceptMergePreview(id: string, choice: ExamAcceptChoice): Promise<ExamMergePreviewData> {
+  return mapMergePreview(await api.post<any>(`/exam-contributions/${id}/merge-preview?mode=${choice.mode}`, choiceBody(choice), QUIET));
 }
 
 /**
@@ -124,14 +200,11 @@ export async function loadExamContribution(id: string): Promise<ExamContribution
  * @throws ApiError 409 `ERR_CONTRIBUTION_DECIDED` or `ERR_CONTRIBUTION_TARGET_GONE`.
  */
 export async function acceptExamContribution(id: string, choice: ExamAcceptChoice): Promise<ExamContributionSummary> {
-  const merges = Object.fromEntries(Object.entries(choice.merges).map(([partId, latex]) => [partId, { latex_body: latex }]));
   const raw = await api.post<any>(
     `/exam-contributions/${id}/accept`,
     {
+      ...choiceBody(choice),
       mode: choice.mode,
-      header: choice.header,
-      part_ids: choice.partIds,
-      merges,
       keep_exercise_ids: choice.keepExerciseIds ?? [],
       keep_version_ids: choice.keepVersionIds ?? [],
       retention_until: choice.mode === 'new_exam' ? choice.retentionUntil : null,

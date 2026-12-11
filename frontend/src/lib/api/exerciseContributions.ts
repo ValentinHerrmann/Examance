@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import type { LatexResourceFile } from '#lib/latex/resources';
 import { api } from './client';
 
 export type ContributionStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
@@ -36,6 +37,8 @@ export interface PendingForGroup {
 export interface ContributionFile {
   filename: string;
   change: 'added' | 'removed' | 'changed' | 'unchanged';
+  /** The proposed file; null for one the proposal removes. */
+  resourceId: string | null;
 }
 
 export interface ContributionDetail extends ContributionSummary {
@@ -85,8 +88,18 @@ export function mapContributionDetail(raw: any): ContributionDetail {
     ...toSummary(raw),
     latexBody: raw.latex_body ?? null,
     base: raw.base ? mapApiToExerciseRecord(raw.base) : null,
-    files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change })),
+    files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change, resourceId: f.resource_id ?? null })),
   };
+}
+
+/** The proposed files' bytes, for compiling a proposal (issue #251); `path` is where the proposal serves them (`/exercises/contributions/{id}/resources` or an exam part's). */
+export async function loadContributionFiles(path: string, files: ContributionFile[]): Promise<LatexResourceFile[]> {
+  const out: LatexResourceFile[] = [];
+  for (const f of files) {
+    if (!f.resourceId) continue;
+    out.push({ filename: f.filename, content: new Uint8Array(await api.getBinary(`${path}/${f.resourceId}`, { silentError: true })) }); // NOSONAR: one file at a time keeps memory bounded
+  }
+  return out;
 }
 
 export async function loadContribution(id: string): Promise<ContributionDetail> {

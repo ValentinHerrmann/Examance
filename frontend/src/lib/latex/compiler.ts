@@ -336,6 +336,9 @@ async function compileMapped(
   const resources = mergeResources(opts.resources ?? []);
   const { logo } = opts;
   const seedAux = opts.seedAux ?? [];
+  // A logo the server cannot resolve travels as a file; its name is reserved, so no exercise file can collide.
+  const serverFiles = logo?.inline && logo.file ? [...resources, logo.file] : resources;
+  const serverLogo = logo?.inline ? undefined : logo;
 
   if (useLocal) {
     try {
@@ -345,12 +348,12 @@ async function compileMapped(
     } catch (err) {
       if (!fallBackToServer(err)) throw err;
       console.warn('[compiler] The browser engine failed; compiling on the server instead:', err);
-      const result = await compileOnServer(latexSource, resources, opts.resourceExerciseIds, logo, seedAux, opts.synctex);
+      const result = await compileOnServer(latexSource, serverFiles, opts.resourceExerciseIds, serverLogo, seedAux, opts.synctex);
       engineFallbackStore.set(true);
       return { ...result, usedFallback: true };
     }
   }
-  return compileOnServer(latexSource, resources, opts.resourceExerciseIds, logo, seedAux, opts.synctex);
+  return compileOnServer(latexSource, serverFiles, opts.resourceExerciseIds, serverLogo, seedAux, opts.synctex);
 }
 
 const POLL_INTERVAL_MS = 1000;
