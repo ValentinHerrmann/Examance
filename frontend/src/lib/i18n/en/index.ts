@@ -41,6 +41,7 @@ import { home } from './home';
 import { rubrics } from './rubrics';
 import { forks } from './forks';
 import { examSharing } from './examSharing';
+import { modules } from './modules';
 
 export const en: Translations = {
     common,
@@ -85,4 +86,5 @@ export const en: Translations = {
     rubrics,
     forks,
     examSharing,
+    modules,
 };

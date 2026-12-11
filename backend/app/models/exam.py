@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 class Exam(Base):
     __tablename__ = "exams"
-    # Partial index on shared exams (migration 0091); declared so autogenerate keeps it.
+    # Partial index on shared exams (migration 0092); declared so autogenerate keeps it.
     __table_args__ = (
         Index(
             "ix_exams_shared",

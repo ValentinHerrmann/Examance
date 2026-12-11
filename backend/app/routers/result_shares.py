@@ -24,7 +24,7 @@ from app.schemas.result_share import (
 )
 from app.services import account_mail, bounces, ephemeral_store, result_deliveries, result_shares
 from app.services import audit as audit_svc
-from app.services.capabilities import mail_configured
+from app.services.capabilities import ensure_module, mail_configured
 from app.services.share_owner import ShareOwner
 
 REVIEW_MAIL_INTERVAL_SECONDS = 3600
@@ -47,6 +47,9 @@ async def create_result_share(
     teacher: TeachingTeacher,
 ) -> ResultShareOut:
     """Store one student's sealed result PDF; sent again under their share id it updates that share in place, so the link stays (issue #310). Allowed in every storage mode: the server can never open it."""
+    ensure_module(teacher, "result_sharing")
+    if body.review_until is not None:
+        ensure_module(teacher, "objections")
     share = await result_shares.create_or_replace(db, teacher.id, ShareOwner.exam(exam.id), body)
     await audit_svc.log(db, request, teacher, "RESULT_SHARED", exam.id)
     return result_shares.to_out(share)

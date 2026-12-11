@@ -6,6 +6,23 @@ import { sessionStore } from '#lib/stores/session';
 import { isStorageMode, storagePolicyStore, type StorageMode } from '#lib/stores/storagePolicy';
 import { safeSessionStorage } from '#lib/utils/storage';
 
+/** App modules a teacher may switch off and an admin may block (issue #219); the catalogue comes from the server (`backend/app/services/app_modules.py`). */
+export type ModuleName = 'courses' | 'gradebook' | 'participation' | 'seating_plans' | 'criterion_sheets' | 'sheet_planning' | 'team_signup' | 'grading' | 'analytics' | 'scans' | 'omr' | 'onscreen_grading' | 'result_sharing' | 'objections' | 'exam_timer';
+
+export interface ModuleState {
+  name: ModuleName;
+  /** The module it sits under in the tree (its first need); null at a root. */
+  parent: ModuleName | null;
+  /** Every module it needs directly; all must be on. */
+  needs: ModuleName[];
+  /** An admin blocked it (or a module it needs): never switchable. */
+  blocked: boolean;
+  /** The teacher's own answer; null = never asked (reads as on). */
+  choice: boolean | null;
+  /** What the app shows. */
+  enabled: boolean;
+}
+
 export type FeatureName = 'server_results' | 'server_latex' | 'exercise_sharing' | 'result_delivery' | 'student_signup' | 'result_mail' | 'result_bounces' | 'training_donation' | 'agent_access' | 'agent_student_data';
 
 /** Side of the grading view that holds the score panel, stamps and zoom controls (issue #328). */
@@ -33,6 +50,10 @@ export interface Capabilities {
   previewDrawnPages?: boolean;
   /** Months after which students without an active course are offered for deletion (issue #374); null = 24. */
   rosterReminderMonths?: number | null;
+  /** App modules in display order (issue #219); absent in an older cache. */
+  modules?: ModuleState[];
+  /** Ask the teacher about modules now (never answered one, not snoozed). */
+  modulesQuestion?: boolean;
 }
 
 const CACHE_KEY = 'bg_capabilities';
@@ -84,6 +105,8 @@ interface CapabilitiesResponse {
   grading_scratch_out?: boolean;
   preview_drawn_pages?: boolean;
   roster_reminder_months?: number | null;
+  modules?: ModuleState[];
+  modules_question?: boolean;
 }
 
 function fromResponse(res: CapabilitiesResponse): Capabilities {
@@ -102,6 +125,8 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
     gradingScratchOut: res.grading_scratch_out !== false,
     previewDrawnPages: res.preview_drawn_pages !== false,
     rosterReminderMonths: typeof res.roster_reminder_months === 'number' ? res.roster_reminder_months : null,
+    modules: Array.isArray(res.modules) ? res.modules.map((m) => ({ ...m, needs: m.needs ?? [] })) : [],
+    modulesQuestion: res.modules_question === true,
   };
 }
 
@@ -163,8 +188,8 @@ export function markShareDefault(value: boolean | null, kind: 'exercise' | 'exam
 }
 
 /** Saves one account preference; the server answers with the capabilities (the one save path of every switch below). */
-async function saveAccountPreference(path: string, body: Record<string, unknown>): Promise<Capabilities> {
-  const caps = fromResponse(await api.put<CapabilitiesResponse>(path, body, { silentError: true }));
+async function saveAccountPreference(path: string, body: Record<string, unknown>, method: 'put' | 'post' = 'put'): Promise<Capabilities> {
+  const caps = fromResponse(await api[method]<CapabilitiesResponse>(path, body, { silentError: true }));
   capabilitiesStore.set(caps);
   return caps;
 }
@@ -184,6 +209,12 @@ export const savePreviewDrawnPages = (value: boolean) => saveAccountPreference('
 
 /** When former students are offered for deletion (issue #374); null restores 24 months. */
 export const saveRosterReminder = (months: number | null) => saveAccountPreference('/user/roster-reminder', { roster_reminder_months: months });
+
+/** Switches app modules on or off (issue #219); the server turns parents on and children off to match. */
+export const saveModuleChoices = (choices: Partial<Record<ModuleName, boolean>>) => saveAccountPreference('/user/modules', { choices });
+
+/** "Ask me later": the module question waits two days. */
+export const snoozeModuleQuestion = () => saveAccountPreference('/user/modules/snooze', {}, 'post');
 
 /** Forgets the answer, e.g. at sign-out: the next account must never start from this one's switches. */
 export function clearCapabilities(): void {

@@ -3,6 +3,7 @@
   import { createAutosave, IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
   import type { ExamRecord } from "#lib/db/schema";
   import { t, locale, translate } from "#lib/i18n";
+  import { moduleOn } from "#lib/modules/modules";
   import { setExamLogo, type ExamLogoChange } from "#lib/latex/logo";
   import { docsHref } from "#lib/help/docsLink";
   import { clampExtraPages, FONT_SIZES, MAX_EXTRA_PAGES, printSettingsOf, spotChoices, type FontSize, type PaperStyle, type PrintLayout, type PrintMode, type StickerSpots } from "#lib/exam/printLayout";
@@ -277,7 +278,8 @@
     <div class="@container flex flex-col gap-5">
       <LayoutTemplateRow current={{ ...current, extraNotes }} onApply={applyTemplate} {copiesUnavailable} onHighlight={light} onShow={showPart} />
 
-      <!-- Each scan aid on its own (issue #272); the corner markers are what Examance's scanner needs, so they carry the grading switch. -->
+      <!-- Each scan aid on its own (issue #272); the corner markers are what Examance's scanner needs, so they carry the grading switch. Without scans (issue #219) only an exam already set up for them shows it. -->
+      {#if $moduleOn("scans") || digitalGrading}
       <section class="flex min-w-0 flex-col gap-2 border-t border-line pt-4" aria-labelledby="layout-grading-heading">
         <SectionHeading id="layout-grading-heading" tag="h3" label={$t("exam.layout.grading.heading")} info={$t("exam.layout.grading.info")} />
         <LayoutChoiceRow id="layout-aids" label={$t("exam.layout.grading.aids")} type="checkbox" columns={4} choices={aidChoices} fallback={$t("exam.layout.grading.aidsText")} onHighlight={light} onShow={showPart} />
@@ -293,6 +295,7 @@
           </div>
         {/if}
       </section>
+      {/if}
 
       <!-- How the copies are made: it changes filler pages, the fold and the sticker fields, so it lives here, not on the Print step (issue #272). -->
       <section class="flex min-w-0 flex-col gap-2 border-t border-line pt-4" aria-labelledby="layout-printing">

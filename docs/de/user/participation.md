@@ -39,6 +39,8 @@ Wird ein Eintrag gleichzeitig auf einem anderen Gerät geändert, liest Examance
 
 ## Sitzplan {#seating}
 
+Der Reiter **Sitzplan** des Kurses zeigt den aktiven Plan nur mit Namen; dort wählen Sie einen anderen Plan, öffnen den Editor und exportieren ihn. Er funktioniert auch ohne Mitarbeitsprotokoll (siehe [Funktionen](./settings#features)).
+
 Im Sitzplan-Editor (Stuhl-Symbol neben dem Ansichtswechsel und oben im bildschirmfüllenden Sitzplan) setzen Sie die Klasse. Die Tische gehören zu einem **Raum**, den Sie einmal anlegen und in jedem Kurs verwenden, der dort unterrichtet wird.
 
 - **Pläne, Plätze und Raum**: Oben wählen Sie den Plan, **benennen ihn um**, machen ihn zum aktiven, legen einen an oder löschen ihn. Darunter zwei Reiter: **Plätze** setzt die Schüler:innen, **Raum** richtet die Tische ein. Änderungen an Plänen und Plätzen bleiben erhalten, bis Sie **Sitzpläne speichern** drücken; **Abbrechen** (oder Schließen) fragt, bevor sie verworfen werden.

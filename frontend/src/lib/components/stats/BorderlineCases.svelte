@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from '#lib/i18n';
   import { fmt } from '#lib/utils/format';
-  import { gradeHref } from '#lib/utils/links';
+  import { examHref, gradeHref } from '#lib/utils/links';
+  import { moduleOn } from '#lib/modules/modules';
   import { gradeColorVar, type BorderlineCase } from '#lib/analytics/gradingKey';
   import { Card } from '#lib/components/ui';
 
@@ -60,7 +61,7 @@
               {@const index = indexOf.get(c.submissionId) ?? 0}
               <li>
                 <a
-                  href={gradeHref(examId, { submissionId: c.submissionId })}
+                  href={$moduleOn('onscreen_grading') ? gradeHref(examId, { submissionId: c.submissionId }) : `${examHref(examId)}/manual`}
                   target="_blank"
                   rel="noopener noreferrer"
                   class="{ROW} rounded-md border border-line px-2 py-1.5 text-xs tabular-nums sm:px-3 sm:text-sm hover:border-line-strong hover:bg-surface-sunken"

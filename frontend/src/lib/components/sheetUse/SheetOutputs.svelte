@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Everything a presentation or project prints or exports, in one menu (issue #387): the sheet of the one graded now, all sheets, a blank sheet, the plan, and the Artemis team file. */
   import { faCalendarDays, faFile, faFileExport, faFileLines, faPrint, faUsers } from "@fortawesome/free-solid-svg-icons";
+  import { moduleOn } from "#lib/modules/modules";
   import { t } from "#lib/i18n";
   import { get } from "svelte/store";
   import { fmt } from "#lib/utils/format";
@@ -71,7 +72,9 @@
     </MenuItem>
     <MenuItem icon={faUsers} onSelect={() => { close(); void printFor(ordered.flatMap((r) => r.studentIds), title); }}>{$t("gradebook.sheetUse.printAll")}</MenuItem>
     <MenuItem icon={faFileLines} onSelect={() => { close(); void printBlank(); }}>{$t("gradebook.sheetUse.printBlank")}</MenuItem>
-    <MenuItem icon={faCalendarDays} onSelect={() => { close(); void printPlan(); }}>{$t("gradebook.sheetUse.printPlan")}</MenuItem>
+    {#if $moduleOn("sheet_planning")}
+      <MenuItem icon={faCalendarDays} onSelect={() => { close(); void printPlan(); }}>{$t("gradebook.sheetUse.printPlan")}</MenuItem>
+    {/if}
     <MenuItem icon={faFileExport} disabled={!items[0]?.teams?.length} onSelect={() => { close(); exporter?.run(); }}>{$t("gradebook.teams.artemis.export")}</MenuItem>
   {/snippet}
 </Menu>

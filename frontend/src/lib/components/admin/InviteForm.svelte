@@ -63,7 +63,7 @@
     <FeatureSwitches
       {features}
       disabled={busy}
-      onChange={(key, value) => (features = { ...features, [key]: value })}
+      onChange={(change) => (features = { ...features, ...change })}
     />
   </fieldset>
 

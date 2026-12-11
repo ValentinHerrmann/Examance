@@ -17,9 +17,11 @@
     onSymbols: () => void;
     /** Exports the shown seating plan; absent while there is nothing to export. */
     onExport?: () => void;
+    /** Seating plans are an app module of their own (issue #219); without it only the list shows. */
+    seating?: boolean;
   }
 
-  let { periods, period, view, readonly, onPeriod, onList, onSeating, onSeatingPlans, onSymbols, onExport }: Props = $props();
+  let { periods, period, view, readonly, onPeriod, onList, onSeating, onSeatingPlans, onSymbols, onExport, seating = true }: Props = $props();
 </script>
 
 {#if period}
@@ -31,14 +33,16 @@
     {/snippet}
   </Field>
 {/if}
+{#if seating}
 <div class="flex gap-1" role="group" aria-label={$t("participation.view.label")}>
   <Button iconOnly variant="outlined" severity="secondary" icon={faList} pressed={view === "list"} ariaLabel={$t("participation.view.list")} title={$t("participation.view.list")} onClick={onList} />
   <Button iconOnly variant="outlined" severity="secondary" icon={faTableCells} pressed={view === "seating"} ariaLabel={$t("participation.view.seating")} title={$t("participation.view.seating")} onClick={onSeating} />
 </div>
-{#if !readonly || onExport}
+{/if}
+{#if !readonly || (seating && onExport)}
   <div class="flex gap-1">
-    {#if !readonly}<Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={onSeatingPlans} />{/if}
-    {#if onExport}<Button iconOnly variant="outlined" severity="secondary" icon={faDownload} ariaLabel={$t("participation.export.title")} title={$t("participation.export.title")} onClick={onExport} />{/if}
+    {#if !readonly && seating}<Button iconOnly variant="outlined" severity="secondary" icon={faChair} ariaLabel={$t("participation.seatingPlans")} title={$t("participation.seatingPlans")} onClick={onSeatingPlans} />{/if}
+    {#if seating && onExport}<Button iconOnly variant="outlined" severity="secondary" icon={faDownload} ariaLabel={$t("participation.export.title")} title={$t("participation.export.title")} onClick={onExport} />{/if}
     {#if !readonly}<Button iconOnly variant="outlined" severity="secondary" icon={faSliders} ariaLabel={$t("participation.symbols.open")} title={$t("participation.symbols.open")} onClick={onSymbols} />{/if}
   </div>
 {/if}

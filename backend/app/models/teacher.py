@@ -117,6 +117,12 @@ class Teacher(Base):
     layout_templates: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     # Room layouts (tables and board side) the seating plans link to; plaintext, no pupil data. Null = none.
     room_layouts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    # App modules an admin blocked for this account (issue #219, app/services/app_modules.py); null = none.
+    blocked_modules: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # The teacher's own on/off per app module; a missing name was never asked (reads as on). Null = never asked.
+    module_choices: Mapped[dict[str, bool] | None] = mapped_column(JSON, nullable=True)
+    # "Ask me later" on the module question: not asked again before this time.
+    modules_snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

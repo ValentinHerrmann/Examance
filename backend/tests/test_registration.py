@@ -53,6 +53,8 @@ ADMIN_DOMAINS = "/api/v1/admin/allowed-domains"
 WRONG_PASSWORD = "not-the-password-1"  # noqa: S105 - test fixture credential
 # The AI-agent switches stay off unless an admin turns them on (issue #361).
 AGENT_OFF = {"agent_access": False, "agent_student_data": False}
+# No app module hidden unless an admin hides one (issue #219).
+NOTHING_BLOCKED: dict[str, list[str]] = {"blocked_modules": []}
 ALL_FEATURES = {
     "server_results": True,
     "server_latex": True,
@@ -60,6 +62,7 @@ ALL_FEATURES = {
     "result_delivery": True,
     "student_signup": True,
     **AGENT_OFF,
+    **NOTHING_BLOCKED,
 }
 
 
@@ -675,6 +678,7 @@ async def test_feature_switches_drive_the_account_capabilities(
         "result_delivery": True,
         "student_signup": True,
         **AGENT_OFF,
+        **NOTHING_BLOCKED,
     }
     caps = await capabilities()
     assert caps["allowed_storage_modes"] == ["hybrid"]
@@ -735,6 +739,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "result_delivery": True,
         "student_signup": True,
         **AGENT_OFF,
+        **NOTHING_BLOCKED,
     }
 
     async def listed() -> set[str]:
@@ -753,6 +758,7 @@ async def test_allowed_domain_can_be_listed_updated_and_removed(
         "result_delivery": True,
         "student_signup": True,
         **AGENT_OFF,
+        **NOTHING_BLOCKED,
     }
 
     removed = await client.delete(f"{ADMIN_DOMAINS}/{entry['id']}")

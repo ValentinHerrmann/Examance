@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   /** The home page's newest exams (issue #375): each with the step it continues at, as in the exam list. */
   import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -32,7 +33,8 @@
         submissionCount: stats ? (s?.submissionCount ?? 0) : undefined,
         gradedCount: stats ? (s?.count ?? 0) : undefined,
       }),
-      exam.digitalGrading
+      exam.digitalGrading,
+      $moduleOn,
     );
     return { href: examStepHref(exam.id, step), label: EXAM_STEPS.find((x) => x.step === step)?.labelKey };
   }

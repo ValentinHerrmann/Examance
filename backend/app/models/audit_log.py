@@ -98,7 +98,7 @@ class AuditLog(Base):
             # Team sign-up links opened and closed (issue #434, migration 0090).
             "TEAM_SIGNUP_OPENED",
             "TEAM_SIGNUP_CLOSED",
-            # Exam sharing and forks (issue #251, migration 0091).
+            # Exam sharing and forks (issue #251, migration 0092).
             "EXAM_SHARED",
             "EXAM_UNSHARED",
             "EXAM_COPIED",

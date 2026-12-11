@@ -33,8 +33,8 @@
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
   import { courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
-  import { sheetScopeKey } from "#lib/crypto/stickerKey";
   import { compareText } from "#lib/utils/listSort";
+  import { moduleOn } from "#lib/modules/modules";
 
   let courseId = $derived(page.params.id ?? "");
   let data = $state.raw<GradebookData | null>(null);
@@ -88,16 +88,8 @@
   /** A criterion sheet's columns live on their presentation's page (issue #387). */
   const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
 
-  /** A bounce forward names a sheet use only by its scope key (issue #427): find the use and open its Send tab, else drop the parameter. */
-  async function openSentSheet(items: readonly GradeItemRecord[], scope: string) {
-    const uses = new Map(items.filter((i) => i.rubric).map((i) => [groupOf(i), i]));
-    for (const [group, item] of uses) {
-      if ((await sheetScopeKey(group)) === scope) return openSheetUse(item, { tab: "send" }); // NOSONAR: one key at a time, stops at the match
-    }
-    const url = new URL(page.url.href);
-    url.searchParams.delete("sheet");
-    return goto(url, { replace: true });
-  }
+  /** New grade offers criterion sheets and participation only with their app modules (issue #219). */
+  let methods = $derived((["direct", "sheet", "participation", "import"] as const).filter((m) => (m !== "sheet" || $moduleOn("criterion_sheets")) && (m !== "participation" || $moduleOn("participation"))));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
@@ -304,14 +296,6 @@
     });
   });
 
-  // A bounce forward lands here with ?sheet=<scope key>.
-  $effect.pre(() => {
-    const scope = page.url.searchParams.get("sheet");
-    const d = data;
-    if (!scope || !d) return;
-    untrack(() => void openSentSheet(d.items, scope));
-  });
-
   // Each term's report-grade item, generated until it gets its first grade.
   $effect.pre(() => {
     const d = data;
@@ -411,7 +395,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} {startYear} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} {startYear} {methods} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}

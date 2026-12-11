@@ -15,8 +15,9 @@ import { keptRecordOpen, loadReviewOverview, openRowCount } from '#lib/sharing/r
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { mapInBatches } from '#lib/utils/batches';
 import type { ExamStats } from '#lib/utils/examStats';
-import { courseGradesHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
+import { courseGradesHref, examHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
+import type { ModuleName } from '#lib/stores/capabilities';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
@@ -42,6 +43,10 @@ export interface HomeTask {
   title?: string;
   /** ISO date shown beside the title (a presentation's next day). */
   date?: string;
+  /** App modules the task needs beyond its kind's (issue #219): sheet uses and plain grade items differ. */
+  modules?: ModuleName[];
+  /** Where the task leads without on-screen grading (typing the points of scanned papers graded with pen). */
+  paperHref?: string;
 }
 
 /** The course, grade item and grade entry reads; a null one failed (its figures are missing, not zero). */
@@ -89,13 +94,30 @@ export function recentExams<T extends ExamRecord>(exams: readonly T[]): T[] {
   return [...live.filter((e) => e.isFavorite), ...live.filter((e) => !e.isFavorite)].slice(0, RECENT_EXAMS);
 }
 
+/** The app module a task kind belongs to (issue #219): its task disappears with it. */
+const TASK_MODULES: Partial<Record<HomeTaskKind, ModuleName>> = {
+  ungraded: 'scans',
+  objections: 'objections',
+  former: 'courses',
+};
+
+/** Tasks of modules this account shows; without on-screen grading, ungraded scans lead to typing the points. */
+export function shownTasks(tasks: readonly HomeTask[], moduleOn: (name: ModuleName) => boolean): HomeTask[] {
+  return tasks
+    .filter((task) => {
+      const needs = [TASK_MODULES[task.kind], ...(task.modules ?? [])].filter((m): m is ModuleName => !!m);
+      return needs.every((m) => moduleOn(m));
+    })
+    .map((task) => (task.paperHref && !moduleOn('onscreen_grading') ? { ...task, href: task.paperHref } : task));
+}
+
 /** Ungraded scans per live exam, exams past their retention date, and former students due for deletion. */
 export function baseTasks(exams: readonly ExamRecord[], stats: Map<string, ExamStats> | null, roster: RosterData | null, reminderMonths: number | null | undefined): HomeTask[] {
   const tasks: HomeTask[] = [];
   for (const exam of exams) {
     const s = stats?.get(exam.id);
     const open = s ? s.submissionCount - s.count : 0;
-    if (!exam.archivedAt && open > 0) tasks.push({ kind: 'ungraded', count: open, href: gradeHref(exam.id, { ungraded: true }), title: exam.title });
+    if (!exam.archivedAt && open > 0) tasks.push({ kind: 'ungraded', count: open, href: gradeHref(exam.id, { ungraded: true }), paperHref: `${examHref(exam.id)}/manual`, title: exam.title });
   }
   const expired = exams.filter((e) => e.retentionUntil && checkRetention(e.retentionUntil).isExpired).length;
   if (expired) tasks.push({ kind: 'retention', count: expired, href: '/exams' });
@@ -123,20 +145,23 @@ export function sheetUseTasks(items: readonly GradeItemRecord[], entries: readon
     const active = membersOf(first.courseId, roster).filter((m) => isActive(m.enrolment)).map((m) => m.student.id);
     const title = `${first.rubric?.sheetName ?? first.title ?? ''} (${live.get(first.courseId)?.title ?? ''})`;
     const page = (tab: 'grade' | 'plan') => (first.rubric ? sheetUseHref(first.courseId, group, { tab }) : `${courseGradesHref(first.courseId)}?grade=${encodeURIComponent(first.id)}`);
+    // A sheet use lives under criterion sheets, a plain presentation or project in the gradebook (issue #219).
+    const owner: ModuleName[] = first.rubric ? ['courses', 'criterion_sheets'] : ['gradebook'];
+    const planned: ModuleName[] = first.rubric ? [...owner, 'sheet_planning'] : owner;
     const slots = planRows({ teams: first.teams ?? [], schedule: first.schedule ?? [] }, active).filter((r) => r.studentIds.length && r.slot.date);
     const todays = slots.filter((r) => r.slot.date === today).length;
     if (todays) {
-      tasks.push({ kind: 'today', count: todays, href: page('grade'), title });
+      tasks.push({ kind: 'today', count: todays, href: page('grade'), title, modules: planned });
       continue;
     }
     const started = active.some((sid) => unit.some((i) => { const e = entryOf(i.id, sid); return !!e && (e.value !== undefined || !!e.symbol || !!e.criteria); }));
     const open = active.filter((sid) => !studentDone(unit, entryOf, sid)).length;
     if (started && open) {
-      tasks.push({ kind: 'partlyGraded', count: open, href: page('grade'), title });
+      tasks.push({ kind: 'partlyGraded', count: open, href: page('grade'), title, modules: owner });
       continue;
     }
     const week = slots.filter((r) => (r.slot.date ?? '') > today && (r.slot.date ?? '') <= end);
-    if (week.length) tasks.push({ kind: 'week', count: week.length, href: page('plan'), title, date: columnDate(week.map((r) => r.slot)) });
+    if (week.length) tasks.push({ kind: 'week', count: week.length, href: page('plan'), title, date: columnDate(week.map((r) => r.slot)), modules: planned });
   }
   return tasks;
 }

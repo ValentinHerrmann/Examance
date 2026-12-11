@@ -18,6 +18,8 @@ export const gradebook = {
         students: 'Schüler',
         grades: 'Noten und Leistungsnachweise',
         participation: 'Mitarbeit',
+        sheets: 'Bewertungsbögen',
+        seating: 'Sitzplan',
     },
     empty: {
         title: 'Noch kein Bewertungsschema',
@@ -423,7 +425,7 @@ export const gradebook = {
     },
     sheetUse: {
         title: 'Präsentation',
-        back: 'Zu den Noten',
+        back: 'Zu den Bewertungsbögen',
         missing: 'Diese Präsentation gibt es nicht mehr.',
         tabs: { sheet: 'Bogen', plan: 'Plan', grade: 'Bewerten', results: 'Ergebnisse', send: 'Senden', settings: 'Einstellungen' },
         send: {
@@ -459,6 +461,14 @@ export const gradebook = {
         column: 'Spalte',
         delete: 'Präsentation löschen',
         deleteMessage: 'Alle {count} Spalten mit ihren Noten kommen in den Papierkorb ({days} Tage).',
+    },
+    sheetList: {
+        title: 'Bewertungsbögen',
+        new: 'Neu mit Bewertungsbogen',
+        emptyTitle: 'Noch keine Bewertung mit Bogen',
+        emptyBody: 'Präsentationen, Projekte und praktische Leistungen bewerten Sie hier mit einem Bewertungsbogen aus Ihrer Bibliothek: mit Plan, Gruppen und Terminen.',
+        progress: '{graded} von {total} bewertet',
+        scheme: 'Notenskala',
     },
     newGrade: {
         toPlan: 'Weiter zum Plan',

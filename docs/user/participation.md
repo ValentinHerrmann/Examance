@@ -39,6 +39,8 @@ If a note is changed on another device at the same time, Examance reads it again
 
 ## Seating plan {#seating}
 
+The course's **Seating plan** tab shows the active plan with names only, lets you choose another plan, open the editor and export it; it works without the participation log (see [Features](./settings#features)).
+
 In the seating plan editor (chair icon beside the view switch, and at the top of the full-screen seating plan) you seat the class. The tables belong to a **room**, which you set up once and reuse in every course taught there.
 
 - **Plans, Seats and Room**: at the top you choose the plan, **Rename** it, make it the active one, add one or delete it. Below, two tabs: **Seats** places the students, **Room** sets up the tables. Changes to plans and seats are kept until you press **Save seating plans**; **Cancel** (or closing) asks before it drops them.

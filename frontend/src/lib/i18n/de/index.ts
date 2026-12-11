@@ -41,6 +41,7 @@ import { home } from './home';
 import { rubrics } from './rubrics';
 import { forks } from './forks';
 import { examSharing } from './examSharing';
+import { modules } from './modules';
 
 export const de = {
     common,
@@ -85,4 +86,5 @@ export const de = {
     rubrics,
     forks,
     examSharing,
+    modules,
 } as const;

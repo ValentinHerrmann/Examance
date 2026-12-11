@@ -10,7 +10,8 @@
   import HomeCourses from "#lib/components/home/HomeCourses.svelte";
   import HomeRecentExams from "#lib/components/home/HomeRecentExams.svelte";
   import HomeTasks from "#lib/components/home/HomeTasks.svelte";
-  import { homeView, loadHome, type HomeParts } from "#lib/home/homeData";
+  import { homeView, loadHome, shownTasks, type HomeParts } from "#lib/home/homeData";
+  import { moduleOn } from "#lib/modules/modules";
   import { scheduleExamMirror } from "#lib/services/examSync";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { awaitSessionReady, isUnlocked, sessionStore } from "#lib/stores/session";
@@ -68,8 +69,10 @@
       <OnboardingEmptyState onAdded={refresh} />
     {:else}
       <div class="flex flex-col gap-8" aria-busy={view.loading}>
-        <HomeTasks tasks={view.tasks} loading={view.loading} />
-        <HomeCourses courses={view.courses} total={view.courseCount} loading={view.rosterLoading} />
+        <HomeTasks tasks={shownTasks(view.tasks, $moduleOn)} loading={view.loading} />
+        {#if $moduleOn("courses")}
+          <HomeCourses courses={view.courses} total={view.courseCount} loading={view.rosterLoading} />
+        {/if}
         <HomeRecentExams exams={view.exams} total={view.examCount} stats={view.stats} studentCounts={view.studentCounts} loading={view.examsLoading} countsLoading={view.countsLoading} />
       </div>
     {/if}

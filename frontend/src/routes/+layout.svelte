@@ -71,6 +71,9 @@
   import LatexDownloadProgress from "#lib/components/latex/LatexDownloadProgress.svelte";
   import HelpModal from "#lib/components/help/HelpModal.svelte";
   import ShareQuestionHost from "#lib/components/exercise-library/ShareQuestionHost.svelte";
+  import ModuleQuestionModal from "#lib/components/modules/ModuleQuestionModal.svelte";
+  import ModuleOffNotice from "#lib/components/modules/ModuleOffNotice.svelte";
+  import { moduleOn, modulesForPath } from "#lib/modules/modules";
   import { helpSeen, helpStore, openHelp, toggleHelp } from "#lib/stores/helpStore";
   import { locale, t, translate } from "#lib/i18n";
 
@@ -104,6 +107,8 @@
   let hybridWithoutResults = $derived(
     workspaceReady && $storagePolicyStore.storageMode === "hybrid" && localResults === 0,
   );
+  // A page of a switched-off app module (issue #219) shows a notice instead.
+  let moduleOff = $derived(workspaceReady ? (modulesForPath(page.url.pathname, page.url.search).find((m) => !$moduleOn(m)) ?? null) : null);
   let mustChooseMode = $derived(
     $workspaceStatusStore.state === "needs-choice" && page.url.pathname !== "/unlock",
   );
@@ -448,6 +453,8 @@
         </PageShell>
       {:else if holdRoute}
         <!-- A teaching route while the role is unknown, or for an admin (redirected below). -->
+      {:else if moduleOff}
+        <ModuleOffNotice name={moduleOff} />
       {:else}
         {@render children?.()}
       {/if}
@@ -470,6 +477,8 @@
   <ShareQuestionHost />
 
   <StorageChoiceModal isOpen={mustChooseMode} />
+
+  <ModuleQuestionModal active={workspaceReady && !interruptedSwitch && $requestedModeSwitch === null} />
 </div>
 
 {#if $switchRunningElsewhere}

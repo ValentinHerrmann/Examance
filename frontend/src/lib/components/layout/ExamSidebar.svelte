@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { moduleOn } from "#lib/modules/modules";
   import { faAnglesLeft, faAnglesRight, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { examCourse } from "#lib/utils/examLabel";
@@ -23,7 +24,7 @@
     $derived($sidebarPreference === "collapsed" ||
     ($sidebarPreference === null && (!$isXl || isGradeActive)));
 
-  let items = $derived(examNavItems(context.examId, pathname, context.exam?.digitalGrading));
+  let items = $derived(examNavItems(context.examId, pathname, context.exam?.digitalGrading, $moduleOn));
   let exam = $derived(context.exam);
   let course = $derived(exam ? examCourse(exam) : "");
   let metaLines = $derived(exam ? [exam.testart, [course, exam.fach].filter(Boolean).join(", "), exam.datum].filter(Boolean) : []);

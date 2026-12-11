@@ -61,6 +61,7 @@ export const participation = {
         front: 'Tafel',
         emptyTitle: 'Noch kein Sitzplan',
         emptyBody: 'Legen Sie einen Sitzplan an, um Mitarbeit direkt am Platz einzutragen.',
+        emptyBodyPlain: 'Legen Sie einen Sitzplan mit Raum und Tischen an und setzen Sie die Schüler:innen.',
         noTablesTitle: 'Noch keine Tische in diesem Plan',
         noTablesBody: 'Richten Sie im Sitzplan-Editor auf dem Reiter „Raum“ die Tische ein und setzen Sie dann die Schüler:innen.',
         edit: 'Sitzplan anlegen',

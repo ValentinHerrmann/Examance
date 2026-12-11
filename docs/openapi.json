@@ -10775,6 +10775,116 @@
         }
       }
     },
+    "/api/v1/user/modules": {
+      "put": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Set Module Choices",
+        "description": "Switch app modules on or off for this account (issue #219); parents and children follow. Answers the module question.",
+        "operationId": "set_module_choices_api_v1_user_modules_put",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleChoicesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/user/modules/snooze": {
+      "post": {
+        "tags": [
+          "user"
+        ],
+        "summary": "Snooze Module Question",
+        "description": "\"Ask me later\": the module question waits two days (issue #219).",
+        "operationId": "snooze_module_question_api_v1_user_modules_snooze_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/user/purge-server-student-data": {
       "post": {
         "tags": [
@@ -14962,12 +15072,20 @@
             "type": "boolean",
             "title": "Agent Student Data",
             "default": false
+          },
+          "blocked_modules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Blocked Modules"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "AccountFeatures",
-        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), student_signup (team sign-up links, issue #434), agent_access and agent_student_data (MCP bridge, issue #361; off by default)."
+        "description": "The per-account admin switches (app/services/capabilities.py): server_results (\"all-server\" allowed), server_latex (server-side compile), exercise_sharing (sharing/copying, issue #65), result_delivery (Artemis / e-mail delivery, issue #209), student_signup (team sign-up links, issue #434), agent_access and agent_student_data (MCP bridge, issue #361; off by default), blocked_modules (issue #219)."
       },
       "AccountFeaturesUpdate": {
         "properties": {
@@ -15047,6 +15165,21 @@
               }
             ],
             "title": "Agent Student Data"
+          },
+          "blocked_modules": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Modules"
           }
         },
         "additionalProperties": false,
@@ -16484,6 +16617,18 @@
               }
             ],
             "title": "Roster Reminder Months"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ModuleState"
+            },
+            "type": "array",
+            "title": "Modules"
+          },
+          "modules_question": {
+            "type": "boolean",
+            "title": "Modules Question",
+            "default": false
           }
         },
         "type": "object",
@@ -22628,6 +22773,79 @@
           "remaining_backup_codes"
         ],
         "title": "MfaStatusResponse"
+      },
+      "ModuleChoicesUpdate": {
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Choices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "choices"
+        ],
+        "title": "ModuleChoicesUpdate"
+      },
+      "ModuleState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "blocked": {
+            "type": "boolean",
+            "title": "Blocked"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "parent",
+          "blocked",
+          "choice",
+          "enabled"
+        ],
+        "title": "ModuleState",
+        "description": "One app module for this account (issue #219, app/services/app_modules.py)."
       },
       "NetworkInfo": {
         "properties": {

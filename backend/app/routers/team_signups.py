@@ -20,7 +20,7 @@ from app.schemas.team_signup import (
 )
 from app.services import audit as audit_svc
 from app.services import sealed_rows, team_signups
-from app.services.capabilities import require_student_signup
+from app.services.capabilities import ensure_module, require_student_signup
 from app.services.share_owner import ShareOwner
 
 _HEX64 = r"^[0-9a-f]{64}$"
@@ -53,6 +53,8 @@ async def put_signup_link(
     body: SignupLinkWrite, request: Request, db: DB, owner: SignupOwner, teacher: SignupTeacher
 ) -> SignupLinkOut:
     """Open the sheet use's link (a new id closes the old one) or change its settings and sealed header."""
+    # Collects students' data through a public page: an admin may block it (issue #219).
+    ensure_module(teacher, "team_signup")
     existing = await team_signups.get_link(db, owner)
     link = await team_signups.put_link(db, teacher.id, owner, body)
     if existing is None or existing.id != link.id:

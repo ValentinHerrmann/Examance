@@ -1,13 +1,22 @@
 <script lang="ts">
-  /** A course's route tabs (issues #374, #375, #389): the gradebook first, then participation, then the class list; the page's buttons on the same row. */
+  /** A course's route tabs (issues #374, #375, #389, #219): grades, criterion sheets, participation and seating plan as their app modules allow, then the class list; the page's buttons on the same row. */
   import type { Snippet } from "svelte";
-  import { faChartColumn, faHand, faUsers } from "@fortawesome/free-solid-svg-icons";
+  import { faChair, faChartColumn, faClipboardList, faHand, faUsers, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Tabs } from "#lib/components/ui";
-  import { courseGradesHref, courseHref, courseParticipationHref } from "#lib/utils/links";
+  import { courseTabsShown, moduleOn } from "#lib/modules/modules";
+  import { courseGradesHref, courseHref, courseParticipationHref, courseSeatingHref, courseSheetsHref, type CourseTab } from "#lib/utils/links";
 
   /** `actions` sit right of the tabs, so the page needs no extra row for its buttons. */
-  let { courseId, active, actions = undefined }: { courseId: string; active: "students" | "grades" | "participation"; actions?: Snippet } = $props();
+  let { courseId, active, actions = undefined }: { courseId: string; active: CourseTab; actions?: Snippet } = $props();
+
+  const TABS: Record<CourseTab, { href: (id: string) => string; icon: IconDefinition }> = {
+    grades: { href: courseGradesHref, icon: faChartColumn },
+    sheets: { href: (id) => courseSheetsHref(id), icon: faClipboardList },
+    participation: { href: (id) => courseParticipationHref(id), icon: faHand },
+    seating: { href: courseSeatingHref, icon: faChair },
+    students: { href: courseHref, icon: faUsers },
+  };
 </script>
 
 <div class="mb-2 flex flex-wrap items-end gap-x-4 gap-y-2 xl:mb-3">
@@ -16,11 +25,7 @@
     class="min-w-0 flex-1"
     label={$t("gradebook.tabs.label")}
     value={active}
-    items={[
-      { id: "grades", label: $t("gradebook.tabs.grades"), href: courseGradesHref(courseId), icon: faChartColumn },
-      { id: "participation", label: $t("gradebook.tabs.participation"), href: courseParticipationHref(courseId), icon: faHand },
-      { id: "students", label: $t("gradebook.tabs.students"), href: courseHref(courseId), icon: faUsers },
-    ]}
+    items={courseTabsShown($moduleOn).map((id) => ({ id, label: $t(`gradebook.tabs.${id}`), href: TABS[id].href(courseId), icon: TABS[id].icon }))}
   />
   {#if actions}<div class="flex flex-wrap items-center gap-2 pb-1">{@render actions()}</div>{/if}
 </div>

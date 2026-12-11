@@ -13,8 +13,8 @@ export function pickVersions<T extends { id: string }>(all: readonly T[], select
     return wanted.length ? wanted : [...all];
 }
 
-/** The parts of an exam's raw export (modal and Archive tab); `tr` is the reactive `$t` of the caller, so a language switch updates the labels. */
-export function examExportOptions(withheld: boolean, tr: (key: any, params?: any) => string, versions: readonly ExamVersion[] = []): ExportOption[] {
+/** The parts of an exam's raw export (modal and Archive tab); `tr` is the reactive `$t` of the caller, so a language switch updates the labels. Without `scans` (app module, issue #219) there are no graded papers to export. */
+export function examExportOptions(withheld: boolean, tr: (key: any, params?: any) => string, versions: readonly ExamVersion[] = [], scans = true): ExportOption[] {
     const versionTiles: ExportOption[] =
         versions.length > 1
             ? versions.map((v) => ({
@@ -24,9 +24,14 @@ export function examExportOptions(withheld: boolean, tr: (key: any, params?: any
                   disabled: withheld,
               }))
             : [];
+    const graded: ExportOption[] = scans
+        ? [
+              { key: 'graded', label: tr('export.exam.options.graded'), hint: tr('export.exam.options.gradedHint') },
+              { key: 'gradedCombined', label: tr('export.exam.options.gradedCombined'), hint: tr('export.exam.options.gradedCombinedHint') },
+          ]
+        : [];
     return [
-        { key: 'graded', label: tr('export.exam.options.graded'), hint: tr('export.exam.options.gradedHint') },
-        { key: 'gradedCombined', label: tr('export.exam.options.gradedCombined'), hint: tr('export.exam.options.gradedCombinedHint') },
+        ...graded,
         {
             key: 'latex',
             label: tr('export.exam.options.latex'),

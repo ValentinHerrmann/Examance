@@ -1,7 +1,8 @@
 <script lang="ts" generics="T extends { id: string; features: AccountFeatures }">
   // Admin list with one set of feature switches per row (issue #53): cards below `xl`, a table from `xl` (six switch columns do not fit a 1024 px iPad). Callers fill the name, extra columns and actions; the switch columns, headers and row-busy rule live here.
   import type { Snippet } from "svelte";
-  import { ACCOUNT_FEATURES, FEATURE_COLUMNS, type AccountFeature, type AccountFeatures } from "#lib/api/admin";
+  import { ACCOUNT_FEATURES, FEATURE_COLUMNS, type AccountFeatures } from "#lib/api/admin";
+  import ModuleBlocks from "./ModuleBlocks.svelte";
   import { t } from "#lib/i18n";
   import { Switch, TableScroller } from "#lib/components/ui";
   import FeatureSwitches from "./FeatureSwitches.svelte";
@@ -18,7 +19,7 @@
     actionsBesideName?: boolean;
     /** A row whose request is running: its switches are disabled. */
     disabled: (row: T) => boolean;
-    onToggle: (row: T, key: AccountFeature, value: boolean) => void;
+    onToggle: (row: T, change: Partial<AccountFeatures>) => void;
     identity: Snippet<[T]>;
     /** `card` true: inline pieces for the card's meta line; false: `<td>`s for the table. */
     meta?: Snippet<[T, boolean]>;
@@ -44,7 +45,7 @@
         features={row.features}
         disabled={disabled(row)}
         compact
-        onChange={(key, value) => onToggle(row, key, value)}
+        onChange={(change) => onToggle(row, change)}
       />
       {#if !actionsBesideName}{@render actions(row, true)}{/if}
     </li>
@@ -59,6 +60,7 @@
         <tr>
           {#each headers as header (header)}<th>{header}</th>{/each}
           {#each ACCOUNT_FEATURES as key (key)}<th>{$t(FEATURE_COLUMNS[key])}</th>{/each}
+          <th>{$t("modules.admin.heading")}</th>
           <th><span class="sr-only">{$t("admin.accounts.columnActions")}</span></th>
         </tr>
       </thead>
@@ -73,10 +75,19 @@
                   checked={row.features[key]}
                   disabled={disabled(row)}
                   ariaLabel={`${$t(FEATURE_COLUMNS[key])}: ${rowLabel(row)}`}
-                  onChange={(value) => onToggle(row, key, value)}
+                  onChange={(value) => onToggle(row, { [key]: value })}
                 />
               </td>
             {/each}
+            <td>
+              <ModuleBlocks
+                variant="button"
+                name={rowLabel(row)}
+                blocked={row.features.blocked_modules}
+                disabled={disabled(row)}
+                onChange={(list) => onToggle(row, { blocked_modules: list })}
+              />
+            </td>
             <td class="text-right whitespace-nowrap">{@render actions(row, false)}</td>
           </tr>
         {/each}
