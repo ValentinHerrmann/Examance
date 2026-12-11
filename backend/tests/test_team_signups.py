@@ -202,3 +202,33 @@ async def test_blocked_module_refuses_a_new_link(client: AsyncClient, db: AsyncS
     resp = await client.put(_base(course_id), json=_link(os.urandom(32)))
     assert resp.status_code == 403
     assert resp.headers.get("code") == "ERR_FEATURE_NOT_ALLOWED"
+
+
+@pytest.mark.asyncio
+async def test_a_repeated_submission_succeeds_again_without_a_second_team(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression: a phone that lost the first answer and sent the same team again was told a member is "already taken"."""
+    await sign_in(client, db, "signup-repeat@example.com")
+    course_id = await _course(client)
+    lookup = os.urandom(32)
+    body = _link(lookup, codes_required=True)
+    assert (await client.put(_base(course_id), json=body)).status_code == 200
+    link_id = uuid.UUID(str(body["id"]))
+    hashes = [team_signups.code_hash(link_id, "ABCDEFGH")]
+    assert (await client.post(_base(course_id) + "/codes", json={"code_hashes": hashes})).json() == 1
+    cookies = dict(client.cookies)
+
+    client.cookies.clear()
+    url = f"/api/v1/signups/{link_id}/submit"
+    team = _team(lookup, [A, B], "ABCD-EFGH")
+    assert (await client.post(url, json=team)).status_code == 204
+    # Same id again, its code already spent: accepted, nothing new stored.
+    assert (await client.post(url, json=team)).status_code == 204
+    # A different id for the same members is still refused.
+    assert (await client.post(url, json={**team, "id": str(uuid.uuid4())})).status_code in (403, 409)
+
+    client.cookies.update(cookies)
+    got = (await client.get(_base(course_id))).json()
+    assert len(got["submissions"]) == 1
+    assert got["claims"] == [A, B]

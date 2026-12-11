@@ -8,7 +8,7 @@ import {
   newShareLink,
   normalizeCode,
   openSealedShare,
-  parseShareFragment,
+  parseShareLink,
   sealShare,
   shareUrl,
 } from '#lib/sharing/shareCrypto';
@@ -23,16 +23,36 @@ describe('result share links (issue #207)', () => {
     const link = newShareLink();
     const url = shareUrl('https://app.example', link);
     expect(url.startsWith('https://app.example/result#')).toBe(true);
-    const parsed = parseShareFragment(new URL(url).hash);
+    const parsed = parseShareLink(new URL(url).hash);
     expect(parsed?.shareId).toBe(link.shareId);
     expect(parsed?.token).toEqual(link.token);
   });
 
   it('rejects incomplete fragments', () => {
     const link = newShareLink();
-    expect(parseShareFragment(`#${link.shareId}`)).toBeNull();
-    expect(parseShareFragment('#not-a-uuid.AAAA')).toBeNull();
-    expect(parseShareFragment(`#${link.shareId}.AAAA`)).toBeNull();
+    expect(parseShareLink(`#${link.shareId}`)).toBeNull();
+    expect(parseShareLink('#not-a-uuid.AAAA')).toBeNull();
+    expect(parseShareLink(`#${link.shareId}.AAAA`)).toBeNull();
+    // A token that runs on is damaged, not complete.
+    expect(parseShareLink(`${shareUrl('https://app.example', link)}A`)).toBeNull();
+  });
+
+  it('reads links that were damaged on their way to the student', () => {
+    const link = newShareLink();
+    const url = shareUrl('https://app.example', link);
+    const fragment = url.slice(url.indexOf('#') + 1);
+    for (const damaged of [
+      url.replace('#', '%23'),
+      url.replace('#', '%2523'),
+      `${url})`,
+      `${url}.`,
+      `${url}?utm_source=mail`,
+      `https://app.example/Result#${fragment.toUpperCase().slice(0, 36)}${fragment.slice(36)}`,
+    ]) {
+      const parsed = parseShareLink(damaged);
+      expect(parsed?.shareId, damaged).toBe(link.shareId);
+      expect(parsed?.token, damaged).toEqual(link.token);
+    }
   });
 
   it('derives a lookup the server can only compare, not reverse', async () => {

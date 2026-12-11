@@ -108,9 +108,13 @@ Frontend on Cloudflare Pages, proxied DNS, the backend behind Caddy with a Cloud
 
 api.new.example.org {
     import cloudflare_tls_new
-    reverse_proxy 127.0.0.1:9002
+    reverse_proxy 127.0.0.1:9002 {
+        header_up X-Forwarded-For {client_ip}
+    }
 }
 ```
+
+  Together with the global `trusted_proxies`/`client_ip_headers CF-Connecting-IP` options of [hosting 4.4](hosting.md#_4-4-reverse-proxy), so rate limits see the visitor, not Cloudflare's edge.
 
   Keep the old API's block. Reload Caddy.
 - [ ] **DNS** in the new zone: `api.new.example.org` (proxied) to the server.

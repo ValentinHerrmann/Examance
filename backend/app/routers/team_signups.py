@@ -94,7 +94,7 @@ async def close_signup_link(request: Request, db: DB, owner: SignupOwner, teache
 
 
 @public_router.post("/{link_id}/open")
-@limiter.limit("30/minute")
+@limiter.limit("120/minute")
 async def open_signup_link(
     link_id: uuid.UUID,
     body: SignupOpen,
@@ -106,7 +106,7 @@ async def open_signup_link(
 
 
 @public_router.post("/{link_id}/submit", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/minute")
+@limiter.limit("30/minute")
 async def submit_signup_team(
     link_id: uuid.UUID,
     body: SignupSubmit,

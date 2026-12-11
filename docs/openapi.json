@@ -12909,6 +12909,41 @@
         }
       }
     },
+    "/api/v1/client-reports": {
+      "post": {
+        "tags": [
+          "client-reports"
+        ],
+        "summary": "Create Client Report",
+        "description": "Public, no session; logs the report without the client's address.",
+        "operationId": "create_client_report_api_v1_client_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/sheet-shares/{scope_key}": {
       "post": {
         "tags": [
@@ -15654,6 +15689,7 @@
           },
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -15932,6 +15968,67 @@
           "new_password"
         ],
         "title": "ChangePasswordRequest"
+      },
+      "ClientReport": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "result",
+              "teams"
+            ],
+            "title": "Page"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "boot",
+              "open",
+              "decrypt",
+              "viewer",
+              "submit"
+            ],
+            "title": "Stage"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Error"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "browser": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Browser"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "stage",
+          "error",
+          "browser",
+          "version"
+        ],
+        "title": "ClientReport"
       },
       "ContributionAccept": {
         "properties": {

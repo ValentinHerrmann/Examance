@@ -97,5 +97,6 @@ export const dashboard: Translations['dashboard'] = {
         title: '{status} - Error',
         notFound: 'Page not found',
         returnButton: 'Back to exams',
+        signIn: 'Sign in',
     },
 };
