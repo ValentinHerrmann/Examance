@@ -128,3 +128,20 @@ Vorschläge für Aufgaben, die Sie teilen, erscheinen unter **Vorschläge**, und
 | Inhalt eines entschiedenen Vorschlags | direkt nach der Entscheidung |
 | Der Eintrag eines entschiedenen Vorschlags | nach 30 Tagen |
 | Ein offener Vorschlag, über den niemand entschieden hat | nach 180 Tagen |
+
+## Einer geteilten Prüfung Änderungen vorschlagen {#exam-proposals}
+
+Haben Sie Ihre Kopie einer geteilten Prüfung verbessert, schickt **Dem Original vorschlagen…** auf ihrer Karte oder in ihrer Kopfzeile Ihre Änderungen an die Person, von der Sie sie übernommen haben. Sie wählen, was Sie senden:
+
+- **Titel, Kopfzeile und Layout**, zusammen mit Reihenfolge, Gruppen und Multiple-Choice-Gruppen;
+- jede Aufgabe, die Sie **geändert** haben, neben dem Original angezeigt;
+- jede Aufgabe, die Sie **hinzugefügt** haben.
+
+Ihre E-Mail-Adresse wird der Person angezeigt. Ein neuer Vorschlag aus derselben Prüfung ersetzt Ihren offenen; Sie können ihn unter **Vorschläge** jederzeit zurückziehen.
+
+Vorschläge zu Prüfungen, die Sie teilen, erscheinen im Reiter **Vorschläge** der Prüfungsliste, mit einer kurzen E-Mail-Benachrichtigung. Bei jedem Vorschlag wählen Sie die gewünschten Teile aus, bearbeiten bei Bedarf den zusammengeführten Text jeder Aufgabe und entscheiden dann:
+
+- **Auf das Original anwenden**: Ihre Prüfung übernimmt die gewählten Teile. Aufgaben, die Sie schon korrigiert haben, behalten ihre aktuelle Version, und Gruppen mit Scans werden nie entfernt;
+- **Als neue Prüfung speichern**: Aus Ihrer Prüfung und den gewählten Teilen entsteht eine neue eigene Prüfung; Ihre Prüfung bleibt, wie sie ist.
+
+Geänderte Aufgaben werden immer eine neue Version in Ihrer Bibliothek, hinzugefügte eine neue Aufgabe. Hat sich Ihre Prüfung geändert, seit die Kollegin oder der Kollege die Kopie zuletzt aktualisiert hat, weist Examance darauf hin; Sie können trotzdem übernehmen. Prüfungsvorschläge werden wie [Vorschläge zu Aufgaben](#proposal-retention) aufbewahrt.

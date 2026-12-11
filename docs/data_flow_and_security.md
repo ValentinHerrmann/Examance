@@ -303,7 +303,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 *Examtimer export (issue #265).* The Timer dialog hands an exam's class, subject, title, working time and the distinct time extensions to the room timer Examtimer, a separate static web page (address: the teacher's setting `bg_examtimer_url` in `localStorage`, default `https://examtimer.valentin-herrmann.com/`). It is the teacher's explicit action, as a downloaded JSON file or as a link opened in a new tab whose data sits in the URL fragment, which browsers never send to a server; Examance itself makes no request to that page. No student name is included unless the teacher ticks "Show first names", and then only the first name of a student who is the only one with that extension. Details: [dev/time_extensions.md](dev/time_extensions.md).
 
-*Trash on the server (issues #125 and #196).* A teacher's delete (an exam, a student, a submission, scores, cleared grading or annotations, a library exercise or resource file, a logo, a closed exercise proposal, links and MC groups dropped from an exam) first copies exactly the rows it removes into `trash_items`, then deletes them. Encrypted columns stay ciphertext inside the compressed payload, so the trash holds nothing the live tables did not; plaintext fields (exam titles, exercise names and LaTeX) stay plaintext, like in the live tables. The entry's label may carry the sealed student identity so the browser can show the name; the server cannot read it. Entries are kept `RETENTION_GRACE_DAYS` (7) days, then erased by the retention job together with their scan files; the teacher can restore or erase them earlier on the Trash page, and account deletion erases them at once. `?permanent=true` on the student, submission and scores deletes (the GDPR Art. 17 erasure, `frontend/src/lib/gdpr/erasure.ts`) bypasses the trash. In `hybrid` mode the browser keeps the matching local trash (table above). Details: [dev/trash.md](dev/trash.md).
+*Trash on the server (issues #125 and #196).* A teacher's delete (an exam, a student, a submission, scores, cleared grading or annotations, a library exercise or resource file, a logo, a closed exercise or exam proposal, links and MC groups dropped from an exam) first copies exactly the rows it removes into `trash_items`, then deletes them. Encrypted columns stay ciphertext inside the compressed payload, so the trash holds nothing the live tables did not; plaintext fields (exam titles, exercise names and LaTeX) stay plaintext, like in the live tables. The entry's label may carry the sealed student identity so the browser can show the name; the server cannot read it. Entries are kept `RETENTION_GRACE_DAYS` (7) days, then erased by the retention job together with their scan files; the teacher can restore or erase them earlier on the Trash page, and account deletion erases them at once. `?permanent=true` on the student, submission and scores deletes (the GDPR Art. 17 erasure, `frontend/src/lib/gdpr/erasure.ts`) bypasses the trash. In `hybrid` mode the browser keeps the matching local trash (table above). Details: [dev/trash.md](dev/trash.md).
 
 *What the table means per location.* It describes the browser representation (IndexedDB). On the server, everything above is client-side encrypted **except** the LaTeX of exams and exercises and `total_score`, which are plaintext there (see below). In `all-server` mode IndexedDB is only a purged-on-lock cache; in `hybrid` mode `students`, `submissions` and `exerciseScores` exist only in IndexedDB.
 
@@ -528,6 +528,18 @@ teacher's consent; stopping the share withdraws it.
   withdraws the older), 20 pending per contributor, 30 submissions per hour. Audit:
   `CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`. The export lists the proposals an
   account sent.
+* **Exam proposals** (`exam_contributions`, migration `0093`, issue #251). From an exam fork, a
+  teacher proposes picked parts to the direct parent's author: the title, header and layout with the
+  exam structure (plaintext, as the shared exam itself; logo bytes included), and changed or added
+  exercises as snapshot rows of `exercise_contributions` (`exam_contribution_id`). Nothing reaches
+  the author's rows until they accept; accepting writes only their rows: exercises as new versions or
+  new own exercises, the original exam rebuilt in place under the resync rules (exercises with scores
+  keep their row, versions with submissions stay; both lists also come from the author's browser, so
+  hybrid results are respected) or a new exam. No grading result, student or submission is part of a
+  proposal. Same participants-only visibility, payload clearing at decision, retention, notice mail
+  (count and link only), limits (20 pending per contributor, 60 submissions per hour, a newer
+  proposal from the same fork withdraws the older) and export as exercise proposals. Audit:
+  `EXAM_CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`.
 * **Content-equal means in sync.** When a copy's variant has the same content fingerprint as its
   source (a proposal accepted unchanged, or the same edit made by hand), the copy owner's next status
   check advances its sync point (`synced_fingerprint`, `copied_from_exercise_id`) instead of offering

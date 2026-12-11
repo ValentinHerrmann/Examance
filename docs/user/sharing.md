@@ -128,3 +128,20 @@ Accepted changes reach the proposer's copy through **Update…**. If you accepte
 | Content of a decided proposal | right after the decision |
 | The entry of a decided proposal | after 30 days |
 | An open proposal nobody decided on | after 180 days |
+
+## Propose changes to a shared exam {#exam-proposals}
+
+If you improved your copy of a shared exam, **Propose to original…** on its card or in its header sends your changes to the person you copied it from. You choose what to send:
+
+- the **title, header and layout**, together with the order, versions and multiple-choice groups;
+- each exercise you **changed**, shown next to the original;
+- each exercise you **added**.
+
+Your e-mail address is shown to them. A new proposal from the same exam replaces your open one; you can withdraw it under **Proposals** at any time.
+
+Proposals for exams you share appear in the **Proposals** tab of the exam list, with a short e-mail notice. For each proposal you tick the parts you want, edit the merged text of each exercise if needed and then choose:
+
+- **Apply to the original**: your exam takes over the chosen parts. Exercises you already graded keep their current version, and versions with scans are never removed;
+- **Save as new exam**: a new exam of your own is created from your exam and the chosen parts; your exam stays as it is.
+
+Changed exercises always become a new version in your library, added ones a new exercise. If your exam changed since the colleague last updated their copy, Examance warns you; you can still accept. Exam proposals are kept like [exercise proposals](#proposal-retention).

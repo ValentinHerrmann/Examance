@@ -1,6 +1,6 @@
 # Exam sharing and fork networks (issue #251)
 
-Exams can be shared like exercises and criterion sheets: read-only, every account of the installation, gated by the `exercise_sharing` admin switch and the teacher's "Pause sharing". There are no change proposals for exams. User guide: [sharing](../user/sharing.md#share-exam).
+Exams can be shared like exercises and criterion sheets: read-only, every account of the installation, gated by the `exercise_sharing` admin switch and the teacher's "Pause sharing". A fork can propose changes back to its parent's author (exam proposals, below). User guide: [sharing](../user/sharing.md#share-exam), [exam proposals](../user/sharing.md#exam-proposals).
 
 ## Forks
 
@@ -27,7 +27,8 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 4. Network membership and fingerprints of foreign rows are computed in memory, never backfilled.
 5. Sharing an exam shares only the sharer's own exercise groups.
 6. Exam resync never touches results: exercises with scores keep their row (`keep_exercise_ids`, computed by the browser in both storage modes; the server also keeps every link that has `exercise_scores`), a version with submissions is never deleted (`keep_version_ids` from the browser, since hybrid submissions live only there, plus server rows, trashed ones included), and one the parent no longer has keeps its links and MC groups untouched; version ids are updated in place (`scan_submissions.version_id`).
-7. A shared exam's preview reads only (`GET /exams/shared/{id}`, readable exercises and resources); nothing writes compile status, OMR pins, step checks or Dexie.
+7. An exam proposal changes nothing until its author accepts it, and accepting writes only the author's rows: exercises only as new versions (`next_version`) or new own groups, the exam in place only through `rebuild_exam` (the same result rules as 6), or a new own exam. The contributor's fork is never touched.
+8. A shared exam's preview reads only (`GET /exams/shared/{id}`, readable exercises and resources); nothing writes compile status, OMR pins, step checks or Dexie.
 
 ## Exams
 
@@ -37,10 +38,23 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 - **Sharing an exam** refuses code-withheld exercises (`ERR_EXAM_SHARE_WITHHELD`, lists them) and shares every own exercise group it links in the library too (`exercise_sharing.share_group`). Exercises added later are asked about each time (`askToShare(..., { force: true })`). Copied exercises in it are forks and shown like any other.
 - **Reading**: `readable_clause` also admits exercises linked into an exam shared with the viewer (read only; never linkable).
 - **Copy** (`POST /exams/shared/{id}/copy`): a new own exam (title kept, no course) whose exercises are own forks of the parent's linked rows, grouped by the parent's group; an own fork of the same source row that is unchanged since its sync is reused. Legacy exam-embedded rows become plain own rows.
-- **Resync** (`GET /exams/{id}/resync-preview`, `POST /exams/{id}/resync`): header/layout, versions, MC groups, order, page breaks and the chosen exercises; reviewed fingerprint (`ERR_EXAM_SOURCE_CHANGED`), local edits only with `force` (`ERR_EXAM_LOCALLY_MODIFIED`). Always allowed, also after scanning; graded exercises are kept.
+- **Resync** (`GET /exams/{id}/resync-preview`, `POST /exams/{id}/resync`): header/layout, versions, MC groups, order, page breaks and the chosen exercises; reviewed fingerprint (`ERR_EXAM_SOURCE_CHANGED`), local edits only with `force` (`ERR_EXAM_LOCALLY_MODIFIED`), hand-merged LaTeX for taken exercises as `overrides` (such a row is always forked fresh, never reused). Always allowed, also after scanning; graded exercises are kept. The rebuild is `exam_sharing.rebuild_exam` over an `exam_copy.ExamStructure` (versions, MC groups, links and page breaks by key), shared with accepted exam proposals; `clone_exam_structure` (Duplicate, copy) builds through the same `apply_structure`.
 - The share question is asked once on exam creation (`askToShareExam`).
 - Trash hard-deletes the exam, which ends the share; restore brings it back (rows as captured), like exercises. Account deletion unshares.
-- Agent connector: `library:shared` reaches list, read, copy and resync of shared exams; sharing stays the teacher's consent.
+- Agent connector: `library:shared` reaches list, read, copy and resync of shared exams, and lists and reads exam proposals; sharing, proposing and deciding stay the teacher's.
+
+## Exam proposals
+
+A fork with own changes (`sync-status` `proposable`: parent still shared, fork changed since its sync and different from the parent) can send picked parts to its **direct parent's** author. Model `exam_contributions` (migration `0093_exam_contributions`), service `services/exam_contributions.py`, router `routers/exam_contributions.py`.
+
+- **Parts** (`GET /exams/{id}/proposable`, from `plan_resync`): title/header/layout with the structure (one take-or-leave part; offered when content fields, logo or structure differ), each exercise changed in the fork (`version`: targets the parent's row) and each exercise the fork added (`group`; one forked from the parent and later removed there is not offered back). Code-withheld rows are never offered.
+- **Snapshot** (`POST /exams/{id}/contributions`): content fields as JSON, the logo choice (mode, bytes), the structure keyed by the parent's exercise ids or `p:<part id>` for added exercises, and per exercise a row of `exercise_contributions` with `exam_contribution_id` set (content and files, as for exercise proposals). Parts are never listed, read or decided through the exercise proposal endpoints (`exercise_contributions.STANDALONE`). A newer proposal from the same fork withdraws the older; the open-proposal limit and the throttled notice mail are those of exercise proposals.
+- **Accept** (`POST /exam-contributions/{id}/accept`), the author's choice per proposal:
+  - `in_place`: the taken parts are applied to the original through `rebuild_exam`; graded exercises (browser `keep_exercise_ids` plus server scores) keep their row and link, versions with submissions (`keep_version_ids` plus server rows) are never removed.
+  - `new_exam`: a new own exam (retention and pseudonym version like a duplicate, no provenance) built from the original plus the taken parts; the original is untouched.
+  - A taken `version` part becomes a new version of the row it changes (`resolve_base`; if that row is gone, version 1 in a new own group), a `group` part version 1 in a new own group; merged LaTeX per part. Without the header part the original's structure is used and added exercises are appended to its first version. Untaken parts are declined with the proposal. Only the author's rows are ever linked (`_mapper`); a legacy exam-embedded row is copied for a new exam (`exam_copy.own_row_for`).
+- **Stale** (`base_fingerprint` ≠ the original's current fingerprint) warns but may still be accepted; a trashed or deleted original answers `ERR_CONTRIBUTION_TARGET_GONE`.
+- **Decisions** claim through one conditional update (`exam_contributions._close`, 409 `ERR_CONTRIBUTION_DECIDED`) and clear the payload with the parts'. Reject and withdraw capture into the trash (`exam_contribution`, `snapshot_exam_contribution`); retention drops decided and stale pending ones like exercise proposals; the account export lists sent ones.
 
 ## Frontend
 
@@ -51,4 +65,4 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 - The share questions: `exercise-library/askToShare.ts` queues exercise and exam questions (`askToShareExam` on creation, `askToShareAdded` for own exercises added to a shared exam), shown by `ShareQuestionHost`; defaults in Settings via `ShareDefaultCard kind`.
 - Preview of a shared exam: `grading/omrTemplatePrep.ts` `loadSharedExamCompileContext` (reads only `GET /exams/shared/{id}`, never Dexie, writes nothing), logo bytes via `latex/logo.ts` `sharedExamCompileLogo`; the server engine resolves the same logo for an exam shared with the viewer (`routers/compile.py` `_shared_logo_owner`).
 - Connector: `bridge/tools/examSharing.ts` (no share/unshare tool; `exam_resync` refuses in hybrid mode, where the connector cannot see graded exercises).
-- `ERR_EXAM_SHARE_WITHHELD` carries the exercise names in its detail text (`withheldNames` parses it); the bulk endpoint returns them as `skipped_withheld`.
+- `ERR_EXAM_SHARE_WITHHELD` carries the exercise names as `detail.exercises` (`withheldNames`); the bulk endpoint returns the exams as `skipped_withheld`.
