@@ -95,7 +95,7 @@ class Network[T]:
     head: T | None = None
     forks: list[T] = field(default_factory=list)
     unchanged_forks: int = 0
-    # Offered when the head is not shared and no fork has own changes: the earliest-shared unchanged fork.
+    # Offered only when the original is gone (not the viewer's own) and no fork has own changes: the earliest-shared unchanged fork.
     last_shared: T | None = None
 
 
@@ -128,7 +128,7 @@ def group_networks[T](
         net.forks = [m for m in rest if own_changes(m)]
         unchanged = [m for m in rest if not own_changes(m)]
         net.unchanged_forks = len(unchanged)
-        if head is None and not net.forks and unchanged:
+        if state == "unavailable" and not net.forks and unchanged:
             net.last_shared = min(unchanged, key=lambda m: _share_order(shared_at(m), id_of(m)))
             net.unchanged_forks -= 1
         out.append(net)

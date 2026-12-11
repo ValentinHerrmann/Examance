@@ -79,7 +79,6 @@ def _detail(parts: sharing.ExamParts, email: str) -> SharedExamDetail:
     return SharedExamDetail(
         id=exam.id,
         **{n: getattr(exam, n) for n in sharing.EXAM_CONTENT_FIELDS},
-        latex_template=exam.latex_template,
         shared_at=exam.shared_at,
         shared_by_email=email,
         fingerprint=sharing.exam_fingerprint(parts),

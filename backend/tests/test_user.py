@@ -213,6 +213,7 @@ async def test_account_export_shape(client: AsyncClient, db: AsyncSession) -> No
         "features",
         "sharing_paused",
         "share_new_exercises",
+        "share_new_exams",
         "review_mail",
         "grading_controls_side",
         "grading_scratch_out",

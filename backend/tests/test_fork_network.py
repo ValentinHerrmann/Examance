@@ -66,3 +66,15 @@ def test_the_viewers_own_original_heads_its_network() -> None:
     )
     assert net.head_state == "own"
     assert net.forks == [b]
+
+
+def test_an_unchanged_fork_of_the_viewers_own_original_stays_out() -> None:
+    # Regression: the owner saw their own unchanged fork as "last shared version" of an original they hold.
+    a, b = _ids(2)
+    nodes = {a: Node(a, VIEWER, None, None), b: Node(b, OTHER, a, a)}
+    (net,) = group_networks(
+        [b], nodes, VIEWER, id_of=lambda i: i, shared_at=lambda _: None, own_changes=lambda _: False
+    )
+    assert net.last_shared is None
+    assert net.unchanged_forks == 1
+    assert placements([net], lambda i: i) == {}

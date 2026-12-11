@@ -150,7 +150,8 @@ async def test_forks_are_grouped_under_the_original(setup) -> None:
     b, c, exam = setup["b"], setup["c"], setup["exam"]
     fork = await _fork(b, exam["id"])
     assert (await b.put(f"{EXAMS}/{fork['id']}/sharing", json={"shared": True})).status_code == 200
-    listed = (await c.get(f"{EXAMS}/shared")).json()
+    # The database is shared across tests: look only at this exam's network.
+    listed = [i for i in (await c.get(f"{EXAMS}/shared")).json() if i["network"]["root_id"] == exam["id"]]
     assert [i["id"] for i in listed] == [exam["id"]]
     assert listed[0]["network"]["unchanged_forks"] == 1
     await b.patch(f"{EXAMS}/{fork['id']}", json={"topic": "Neu"})
@@ -226,7 +227,7 @@ async def test_a_changed_fork_needs_force(setup) -> None:
 async def test_switch_and_pause_hide_shared_exams(setup, db: AsyncSession) -> None:
     a, b, exam = setup["a"], setup["b"], setup["exam"]
     await a.put(f"{API}/sharing/pause", json={"paused": True})
-    assert (await b.get(f"{EXAMS}/shared")).json() == []
+    assert exam["id"] not in [i["id"] for i in (await b.get(f"{EXAMS}/shared")).json()]
     assert (await b.get(f"{EXAMS}/shared/{exam['id']}")).status_code == 404
     await a.put(f"{API}/sharing/pause", json={"paused": False})
     await db.execute(update(Teacher).where(Teacher.id == setup["other"].id).values(allow_exercise_sharing=False))
