@@ -88,6 +88,18 @@ async def test_content_with_duplicate_ids_or_falling_levels_is_refused(
     assert (await client.post(URL, json={"name": "x", "content": content})).status_code == 422
 
 
+async def test_patch_with_a_stale_expected_updated_at_is_refused(client: AsyncClient) -> None:
+    """The connector's read-modify-write never overwrites a sheet changed meanwhile (#440)."""
+    sheet = await _create(client)
+    url = f"{URL}/{sheet['id']}"
+    stale = await client.patch(url, json={"name": "B", "expected_updated_at": "2000-01-01T00:00:00Z"})
+    assert stale.status_code == 412, stale.text
+    assert stale.headers.get("code") == "ERR_SEALED_ROW_STALE"
+    ok = await client.patch(url, json={"name": "B", "expected_updated_at": sheet["updated_at"]})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["name"] == "B"
+
+
 async def test_delete_goes_to_the_trash_and_restores(client: AsyncClient, db: AsyncSession) -> None:
     await sign_in(client, db, unique_email("sheet-trash"))
     sheet = await _create(client)
