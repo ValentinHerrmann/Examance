@@ -76,7 +76,7 @@ export const examSharing: Translations['examSharing'] = {
         takeRemoved: 'Remove here too',
         graded: 'Already graded, kept',
         editedHere: 'Edited by you',
-        scoresFailed: 'The scores of this exam could not be read. Without them the update cannot run safely; please try again later.',
+        scoresFailed: 'The scores and submissions of this exam could not be read. Without them the update cannot run safely; please try again later.',
         submit: 'Update',
         forceTitle: 'Overwrite your own changes?',
         forceBody: 'You changed this exam since its last update. Updating replaces the parts you take over; graded exercises and results stay.',

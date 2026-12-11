@@ -134,5 +134,8 @@ class ExamResyncRequest(BaseModel):
     keep_exercise_ids: list[uuid.UUID] = Field(
         [], max_length=2000, description="Own exercises that have scores in this exam: their rows and links stay."
     )
+    keep_version_ids: list[uuid.UUID] = Field(
+        [], max_length=200, description="Own versions that hold submissions (read in the browser, so hybrid mode counts): never dropped."
+    )
     header: bool = Field(True, description="Take over title, header and layout.")
     force: bool = Field(False, description="Overwrite changes made to the fork since its last sync.")

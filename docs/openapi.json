@@ -18926,6 +18926,17 @@
             "description": "Own exercises that have scores in this exam: their rows and links stay.",
             "default": []
           },
+          "keep_version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Keep Version Ids",
+            "description": "Own versions that hold submissions (read in the browser, so hybrid mode counts): never dropped.",
+            "default": []
+          },
           "header": {
             "type": "boolean",
             "title": "Header",

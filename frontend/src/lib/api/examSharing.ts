@@ -67,6 +67,8 @@ export interface ExamResyncChoice {
   sourceFingerprint: string;
   takeExerciseIds: string[];
   keepExerciseIds: string[];
+  /** Fork versions that hold submissions (read in the browser, so hybrid mode counts): never dropped. */
+  keepVersionIds: string[];
   header: boolean;
   force?: boolean;
 }
@@ -138,11 +140,10 @@ export async function setExamSharing(examId: string, shared: boolean): Promise<{
   return { exam: mapApiToExamRecord(res.exam), libraryGroupsShared: Number(res.library_groups_shared ?? 0) };
 }
 
-/** The exercise names of an `ERR_EXAM_SHARE_WITHHELD` refusal, from the server's detail ("…: a, b"). */
+/** The exercise names of an `ERR_EXAM_SHARE_WITHHELD` refusal (`detail.exercises`), joined for the notice. */
 export function withheldNames(detail: unknown): string {
-  const text = typeof detail === 'string' ? detail : '';
-  const at = text.indexOf(': ');
-  return at >= 0 ? text.slice(at + 2) : '';
+  const names = (detail as { exercises?: unknown } | null)?.exercises;
+  return Array.isArray(names) ? names.map(String).join(', ') : '';
 }
 
 /** Shares or stops sharing the chosen own exams; exams with withheld exercise code are skipped and listed. */
@@ -200,6 +201,7 @@ export async function resyncExam(examId: string, choice: ExamResyncChoice): Prom
       source_fingerprint: choice.sourceFingerprint,
       take_exercise_ids: choice.takeExerciseIds,
       keep_exercise_ids: choice.keepExerciseIds,
+      keep_version_ids: choice.keepVersionIds,
       header: choice.header,
       force: choice.force ?? false,
     },

@@ -26,7 +26,7 @@ Nothing a teacher does changes another account's exams, exercises or sheets auto
 3. Nothing propagates: a parent's edit, unshare or delete never touches a fork. A fork changes only when its owner runs "Update…": exercises get new versions (`next_version`, never a row an exam links), an exam is rewritten in place (own exam only).
 4. Network membership and fingerprints of foreign rows are computed in memory, never backfilled.
 5. Sharing an exam shares only the sharer's own exercise groups.
-6. Exam resync never touches results: exercises with scores keep their row (`keep_exercise_ids`, computed by the browser in both storage modes; the server also keeps every link that has `exercise_scores`), a version with submissions is never deleted, version ids are updated in place (`scan_submissions.version_id`).
+6. Exam resync never touches results: exercises with scores keep their row (`keep_exercise_ids`, computed by the browser in both storage modes; the server also keeps every link that has `exercise_scores`), a version with submissions is never deleted (`keep_version_ids` from the browser, since hybrid submissions live only there, plus server rows, trashed ones included), and one the parent no longer has keeps its links and MC groups untouched; version ids are updated in place (`scan_submissions.version_id`).
 7. A shared exam's preview reads only (`GET /exams/shared/{id}`, readable exercises and resources); nothing writes compile status, OMR pins, step checks or Dexie.
 
 ## Exams

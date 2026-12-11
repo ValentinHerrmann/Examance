@@ -75,7 +75,7 @@ export const examSharing = {
         takeRemoved: 'Auch hier entfernen',
         graded: 'Bereits bewertet, bleibt erhalten',
         editedHere: 'Von Ihnen bearbeitet',
-        scoresFailed: 'Die Bewertungen dieser Prüfung konnten nicht gelesen werden. Ohne sie lässt sich nicht sicher aktualisieren; versuchen Sie es später erneut.',
+        scoresFailed: 'Die Bewertungen und Abgaben dieser Prüfung konnten nicht gelesen werden. Ohne sie lässt sich nicht sicher aktualisieren; versuchen Sie es später erneut.',
         submit: 'Aktualisieren',
         forceTitle: 'Eigene Änderungen überschreiben?',
         forceBody: 'Sie haben diese Prüfung seit der letzten Aktualisierung geändert. Beim Aktualisieren werden die übernommenen Teile ersetzt; bewertete Aufgaben und Ergebnisse bleiben erhalten.',

@@ -6,12 +6,14 @@
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
+  import { submissionRepository } from "#lib/repositories/submissionRepository";
+  import { versionsOf } from "#lib/exam/versions";
   import { scheduleExamMirror } from "#lib/services/examSync";
   import { emitExamChanged } from "#lib/stores/examChanges";
   import { sessionStore } from "#lib/stores/session";
   import { Alert, Badge, Button, Checkbox, ConfirmDialog, Modal, Spinner } from "#lib/components/ui";
 
-  /** "Update…" of a forked exam (issue #251): the diff against its parent with a choice per exercise. Graded exercises are computed here from the score repository (both storage modes) and always kept. Opened through `open()`. */
+  /** "Update…" of a forked exam (issue #251): the diff against its parent with a choice per exercise. Graded exercises and versions with submissions are read here from the repositories (both storage modes) and always kept. Opened through `open()`. */
   interface Props {
     /** The updated exam, after the mirror refresh was scheduled. */
     onDone: (exam: ExamRecord) => void;
@@ -23,13 +25,15 @@
   let preview = $state.raw<ExamResyncPreview | null>(null);
   let names = $state.raw(new Map<string, ExerciseRecord>());
   let graded = $state.raw(new Set<string>());
+  /** Fork versions that hold submissions; the server never drops them. */
+  let scannedVersions = $state.raw(new Set<string>());
   /** Item keys whose box is ticked: take new or changed, drop removed. */
   let ticked = $state.raw(new Set<string>());
   let header = $state(true);
   let loading = $state(false);
   let busy = $state(false);
   let error = $state("");
-  /** Set when the scores could not be read: graded exercises are unknown, so nothing may be sent. */
+  /** Set when scores or submissions could not be read: what holds results is unknown, so nothing may be sent. */
   let blocked = $state(false);
   let askForce = $state(false);
   let seq = 0;
@@ -58,15 +62,19 @@
     blocked = false;
     const key = get(sessionStore).sessionKey;
     try {
-      const [next, scores, own] = await Promise.all([
+      const [next, scores, submissions, own] = await Promise.all([
         examResyncPreview(examId),
         scoreRepository.getByExamId(examId, key).catch(() => null),
+        submissionRepository.getByExamId(examId, key).catch(() => null),
         exerciseRepository.getByExamId(examId, key).catch(() => [] as ExerciseRecord[]),
       ]);
       if (mine !== seq) return;
-      blocked = scores === null;
+      blocked = scores === null || submissions === null;
       if (blocked) error = translate("examSharing.resync.scoresFailed");
       graded = new Set((scores ?? []).map((s) => s.exerciseId));
+      // A submission without a version belongs to the first one.
+      const first = target ? versionsOf(target)[0]?.id : undefined;
+      scannedVersions = new Set((submissions ?? []).map((s) => s.versionId ?? first).filter((id): id is string => !!id));
       names = new Map([...own, ...(next.source?.exercises ?? [])].map((ex) => [ex.id, ex]));
       preview = next;
       header = next.headerChanged;
@@ -95,7 +103,7 @@
     busy = true;
     error = "";
     try {
-      const updated = await resyncExam(exam.id, { sourceFingerprint: preview.source.fingerprint, takeExerciseIds: take, keepExerciseIds: [...keep], header, force });
+      const updated = await resyncExam(exam.id, { sourceFingerprint: preview.source.fingerprint, takeExerciseIds: take, keepExerciseIds: [...keep], keepVersionIds: [...scannedVersions], header, force });
       emitExamChanged(exam.id);
       scheduleExamMirror(get(sessionStore).sessionKey);
       askForce = false;

@@ -124,7 +124,8 @@ async def list_shared_exams(
     ).tuples().all()
     emails = {exam.id: email for exam, email in found}
     exams = [exam for exam, _ in found]
-    parts = await sharing.load_parts(exams, db)
+    # Only forks need a fingerprint (own changes since their sync); originals are loaded when listed.
+    parts = await sharing.load_parts([e for e in exams if e.copied_from_exam_id is not None], db)
     fps = {eid: sharing.exam_fingerprint(p) for eid, p in parts.items()}
     nodes = await fork_network.load_nodes(db, sharing.EXAM_NETWORK, emails)
     networks = fork_network.group_networks(
@@ -141,6 +142,8 @@ async def list_shared_exams(
         net for net in networks
         if any(_matches(by_id[i], search) for i, p in placed.items() if p.root_id == net.root_id)
     ][offset : offset + limit]
+    listed = [item for net in picked for item in (net.head, *net.forks, net.last_shared) if item is not None]
+    parts |= await sharing.load_parts([e for e in listed if e.id not in parts], db)
     out: list[SharedExamSummary] = []
     for net in picked:
         for item in [net.head, *net.forks, net.last_shared]:
@@ -356,6 +359,7 @@ async def resync_exam(
         reviewed=body.source_fingerprint,
         take=set(body.take_exercise_ids),
         keep=set(body.keep_exercise_ids),
+        keep_versions=set(body.keep_version_ids),
         header=body.header,
         force=body.force,
     )

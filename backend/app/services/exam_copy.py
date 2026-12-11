@@ -62,7 +62,7 @@ async def clone_exam_structure(
     version_ids: dict[uuid.UUID, uuid.UUID] | None = None,
     logo: bool = True,
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """Rebuild *target*'s versions, MC groups and links from *source*; returns source version id -> target version id. *target* must hold no links or MC groups, and no versions except those named in *version_ids* (source id -> kept target id, updated in place, so submissions keep theirs). A mapping as *exercise_for* links only the source exercises it names."""
+    """Rebuild *target*'s versions, MC groups and links from *source*; returns source version id -> target version id. *target* must hold no links or MC groups in the versions it rebuilds; other target versions (kept for their submissions) are left alone (source id -> kept target id, updated in place, so submissions keep theirs). A mapping as *exercise_for* links only the source exercises it names."""
     source_versions = await fetch_exam_versions(source.id, db)
     version_map = await _clone_versions(source_versions, target, db, version_ids or {})
     group_map: dict[uuid.UUID, uuid.UUID] = {}

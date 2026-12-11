@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_exercise_for_teacher
@@ -74,7 +74,10 @@ async def list_shared_exercises(
     query = select(Exercise, Teacher.email).join(Teacher, Teacher.id == Exercise.teacher_id)
     query = query.where(sharing.shared_with_clause(teacher))
     if view.hidden:
-        query = query.where(Exercise.exercise_group_id.not_in(view.hidden))
+        # NOT IN is NULL for an ungrouped row; it must stay listed.
+        query = query.where(
+            or_(Exercise.exercise_group_id.is_(None), Exercise.exercise_group_id.not_in(view.hidden))
+        )
     query = filtered(query, topic_tag, grade, subject, search)
     query = query.order_by(
         Exercise.name.asc(),

@@ -101,6 +101,7 @@ async def test_withheld_code_refuses_sharing(setup, db: AsyncSession) -> None:
     resp = await a.put(f"{EXAMS}/{exam['id']}/sharing", json={"shared": True})
     assert resp.status_code == 400
     assert resp.headers.get("code") == "ERR_EXAM_SHARE_WITHHELD"
+    assert resp.json()["detail"]["exercises"] == ["Ohne Code"]
     bulk = await a.post(f"{EXAMS}/sharing/bulk", json={"exam_ids": [exam["id"]], "shared": True})
     assert bulk.json()["skipped_withheld"] == [exam["id"]]
 
@@ -205,6 +206,29 @@ async def test_resync_keeps_graded_exercises_and_checks_the_review(setup) -> Non
     (linked,) = result["exercises"]
     assert linked["id"] not in (own_id, item["source_exercise_id"])
     assert linked["latex_body"] == "\\BE Teil A neuer"
+
+
+@pytest.mark.asyncio
+async def test_resync_keeps_a_version_with_submissions_whole(setup) -> None:
+    # Regression: in hybrid mode the server sees no submissions, so a version the parent lacks was deleted.
+    a, b, exam = setup["a"], setup["b"], setup["exam"]
+    fork = await _fork(b, exam["id"])
+    own_id = fork["exercises"][0]["id"]
+    first = fork["versions"][0]
+    extra = {"id": str(uuid.uuid4()), "label": "B", "kind": "group", "order_index": 1}
+    versions = [{k: first[k] for k in ("id", "label", "kind", "order_index")}, extra]
+    links = [
+        {"exercise_id": own_id, "version_id": first["id"], "order_index": 1},
+        {"exercise_id": own_id, "version_id": extra["id"], "order_index": 1},
+    ]
+    patched = await b.patch(f"{EXAMS}/{fork['id']}", json={"versions": versions, "exercise_links": links})
+    assert patched.status_code == 200, patched.text
+    await a.patch(f"{EXAMS}/{exam['id']}", json={"topic": "Neu"})
+    preview = (await b.get(f"{EXAMS}/{fork['id']}/resync-preview")).json()
+    body = {"source_fingerprint": preview["source"]["fingerprint"], "keep_version_ids": [extra["id"]], "force": True}
+    result = (await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)).json()
+    assert extra["id"] in [v["id"] for v in result["versions"]]
+    assert (extra["id"], own_id) in [(e["version_id"], e["id"]) for e in result["exercises"]]
 
 
 @pytest.mark.asyncio

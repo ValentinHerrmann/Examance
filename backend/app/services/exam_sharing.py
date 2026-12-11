@@ -183,10 +183,13 @@ def withheld_exercises(parts: ExamParts) -> list[Exercise]:
 
 
 def withheld_error(rows: Iterable[Exercise]) -> HTTPException:
-    names = ", ".join(sorted({r.name or "?" for r in rows}))
+    """400 naming the exercises as a list, so names with commas or colons reach the dialog intact."""
     return HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
-        detail=f"Exercises without code cannot be shared: {names}",
+        detail={
+            "message": "Exercises without code cannot be shared.",
+            "exercises": sorted({r.name or "?" for r in rows}),
+        },
         headers={"code": "ERR_EXAM_SHARE_WITHHELD"},
     )
 
@@ -510,25 +513,41 @@ async def _decide_links(
     return decided
 
 
+@dataclass
+class VersionPlan:
+    """How the fork's versions follow the parent's."""
+
+    # Parent version id -> the fork version updated in place.
+    paired: dict[uuid.UUID, uuid.UUID]
+    # Fork versions the parent no longer has and that hold no submissions.
+    dropped: list[uuid.UUID]
+    # Fork versions the parent no longer has but that hold submissions: left exactly as they are.
+    kept: set[uuid.UUID]
+
+
 async def _pair_versions(
-    plan: ExamPlan, source: ExamParts, db: AsyncSession
-) -> tuple[dict[uuid.UUID, uuid.UUID], list[uuid.UUID]]:
-    """Kind and label pair the parent's versions with the fork's; returns the pairs and the fork versions to drop (never one with submissions)."""
+    plan: ExamPlan, source: ExamParts, db: AsyncSession, with_submissions: set[uuid.UUID]
+) -> VersionPlan:
+    """Kind and label pair the parent's versions with the fork's. A version with submissions (server rows, or *with_submissions* from the browser in hybrid mode) is never dropped."""
     fork_id = plan.fork.exam.id
     by_key = {(v.kind, v.label): v for v in plan.fork.versions}
-    version_ids = {
+    paired = {
         v.id: by_key[(v.kind, v.label)].id for v in source.versions if (v.kind, v.label) in by_key
     }
-    paired = set(version_ids.values())
-    with_results = set(
+    taken = set(paired.values())
+    with_results = with_submissions | set(
         await db.scalars(
             select(ScanSubmission.version_id)
-            .where(ScanSubmission.exam_id == fork_id, ScanSubmission.deleted_at.is_(None))
+            .where(ScanSubmission.exam_id == fork_id)
             .distinct()
         )
     )
-    dropped = [v.id for v in plan.fork.versions if v.id not in paired and v.id not in with_results]
-    return version_ids, dropped
+    unpaired = [v.id for v in plan.fork.versions if v.id not in taken]
+    return VersionPlan(
+        paired=paired,
+        dropped=[vid for vid in unpaired if vid not in with_results],
+        kept={vid for vid in unpaired if vid in with_results},
+    )
 
 
 async def apply_resync(
@@ -539,10 +558,11 @@ async def apply_resync(
     reviewed: str,
     take: set[uuid.UUID],
     keep: set[uuid.UUID],
+    keep_versions: set[uuid.UUID],
     header: bool,
     force: bool,
 ) -> None:
-    """Rebuild the own fork from its parent. Graded exercises (client *keep* plus server scores) keep their row and link; versions are matched by kind and label and updated in place; a version with submissions is never deleted. Never touches results."""
+    """Rebuild the own fork from its parent. Graded exercises (client *keep* plus server scores) keep their row and link; versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the parent no longer has stays untouched. Never touches results."""
     parent = _check_resync(plan, reviewed, force)
     fork, source = plan.fork.exam, parent.exam
     keep = keep | {i.own.id for i in plan.items if i.graded and i.own is not None}
@@ -553,12 +573,18 @@ async def apply_resync(
     restore = [
         (link.version_id, link.exercise_id, link.order_index) for link in old_links if link.exercise_id in keep
     ]
-    version_ids, dropped = await _pair_versions(plan, parent, db)
-    await db.execute(update(ExamExercise).where(ExamExercise.exam_id == fork.id).values(mc_group_id=None))
-    await db.execute(delete(ExamMcGroup).where(ExamMcGroup.exam_id == fork.id))
-    await db.execute(delete(ExamExercise).where(ExamExercise.exam_id == fork.id))
-    if dropped:
-        await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(dropped)))
+    versions = await _pair_versions(plan, parent, db, keep_versions)
+    # A kept version keeps its links and MC groups as students wrote them; the rest is rebuilt.
+    rebuilt = [v.id for v in plan.fork.versions if v.id not in versions.kept]
+    if rebuilt:
+        links = and_(ExamExercise.exam_id == fork.id, ExamExercise.version_id.in_(rebuilt))
+        await db.execute(update(ExamExercise).where(links).values(mc_group_id=None))
+        await db.execute(
+            delete(ExamMcGroup).where(ExamMcGroup.exam_id == fork.id, ExamMcGroup.version_id.in_(rebuilt))
+        )
+        await db.execute(delete(ExamExercise).where(links))
+    if versions.dropped:
+        await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(versions.dropped)))
     await db.flush()
 
     if header:
@@ -566,11 +592,11 @@ async def apply_resync(
             setattr(fork, name, copy.deepcopy(getattr(source, name)))
 
     # A parent exercise not taken over stays out; never the parent's own row.
-    version_map = await clone_exam_structure(source, fork, db, decided, version_ids=version_ids, logo=header)
+    version_map = await clone_exam_structure(source, fork, db, decided, version_ids=versions.paired, logo=header)
     present = set(
         (await db.execute(select(ExamExercise.version_id, ExamExercise.exercise_id).where(ExamExercise.exam_id == fork.id))).tuples().all()
     )
-    remaining_versions = {v.id for v in plan.fork.versions if v.id not in dropped} | set(version_map.values())
+    remaining_versions = {v.id for v in plan.fork.versions if v.id not in versions.dropped} | set(version_map.values())
     for vid, eid, order in restore:
         if (vid, eid) not in present and vid in remaining_versions:
             db.add(ExamExercise(exam_id=fork.id, version_id=vid, exercise_id=eid, order_index=order))
