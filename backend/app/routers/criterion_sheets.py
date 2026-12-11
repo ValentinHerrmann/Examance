@@ -23,7 +23,7 @@ from app.schemas.criterion_sheets import (
 )
 from app.services import audit as audit_svc
 from app.services import criterion_sheets as sheets
-from app.services import trash
+from app.services import sealed_rows, trash
 from app.services.capabilities import ensure_exercise_sharing, require_exercise_sharing
 
 router = APIRouter(
@@ -130,8 +130,10 @@ async def get_criterion_sheet(
 async def update_criterion_sheet(
     sheet_id: uuid.UUID, body: CriterionSheetPatch, db: DB, teacher: TeachingTeacher
 ) -> CriterionSheetResponse:
-    """Change name or content; grade items keep the snapshot they were made with."""
+    """Change name or content; grade items keep the snapshot they were made with; a stale `expected_updated_at` answers 412."""
     row = await sheets.own_sheet(db, teacher, sheet_id)
+    if body.expected_updated_at is not None:
+        sealed_rows.require_unchanged(row.updated_at, body.expected_updated_at)
     if body.name is not None:
         row.name = body.name.strip()
     if body.content is not None:
