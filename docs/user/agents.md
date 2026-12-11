@@ -71,7 +71,7 @@ The token is shown **only once**. Copy it straight into your AI client's configu
 | Read exams | Read your exams with their exercises and order, and compile them |
 | Write exams | Create and duplicate exams (never with students or results), change their details, add, remove and reorder exercises, put multiple-choice questions into **MC blocks** and change a block's heading, scoring text and questions, and add or remove **versions** (groups B–D and retakes, filled with variants of equal points as in the app). Exams cannot be deleted by an agent. Needs **Read exams** and **Read exercises** |
 | Read criterion sheets | Read your [criterion sheets](./criterion-sheets) for presentations and projects (never grades) |
-| Write criterion sheets | Create and change criterion sheets; deleting moves a sheet to the [trash](./trash). Grades already given never change. Needs **Read criterion sheets** |
+| Write criterion sheets | Create, duplicate and change criterion sheets, as a whole or single criteria, sections and grades; deleting moves a sheet to the [trash](./trash). Grades already given never change. Needs **Read criterion sheets** |
 | Shared material | Search exercises and criterion sheets colleagues shared and copy them into your library |
 | Compile on the server | Only as a fallback when the engine on your computer fails |
 
@@ -93,7 +93,7 @@ What each permission lets the agent see, decrypted only on your computer:
 | Suggest points | Propose points for free-text exercises (see below); needs **Read results** |
 | Mark scans | Mark free-text exercises on the scan as you do: every stamp (ticks, half and quarter ticks, deductions, f, missing, WF, FF, ?), pen and line (see below); needs **Read scans** and **Suggest points** |
 | Read courses and criterion sheets | Your courses with the names and class-list numbers of their students, every use of a [criterion sheet](./criterion-sheets) with groups, order, dates and topics, and the criteria and results given (yours and the agent's). Contact data is never handed to the agent. |
-| Use criterion sheets | Put a sheet of your library into a course and plan it: groups (also random ones of a size), who presents alone, order, dates and topics. Nothing can be deleted. Needs **Read courses and criterion sheets** and **Read criterion sheets** |
+| Use criterion sheets | Put a sheet of your library into a course and plan it: groups (also random ones of a size), who presents alone, order, dates and topics; change the columns' title, type, date, weight, category and term. While nobody has a grade on the use, the agent may also take over changes of the sheet from your library, set weights for this course and move the whole use to the [trash](./trash). It never changes or deletes a grade. Needs **Read courses and criterion sheets** and **Read criterion sheets** |
 | Suggest criteria | Propose values and comments for the criteria of a sheet (see below); needs **Read courses and criterion sheets** |
 | Read seating plans | Read your courses with student names, their [seating plans](./participation#seating) and your rooms |
 | Edit seating plans | Create, rename and delete seating plans, seat students (also for today only), pick the active plan, and create, change and delete rooms. A room change that would take students' tables is only saved after the agent asked you. No other course data changes. Needs **Read seating plans** |

@@ -74,6 +74,8 @@ class CriterionSheetPatch(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     content: RubricContent | None = None
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE` (the connector always sends it).
+    expected_updated_at: datetime | None = None
 
 
 class CriterionSheetSharing(BaseModel):

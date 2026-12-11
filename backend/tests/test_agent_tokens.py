@@ -567,10 +567,10 @@ async def test_annotation_layer_is_compare_and_set(
     assert stored.json()["annotation_iv_b64"] == save["annotation_iv_b64"]
 
 
-async def test_gradebook_scopes_read_plan_and_suggest_but_never_delete(
+async def test_gradebook_scopes_read_plan_and_suggest_and_delete_only_ungraded(
     client_factory: ClientFactory, db: AsyncSession
 ) -> None:
-    """Criterion sheet uses (issue #387): read, items with `gradebook:write`, grades with `grades:suggest`, a stale write 412, no deletes."""
+    """Criterion sheet uses (issues #387, #440): read, items with `gradebook:write`, grades with `grades:suggest`, a stale write 412, items deleted only to the trash and only without grades."""
     cookie, bare = await client_factory(2)
     teacher = await _teacher(cookie, db, student_data=True)
     course_id = await _course(cookie)
@@ -614,7 +614,13 @@ async def test_gradebook_scopes_read_plan_and_suggest_but_never_delete(
     )
     assert fresh.status_code == 200, fresh.text
     assert (await bare.put(entry_url, json=entry, headers=_bearer(planner))).status_code == 403
-    assert (await bare.delete(item_url, headers=_bearer(planner))).status_code == 403
+    assert (await bare.delete(item_url, headers=_bearer(reader))).status_code == 403
+    assert (
+        await bare.delete(f"{item_url}?permanent=true", headers=_bearer(planner))
+    ).status_code == 403
+    spare_url = f"{V1}/gradebook/items/{uuid.uuid4()}"
+    assert (await cookie.put(spare_url, json={**SEALED, "course_id": course_id})).status_code == 200
+    assert (await bare.delete(spare_url, headers=_bearer(planner))).status_code == 204
 
     grader, _ = await _insert_token(
         db, teacher, ["gradebook:read", "grades:suggest"], envelope=True
@@ -622,6 +628,9 @@ async def test_gradebook_scopes_read_plan_and_suggest_but_never_delete(
     written = await bare.put(entry_url, json=entry, headers=_bearer(grader))
     assert written.status_code == 200, written.text
     assert (await bare.delete(entry_url, headers=_bearer(grader))).status_code == 403
+    graded = await bare.delete(item_url, headers=_bearer(planner))
+    assert graded.status_code == 409, graded.text
+    assert _code(graded) == "ERR_GRADE_ITEM_HAS_GRADES"
     gone = await bare.put(
         f"{V1}/gradebook/entries/{uuid.uuid4()}",
         json={**entry, "expected_updated_at": written.json()["updated_at"]},
