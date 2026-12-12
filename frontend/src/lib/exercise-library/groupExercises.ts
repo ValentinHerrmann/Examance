@@ -32,11 +32,6 @@ export function groupIsShared(group: ExerciseGroup): boolean {
   return group.allMembers.some((m) => m.ex.isShared);
 }
 
-/** Copied from another account: never shared as one's own (contributing back is the path). */
-export function groupIsCopy(group: ExerciseGroup): boolean {
-  return group.allMembers.some((m) => m.ex.groupCopied);
-}
-
 /** The group's library flags (issue #252), carried by every member row. */
 export function groupFlags(group: ExerciseGroup): { favorite: boolean; archived: boolean } {
   return {

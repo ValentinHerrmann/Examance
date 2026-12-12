@@ -27,9 +27,11 @@ class CriterionSheet(Base):
     is_public: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
-    # Provenance of a copy, no FK on purpose (the source may go); a copy is never shared as one's own.
+    # Fork provenance: the direct parent, no FK on purpose (the source may go); a fork may be shared (#251).
     copied_from_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     synced_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The network root at fork time (no FK); used only when the parent chain is cut (services/fork_network.py).
+    network_root_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now(), nullable=False
     )

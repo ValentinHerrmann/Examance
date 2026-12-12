@@ -303,7 +303,7 @@ Until the link is used no `teachers` row exists, so that table holds verified ad
 
 *Examtimer export (issue #265).* The Timer dialog hands an exam's class, subject, title, working time and the distinct time extensions to the room timer Examtimer, a separate static web page (address: the teacher's setting `bg_examtimer_url` in `localStorage`, default `https://examtimer.valentin-herrmann.com/`). It is the teacher's explicit action, as a downloaded JSON file or as a link opened in a new tab whose data sits in the URL fragment, which browsers never send to a server; Examance itself makes no request to that page. No student name is included unless the teacher ticks "Show first names", and then only the first name of a student who is the only one with that extension. Details: [dev/time_extensions.md](dev/time_extensions.md).
 
-*Trash on the server (issues #125 and #196).* A teacher's delete (an exam, a student, a submission, scores, cleared grading or annotations, a library exercise or resource file, a logo, a closed exercise proposal, links and MC groups dropped from an exam) first copies exactly the rows it removes into `trash_items`, then deletes them. Encrypted columns stay ciphertext inside the compressed payload, so the trash holds nothing the live tables did not; plaintext fields (exam titles, exercise names and LaTeX) stay plaintext, like in the live tables. The entry's label may carry the sealed student identity so the browser can show the name; the server cannot read it. Entries are kept `RETENTION_GRACE_DAYS` (7) days, then erased by the retention job together with their scan files; the teacher can restore or erase them earlier on the Trash page, and account deletion erases them at once. `?permanent=true` on the student, submission and scores deletes (the GDPR Art. 17 erasure, `frontend/src/lib/gdpr/erasure.ts`) bypasses the trash. In `hybrid` mode the browser keeps the matching local trash (table above). Details: [dev/trash.md](dev/trash.md).
+*Trash on the server (issues #125 and #196).* A teacher's delete (an exam, a student, a submission, scores, cleared grading or annotations, a library exercise or resource file, a logo, a closed exercise or exam proposal, links and MC groups dropped from an exam) first copies exactly the rows it removes into `trash_items`, then deletes them. Encrypted columns stay ciphertext inside the compressed payload, so the trash holds nothing the live tables did not; plaintext fields (exam titles, exercise names and LaTeX) stay plaintext, like in the live tables. The entry's label may carry the sealed student identity so the browser can show the name; the server cannot read it. Entries are kept `RETENTION_GRACE_DAYS` (7) days, then erased by the retention job together with their scan files; the teacher can restore or erase them earlier on the Trash page, and account deletion erases them at once. `?permanent=true` on the student, submission and scores deletes (the GDPR Art. 17 erasure, `frontend/src/lib/gdpr/erasure.ts`) bypasses the trash. In `hybrid` mode the browser keeps the matching local trash (table above). Details: [dev/trash.md](dev/trash.md).
 
 *What the table means per location.* It describes the browser representation (IndexedDB). On the server, everything above is client-side encrypted **except** the LaTeX of exams and exercises and `total_score`, which are plaintext there (see below). In `all-server` mode IndexedDB is only a purged-on-lock cache; in `hybrid` mode `students`, `submissions` and `exerciseScores` exist only in IndexedDB.
 
@@ -506,9 +506,13 @@ teacher's consent; stopping the share withdraws it.
   standing consent, given once with the same tick and audited as `EXERCISE_SHARE_DEFAULT_CHANGED`),
   bulk share/unshare of all own groups, and a **pause** (`teachers.sharing_paused`,
   checked per query like the admin switch): it hides everything the teacher shares without
-  forgetting the per-group choices. A group copied from another account (`exercise_groups.copied_at`,
-  set on copy and never cleared, not even by unlink) is **never shared as one's own**
-  (`400 ERR_SHARE_COPY`; bulk share skips it): the author consented to share it, not the copier.
+  forgetting the per-group choices.
+* **Forks** (issue #251). A copy of a shared exercise group, exam or criterion sheet is a standalone
+  fork owned by the copier, who may share it again under their own consent (the same tick). Stopping
+  the original's share stops further copies and updates from it; it never reaches into forks
+  already made, which are the copier's own data. Shared views group forks under their original by
+  following provenance pointers in memory (`services/fork_network.py`); the parent's sharer is named
+  only while the parent itself is shared with the viewer, and criterion sheets never name anyone.
 * **Contributions back to the original** (`exercise_contributions`, migration `0031`). From a
   linked copy, a teacher proposes changed variants (as new versions) and variants they added (as new
   variants) to the author. The proposal is an **immutable snapshot** (LaTeX, answer key, points,
@@ -524,6 +528,21 @@ teacher's consent; stopping the share withdraws it.
   withdraws the older), 20 pending per contributor, 30 submissions per hour. Audit:
   `CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`. The export lists the proposals an
   account sent.
+* **Exam proposals** (`exam_contributions`, migration `0093`, issue #251). From an exam fork, a
+  teacher proposes picked parts to the direct parent's author: the picked content fields (plaintext,
+  as the shared exam itself; logo bytes only when the logo is picked), the exam structure, removals
+  of the original's exercises by id and name, and changed or added exercises as snapshot rows of
+  `exercise_contributions` (`exam_contribution_id`). Nothing reaches
+  the author's rows until they accept; accepting writes only their rows: exercises as new versions or
+  new own exercises, the original exam rebuilt in place under the resync rules (exercises with scores
+  keep their row, versions with submissions stay; both lists also come from the author's browser, so
+  hybrid results are respected) or a new exam. No grading result, student or submission is part of a
+  proposal. Same participants-only visibility, payload clearing at decision, retention, notice mail
+  (count and link only), limits (20 pending per contributor, 60 submissions per hour, a newer
+  proposal from the same fork withdraws the older) and export as exercise proposals. Audit:
+  `EXAM_CONTRIBUTION_SUBMITTED`, `_ACCEPTED`, `_REJECTED`, `_WITHDRAWN`. The merge previews
+  (`.../merge-preview` for update, proposal and review) are dry runs: they write nothing and return
+  only what the caller may already read (own exams, the shared parent, the proposal they take part in).
 * **Content-equal means in sync.** When a copy's variant has the same content fingerprint as its
   source (a proposal accepted unchanged, or the same edit made by hand), the copy owner's next status
   check advances its sync point (`synced_fingerprint`, `copied_from_exercise_id`) instead of offering
@@ -550,6 +569,28 @@ teacher's consent; stopping the share withdraws it.
   combined `EXERCISE_SHARING_CHANGED`. `GET /user/me/export` lists the account's shared exercises. Copy and resync are
   rate-limited (60 per hour) and run in one transaction each; sharing, copying and resync are
   online-only in the client (never in the offline queue).
+
+### Exam sharing (issue #251)
+
+A teacher may share a whole exam with every account of the installation, read-only, under the same
+`exercise_sharing` switch, pause and consent tick as exercises. Exams are plaintext on the server, so
+sharing touches no key material. The exam is shared **as stored**, including the header's teacher
+name, class, course name, date and logo; the confirmation says so. Never shared: `course_id`,
+retention, results and everything about pupils (students, submissions, scans, scores, statistics).
+
+* **Visibility** is decided only in `backend/app/services/exam_sharing.py` (`shared_with_clause`);
+  exercises linked into a shared exam become readable to the viewer through
+  `exercise_sharing.readable_clause`, read-only. Sharing an exam also shares the sharer's own
+  exercise groups in the library (one consent, listed in the confirmation). Exams with code-withheld
+  exercises are refused (`400 ERR_EXAM_SHARE_WITHHELD`).
+* **Copy** (`POST /exams/shared/{id}/copy`) creates a new exam of the viewer's whose exercises are
+  the viewer's own forks; a foreign exercise is never linked into an exam.
+* **Resync** of a forked exam only rewrites the viewer's own exam. It is compare-and-set against the
+  reviewed fingerprint (`409 ERR_EXAM_SOURCE_CHANGED`), refuses to overwrite local edits without
+  confirmation (`409 ERR_EXAM_LOCALLY_MODIFIED`), keeps the rows of exercises that already have scores
+  (the browser computes that set in both storage modes) and never deletes a version with submissions,
+  so results are never touched.
+* Account deletion unshares the account's exams; trashing an exam ends its share.
 
 ### Result sharing with students (issue #207)
 
@@ -704,7 +745,8 @@ An admin sets three switches per account (issues #53, #65), and all are enforced
 * `server_latex`: server-side LaTeX compilation (`POST /compile/latex/jobs`); without it
   the app compiles in the browser.
 * `exercise_sharing`: sharing own exercises with, and browsing, copying and
-  resyncing exercises from, other accounts (§3 "Exercise sharing").
+  resyncing exercises, exams and criterion sheets from, other accounts (§3 "Exercise sharing",
+  "Exam sharing").
 * `result_delivery`: sending result links by e-mail and results through
   Artemis (§3 "Result delivery by e-mail and Artemis").
 

@@ -30,6 +30,8 @@ from app.services.exercise_sharing import (
 )
 
 MAX_PENDING_PER_CONTRIBUTOR = 20
+# Standalone exercise proposals; parts of an exam proposal (issue #251) are decided only with it.
+STANDALONE = ExerciseContribution.exam_contribution_id.is_(None)
 NOTICE_QUIET_MINUTES = 15
 
 
@@ -98,6 +100,7 @@ async def submit(
         await _close(
             db,
             (
+                STANDALONE,
                 ExerciseContribution.contributor_id == contributor.id,
                 ExerciseContribution.source_group_id == source_group_id,
                 ExerciseContribution.kind == kind,
@@ -109,6 +112,7 @@ async def submit(
         select(func.count())
         .select_from(ExerciseContribution)
         .where(
+            STANDALONE,
             ExerciseContribution.contributor_id == contributor.id,
             ExerciseContribution.status == "pending",
         )
@@ -154,6 +158,7 @@ async def notice_mails(
         select(func.count())
         .select_from(ExerciseContribution)
         .where(
+            STANDALONE,
             ExerciseContribution.owner_id == owner_id,
             ExerciseContribution.id.not_in(list(new_ids)),
             ExerciseContribution.created_at >= since,
@@ -167,7 +172,7 @@ async def notice_mails(
     pending = await db.scalar(
         select(func.count())
         .select_from(ExerciseContribution)
-        .where(ExerciseContribution.owner_id == owner_id, ExerciseContribution.status == "pending")
+        .where(STANDALONE, ExerciseContribution.owner_id == owner_id, ExerciseContribution.status == "pending")
     ) or 0
     return [account_mail.contribution_notice_mail(owner.email, pending)]
 
@@ -207,12 +212,20 @@ async def _close(
     return int(getattr(res, "rowcount", 0) or 0)
 
 
+async def close_parts(db: AsyncSession, exam_contribution_ids: Sequence[uuid.UUID], status: str) -> None:
+    """Decide the exercise parts of exam proposals with them (issue #251)."""
+    if exam_contribution_ids:
+        await _close(
+            db, (ExerciseContribution.exam_contribution_id.in_(list(exam_contribution_ids)),), status
+        )
+
+
 async def load_for(
     viewer: Teacher, contribution_id: uuid.UUID, db: AsyncSession, *, refresh: bool = False
 ) -> ExerciseContribution:
     """The proposal, if *viewer* is its owner or contributor; 404 otherwise. *refresh* re-reads it after a bulk UPDATE in this request."""
     row = await db.get(ExerciseContribution, contribution_id, populate_existing=refresh)
-    if row is None or viewer.id not in (row.owner_id, row.contributor_id):
+    if row is None or row.exam_contribution_id is not None or viewer.id not in (row.owner_id, row.contributor_id):
         raise _not_found()
     return row
 
@@ -224,6 +237,8 @@ async def resolve_base(row: ExerciseContribution, db: AsyncSession) -> Exercise 
     target = await db.get(Exercise, row.target_exercise_id)
     if target is not None and target.is_current and target.teacher_id == row.owner_id:
         return target
+    if row.source_group_id is None:
+        return None
     key = target.variant_key if target is not None else row.variant_key
     return (
         await db.execute(
@@ -295,7 +310,7 @@ async def accept(
 ) -> Exercise:
     """Adopt a pending proposal as a new version (or new variant) in the owner's group."""
     row = await db.get(ExerciseContribution, contribution_id)
-    if row is None or row.owner_id != owner.id:
+    if row is None or row.owner_id != owner.id or row.exam_contribution_id is not None:
         raise _not_found()
     if row.status != "pending":
         raise _decided()
@@ -352,7 +367,7 @@ async def decide_without_merge(
 ) -> None:
     """Reject (owner) or withdraw (contributor) a pending proposal; never gated."""
     row = await db.get(ExerciseContribution, contribution_id)
-    if row is None:
+    if row is None or row.exam_contribution_id is not None:
         raise _not_found()
     if viewer.id != (row.owner_id if status == "rejected" else row.contributor_id):
         raise _not_found()

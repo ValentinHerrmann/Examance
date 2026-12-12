@@ -38,6 +38,8 @@ export interface Capabilities {
   sharingPaused?: boolean;
   /** Remembered answer to the share question after saving (issue #263): null asks, true always shares, false never. */
   shareNewExercises?: boolean | null;
+  /** Remembered answer to the share question on exam creation (issue #251): null asks, true always shares, false never asks. */
+  shareNewExams?: boolean | null;
   /** Mail on a student's objection (issue #226): null and true send, false does not. */
   reviewMail?: boolean | null;
   /** Grading controls on the left (default, right-handed) or right (issue #328); absent in an older cache. */
@@ -97,6 +99,7 @@ interface CapabilitiesResponse {
   features: Record<string, boolean>;
   sharing_paused?: boolean;
   share_new_exercises?: boolean | null;
+  share_new_exams?: boolean | null;
   review_mail?: boolean | null;
   grading_controls_side?: string;
   grading_scratch_out?: boolean;
@@ -116,6 +119,7 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
     features: res.features as Capabilities['features'],
     sharingPaused: res.sharing_paused === true,
     shareNewExercises: typeof res.share_new_exercises === 'boolean' ? res.share_new_exercises : null,
+    shareNewExams: typeof res.share_new_exams === 'boolean' ? res.share_new_exams : null,
     reviewMail: typeof res.review_mail === 'boolean' ? res.review_mail : null,
     gradingControlsSide: res.grading_controls_side === 'right' ? 'right' : 'left',
     gradingScratchOut: res.grading_scratch_out !== false,
@@ -177,9 +181,10 @@ export function markSharingPaused(paused: boolean): void {
   capabilitiesStore.update((caps) => (caps ? { ...caps, sharingPaused: paused } : caps));
 }
 
-/** Reflects a changed share default made by this tab without refetching. */
-export function markShareDefault(value: boolean | null): void {
-  capabilitiesStore.update((caps) => (caps ? { ...caps, shareNewExercises: value } : caps));
+/** Reflects a changed share default made by this tab without refetching; `exam` is the default for new exams (issue #251). */
+export function markShareDefault(value: boolean | null, kind: 'exercise' | 'exam' = 'exercise'): void {
+  const field = kind === 'exam' ? 'shareNewExams' : 'shareNewExercises';
+  capabilitiesStore.update((caps) => (caps ? { ...caps, [field]: value } : caps));
 }
 
 /** Saves one account preference; the server answers with the capabilities (the one save path of every switch below). */

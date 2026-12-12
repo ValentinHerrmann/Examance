@@ -6,7 +6,7 @@
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { setExerciseSharing } from "#lib/api/exerciseSharing";
   import { loadExamUsage, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
-  import { getGroupRepresentative, groupIsCopy, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { getGroupRepresentative, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { saveGroupMetadata, type GroupMetadata } from "#lib/exercise-library/saveGroupMetadata";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -114,13 +114,10 @@
 
   async function applySharing() {
     const share = kind === "share";
-    // Copies of others' groups are never shared as one's own (same rule as the library-wide action).
-    const skipCopy = (g: ExerciseGroup) => share && groupIsCopy(g);
-    const skipped = share ? targets.filter(skipCopy).length : 0;
     const res = await run(async (g) => {
       await setExerciseSharing(getGroupRepresentative(g).id, share);
-    }, skipCopy);
-    onNotice(share ? translate("exercises.bulk.sharedDone", { groups: res.done, skipped }) : translate("exercises.bulk.unsharedDone", { groups: res.done }));
+    });
+    onNotice(share ? translate("exercises.bulk.sharedDone", { groups: res.done }) : translate("exercises.bulk.unsharedDone", { groups: res.done }));
     if (!res.failed) close();
   }
 

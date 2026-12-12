@@ -161,7 +161,7 @@ async def delete_account(
         await db.execute(
             update(Exam)
             .where(Exam.teacher_id == teacher.id, Exam.deleted_at.is_(None))
-            .values(deleted_at=now, retention_until=retention_until)
+            .values(deleted_at=now, retention_until=retention_until, is_public=False, shared_at=None)
         )
 
     if keep_exercises:

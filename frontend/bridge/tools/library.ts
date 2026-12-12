@@ -9,13 +9,13 @@ export function registerLibraryTools(ctx: ToolContext): void {
     'shared_search',
     {
       title: 'Search shared exercises',
-      description: 'Exercises other teachers of this installation shared. Read-only: copy one with shared_copy before using it.',
+      description: 'Exercises other teachers of this installation shared. Read-only: copy one with shared_copy before using it. network groups forks of one original (root_id; role head, fork or last_shared); forks without own changes are left out.',
       inputSchema: { search: z.string().optional(), subject: z.string().optional(), grade: z.string().optional(), topic_tag: z.string().optional(), limit: z.number().int().min(1).max(200).optional(), offset: z.number().int().min(0).optional() },
       ...READ_TOOL,
     },
     (args) =>
       answer(ctx, 'shared_search', async () =>
-        (await api.get<any[]>('/exercises/shared', args)).map((e) => ({ id: e.id, name: e.name, max_points: e.max_points, question_type: e.question_type, subject: e.subject, grade: e.grade, topic_tag: e.topic_tag, latex_body: e.latex_body })),
+        (await api.get<any[]>('/exercises/shared', args)).map((e) => ({ id: e.id, name: e.name, max_points: e.max_points, question_type: e.question_type, subject: e.subject, grade: e.grade, topic_tag: e.topic_tag, latex_body: e.latex_body, network: e.network ?? null })),
       ),
   );
   server.registerTool(

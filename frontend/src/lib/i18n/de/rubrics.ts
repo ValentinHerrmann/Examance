@@ -11,7 +11,7 @@ export const rubrics = {
     modeGrades: 'Note pro Kriterium',
     summary: '{grades} Note(n), {rows} Zeilen',
     shared: 'Geteilt',
-    copied: 'Kopie',
+    copied: 'Abwandlung',
     updateAvailable: 'Neue Fassung verfügbar',
     actions: {
         useInCourse: 'In Kurs verwenden…',
@@ -25,7 +25,6 @@ export const rubrics = {
         print: 'Leeren Bogen drucken',
     },
     copyName: '{name} (Kopie)',
-    copyNotShareable: 'Eine übernommene Kopie kann nicht als eigener Bogen geteilt werden.',
     deleteTitle: 'Bewertungsbogen löschen?',
     deleteMessage: '„{name}“ kommt für {days} Tage in den Papierkorb. Noten, die mit diesem Bogen vergeben wurden, bleiben erhalten.',
     resyncTitle: 'Eigene Änderungen überschreiben?',

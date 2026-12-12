@@ -2,8 +2,8 @@
   import { untrack } from "svelte";
   import type { ContributionDetail } from "#lib/api/exerciseContributions";
   import { t } from "#lib/i18n";
-  import { Alert, Badge, Button, Modal, Spinner, TextInput, Textarea } from "#lib/components/ui";
-  import MergeEditor from "./MergeEditor.svelte";
+  import { Alert, Button, Modal, Spinner, TextInput, Textarea } from "#lib/components/ui";
+  import ContributionPart from "./ContributionPart.svelte";
 
   /** The author reviews a proposal, may edit it, then accepts or rejects it (issue #65). */
   interface Props {
@@ -31,14 +31,6 @@
 
   let pending = $derived(detail?.status === "pending");
   let asVariant = $derived(detail?.kind === "variant" || !!detail?.targetGone);
-
-  const fileSeverity = { added: "success", removed: "danger", changed: "warning", unchanged: "secondary" } as const;
-  const fileKey = {
-    added: "exercises.contributions.fileAdded",
-    removed: "exercises.contributions.fileRemoved",
-    changed: "exercises.contributions.fileChanged",
-    unchanged: "exercises.contributions.fileUnchanged",
-  } as const;
 
   function accept() {
     if (!detail) return;
@@ -74,57 +66,26 @@
     <div class="flex items-center gap-2 p-6 text-muted"><Spinner /> {$t("exercises.sharing.resyncModal.loading")}</div>
   {:else if detail}
     <div class="flex flex-col gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="font-semibold text-content">{detail.exerciseName || $t("exercises.untitled")}</span>
-        <Badge severity={detail.kind === "variant" ? "info" : "warning"}>
-          {detail.kind === "variant" ? $t("exercises.contributions.kindVariant") : $t("exercises.contributions.kindVersion")}
-        </Badge>
-        {#if detail.variantKey}
-          <Badge>{$t("exercises.sharing.resyncModal.variant", { key: detail.variantKey })}</Badge>
-        {/if}
-      </div>
       <p class="m-0 text-sm text-muted">{$t("exercises.contributions.from", { email: detail.counterpartEmail ?? "" })}</p>
       {#if detail.message}
         <blockquote class="m-0 rounded-md border-l-4 border-line bg-surface-sunken px-3 py-2 text-content">{detail.message}</blockquote>
       {/if}
       {#if !pending}
         <Alert severity="info">{$t("exercises.contributions.alreadyDecided")}</Alert>
+        <ContributionPart part={detail} editable={false} />
       {:else}
         <p class="m-0 text-content">{$t("exercises.contributions.reviewModal.intro")}</p>
         {#if keepEdits}
           <Alert severity="warning">{$t("exercises.contributions.reviewModal.originalChanged")}</Alert>
         {/if}
-        {#if detail.targetGone}
-          <Alert severity="warning">{$t("exercises.contributions.targetGone")}</Alert>
-        {:else if detail.stale}
-          <Alert severity="warning">{$t("exercises.contributions.stale")}</Alert>
-        {/if}
-        <MergeEditor
-          mine={asVariant ? "" : (detail.base?.latexBody ?? "")}
-          theirs={detail.latexBody ?? ""}
-          bind:value={result}
-          mineLabel={$t("exercises.contributions.currentVersion")}
-          theirsLabel={$t("exercises.contributions.proposal")}
-        />
-        {#if asVariant}
-          <label class="flex flex-col gap-1 text-sm text-muted">
-            {$t("exercises.contributions.reviewModal.variantKey")}
-            <TextInput bind:value={variantKey} size="sm" />
-          </label>
-        {/if}
-        {#if detail.files.length > 0}
-          <div class="flex flex-col gap-1">
-            <span class="text-sm font-semibold text-muted">{$t("exercises.contributions.files")}</span>
-            <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
-              {#each detail.files as f (f.filename)}
-                <li class="flex items-center gap-1 text-sm text-content">
-                  <span class="font-mono">{f.filename}</span>
-                  <Badge severity={fileSeverity[f.change]}>{$t(fileKey[f.change])}</Badge>
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
+        <ContributionPart part={detail} bind:value={result}>
+          {#if asVariant}
+            <label class="flex flex-col gap-1 text-sm text-muted">
+              {$t("exercises.contributions.reviewModal.variantKey")}
+              <TextInput bind:value={variantKey} size="sm" />
+            </label>
+          {/if}
+        </ContributionPart>
         {#if rejecting}
           <label class="flex flex-col gap-1 text-sm text-muted">
             {$t("exercises.contributions.reviewModal.rejectNote")}

@@ -131,8 +131,12 @@ async def resolve_logo_for_compile(
     teacher_id: uuid.UUID,
     exam_id: uuid.UUID | None,
     db: AsyncSession,
+    shared_owner_id: uuid.UUID | None = None,
 ) -> ResolvedLogo | None:
-    """Like :func:`resolve_logo`, for a compile request naming *exam_id*. An exam the teacher does not own (or that is gone) falls back to the account logo instead of failing: the id is a hint about which header to print, and must never read another tenant's logo."""
+    """Like :func:`resolve_logo`, for a compile request naming *exam_id*. An exam the teacher does not own (or that is gone) falls back to the account logo instead of failing: the id is a hint about which header to print, and must never read another tenant's logo. *shared_owner_id* is set only by the caller that checked the exam is shared with the teacher (issue #251)."""
+    if shared_owner_id is not None and exam_id is not None:
+        _, logo = await resolve_logo(shared_owner_id, exam_id, db)
+        return logo
     if exam_id is not None:
         if await find_own_exam(db, teacher_id, exam_id) is None:
             exam_id = None

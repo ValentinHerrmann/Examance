@@ -2,17 +2,26 @@
   import { t, translate } from "#lib/i18n";
   import { apiErrorMessage } from "#lib/api/client";
   import { setShareDefault } from "#lib/api/exerciseSharing";
+  import { setShareNewExamsDefault } from "#lib/api/examSharing";
   import { capabilitiesStore, featuresStore, markShareDefault } from "#lib/stores/capabilities";
   import { sessionStore } from "#lib/stores/session";
   import { Alert, Button, Card, Checkbox, OptionTile } from "#lib/components/ui";
 
-  /** The remembered answer to the share question after saving an exercise (issue #263): ask, always share, never share. "Always" is standing consent, so it needs the same tick as the share dialog. */
+  /** The remembered answer to the share question after saving an exercise (issue #263) or creating an exam (issue #251): ask, always share, never. "Always" is standing consent, so it needs the same tick as the share dialog. */
+  interface Props {
+    kind?: "exercise" | "exam";
+  }
+
+  let { kind = "exercise" }: Props = $props();
+
   type Choice = "ask" | "always" | "never";
   const CHOICES: Choice[] = ["ask", "always", "never"];
 
-  let current = $derived<Choice>(
-    $capabilitiesStore?.shareNewExercises === true ? "always" : $capabilitiesStore?.shareNewExercises === false ? "never" : "ask",
-  );
+  let exam = $derived(kind === "exam");
+  let stored = $derived(exam ? $capabilitiesStore?.shareNewExams : $capabilitiesStore?.shareNewExercises);
+  const STORED_CHOICE = new Map<boolean | null | undefined, Choice>([[true, "always"], [false, "never"]]);
+  let current = $derived<Choice>(STORED_CHOICE.get(stored) ?? "ask");
+  let ns = $derived<"settings.shareExamDefault" | "settings.shareDefault">(exam ? "settings.shareExamDefault" : "settings.shareDefault");
   let pendingAlways = $state(false);
   let confirmed = $state(false);
   let busy = $state(false);
@@ -23,11 +32,11 @@
     error = "";
     const value = choice === "always" ? true : choice === "never" ? false : null;
     try {
-      await setShareDefault(value);
-      markShareDefault(value);
+      await (exam ? setShareNewExamsDefault(value) : setShareDefault(value));
+      markShareDefault(value, kind);
       pendingAlways = false;
     } catch (err) {
-      error = apiErrorMessage(err, translate("settings.shareDefault.failed"));
+      error = apiErrorMessage(err, translate(exam ? "settings.shareExamDefault.failed" : "settings.shareDefault.failed"));
     } finally {
       busy = false;
     }
@@ -45,30 +54,30 @@
 </script>
 
 {#if $featuresStore.exercise_sharing === true}
-  <div id="share-default" class="scroll-mt-16 lg:scroll-mt-4">
+  <div id={exam ? "share-exam-default" : "share-default"} class="scroll-mt-16 lg:scroll-mt-4">
     <Card>
-      <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t("settings.shareDefault.heading")}</h2>
-      <p class="mt-0 mb-4 text-sm text-muted">{$t("settings.shareDefault.description")}</p>
+      <h2 class="m-0 mb-1 text-xl font-medium text-content">{$t(`${ns}.heading`)}</h2>
+      <p class="mt-0 mb-4 text-sm text-muted">{$t(`${ns}.description`)}</p>
       <div class="flex flex-col gap-3">
         {#each CHOICES as choice (choice)}
           <OptionTile
-            name="shareDefault"
+            name={exam ? "shareExamDefault" : "shareDefault"}
             value={choice}
             checked={pendingAlways ? choice === "always" : current === choice}
             disabled={busy}
-            title={$t(`settings.shareDefault.${choice}`)}
-            text={$t(`settings.shareDefault.${choice}Hint`)}
+            title={$t(`${ns}.${choice}`)}
+            text={$t(`${ns}.${choice}Hint`)}
             onchange={() => pick(choice)}
           />
         {/each}
       </div>
       {#if pendingAlways}
         <div class="mt-4 flex flex-col gap-3">
-          <Alert severity="warning">{$t("exercises.sharing.shareModal.email", { email: $sessionStore.email ?? "" })}</Alert>
-          <Checkbox bind:checked={confirmed} label={$t("settings.shareDefault.alwaysConfirm")} />
+          <Alert severity="warning">{$t(exam ? "examSharing.shareModal.email" : "exercises.sharing.shareModal.email", { email: $sessionStore.email ?? "" })}</Alert>
+          <Checkbox bind:checked={confirmed} label={$t(`${ns}.alwaysConfirm`)} />
           <div class="flex flex-wrap justify-end gap-2">
             <Button variant="outlined" severity="secondary" size="sm" disabled={busy} onClick={() => (pendingAlways = false)}>{$t("common.cancel")}</Button>
-            <Button size="sm" loading={busy} disabled={!confirmed} onClick={() => save("always")}>{$t("settings.shareDefault.alwaysSubmit")}</Button>
+            <Button size="sm" loading={busy} disabled={!confirmed} onClick={() => save("always")}>{$t(`${ns}.alwaysSubmit`)}</Button>
           </div>
         </div>
       {/if}

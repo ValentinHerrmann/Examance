@@ -1,7 +1,27 @@
+<script lang="ts" module>
+  import type { ExamRecord } from "#lib/db/schema";
+  import type { ExamSyncStatus } from "#lib/api/examSharing";
+
+  /** The exam rows' sharing actions and badges (issue #251); absent while the account may not share. */
+  export interface ExamListSharing {
+    /** False while sharing is paused: "Share…" is hidden, stopping stays. */
+    canShare: boolean;
+    syncOf: (examId: string) => ExamSyncStatus | undefined;
+    onShare: (exam: ExamRecord, shared: boolean) => void;
+    onUpdate: (exam: ExamRecord) => void;
+    /** Propose the fork's changes to the original's author; without it the button stays hidden. */
+    onPropose?: (exam: ExamRecord) => void;
+    onUnlink: (exam: ExamRecord) => void;
+    /** Pending proposals about the exam; the tag opens the Proposals tab for it. */
+    pendingOf?: (examId: string) => number;
+    onOpenProposals?: (exam: ExamRecord) => void;
+  }
+</script>
+
 <script lang="ts">
   import { moduleOn } from "#lib/modules/modules";
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
-  import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
+  import type { ExerciseRecord } from "#lib/db/schema";
   import { hasSeveralVersions, versionsOf } from "#lib/exam/versions";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { t } from "#lib/i18n";
@@ -10,13 +30,15 @@
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import { continueStep, examProgress, type ExamProgress } from "#lib/exam/examProgress";
   import type { ExamStats } from "#lib/utils/examStats";
-  import { faEye } from "@fortawesome/free-solid-svg-icons";
+  import { faCodeBranch, faCodePullRequest, faEye, faShareNodes } from "@fortawesome/free-solid-svg-icons";
   import { Badge, Button, Card, CollapsibleSection, EmptyState, ExpandableCard, Menu, MenuItem, actionIcons } from "#lib/components/ui";
   import FavoriteToggle from "#lib/components/common/FavoriteToggle.svelte";
   import { examDateUnclear, schoolYearLabel, sectionExams, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import ExamSummary from "#lib/components/exam/ExamSummary.svelte";
+  import SharingButtons from "#lib/components/sharing/SharingButtons.svelte";
   import type { ExamLogoPreview } from "#lib/latex/logo";
+
 
   interface Props {
     exams: ExamRecord[];
@@ -46,6 +68,7 @@
     /** Favorite and archive (issue #252). */
     onFavorite: (exam: ExamRecord, on: boolean) => void;
     onArchive: (exam: ExamRecord, on: boolean) => void;
+    sharing?: ExamListSharing;
   }
 
   let {
@@ -68,6 +91,7 @@
     duplicatingId = null,
     onFavorite,
     onArchive,
+    sharing,
   }: Props = $props();
 
   let sections = $derived(sectionExams(exams));
@@ -130,6 +154,15 @@
           {#if hasSeveralVersions(exam)}
             <Badge severity="secondary">{$t("dashboard.examList.versionsCount", { count: versionsOf(exam).length })}</Badge>
           {/if}
+          {#if sharing && exam.isShared}
+            <Badge severity="info" icon={faShareNodes} title={$t("examSharing.sharedBadgeTitle")}>{$t("examSharing.sharedBadge")}</Badge>
+          {/if}
+          {#if sharing && exam.copiedFromExamId}
+            <Badge icon={faCodeBranch} title={$t("examSharing.forkTitle")}>{$t("forks.fork")}</Badge>
+            {#if sharing.syncOf(exam.id)?.state === "update_available"}
+              <Badge severity="warning">{$t("examSharing.updateBadge")}</Badge>
+            {/if}
+          {/if}
           {#if examDateUnclear(exam)}
             <Badge severity="warning" title={$t("exam.metadataEditor.datumUnclear")}>{$t("common.listSections.unclearBadge")}</Badge>
           {/if}
@@ -137,6 +170,11 @@
 
         {#snippet actions()}
           <FavoriteToggle favorite={!!exam.isFavorite} onToggle={(on) => onFavorite(exam, on)} />
+          {@const proposals = sharing?.pendingOf?.(exam.id) ?? 0}
+          {#if proposals > 0 && sharing?.onOpenProposals}
+            <Button variant="outlined" severity="warning" size="sm" icon={faCodePullRequest} onClick={() => sharing.onOpenProposals?.(exam)}
+            >{$t("exercises.contributions.tagIncoming", { count: proposals })}</Button>
+          {/if}
         {/snippet}
 
         {#snippet preview()}
@@ -166,6 +204,21 @@
         {#snippet footer()}
           <Button href="/exam/{exam.id}" variant="outlined" severity="secondary" size="sm">{$t("dashboard.examList.openExam")}</Button>
           <Button variant="outlined" severity="secondary" size="sm" icon={faEye} onClick={() => onPreview(exam)}>{$t("common.preview")}</Button>
+          {#if sharing}
+            {@const sync = sharing.syncOf(exam.id)}
+            <SharingButtons
+              shared={!!exam.isShared}
+              sharingEnabled
+              canShare={sharing.canShare}
+              isFork={!!exam.copiedFromExamId}
+              sync={sync?.state}
+              proposable={sync?.proposable}
+              onShare={() => sharing.onShare(exam, !exam.isShared)}
+              onUpdate={() => sharing.onUpdate(exam)}
+              onPropose={sharing.onPropose ? () => sharing.onPropose?.(exam) : undefined}
+              onUnlink={() => sharing.onUnlink(exam)}
+            />
+          {/if}
           <Menu label={$t("exam.overview.more")} icon={actionIcons.more} align="end">
             {#snippet children({ close })}
               <MenuItem icon={actionIcons.export} onSelect={() => { close(); onExport(exam); }}>{$t("exam.overview.backup")}</MenuItem>
