@@ -77,7 +77,7 @@
           {#if checked}
             <td><Checkbox bind:checked={checked[def.name]} aria-label={$t(def.labelKey)} /></td>
           {/if}
-          <th scope="row" class="font-semibold">{$t(def.labelKey)}</th>
+          <th scope="row" class="border-line align-middle font-semibold whitespace-normal">{$t(def.labelKey)}</th>
           {#if def.format === "logo"}
             <td>{@render logo(logoBytes?.current)}</td>
             <td>{@render logo(logoBytes?.proposed)}</td>

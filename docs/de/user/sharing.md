@@ -79,7 +79,7 @@ Der Reiter **Von anderen geteilt** der Prüfungsliste zeigt die Prüfungen, die 
 Ändert sich die geteilte Prüfung, zeigt Ihre Kopie **Aktualisierung verfügbar**. **Aktualisieren…** zeigt Teil für Teil, was sich geändert hat, neben einer kompilierten Vorschau Ihrer Prüfung, wie sie mit Ihrer Auswahl aussehen wird (**Vorschau aktualisieren** nach dem Ändern von Häkchen):
 
 - **Titel, Kopfzeile und Layout** als Tabelle, ein Häkchen je geändertem Feld. Klasse, Kurs, Lehrkraft und Datum sind zunächst nicht angehakt, weil sie sich von Kurs zu Kurs meist unterscheiden;
-- **Reihenfolge und Aufbau** (Reihenfolge der Aufgaben, Gruppen, Multiple-Choice-Blöcke, Seitenumbrüche) nebeneinander, nur als Ganzes übernehmbar;
+- **Reihenfolge und Aufbau** (Reihenfolge der Aufgaben, Gruppen, Multiple-Choice-Blöcke, Seitenumbrüche) nebeneinander, nur als Ganzes übernehmbar; verschobene, neue, entfallende und geänderte Aufgaben sind hervorgehoben, und jede Aufgabe zeigt Variante, Version und Punkte;
 - jede Aufgabe als neu, geändert, unverändert oder entfernt. Geänderte und neue Aufgaben zeigen LaTeX, Angabe und Lösung als Reiter.
 
 Sie wählen, was Sie übernehmen:

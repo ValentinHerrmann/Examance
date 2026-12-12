@@ -72,7 +72,7 @@
           ...detail.structure,
           exercises: {
             ...currentStructure?.exercises,
-            ...Object.fromEntries(detail.parts.map((p) => [p.kind === "group" ? `p:${p.id}` : (p.base?.id ?? p.id), { name: p.exerciseName ?? "", latex: p.latexBody ?? "" }])),
+            ...Object.fromEntries(detail.parts.map((p) => [p.kind === "group" ? `p:${p.id}` : (p.base?.id ?? p.id), { name: p.exerciseName ?? "", latex: p.latexBody ?? "", variant: p.variantKey ?? p.base?.variantKey ?? null, points: p.maxPoints }])),
           },
         }
       : null,

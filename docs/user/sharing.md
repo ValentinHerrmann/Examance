@@ -79,7 +79,7 @@ The **Shared by others** tab of the exam list shows the exams colleagues share. 
 When the shared exam changes, your copy shows **Update available**. **Update…** shows what changed, part by part, next to a compiled preview of your exam as it will look with your choices (**Refresh preview** after changing ticks):
 
 - **title, header and layout** as a table, one tick per changed field. Class, course, teacher name and date start unticked, because they usually differ from course to course;
-- **order and structure** (order of the exercises, groups, multiple-choice blocks, page breaks) side by side, taken or left as a whole;
+- **order and structure** (order of the exercises, groups, multiple-choice blocks, page breaks) side by side, taken or left as a whole; moved, new, removed and changed exercises are highlighted, and each exercise shows its variant, version and points;
 - each exercise as new, changed, unchanged or removed. Changed and new exercises show their LaTeX, the task sheet and the solution as tabs.
 
 Choose what to take over:

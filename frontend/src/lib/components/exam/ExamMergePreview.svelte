@@ -18,8 +18,8 @@
   import { effectiveLatexCompilation } from "#lib/stores/capabilities";
   import { sessionStore } from "#lib/stores/session";
   import { t, translate } from "#lib/i18n";
-  import { Alert, Badge, Button, Select, Spinner } from "#lib/components/ui";
-  import DualPdfPreview from "#lib/components/DualPdfPreview.svelte";
+  import { Alert, Badge, Button, Select, Spinner, Tabs } from "#lib/components/ui";
+  import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
 
   /** The compiled exam as the current ticks and merges would leave it (issue #251): compiles on open, then turns stale on a change until refreshed. Both sheets go through the preview queue first, ahead of the exercises. */
   interface Props {
@@ -46,6 +46,13 @@
   let versionId = $state("");
   let queuedOnce = false;
   let seq = 0;
+
+  let sheet = $state<"angabe" | "loesung">("angabe");
+  let sheets = $derived([
+    { id: "angabe", label: $t("examSharing.merge.tabAngabe") },
+    { id: "loesung", label: $t("examSharing.merge.tabLoesung") },
+  ]);
+  let shownUrl = $derived(sheet === "angabe" ? angabeUrl : loesungUrl);
 
   let stale = $derived(compiledKey !== null && compiledKey !== choiceKey);
 
@@ -113,7 +120,8 @@
   });
 </script>
 
-<section class="flex min-w-0 flex-col gap-2" aria-label={$t("examSharing.merge.tabPreview")}>
+<!-- Fills the height its layout column gives it: a content-sized parent would shrink the PDF to a strip (issue #210). -->
+<section class="flex h-full min-h-0 min-w-0 flex-col gap-2" aria-label={$t("examSharing.merge.tabPreview")}>
   <div class="flex flex-wrap items-center gap-2">
     <h3 class="m-0 text-base font-semibold text-content">{$t("examSharing.merge.previewHeading")}</h3>
     {#if versions.length > 1}
@@ -121,20 +129,25 @@
         {#each versions as v (v.id)}<option value={v.id}>{$t("examSharing.merge.version", { label: v.label })}</option>{/each}
       </Select>
     {/if}
-    {#if busy}
-      <span class="flex items-center gap-1 text-sm text-muted"><Spinner /> {$t("examSharing.merge.compiling")}</span>
-    {:else if stale}
+    {#if stale && !busy}
       <Badge severity="warning">{$t("examSharing.merge.stale")}</Badge>
     {/if}
-    <Button size="sm" variant="outlined" severity={stale ? "primary" : "secondary"} icon={faArrowsRotate} disabled={busy} onClick={() => void refresh()}>
+    <Button size="sm" variant="outlined" severity={stale ? "primary" : "secondary"} icon={faArrowsRotate} loading={busy} disabled={busy} onClick={() => void refresh()}>
       {$t("examSharing.merge.refresh")}
     </Button>
   </div>
   {#if stale && !busy}<p class="m-0 text-sm text-muted">{$t("examSharing.merge.staleHint")}</p>{/if}
   {#if error}
     <Alert severity="danger">{error}</Alert>
-  {:else if empty}
-    <p class="m-0 text-sm text-muted">{$t("examSharing.merge.nothingChosen")}</p>
   {/if}
-  <DualPdfPreview previewPdfUrl={angabeUrl} previewSolutionPdfUrl={loesungUrl} showAngabePreview={true} showLoesungPreview={false} height="70dvh" />
+  <Tabs items={sheets} value={sheet} label={$t("examSharing.merge.tabsLabel")} onChange={(id) => (sheet = id === "loesung" ? "loesung" : "angabe")} />
+  <div class="relative min-h-80 w-full flex-1 overflow-hidden rounded-md border border-line bg-surface-sunken">
+    {#if shownUrl}
+      <PdfEmbedViewer src={shownUrl} />
+    {:else if empty}
+      <p class="m-0 flex h-full items-center justify-center p-4 text-center text-sm text-muted">{$t("examSharing.merge.nothingChosen")}</p>
+    {:else if !error}
+      <p class="m-0 flex h-full items-center justify-center gap-2 text-sm text-muted"><Spinner /> {$t("examSharing.merge.compiling")}</p>
+    {/if}
+  </div>
 </section>

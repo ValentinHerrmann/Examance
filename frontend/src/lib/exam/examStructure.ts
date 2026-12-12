@@ -24,19 +24,28 @@ export interface StructureLink {
   subIndex: number | null;
 }
 
+/** One exercise as the outline names it: variant, version and points tell same-named exercises apart. */
+export interface StructureExercise {
+  name: string;
+  latex: string;
+  variant?: string | null;
+  version?: number | null;
+  points?: number | null;
+}
+
 /** What the outline compares, keyed so both sides agree (the original's exercise ids, `p:<part id>` for a proposal's additions). */
 export interface ExamStructureView {
   versions: StructureVersion[];
   groups: StructureGroup[];
   links: StructureLink[];
-  /** Name and LaTeX by exercise key. */
-  exercises: Record<string, { name: string; latex: string }>;
+  /** Name, LaTeX, variant, version and points by exercise key. */
+  exercises: Record<string, StructureExercise>;
 }
 
 const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
 
 /** An exam proposal's stored structure (`ExamStructure.to_json`); names come from the caller. */
-export function structureFromJson(raw: any, exercises: Record<string, { name: string; latex: string }> = {}): ExamStructureView {
+export function structureFromJson(raw: any, exercises: Record<string, StructureExercise> = {}): ExamStructureView {
   return {
     versions: (raw?.versions ?? []).map((v: any) => ({ key: str(v.key), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: (v.page_breaks ?? []).map(str) })),
     groups: (raw?.groups ?? []).map((g: any) => ({ key: str(g.key), versionKey: str(g.version_key), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
@@ -55,8 +64,10 @@ export function structureFromJson(raw: any, exercises: Record<string, { name: st
 export function structureFromExam(raw: any, keyOf: (id: string) => string = (id) => id): ExamStructureView {
   const exerciseIds = new Set<string>((raw?.exercises ?? []).map((e: any) => str(e.id)));
   const key = (id: string) => (exerciseIds.has(id) ? keyOf(id) : id);
-  const exercises: Record<string, { name: string; latex: string }> = {};
-  for (const e of raw?.exercises ?? []) exercises[keyOf(str(e.id))] = { name: str(e.name), latex: str(e.latex_body) };
+  const exercises: Record<string, StructureExercise> = {};
+  for (const e of raw?.exercises ?? []) {
+    exercises[keyOf(str(e.id))] = { name: str(e.name), latex: str(e.latex_body), variant: e.variant_key ?? null, version: e.version ?? null, points: e.max_points ?? null };
+  }
   return {
     versions: (raw?.versions ?? []).map((v: any) => ({ key: str(v.id), label: str(v.label), orderIndex: Number(v.order_index ?? 0), pageBreaks: (v.page_breaks ?? []).map((k: unknown) => key(str(k))) })),
     groups: (raw?.mc_groups ?? []).map((g: any) => ({ key: str(g.id), versionKey: str(g.version_id), title: str(g.title), orderIndex: Number(g.order_index ?? 0) })),
@@ -73,12 +84,20 @@ export function structureFromExam(raw: any, keyOf: (id: string) => string = (id)
 
 export type OutlineMark = 'same' | 'moved' | 'added' | 'removed';
 
+/** One exercise line: its details and whether its content differs from the other side's. */
+export interface OutlineExercise extends Omit<StructureExercise, 'latex'> {
+  key: string;
+  changed: boolean;
+}
+
 export interface OutlineEntry {
   /** Comparable across both sides: the exercise key, or `mc:` and the member keys. */
   id: string;
   label: string;
+  /** A plain exercise: its details. */
+  exercise?: OutlineExercise;
   /** MC blocks: the members in order. */
-  members?: string[];
+  members?: OutlineExercise[];
   mark: OutlineMark;
   breakBefore: boolean;
 }
@@ -92,17 +111,25 @@ export interface OutlineRow {
 
 const nameOf = (s: ExamStructureView, key: string) => s.exercises[key]?.name || key;
 
+/** Content counts as changed only when both sides know the LaTeX and it differs. */
+function infoOf(s: ExamStructureView, other: ExamStructureView, key: string): OutlineExercise {
+  const e = s.exercises[key];
+  const o = other.exercises[key];
+  const changed = !!e?.latex && !!o?.latex && e.latex.trim() !== o.latex.trim();
+  return { key, name: nameOf(s, key), variant: e?.variant ?? null, version: e?.version ?? null, points: e?.points ?? null, changed };
+}
+
 /** One version's items in print order: exercises and MC blocks. */
-function itemsOf(s: ExamStructureView, version: StructureVersion, first: boolean): Omit<OutlineEntry, 'mark'>[] {
+function itemsOf(s: ExamStructureView, other: ExamStructureView, version: StructureVersion, first: boolean): Omit<OutlineEntry, 'mark'>[] {
   const links = s.links.filter((l) => (l.versionKey ?? (first ? version.key : null)) === version.key);
   const breaks = new Set(version.pageBreaks);
   const items: { order: number; entry: Omit<OutlineEntry, 'mark'> }[] = [];
-  for (const l of links) if (!l.groupKey) items.push({ order: l.orderIndex, entry: { id: l.exerciseKey, label: nameOf(s, l.exerciseKey), breakBefore: breaks.has(l.exerciseKey) } });
+  for (const l of links) if (!l.groupKey) items.push({ order: l.orderIndex, entry: { id: l.exerciseKey, label: nameOf(s, l.exerciseKey), exercise: infoOf(s, other, l.exerciseKey), breakBefore: breaks.has(l.exerciseKey) } });
   for (const g of s.groups.filter((x) => x.versionKey === version.key)) {
     const members = links.filter((l) => l.groupKey === g.key).sort((a, b) => (a.subIndex ?? 0) - (b.subIndex ?? 0));
     if (members.length === 0) continue;
     const keys = members.map((m) => m.exerciseKey);
-    items.push({ order: g.orderIndex, entry: { id: `mc:${[...keys].sort((x, y) => x.localeCompare(y)).join(',')}`, label: g.title, members: keys.map((k) => nameOf(s, k)), breakBefore: breaks.has(g.key) || keys.some((k) => breaks.has(k)) } });
+    items.push({ order: g.orderIndex, entry: { id: `mc:${[...keys].sort((x, y) => x.localeCompare(y)).join(',')}`, label: g.title, members: keys.map((k) => infoOf(s, other, k)), breakBefore: breaks.has(g.key) || keys.some((k) => breaks.has(k)) } });
   }
   items.sort((a, b) => a.order - b.order);
   return items.map((i) => i.entry);
@@ -143,8 +170,8 @@ export function compareStructures(current: ExamStructureView, proposed: ExamStru
   return labels.map((label) => {
     const c = cur.find((v) => v.label === label);
     const p = prop.find((v) => v.label === label);
-    const ci = c ? itemsOf(current, c, c === cur[0]) : null;
-    const pi = p ? itemsOf(proposed, p, p === prop[0]) : null;
+    const ci = c ? itemsOf(current, proposed, c, c === cur[0]) : null;
+    const pi = p ? itemsOf(proposed, current, p, p === prop[0]) : null;
     return { label, current: ci && mark(ci, pi, 'removed'), proposed: pi && mark(pi, ci, 'added') };
   });
 }

@@ -19,11 +19,12 @@
 </script>
 
 <Tabs {items} value={tab} label={$t("examSharing.merge.tabPreview")} onChange={(id) => (tab = id)} class="mb-3 @xl:hidden" />
-<div class="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+<div class="grid grid-cols-1 gap-4 @xl:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]">
   <div class="min-w-0 flex-col gap-3 {tab === 'changes' ? 'flex' : 'hidden'} @xl:flex">
     {@render changesPane()}
   </div>
-  <div class="min-w-0 {tab === 'preview' ? 'block' : 'hidden'} @xl:sticky @xl:top-0 @xl:block @xl:self-start">
+  <!-- A fixed height (the dialog minus its header and footer), so the PDF fills the column instead of shrinking to its content (issue #210). -->
+  <div class="h-[calc(100dvh-12rem)] min-h-96 min-w-0 {tab === 'preview' ? 'block' : 'hidden'} @xl:sticky @xl:top-0 @xl:block @xl:self-start">
     {@render previewPane()}
   </div>
 </div>

@@ -43,6 +43,7 @@ export interface ContributionFile {
 
 export interface ContributionDetail extends ContributionSummary {
   latexBody: string | null;
+  maxPoints: number;
   /** Author only: the current row the proposal applies to (null for a new variant). */
   base: ExerciseRecord | null;
   files: ContributionFile[];
@@ -87,6 +88,7 @@ export function mapContributionDetail(raw: any): ContributionDetail {
   return {
     ...toSummary(raw),
     latexBody: raw.latex_body ?? null,
+    maxPoints: Number(raw.max_points ?? 0),
     base: raw.base ? mapApiToExerciseRecord(raw.base) : null,
     files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change, resourceId: f.resource_id ?? null })),
   };
