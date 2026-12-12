@@ -473,6 +473,10 @@ class AcceptChoice:
     # In place: own exercises with scores and versions with submissions (read in the browser, so hybrid mode counts).
     keep_exercise_ids: set[uuid.UUID] = field(default_factory=set)
     keep_version_ids: set[uuid.UUID] = field(default_factory=set)
+
+    def keeping(self, exercise_ids: set[uuid.UUID]) -> AcceptChoice:
+        """This choice with the removals of *exercise_ids* declined: graded exercises always stay."""
+        return replace(self, removed=self.removed - exercise_ids)
     # New exam: its retention and pseudonym version, like a duplicate.
     retention_until: date | None = None
     pseudonym_version: int = 1
@@ -601,7 +605,7 @@ async def accept(owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoic
         parts[pid].target_exercise_id: ex for pid, ex in results.items() if parts[pid].target_exercise_id
     }
     ours = await structure_of(original.id, db)
-    structure = _structure_for(row, replace(choice, removed=choice.removed - keep), ours, parts)
+    structure = _structure_for(row, choice.keeping(keep), ours, parts)
     target = await _target_exam(owner, original, row, choice, db)
     exercise_for = _mapper(owner, target, results, by_target, keep, db)
     if choice.mode == "in_place":
@@ -625,7 +629,7 @@ async def accept_preview(
     row, original, parts = await _load_for_accept(owner, contribution_id, choice, db, lock=False)
     graded = await sharing.graded_exercise_ids(original.id, db) if choice.mode == "in_place" else set()
     ours = await structure_of(original.id, db)
-    structure = _structure_for(row, replace(choice, removed=choice.removed - graded), ours, parts)
+    structure = _structure_for(row, choice.keeping(graded), ours, parts)
     rows = {key: PreviewRow(ex) for key, ex in ours.exercises.items()}
     for pid in choice.parts:
         part = parts[pid]

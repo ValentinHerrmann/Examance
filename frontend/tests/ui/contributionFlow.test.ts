@@ -15,6 +15,7 @@ vi.mock('../../src/lib/api/exerciseContributions', () => ({
   withdrawContribution: vi.fn(),
 }));
 vi.mock('../../src/lib/api/exerciseSharing', () => ({ loadResyncPreview: vi.fn() }));
+vi.mock('../../src/lib/api/examSharing', async (orig) => ({ ...(await orig<object>()), loadExamStructure: vi.fn(async () => null) }));
 const acceptExamContribution = vi.fn(async () => ({}));
 vi.mock('../../src/lib/api/examContributions', () => ({
   acceptExamContribution: (...a: unknown[]) => acceptExamContribution(...(a as [])),

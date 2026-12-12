@@ -75,6 +75,13 @@ export function orderedFields(names: readonly string[]): ExamFieldDef[] {
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
+/** A stored value as text: primitives as they are, structured values as JSON. */
+function text(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value);
+}
+
 /** A field's value as the table shows it; "–" when empty. The logo is shown as an image, not text. */
 export function formatExamField(def: ExamFieldDef, exam: ExamRecord | null, tr: Translate): string {
   if (!exam || !def.key) return '–';
@@ -83,9 +90,9 @@ export function formatExamField(def: ExamFieldDef, exam: ExamRecord | null, tr: 
   if (value === null || value === undefined || value === '') return '–';
   switch (def.format) {
     case 'enum':
-      return def.options?.[String(value)] ? tr(def.options[String(value)]) : String(value);
+      return def.options?.[text(value)] ? tr(def.options[text(value)]) : text(value);
     case 'number':
-      return def.unit ? `${value} ${def.unit}` : String(value);
+      return def.unit ? `${text(value)} ${def.unit}` : text(value);
     case 'gradingKey':
       return gradingKeyRows(exam.gradingKey, null).map((r) => `${r.grade}: ≥ ${r.minPercent} %`).join(', ');
     case 'extraNotes': {
@@ -93,6 +100,6 @@ export function formatExamField(def: ExamFieldDef, exam: ExamRecord | null, tr: 
       return n ? `${n.title || '–'} (${n.minHeightCm}–${n.maxHeightCm} cm)` : '–';
     }
     default:
-      return String(value);
+      return text(value);
   }
 }

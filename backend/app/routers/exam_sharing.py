@@ -193,11 +193,11 @@ async def exam_sync_status(db: DB, teacher: SharingTeacher) -> list[ExamSyncStat
     out: list[ExamSyncStatusItem] = []
     for fork in forks:
         src_fp = fps.get(fork.copied_from_exam_id) if fork.copied_from_exam_id else None
-        state: sharing.SyncState = (
-            "source_unavailable" if src_fp is None
-            else "up_to_date" if src_fp == fork.synced_fingerprint
-            else "update_available"
-        )
+        state: sharing.SyncState = "update_available"
+        if src_fp is None:
+            state = "source_unavailable"
+        elif src_fp == fork.synced_fingerprint:
+            state = "up_to_date"
         modified = fps[fork.id] != fork.synced_fingerprint
         out.append(
             ExamSyncStatusItem(

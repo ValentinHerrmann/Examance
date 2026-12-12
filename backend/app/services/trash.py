@@ -421,7 +421,7 @@ async def snapshot_exam_contribution(db: AsyncSession, contribution_id: uuid.UUI
     parts = await db.scalars(
         select(ExerciseContribution.id).where(ExerciseContribution.exam_contribution_id == contribution_id)
     )
-    for part_id in list(parts):
+    for part_id in parts.all():
         part = await snapshot_contribution(db, part_id, closed_as)
         snap.fills.extend(part.fills)
         for name, rows in part.rows.items():

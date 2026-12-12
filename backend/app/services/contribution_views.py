@@ -1,6 +1,7 @@
 """Read models of exercise proposals, shared by the exercise and exam proposal routers (issues #65, #251)."""
 from __future__ import annotations
 
+import uuid
 from collections.abc import Sequence
 from typing import Literal
 
@@ -19,6 +20,15 @@ from app.schemas.exercise_contributions import (
 )
 from app.services import exercise_contributions as contrib
 from app.services.exercise_sharing import resource_digests
+
+
+def _library_group(
+    row: ExerciseContribution, incoming: bool, copy_groups: dict[uuid.UUID, uuid.UUID | None]
+) -> uuid.UUID | None:
+    """The viewer's library group the proposal belongs to: the author's source group, or the contributor's copy while it is theirs."""
+    if incoming:
+        return row.source_group_id
+    return copy_groups.get(row.from_exercise_id) if row.from_exercise_id else None
 
 
 async def summaries(
@@ -64,9 +74,6 @@ async def summaries(
             if incoming and row.status == "pending"
             else contrib.Staleness(False, False)
         )
-        library_group_id = row.source_group_id if incoming else None
-        if not incoming and row.from_exercise_id:
-            library_group_id = copy_groups.get(row.from_exercise_id)
         out.append(
             ContributionSummary(
                 id=row.id,
@@ -83,7 +90,7 @@ async def summaries(
                 stale=st.stale,
                 target_gone=st.target_gone,
                 result_exercise_id=row.result_exercise_id,
-                library_group_id=library_group_id,
+                library_group_id=_library_group(row, incoming, copy_groups),
             )
         )
     return out

@@ -75,6 +75,21 @@ def _in_version(links: Iterable[LinkSpec], version: str | None, first: str | Non
     )
 
 
+def _position(ordered: list[LinkSpec], before: list[str], key: str) -> int:
+    """Index right after the nearest of *key*'s predecessors in *before* that *ordered* holds; 0 when none."""
+    here = {lk.exercise_key for lk in ordered}
+    for prev in reversed(before[: before.index(key)]):
+        if prev in here:
+            return max(i for i, lk in enumerate(ordered) if lk.exercise_key == prev) + 1
+    return 0
+
+
+def _moved(link: LinkSpec, target: str | None, groups: dict[str, str]) -> LinkSpec:
+    """*link* placed into version *target*, its MC group mapped onto the paired one (or dropped)."""
+    group = groups.get(link.group_key) if link.group_key else None
+    return LinkSpec(link.exercise_key, 0, target, group, link.sub_index if link.group_key in groups else None)
+
+
 def _insert(base: ExamStructure, other: ExamStructure, keys: set[str]) -> None:
     """Insert *other*'s links of *keys* into *base*, each after its nearest preceding neighbour that *base* has."""
     if not keys:
@@ -86,24 +101,10 @@ def _insert(base: ExamStructure, other: ExamStructure, keys: set[str]) -> None:
     for vo in [*{link.version_key or other_first_key for link in other.links}]:
         target = versions.get(vo, base_first_key)
         ordered = _in_version(base.links, target, base_first_key)
+        before = [lk.exercise_key for lk in _in_version(other.links, vo, other_first_key)]
         for link in _in_version(other.links, vo, other_first_key):
-            if link.exercise_key not in keys:
-                continue
-            here = {lk.exercise_key for lk in ordered}
-            before = [lk.exercise_key for lk in _in_version(other.links, vo, other_first_key)]
-            pos = 0
-            for prev in reversed(before[: before.index(link.exercise_key)]):
-                if prev in here:
-                    pos = max(i for i, lk in enumerate(ordered) if lk.exercise_key == prev) + 1
-                    break
-            ordered.insert(
-                pos,
-                LinkSpec(
-                    link.exercise_key, 0, target,
-                    groups.get(link.group_key) if link.group_key else None,
-                    link.sub_index if link.group_key in groups else None,
-                ),
-            )
+            if link.exercise_key in keys:
+                ordered.insert(_position(ordered, before, link.exercise_key), _moved(link, target, groups))
         others = [lk for lk in base.links if (lk.version_key or base_first_key) != target]
         for i, lk in enumerate(ordered, start=1):
             lk.order_index = i

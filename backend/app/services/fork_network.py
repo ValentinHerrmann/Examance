@@ -120,9 +120,11 @@ def group_networks[T](
     for root, members in by_root.items():
         head = next((m for m in members if id_of(m) == root), None)
         root_node = nodes.get(root)
-        state: HeadState = "shared" if head is not None else (
-            "own" if root_node is not None and root_node.teacher_id == viewer_id else "unavailable"
-        )
+        state: HeadState = "unavailable"
+        if head is not None:
+            state = "shared"
+        elif root_node is not None and root_node.teacher_id == viewer_id:
+            state = "own"
         net: Network[T] = Network(root_id=root, head_state=state, head=head)
         rest = [m for m in members if m is not head]
         net.forks = [m for m in rest if own_changes(m)]

@@ -42,7 +42,12 @@ export interface ExamStructureView {
   exercises: Record<string, StructureExercise>;
 }
 
-const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
+/** Ids and labels as text; anything else (null, objects) as empty. */
+function str(v: unknown): string {
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  return '';
+}
 
 /** An exam proposal's stored structure (`ExamStructure.to_json`); names come from the caller. */
 export function structureFromJson(raw: any, exercises: Record<string, StructureExercise> = {}): ExamStructureView {
