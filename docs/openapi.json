@@ -7486,7 +7486,7 @@
           "gradebook"
         ],
         "summary": "Delete Grade Item",
-        "description": "Delete a grade item with every grade on it.",
+        "description": "Delete a grade item with every grade on it; an agent token only to the trash and only while no grade is on it (#440).",
         "operationId": "delete_grade_item_api_v1_gradebook_items__item_id__delete",
         "parameters": [
           {
@@ -8204,7 +8204,7 @@
           "criterion-sheets"
         ],
         "summary": "Update Criterion Sheet",
-        "description": "Change name or content; grade items keep the snapshot they were made with.",
+        "description": "Change name or content; grade items keep the snapshot they were made with; a stale `expected_updated_at` answers 412.",
         "operationId": "update_criterion_sheet_api_v1_criterion_sheets__sheet_id__patch",
         "parameters": [
           {
@@ -18352,6 +18352,18 @@
                 "type": "null"
               }
             ]
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
           }
         },
         "additionalProperties": false,

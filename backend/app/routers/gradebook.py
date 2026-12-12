@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 
-from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
+from app.dependencies import DB, TeachingTeacher, agent_scope_refused, get_teaching_teacher
 from app.models.course import RosterStudent
 from app.models.gradebook import GradeEntry, GradeItem
 from app.models.teacher import Teacher
@@ -91,6 +91,17 @@ async def put_grade_item(
     return _item_out(row)
 
 
+async def _refuse_agent_delete(db: DB, item_id: uuid.UUID, permanent: bool) -> None:
+    """Agents never delete grades: 409 when the item holds one, 403 for a permanent delete."""
+    if permanent:
+        raise agent_scope_refused("Agents delete only to the trash.")
+    graded = await db.scalar(select(GradeEntry.id).where(GradeEntry.item_id == item_id).limit(1))
+    if graded is not None:
+        raise sealed_rows.conflict(
+            "The grade item holds grades; delete it in Examance.", "ERR_GRADE_ITEM_HAS_GRADES"
+        )
+
+
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_grade_item(
     item_id: uuid.UUID,
@@ -100,8 +111,10 @@ async def delete_grade_item(
     teacher: TeachingTeacher,
     permanent: _Permanent = False,
 ) -> None:
-    """Delete a grade item with every grade on it."""
+    """Delete a grade item with every grade on it; an agent token only to the trash and only while no grade is on it (#440)."""
     row = await _own_item(db, teacher, item_id)
+    if getattr(request.state, "agent_token", None) is not None:
+        await _refuse_agent_delete(db, row.id, permanent)
     snap = await trash.snapshot_grade_item(db, row.id)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)

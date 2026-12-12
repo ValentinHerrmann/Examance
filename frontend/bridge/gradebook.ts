@@ -20,6 +20,9 @@ import { isActive } from '#lib/courses/enrolment';
 import type { KeyRing } from './keys';
 import { idPart, type ToolContext } from './tools/common';
 
+/** Grade types a criterion sheet use can have, as in "New grade". */
+export const RUBRIC_TYPES = ['presentation', 'project', 'practical', 'abfrage', 'other'] as const;
+
 export interface Member {
   student: RosterStudentRecord;
   enrolment: EnrolmentRecord;
