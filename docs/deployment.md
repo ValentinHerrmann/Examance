@@ -276,7 +276,7 @@ Set up each stack as in [Host Examance, section 4](hosting.md#_4-backend), with 
 - **Project names** `examance-prod` and `examance-preview`, so containers and volumes never mix and no preview process can reach production data.
 - **Different values** for `SECRET_KEY` and `POSTGRES_PASSWORD` (a shared key would let preview mint tokens production accepts), `APP_PORT`, `NETWORK_SUBNET` and therefore `PROXY_ALLOWED_IPS`, `FRONTEND_URL` (so each stack has its own passkeys), `FRONTEND_ORIGINS` and `ALLOWED_HOSTS`; with backups, a separate blob directory, restic repository prefix and password per stack.
 - **First boot by hand** (pull, migrate, `up -d`, gateway into `PROXY_ALLOWED_IPS`) as in [section 4.3](hosting.md#_4-3-first-start), with `-p examance-prod` / `-p examance-preview`. Afterwards every deploy does pull, migrate and restart itself, plus the cache warm-up in the `latex` container (bounded to 300 s, non-fatal).
-- **Caddy** has one site block per stack (`api.examance.de`, `preview-api.examance.de`; during the domain move also the old API hosts), each a plain `reverse_proxy` to its `APP_PORT`. It is managed on the host and deliberately **not** touched by the workflows.
+- **Caddy** has one site block per stack (`api.examance.de`, `preview-api.examance.de`; during the domain move also the old API hosts), each a `reverse_proxy` to its `APP_PORT` that passes `X-Forwarded-For {client_ip}`, with Cloudflare's ranges as `trusted_proxies` and `CF-Connecting-IP` as client address header ([hosting 4.4](hosting.md#_4-4-reverse-proxy)); without them every visitor shares the rate limits of their Cloudflare edge. It is managed on the host and deliberately **not** touched by the workflows.
 
 ---
 

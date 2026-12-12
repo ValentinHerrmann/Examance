@@ -66,7 +66,6 @@ export const REVIEW_TEXT_MAX = 500;
 export const SHARE_PATH = '/result';
 const TOKEN_BYTES = 16;
 const encoder = new TextEncoder();
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function newShareLink(): ShareLink {
   return { shareId: crypto.randomUUID(), token: crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)) };
@@ -76,13 +75,16 @@ export function shareUrl(origin: string, link: ShareLink): string {
   return `${origin}${SHARE_PATH}#${link.shareId}.${toBase64url(link.token)}`;
 }
 
-/** The link from a `location.hash`, or null when it is not one. */
-export function parseShareFragment(hash: string): ShareLink | null {
-  const [shareId, tokenPart] = hash.replace(/^#/, '').split('.');
-  if (!shareId || !tokenPart || !UUID.test(shareId)) return null;
+/** `<uuid>.<22-char token>` behind a `#`, also one a mail client, messenger or QR app percent-encoded (`%23`, `%2523`); what follows the token must not continue it. */
+const LINK_IN_URL = /(?:#|%(?:25)*23)([\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{4}-[\dA-Fa-f]{12})\.([\w-]{22})(?![\w-])/;
+
+/** The link inside a URL or `location.hash`, tolerating an encoded `#` and trailing junk; null when there is none. */
+export function parseShareLink(href: string): ShareLink | null {
+  const match = LINK_IN_URL.exec(href);
+  if (!match) return null;
   try {
-    const token = fromBase64url(tokenPart);
-    return token.length === TOKEN_BYTES ? { shareId: shareId.toLowerCase(), token } : null;
+    const token = fromBase64url(match[2]);
+    return token.length === TOKEN_BYTES ? { shareId: match[1].toLowerCase(), token } : null;
   } catch {
     return null;
   }

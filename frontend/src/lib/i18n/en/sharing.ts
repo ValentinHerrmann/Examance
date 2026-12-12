@@ -238,4 +238,17 @@ export const sharing: Translations['sharing'] = {
         expires: 'Available until {date}',
         privacy: 'The exam is decrypted only in your browser. The server cannot read it.',
     },
+    studentPage: {
+        busy: 'Many people are opening the link right now. Please wait a minute and try again.',
+        busyRetry: 'Many people are opening the link right now. Trying again in {seconds} s …',
+        network: 'The connection dropped or is too slow. Check your internet and try again.',
+        networkRetry: 'The connection was interrupted. Trying again in {seconds} s …',
+        tryAgain: 'Try again',
+        loadFailedTitle: 'The page could not be loaded',
+        loadFailedBody: 'Reload the page. If that does not help, open the link in another browser, for example Chrome or Safari instead of the app you received it in.',
+        reload: 'Reload',
+        reference: 'Technical detail for your teacher: {ref}',
+        browserFailed: 'Your browser could not decrypt the exam. Update it or open the link in another browser.',
+        viewerFailed: 'The exam viewer does not load. Reload the page or open the link in another browser.',
+    },
 };

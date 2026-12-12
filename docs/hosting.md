@@ -153,6 +153,25 @@ No timeout tuning is needed. Server-side LaTeX compiles run as background jobs t
 
 Check: `curl -s https://api.examance.example.org/api/health`.
 
+**Behind a CDN such as Cloudflare (proxied DNS)** Caddy sees the CDN's edge addresses, not the visitors'. Without the lines below every rate limit, the login cooloff and the audit log's address hashes are shared by everyone who reaches the same edge, and a class opening its result or team sign-up links at once runs into 429. Trust the CDN's ranges and take the visitor's address from its header (Cloudflare publishes its ranges at cloudflare.com/ips; update them when they change):
+
+```
+{
+    servers {
+        trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+        client_ip_headers CF-Connecting-IP
+    }
+}
+
+api.examance.example.org {
+    reverse_proxy 127.0.0.1:8000 {
+        header_up X-Forwarded-For {client_ip}
+    }
+}
+```
+
+Check: the backend's access log (`docker compose … logs backend`) shows visitors' addresses, no longer the CDN's.
+
 ### 4.5 LaTeX worker and format cache
 
 TeX documents are untrusted: `backend/latex-texlive/texmf.cnf` forbids shell escape and any read or write outside the compile's working directory, and as a second line LaTeX never runs inside the API. The `latex` service runs the same image without secrets in its environment, with a read-only file system, no capabilities and only its format-cache volume; its network is internal, so it reaches neither the internet nor the database or Redis (TeX Live needs no downloads). If it is down, server compiles answer `503 ERR_COMPILE_UNAVAILABLE` and the browser engine still works.
@@ -230,7 +249,7 @@ Executing inline script violates the following Content Security Policy directive
 
 **It is not a failed build**, though it reads like one. Work through it in this order:
 
-1. **Does the host inject anything?** On Cloudflare that is Web Analytics, Rocket Loader or Email Obfuscation, the cause in every case so far. They change the HTML after the build hashed it. The app's own script still matches, so the page works and the console noise is the only symptom. Turn the feature off.
+1. **Does the host inject anything?** On Cloudflare that is Web Analytics, Rocket Loader, Email Obfuscation or Bot Fight Mode's JavaScript detections (an inline `window.__CF$cv$params=…` script), the cause in every case so far. Bot Fight Mode can also challenge API calls from some mobile networks, VPNs and iCloud Private Relay; such a call fails without CORS headers and a student's link "could not be opened" (Security → Events shows them). They change the HTML after the build hashed it. The app's own script still matches, so the page works and the console noise is the only symptom. Turn the feature off.
 2. **Does the served `_headers` still contain `__INLINE_SCRIPT_HASHES__`?** Then the header step of the build did not run and every inline script is blocked: the page stays blank. `npm run build` checks this itself and fails, so a deploy should never get this far.
 3. **Is the deployment mixed?** Headers from one build served with files from another give a valid-looking hash that matches nothing. Deploy the whole build again.
 

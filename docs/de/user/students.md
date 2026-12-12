@@ -180,6 +180,15 @@ Eine Anmeldung oder ein Konto ist nicht nötig. Das PDF wird nur im Browser der 
 
 ![Was ein Schüler hinter dem Ergebnis-Link sieht](../../screenshots/pitch/08d-student-result.jpg)
 
+### Wenn ein Link nicht öffnet {#link-trouble}
+
+Das gilt für Ergebnis-Links und für Links zur Gruppenanmeldung gleichermaßen.
+
+- **Ein Link wurde unterwegs verändert** (manche Mail-Apps, Messenger und QR-Apps schreiben das `#` oder die Großbuchstaben um): Er repariert sich selbst, die Schülerin oder der Schüler landet auf der richtigen Seite, nicht auf einer Anmeldeseite.
+- **Viele gleichzeitig** oder **schwache Verbindung**: Die Seite wartet und versucht es selbst erneut, danach bietet sie **Erneut versuchen** an. Eine Minute zu warten hilft meist.
+- **„Nicht (mehr) verfügbar“**: Der Link ist abgelaufen oder wurde widerrufen. Schicken Sie ihn erneut.
+- **„Die Seite konnte nicht geladen werden“**: **Neu laden** drücken, und wenn das nicht hilft, den Link in einem anderen Browser öffnen (zum Beispiel Chrome oder Safari statt der App, in der der Link ankam). Die kleine technische Angabe unten sagt Ihrer Administration, was schiefging; solche Fehler werden außerdem anonym an den Server gemeldet (ohne Link, Namen oder Adresse).
+
 ## Einsicht und Einwände {#grading-review}
 
 Schüler können über ihren Ergebnislink Einwände gegen die Bewertung einzelner Aufgaben erheben, und Sie antworten in der App.

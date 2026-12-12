@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { isPublicPath, isUnlockPath, isGradeActivePath } from '../src/lib/stores/navigationStore';
+import { isPublicPath, isUnlockPath, isGradeActivePath, studentLinkRepair } from '../src/lib/stores/navigationStore';
 
 describe('navigationStore public path helpers', () => {
   it('identifies public paths correctly without an unlocked session', () => {
@@ -38,5 +38,26 @@ describe('navigationStore public path helpers', () => {
     expect(isGradeActivePath('/exam/123/grade')).toBe(false);
     expect(isGradeActivePath('/exam/123')).toBe(false);
     expect(isGradeActivePath('/exam/123/grade/mc', '?submissionId=s&exerciseId=e')).toBe(false);
+  });
+});
+
+describe('studentLinkRepair', () => {
+  const fragment = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b.AAAAAAAAAAAAAAAAAAAAAA';
+  const repair = (href: string) => studentLinkRepair(new URL(href));
+
+  // Regression: these landed signed-out students on the sign-in page.
+  it('repairs an encoded "#" and a changed path back to the student page', () => {
+    expect(repair(`https://app.example/result%23${fragment}`)).toBe(`https://app.example/result#${fragment}`);
+    expect(repair(`https://app.example/teams%23${fragment}`)).toBe(`https://app.example/teams#${fragment}`);
+    expect(repair(`https://app.example/Result#${fragment}`)).toBe(`https://app.example/result#${fragment}`);
+    expect(repair(`https://app.example/TEAMS/#${fragment}`)).toBe(`https://app.example/teams#${fragment}`);
+  });
+
+  it('leaves intact links and other pages alone', () => {
+    expect(repair(`https://app.example/result#${fragment}`)).toBeNull();
+    expect(repair(`https://app.example/result#${fragment})`)).toBeNull();
+    expect(repair('https://app.example/Result')).toBeNull();
+    expect(repair(`https://app.example/reset-password#${fragment}`)).toBeNull();
+    expect(repair('https://app.example/exams')).toBeNull();
   });
 });

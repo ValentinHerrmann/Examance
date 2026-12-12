@@ -211,7 +211,8 @@ export async function openResultShare(
   shareId: string,
   lookup: Uint8Array
 ): Promise<{ factor: ShareFactor; expiresAt: string; sealed: SealedShare; contentUpdatedAt: string | null; reviewUntil: string | null; review: SealedReview | null }> {
-  const res = await api.post<ResultShareContent>(`/shares/${shareId}/open`, { lookup_b64: uint8ArrayToBase64(lookup) }, quiet);
+  // The whole sealed PDF comes base64 in this answer: on weak mobile data the default 25 s are not enough.
+  const res = await api.post<ResultShareContent>(`/shares/${shareId}/open`, { lookup_b64: uint8ArrayToBase64(lookup) }, { ...quiet, longTimeout: true });
   return {
     factor: res.factor,
     expiresAt: res.expires_at,

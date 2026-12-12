@@ -43,6 +43,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 - Team sign-up links (issue #434) → `services/team_signups.py`, the only reader/writer of `team_signup_*`.
 - Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207); unanswered objections per exam → `open_objection_counts` (the client sidebar's rule); live replies without `reply_complete` → `unflagged_reply_counts`.
+- Anonymous error reports of the public student pages → `routers/client_reports.py` (log line only, nothing stored; `docs/dev/result_sharing.md` "Student page").
 - Whose link or delivery (an exam, or a criterion-sheet use of a course, #427) → `services/share_owner.py` `ShareOwner` (`where`, `columns`, `audit_target`); never filter `exam_id` alone in those services.
 - Delivery statuses → `services/result_deliveries.py`; result mailbox sending identity `email.result_sender()`, bounces `services/bounces.py` (issue #221). Never store or log an address or bounce text.
 

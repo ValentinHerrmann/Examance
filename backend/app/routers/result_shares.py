@@ -140,7 +140,7 @@ async def revoke_all_result_shares(
 
 
 @public_router.post("/{share_id}/open")
-@limiter.limit("30/minute")
+@limiter.limit("120/minute")
 async def open_result_share(
     share_id: uuid.UUID,
     body: ResultShareOpen,
@@ -162,7 +162,7 @@ async def open_result_share(
 
 
 @public_router.post("/{share_id}/review", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/minute")
+@limiter.limit("30/minute")
 async def submit_result_share_review(
     share_id: uuid.UUID,
     body: ReviewSubmit,
@@ -192,7 +192,7 @@ async def submit_result_share_review(
 
 
 @public_router.post("/{share_id}/review/withdraw", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/minute")
+@limiter.limit("30/minute")
 async def withdraw_result_share_review(
     share_id: uuid.UUID,
     body: ResultShareOpen,

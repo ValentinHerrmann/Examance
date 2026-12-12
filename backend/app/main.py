@@ -23,6 +23,7 @@ from app.routers import (
     admin,
     agent_tokens,
     auth,
+    client_reports,
     compile,
     courses,
     criterion_sheets,
@@ -330,6 +331,7 @@ def create_app() -> FastAPI:
     # Before sheet_shares: its DELETE /{share_id} would otherwise take the path /signup.
     app.include_router(team_signups.router, prefix=API_PREFIX)
     app.include_router(team_signups.public_router, prefix=API_PREFIX)
+    app.include_router(client_reports.router, prefix=API_PREFIX)
     app.include_router(sheet_shares.router, prefix=API_PREFIX)
     app.include_router(sheet_shares.students_router, prefix=API_PREFIX)
     app.include_router(integrations.router, prefix=API_PREFIX)

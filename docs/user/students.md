@@ -180,6 +180,15 @@ No sign-in and no account are needed. The PDF is decrypted only in the student's
 
 ![What a student sees behind the result link](../screenshots/pitch/08d-student-result.jpg)
 
+### If a link does not open {#link-trouble}
+
+This applies to result links and to team sign-up links alike.
+
+- **A link changed on its way** (some mail apps, messengers and QR apps rewrite the `#` or the capitals) repairs itself: the student lands on the right page, not on a sign-in page.
+- **Many students at once** or **a weak connection**: the page waits and tries again by itself, then offers **Try again**. Waiting a minute usually helps.
+- **"Not available (any more)"**: the link expired or was revoked. Send it again.
+- **"The page could not be loaded"**: the student should press **Reload**, and if that does not help, open the link in another browser (for example Chrome or Safari rather than the app the link arrived in). The small technical detail at the bottom tells your administrator what went wrong; such failures are also reported to the server anonymously (no link, no name, no address).
+
 ## Grading review / objections {#grading-review}
 
 Students can object to the grading of single exercises through their result link, and you answer them in the app.
