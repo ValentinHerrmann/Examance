@@ -9,6 +9,7 @@ export type RubricOp =
   | { op: 'setMode'; mode: RubricContent['mode'] }
   | { op: 'setLevels'; levels: number[] }
   | { op: 'setIntro'; intro: string }
+  | { op: 'setShowTeamModes'; show: boolean }
   | { op: 'addGrade'; title: string; id?: string; index?: number }
   | { op: 'updateGrade'; gradeId: string; title: string }
   | { op: 'removeGrade'; gradeId: string }
@@ -112,6 +113,7 @@ const HANDLERS: Handlers = {
     content.levels = [...op.levels];
   },
   setIntro: (content, op) => setOptional(content, 'intro', op.intro.trim() ? op.intro : null),
+  setShowTeamModes: (content, op) => setOptional(content, 'showTeamModes', op.show ? null : false),
   addGrade: (content, op, newId) => insert(content.grades, { id: op.id ?? newId(), title: op.title, sections: [] }, op.index),
   updateGrade: (content, op) => {
     const g = need(findGrade(content, op.gradeId), 'grade', op.gradeId);

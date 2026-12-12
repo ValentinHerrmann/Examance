@@ -17,10 +17,12 @@ const labels: RubricPdfLabels = {
   comment: 'Kommentar',
   date: 'Datum',
   topic: 'Thema',
-  level: (l) => `${l} BE`,
+  bonus: 'Bonus',
+  level: (l) => String(l),
+  teamMode: (m) => (m === 'individual' ? 'individuell' : 'gemeinsam'),
 };
 
-const MARGIN = 1.5 * CM;
+const MARGIN = 1 * CM;
 
 function content(levelText: string, rows: number): RubricContent {
   return {
@@ -37,8 +39,9 @@ function content(levelText: string, rows: number): RubricContent {
 }
 
 /** Every rectangle's bottom edge and every text baseline drawn while rendering. */
-async function drawnBottoms(c: RubricContent): Promise<{ bottoms: number[]; pages: number }> {
+async function drawnBottoms(c: RubricContent): Promise<{ bottoms: number[]; pages: number; texts: string[] }> {
   const bottoms: number[] = [];
+  const texts: string[] = [];
   const rect = PDFPage.prototype.drawRectangle;
   const text = PDFPage.prototype.drawText;
   vi.spyOn(PDFPage.prototype, 'drawRectangle').mockImplementation(function (this: PDFPage, opts) {
@@ -47,11 +50,12 @@ async function drawnBottoms(c: RubricContent): Promise<{ bottoms: number[]; page
   });
   vi.spyOn(PDFPage.prototype, 'drawText').mockImplementation(function (this: PDFPage, value, opts) {
     bottoms.push(opts?.y ?? 0);
+    texts.push(value);
     text.call(this, value, opts);
   });
   const bytes = await renderRubricPdf([{ title: 'Bogen', content: c }], labels);
   const pages = (await PDFDocument.load(bytes)).getPageCount();
-  return { bottoms, pages };
+  return { bottoms, pages, texts };
 }
 
 describe('renderRubricPdf page breaks (issue #387)', () => {
@@ -67,5 +71,17 @@ describe('renderRubricPdf page breaks (issue #387)', () => {
     const { bottoms, pages } = await drawnBottoms(content('Wort '.repeat(1500), 1));
     expect(pages).toBeGreaterThan(1);
     expect(Math.min(...bottoms)).toBeGreaterThanOrEqual(MARGIN - 0.01);
+  });
+
+  it('keeps line breaks of the intro instead of printing "?" (regression)', async () => {
+    const { texts } = await drawnBottoms({ ...content('kurz', 2), intro: 'Erste Zeile\nZweite **fett**' });
+    expect(texts.join(' ')).not.toContain('?');
+    expect(texts).toContain('fett');
+  });
+
+  it('starts every grade on its own page and fits a 25-row grade on one', async () => {
+    const one = content('Kleine Lücken, aber verständlich', 25);
+    const two: RubricContent = { ...one, grades: [one.grades[0], { ...one.grades[0], id: 'g2', sections: [{ ...one.grades[0].sections[0], id: 's2', rows: one.grades[0].sections[0].rows.map((r) => ({ ...r, id: `x${r.id}` })) }] }] };
+    expect((await drawnBottoms(two)).pages).toBe(2);
   });
 });

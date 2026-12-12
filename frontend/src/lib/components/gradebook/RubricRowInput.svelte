@@ -3,7 +3,9 @@
   import { t } from "#lib/i18n";
   import { Button, Textarea } from "#lib/components/ui";
   import type { GradingScheme, RubricCell, RubricContent, RubricRow } from "#lib/db/schema";
-  import { liveValue } from "#lib/gradebook/rubrics";
+  import { liveValue, rowMaxLevel, usableLevels } from "#lib/gradebook/rubrics";
+  import { plainSheetText } from "#lib/gradebook/sheetMarkdown";
+  import SheetMarkdown from "#lib/components/rubrics/SheetMarkdown.svelte";
   import GradeValuePicker from "./GradeValuePicker.svelte";
 
   interface Props {
@@ -26,6 +28,11 @@
   /** A dormant value (#437) shows as empty, with the old value as a note; picking replaces it. */
   let value = $derived(liveValue(cell));
   let dormant = $derived(cell?.dormant && typeof cell.value === "number" ? cell.value : undefined);
+  /** Levels above it are bonus. */
+  let plainTitle = $derived(plainSheetText(row.title));
+  let fullMarks = $derived(rowMaxLevel({ levels: [...levels] }, row));
+  /** Empty bonus levels are no field; a value stored on one stays shown so it can be cleared. */
+  let shown = $derived(levels.map((level, i) => ({ level, i })).filter(({ level }) => usableLevels({ levels: [...levels] }, row).includes(level) || level === value));
   const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
   function pickLevel(level: number) {
@@ -40,33 +47,33 @@
 
 <div class="flex flex-col gap-1 py-1.5">
   <div class="flex flex-wrap items-baseline gap-x-2">
-    <span class="font-semibold">{row.title}</span>
+    <SheetMarkdown inline text={row.title} class="font-semibold" />
     {#if mode === "points" && scored && (row.factor ?? 1) !== 1}<span class="text-sm text-muted">× {row.factor}</span>{/if}
     {#if status}<span class="text-xs text-muted">{status}</span>{/if}
     {#if onReset}<Button size="sm" variant="text" onClick={onReset}>{$t("gradebook.rubric.reset")}</Button>{/if}
   </div>
-  {#if row.description}<p class="m-0 text-xs text-muted">{row.description}</p>{/if}
+  {#if row.description}<SheetMarkdown text={row.description} class="text-xs text-muted" />{/if}
   {#if dormant !== undefined}<p class="m-0 text-xs text-warning-fg">{$t("gradebook.rubric.dormant", { value: dormant })}</p>{/if}
   {#if scored && mode === "points"}
-    <div class="grid gap-1" style="grid-template-columns: repeat({levels.length}, minmax(0, 1fr))" role="group" aria-label={row.title}>
-      {#each levels as level, i (i)}
+    <div class="grid gap-1" style="grid-template-columns: repeat({shown.length}, minmax(0, 1fr))" role="group" aria-label={plainTitle}>
+      {#each shown as { level, i } (i)}
         <button
           type="button"
           aria-pressed={value === level}
           class="flex min-h-9 cursor-pointer flex-col items-center rounded-md border px-1 py-0.5 pointer-coarse:min-h-11 text-center transition-colors {tone(value === level)}"
           onclick={() => pickLevel(level)}
         >
-          <span class="font-semibold tabular-nums">{level}</span>
-          {#if !isComment && row.levelTexts?.[i]}<span class="text-xs leading-tight">{row.levelTexts[i]}</span>{/if}
+          <span class="font-semibold tabular-nums">{level}{#if !isComment && level > fullMarks}<span class="ms-1 text-xs font-normal">{$t("rubrics.pdf.bonus")}</span>{/if}</span>
+          {#if !isComment && row.levelTexts?.[i]}<SheetMarkdown text={row.levelTexts[i]} class="text-xs leading-tight" />{/if}
         </button>
       {/each}
     </div>
   {:else if scored}
-    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" tendencies={false} {value} label={row.title} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
+    <GradeValuePicker scale={scheme.scale} {scheme} size="sm" tendencies={false} {value} label={plainTitle} onPick={(m) => onSet(m.value === undefined && !cell?.text ? null : { value: m.value, text: cell?.text })} />
   {/if}
   {#if isComment}
     {#key cell?.text}
-      <Textarea size="sm" value={cell?.text ?? ""} rows={1} aria-label={row.title} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
+      <Textarea size="sm" value={cell?.text ?? ""} rows={1} aria-label={plainTitle} placeholder={$t("rubrics.pdf.comment")} onchange={(e: Event) => setText((e.currentTarget as HTMLTextAreaElement).value)} />
     {/key}
   {/if}
 </div>

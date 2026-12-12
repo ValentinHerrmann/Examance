@@ -30,6 +30,8 @@ class RubricRow(_Content):
     weight: float | None = Field(default=None, ge=0, le=100)
     scored: bool | None = None
     team_mode: TeamMode | None = None
+    # Points mode: the level that counts as full marks; absent or not a level = the highest level with a text.
+    max_level: float | None = None
 
 
 class RubricSection(_Content):
@@ -49,6 +51,8 @@ class RubricContent(_Content):
     mode: Literal["points", "grades"]
     levels: list[float] | None = Field(default=None, max_length=12)
     intro: str | None = _TEXT
+    # Absent = on: print a group/individual tag on criteria that are not the default mode.
+    show_team_modes: bool | None = None
     grades: list[RubricGrade] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="after")

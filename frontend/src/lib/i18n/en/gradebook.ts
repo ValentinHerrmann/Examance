@@ -398,6 +398,7 @@ export const gradebook: Translations['gradebook'] = {
             mode: 'Grading type changed (everything is taken over)',
             levels: 'Levels: {title}',
             intro: 'Introduction changed',
+            showTeamModes: 'Group/individual tags on prints changed',
             gradeAdded: 'New grade “{title}” (new column)',
             gradeRemoved: 'Grade “{title}” removed (column goes to the trash)',
             gradeRenamed: 'Grade renamed to “{title}”',
@@ -411,7 +412,7 @@ export const gradebook: Translations['gradebook'] = {
             rowWeight: 'Weight of “{title}”',
             rowMoved: 'Criterion “{title}” moved',
         },
-        fields: { title: 'title', description: 'description', levelTexts: 'level texts', kind: 'kind', scored: 'scoring', teamMode: 'group mode' },
+        fields: { title: 'title', description: 'description', levelTexts: 'level texts', kind: 'kind', scored: 'scoring', teamMode: 'group mode', maxLevel: 'full marks' },
         lostTitle: 'Warning: grading is lost {count} times',
         lostText: 'These gradings no longer count afterwards. Values of removed or invalid criteria stay stored; whole columns go to the trash.',
         reasons: {

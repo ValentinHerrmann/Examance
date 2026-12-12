@@ -2,7 +2,7 @@
   /** Edits one criterion sheet of the library (issue #387) on the whole screen, each section a table like the printed sheet (`RubricSectionTable`): name, marking mode, levels, grades, sections and rows. Saves itself (`createAutosave`); an invalid sheet is never written. Grade items keep their own snapshot, so edits never change grades given. */
   import { onDestroy, untrack } from "svelte";
   import { t } from "#lib/i18n";
-  import { Button, Field, Modal, OptionTile, SaveStatus, TextInput, Textarea, actionIcons } from "#lib/components/ui";
+  import { Button, Checkbox, Field, Modal, OptionTile, SaveStatus, TextInput, Textarea, actionIcons } from "#lib/components/ui";
   import type { RubricContent, RubricRow } from "#lib/db/schema";
   import { updateCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
   import { DEFAULT_LEVELS, levelsOf, rubricMax, validateRubric } from "#lib/gradebook/rubrics";
@@ -42,6 +42,13 @@
   }
 
   onDestroy(() => void autosave.flush());
+
+  /** Stored only when off: absent means the tags print. */
+  function setShowTeamModes(on: boolean) {
+    if (on) delete content.showTeamModes;
+    else content.showTeamModes = false;
+    changed();
+  }
 
   function setMode(mode: RubricContent["mode"]) {
     content.mode = mode;
@@ -103,9 +110,10 @@
       {/if}
     </div>
     <p class="m-0 text-sm text-muted">{content.mode === "points" ? $t("rubrics.editor.modePointsText") : $t("rubrics.editor.modeGradesText")} {$t("rubrics.editor.teamModeHint")}</p>
-    <Field label={$t("rubrics.editor.intro")} compact>
+    <Field label={$t("rubrics.editor.intro")} hint={$t("rubrics.editor.markdownHint")} compact>
       {#snippet children({ id })}<Textarea {id} rows={1} value={content.intro ?? ""} oninput={(e: Event) => { content.intro = (e.currentTarget as HTMLTextAreaElement).value || undefined; changed(); }} />{/snippet}
     </Field>
+    <Checkbox class="text-sm" checked={content.showTeamModes !== false} label={$t("rubrics.editor.showTeamModes")} onChange={setShowTeamModes} />
     {#if problem}<p class="m-0 text-sm text-danger-fg" role="alert">{$t(`rubrics.editor.problems.${problem}`)}</p>{/if}
 
     {#each content.grades as grade, gi (grade.id)}

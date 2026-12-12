@@ -11,11 +11,16 @@ Ein Bewertungsbogen bewertet ein Referat, ein Projekt oder jede andere Leistung 
 **Neuer Bewertungsbogen** öffnet den Editor. Er speichert sich beim Tippen selbst.
 
 - **Punkte pro Kriterium**: Jedes Kriterium hat Stufen wie 0–3 BE, jede mit einer optionalen Beschreibung. Ein **Faktor** multipliziert die Stufe; ein negativer Faktor zieht ab (etwa −5 für Unpünktlichkeit). Die Summe ergibt über den Notenschlüssel der Spalte die Note; das Maximum zählt nur positive Faktoren.
+  - Die **volle Punktzahl** eines Kriteriums ist seine höchste Stufe mit Beschreibung; ein Kriterium, das nur bis 2 BE beschrieben ist, bringt also höchstens 2 BE. Im Zeilenmenü (⋮) legen Sie sie selbst fest; höhere Stufen sind dann **Bonus**: Sie können sie vergeben und sie zählen, erhöhen aber das Maximum nicht.
 - **Note pro Kriterium**: Jedes Kriterium bekommt eine Note mit einer **Gewichtung**; die Gesamtnote ist der gewichtete Durchschnitt.
 - **Abschnitte** fassen Kriterien unter Überschriften zusammen. **Kommentarzeilen** nehmen freien Text je Schülerin oder Schüler auf und, wenn Sie es einschalten, eine Bewertung, die wie ein Kriterium zählt.
+- Alle Texte eines Bogens lassen einfache Formatierung zu: `**fett**`, `*kursiv*`, Zeilenumbrüche, Leerzeilen zwischen Absätzen und Listen, die mit `- ` oder `1. ` beginnen, und Überschriften mit `# ` oder `## `.
+- **Gemeinsame und einzelne Bewertung auf dem Bogen markieren** (standardmäßig an) setzt bei Kriterien, die nicht auf die übliche Art bewertet werden, einen kleinen Hinweis wie „individuell“ ([Gruppen](#teams)).
 - Ein Bogen kann **mehrere Noten** ergeben (etwa eine für die schriftliche Ausarbeitung und eine für den Vortrag). Jede Note wird eine eigene Spalte im Notenbuch, und Sie füllen alle auf einer Seite aus.
 
 Spätere Änderungen am Bogen ändern keine schon vergebenen Noten: Eine Präsentation behält den Bogen so, wie er war, bis Sie die Änderungen in ihrem Reiter **Bogen** übernehmen.
+
+**Gedruckte Bögen** setzen jede Note auf eine eigene Seite, als eine Tabelle mit den Abschnitten als Zwischenzeilen; die Schrift wird kleiner, bis eine Note möglichst auf eine Seite passt. Die BE-Spalte zeigt, was jedes Kriterium wert ist („/ 3“), ausgefüllte Bögen die vergebenen Punkte („2 / 3“) und die Summe gegen das Maximum, damit Schüler sehen, wie ihre Note zustande kommt.
 
 ![Editor für Bewertungsbögen: Abschnitte, Kriterien mit Stufen und Faktor](../../screenshots/pitch/34-rubric-editor.jpg)
 

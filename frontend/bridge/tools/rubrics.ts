@@ -17,12 +17,14 @@ const row = z.object({
   weight: z.number().min(0).optional().describe('Grades mode: weight in the mean (default 1).'),
   scored: z.boolean().optional().describe('Comment rows only: the row carries a score.'),
   teamMode,
+  maxLevel: z.number().optional().describe('Points mode: the level that counts as full marks; higher levels are bonus. Default: the highest level with a text.'),
 });
 const contentSchema = z
   .object({
     mode: z.enum(['points', 'grades']).describe('points: a level per criterion, total = sum of level × factor, turned into a grade by the column\'s grading key; grades: a grade per criterion, weighted mean.'),
     levels: z.array(z.number()).optional().describe('Points mode: ascending levels, e.g. [0,1,2,3].'),
-    intro: z.string().max(4000).optional(),
+    intro: z.string().max(4000).optional().describe('Shown on top of the printed sheet. All sheet texts take Markdown: "# " and "## " headings, **bold**, *italic*, line breaks, "- " and "1. " lists.'),
+    showTeamModes: z.boolean().optional().describe('false: printed sheets do not tag criteria as group/individual (default true).'),
     grades: z
       .array(z.object({ id: z.string().min(1), title: z.string().min(1).max(500), sections: z.array(z.object({ id: z.string().min(1), title: z.string().max(500), teamMode: teamMode.describe('Overrides the mode of every row in the section.'), rows: z.array(row) })) }))
       .min(1)
@@ -41,13 +43,15 @@ const rowPatch = z
     weight: z.number().min(0).nullable().optional(),
     scored: z.boolean().nullable().optional(),
     teamMode: z.enum(['common', 'individual', 'commonDeviation']).nullable().optional(),
+    maxLevel: z.number().nullable().optional(),
   })
-  .describe('Only the fields to change; null removes an optional field (factor/weight back to 1, team mode back to the default).');
+  .describe('Only the fields to change; null removes an optional field (factor/weight back to 1, team mode and maxLevel back to the default).');
 /** Piecewise edits (`rubricEdit.ts`); ids of new parts are generated unless given. */
 const editOp = z.discriminatedUnion('op', [
   z.object({ op: z.literal('setMode'), mode: z.enum(['points', 'grades']).describe('Switching to points keeps the levels or sets 0–3.') }),
   z.object({ op: z.literal('setLevels'), levels: z.array(z.number()).min(1).describe('Points mode: ascending.') }),
   z.object({ op: z.literal('setIntro'), intro: z.string().max(4000).describe('"" removes it.') }),
+  z.object({ op: z.literal('setShowTeamModes'), show: z.boolean().describe('Whether printed sheets tag criteria as group/individual.') }),
   z.object({ op: z.literal('addGrade'), title: z.string().min(1).max(500), id: z.string().min(1).optional(), index: z.number().int().min(0).optional() }).describe('A new gradebook column; add sections and rows to it in the same call.'),
   z.object({ op: z.literal('updateGrade'), gradeId: z.string(), title: z.string().min(1).max(500) }),
   z.object({ op: z.literal('removeGrade'), gradeId: z.string() }),
