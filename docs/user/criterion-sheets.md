@@ -11,9 +11,14 @@ A criterion sheet grades a presentation, a project or any other kind of work cri
 **New criterion sheet** opens the editor. It saves itself while you type.
 
 - **Points per criterion**: every criterion has levels such as 0–3 points, each with an optional description. A **factor** multiplies the level; a negative factor deducts (for example −5 for lateness). The total goes through the column's grading key to the grade; the maximum counts only positive factors.
+  - **Full marks** of a criterion are its highest level with a description, so a criterion described only up to 2 points is worth at most 2. In the row menu (⋮) you can set them yourself; higher levels are then **bonus**: they can be given and count, but do not raise the maximum.
 - **Grade per criterion**: every criterion gets a grade, with a **weight**; the overall grade is the weighted average.
 - **Sections** group criteria under headings. **Comment rows** hold free text per student and, if you switch it on, a score that counts like a criterion.
+- Every text of a sheet takes simple formatting: `**bold**`, `*italic*`, line breaks, blank lines between paragraphs and lists starting with `- ` or `1. `.
+- **Mark group and individual criteria on the printed sheet** (on by default) adds a small tag such as "individual" to criteria not graded the default way ([groups](#teams)).
 - A sheet can give **several grades** (for example a grade for the written part and one for the talk). Each grade becomes its own column in the gradebook, and you fill them all in on one screen.
+
+**Printed sheets** put each grade on its own page, as one table with the sections as bands; the text gets smaller until a grade fits one page where possible. The points column shows what each criterion is worth ("/ 3"), filled sheets the points given ("2 / 3") and the total against the maximum, so students see how their grade came about.
 
 Changing a sheet later never changes grades you already gave: a presentation keeps the sheet as it was, until you take the changes over on its **Sheet** tab.
 

@@ -30,12 +30,20 @@ export function teamModes(grade: RubricGrade | undefined): Map<string, RubricTea
 
 const factorOf = (row: RubricRow): number => row.factor ?? 1;
 
-/** The most a student can get on a points grade: Σ top level × positive factor (deductions do not raise it). Scored comment rows count with the top level too. */
+/** The level that counts as full marks on a points row: its `maxLevel` when that is a level, else the highest level with a text, else the top level; higher levels are bonus. */
+export function rowMaxLevel(content: Pick<RubricContent, 'levels'>, row: Pick<RubricRow, 'kind' | 'levelTexts' | 'maxLevel'>): number {
+  const levels = levelsOf(content);
+  if (row.maxLevel !== undefined && levels.includes(row.maxLevel)) return row.maxLevel;
+  const filled = row.kind === 'criterion' ? levels.filter((_, i) => row.levelTexts?.[i]?.trim()) : [];
+  return Math.max(0, ...(filled.length ? filled : levels));
+}
+
+/** The most a row adds on a points grade: full marks × factor; 0 for deductions. */
+export const rowMax = (content: Pick<RubricContent, 'levels'>, row: RubricRow): number => (countsRow(row) ? Math.max(0, factorOf(row)) * rowMaxLevel(content, row) : 0);
+
+/** The most a student can get on a points grade without bonus levels: Σ `rowMax` (deductions do not raise it). */
 export function rubricMax(content: RubricContent, gradeId: string): number {
-  const top = Math.max(0, ...levelsOf(content));
-  return rowsOf(gradeOf(content, gradeId))
-    .filter(countsRow)
-    .reduce((sum, row) => sum + Math.max(0, factorOf(row)) * top, 0);
+  return rowsOf(gradeOf(content, gradeId)).reduce((sum, row) => sum + rowMax(content, row), 0);
 }
 
 /** A cell's value while it counts: a dormant one (kept after a sheet change, #437) counts nowhere. */

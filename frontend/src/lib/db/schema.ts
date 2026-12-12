@@ -573,6 +573,8 @@ export interface RubricRow {
   /** Comment rows: whether they carry a score that counts like a criterion. */
   scored?: boolean;
   teamMode?: RubricTeamMode;
+  /** Points mode: the level that counts as full marks (higher ones are bonus). Absent = the highest level with a text (`rowMaxLevel`). */
+  maxLevel?: number;
 }
 
 export interface RubricSection {
@@ -597,6 +599,8 @@ export interface RubricContent {
   /** Points mode: the levels a criterion can get, ascending (e.g. 0–3). */
   levels?: number[];
   intro?: string;
+  /** Absent = on: printed sheets tag criteria whose team mode is not the default. Stored only as `false`. */
+  showTeamModes?: boolean;
   grades: RubricGrade[];
 }
 

@@ -4,7 +4,8 @@ import { slug } from '#lib/export/zip';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, RubricCell } from '#lib/db/schema';
 import { logExportAction } from '#lib/gdpr/exportAudit';
 import { downloadBlob } from '#lib/utils/download';
-import { renderRubricPdf, type RubricPdfLabels, type RubricPdfSheet } from './rubricPdf';
+import { renderRubricPdf, type RubricPdfFonts, type RubricPdfLabels, type RubricPdfSheet } from './rubricPdf';
+import { embedUnicodeFonts } from '#lib/pdf/unicodeFont';
 import { renderSchedulePdf, type ScheduleDay } from './schedulePdf';
 import { entryValue, formatAverage } from './scales';
 import { isUnconfirmedAgentEntry } from './agentGrades';
@@ -27,21 +28,26 @@ function labels(): RubricPdfLabels {
     comment: l('comment'),
     date: l('date'),
     topic: l('topic'),
+    bonus: l('bonus'),
     level: (level) => translate('rubrics.pdf.level', { level }),
+    teamMode: (mode) => translate(`rubrics.pdf.teamModes.${mode}` as TranslationKey),
   };
 }
+
+/** Liberation Sans, so names and texts keep every letter (ł, „“, −). */
+const unicodeFonts: RubricPdfFonts = async (_lib, pdf) => ({ ...(await embedUnicodeFonts(pdf)), safe: (text) => text });
 
 const savePdf = (bytes: Uint8Array, name: string, fallback: string) => downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `${slug(name, fallback)}.pdf`);
 
 /** Renders *sheets* into one PDF and saves it as `<name>.pdf`; with *audit* (sheets holding students' results) the export is audit-logged first. */
 export async function downloadRubricPdf(sheets: readonly RubricPdfSheet[], name: string, audit?: { targetId: string; key: CryptoKey | null }): Promise<void> {
   if (audit?.targetId) await logExportAction(audit.targetId, 'PDF', audit.key, 'Criterion sheet export');
-  savePdf(await renderRubricPdf(sheets, labels()), name, 'criterion_sheet');
+  savePdf(await renderRubricPdf(sheets, labels(), unicodeFonts), name, 'criterion_sheet');
 }
 
 /** One filled sheet as PDF bytes, for sending it to the student (issue #427). */
 export function renderFilledSheetPdf(sheet: RubricPdfSheet): Promise<Uint8Array> {
-  return renderRubricPdf([sheet], labels());
+  return renderRubricPdf([sheet], labels(), unicodeFonts);
 }
 
 /** The filled sheets of a sheet use's *students*, one per student, with each grade's rows and result and their slot's date and topic; throws while an AI suggestion among them is unconfirmed (GDPR Art. 22). */

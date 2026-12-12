@@ -33,6 +33,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 ## Print, labels and page codes
 
 - Printed labels and slips → `pdf/labelKit.ts` (vector `drawQr`, `fitText`, `wrapText`).
+- Formatted text in pdf-lib (bold/italic runs, line breaks, lists, wrap and band-wise drawing) → `pdf/richText.ts` (`layoutBlocks`, `drawLines`); its input is the Markdown subset of `gradebook/sheetMarkdown.ts` (`parseSheetMarkdown`, `parseInline`, `plainSheetText`), shown in the app by `rubrics/SheetMarkdown.svelte`.
 - Sticker payloads → `formatStudentQr` / `stickerRawOf`; names in little room → `abbreviateGivenNames` (`utils/studentQr.ts`).
 - Printed student label → `printedLabel` (`qr/stickerSheet.ts`).
 - QR codes printed onto exam copies → `qr/examCopies.ts` (corner-tab geometry only in `qr/cutCorner.ts`; scans are never covered).

@@ -4,13 +4,13 @@ import { levelsOf, rubricMax, sleepCells } from './rubrics';
 import { rubricEntryValue } from './sheetUse';
 
 export type RubricChangeKind =
-  | 'mode' | 'levels' | 'intro'
+  | 'mode' | 'levels' | 'intro' | 'showTeamModes'
   | 'gradeAdded' | 'gradeRemoved' | 'gradeRenamed'
   | 'sectionAdded' | 'sectionRemoved' | 'sectionChanged' | 'sectionMoved'
   | 'rowAdded' | 'rowRemoved' | 'rowChanged' | 'rowWeight' | 'rowMoved';
 
 /** Row fields a `rowChanged` can name; weight and factor are a `rowWeight` of their own. */
-export type RowField = 'title' | 'description' | 'levelTexts' | 'kind' | 'scored' | 'teamMode';
+export type RowField = 'title' | 'description' | 'levelTexts' | 'kind' | 'scored' | 'teamMode' | 'maxLevel';
 
 export interface RubricChange {
   /** Stable within one diff: `<kind>:<id>`. */
@@ -28,7 +28,7 @@ export interface RubricChange {
   adjusted?: boolean;
 }
 
-const ROW_FIELDS: readonly RowField[] = ['title', 'description', 'levelTexts', 'kind', 'scored', 'teamMode'];
+const ROW_FIELDS: readonly RowField[] = ['title', 'description', 'levelTexts', 'kind', 'scored', 'teamMode', 'maxLevel'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const weightOf = (content: RubricContent, row: RubricRow) => (content.mode === 'points' ? (row.factor ?? 1) : (row.weight ?? 1));
@@ -109,6 +109,7 @@ export function diffRubric(snapshot: RubricContent, library: RubricContent, adju
   if (snapshot.mode !== library.mode) out.push({ key: 'mode:', kind: 'mode', title: library.mode });
   if (snapshot.mode === library.mode && library.mode === 'points' && !same(levelsOf(snapshot), levelsOf(library))) out.push({ key: 'levels:', kind: 'levels', title: levelsOf(library).join(', ') });
   if ((snapshot.intro ?? '') !== (library.intro ?? '')) out.push({ key: 'intro:', kind: 'intro', title: library.intro ?? '' });
+  if ((snapshot.showTeamModes ?? true) !== (library.showTeamModes ?? true)) out.push({ key: 'showTeamModes:', kind: 'showTeamModes', title: '' });
   const kept = new Set(adjusted);
   for (const grade of library.grades) {
     const old = snapshot.grades.find((g) => g.id === grade.id);
@@ -196,6 +197,10 @@ export function mergeRubric(snapshot: RubricContent, library: RubricContent, sel
   if (picked('intro:')) {
     if (library.intro) out.intro = library.intro;
     else delete out.intro;
+  }
+  if (picked('showTeamModes:')) {
+    if (library.showTeamModes === false) out.showTeamModes = false;
+    else delete out.showTeamModes;
   }
   const libOrder = library.grades.map((g) => g.id);
   out.grades = snapshot.grades

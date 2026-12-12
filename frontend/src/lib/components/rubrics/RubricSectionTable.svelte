@@ -1,10 +1,12 @@
 <script lang="ts">
   /** One section of a criterion sheet in the editor, laid out like the printed sheet (issue #387, `gradebook/rubricPdf.ts`): Kriterium | a column per level with its text | Faktor (points) or Kriterium | Beschreibung | Gewicht (grades), plus the group mode and a row menu. Edits the section in place; the editor autosaves. */
-  import { faArrowDown, faArrowUp, faEllipsisVertical, faRightLeft, faStar, faUser, faUserPen, faUsers, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  import { faArrowDown, faArrowUp, faEllipsisVertical, faRightLeft, faStar, faTrophy, faUser, faUserPen, faUsers, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Icon, Menu, MenuItem, actionIcons } from "#lib/components/ui";
   import type { RubricContent, RubricRow, RubricSection, RubricTeamMode } from "#lib/db/schema";
-  import { DEFAULT_TEAM_MODE, RUBRIC_TEAM_MODES } from "#lib/gradebook/rubrics";
+  import { DEFAULT_TEAM_MODE, RUBRIC_TEAM_MODES, rowMaxLevel } from "#lib/gradebook/rubrics";
+  import { plainSheetText } from "#lib/gradebook/sheetMarkdown";
+  import SheetMarkdown from "./SheetMarkdown.svelte";
   import { parseDecimal } from "#lib/utils/parseDecimal";
 
   interface Props {
@@ -90,6 +92,11 @@
     onChange();
   }
 
+  function setMaxLevel(row: RubricRow, level: number | undefined) {
+    row.maxLevel = level;
+    onChange();
+  }
+
   function setRowMode(row: RubricRow, m: RubricTeamMode) {
     row.teamMode = m === DEFAULT_TEAM_MODE ? undefined : m;
     onChange();
@@ -108,6 +115,8 @@
 
   const modeLabel = (m: RubricTeamMode) => $t(`rubrics.editor.teamModes.${m}`);
   const counts = (row: RubricRow) => row.kind === "criterion" || !!row.scored;
+  /** Read-only cell text with the padding of a field. */
+  const shown = "block px-1.5 py-1 text-sm text-content";
   /** Columns between Kriterium and Faktor: the levels, or the description in grades mode. */
   let middle = $derived(points ? levels.length : 1);
 </script>
@@ -125,7 +134,7 @@
       <tr>
         <th colspan={middle + 4} class="border border-line bg-surface-inset p-1 text-start">
           <div class="flex items-center gap-1">
-            <input {readonly} class="{cell} font-semibold" value={section.title} aria-label={$t("rubrics.editor.sectionTitle")} oninput={(e) => { section.title = valueOf(e); onChange(); }} />
+            {#if readonly}<SheetMarkdown inline text={section.title} class="{shown} min-w-0 flex-1 font-semibold" />{:else}<input class="{cell} font-semibold" value={section.title} aria-label={$t("rubrics.editor.sectionTitle")} oninput={(e) => { section.title = valueOf(e); onChange(); }} />{/if}
             {#if !readonly}
             <Menu label={section.teamMode ? `${$t("rubrics.editor.teamModeSection")}: ${modeLabel(section.teamMode)}` : `${$t("rubrics.editor.teamMode")}: ${$t("rubrics.editor.teamModeRows")}`} icon={section.teamMode ? MODE_ICON[section.teamMode] : faUsers} showLabel={false} chevron={false} align="end" triggerClass={iconMenu(section.teamMode ? "text-accent" : "text-muted")}>
               {#snippet children({ close })}
@@ -162,29 +171,45 @@
       {#each section.rows as row, ri (row.id)}
         {@const isComment = row.kind === "comment"}
         {@const rowMode = section.teamMode ?? row.teamMode ?? DEFAULT_TEAM_MODE}
+        {@const fullMarks = rowMaxLevel({ levels: [...levels] }, row)}
+        {@const label = plainSheetText(row.title)}
         <tr class="align-top {isComment ? 'bg-surface-inset/50' : ''}">
           <td class="border border-line p-0.5">
-            <input {readonly} class="{cell} font-semibold" value={row.title} placeholder={$t("rubrics.editor.rowTitle")} aria-label={$t("rubrics.editor.rowTitle")} oninput={(e) => { row.title = valueOf(e); onChange(); }} />
-            {#if points && !isComment}
-              <textarea use:grow={row.description} rows="1" {readonly} class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+            {#if readonly}
+              <SheetMarkdown inline text={row.title} class="{shown} font-semibold" />
+              {#if points && !isComment && row.description}<SheetMarkdown text={row.description} class="{shown} text-xs text-muted" />{/if}
+            {:else}
+              <input class="{cell} font-semibold" value={row.title} placeholder={$t("rubrics.editor.rowTitle")} aria-label={$t("rubrics.editor.rowTitle")} oninput={(e) => { row.title = valueOf(e); onChange(); }} />
+              {#if points && !isComment}
+                <textarea use:grow={row.description} rows="1" class="{cell} text-muted" value={row.description ?? ""} placeholder={$t("rubrics.editor.description")} aria-label={$t("rubrics.editor.description")} oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              {/if}
             {/if}
           </td>
           {#if points && !isComment}
             {#each levels as level, i (level)}
-              <td class="border border-line p-0.5">
-                <textarea use:grow={row.levelTexts?.[i]} rows="2" {readonly} class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{row.title}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
+              <td class="border border-line p-0.5 {level > fullMarks && !row.levelTexts?.[i]?.trim() ? 'bg-surface-inset' : ''}">
+                {#if level > fullMarks}<span class="block px-1.5 text-xs text-muted italic">{$t("rubrics.pdf.bonus")}</span>{/if}
+                {#if readonly}
+                  <SheetMarkdown text={row.levelTexts?.[i]} class={shown} />
+                {:else}
+                  <textarea use:grow={row.levelTexts?.[i]} rows="2" class={cell} value={row.levelTexts?.[i] ?? ""} placeholder={$t("rubrics.editor.levelText", { level })} aria-label="{label}: {$t('rubrics.editor.levelText', { level })}" oninput={(e) => setLevelText(row, i, valueOf(e))}></textarea>
+                {/if}
               </td>
             {/each}
           {:else}
             <td colspan={middle} class="border border-line p-0.5">
-              <textarea use:grow={row.description} rows="2" {readonly} class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{row.title}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              {#if readonly}
+                <SheetMarkdown text={row.description} class={shown} />
+              {:else}
+                <textarea use:grow={row.description} rows="2" class={cell} value={row.description ?? ""} placeholder={isComment ? $t("rubrics.editor.commentText") : $t("rubrics.editor.description")} aria-label="{label}: {$t('rubrics.editor.description')}" oninput={(e) => { row.description = valueOf(e) || undefined; onChange(); }}></textarea>
+              {/if}
             </td>
           {/if}
           <td class="border border-line p-0.5">
             {#if counts(row)}
               {@const value = points ? (row.factor ?? 1) : (row.weight ?? 1)}
               {@const own = adjusted.includes(row.id)}
-              <input readonly={readonly && !onWeight} class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''} {own ? 'text-accent font-semibold underline decoration-dotted' : ''} {onWeight ? 'bg-surface-inset' : ''}" inputmode="decimal" value={String(value)} aria-label="{row.title}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={weightTitle(own)} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
+              <input readonly={readonly && !onWeight} class="{cell} text-center tabular-nums {value < 0 ? 'text-danger-fg font-semibold' : ''} {own ? 'text-accent font-semibold underline decoration-dotted' : ''} {onWeight ? 'bg-surface-inset' : ''}" inputmode="decimal" value={String(value)} aria-label="{label}: {points ? $t('rubrics.editor.factor') : $t('rubrics.editor.weight')}" title={weightTitle(own)} onchange={(e) => setNumber(row, points ? "factor" : "weight", valueOf(e))} />
             {:else}
               <span class="block py-1 text-center text-muted">–</span>
             {/if}
@@ -209,6 +234,12 @@
                 <MenuItem icon={faArrowUp} disabled={ri === 0} onSelect={() => { close(); moveRow(ri, -1); }}>{$t("rubrics.editor.moveUp")}</MenuItem>
                 <MenuItem icon={faArrowDown} disabled={ri === section.rows.length - 1} onSelect={() => { close(); moveRow(ri, 1); }}>{$t("rubrics.editor.moveDown")}</MenuItem>
                 <MenuItem icon={faRightLeft} onSelect={() => { close(); toggleKind(row); }}>{isComment ? $t("rubrics.editor.toCriterion") : $t("rubrics.editor.toComment")}</MenuItem>
+                {#if points && !isComment}
+                  <MenuItem icon={faTrophy} checked={row.maxLevel === undefined} onSelect={() => { close(); setMaxLevel(row, undefined); }}>{$t("rubrics.editor.fullMarksAuto", { level: rowMaxLevel({ levels: [...levels] }, { ...row, maxLevel: undefined }) })}</MenuItem>
+                  {#each levels as level (level)}
+                    <MenuItem checked={row.maxLevel === level} onSelect={() => { close(); setMaxLevel(row, level); }}>{$t("rubrics.editor.fullMarksAt", { level })}</MenuItem>
+                  {/each}
+                {/if}
                 {#if isComment}
                   <MenuItem icon={faStar} checked={!!row.scored} onSelect={() => { close(); row.scored = row.scored ? undefined : true; onChange(); }}>{$t("rubrics.editor.scored")}</MenuItem>
                 {/if}

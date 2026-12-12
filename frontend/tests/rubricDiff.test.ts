@@ -81,4 +81,17 @@ describe('selective resync (#437)', () => {
     expect(back.rubric?.adjusted).toBeUndefined();
     expect(back.rubric?.content.grades[0].sections[0].rows[1].factor).toBe(2);
   });
+
+  it('offers the print setting for group/individual tags and a changed full-marks level', () => {
+    const lib = structuredClone(snapshot);
+    lib.showTeamModes = false;
+    lib.grades[0].sections[0].rows[0].maxLevel = 2;
+    const changes = diffRubric(snapshot, lib);
+    expect(changes.find((c) => c.kind === 'showTeamModes')).toBeTruthy();
+    expect(changes.find((c) => c.kind === 'rowChanged')?.fields).toEqual(['maxLevel']);
+    const merged = mergeRubric(snapshot, lib, new Set(changes.map((c) => c.key)));
+    expect(merged.showTeamModes).toBe(false);
+    expect(merged.grades[0].sections[0].rows[0].maxLevel).toBe(2);
+  });
 });
+

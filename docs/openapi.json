@@ -15654,6 +15654,7 @@
           },
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -23770,6 +23771,17 @@
             ],
             "title": "Intro"
           },
+          "showTeamModes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showteammodes"
+          },
           "grades": {
             "items": {
               "$ref": "#/components/schemas/RubricGrade"
@@ -23919,6 +23931,17 @@
               }
             ],
             "title": "Teammode"
+          },
+          "maxLevel": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxlevel"
           }
         },
         "additionalProperties": false,

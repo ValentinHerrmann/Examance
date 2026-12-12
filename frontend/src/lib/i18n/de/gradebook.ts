@@ -396,6 +396,7 @@ export const gradebook = {
             mode: 'Bewertungsart geändert (alles wird übernommen)',
             levels: 'Stufen: {title}',
             intro: 'Einleitung geändert',
+            showTeamModes: 'Gruppen-/Einzel-Hinweise beim Drucken geändert',
             gradeAdded: 'Neue Note „{title}“ (neue Spalte)',
             gradeRemoved: 'Note „{title}“ entfernt (Spalte in den Papierkorb)',
             gradeRenamed: 'Note umbenannt in „{title}“',
@@ -409,7 +410,7 @@ export const gradebook = {
             rowWeight: 'Gewicht von „{title}“',
             rowMoved: 'Kriterium „{title}“ verschoben',
         },
-        fields: { title: 'Titel', description: 'Beschreibung', levelTexts: 'Stufentexte', kind: 'Art', scored: 'Bewertung', teamMode: 'Gruppenmodus' },
+        fields: { title: 'Titel', description: 'Beschreibung', levelTexts: 'Stufentexte', kind: 'Art', scored: 'Bewertung', teamMode: 'Gruppenmodus', maxLevel: 'Höchstpunktzahl' },
         lostTitle: 'Achtung: {count}-mal geht Bewertung verloren',
         lostText: 'Diese Bewertungen zählen danach nicht mehr. Werte entfernter oder ungültiger Kriterien bleiben gespeichert, ganze Spalten liegen im Papierkorb.',
         reasons: {

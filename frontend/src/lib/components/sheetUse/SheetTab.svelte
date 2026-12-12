@@ -10,6 +10,7 @@
   import { resyncImpact, rowWeight, withRowWeights, type RubricChange } from "#lib/gradebook/rubricDiff";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
   import RubricSectionTable from "#lib/components/rubrics/RubricSectionTable.svelte";
+  import SheetMarkdown from "#lib/components/rubrics/SheetMarkdown.svelte";
   import SheetPicker from "#lib/components/rubrics/SheetPicker.svelte";
   import ResyncPanel from "./ResyncPanel.svelte";
 
@@ -225,7 +226,7 @@
   {/if}
 
   {#if previewSnapshot}
-    {#if previewSnapshot.content.intro}<p class="m-0 text-sm whitespace-pre-line">{previewSnapshot.content.intro}</p>{/if}
+    {#if previewSnapshot.content.intro}<SheetMarkdown text={previewSnapshot.content.intro} class="text-sm" />{/if}
     {#each preview as item (item.id)}
       {@const grade = item.rubric ? gradeOf(item.rubric.content, item.rubric.gradeId) : undefined}
       {#if grade && item.rubric}
