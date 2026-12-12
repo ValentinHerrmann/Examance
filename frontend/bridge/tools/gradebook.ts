@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent, RubricRow } from '#lib/db/schema';
 import { agentEntryBlocked, isUnconfirmedAgentEntry } from '#lib/gradebook/agentGrades';
-import { countsRow, gradeOf, levelsOf, rowsOf, rubricProgress, teamCells, teamModes, DEFAULT_TEAM_MODE } from '#lib/gradebook/rubrics';
+import { countsRow, gradeOf, rowsOf, usableLevels, rubricProgress, teamCells, teamModes, DEFAULT_TEAM_MODE } from '#lib/gradebook/rubrics';
 import { formatEntry } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
@@ -126,7 +126,8 @@ type Suggestion = z.infer<typeof suggestionSchema>;
 function checkValue(content: RubricContent, scheme: GradingScheme, row: RubricRow, value: number): void {
   if (!countsRow(row)) throw new Error(`row ${row.id} is a comment without a score: give text only`);
   if (content.mode === 'points') {
-    if (!levelsOf(content).includes(value)) throw new Error(`row ${row.id}: value must be one of the levels ${levelsOf(content).join(', ')}`);
+    const usable = usableLevels(content, row);
+    if (!usable.includes(value)) throw new Error(`row ${row.id}: value must be one of the levels ${usable.join(', ')}`);
     return;
   }
   const grades = scheme.scale === 'grades';

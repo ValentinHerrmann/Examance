@@ -68,7 +68,7 @@ export const rubrics: Translations['rubrics'] = {
         weight: 'Weight',
         fullMarksAuto: 'Full marks: automatic ({level})',
         fullMarksAt: 'Full marks at {level}, above is bonus',
-        markdownHint: 'Every text of the sheet: **bold**, *italic*, line breaks, lists with “- ” or “1. ”.',
+        markdownHint: 'Every text of the sheet: **bold**, *italic*, line breaks, lists with “- ” or “1. ”, headings with “# ” or “## ”.',
         showTeamModes: 'Mark group and individual criteria on the printed sheet',
         scored: 'With a score',
         teamMode: 'In groups',

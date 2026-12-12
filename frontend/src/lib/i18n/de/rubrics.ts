@@ -66,7 +66,7 @@ export const rubrics = {
         weight: 'Gewicht',
         fullMarksAuto: 'Volle Punktzahl: automatisch ({level})',
         fullMarksAt: 'Volle Punktzahl bei {level}, darüber Bonus',
-        markdownHint: 'Alle Texte des Bogens: **fett**, *kursiv*, Zeilenumbruch, Listen mit „- “ oder „1. “.',
+        markdownHint: 'Alle Texte des Bogens: **fett**, *kursiv*, Zeilenumbruch, Listen mit „- “ oder „1. “, Überschriften mit „# “ oder „## “.',
         showTeamModes: 'Gemeinsame und einzelne Bewertung auf dem Bogen markieren',
         scored: 'Mit Bewertung',
         teamMode: 'Bei Gruppen',

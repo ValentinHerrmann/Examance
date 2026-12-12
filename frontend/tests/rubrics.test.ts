@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RubricContent } from '#lib/db/schema';
-import { effectiveTeamMode, rowMaxLevel, rubricMax, rubricProgress, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
+import { effectiveTeamMode, rowMaxLevel, usableLevels, rubricMax, rubricProgress, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
 
 const points: RubricContent = {
   mode: 'points',
@@ -39,6 +39,9 @@ describe('criterion sheets', () => {
     expect(rowMaxLevel(levels, { kind: 'criterion', levelTexts: ['Fehlt', 'Gut', 'Sehr gut', 'Bonus: 3NF'], maxLevel: 2 })).toBe(2);
     expect(rowMaxLevel(levels, { kind: 'criterion', maxLevel: 7 })).toBe(3);
     expect(rowMaxLevel(levels, { kind: 'criterion' })).toBe(3);
+    expect(usableLevels(levels, { kind: 'criterion', levelTexts: ['a', 'b', 'c', ''] })).toEqual([0, 1, 2]);
+    expect(usableLevels(levels, { kind: 'criterion', levelTexts: ['a', 'b', 'c', 'Bonus'], maxLevel: 2 })).toEqual([0, 1, 2, 3]);
+    expect(usableLevels(levels, { kind: 'criterion', levelTexts: ['a', 'b', '', ''], maxLevel: 1 })).toEqual([0, 1]);
     const short = structuredClone(points);
     short.grades[0].sections[0].rows[0].levelTexts = ['nein', 'ja'];
     expect(rubricMax(short, 'g')).toBe(7);

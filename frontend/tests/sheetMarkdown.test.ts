@@ -26,4 +26,17 @@ describe('sheet Markdown subset (issue #387)', () => {
   it('gives plain text for labels', () => {
     expect(plainSheetText('**Vollständigkeit**\nmind. *6* Anforderungen')).toBe('Vollständigkeit mind. 6 Anforderungen');
   });
+
+  it('drops a trailing backslash instead of printing "undefined" (regression)', () => {
+    expect(parseInline('blalla\\')).toEqual([{ text: 'blalla' }]);
+    expect(parseInline('a \\# b')).toEqual([{ text: 'a # b' }]);
+  });
+
+  it('reads # and ## headings, keeps #hashtags as text', () => {
+    const blocks = parseSheetMarkdown('# Titel\n## Unter *titel*\n#hashtag\n### drei');
+    expect(blocks.map((b) => [b.kind, b.level])).toEqual([['heading', 1], ['heading', 2], ['para', undefined]]);
+    expect(blocks[1].lines[0]).toEqual([{ text: 'Unter ' }, { text: 'titel', italic: true }]);
+    expect(blocks[2].lines.map((l) => l[0].text)).toEqual(['#hashtag', '### drei']);
+  });
 });
+

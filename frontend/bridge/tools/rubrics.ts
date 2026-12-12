@@ -23,7 +23,7 @@ const contentSchema = z
   .object({
     mode: z.enum(['points', 'grades']).describe('points: a level per criterion, total = sum of level × factor, turned into a grade by the column\'s grading key; grades: a grade per criterion, weighted mean.'),
     levels: z.array(z.number()).optional().describe('Points mode: ascending levels, e.g. [0,1,2,3].'),
-    intro: z.string().max(4000).optional().describe('Shown on top of the printed sheet. All sheet texts take Markdown: **bold**, *italic*, line breaks, "- " and "1. " lists.'),
+    intro: z.string().max(4000).optional().describe('Shown on top of the printed sheet. All sheet texts take Markdown: "# " and "## " headings, **bold**, *italic*, line breaks, "- " and "1. " lists.'),
     showTeamModes: z.boolean().optional().describe('false: printed sheets do not tag criteria as group/individual (default true).'),
     grades: z
       .array(z.object({ id: z.string().min(1), title: z.string().min(1).max(500), sections: z.array(z.object({ id: z.string().min(1), title: z.string().max(500), teamMode: teamMode.describe('Overrides the mode of every row in the section.'), rows: z.array(row) })) }))

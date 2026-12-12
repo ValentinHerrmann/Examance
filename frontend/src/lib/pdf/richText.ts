@@ -141,19 +141,27 @@ function lineWidth(segs: readonly RichSeg[]): number {
   return last ? last.x + last.font.widthOfTextAtSize(last.text, last.size) : 0;
 }
 
+/** A heading's style: bold, `#` a quarter larger, `##` a tenth. */
+function blockStyle(block: MdBlock, style: RichStyle): RichStyle {
+  if (block.kind !== 'heading') return style;
+  const size = style.size * (block.level === 1 ? 1.25 : 1.1);
+  return { ...style, size, bold: true, leading: undefined };
+}
+
 /** *blocks* laid out within *width*: one `RichLine` per printed line, and the total height. */
 export function layoutBlocks(fonts: RichFonts, blocks: readonly MdBlock[], style: RichStyle, width: number): { lines: RichLine[]; height: number } {
-  const leading = leadingOf(style);
   const out: RichLine[] = [];
   let y = 0;
   for (const block of blocks) {
-    if (block.gap && out.length) y += leading * 0.4;
-    const lead = markerSeg(fonts, block, style);
-    const indent = lead ? lead.font.widthOfTextAtSize(`${lead.text} `, style.size) : 0;
-    const segLines = block.lines.flatMap((runs) => wrapRuns(fonts, runs, style, width, indent));
+    const own = blockStyle(block, style);
+    const leading = leadingOf(own);
+    if ((block.gap || block.kind === 'heading') && out.length) y += leadingOf(style) * 0.4;
+    const lead = markerSeg(fonts, block, own);
+    const indent = lead ? lead.font.widthOfTextAtSize(`${lead.text} `, own.size) : 0;
+    const segLines = block.lines.flatMap((runs) => wrapRuns(fonts, runs, own, width, indent));
     segLines.forEach((segs, i) => {
       const all = lead && i === 0 ? [lead, ...segs] : segs;
-      out.push({ top: y, bottom: y + leading, baseline: y + style.size, width: lineWidth(all), segs: all });
+      out.push({ top: y, bottom: y + leading, baseline: y + own.size, width: lineWidth(all), segs: all });
       y += leading;
     });
   }

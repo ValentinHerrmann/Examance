@@ -14,7 +14,7 @@ A criterion sheet grades a presentation, a project or any other kind of work cri
   - **Full marks** of a criterion are its highest level with a description, so a criterion described only up to 2 points is worth at most 2. In the row menu (⋮) you can set them yourself; higher levels are then **bonus**: they can be given and count, but do not raise the maximum.
 - **Grade per criterion**: every criterion gets a grade, with a **weight**; the overall grade is the weighted average.
 - **Sections** group criteria under headings. **Comment rows** hold free text per student and, if you switch it on, a score that counts like a criterion.
-- Every text of a sheet takes simple formatting: `**bold**`, `*italic*`, line breaks, blank lines between paragraphs and lists starting with `- ` or `1. `.
+- Every text of a sheet takes simple formatting: `**bold**`, `*italic*`, line breaks, blank lines between paragraphs and lists starting with `- ` or `1. `, headings starting with `# ` or `## `.
 - **Mark group and individual criteria on the printed sheet** (on by default) adds a small tag such as "individual" to criteria not graded the default way ([groups](#teams)).
 - A sheet can give **several grades** (for example a grade for the written part and one for the talk). Each grade becomes its own column in the gradebook, and you fill them all in on one screen.
 

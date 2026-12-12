@@ -3,7 +3,7 @@
   import { t } from "#lib/i18n";
   import { Button, Textarea } from "#lib/components/ui";
   import type { GradingScheme, RubricCell, RubricContent, RubricRow } from "#lib/db/schema";
-  import { liveValue, rowMaxLevel } from "#lib/gradebook/rubrics";
+  import { liveValue, rowMaxLevel, usableLevels } from "#lib/gradebook/rubrics";
   import { plainSheetText } from "#lib/gradebook/sheetMarkdown";
   import SheetMarkdown from "#lib/components/rubrics/SheetMarkdown.svelte";
   import GradeValuePicker from "./GradeValuePicker.svelte";
@@ -31,6 +31,8 @@
   /** Levels above it are bonus. */
   let plainTitle = $derived(plainSheetText(row.title));
   let fullMarks = $derived(rowMaxLevel({ levels: [...levels] }, row));
+  /** Empty bonus levels are no field; a value stored on one stays shown so it can be cleared. */
+  let shown = $derived(levels.map((level, i) => ({ level, i })).filter(({ level }) => usableLevels({ levels: [...levels] }, row).includes(level) || level === value));
   const tone = (on: boolean) => (on ? "border-primary bg-primary text-primary-contrast" : "border-line bg-surface-raised text-content hover:bg-surface-inset");
 
   function pickLevel(level: number) {
@@ -53,8 +55,8 @@
   {#if row.description}<SheetMarkdown text={row.description} class="text-xs text-muted" />{/if}
   {#if dormant !== undefined}<p class="m-0 text-xs text-warning-fg">{$t("gradebook.rubric.dormant", { value: dormant })}</p>{/if}
   {#if scored && mode === "points"}
-    <div class="grid gap-1" style="grid-template-columns: repeat({levels.length}, minmax(0, 1fr))" role="group" aria-label={plainTitle}>
-      {#each levels as level, i (i)}
+    <div class="grid gap-1" style="grid-template-columns: repeat({shown.length}, minmax(0, 1fr))" role="group" aria-label={plainTitle}>
+      {#each shown as { level, i } (i)}
         <button
           type="button"
           aria-pressed={value === level}

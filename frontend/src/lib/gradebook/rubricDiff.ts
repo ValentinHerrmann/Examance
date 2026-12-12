@@ -30,7 +30,8 @@ export interface RubricChange {
 
 const ROW_FIELDS: readonly RowField[] = ['title', 'description', 'levelTexts', 'kind', 'scored', 'teamMode', 'maxLevel'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+// JSON on purpose: drops `undefined` fields, and inputs may be Svelte proxies, which structuredClone rejects.
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T; // NOSONAR
 const weightOf = (content: RubricContent, row: RubricRow) => (content.mode === 'points' ? (row.factor ?? 1) : (row.weight ?? 1));
 
 /** Ids of *b* that keep their relative order against *a* (longest common subsequence); the others moved. */

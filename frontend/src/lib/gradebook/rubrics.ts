@@ -38,6 +38,12 @@ export function rowMaxLevel(content: Pick<RubricContent, 'levels'>, row: Pick<Ru
   return Math.max(0, ...(filled.length ? filled : levels));
 }
 
+/** The levels a points row can be given: up to full marks, and bonus levels above only where they have a text (an empty bonus cell is no field). */
+export function usableLevels(content: Pick<RubricContent, 'levels'>, row: Pick<RubricRow, 'kind' | 'levelTexts' | 'maxLevel'>): number[] {
+  const full = rowMaxLevel(content, row);
+  return levelsOf(content).filter((level, i) => row.kind !== 'criterion' || level <= full || !!row.levelTexts?.[i]?.trim());
+}
+
 /** The most a row adds on a points grade: full marks × factor; 0 for deductions. */
 export const rowMax = (content: Pick<RubricContent, 'levels'>, row: RubricRow): number => (countsRow(row) ? Math.max(0, factorOf(row)) * rowMaxLevel(content, row) : 0);
 
