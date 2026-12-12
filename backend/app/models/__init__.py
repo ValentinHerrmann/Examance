@@ -6,6 +6,7 @@ from app.models.audit_log import AuditLog
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_statistics import ExamStatistics
@@ -60,6 +61,7 @@ __all__ = [
     "ResultDelivery",
     "Exercise",
     "ExerciseGroup",
+    "ExamContribution",
     "ExerciseContribution",
     "ExerciseContributionResource",
     "ExerciseResource",

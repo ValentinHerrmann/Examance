@@ -20,7 +20,8 @@ export async function collectExamResources(
   libraryExercises: ExerciseRecord[],
   mcGroups: McGroup[],
   sessionKey: CryptoKey | null,
-  needBytes = effectiveLatexCompilation() === "local"
+  needBytes = effectiveLatexCompilation() === "local",
+  inlineFiles?: ReadonlyMap<string, LatexResourceFile[]>
 ) {
   const owners: { id: string; label?: string }[] = [];
   let exerciseCount = 0;
@@ -37,7 +38,10 @@ export async function collectExamResources(
       }
     }
   }
-  return exerciseResourceRepository.collectForCompile(owners, sessionKey, needBytes);
+  // Owners with inline files (exam proposal parts, issue #251) are no exercise rows: never resolved by id.
+  const inline = owners.filter((o) => inlineFiles?.has(o.id)).flatMap((o) => (inlineFiles!.get(o.id) ?? []).map((f) => ({ ...f, owner: o.label ?? o.id })));
+  const collected = await exerciseResourceRepository.collectForCompile(owners.filter((o) => !inlineFiles?.has(o.id)), sessionKey, needBytes);
+  return inline.length > 0 ? { ...collected, inline: [...collected.inline, ...inline] } : collected;
 }
 
 /** Compiles the extra sheet into the compile cache; it has no exam content, so the cache keys on the paper alone. */
@@ -47,7 +51,7 @@ export function compileExtraSheet(paper: PaperStyle, onStatus?: (status: string)
 }
 
 /** What the sheet builders read: the exam's sources and the session key. */
-type ExamSourceInput = Pick<ExamPreviewInput, "exam" | "exercises" | "libraryExercises" | "mcGroups" | "examItems" | "key">;
+type ExamSourceInput = Pick<ExamPreviewInput, "exam" | "exercises" | "libraryExercises" | "mcGroups" | "examItems" | "key" | "resolveLogo" | "inlineFiles">;
 
 export interface ExamPreviewInput {
   exam: ExamRecord;
@@ -63,6 +67,10 @@ export interface ExamPreviewInput {
   solution?: boolean;
   /** The Exam step's draft: the task sheet without the extra pages that fill whole sheets, in its own cache slot (issue #228). */
   draft?: boolean;
+  /** Overrides the own exam's logo lookup: a shared exam's preview reads it from the shared endpoint (issue #251). */
+  resolveLogo?: (needBytes: boolean) => Promise<CompileLogo | undefined>;
+  /** Files by exercise id for exercises no row holds (an exam proposal's parts in a merge preview, issue #251). */
+  inlineFiles?: ReadonlyMap<string, LatexResourceFile[]>;
 }
 
 export interface ExamPreviewResult {
@@ -93,15 +101,28 @@ export async function prepareExamSources(
   const { exam, exercises, libraryExercises, mcGroups, examItems, key } = input;
   // Results-only imports have no LaTeX: compiling would produce empty exercise blocks.
   if (examHasWithheldCode(exercises)) throw new Error(translate("exam.resultsOnly.noCompile"));
-  const collected = await collectExamResources(examItems, exercises, libraryExercises, mcGroups, key, needBytes);
+  const collected = await collectExamResources(examItems, exercises, libraryExercises, mcGroups, key, needBytes, input.inlineFiles);
   const { angabeTex, loesungTex } = examLatexSources(input, await getAccountPackages(), draft);
   return {
     angabeTex,
     loesungTex,
     resources: collected.inline,
     resourceExerciseIds: collected.exerciseIds,
-    logo: await resolveCompileLogo(exam.id, needBytes),
+    logo: await (input.resolveLogo ? input.resolveLogo(needBytes) : resolveCompileLogo(exam.id, needBytes)),
   };
+}
+
+/** Compiles one sheet of prepared sources into the exam cache slot `id` (the merge preview queues each sheet on its own, issue #251). */
+export function compileExamSheet(
+  src: ExamSources,
+  id: string,
+  variant: "angabe" | "draft" | "loesung",
+  useLocal: boolean,
+  onStatus?: (status: string) => void
+): Promise<CompileResult> {
+  // SyncTeX lets a click on the preview open the exercise in the editor (issue #347).
+  const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo, synctex: true };
+  return compileWithCache({ kind: "exam", id, variant }, variant === "loesung" ? src.loesungTex : src.angabeTex, useLocal, onStatus, opts);
 }
 
 /** Compiles the Angabe and Lösung PDFs of an exam into the compile cache; `solution: false` compiles only the Angabe. */
@@ -111,18 +132,8 @@ export async function compileExamPreview(input: ExamPreviewInput): Promise<ExamP
   const { exam } = input;
   const useLocal = effectiveLatexCompilation() === "local";
   const src = await prepareExamSources(input, useLocal, input.draft);
-  // SyncTeX lets a click on the preview open the exercise in the editor (issue #347).
-  const opts = { resources: src.resources, resourceExerciseIds: src.resourceExerciseIds, logo: src.logo, synctex: true };
-
-  const angabePromise = compileWithCache(
-    { kind: "exam", id: examCacheId(exam), variant: sheetVariant(input.draft) },
-    src.angabeTex,
-    useLocal,
-    input.onStatus,
-    opts
-  );
-  const compileLoesung = () =>
-    compileWithCache({ kind: "exam", id: examCacheId(exam), variant: "loesung" }, src.loesungTex, useLocal, undefined, opts);
+  const angabePromise = compileExamSheet(src, examCacheId(exam), sheetVariant(input.draft), useLocal, input.onStatus);
+  const compileLoesung = () => compileExamSheet(src, examCacheId(exam), "loesung", useLocal);
   // The server has two compile slots, so both sheets run at once (issue #341); the browser engine is one queue anyway.
   const loesungPromise = input.solution !== false && !useLocal ? compileLoesung() : null;
   // Never left unhandled while the task sheet is awaited: its error surfaces at the await below.

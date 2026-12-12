@@ -359,6 +359,8 @@ async function send<T>(
 /** Per-call options; `headers` carries e.g. the trash group of one UI action (`X-Trash-Group`). */
 export interface RequestOptions {
   silentError?: boolean;
+  /** The binary timeout for a JSON answer that carries a large payload (a student's sealed result on mobile data). */
+  longTimeout?: boolean;
   headers?: Record<string, string>;
 }
 

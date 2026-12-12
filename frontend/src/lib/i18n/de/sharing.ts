@@ -236,4 +236,17 @@ export const sharing = {
         expires: 'Verfügbar bis {date}',
         privacy: 'Die Arbeit wird erst in deinem Browser entschlüsselt. Der Server kann sie nicht lesen.',
     },
+    studentPage: {
+        busy: 'Gerade öffnen sehr viele den Link gleichzeitig. Bitte warte eine Minute und versuche es dann erneut.',
+        busyRetry: 'Gerade öffnen sehr viele den Link gleichzeitig. Neuer Versuch in {seconds} s …',
+        network: 'Die Verbindung ist abgebrochen oder zu langsam. Prüfe dein Internet und versuche es erneut.',
+        networkRetry: 'Die Verbindung ist unterbrochen. Neuer Versuch in {seconds} s …',
+        tryAgain: 'Erneut versuchen',
+        loadFailedTitle: 'Die Seite konnte nicht geladen werden',
+        loadFailedBody: 'Lade die Seite neu. Hilft das nicht, öffne den Link in einem anderen Browser, zum Beispiel in Chrome oder Safari statt in der App, in der du ihn bekommen hast.',
+        reload: 'Neu laden',
+        reference: 'Technische Angabe für deine Lehrkraft: {ref}',
+        browserFailed: 'Dein Browser konnte die Arbeit nicht entschlüsseln. Aktualisiere ihn oder öffne den Link in einem anderen Browser.',
+        viewerFailed: 'Die Anzeige der Arbeit lädt nicht. Lade die Seite neu oder öffne den Link in einem anderen Browser.',
+    },
 } as const;

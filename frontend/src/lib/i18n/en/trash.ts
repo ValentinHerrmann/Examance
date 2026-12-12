@@ -43,6 +43,7 @@ export const trash: Translations['trash'] = {
         teacher_logo: 'Own logo removed',
         exam_logo: 'Logo of “{exam}” removed',
         contribution: 'Proposal for “{exercise}” rejected or withdrawn',
+        exam_contribution: 'Proposal for exam “{exam}” rejected or withdrawn',
         other: 'Deleted data',
     },
     table: {
@@ -64,6 +65,7 @@ export const trash: Translations['trash'] = {
         exercise_scores: 'Points: {count}',
         grading_reviews: 'Objections: {count}',
         teacher_logos: 'Logo',
+        exam_contributions: 'Exam proposal',
         exercise_contributions: 'Proposal',
         exercise_contribution_resources: 'Proposal files: {count}',
     },

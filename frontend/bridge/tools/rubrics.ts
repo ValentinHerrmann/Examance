@@ -125,7 +125,7 @@ export function registerRubricTools(ctx: ToolContext): void {
   }
   if (has(ctx, 'library:shared')) {
     server.registerTool('rubrics_shared_search', { title: 'Shared criterion sheets', description: 'Criterion sheets other teachers of this installation shared. Read-only: copy one with rubric_copy.', inputSchema: {}, ...READ_TOOL }, () =>
-      answer(ctx, 'rubrics_shared_search', async () => (await api.get<any[]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content }))),
+      answer(ctx, 'rubrics_shared_search', async () => (await api.get<any[]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content, network: s.network ?? null }))),
     );
     server.registerTool('rubric_copy', { title: 'Copy a shared criterion sheet', description: 'Copies a shared sheet into the own library.', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_copy', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/copy`))),

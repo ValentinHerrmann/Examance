@@ -34,6 +34,7 @@ Columns: `id`, `teacher_id` (FK, cascade), `group_id`, `kind`, `exam_id` (no FK,
 | `teacher_logo` | `PUT`/`DELETE /user/logo` dropping an own logo | fill/insert of the logo row |
 | `exam_logo` | `PUT /exams/{id}/logo` (mode account or none dropping an own file) | fill/insert of the logo row |
 | `contribution` | reject or withdraw a proposal | fill: LaTeX body, answers, status and decision cleared by the close, plus its resource files |
+| `exam_contribution` | reject or withdraw an exam proposal | fill: header, structure, logo bytes, status and decision cleared by the close, plus each exercise part as for `contribution` |
 | `course` | `DELETE /courses/{id}` | the course with its enrolments, grades and participation notes; fill: each exam's `course_id` (issue #374) |
 | `roster_student` | `DELETE /roster/students/{id}` | the persistent student with every enrolment, grade and participation note |
 | `enrolment` | `DELETE /roster/enrolments/{id}` | the enrolment |

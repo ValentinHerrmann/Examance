@@ -2,33 +2,29 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_teaching_teacher
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
-from app.models.exercise_group import ExerciseGroup
 from app.models.teacher import Teacher
-from app.schemas.exam import ExerciseResponse
 from app.schemas.exercise_contributions import (
     ContributionAccept,
     ContributionCount,
     ContributionDetail,
-    ContributionFile,
     ContributionReject,
     ContributionSummary,
     PendingForGroup,
 )
 from app.services import audit as audit_svc
+from app.services import contribution_views as views
 from app.services import exercise_contributions as contrib
 from app.services import trash
 from app.services.capabilities import require_exercise_sharing
-from app.services.exercise_sharing import resource_digests
 from app.services.latex_resources import resource_response
 
 router = APIRouter(
@@ -36,74 +32,6 @@ router = APIRouter(
     tags=["exercise-contributions"],
     dependencies=[Depends(get_teaching_teacher)],
 )
-
-
-async def _summaries(
-    rows: Sequence[ExerciseContribution], viewer: Teacher, db: AsyncSession
-) -> list[ContributionSummary]:
-    """Summaries as *viewer* sees them, with one query per lookup kind rather than per row."""
-    teacher_ids = {r.contributor_id if r.owner_id == viewer.id else r.owner_id for r in rows}
-    emails = dict(
-        (await db.execute(select(Teacher.id, Teacher.email).where(Teacher.id.in_(teacher_ids))))
-        .tuples()
-        .all()
-    )
-    names = dict(
-        (
-            await db.execute(
-                select(ExerciseGroup.id, ExerciseGroup.name).where(
-                    ExerciseGroup.id.in_({r.source_group_id for r in rows})
-                )
-            )
-        )
-        .tuples()
-        .all()
-    )
-    # The contributor's group a proposal came from, if that row is still theirs.
-    from_ids = {r.from_exercise_id for r in rows if r.from_exercise_id is not None}
-    copy_groups = dict(
-        (
-            await db.execute(
-                select(Exercise.id, Exercise.exercise_group_id).where(
-                    Exercise.id.in_(from_ids), Exercise.teacher_id == viewer.id
-                )
-            )
-        )
-        .tuples()
-        .all()
-    )
-    out: list[ContributionSummary] = []
-    for row in rows:
-        incoming = row.owner_id == viewer.id
-        # Derived from the author's current rows, so only the author gets it.
-        st = (
-            await contrib.staleness(row, db)
-            if incoming and row.status == "pending"
-            else contrib.Staleness(False, False)
-        )
-        library_group_id = row.source_group_id if incoming else None
-        if not incoming and row.from_exercise_id:
-            library_group_id = copy_groups.get(row.from_exercise_id)
-        out.append(
-            ContributionSummary(
-                id=row.id,
-                direction="incoming" if incoming else "outgoing",
-                exercise_name=names.get(row.source_group_id),
-                kind=row.kind,  # type: ignore[arg-type]
-                variant_key=row.variant_key,
-                message=row.message,
-                status=row.status,  # type: ignore[arg-type]
-                decision_note=row.decision_note,
-                created_at=row.created_at,
-                decided_at=row.decided_at,
-                counterpart_email=emails.get(row.contributor_id if incoming else row.owner_id),
-                stale=st.stale,
-                target_gone=st.target_gone,
-                result_exercise_id=row.result_exercise_id,
-                library_group_id=library_group_id,
-            )
-        )
-    return out
 
 
 @router.get("")
@@ -121,12 +49,12 @@ async def list_contributions(
     rows = (
         await db.execute(
             select(ExerciseContribution)
-            .where(column == teacher.id)
+            .where(column == teacher.id, contrib.STANDALONE)
             .order_by(ExerciseContribution.created_at.desc())
             .limit(200)
         )
     ).scalars().all()
-    return await _summaries(rows, teacher, db)
+    return await views.summaries(rows, teacher, db)
 
 
 @router.get("/summary")
@@ -135,7 +63,7 @@ async def contribution_count(
     teacher: CurrentTeacher,
 ) -> ContributionCount:
     """Pending proposals: the incoming total (tab badge) and per own group (library tag)."""
-    pending = ExerciseContribution.status == "pending"
+    pending = and_(ExerciseContribution.status == "pending", contrib.STANDALONE)
     incoming = (
         await db.execute(
             select(ExerciseContribution.source_group_id, func.count())
@@ -159,7 +87,8 @@ async def contribution_count(
     ).tuples().all()
     by_group: dict[uuid.UUID, PendingForGroup] = {}
     for gid, n in incoming:
-        by_group.setdefault(gid, PendingForGroup(group_id=gid)).incoming = n
+        if gid is not None:
+            by_group.setdefault(gid, PendingForGroup(group_id=gid)).incoming = n
     for copy_gid, n in outgoing:
         if copy_gid is not None:
             by_group.setdefault(copy_gid, PendingForGroup(group_id=copy_gid)).outgoing = n
@@ -176,48 +105,7 @@ async def get_contribution(
 ) -> ContributionDetail:
     """The proposal; the owner also gets the current row it applies to and a file comparison."""
     row = await contrib.load_for(teacher, contribution_id, db)
-    (summary,) = await _summaries([row], teacher, db)
-    files = list(
-        (
-            await db.execute(
-                select(ExerciseContributionResource).where(
-                    ExerciseContributionResource.contribution_id == row.id
-                )
-            )
-        ).scalars()
-    )
-    base = None
-    base_files: dict[str, str] = {}
-    if row.owner_id == teacher.id and row.status == "pending":
-        base = await contrib.resolve_base(row, db)
-        if base is not None:
-            digests = await resource_digests([base.id], db)
-            base_files = {name: sha for name, _mime, sha in digests.get(base.id, [])}
-    out: list[ContributionFile] = []
-    for f in files:
-        old = base_files.get(f.filename)
-        change: Literal["added", "changed", "unchanged"] = "changed"
-        if old is None:
-            change = "added"
-        elif old == f.content_sha256:
-            change = "unchanged"
-        out.append(ContributionFile(filename=f.filename, change=change, resource_id=f.id))
-    proposed = {f.filename for f in files}
-    out.extend(
-        ContributionFile(filename=name, change="removed")
-        for name in sorted(base_files)
-        if name not in proposed
-    )
-    return ContributionDetail(
-        **summary.model_dump(),
-        latex_body=row.latex_body,
-        question_type=row.question_type,
-        correct_answers=row.correct_answers,
-        max_points=row.max_points,
-        penalty=row.penalty,
-        base=ExerciseResponse.from_exercise(base) if base is not None else None,
-        files=out,
-    )
+    return await views.detail(row, teacher, db)
 
 
 @router.get("/{contribution_id}/resources/{resource_id}")
@@ -254,7 +142,7 @@ async def accept_contribution(
     )
     await audit_svc.log(db, request, teacher, "CONTRIBUTION_ACCEPTED", contribution_id)
     row = await contrib.load_for(teacher, contribution_id, db, refresh=True)
-    (summary,) = await _summaries([row], teacher, db)
+    (summary,) = await views.summaries([row], teacher, db)
     return summary
 
 

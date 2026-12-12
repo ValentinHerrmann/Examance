@@ -33,6 +33,7 @@
     isGradeActivePath,
     isPublicPath,
     isAdminPath,
+    studentLinkRepair,
     ADMIN_HOME,
   } from "#lib/stores/navigationStore";
   import { IMPORT_ACCEPT } from "#lib/archive/format";
@@ -164,7 +165,16 @@
 
   registerNavigationGuard();
 
+  /** Signed-out visitors go to /unlock only from a route that exists: an unknown path shows "not found" (with a sign-in button) instead of a silent sign-in page. */
+  const signInRequired = (pathname: string, routeId: string | null) => routeId !== null && !isPublicPath(pathname);
+
   onMount(async () => {
+    // A student link damaged on its way (encoded "#", changed case) reloads as itself before anything else runs.
+    const repaired = studentLinkRepair(new URL(window.location.href));
+    if (repaired) {
+      window.location.replace(repaired);
+      return;
+    }
     // Before hygiene, so a violation during boot is still explained.
     registerCspDiagnostics();
     registerHygieneListeners();
@@ -215,7 +225,7 @@
           }
         }
       }
-    } else if (!get(isUnlocked) && !isPublicPath(page.url.pathname)) {
+    } else if (!get(isUnlocked) && signInRequired(page.url.pathname, page.route.id)) {
       // Every locked session goes through /unlock: keys come from the account sign-in.
       await goto("/unlock");
     }
@@ -279,7 +289,8 @@
     const initializing = isInitializing;
     const unlocked = $isUnlocked;
     const pathname = page.url.pathname;
-    if (!initializing && !unlocked && typeof window !== "undefined" && !isPublicPath(pathname)) {
+    const routeId = page.route.id;
+    if (!initializing && !unlocked && typeof window !== "undefined" && signInRequired(pathname, routeId)) {
       untrack(() => goto("/unlock"));
     }
   });

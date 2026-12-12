@@ -167,7 +167,7 @@
       { id: "latex-packages", label: $t("latexPackages.account.heading") },
       ...($moduleOn("exam_timer") ? [{ id: "examtimer", label: $t("settings.examTimer.heading") }] : []),
       { id: "storage-policy", label: $t("settings.storage.heading") },
-      ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }] : []),
+      ...($featuresStore.exercise_sharing === true ? [{ id: "share-default", label: $t("settings.shareDefault.heading") }, { id: "share-exam-default", label: $t("settings.shareExamDefault.heading") }] : []),
       ...($moduleOn("courses") ? [{ id: "roster-reminder", label: $t("courses.settings.reminderLabel") }] : []),
       ...($moduleOn("seating_plans") ? [{ id: "rooms", label: $t("participation.rooms.heading") }] : []),
       ...($moduleOn("omr") && (donationAvailable || $trainingDonationStore.enabled)
@@ -260,6 +260,8 @@
         {/if}
 
         <ShareDefaultCard />
+
+        <ShareDefaultCard kind="exam" />
 
         {#if $moduleOn("objections")}<ReviewMailCard />{/if}
 

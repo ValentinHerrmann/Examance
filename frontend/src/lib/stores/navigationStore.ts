@@ -2,6 +2,9 @@ import { beforeNavigate } from "$app/navigation";
 import { get } from "svelte/store";
 import { sessionStore } from "./session";
 import { translate } from "#lib/i18n";
+import { parseShareLink, SHARE_PATH } from "#lib/sharing/shareCrypto";
+import { SIGNUP_PATH } from "#lib/sharing/signupCrypto";
+import { toBase64url } from "#lib/crypto/aesGcm";
 
 /** Registers a navigation guard that warns about unsaved changes (sessionStore's isDirty flag). Call once at app init. */
 export function registerNavigationGuard(): void {
@@ -42,11 +45,24 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/delete-account") ||
     pathname.startsWith("/help") ||
     pathname.startsWith("/about") ||
-    // A student's result link (issue #207); exact, because "/r..." prefixes also match "/reset-password".
-    pathname === "/result" ||
-    // The class link where students sign up their team (issue #434); exact as well.
-    pathname === "/teams"
+    // A student's result link (issue #207) and the team sign-up link (issue #434); exact, because "/r..." prefixes also match "/reset-password".
+    pathname === SHARE_PATH ||
+    pathname === SIGNUP_PATH
   );
+}
+
+/** The canonical student link for a URL whose path was damaged on the way (encoded `#`, changed case, extra characters), else null; signed-out students would otherwise land on the sign-in page. */
+export function studentLinkRepair(url: URL): string | null {
+  let path = url.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // A lone "%" cannot be decoded: match the raw path.
+  }
+  const target = [SHARE_PATH, SIGNUP_PATH].find((p) => path.toLowerCase().startsWith(p));
+  if (!target || url.pathname === target) return null;
+  const link = parseShareLink(url.href);
+  return link ? `${url.origin}${target}#${link.shareId}.${toBase64url(link.token)}` : null;
 }
 
 /** Where an admin lands: admins manage users and the server only (issue #58). */

@@ -101,13 +101,16 @@ def admin_notice_mail(admin_email: str, pending: int) -> Mail:
     )
 
 
-def contribution_notice_mail(owner_email: str, pending: int) -> Mail:
-    """Tells an author that colleagues proposed changes to their shared exercises. Carries no proposal content and no contributor address."""
+def contribution_notice_mail(
+    owner_email: str, pending: int, kind: Literal["exercise", "exam"] = "exercise"
+) -> Mail:
+    """Tells an author that colleagues proposed changes to their shared exercises or exams. Carries no proposal content and no contributor address."""
+    what = "exams" if kind == "exam" else "exercises"
     return _compose(
         owner_email,
-        "Examance: proposed changes to your shared exercises",
-        [f"{pending} proposal(s) for your shared exercises await your review."],
-        link=("Review proposals", frontend_link("/exercises?view=proposals")),
+        f"Examance: proposed changes to your shared {what}",
+        [f"{pending} proposal(s) for your shared {what} await your review."],
+        link=("Review proposals", frontend_link(f"/{what}?view=proposals")),
     )
 
 

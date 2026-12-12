@@ -15,12 +15,22 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, and_, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.exercise_group import ExerciseGroup
 from app.models.exercise_resource import ExerciseResource
 from app.models.teacher import Teacher
+from app.services import fork_network
 from app.services.latex_score import parse_exercise_score
+
+# A group's place among the forks of one original (issue #251): parent and stored root, no FKs.
+GROUP_NETWORK = fork_network.Columns(
+    id=ExerciseGroup.id,
+    teacher_id=ExerciseGroup.teacher_id,
+    parent=ExerciseGroup.source_group_id,
+    root=ExerciseGroup.network_root_group_id,
+)
 
 
 def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
@@ -52,8 +62,58 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
 
 
 def readable_clause(viewer: Teacher) -> ColumnElement[bool]:
-    """Rows *viewer* may read: their own, or shared with them. Never use it for writes or links."""
-    return or_(Exercise.teacher_id == viewer.id, shared_with_clause(viewer))
+    """Rows *viewer* may read: their own, shared with them, or placed in an exam shared with them (issue #251). Never use it for writes or links."""
+    # Local import: exam sharing builds on this module.
+    from app.services.exam_sharing import shared_exam_ids
+
+    exams = shared_exam_ids(viewer)
+    in_shared_exam = or_(
+        Exercise.id.in_(select(ExamExercise.exercise_id).where(ExamExercise.exam_id.in_(exams))),
+        Exercise.exam_id.in_(exams),
+    )
+    return or_(Exercise.teacher_id == viewer.id, shared_with_clause(viewer), in_shared_exam)
+
+
+def set_shared(rows: Iterable[Exercise], shared: bool) -> None:
+    """Flip the share state of *rows*; `shared_at` marks when consent was given."""
+    shared_at = datetime.now(UTC) if shared else None
+    for row in rows:
+        if row.is_public != shared:
+            row.is_public = shared
+            row.shared_at = shared_at
+
+
+async def share_group(
+    group: ExerciseGroup, teacher: Teacher, db: AsyncSession, shared: bool
+) -> list[Exercise]:
+    """Share or stop sharing every own library row with code of *group*; a fork may be shared like own work (issue #251). Returns the rows."""
+    rows = list(
+        await db.scalars(
+            select(Exercise).where(
+                Exercise.exercise_group_id == group.id,
+                Exercise.teacher_id == teacher.id,
+                Exercise.exam_id.is_(None),
+                Exercise.code_withheld.is_(False),
+            )
+        )
+    )
+    set_shared(rows, shared)
+    group.share_asked_at = group.share_asked_at or datetime.now(UTC)
+    return rows
+
+
+async def group_fully_shared(group: ExerciseGroup, teacher: Teacher, db: AsyncSession) -> bool:
+    """Whether every own library row with code of *group* is already shared."""
+    unshared = await db.scalar(
+        select(Exercise.id).where(
+            Exercise.exercise_group_id == group.id,
+            Exercise.teacher_id == teacher.id,
+            Exercise.exam_id.is_(None),
+            Exercise.code_withheld.is_(False),
+            Exercise.is_public.is_(False),
+        ).limit(1)
+    )
+    return unshared is None
 
 
 # --- Content ---------------------------------------------------------------
@@ -203,8 +263,12 @@ async def shared_group_rows(
 async def copy_shared_group(
     source: Exercise, viewer: Teacher, db: AsyncSession
 ) -> tuple[ExerciseGroup, list[Exercise]]:
-    """Copy *source*'s shared group into a new private group of *viewer*, linked for resync."""
+    """Fork *source*'s shared group into a new private group of *viewer*, linked to it for resync and placed in its network."""
     sources = await shared_group_rows(source, viewer, db)
+    root = None
+    if source.exercise_group_id is not None:
+        nodes = await fork_network.load_nodes(db, GROUP_NETWORK, [source.exercise_group_id])
+        root = fork_network.fork_root(source.exercise_group_id, nodes)
     digests = await resource_digests([s.id for s in sources], db)
     group = ExerciseGroup(
         teacher_id=viewer.id,
@@ -213,6 +277,7 @@ async def copy_shared_group(
         grade=source.grade,
         subject=source.subject,
         source_group_id=source.exercise_group_id,
+        network_root_group_id=root,
         copied_at=datetime.now(UTC),
     )
     db.add(group)
@@ -243,7 +308,7 @@ async def copy_shared_group(
 async def duplicate_own_group(
     source: Exercise, teacher: Teacher, db: AsyncSession
 ) -> tuple[ExerciseGroup, list[Exercise]]:
-    """Copy the current rows of *source*'s own group into a new private group (issue #121). No resync link; a duplicate of a copy stays marked as copied so it is never shared as own."""
+    """Copy the current rows of *source*'s own group into a new private group (issue #121): a new original, without resync link; a duplicate of a fork keeps `copied_at` as a note."""
     sources: list[Exercise] = [source]
     origin: ExerciseGroup | None = None
     if source.exercise_group_id is not None:

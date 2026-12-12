@@ -95,5 +95,6 @@ export const dashboard = {
         title: '{status} – Fehler',
         notFound: 'Seite nicht gefunden',
         returnButton: 'Zurück zu den Prüfungen',
+        signIn: 'Anmelden',
     },
 } as const;

@@ -41,6 +41,7 @@ export const trash = {
         teacher_logo: 'Eigenes Logo entfernt',
         exam_logo: 'Logo von „{exam}“ entfernt',
         contribution: 'Vorschlag zu „{exercise}“ abgelehnt oder zurückgezogen',
+        exam_contribution: 'Vorschlag zur Prüfung „{exam}“ abgelehnt oder zurückgezogen',
         other: 'Gelöschte Daten',
     },
     table: {
@@ -62,6 +63,7 @@ export const trash = {
         exercise_scores: 'Punkte: {count}',
         grading_reviews: 'Einsprüche: {count}',
         teacher_logos: 'Logo',
+        exam_contributions: 'Prüfungsvorschlag',
         exercise_contributions: 'Vorschlag',
         exercise_contribution_resources: 'Dateien des Vorschlags: {count}',
     },

@@ -93,6 +93,6 @@ The teams appear as new groups in the plan as soon as you open the presentation 
 
 ## Sharing {#sharing}
 
-If your administrator allows sharing, **Share** makes a sheet visible to colleagues under **Shared by others**. They copy it with **Add to my sheets** and use their copy. When you change your sheet, their copy shows that a new version exists; **Take the new version** updates it. If they changed their copy in the meantime, Examance asks first, because their changes would be replaced. A copy cannot be shared again as one's own.
+If your administrator allows sharing, **Share** makes a sheet visible to colleagues under **Shared by others**. They copy it with **Add to my sheets** and use their copy. When you change your sheet, their copy shows that a new version exists; **Take the new version** updates it. If they changed their copy in the meantime, Examance asks first, because their changes would be replaced. A copy is a fork you may share again; the shared view lists it under the original once it has changes of its own (see [Copies and forks](./sharing#forks)).
 
 Deleted sheets go to the [trash](trash.md).

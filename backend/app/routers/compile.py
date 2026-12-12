@@ -2,18 +2,21 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, get_teaching_teacher
 from app.middleware.rate_limit import limiter
+from app.models.exam import Exam
 from app.models.teacher import Teacher
 from app.schemas.binary import encode_b64
 from app.schemas.latex import LaTeXRequest
-from app.services import compile_jobs
+from app.services import compile_jobs, exam_sharing
 from app.services.capabilities import require_server_latex
 from app.services.exercise_resource_store import load_resources_for_exercises
 from app.services.latex import CompilationError, compilation_failed_response, compile_latex
@@ -34,6 +37,16 @@ def _error(status_code: int, detail: str, code: str) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": detail}, headers={"code": code})
 
 
+async def _shared_logo_owner(body: LaTeXRequest, teacher: Teacher, db: AsyncSession) -> uuid.UUID | None:
+    """The owner of a foreign exam shared with *teacher* whose logo the preview prints (issue #251); None otherwise."""
+    if body.logo_exam_id is None:
+        return None
+    exam = await db.scalar(
+        select(Exam).where(Exam.id == body.logo_exam_id, exam_sharing.shared_with_clause(teacher))
+    )
+    return exam.teacher_id if exam is not None else None
+
+
 async def _load_inputs(
     body: LaTeXRequest, teacher: Teacher, db: AsyncSession
 ) -> tuple[dict[str, bytes], ResolvedLogo | None]:
@@ -42,7 +55,9 @@ async def _load_inputs(
     # Inline files win: they are the caller's current, unsaved version of a file whose stored copy may be stale.
     binary_files.update(body.binary_files())
     logo = (
-        await resolve_logo_for_compile(teacher.id, body.logo_exam_id, db)
+        await resolve_logo_for_compile(
+            teacher.id, body.logo_exam_id, db, await _shared_logo_owner(body, teacher, db)
+        )
         if body.logo_exam_id is not None or body.account_logo
         else None
     )

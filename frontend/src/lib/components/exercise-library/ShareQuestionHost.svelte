@@ -33,6 +33,7 @@
 <ShareExerciseModal
   open={!!$shareQuestion}
   mode="afterSave"
+  kind={$shareQuestion?.kind ?? "exercise"}
   name={$shareQuestion?.name ?? ""}
   email={$sessionStore.email ?? ""}
   {busy}

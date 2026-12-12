@@ -1,7 +1,7 @@
 <script lang="ts">
   // The class link where one student per team signs up their team (issue #434, docs/dev/team_signup.md): public, no session. The link fragment never reaches the server; names are decrypted only here, and with one-time codes the server hands them out only for a valid code.
   import { onMount } from "svelte";
-  import { faLock } from "@fortawesome/free-solid-svg-icons";
+  import { faLock, faRotateRight } from "@fortawesome/free-solid-svg-icons";
   import { ApiError } from "#lib/api/client";
   import { openSignupLink, submitSignupTeam } from "#lib/api/teamSignups";
   import { t, translate } from "#lib/i18n";
@@ -9,8 +9,9 @@
   import AuthCard from "#lib/components/unlock/AuthCard.svelte";
   import TeamSignupForm from "#lib/components/signup/TeamSignupForm.svelte";
   import { sanitizeHeader, type SignupHeader, type SignupStudent } from "#lib/gradebook/teamSignup";
-  import { lookupSecret, parseShareFragment, type ShareLink } from "#lib/sharing/shareCrypto";
+  import { lookupSecret, parseShareLink, type ShareLink } from "#lib/sharing/shareCrypto";
   import { openSignup, sealSignup, signupContentKey } from "#lib/sharing/signupCrypto";
+  import { failureKind, failureMessage, reportStudentPageError, withRetry } from "#lib/sharing/studentPage";
   import { formatDate } from "#lib/utils/format";
 
   type Phase = "loading" | "code" | "form" | "done" | "error";
@@ -25,25 +26,36 @@
   let code = $state("");
   let codeError = $state("");
   let submitted = $state.raw<SignupStudent[]>([]);
+  let canRetry = $state(false);
+  let retryNotice = $state("");
+  /** The id of a team sent before, kept while its members stay the same: a repeat after a lost answer is then recognised by the server, not refused as "taken". */
+  let lastSubmission: { id: string; members: string } | null = null;
   /** The code that opened the link; spent only by the submit. */
   let acceptedCode: string | null = null;
   let link: ShareLink | null = null;
   let lookup: Uint8Array | null = null;
   let contentKey: Uint8Array | null = null;
 
-  const fail = (key: "signup.notFound" | "signup.failed" | "signup.invalid") => {
+  const fail = (key: "signup.notFound" | "signup.failed" | "signup.invalid") => showError(translate(key), false);
+
+  function showError(text: string, retry: boolean) {
     phase = "error";
-    message = translate(key);
-  };
+    message = text;
+    canRetry = retry;
+    retryNotice = "";
+  }
 
   const isCodeError = (err: unknown) => err instanceof ApiError && err.code === "ERR_SIGNUP_CODE";
 
   /** Opens with *withCode*; answers false when a code is needed or was wrong (phase "code"). */
   async function load(withCode: string | null): Promise<boolean> {
     if (!link || !lookup || !contentKey) return false;
+    const { shareId } = link;
+    const secret = lookup;
     try {
-      const res = await openSignupLink(link.shareId, lookup, withCode);
-      header = sanitizeHeader(await openSignup(link.shareId, contentKey, "header", res.header));
+      const res = await withRetry(() => openSignupLink(shareId, secret, withCode), (notice) => (retryNotice = notice));
+      retryNotice = "";
+      header = sanitizeHeader(await openSignup(shareId, contentKey, "header", res.header));
       if (!header) {
         fail("signup.failed");
         return false;
@@ -56,18 +68,31 @@
       if (isCodeError(err)) {
         if (withCode) codeError = translate("signup.wrongCode");
         phase = "code";
-      } else fail(err instanceof ApiError && err.status === 404 ? "signup.notFound" : "signup.failed");
+      } else if (failureKind(err) === "gone") fail("signup.notFound");
+      else {
+        reportStudentPageError("teams", "open", err);
+        showError(failureMessage(failureKind(err), translate("signup.failed")), true);
+      }
       return false;
     }
   }
 
-  onMount(async () => {
-    link = parseShareFragment(window.location.hash);
+  async function start() {
+    phase = "loading";
+    canRetry = false;
+    link = parseShareLink(window.location.href);
     if (!link) return fail("signup.invalid");
-    lookup = await lookupSecret(link);
-    contentKey = await signupContentKey(link);
+    try {
+      lookup = await lookupSecret(link);
+      contentKey = await signupContentKey(link);
+    } catch (err) {
+      reportStudentPageError("teams", "decrypt", err);
+      return showError(translate("signup.failed"), false);
+    }
     if (await load(null)) phase = "form";
-  });
+  }
+
+  onMount(() => void start());
 
   async function unlock() {
     if (!code.trim()) return;
@@ -82,10 +107,14 @@
     busy = true;
     error = "";
     try {
-      const id = crypto.randomUUID();
       const handles = team.members.map((m) => m.h);
+      const members = [...handles].sort((a, b) => a.localeCompare(b)).join(",");
+      const id = lastSubmission?.members === members ? lastSubmission.id : crypto.randomUUID();
+      lastSubmission = { id, members };
       const sealed = await sealSignup(link.shareId, contentKey, id, { members: handles, topic: team.topic || undefined, note: team.note || undefined });
-      await submitSignupTeam(link.shareId, lookup, { id, members: handles, code: acceptedCode, sealed });
+      const { shareId } = link;
+      const secret = lookup;
+      await withRetry(() => submitSignupTeam(shareId, secret, { id, members: handles, code: acceptedCode, sealed }));
       submitted = team.members;
       phase = "done";
     } catch (err) {
@@ -100,8 +129,11 @@
         error = translate("signup.taken");
         await load(acceptedCode);
       } else if (errCode === "ERR_SIGNUP_SIZE") error = translate("signup.size");
-      else if (err instanceof ApiError && err.status === 404) fail("signup.notFound");
-      else error = translate("signup.failed");
+      else if (failureKind(err) === "gone") fail("signup.notFound");
+      else {
+        reportStudentPageError("teams", "submit", err);
+        error = failureMessage(failureKind(err), translate("signup.failed"));
+      }
     } finally {
       busy = false;
     }
@@ -117,8 +149,12 @@
 <AuthCard title={(phase === "form" && header?.title) || $t("signup.pageTitle")} subtitle={phase === "form" ? header?.courseTitle || undefined : undefined}>
   {#if phase === "loading"}
     <div class="flex items-center gap-2 text-sm text-muted"><Spinner />{$t("signup.loading")}</div>
+    {#if retryNotice}<p class="m-0 mt-2 text-sm text-muted" role="status">{retryNotice}</p>{/if}
   {:else if phase === "error"}
     <Alert severity="danger">{message}</Alert>
+    {#if canRetry}
+      <Button class="mt-4" block icon={faRotateRight} onClick={() => void start()}>{$t("sharing.studentPage.tryAgain")}</Button>
+    {/if}
   {:else if phase === "code"}
     <form onsubmit={(e) => { e.preventDefault(); void unlock(); }} class="flex flex-col gap-5">
       <p class="m-0 text-sm text-content">{$t("signup.codePrompt")}</p>

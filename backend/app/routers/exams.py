@@ -22,7 +22,6 @@ from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
-from app.models.logo import ExamLogo
 from app.models.teacher import Teacher
 from app.schemas.exam import (
     ExamCreate,
@@ -39,6 +38,7 @@ from app.schemas.exam import (
 from app.services import audit as audit_svc
 from app.services import result_deliveries, result_shares, trash
 from app.services.capabilities import require_server_results_writable
+from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure, own_row_for
 from app.services.exam_queries import (
     ExerciseRow,
     exam_response,
@@ -60,49 +60,16 @@ from app.services.exam_versions import (
     resolve_version_id,
 )
 from app.services.latex_score import parse_exercise_score
-from app.services.logo import get_exam_logo
 from app.services.overview_flags import archived_since
 from app.services.pseudonyms import exam_pseudonyms, rekey
 
 router = APIRouter(prefix="/exams", tags=["exams"], dependencies=[Depends(get_teaching_teacher)])
 
 
-# Plain header columns that create, update and duplicate treat alike.
-_HEADER_FIELDS = (
-    "latex_template",
-    "testart",
-    "grade",
-    "klasse",
-    "course",
-    "datum",
-    "duration_minutes",
-    "reading_minutes",
-    "nr",
-    "fach",
-    "topic",
-    "lehrernachname",
-    "info_text",
-    "grading_key",
-    "name_line",
-    "mc_correction_hint",
-    "page_codes",
-    "print_layout",
-    "sticker_spots",
-    "print_mode",
-    "paper_style",
-    "extra_pages",
-    "booklet_offset_mm",
-    "digital_grading",
-    "results_qr_box",
-    "cut_corner",
-    "fold_strip",
-    "dotted_fields",
-    "font_size",
-)
 # What a duplicate takes over; the title, retention and versions are set separately.
-_COPIED_FIELDS = (*_HEADER_FIELDS, "extra_notes", "course_id")
+_COPIED_FIELDS = (*EXAM_HEADER_FIELDS, "extra_notes", "course_id")
 # Update keeps the stored value for a null here, except `topic` (null or blank clears it).
-_UPDATED_FIELDS = {"title", "retention_until", *_HEADER_FIELDS}
+_UPDATED_FIELDS = {"title", "retention_until", *EXAM_HEADER_FIELDS}
 
 
 async def _resolve_linkable_exercise(
@@ -358,7 +325,7 @@ async def create_exam(
 ) -> ExamResponse:
     """Create a new exam and live-link exercises from library or inline creation."""
     kwargs = {
-        **{name: getattr(body, name) for name in ("title", "retention_until", *_HEADER_FIELDS)},
+        **{name: getattr(body, name) for name in ("title", "retention_until", *EXAM_HEADER_FIELDS)},
         "teacher_id": teacher.id,
         "pseudonym_version": body.pseudonym_version,
         "extra_notes": body.extra_notes.model_dump() if body.extra_notes else None,
@@ -421,75 +388,10 @@ async def duplicate_exam(
     db.add(exam)
     await db.flush()
 
-    source_versions = await fetch_exam_versions(source.id, db)
-    version_map: dict[uuid.UUID, ExamVersion] = {}
-    for v in source_versions:
-        version_map[v.id] = ExamVersion(
-            id=uuid.uuid4(), exam_id=exam.id, kind=v.kind, label=v.label,
-            order_index=v.order_index, datum=v.datum,
-        )
-    db.add_all(version_map.values())
-    await db.flush()
-    first_version = version_map[source_versions[0].id].id
+    async def own_row(ex: Exercise) -> Exercise:
+        return await own_row_for(ex, exam, db)
 
-    group_map: dict[uuid.UUID, uuid.UUID] = {}
-    for g in await fetch_exam_mc_groups(source.id, db):
-        new_group = ExamMcGroup(
-            exam_id=exam.id, version_id=version_map[g.version_id].id, title=g.title,
-            scoring_text=g.scoring_text, order_index=g.order_index,
-        )
-        db.add(new_group)
-        await db.flush()
-        group_map[g.id] = new_group.id
-
-    # Page breaks name exercise or MC-group ids, so they follow every id that changes.
-    item_map: dict[str, str] = {str(old): str(new) for old, new in group_map.items()}
-    for ex, order, gid, sidx, vid in await fetch_exam_exercises(source.id, db):
-        if ex.exam_id is not None:
-            legacy_id = str(ex.id)
-            # A legacy row belongs to its exam and dies with it: give the copy its own row.
-            ex = Exercise(
-                teacher_id=teacher.id,
-                name=ex.name,
-                topic_tag=ex.topic_tag,
-                latex_body=ex.latex_body,
-                code_withheld=ex.code_withheld,
-                max_points=ex.max_points,
-                version=1,
-                question_type=ex.question_type,
-                correct_answers=copy.deepcopy(ex.correct_answers),
-                penalty=ex.penalty,
-            )
-            db.add(ex)
-            await db.flush()
-            item_map[legacy_id] = str(ex.id)
-        db.add(
-            ExamExercise(
-                exam_id=exam.id,
-                version_id=version_map[vid].id if vid else first_version,
-                exercise_id=ex.id,
-                order_index=order,
-                mc_group_id=group_map.get(gid) if gid else None,
-                sub_index=sidx,
-            )
-        )
-
-    for v in source_versions:
-        if v.page_breaks:
-            version_map[v.id].page_breaks = [item_map.get(item, item) for item in v.page_breaks]
-
-    logo = await get_exam_logo(source.id, db)
-    if logo is not None:
-        db.add(
-            ExamLogo(
-                exam_id=exam.id,
-                mode=logo.mode,
-                mime_type=logo.mime_type,
-                byte_size=logo.byte_size,
-                content=logo.content,
-            )
-        )
-    await db.flush()
+    await clone_exam_structure(source, exam, db, own_row)
     await audit_svc.log(db, request, teacher, "EXAM_DUPLICATED", exam.id)
     return await load_exam_response(exam, db)
 

@@ -318,8 +318,11 @@ async def _spend_code(db: AsyncSession, link: TeamSignupLink, code: str | None) 
 
 
 async def submit(db: AsyncSession, link_id: uuid.UUID, body: SignupSubmit) -> None:
-    """Claim every member and store the sealed team in one transaction; a member already in a team refuses it all."""
+    """Claim every member and store the sealed team in one transaction; a member already in a team refuses it all. A repeat of a stored submission (same id, same link) succeeds again, so a browser can retry after a lost answer."""
     link = await _by_lookup(db, link_id, body.lookup_b64)
+    stored = await db.get(TeamSignupSubmission, body.id)
+    if stored is not None and stored.link_id == link.id:
+        return
     await _require_code(db, link, body.code)
     members = _handles(body.members)
     if len(members) != len(body.members) or not link.min_size <= len(members) <= link.max_size:
