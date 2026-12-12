@@ -32,19 +32,21 @@ const RETRY_DELAYS_MS = [2000, 5000];
 const MAX_WAIT_MS = 60_000;
 
 /** Runs `fn`, repeating it up to twice on a transient failure (a 429 waits its `Retry-After`, at most a minute); `onWait` gets a notice for each wait. */
-export async function withRetry<T>(fn: () => Promise<T>, onWait?: (notice: string) => void): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
+export function withRetry<T>(fn: () => Promise<T>, onWait?: (notice: string) => void): Promise<T> {
+  const attempt = async (index: number): Promise<T> => {
     try {
       return await fn();
     } catch (err) {
-      if (attempt >= RETRY_DELAYS_MS.length || !isTransientError(err)) throw err;
+      if (index >= RETRY_DELAYS_MS.length || !isTransientError(err)) throw err;
       const retryAfter = err instanceof ApiError && err.retryAfterSeconds ? err.retryAfterSeconds * 1000 : 0;
-      const waitMs = Math.min(Math.max(retryAfter, RETRY_DELAYS_MS[attempt]), MAX_WAIT_MS);
+      const waitMs = Math.min(Math.max(retryAfter, RETRY_DELAYS_MS[index]), MAX_WAIT_MS);
       const seconds = Math.ceil(waitMs / 1000);
       onWait?.(translate(failureKind(err) === 'busy' ? 'sharing.studentPage.busyRetry' : 'sharing.studentPage.networkRetry', { seconds }));
       await new Promise((resolve) => setTimeout(resolve, waitMs));
+      return attempt(index + 1);
     }
-  }
+  };
+  return attempt(0);
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s'"()]+/g;

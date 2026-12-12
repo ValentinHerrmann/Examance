@@ -42,8 +42,8 @@ describe('result share links (issue #207)', () => {
     const url = shareUrl('https://app.example', link);
     const fragment = url.slice(url.indexOf('#') + 1);
     for (const damaged of [
-      url.replace('#', '%23'),
-      url.replace('#', '%2523'),
+      url.replaceAll('#', '%23'),
+      url.replaceAll('#', '%2523'),
       `${url})`,
       `${url}.`,
       `${url}?utm_source=mail`,
