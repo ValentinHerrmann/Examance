@@ -18,6 +18,7 @@ vi.mock('../../src/lib/api/exerciseSharing', () => ({ loadResyncPreview: vi.fn()
 const acceptExamContribution = vi.fn(async () => ({}));
 vi.mock('../../src/lib/api/examContributions', () => ({
   acceptExamContribution: (...a: unknown[]) => acceptExamContribution(...(a as [])),
+  acceptMergePreview: vi.fn(),
   loadExamContribution: vi.fn(async (id: string) => ({ id, parts: [] })),
   rejectExamContribution: vi.fn(),
   submitExamContribution: vi.fn(),

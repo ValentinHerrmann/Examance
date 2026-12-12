@@ -77,7 +77,7 @@ async def test_sharing_an_exam_shares_its_own_exercises_and_hides_the_owner(setu
     assert setup["share"]["library_groups_shared"] == 1
     assert setup["share"]["exam"]["is_public"] is True
     assert (await a.get(f"{API}/{ex['id']}")).json()["is_shared"] is True
-    (item,) = (await b.get(f"{EXAMS}/shared")).json()
+    (item,) = [i for i in (await b.get(f"{EXAMS}/shared")).json() if i["id"] == setup["exam"]["id"]]
     assert item["shared_by_email"] == setup["owner"].email
     assert item["lehrernachname"] == "Muster"
     assert "teacher_id" not in item
@@ -125,7 +125,12 @@ async def test_a_fork_links_only_own_rows_and_survives_the_parent(setup, db: Asy
     # MC group and page break follow the new ids.
     assert fork["mc_groups"][0]["member_ids"] == [own["id"]]
     assert fork["versions"][0]["page_breaks"] == [fork["mc_groups"][0]["id"]]
-    assert (await _status(b, fork["id"])) == {"exam_id": fork["id"], "state": "up_to_date", "locally_modified": False}
+    assert (await _status(b, fork["id"])) == {
+        "exam_id": fork["id"],
+        "state": "up_to_date",
+        "locally_modified": False,
+        "proposable": False,
+    }
 
     # The parent's edit, unshare and delete never reach the fork.
     await a.patch(f"{API}/{ex['id']}", json={"latex_body": "\\BE geändert"})
