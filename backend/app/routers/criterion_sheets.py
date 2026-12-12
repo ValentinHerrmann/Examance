@@ -23,7 +23,7 @@ from app.schemas.criterion_sheets import (
 )
 from app.services import audit as audit_svc
 from app.services import criterion_sheets as sheets
-from app.services import sealed_rows, trash
+from app.services import fork_network, sealed_rows, shared_networks, trash
 from app.services.capabilities import ensure_exercise_sharing, require_exercise_sharing
 
 router = APIRouter(
@@ -58,7 +58,8 @@ def _dump(content: RubricContent) -> dict[str, object]:
 
 @router.get("/shared")
 async def list_shared_sheets(db: DB, teacher: SharingTeacher) -> list[SharedCriterionSheet]:
-    """Sheets other accounts shared; read-only, only ever copied."""
+    """Sheets other accounts shared; read-only, only ever copied. Grouped by fork network; forks without own changes are left out and only counted (issue #251)."""
+    view = await shared_networks.criterion_sheet_view(teacher, db)
     rows = await db.scalars(
         select(CriterionSheet)
         .where(sheets.shared_with_clause(teacher))
@@ -70,8 +71,10 @@ async def list_shared_sheets(db: DB, teacher: SharingTeacher) -> list[SharedCrit
             name=r.name,
             content=RubricContent.model_validate(r.content),
             updated_at=r.updated_at,
+            network=view.info.get(r.id),
         )
         for r in rows
+        if r.id not in view.hidden
     ]
 
 
@@ -172,12 +175,10 @@ async def set_criterion_sheet_sharing(
     db: DB,
     teacher: TeachingTeacher,
 ) -> CriterionSheetResponse:
-    """Share or unshare an own sheet; unsharing is always allowed, a copy is never shared as one's own."""
+    """Share or unshare an own sheet, forks too (issue #251); unsharing is always allowed."""
     row = await sheets.own_sheet(db, teacher, sheet_id)
     if body.shared:
         ensure_exercise_sharing(teacher)
-        if row.copied_from_id is not None:
-            raise sheets.copy_not_shareable()
     if row.is_public != body.shared:
         row.is_public = body.shared
         action = "CRITERION_SHEET_SHARED" if body.shared else "CRITERION_SHEET_UNSHARED"
@@ -192,7 +193,8 @@ async def copy_criterion_sheet(
 ) -> CriterionSheetResponse:
     """Copy a shared sheet into the own library, linked to its source for resync."""
     source = await sheets.shared_sheet(db, teacher, sheet_id)
-    row = sheets.copy_of(source, teacher)
+    nodes = await fork_network.load_nodes(db, shared_networks.SHEET_NETWORK, [source.id])
+    row = sheets.copy_of(source, teacher, fork_network.fork_root(source.id, nodes))
     db.add(row)
     await audit_svc.log(db, request, teacher, "CRITERION_SHEET_COPIED", source.id)
     await db.flush()

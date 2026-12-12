@@ -6,6 +6,7 @@
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { emitExamChanged } from "#lib/stores/examChanges";
+  import { askToShareAdded } from "#lib/exercise-library/askToShare";
   import { db } from "#lib/db/db";
   import type { ExamRecord, ExamVersion, ExamVersionKind, ExerciseRecord } from "#lib/db/schema";
   import type { McGroup } from "#lib/db/dbEncryption";
@@ -54,6 +55,8 @@
   let versionNotice = $state("");
   let versionError = $state("");
   let removingVersion = $state(false);
+  /** Exercises linked when last loaded or saved: a newly linked one in a shared exam gets the share question (issue #251). */
+  let linkedIds = new Set<string>();
   let boundExam = $derived(exam ? bindVersion(exam, activeVersionId) : null);
 
   // Wide screens show the preview next to the editor; narrow ones get it as a third tab.
@@ -110,6 +113,7 @@
   /** Splits freshly loaded links by version and shows *preferred* (an id or label), else the active or the first version. */
   function adoptVersions(record: ExamRecord, allExercises: ExerciseRecord[], allGroups: McGroup[], preferred: string | null) {
     versionContents = splitByVersion(record, allExercises, allGroups);
+    linkedIds = new Set(allExercises.map((ex) => ex.id));
     const wanted = preferred || activeVersionId;
     showVersion(findVersion(record, wanted).id);
   }
@@ -295,6 +299,9 @@
     try {
       // silentError: the failure shows in the tab's save status, and the global HTTP error modal on top of an autosave is pure noise.
       await api.patch(`/exams/${currentExamId}`, body, { silentError: true });
+      const added = examExerciseRecords.map((r) => r.exerciseId).filter((id) => !linkedIds.has(id));
+      linkedIds = new Set(examExerciseRecords.map((r) => r.exerciseId));
+      void askToShareAdded(exam?.isShared, [...new Set(added)]);
     } finally {
       afterLayoutChange();
       emitExamChanged(currentExamId);

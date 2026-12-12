@@ -39,6 +39,8 @@ import { gradebook } from './gradebook';
 import { participation } from './participation';
 import { home } from './home';
 import { rubrics } from './rubrics';
+import { forks } from './forks';
+import { examSharing } from './examSharing';
 import { modules } from './modules';
 
 export const en: Translations = {
@@ -82,5 +84,7 @@ export const en: Translations = {
     participation,
     home,
     rubrics,
+    forks,
+    examSharing,
     modules,
 };

@@ -203,6 +203,10 @@ export const help: Translations['help'] = {
                 h: 'Groups and retakes',
                 p1: 'With "+" beside the tabs of the Exercises step you add group B (up to D) against copying, or a retake (N, N2 …). Each version has its own exercises, MC blocks and page breaks; exam details, layout, grading key, students and results stay shared. The title gets "– B", the page codes name the version, and the scan sorts every page into the right version by itself.',
             },
+            share: {
+                h: 'Sharing and copying exams',
+                p1: '“Share…” makes a whole exam, with all its groups, layout and header, visible to every account of this installation, together with your email address; your exercises in it are shared in the library too. Under “Shared by others” in the exam list you copy an exam as your own; “Update available” signals changes to the original. Students and results are never shared.',
+            },
         },
         scanning: {
             title: 'Scanning & assignment',

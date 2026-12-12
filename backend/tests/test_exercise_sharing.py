@@ -275,26 +275,66 @@ async def test_pause_hides_and_resume_restores(shared) -> None:
 
 
 @pytest.mark.asyncio
-async def test_copies_are_never_shared_as_ones_own(shared) -> None:
+async def test_forks_are_shared_and_grouped_under_their_original(shared, client_factory, db: AsyncSession) -> None:
+    """Issue #251: a fork may be shared again; the shared view lists it under its original only once it has own changes."""
     b, ex_id = shared["b"], shared["ex_id"]
     copied = await _copy(b, ex_id)
     (row,) = copied["exercises"]
     resp = await b.put(f"{API}/{row['id']}/sharing", json={"shared": True})
-    assert resp.status_code == 400
-    assert resp.headers.get("code") == "ERR_SHARE_COPY"
+    assert resp.status_code == 200, resp.text
 
-    own = await b.post(API, json={"name": "Own task", "latex_body": "\\BE Mine"})
-    bulk = await b.post(f"{API}/sharing/bulk", json={"shared": True})
+    (c,) = await client_factory(1)
+    await sign_in(c, db, f"third-{uuid.uuid4().hex[:8]}@example.com")
+    listing = (await c.get(f"{API}/shared")).json()
+    ids = {r["id"] for r in listing}
+    assert ex_id in ids
+    assert row["id"] not in ids
+    (head,) = [r for r in listing if r["id"] == ex_id]
+    assert head["network"]["role"] == "head"
+    assert head["network"]["unchanged_forks"] == 1
+
+    await b.patch(f"{API}/{row['id']}", json={"latex_body": "\\BE Improved"})
+    listing = (await c.get(f"{API}/shared")).json()
+    (fork,) = [r for r in listing if r["exercise_group_id"] == copied["group_id"]]
+    assert fork["network"]["role"] == "fork"
+    assert fork["network"]["root_id"] == head["network"]["root_id"]
+    assert fork["network"]["forked_from_email"] == head["shared_by_email"]
+
+    bulk = await b.post(f"{API}/sharing/bulk", json={"shared": False})
     assert bulk.status_code == 200, bulk.text
-    assert bulk.json()["skipped_copies"] == 1
-    listing = {r["id"]: r for r in (await b.get(API)).json()}
-    assert listing[own.json()["id"]]["is_shared"] is True
-    assert listing[row["id"]]["is_shared"] is False
-    assert listing[row["id"]]["group_copied"] is True
+    assert all(r["is_shared"] is False for r in (await b.get(API)).json())
 
-    off = await b.post(f"{API}/sharing/bulk", json={"shared": False})
-    assert off.status_code == 200
-    assert (await b.get(API)).json()[0]["is_shared"] is False
+
+@pytest.mark.asyncio
+async def test_a_withdrawn_original_keeps_its_network_with_a_placeholder(shared, client_factory, db: AsyncSession) -> None:
+    a, b, ex_id = shared["a"], shared["b"], shared["ex_id"]
+    copied = await _copy(b, ex_id)
+    (row,) = copied["exercises"]
+    await b.put(f"{API}/{row['id']}/sharing", json={"shared": True})
+    await a.put(f"{API}/{ex_id}/sharing", json={"shared": False})
+    (c,) = await client_factory(1)
+    await sign_in(c, db, f"third-{uuid.uuid4().hex[:8]}@example.com")
+    (item,) = [r for r in (await c.get(f"{API}/shared")).json() if r["id"] == row["id"]]
+    assert item["network"]["role"] == "last_shared"
+    assert item["network"]["head_state"] == "unavailable"
+    # Withdrawing never touches the fork.
+    assert (await b.get(f"{API}/{row['id']}")).json()["latex_body"] == "\\BE Original"
+
+
+@pytest.mark.asyncio
+async def test_unlink_leaves_the_network_without_writing_the_parent(shared, db: AsyncSession) -> None:
+    a, b, ex_id = shared["a"], shared["b"], shared["ex_id"]
+    copied = await _copy(b, ex_id)
+    before = (await a.get(f"{API}/{ex_id}")).json()
+    assert (await b.delete(f"{API}/groups/{copied['group_id']}/source")).status_code == 204
+    from app.models.exercise_group import ExerciseGroup
+
+    group = await db.get(ExerciseGroup, uuid.UUID(copied["group_id"]))
+    assert group is not None
+    await db.refresh(group)
+    assert group.source_group_id is None
+    assert group.network_root_group_id is None
+    assert (await a.get(f"{API}/{ex_id}")).json() == before
 
 
 @pytest.mark.asyncio
@@ -307,18 +347,6 @@ async def test_copy_equal_to_the_changed_source_is_in_sync(shared) -> None:
     status = await _status(b, copied["group_id"])
     assert status["state"] == "up_to_date"
     assert status["locally_modified"] is False
-
-
-@pytest.mark.asyncio
-async def test_a_moved_copy_taints_its_new_group(shared) -> None:
-    b, ex_id = shared["b"], shared["ex_id"]
-    (row,) = (await _copy(b, ex_id))["exercises"]
-    own = (await b.post(API, json={"name": "Own task", "latex_body": "\\BE Mine"})).json()
-    moved = await b.patch(f"{API}/{row['id']}", json={"exercise_group_id": own["exercise_group_id"]})
-    assert moved.status_code == 200, moved.text
-    resp = await b.put(f"{API}/{own['id']}/sharing", json={"shared": True})
-    assert resp.status_code == 400
-    assert resp.headers.get("code") == "ERR_SHARE_COPY"
 
 
 @pytest.mark.asyncio

@@ -7,7 +7,6 @@
     copySharedExercise,
     loadResyncPreview,
     setExerciseSharing,
-    setSharingPaused,
     unlinkSource,
     type ResyncPreview,
   } from "#lib/api/exerciseSharing";
@@ -15,7 +14,7 @@
   import { getGroupRepresentative, groupIsShared, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { t, translate, type TranslationKey } from "#lib/i18n";
   import { exerciseRepository } from "#lib/repositories/exerciseRepository";
-  import { capabilitiesStore, markSharingPaused } from "#lib/stores/capabilities";
+  import { toggleSharingPause } from "#lib/sharing/sharingPause";
   import { sessionStore } from "#lib/stores/session";
   import { ConfirmDialog } from "#lib/components/ui";
   import ResyncModal from "./ResyncModal.svelte";
@@ -46,7 +45,6 @@
   /** The server's message, else the given fallback text. */
   const failText = (err: unknown, fallback: TranslationKey) => apiErrorMessage(err, translate(fallback));
 
-  let sharingPaused = $derived($capabilitiesStore?.sharingPaused === true);
   let shareGroup: ExerciseGroup | null = $state.raw(null);
   let isSharing = $state(false);
   let shareError = $state("");
@@ -83,7 +81,7 @@
       const res = await bulkSetSharing(bulkMode === "bulkShare");
       onNotice(
         bulkMode === "bulkShare"
-          ? translate("exercises.sharing.bulk.sharedDone", { groups: res.groups, skipped: res.skippedCopies })
+          ? translate("exercises.sharing.bulk.sharedDone", { groups: res.groups })
           : translate("exercises.sharing.bulk.unsharedDone", { groups: res.groups }),
       );
       bulkMode = null;
@@ -99,14 +97,8 @@
   export async function togglePause() {
     pauseBusy = true;
     onError("");
-    try {
-      await setSharingPaused(!sharingPaused);
-      markSharingPaused(!sharingPaused);
-    } catch (err) {
-      onError(failText(err, "exercises.sharing.pause.failed"));
-    } finally {
-      pauseBusy = false;
-    }
+    onError(await toggleSharingPause());
+    pauseBusy = false;
   }
 
   async function handleShareConfirm() {
@@ -255,7 +247,7 @@
   open={!!unlinkGroup}
   title={$t("exercises.sharing.unlinkTitle")}
   message={$t("exercises.sharing.unlinkBody")}
-  confirmText={$t("exercises.sharing.unlink")}
+  confirmText={$t("forks.unlink")}
   cancelText={$t("common.cancel")}
   busy={isUnlinking}
   onConfirm={handleUnlinkConfirm}

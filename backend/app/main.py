@@ -27,6 +27,8 @@ from app.routers import (
     compile,
     courses,
     criterion_sheets,
+    exam_contributions,
+    exam_sharing,
     exam_statistics,
     exams,
     exercise_contributions,
@@ -287,6 +289,8 @@ def create_app() -> FastAPI:
     API_PREFIX = "/api/v1"
     app.include_router(auth.router, prefix=API_PREFIX)
     app.include_router(compile.router, prefix=API_PREFIX)
+    # Before exams: its /{exam_id} would capture /exams/shared and /exams/sync-status.
+    app.include_router(exam_sharing.router, prefix=API_PREFIX)
     app.include_router(exams.router, prefix=API_PREFIX)
     app.include_router(latex_assets.router, prefix=API_PREFIX)
     app.include_router(texlive_tree.router, prefix=API_PREFIX)
@@ -296,6 +300,7 @@ def create_app() -> FastAPI:
     app.include_router(logos.router, prefix=API_PREFIX)
     # Before exercises: its /{exercise_id} would capture /exercises/contributions.
     app.include_router(exercise_contributions.router, prefix=API_PREFIX)
+    app.include_router(exam_contributions.router, prefix=API_PREFIX)
     app.include_router(exercises.router, prefix=API_PREFIX)
     app.include_router(students.router, prefix=API_PREFIX)
     app.include_router(courses.router, prefix=API_PREFIX)

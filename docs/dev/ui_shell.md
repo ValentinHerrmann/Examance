@@ -17,7 +17,7 @@ The exercise library page (`routes/exercises/+page.svelte`) keeps the list, the 
 |---|---|---|
 | `GroupEditFlow`, `BulkGroupFlow`, `RegroupFlow`, `VariantFlow`, `DiffFlow` | `open(...)` | group metadata, bulk actions, regrouping, variants, version diffs |
 | `SharingFlow` | `share`, `bulk`, `togglePause`, `copy`, `duplicate`, `resync`, `unlink` | sharing a group or everything, the pause, copying a shared group, duplicating an own one, resync and unlink of a copy |
-| `ContributionFlow` | `contribute`, `review`, `withdraw` | change proposals; the lists stay on the page, which reloads them through `onAccepted`, `onDecided` and `onSubmitted` |
+| `ContributionFlow` | `contribute`, `review`, `withdraw` (`kind="exam"`: `contributeExam`, `review`, `withdraw`) | change proposals of exercises and exams (#251); the lists stay on the page, which reloads them through `onAccepted`, `onDecided` and `onSubmitted` |
 | `ExerciseDeleteFlow` | `open(exercise)` | the single delete with its exam-usage check (a failed check blocks it) |
 
 The library's data loading is `exercise-library/loadLibrary.ts` (`loadLibraryExercises`), its preview flow `exercise-library/libraryPreview.ts`.

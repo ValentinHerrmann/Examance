@@ -31,14 +31,6 @@ def conflict() -> HTTPException:
     )
 
 
-def copy_not_shareable() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="A copied criterion sheet cannot be shared as your own.",
-        headers={"code": "ERR_CRITERION_SHEET_COPY_NOT_SHAREABLE"},
-    )
-
-
 def fingerprint(content: dict[str, Any]) -> str:
     """SHA-256 of the canonical JSON, so key order and spacing never count as a change."""
     canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -62,7 +54,6 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
     )
     return and_(
         CriterionSheet.is_public.is_(True),
-        CriterionSheet.copied_from_id.is_(None),
         CriterionSheet.teacher_id != viewer.id,
         owner_may_share,
     )
@@ -110,8 +101,8 @@ async def update_available(
     }
 
 
-def copy_of(source: CriterionSheet, teacher: Teacher) -> CriterionSheet:
-    """A new own sheet with the source's name and content, linked for resync."""
+def copy_of(source: CriterionSheet, teacher: Teacher, network_root: uuid.UUID | None = None) -> CriterionSheet:
+    """A new own sheet (a fork) with the source's name and content, linked for resync and placed in its network."""
     now = datetime.now(UTC)
     return CriterionSheet(
         id=uuid.uuid4(),
@@ -120,6 +111,7 @@ def copy_of(source: CriterionSheet, teacher: Teacher) -> CriterionSheet:
         content=json.loads(json.dumps(source.content)),
         is_public=False,
         copied_from_id=source.id,
+        network_root_id=network_root,
         synced_fingerprint=fingerprint(source.content),
         created_at=now,
         updated_at=now,

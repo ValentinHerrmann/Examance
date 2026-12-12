@@ -10,6 +10,7 @@ import { log } from './log';
 import { exerciseGuide, gradingGuide } from './guide';
 import { registerCompileTools } from './tools/compile';
 import { registerExamTools } from './tools/exams';
+import { registerExamSharingTools } from './tools/examSharing';
 import { registerExerciseTools } from './tools/exercises';
 import { registerLibraryTools } from './tools/library';
 import { registerResourceTools } from './tools/resources';
@@ -99,6 +100,7 @@ async function main(): Promise<void> {
   registerStatusTool(ctx, { updates, serverVersion: me.server_version });
   registerExerciseTools(ctx);
   registerExamTools(ctx);
+  registerExamSharingTools(ctx);
   registerLibraryTools(ctx);
   registerResourceTools(ctx);
   registerRubricTools(ctx);

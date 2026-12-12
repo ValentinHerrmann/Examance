@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_exercise_for_teacher
@@ -29,7 +29,7 @@ from app.schemas.exercise_sharing import (
     SharingPauseUpdate,
     SyncStatusItem,
 )
-from app.services import account_mail
+from app.services import account_mail, shared_networks
 from app.services import audit as audit_svc
 from app.services import exercise_contributions as contributions
 from app.services import exercise_sharing as sharing
@@ -40,7 +40,7 @@ from app.services.exercise_library import filtered, get_own_group, group_of
 catalog = APIRouter()
 router = APIRouter()
 
-_SHARED_FIELDS = SharedExerciseResponse.model_fields.keys() - {"shared_by_email"}
+_SHARED_FIELDS = SharedExerciseResponse.model_fields.keys() - {"shared_by_email", "network"}
 
 
 def _to_shared_res(ex: Exercise, shared_by_email: str) -> SharedExerciseResponse:
@@ -69,9 +69,15 @@ async def list_shared_exercises(
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[SharedExerciseResponse]:
-    """Current exercises other accounts shared with the installation (read-only; copy to use)."""
+    """Current exercises other accounts shared with the installation (read-only; copy to use), each with its group's fork network; forks without own changes are left out and only counted (issue #251)."""
+    view = await shared_networks.exercise_group_view(teacher, db)
     query = select(Exercise, Teacher.email).join(Teacher, Teacher.id == Exercise.teacher_id)
     query = query.where(sharing.shared_with_clause(teacher))
+    if view.hidden:
+        # NOT IN is NULL for an ungrouped row; it must stay listed.
+        query = query.where(
+            or_(Exercise.exercise_group_id.is_(None), Exercise.exercise_group_id.not_in(view.hidden))
+        )
     query = filtered(query, topic_tag, grade, subject, search)
     query = query.order_by(
         Exercise.name.asc(),
@@ -80,7 +86,12 @@ async def list_shared_exercises(
         Exercise.id.asc(),  # unique tiebreak: offset paging must not skip or repeat rows
     )
     rows = (await db.execute(query.limit(limit).offset(offset))).tuples().all()
-    return [_to_shared_res(ex, email) for ex, email in rows]
+    return [
+        _to_shared_res(ex, email).model_copy(
+            update={"network": view.info.get(ex.exercise_group_id) if ex.exercise_group_id else None}
+        )
+        for ex, email in rows
+    ]
 
 
 @catalog.get("/sync-status")
@@ -108,15 +119,6 @@ def _shared(src: Exercise, emails: dict[uuid.UUID, str]) -> SharedExerciseRespon
     return _to_shared_res(src, email)
 
 
-def _set_shared(rows: list[Exercise], shared: bool) -> None:
-    """Flip the share state of *rows*; `shared_at` marks when consent was given."""
-    shared_at = datetime.now(UTC) if shared else None
-    for row in rows:
-        if row.is_public != shared:
-            row.is_public = shared
-            row.shared_at = shared_at
-
-
 def _sharing_action(shared: bool) -> str:
     return "EXERCISE_SHARED" if shared else "EXERCISE_UNSHARED"
 
@@ -129,7 +131,7 @@ async def set_exercise_sharing(
     ex: Annotated[Exercise, Depends(get_exercise_for_teacher)],
     teacher: CurrentTeacher,
 ) -> list[ExerciseResponse]:
-    """Share an own exercise group (all its variants) with every account, or stop sharing it. Stopping is never gated, so a revoked account can still withdraw; copies stay with copiers."""
+    """Share an own exercise group (all its variants, forks too) with every account, or stop sharing it. Stopping is never gated, so a revoked account can still withdraw; forks stay with their owners."""
     if body.shared:
         ensure_exercise_sharing(teacher)
     if ex.exam_id is not None or ex.code_withheld:
@@ -138,36 +140,8 @@ async def set_exercise_sharing(
             detail="Only library exercises with code can be shared.",
         )
     group = await group_of(ex, teacher, db)
-    if body.shared and group.copied_at is not None:
-        # The original's author consented to share it, not this account; propose changes instead.
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An exercise copied from another account cannot be shared.",
-            headers={"code": "ERR_SHARE_COPY"},
-        )
-
-    rows = (
-        (
-            await db.execute(
-                select(Exercise).where(
-                    Exercise.exercise_group_id == ex.exercise_group_id,
-                    Exercise.teacher_id == teacher.id,
-                    Exercise.exam_id.is_(None),
-                    Exercise.code_withheld.is_(False),
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if body.shared and any(r.copied_from_exercise_id for r in rows):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An exercise copied from another account cannot be shared.",
-            headers={"code": "ERR_SHARE_COPY"},
-        )
-    _set_shared(list(rows), body.shared)
-    group.share_asked_at = group.share_asked_at or datetime.now(UTC)
+    # A fork is shared like own work (issue #251); its network links it to its parent.
+    rows = await sharing.share_group(group, teacher, db, body.shared)
     await audit_svc.log(db, request, teacher, _sharing_action(body.shared), group.id)
     await db.flush()
     return [ExerciseResponse.from_exercise(r) for r in rows if r.is_current]
@@ -180,7 +154,7 @@ async def set_sharing_bulk(
     db: DB,
     teacher: CurrentTeacher,
 ) -> BulkSharingResult:
-    """Share or stop sharing every own library group at once. Copied groups are skipped (never shared as one's own); stopping is never gated."""
+    """Share or stop sharing every own library group at once, forks included (issue #251); stopping is never gated."""
     if body.shared:
         ensure_exercise_sharing(teacher)
     groups = list(
@@ -201,15 +175,12 @@ async def set_sharing_bulk(
         .scalars()
         .all()
     )
-    # A group is a copy if it was copied or holds a copied row (e.g. moved in by hand).
-    copies: set[uuid.UUID | None] = {g.id for g in groups if g.copied_at is not None}
-    copies |= {r.exercise_group_id for r in rows if r.copied_from_exercise_id}
-    picked = [r for r in rows if not (body.shared and r.exercise_group_id in copies)]
-    _set_shared(picked, body.shared)
+    picked = list(rows)
+    sharing.set_shared(picked, body.shared)
     touched = {r.exercise_group_id for r in picked if r.exercise_group_id is not None}
     await audit_svc.log(db, request, teacher, _sharing_action(body.shared), teacher.id)
     await db.flush()
-    return BulkSharingResult(groups=len(touched), skipped_copies=len(copies) if body.shared else 0)
+    return BulkSharingResult(groups=len(touched))
 
 
 @router.put("/sharing/pause", status_code=status.HTTP_204_NO_CONTENT)
@@ -371,7 +342,9 @@ async def unlink_group_source(
     db: DB,
     teacher: CurrentTeacher,
 ) -> None:
-    """Detach a copied group from its source; the content stays, update notices stop."""
+    """Detach a fork from its parent; the content stays, update notices stop and it leaves the network."""
     group = await get_own_group(group_id, teacher.id, db)
+    # It leaves its network and becomes an original; its own forks follow it (computed, never written).
     group.source_group_id = None
+    group.network_root_group_id = None
     await db.flush()

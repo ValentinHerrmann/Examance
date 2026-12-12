@@ -139,6 +139,13 @@ export interface ExamRecord extends MaybeUndecryptable {
   retentionUntil: string;  // ISO date string
   /** Set by the server once retention erased this exam's results; its kept statistics are then never rebuilt (issue #238). */
   resultsPurgedAt?: string;
+  /** Shared with every account of the installation (issue #251); written only through `lib/api/examSharing.ts`. */
+  isShared?: boolean;
+  sharedAt?: string;
+  /** The owner answered the share question asked on creation. */
+  shareAskedAt?: string;
+  /** The shared exam this one was forked from (its direct parent); absent for an original. */
+  copiedFromExamId?: string;
   compilationStatus: 'pending' | 'compiled' | 'failed';
   createdAt: string;
   isDirty?: boolean;

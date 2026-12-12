@@ -220,7 +220,7 @@ async def get_exercise(
 
 
 async def _move_to_group(ex: Exercise, group_id: uuid.UUID, teacher: Teacher, db: AsyncSession) -> None:
-    """Move *ex* into the teacher's own group; a copy stays a copy, so the target can no longer be shared as one's own."""
+    """Move *ex* into the teacher's own group; a moved-in fork marks the target as forked (`copied_at`, informational since #251)."""
     target = await get_own_group(group_id, teacher.id, db)
     old = await db.get(ExerciseGroup, ex.exercise_group_id) if ex.exercise_group_id else None
     if target.copied_at is None and (ex.copied_from_exercise_id is not None or (old is not None and old.copied_at)):

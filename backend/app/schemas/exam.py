@@ -172,7 +172,7 @@ class ExerciseResponse(BaseModel):
     is_shared: bool = False
     shared_at: datetime | None = None
     copied_from_exercise_id: uuid.UUID | None = None
-    # The row's group was copied from another account: it can be proposed back, not shared.
+    # The row's group is a fork of another account's group: it can be proposed back and shared again (issue #251).
     group_copied: bool = False
     # The row's group flags (issues #252, #263); filled by the library listing.
     group_favorite: bool = False
@@ -394,20 +394,14 @@ class ExamUpdate(BaseModel):
     _check_versions = field_validator("versions")(check_versions)
 
 
-class ExamFields(BaseModel):
-    """The exam's own columns and versions: shared by the full response and the dashboard summary."""
+class ExamContentFields(BaseModel):
+    """What an exam prints besides its LaTeX template: shared with others and carried by forks (issue #251)."""
 
-    id: uuid.UUID
-    teacher_id: uuid.UUID
     title: str
-    compilation_status: str
-    created_at: datetime
-    retention_until: date
     testart: str | None = None
     grade: str | None = None
     klasse: str | None = None
     course: str | None = None
-    course_id: uuid.UUID | None = None
     datum: str | None = None
     duration_minutes: int | None = None
     reading_minutes: int | None = None
@@ -433,12 +427,28 @@ class ExamFields(BaseModel):
     dotted_fields: bool = False
     font_size: FontSize = 10
     extra_notes: ExtraNotes | None = None
+
+
+class ExamFields(ExamContentFields):
+    """The exam's own columns and versions: shared by the full response and the dashboard summary."""
+
+    id: uuid.UUID
+    teacher_id: uuid.UUID
+    compilation_status: str
+    created_at: datetime
+    retention_until: date
+    course_id: uuid.UUID | None = None
     step_checks: dict[str, Any] | None = None
     is_favorite: bool = False
     archived_at: datetime | None = None
     pseudonym_version: int = 1
     # Set once retention erased the exam's results; the client then never rebuilds its kept statistics (issue #238).
     results_purged_at: datetime | None = None
+    # Sharing and fork provenance (issue #251): shared with every account; the direct parent this exam was forked from.
+    is_public: bool = False
+    shared_at: datetime | None = None
+    share_asked_at: datetime | None = None
+    copied_from_exam_id: uuid.UUID | None = None
     versions: list[ExamVersionResponse] = []
 
 

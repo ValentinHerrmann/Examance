@@ -35,6 +35,7 @@ from app.dependencies import get_teaching_teacher
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
@@ -401,6 +402,30 @@ async def snapshot_contribution(db: AsyncSession, contribution_id: uuid.UUID, cl
         ExerciseContributionResource,
         ExerciseContributionResource.contribution_id == contribution_id,
     )
+    return snap
+
+
+_EXAM_CONTRIBUTION_COLS = ["header", "structure", "logo_content", "status", "decided_at", "decision_note"]
+
+
+async def snapshot_exam_contribution(db: AsyncSession, contribution_id: uuid.UUID, closed_as: str) -> Snapshot:
+    """A pending exam proposal about to be rejected or withdrawn, with its exercise parts: restore reopens them while they are still closed."""
+    await db.flush()
+    snap = Snapshot()
+    table = _table("exam_contributions")
+    row = (await db.execute(select(table).where(table.c.id == contribution_id))).mappings().one_or_none()
+    if row is None or row["status"] != "pending":
+        return snap
+    keep = {c: row[c] for c in ("id", *_EXAM_CONTRIBUTION_COLS)}
+    snap.fill(ExamContribution, keep, _EXAM_CONTRIBUTION_COLS, null=["structure"], equal={"status": closed_as})
+    parts = await db.scalars(
+        select(ExerciseContribution.id).where(ExerciseContribution.exam_contribution_id == contribution_id)
+    )
+    for part_id in parts.all():
+        part = await snapshot_contribution(db, part_id, closed_as)
+        snap.fills.extend(part.fills)
+        for name, rows in part.rows.items():
+            snap.rows.setdefault(name, []).extend(rows)
     return snap
 
 

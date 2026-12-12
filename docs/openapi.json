@@ -844,6 +844,831 @@
         }
       }
     },
+    "/api/v1/exams/shared": {
+      "get": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "List Shared Exams",
+        "description": "Exams other accounts shared, one network per original with its forks that have own changes (read-only; copy to use). Paged by network.",
+        "operationId": "list_shared_exams_api_v1_exams_shared_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SharedExamSummary"
+                  },
+                  "title": "Response List Shared Exams Api V1 Exams Shared Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/sync-status": {
+      "get": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Exam Sync Status",
+        "description": "For each own fork: whether its parent changed since the last sync. \"source_unavailable\" does not tell unshared from deleted, on purpose.",
+        "operationId": "exam_sync_status_api_v1_exams_sync_status_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamSyncStatusItem"
+                  },
+                  "title": "Response Exam Sync Status Api V1 Exams Sync Status Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/sharing/default": {
+      "put": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Set Exam Share Default",
+        "description": "Remember the answer to the share question on exam creation. Choosing \"always share\" needs the sharing switch; it is standing consent, so it is audited.",
+        "operationId": "set_exam_share_default_api_v1_exams_sharing_default_put",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamShareDefaultUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/sharing/bulk": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Set Exam Sharing Bulk",
+        "description": "Share or stop sharing the chosen own exams. Exams with withheld exercise code are skipped and listed; stopping is never gated.",
+        "operationId": "set_exam_sharing_bulk_api_v1_exams_sharing_bulk_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamBulkSharingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamBulkSharingResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/shared/{exam_id}": {
+      "get": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Get Shared Exam",
+        "description": "Everything a shared exam prints, for its preview; 404 for anything not shared with the caller.",
+        "operationId": "get_shared_exam_api_v1_exams_shared__exam_id__get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedExamDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/shared/{exam_id}/logo/file": {
+      "get": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Download Shared Exam Logo",
+        "description": "The logo a shared exam prints (its own or its owner's account logo, as shared); 404 for none.",
+        "operationId": "download_shared_exam_logo_api_v1_exams_shared__exam_id__logo_file_get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/shared/{exam_id}/copy": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Copy Shared Exam",
+        "description": "Fork a shared exam into the caller's exams; its exercises become own forks in the library. Never copies results.",
+        "operationId": "copy_shared_exam_api_v1_exams_shared__exam_id__copy_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamCopyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/sharing": {
+      "put": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Set Exam Sharing",
+        "description": "Share an own exam with every account (its own exercise groups too), or stop sharing it. Stopping is never gated; forks stay with their owners.",
+        "operationId": "set_exam_sharing_api_v1_exams__exam_id__sharing_put",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamSharingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamSharingResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/share-asked": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Mark Exam Share Asked",
+        "description": "Record that the owner answered the share question for this exam; it is not asked again.",
+        "operationId": "mark_exam_share_asked_api_v1_exams__exam_id__share_asked_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/resync-preview": {
+      "get": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Exam Resync Preview",
+        "description": "How an own fork differs from its parent: header, and per exercise new, changed, unchanged or removed, with the fingerprint the resync must echo.",
+        "operationId": "exam_resync_preview_api_v1_exams__exam_id__resync_preview_get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamResyncPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/resync/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Exam Resync Merge Preview",
+        "description": "The fork as an update with these choices would leave it, for its compiled preview; writes nothing.",
+        "operationId": "exam_resync_merge_preview_api_v1_exams__exam_id__resync_merge_preview_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamResyncPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/resync": {
+      "post": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Resync Exam",
+        "description": "Bring an own fork up to its parent: always allowed, graded exercises keep their row, versions with submissions stay. 409 when the parent changed since the reviewed preview or the fork was changed (unless forced).",
+        "operationId": "resync_exam_api_v1_exams__exam_id__resync_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamResyncRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/source": {
+      "delete": {
+        "tags": [
+          "exam-sharing"
+        ],
+        "summary": "Unlink Exam Source",
+        "description": "Detach an own fork from its parent: it becomes the original of its own network; its content stays, update notices stop.",
+        "operationId": "unlink_exam_source_api_v1_exams__exam_id__source_delete",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exams": {
       "get": {
         "tags": [
@@ -3047,6 +3872,790 @@
         }
       }
     },
+    "/api/v1/exams/{exam_id}/proposable": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Proposable",
+        "description": "Which parts of an own fork could be proposed to its parent: changed fields, the structure, changed, added and removed exercises.",
+        "operationId": "exam_proposable_api_v1_exams__exam_id__proposable_get",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamProposable"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/contributions/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Contribution Submit Preview",
+        "description": "The original as its author would get it by taking every picked part, for the compiled preview; writes nothing.",
+        "operationId": "exam_contribution_submit_preview_api_v1_exams__exam_id__contributions_merge_preview_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exams/{exam_id}/contributions": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Submit Exam Contribution",
+        "description": "Propose picked parts of an own fork to its parent's author; a newer proposal from the same fork replaces the older. The author is notified and decides.",
+        "operationId": "submit_exam_contribution_api_v1_exams__exam_id__contributions_post",
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Exam Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionSubmit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamContributionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "List Exam Contributions",
+        "description": "Proposals to the caller's exams (incoming) or from the caller (outgoing).",
+        "operationId": "list_exam_contributions_api_v1_exam_contributions_get",
+        "parameters": [
+          {
+            "name": "direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "incoming",
+                "outgoing"
+              ],
+              "type": "string",
+              "default": "incoming",
+              "title": "Direction"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExamContributionSummary"
+                  },
+                  "title": "Response List Exam Contributions Api V1 Exam Contributions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/summary": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Contribution Count",
+        "description": "Pending proposals: the incoming total (tab badge) and per own exam (card tag).",
+        "operationId": "exam_contribution_count_api_v1_exam_contributions_summary_get",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamContributionCount"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Get Exam Contribution",
+        "description": "The snapshot with its exercise parts; the author also gets, per part, the current row it changes.",
+        "operationId": "get_exam_contribution_api_v1_exam_contributions__contribution_id__get",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamContributionDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/merge-preview": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Exam Contribution Accept Preview",
+        "description": "The author's exam as accepting with these choices would leave it, for the compiled preview; writes nothing.",
+        "operationId": "exam_contribution_accept_preview_api_v1_exam_contributions__contribution_id__merge_preview_post",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "in_place",
+                "new_exam"
+              ],
+              "type": "string",
+              "default": "in_place",
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamMergePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/logo": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Download Exam Contribution Logo",
+        "description": "The proposed custom logo, for the owner and the contributor only.",
+        "operationId": "download_exam_contribution_logo_api_v1_exam_contributions__contribution_id__logo_get",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/parts/{part_id}/resources/{resource_id}": {
+      "get": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Download Exam Contribution Resource",
+        "description": "A proposed file of an exercise part, for the owner and the contributor only.",
+        "operationId": "download_exam_contribution_resource_api_v1_exam_contributions__contribution_id__parts__part_id__resources__resource_id__get",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "part_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Part Id"
+            }
+          },
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/accept": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Accept Exam Contribution",
+        "description": "Adopt the taken parts in place on the original (graded exercises and versions with submissions stay) or as a new own exam; changed exercises become new versions, added ones new exercises. Parts not taken are declined.",
+        "operationId": "accept_exam_contribution_api_v1_exam_contributions__contribution_id__accept_post",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionAccept"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamContributionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/reject": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Reject Exam Contribution",
+        "description": "Decline a proposal (author); its content leaves for the trash. Never gated.",
+        "operationId": "reject_exam_contribution_api_v1_exam_contributions__contribution_id__reject_post",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamContributionReject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exam-contributions/{contribution_id}/withdraw": {
+      "post": {
+        "tags": [
+          "exam-contributions"
+        ],
+        "summary": "Withdraw Exam Contribution",
+        "description": "Take back an own pending proposal; its content leaves for the trash. Never gated.",
+        "operationId": "withdraw_exam_contribution_api_v1_exam_contributions__contribution_id__withdraw_post",
+        "parameters": [
+          {
+            "name": "contribution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contribution Id"
+            }
+          },
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exercises": {
       "get": {
         "tags": [
@@ -3256,7 +4865,7 @@
           "exercises"
         ],
         "summary": "List Shared Exercises",
-        "description": "Current exercises other accounts shared with the installation (read-only; copy to use).",
+        "description": "Current exercises other accounts shared with the installation (read-only; copy to use), each with its group's fork network; forks without own changes are left out and only counted (issue #251).",
         "operationId": "list_shared_exercises_api_v1_exercises_shared_get",
         "parameters": [
           {
@@ -3900,7 +5509,7 @@
           "exercises"
         ],
         "summary": "Set Exercise Sharing",
-        "description": "Share an own exercise group (all its variants) with every account, or stop sharing it. Stopping is never gated, so a revoked account can still withdraw; copies stay with copiers.",
+        "description": "Share an own exercise group (all its variants, forks too) with every account, or stop sharing it. Stopping is never gated, so a revoked account can still withdraw; forks stay with their owners.",
         "operationId": "set_exercise_sharing_api_v1_exercises__exercise_id__sharing_put",
         "parameters": [
           {
@@ -3974,7 +5583,7 @@
           "exercises"
         ],
         "summary": "Set Sharing Bulk",
-        "description": "Share or stop sharing every own library group at once. Copied groups are skipped (never shared as one's own); stopping is never gated.",
+        "description": "Share or stop sharing every own library group at once, forks included (issue #251); stopping is never gated.",
         "operationId": "set_sharing_bulk_api_v1_exercises_sharing_bulk_post",
         "parameters": [
           {
@@ -4522,7 +6131,7 @@
           "exercises"
         ],
         "summary": "Unlink Group Source",
-        "description": "Detach a copied group from its source; the content stays, update notices stop.",
+        "description": "Detach a fork from its parent; the content stays, update notices stop and it leaves the network.",
         "operationId": "unlink_group_source_api_v1_exercises_groups__group_id__source_delete",
         "parameters": [
           {
@@ -6372,7 +7981,7 @@
           "criterion-sheets"
         ],
         "summary": "List Shared Sheets",
-        "description": "Sheets other accounts shared; read-only, only ever copied.",
+        "description": "Sheets other accounts shared; read-only, only ever copied. Grouped by fork network; forks without own changes are left out and only counted (issue #251).",
         "operationId": "list_shared_sheets_api_v1_criterion_sheets_shared_get",
         "parameters": [
           {
@@ -6728,7 +8337,7 @@
           "criterion-sheets"
         ],
         "summary": "Set Criterion Sheet Sharing",
-        "description": "Share or unshare an own sheet; unsharing is always allowed, a copy is never shared as one's own.",
+        "description": "Share or unshare an own sheet, forks too (issue #251); unsharing is always allowed.",
         "operationId": "set_criterion_sheet_sharing_api_v1_criterion_sheets__sheet_id__sharing_put",
         "parameters": [
           {
@@ -15769,16 +17378,11 @@
           "groups": {
             "type": "integer",
             "title": "Groups"
-          },
-          "skipped_copies": {
-            "type": "integer",
-            "title": "Skipped Copies"
           }
         },
         "type": "object",
         "required": [
-          "groups",
-          "skipped_copies"
+          "groups"
         ],
         "title": "BulkSharingResult"
       },
@@ -15851,6 +17455,17 @@
               }
             ],
             "title": "Share New Exercises"
+          },
+          "share_new_exams": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share New Exams"
           },
           "review_mail": {
             "anyOf": [
@@ -16117,7 +17732,8 @@
             "type": "string",
             "enum": [
               "version",
-              "variant"
+              "variant",
+              "group"
             ],
             "title": "Kind"
           },
@@ -16416,7 +18032,8 @@
             "type": "string",
             "enum": [
               "version",
-              "variant"
+              "variant",
+              "group"
             ],
             "title": "Kind"
           },
@@ -17025,6 +18642,744 @@
         ],
         "title": "EnrolmentResponse"
       },
+      "ExamBulkSharingResult": {
+        "properties": {
+          "exams": {
+            "type": "integer",
+            "title": "Exams"
+          },
+          "library_groups_shared": {
+            "type": "integer",
+            "title": "Library Groups Shared",
+            "default": 0
+          },
+          "skipped_withheld": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Skipped Withheld",
+            "description": "Exams not shared because they hold exercises whose code is withheld.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "exams"
+        ],
+        "title": "ExamBulkSharingResult"
+      },
+      "ExamBulkSharingUpdate": {
+        "properties": {
+          "exam_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Exam Ids"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exam_ids",
+          "shared"
+        ],
+        "title": "ExamBulkSharingUpdate"
+      },
+      "ExamContributionAccept": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`) to take.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Take the proposed order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "part_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Part Ids",
+            "description": "Exercise parts to take; the rest is declined.",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Proposed removals to take.",
+            "default": []
+          },
+          "merges": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Merges",
+            "description": "Merged LaTeX by part id."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "in_place",
+              "new_exam"
+            ],
+            "title": "Mode",
+            "description": "Apply to the original (graded exercises and versions with submissions stay) or save as a new exam."
+          },
+          "keep_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Keep Exercise Ids",
+            "description": "In place: own exercises with scores.",
+            "default": []
+          },
+          "keep_version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Keep Version Ids",
+            "description": "In place: own versions with submissions.",
+            "default": []
+          },
+          "retention_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Until",
+            "description": "New exam: its retention date."
+          },
+          "pseudonym_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Pseudonym Version",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "ExamContributionAccept"
+      },
+      "ExamContributionChoice": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`) to take.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Take the proposed order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "part_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Part Ids",
+            "description": "Exercise parts to take; the rest is declined.",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Proposed removals to take.",
+            "default": []
+          },
+          "merges": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Merges",
+            "description": "Merged LaTeX by part id."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionChoice",
+        "description": "The parts an author takes, for the merge preview."
+      },
+      "ExamContributionCount": {
+        "properties": {
+          "incoming_pending": {
+            "type": "integer",
+            "title": "Incoming Pending"
+          },
+          "pending_by_exam": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Pending By Exam",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "incoming_pending"
+        ],
+        "title": "ExamContributionCount"
+      },
+      "ExamContributionDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "title": "Direction"
+          },
+          "exam_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Title"
+          },
+          "own_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Exam Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Status"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "counterpart_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterpart Email"
+          },
+          "header_proposed": {
+            "type": "boolean",
+            "title": "Header Proposed",
+            "description": "Any content field, the logo or the structure is proposed.",
+            "default": false
+          },
+          "part_count": {
+            "type": "integer",
+            "title": "Part Count",
+            "default": 0
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "target_gone": {
+            "type": "boolean",
+            "title": "Target Gone",
+            "default": false
+          },
+          "result_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Exam Id"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Proposed content fields (and `logo`).",
+            "default": []
+          },
+          "header": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header",
+            "description": "Proposed values of `fields` (snake_case, as the exam)."
+          },
+          "logo_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Mode"
+          },
+          "proposes_structure": {
+            "type": "boolean",
+            "title": "Proposes Structure",
+            "default": false
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/ExamRemovedExercise"
+            },
+            "type": "array",
+            "title": "Removed",
+            "default": []
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/ContributionDetail"
+            },
+            "type": "array",
+            "title": "Parts",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "created_at"
+        ],
+        "title": "ExamContributionDetail",
+        "description": "The snapshot: proposed fields with their values, the structure (keys: the original's exercise ids, or `p:<part id>` for an added exercise), removals and the exercise parts."
+      },
+      "ExamContributionPick": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "default": false
+          },
+          "exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Exercise Ids",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionPick",
+        "description": "The parts a contributor is about to send, for the merge preview."
+      },
+      "ExamContributionReject": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionReject"
+      },
+      "ExamContributionSubmit": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Content fields (and `logo`) to send.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Send the order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Exercise Ids",
+            "description": "Own exercises of the fork to send.",
+            "default": []
+          },
+          "removed_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Removed Ids",
+            "description": "Exercises of the original to propose removing.",
+            "default": []
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamContributionSubmit"
+      },
+      "ExamContributionSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "title": "Direction"
+          },
+          "exam_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Title"
+          },
+          "own_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Exam Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Status"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "counterpart_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterpart Email"
+          },
+          "header_proposed": {
+            "type": "boolean",
+            "title": "Header Proposed",
+            "description": "Any content field, the logo or the structure is proposed.",
+            "default": false
+          },
+          "part_count": {
+            "type": "integer",
+            "title": "Part Count",
+            "default": 0
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "target_gone": {
+            "type": "boolean",
+            "title": "Target Gone",
+            "default": false
+          },
+          "result_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Exam Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "created_at"
+        ],
+        "title": "ExamContributionSummary"
+      },
+      "ExamCopyRequest": {
+        "properties": {
+          "retention_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Retention Until"
+          },
+          "pseudonym_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Pseudonym Version",
+            "default": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "retention_until"
+        ],
+        "title": "ExamCopyRequest",
+        "description": "Like a duplicate: the fork's own retention and pseudonym version."
+      },
       "ExamCreate": {
         "properties": {
           "id": {
@@ -17632,35 +19987,11 @@
         ],
         "title": "ExamMcGroupResponse"
       },
-      "ExamResponse": {
+      "ExamMergePreview": {
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "teacher_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Teacher Id"
-          },
           "title": {
             "type": "string",
             "title": "Title"
-          },
-          "compilation_status": {
-            "type": "string",
-            "title": "Compilation Status"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "retention_until": {
-            "type": "string",
-            "format": "date",
-            "title": "Retention Until"
           },
           "testart": {
             "anyOf": [
@@ -17705,18 +20036,6 @@
               }
             ],
             "title": "Course"
-          },
-          "course_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Course Id"
           },
           "datum": {
             "anyOf": [
@@ -17932,6 +20251,478 @@
               }
             ]
           },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "latex_template": {
+            "type": "string",
+            "title": "Latex Template",
+            "default": ""
+          },
+          "logo_source": {
+            "type": "string",
+            "enum": [
+              "own_exam",
+              "shared_exam",
+              "contribution",
+              "account"
+            ],
+            "title": "Logo Source",
+            "default": "own_exam"
+          },
+          "logo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Logo Id"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionResponse"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
+          },
+          "mc_groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExamMcGroupResponse"
+            },
+            "type": "array",
+            "title": "Mc Groups",
+            "default": []
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/MergePreviewExercise"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "id",
+          "logo_id"
+        ],
+        "title": "ExamMergePreview",
+        "description": "What an update or exam proposal would produce with the given choices, for its compiled preview (issue #251). A dry run: nothing is written."
+      },
+      "ExamProposable": {
+        "properties": {
+          "exam_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exam Id"
+          },
+          "source_available": {
+            "type": "boolean",
+            "title": "Source Available"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Content fields (and `logo`) that differ from the parent.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Order, versions, MC blocks or page breaks differ.",
+            "default": false
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExamProposablePart"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/ExamRemovedExercise"
+            },
+            "type": "array",
+            "title": "Removed",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "exam_id",
+          "source_available"
+        ],
+        "title": "ExamProposable",
+        "description": "What an own fork could propose to its still-shared parent right now."
+      },
+      "ExamProposablePart": {
+        "properties": {
+          "own_exercise_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Own Exercise Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "version",
+              "group"
+            ],
+            "title": "Kind"
+          },
+          "source_exercise_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Exercise Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "own_exercise_id",
+          "kind"
+        ],
+        "title": "ExamProposablePart"
+      },
+      "ExamRemovedExercise": {
+        "properties": {
+          "source_exercise_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Exercise Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_exercise_id"
+        ],
+        "title": "ExamRemovedExercise",
+        "description": "An exercise of the original that the fork no longer links."
+      },
+      "ExamResponse": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "testart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Testart"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "klasse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klasse"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nr"
+          },
+          "fach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fach"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "lehrernachname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lehrernachname"
+          },
+          "info_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Text"
+          },
+          "grading_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Key"
+          },
+          "name_line": {
+            "type": "boolean",
+            "title": "Name Line",
+            "default": false
+          },
+          "mc_correction_hint": {
+            "type": "boolean",
+            "title": "Mc Correction Hint",
+            "default": false
+          },
+          "page_codes": {
+            "type": "boolean",
+            "title": "Page Codes",
+            "default": false
+          },
+          "print_layout": {
+            "type": "string",
+            "enum": [
+              "duplex",
+              "booklet"
+            ],
+            "title": "Print Layout",
+            "default": "duplex"
+          },
+          "sticker_spots": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "sheet",
+              "a3",
+              "leaf"
+            ],
+            "title": "Sticker Spots",
+            "default": "cover"
+          },
+          "print_mode": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "copies"
+            ],
+            "title": "Print Mode",
+            "default": "stickers"
+          },
+          "paper_style": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "squared",
+              "dotted",
+              "lined"
+            ],
+            "title": "Paper Style",
+            "default": "empty"
+          },
+          "extra_pages": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Extra Pages",
+            "default": 0
+          },
+          "booklet_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Booklet Offset Mm",
+            "default": 0
+          },
+          "digital_grading": {
+            "type": "boolean",
+            "title": "Digital Grading",
+            "default": true
+          },
+          "results_qr_box": {
+            "type": "boolean",
+            "title": "Results Qr Box",
+            "default": false
+          },
+          "cut_corner": {
+            "type": "boolean",
+            "title": "Cut Corner",
+            "default": true
+          },
+          "fold_strip": {
+            "type": "boolean",
+            "title": "Fold Strip",
+            "default": true
+          },
+          "dotted_fields": {
+            "type": "boolean",
+            "title": "Dotted Fields",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
+          "extra_notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "compilation_status": {
+            "type": "string",
+            "title": "Compilation Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Retention Until"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
           "step_checks": {
             "anyOf": [
               {
@@ -17978,6 +20769,47 @@
             ],
             "title": "Results Purged At"
           },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public",
+            "default": false
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "share_asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Asked At"
+          },
+          "copied_from_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From Exam Id"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/ExamVersionResponse"
@@ -18009,15 +20841,335 @@
         },
         "type": "object",
         "required": [
+          "title",
           "id",
           "teacher_id",
-          "title",
           "compilation_status",
           "created_at",
           "retention_until",
           "latex_template"
         ],
         "title": "ExamResponse"
+      },
+      "ExamResyncExercise": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "new",
+              "changed",
+              "unchanged",
+              "removed"
+            ],
+            "title": "Kind"
+          },
+          "source_exercise_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Exercise Id"
+          },
+          "own_exercise_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Exercise Id"
+          },
+          "locally_modified": {
+            "type": "boolean",
+            "title": "Locally Modified",
+            "default": false
+          },
+          "graded": {
+            "type": "boolean",
+            "title": "Graded",
+            "default": false
+          },
+          "droppable": {
+            "type": "boolean",
+            "title": "Droppable",
+            "description": "Removed: the parent removed it, so the update offers to drop it.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ExamResyncExercise",
+        "description": "How one exercise of the parent relates to the fork. `graded` is the server's view only: in hybrid mode the browser adds its own."
+      },
+      "ExamResyncPreview": {
+        "properties": {
+          "exam_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exam Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "up_to_date",
+              "update_available",
+              "source_unavailable"
+            ],
+            "title": "State"
+          },
+          "locally_modified": {
+            "type": "boolean",
+            "title": "Locally Modified"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed Fields",
+            "description": "Content fields (and `logo`) that differ from the parent.",
+            "default": []
+          },
+          "structure_changed": {
+            "type": "boolean",
+            "title": "Structure Changed",
+            "description": "Order, versions, MC blocks or page breaks differ.",
+            "default": false
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedExamDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExamResyncExercise"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "exam_id",
+          "state",
+          "locally_modified"
+        ],
+        "title": "ExamResyncPreview"
+      },
+      "ExamResyncPreviewRequest": {
+        "properties": {
+          "take_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Take Exercise Ids",
+            "default": []
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Overrides"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "default": false
+          },
+          "drop_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Drop Exercise Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExamResyncPreviewRequest",
+        "description": "The choices of an update, without the safety fields of the real request."
+      },
+      "ExamResyncRequest": {
+        "properties": {
+          "source_fingerprint": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Source Fingerprint"
+          },
+          "take_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Take Exercise Ids",
+            "description": "Parent exercises to take over (new or changed).",
+            "default": []
+          },
+          "keep_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Keep Exercise Ids",
+            "description": "Own exercises that have scores in this exam: their rows and links stay.",
+            "default": []
+          },
+          "keep_version_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Keep Version Ids",
+            "description": "Own versions that hold submissions (read in the browser, so hybrid mode counts): never dropped.",
+            "default": []
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ResyncOverride"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "type": "object",
+            "title": "Overrides",
+            "description": "Merged LaTeX by parent exercise id, for taken exercises."
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Fields",
+            "description": "Content fields (and `logo`) to take over from the parent.",
+            "default": []
+          },
+          "structure": {
+            "type": "boolean",
+            "title": "Structure",
+            "description": "Take over the parent's order, versions, MC blocks and page breaks.",
+            "default": false
+          },
+          "drop_exercise_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Drop Exercise Ids",
+            "description": "Own exercises the parent removed that leave the fork too.",
+            "default": []
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "description": "Overwrite changes made to the fork since its last sync.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_fingerprint"
+        ],
+        "title": "ExamResyncRequest"
+      },
+      "ExamShareDefaultUpdate": {
+        "properties": {
+          "share_new_exams": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share New Exams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "share_new_exams"
+        ],
+        "title": "ExamShareDefaultUpdate"
+      },
+      "ExamSharingResult": {
+        "properties": {
+          "exam": {
+            "$ref": "#/components/schemas/ExamResponse"
+          },
+          "library_groups_shared": {
+            "type": "integer",
+            "title": "Library Groups Shared",
+            "description": "Own exercise groups of the exam newly shared in the library with it.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "exam"
+        ],
+        "title": "ExamSharingResult"
+      },
+      "ExamSharingUpdate": {
+        "properties": {
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shared"
+        ],
+        "title": "ExamSharingUpdate"
       },
       "ExamStatisticsIn": {
         "properties": {
@@ -18105,33 +21257,9 @@
       },
       "ExamSummaryResponse": {
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "teacher_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Teacher Id"
-          },
           "title": {
             "type": "string",
             "title": "Title"
-          },
-          "compilation_status": {
-            "type": "string",
-            "title": "Compilation Status"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "retention_until": {
-            "type": "string",
-            "format": "date",
-            "title": "Retention Until"
           },
           "testart": {
             "anyOf": [
@@ -18176,18 +21304,6 @@
               }
             ],
             "title": "Course"
-          },
-          "course_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Course Id"
           },
           "datum": {
             "anyOf": [
@@ -18403,6 +21519,42 @@
               }
             ]
           },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "teacher_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Teacher Id"
+          },
+          "compilation_status": {
+            "type": "string",
+            "title": "Compilation Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Retention Until"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
           "step_checks": {
             "anyOf": [
               {
@@ -18448,6 +21600,47 @@
               }
             ],
             "title": "Results Purged At"
+          },
+          "is_public": {
+            "type": "boolean",
+            "title": "Is Public",
+            "default": false
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "share_asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Asked At"
+          },
+          "copied_from_exam_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From Exam Id"
           },
           "versions": {
             "items": {
@@ -18514,15 +21707,50 @@
         },
         "type": "object",
         "required": [
+          "title",
           "id",
           "teacher_id",
-          "title",
           "compilation_status",
           "created_at",
           "retention_until"
         ],
         "title": "ExamSummaryResponse",
         "description": "An exam for overviews (issue #414): no LaTeX, exercises or MC groups, plus the counts the dashboard shows."
+      },
+      "ExamSyncStatusItem": {
+        "properties": {
+          "exam_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exam Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "up_to_date",
+              "update_available",
+              "source_unavailable"
+            ],
+            "title": "State"
+          },
+          "locally_modified": {
+            "type": "boolean",
+            "title": "Locally Modified"
+          },
+          "proposable": {
+            "type": "boolean",
+            "title": "Proposable",
+            "description": "The fork has own changes its still-shared parent lacks: changes can be proposed.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "exam_id",
+          "state",
+          "locally_modified"
+        ],
+        "title": "ExamSyncStatusItem"
       },
       "ExamUpdate": {
         "properties": {
@@ -21591,6 +24819,215 @@
         ],
         "title": "MaintenanceStatus"
       },
+      "MergePreviewExercise": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "exercise_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Group Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "topic_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Tag"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "latex_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Body"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points",
+            "default": 0.0
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "variant_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Key"
+          },
+          "question_type": {
+            "type": "string",
+            "title": "Question Type",
+            "default": "free_text"
+          },
+          "correct_answers": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Answers"
+          },
+          "penalty": {
+            "type": "number",
+            "title": "Penalty",
+            "default": 0.0
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by_email": {
+            "type": "string",
+            "title": "Shared By Email"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code_withheld": {
+            "type": "boolean",
+            "title": "Code Withheld",
+            "default": false
+          },
+          "order_index": {
+            "type": "integer",
+            "title": "Order Index",
+            "default": 1
+          },
+          "mc_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc Group Id"
+          },
+          "sub_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Index"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "contribution_part_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Part Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shared_by_email"
+        ],
+        "title": "MergePreviewExercise",
+        "description": "An exercise of a merge preview: a readable row, or an exam proposal's part (its files come from the proposal)."
+      },
       "MfaBackupCodesResponse": {
         "properties": {
           "backup_codes": {
@@ -21796,6 +25233,61 @@
         ],
         "title": "ModuleState",
         "description": "One app module for this account (issue #219, app/services/app_modules.py)."
+      },
+      "NetworkInfo": {
+        "properties": {
+          "root_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Root Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "head",
+              "fork",
+              "last_shared"
+            ],
+            "title": "Role",
+            "description": "head: the original; fork: a shared fork with own changes; last_shared: offered while the original is gone and no fork changed."
+          },
+          "head_state": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "own",
+              "unavailable"
+            ],
+            "title": "Head State",
+            "description": "Whether the network's original is shared with the viewer, is the viewer's own, or is no longer shared."
+          },
+          "unchanged_forks": {
+            "type": "integer",
+            "title": "Unchanged Forks",
+            "description": "Shared forks without own changes, folded away.",
+            "default": 0
+          },
+          "forked_from_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forked From Email",
+            "description": "The parent's sharer, only when the parent is itself shared with the viewer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "root_id",
+          "role",
+          "head_state"
+        ],
+        "title": "NetworkInfo",
+        "description": "Clients group a shared view by `root_id`; the head comes first, forks below it."
       },
       "Ok": {
         "properties": {
@@ -24181,6 +27673,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -24192,6 +27694,850 @@
         ],
         "title": "SharedCriterionSheet",
         "description": "A sheet another account shared: read-only, only ever copied; never names its owner."
+      },
+      "SharedExamDetail": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "testart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Testart"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "klasse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klasse"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nr"
+          },
+          "fach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fach"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "lehrernachname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lehrernachname"
+          },
+          "info_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Text"
+          },
+          "grading_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Key"
+          },
+          "name_line": {
+            "type": "boolean",
+            "title": "Name Line",
+            "default": false
+          },
+          "mc_correction_hint": {
+            "type": "boolean",
+            "title": "Mc Correction Hint",
+            "default": false
+          },
+          "page_codes": {
+            "type": "boolean",
+            "title": "Page Codes",
+            "default": false
+          },
+          "print_layout": {
+            "type": "string",
+            "enum": [
+              "duplex",
+              "booklet"
+            ],
+            "title": "Print Layout",
+            "default": "duplex"
+          },
+          "sticker_spots": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "sheet",
+              "a3",
+              "leaf"
+            ],
+            "title": "Sticker Spots",
+            "default": "cover"
+          },
+          "print_mode": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "copies"
+            ],
+            "title": "Print Mode",
+            "default": "stickers"
+          },
+          "paper_style": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "squared",
+              "dotted",
+              "lined"
+            ],
+            "title": "Paper Style",
+            "default": "empty"
+          },
+          "extra_pages": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Extra Pages",
+            "default": 0
+          },
+          "booklet_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Booklet Offset Mm",
+            "default": 0
+          },
+          "digital_grading": {
+            "type": "boolean",
+            "title": "Digital Grading",
+            "default": true
+          },
+          "results_qr_box": {
+            "type": "boolean",
+            "title": "Results Qr Box",
+            "default": false
+          },
+          "cut_corner": {
+            "type": "boolean",
+            "title": "Cut Corner",
+            "default": true
+          },
+          "fold_strip": {
+            "type": "boolean",
+            "title": "Fold Strip",
+            "default": true
+          },
+          "dotted_fields": {
+            "type": "boolean",
+            "title": "Dotted Fields",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
+          "extra_notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "latex_template": {
+            "type": "string",
+            "title": "Latex Template",
+            "default": ""
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by_email": {
+            "type": "string",
+            "title": "Shared By Email"
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "Echo it in a resync request: the content the teacher reviewed."
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ExamVersionResponse"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
+          },
+          "mc_groups": {
+            "items": {
+              "$ref": "#/components/schemas/ExamMcGroupResponse"
+            },
+            "type": "array",
+            "title": "Mc Groups",
+            "default": []
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/SharedExamExercise"
+            },
+            "type": "array",
+            "title": "Exercises",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "id",
+          "shared_by_email",
+          "fingerprint"
+        ],
+        "title": "SharedExamDetail",
+        "description": "Everything a shared exam prints, for the preview and the resync diff."
+      },
+      "SharedExamExercise": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "exercise_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Group Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "topic_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Tag"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "latex_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Body"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points",
+            "default": 0.0
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "variant_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Key"
+          },
+          "question_type": {
+            "type": "string",
+            "title": "Question Type",
+            "default": "free_text"
+          },
+          "correct_answers": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct Answers"
+          },
+          "penalty": {
+            "type": "number",
+            "title": "Penalty",
+            "default": 0.0
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by_email": {
+            "type": "string",
+            "title": "Shared By Email"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code_withheld": {
+            "type": "boolean",
+            "title": "Code Withheld",
+            "default": false
+          },
+          "order_index": {
+            "type": "integer",
+            "title": "Order Index",
+            "default": 1
+          },
+          "mc_group_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mc Group Id"
+          },
+          "sub_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Index"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shared_by_email"
+        ],
+        "title": "SharedExamExercise",
+        "description": "An exercise as placed in a shared exam (read only; copying the exam forks it)."
+      },
+      "SharedExamSummary": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "testart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Testart"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "klasse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Klasse"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "datum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datum"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "reading_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading Minutes"
+          },
+          "nr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nr"
+          },
+          "fach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fach"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "lehrernachname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lehrernachname"
+          },
+          "info_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Text"
+          },
+          "grading_key": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grading Key"
+          },
+          "name_line": {
+            "type": "boolean",
+            "title": "Name Line",
+            "default": false
+          },
+          "mc_correction_hint": {
+            "type": "boolean",
+            "title": "Mc Correction Hint",
+            "default": false
+          },
+          "page_codes": {
+            "type": "boolean",
+            "title": "Page Codes",
+            "default": false
+          },
+          "print_layout": {
+            "type": "string",
+            "enum": [
+              "duplex",
+              "booklet"
+            ],
+            "title": "Print Layout",
+            "default": "duplex"
+          },
+          "sticker_spots": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "sheet",
+              "a3",
+              "leaf"
+            ],
+            "title": "Sticker Spots",
+            "default": "cover"
+          },
+          "print_mode": {
+            "type": "string",
+            "enum": [
+              "stickers",
+              "copies"
+            ],
+            "title": "Print Mode",
+            "default": "stickers"
+          },
+          "paper_style": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "squared",
+              "dotted",
+              "lined"
+            ],
+            "title": "Paper Style",
+            "default": "empty"
+          },
+          "extra_pages": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Extra Pages",
+            "default": 0
+          },
+          "booklet_offset_mm": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Booklet Offset Mm",
+            "default": 0
+          },
+          "digital_grading": {
+            "type": "boolean",
+            "title": "Digital Grading",
+            "default": true
+          },
+          "results_qr_box": {
+            "type": "boolean",
+            "title": "Results Qr Box",
+            "default": false
+          },
+          "cut_corner": {
+            "type": "boolean",
+            "title": "Cut Corner",
+            "default": true
+          },
+          "fold_strip": {
+            "type": "boolean",
+            "title": "Fold Strip",
+            "default": true
+          },
+          "dotted_fields": {
+            "type": "boolean",
+            "title": "Dotted Fields",
+            "default": false
+          },
+          "font_size": {
+            "type": "integer",
+            "enum": [
+              10,
+              11,
+              12
+            ],
+            "title": "Font Size",
+            "default": 10
+          },
+          "extra_notes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtraNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "title": "Exercise Count",
+            "default": 0
+          },
+          "total_points": {
+            "type": "number",
+            "title": "Total Points",
+            "default": 0.0
+          },
+          "version_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Version Labels",
+            "default": []
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by_email": {
+            "type": "string",
+            "title": "Shared By Email"
+          },
+          "network": {
+            "$ref": "#/components/schemas/NetworkInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "id",
+          "shared_by_email",
+          "network"
+        ],
+        "title": "SharedExamSummary",
+        "description": "Another account's shared exam in the shared view: no owner id, course or retention, only the sharer's e-mail, which they agreed to disclose."
       },
       "SharedExerciseResponse": {
         "properties": {
@@ -24325,6 +28671,16 @@
           "shared_by_email": {
             "type": "string",
             "title": "Shared By Email"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NetworkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
