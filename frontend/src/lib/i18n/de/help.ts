@@ -202,6 +202,10 @@ export const help = {
                 h: 'Gruppen und Nachtermine',
                 p1: 'Mit „+“ neben den Reitern im Schritt Aufgaben legen Sie Gruppe B (bis D) gegen Abschreiben oder einen Nachtermin (N, N2 …) an. Jede Version hat eigene Aufgaben, MC-Blöcke und Seitenumbrüche; Kopfdaten, Layout, Bewertungsmaßstab, Schüler und Ergebnisse bleiben gemeinsam. Der Titel bekommt „– B“, die Seitencodes nennen die Version, und der Scan sortiert jede Seite selbst richtig ein.',
             },
+            share: {
+                h: 'Prüfungen teilen und übernehmen',
+                p1: '„Teilen…“ macht eine ganze Prüfung mit allen Gruppen, Layout und Kopfdaten für jedes Konto dieser Installation sichtbar, zusammen mit Ihrer E-Mail-Adresse; Ihre Aufgaben darin werden auch in der Bibliothek geteilt. Unter „Von anderen geteilt“ in der Prüfungsliste übernehmen Sie eine Prüfung als eigene Kopie; „Aktualisierung verfügbar“ zeigt Änderungen am Original. Schülerdaten und Ergebnisse werden nie geteilt.',
+            },
         },
         scanning: {
             title: 'Scannen & Zuordnen',

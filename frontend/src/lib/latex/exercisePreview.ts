@@ -3,6 +3,7 @@ import type { CompileResult, DrawnPagesRequest } from "#lib/latex/compiler";
 import { exerciseResourceRepository } from "#lib/repositories/exerciseResourceRepository";
 import { getAccountPackages } from "#lib/latex/packageSettings";
 import { exerciseSources } from "#lib/latex/documentBuilder";
+import type { LatexResourceFile } from "#lib/latex/resources";
 
 export interface ExercisePreviewInput {
   /** Compile-cache slot id (exercise id, or the editor's staging id when unsaved). */
@@ -12,6 +13,8 @@ export interface ExercisePreviewInput {
   /** Whose resource files to attach; `staged` ones are inlined. */
   resourceOwnerId: string;
   staged: boolean;
+  /** Inline files in place of the owner's (an exam proposal's part, which no exercise row holds; issue #251). */
+  files?: LatexResourceFile[];
   useLocal: boolean;
   key: CryptoKey | null;
   onStatus?: (status: string) => void;
@@ -54,11 +57,13 @@ export async function compileExercisePreview(input: ExercisePreviewInput & { ang
   const { name, angabeTex, loesungTex, bareLoesungTex } = await prepareExerciseSources(input.name, input.latexBody);
 
   // Staged files are inlined: they may not exist on the server yet.
-  const collected = await exerciseResourceRepository.collectForCompile(
-    [{ id: input.resourceOwnerId, label: name, staged: input.staged }],
-    input.key,
-    input.staged || input.useLocal
-  );
+  const collected = input.files
+    ? { inline: input.files, exerciseIds: [] }
+    : await exerciseResourceRepository.collectForCompile(
+        [{ id: input.resourceOwnerId, label: name, staged: input.staged }],
+        input.key,
+        input.staged || input.useLocal
+      );
   // SyncTeX lets a click on the preview jump to the LaTeX (issue #347).
   const opts = { resources: collected.inline, resourceExerciseIds: collected.exerciseIds, synctex: true };
 

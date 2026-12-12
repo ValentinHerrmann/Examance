@@ -1,10 +1,11 @@
 <script lang="ts">
   /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): the account's library for presentations and projects, and the sheets other accounts share (copy and resync). */
   import { onMount } from "svelte";
-  import { faClipboardList } from "@fortawesome/free-solid-svg-icons";
+  import { faClipboardList, faCodeBranch } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Menu, MenuItem, PageHeader, PageShell, Spinner, Tabs, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
+  import ForkNetworkList from "#lib/components/forks/ForkNetworkList.svelte";
   import {
     copyCriterionSheet,
     createCriterionSheet,
@@ -198,7 +199,7 @@
                 {#if sheet.isPublic}
                   <Button size="sm" variant="text" icon={actionIcons.share} disabled={busy} onClick={() => share(sheet, false)}>{$t("rubrics.actions.unshare")}</Button>
                 {:else if sharingOn}
-                  <Button size="sm" variant="text" icon={actionIcons.share} disabled={busy || !!sheet.copiedFromId} title={sheet.copiedFromId ? $t("rubrics.copyNotShareable") : undefined} onClick={() => share(sheet, true)}>{$t("rubrics.actions.share")}</Button>
+                  <Button size="sm" variant="text" icon={actionIcons.share} disabled={busy} onClick={() => share(sheet, true)}>{$t("rubrics.actions.share")}</Button>
                 {/if}
                 <Button size="sm" variant="text" severity="danger" icon={actionIcons.delete} disabled={busy} onClick={() => (deleting = sheet)}>{$t("rubrics.actions.delete")}</Button>
               </div>
@@ -209,18 +210,22 @@
     {:else if (shared ?? []).length === 0}
       <p class="text-muted">{$t("rubrics.sharedEmpty")}</p>
     {:else}
-      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {#each shared ?? [] as sheet (sheet.id)}
+      <!-- Grouped by fork network (issue #251); a sheet's network never names anyone. -->
+      <ForkNetworkList items={shared ?? []} networkOf={(s) => s.network} keyOf={(s) => s.id}>
+        {#snippet item(sheet, role)}
           <Card class="flex min-w-0 flex-col gap-2">
-            <h2 class="m-0 truncate text-base font-semibold">{sheet.name}</h2>
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 class="m-0 min-w-0 flex-1 truncate text-base font-semibold">{sheet.name}</h2>
+              {#if role === "fork"}<Badge icon={faCodeBranch}>{$t("forks.fork")}</Badge>{/if}
+            </div>
             <p class="m-0 text-sm text-muted">{summary(sheet.content)}</p>
             <div class="mt-auto flex flex-wrap gap-1">
               <Button size="sm" variant="outlined" icon={actionIcons.add} disabled={busy} onClick={() => copy(sheet)}>{$t("rubrics.actions.copy")}</Button>
               <Button size="sm" variant="text" icon={actionIcons.print} disabled={busy} onClick={() => print(sheet)}>{$t("rubrics.actions.print")}</Button>
             </div>
           </Card>
-        {/each}
-      </div>
+        {/snippet}
+      </ForkNetworkList>
     {/if}
   {/if}
 </PageShell>

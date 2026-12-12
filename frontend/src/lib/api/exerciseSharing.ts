@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
 import { api } from './client';
 
 /** Another account's shared row, mapped like an own one, plus who shared it. */
@@ -9,6 +10,8 @@ export interface SharedExercise {
   exercise: ExerciseRecord;
   sharedByEmail: string;
   sharedAt?: string;
+  /** The fork network of the row's group (issue #251); null for a row without a group. */
+  network: NetworkInfo | null;
 }
 
 export type SyncState = 'up_to_date' | 'update_available' | 'source_unavailable';
@@ -36,7 +39,12 @@ export interface ResyncPreview {
 }
 
 function toShared(raw: any): SharedExercise {
-  return { exercise: mapApiToExerciseRecord(raw), sharedByEmail: raw.shared_by_email, sharedAt: raw.shared_at ?? undefined };
+  return {
+    exercise: mapApiToExerciseRecord(raw),
+    sharedByEmail: raw.shared_by_email,
+    sharedAt: raw.shared_at ?? undefined,
+    network: mapNetwork(raw.network),
+  };
 }
 
 /** Everything other accounts currently share (filtered and paged on the client). */
@@ -117,14 +125,10 @@ export async function applyResync(
   return rows.map(mapApiToExerciseRecord);
 }
 
-/** Shares (or stops sharing) every own exercise group; copies of others' groups are skipped. */
-export async function bulkSetSharing(shared: boolean): Promise<{ groups: number; skippedCopies: number }> {
-  const res = await api.post<{ groups: number; skipped_copies: number }>(
-    '/exercises/sharing/bulk',
-    { shared },
-    { silentError: true },
-  );
-  return { groups: res.groups, skippedCopies: res.skipped_copies };
+/** Shares (or stops sharing) every own exercise group, forks included. */
+export async function bulkSetSharing(shared: boolean): Promise<{ groups: number }> {
+  const res = await api.post<{ groups: number }>('/exercises/sharing/bulk', { shared }, { silentError: true });
+  return { groups: res.groups };
 }
 
 /** Pauses (hides everything shared, keeping each choice) or resumes this account's sharing. */
@@ -142,7 +146,7 @@ export async function markShareAsked(groupId: string): Promise<void> {
   await api.post(`/exercises/groups/${groupId}/share-asked`, undefined, { silentError: true });
 }
 
-/** Detaches a copied group from its source; the content stays. */
+/** Detaches a fork from its source; the content stays and it becomes its own original. */
 export async function unlinkSource(groupId: string): Promise<void> {
   await api.delete(`/exercises/groups/${groupId}/source`, { silentError: true });
 }

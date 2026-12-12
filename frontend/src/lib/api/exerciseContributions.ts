@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord } from '#lib/db/schema';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
+import type { LatexResourceFile } from '#lib/latex/resources';
 import { api } from './client';
 
 export type ContributionStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
@@ -10,7 +11,8 @@ export interface ContributionSummary {
   id: string;
   direction: 'incoming' | 'outgoing';
   exerciseName: string | null;
-  kind: 'version' | 'variant';
+  /** `group`: an exercise an exam proposal adds (issue #251). */
+  kind: 'version' | 'variant' | 'group';
   variantKey: string | null;
   message: string | null;
   status: ContributionStatus;
@@ -35,10 +37,13 @@ export interface PendingForGroup {
 export interface ContributionFile {
   filename: string;
   change: 'added' | 'removed' | 'changed' | 'unchanged';
+  /** The proposed file; null for one the proposal removes. */
+  resourceId: string | null;
 }
 
 export interface ContributionDetail extends ContributionSummary {
   latexBody: string | null;
+  maxPoints: number;
   /** Author only: the current row the proposal applies to (null for a new variant). */
   base: ExerciseRecord | null;
   files: ContributionFile[];
@@ -78,14 +83,29 @@ export async function loadContributionSummary(): Promise<{ incomingPending: numb
   };
 }
 
-export async function loadContribution(id: string): Promise<ContributionDetail> {
-  const raw = await api.get<any>(`/exercises/contributions/${id}`, { silentError: true });
+/** Pure: one proposal detail; also the exercise parts of an exam proposal. */
+export function mapContributionDetail(raw: any): ContributionDetail {
   return {
     ...toSummary(raw),
     latexBody: raw.latex_body ?? null,
+    maxPoints: Number(raw.max_points ?? 0),
     base: raw.base ? mapApiToExerciseRecord(raw.base) : null,
-    files: (raw.files as any[]).map((f) => ({ filename: f.filename, change: f.change })),
+    files: ((raw.files ?? []) as any[]).map((f) => ({ filename: f.filename, change: f.change, resourceId: f.resource_id ?? null })),
   };
+}
+
+/** The proposed files' bytes, for compiling a proposal (issue #251); `path` is where the proposal serves them (`/exercises/contributions/{id}/resources` or an exam part's). */
+export async function loadContributionFiles(path: string, files: ContributionFile[]): Promise<LatexResourceFile[]> {
+  const out: LatexResourceFile[] = [];
+  for (const f of files) {
+    if (!f.resourceId) continue;
+    out.push({ filename: f.filename, content: new Uint8Array(await api.getBinary(`${path}/${f.resourceId}`, { silentError: true })) }); // NOSONAR: one file at a time keeps memory bounded
+  }
+  return out;
+}
+
+export async function loadContribution(id: string): Promise<ContributionDetail> {
+  return mapContributionDetail(await api.get<any>(`/exercises/contributions/${id}`, { silentError: true }));
 }
 
 /** Proposes variants of an own linked copy (changed ones as versions, added ones as variants). */

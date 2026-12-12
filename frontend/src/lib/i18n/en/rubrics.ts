@@ -13,7 +13,7 @@ export const rubrics: Translations['rubrics'] = {
     modeGrades: 'Grade per criterion',
     summary: '{grades} grade(s), {rows} rows',
     shared: 'Shared',
-    copied: 'Copy',
+    copied: 'Fork',
     updateAvailable: 'New version available',
     actions: {
         useInCourse: 'Use in course…',
@@ -27,7 +27,6 @@ export const rubrics: Translations['rubrics'] = {
         print: 'Print blank sheet',
     },
     copyName: '{name} (copy)',
-    copyNotShareable: 'A copy taken from someone else cannot be shared as your own sheet.',
     deleteTitle: 'Delete criterion sheet?',
     deleteMessage: '“{name}” goes to the trash for {days} days. Grades given with this sheet stay.',
     resyncTitle: 'Overwrite your changes?',

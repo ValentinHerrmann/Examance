@@ -88,6 +88,21 @@ async def test_content_with_duplicate_ids_or_falling_levels_is_refused(
     assert (await client.post(URL, json={"name": "x", "content": content})).status_code == 422
 
 
+async def test_patch_with_a_stale_expected_updated_at_is_refused(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """The connector's read-modify-write never overwrites a sheet changed meanwhile (#440)."""
+    await sign_in(client, db, unique_email("sheet-stale"))
+    sheet = await _create(client)
+    url = f"{URL}/{sheet['id']}"
+    stale = await client.patch(url, json={"name": "B", "expected_updated_at": "2000-01-01T00:00:00Z"})
+    assert stale.status_code == 412, stale.text
+    assert stale.headers.get("code") == "ERR_SEALED_ROW_STALE"
+    ok = await client.patch(url, json={"name": "B", "expected_updated_at": sheet["updated_at"]})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["name"] == "B"
+
+
 async def test_delete_goes_to_the_trash_and_restores(client: AsyncClient, db: AsyncSession) -> None:
     await sign_in(client, db, unique_email("sheet-trash"))
     sheet = await _create(client)
@@ -114,9 +129,10 @@ async def test_share_copy_and_resync(client_factory, db: AsyncSession) -> None:
     assert (await other.patch(f"{URL}/{sheet['id']}", json={"name": "x"})).status_code == 404
     copy = (await other.post(f"{URL}/{sheet['id']}/copy")).json()
     assert copy["copied_from_id"] == sheet["id"]
-    # A copy is never shared as one's own.
-    refused = await other.put(f"{URL}/{copy['id']}/sharing", json={"shared": True})
-    assert refused.status_code == 403
+    # A fork may be shared again (issue #251); unchanged, it only counts under its original.
+    forked = await other.put(f"{URL}/{copy['id']}/sharing", json={"shared": True})
+    assert forked.status_code == 200, forked.text
+    assert copy["id"] not in [s["id"] for s in (await owner.get(f"{URL}/shared")).json()]
     # The source changes: the copy sees an update and takes it.
     await owner.patch(f"{URL}/{sheet['id']}", json={"content": _content(title="Vollständig?")})
     listed = (await other.get(URL)).json()

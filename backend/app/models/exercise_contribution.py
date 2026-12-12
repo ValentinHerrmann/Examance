@@ -25,14 +25,21 @@ class ExerciseContribution(Base):
     contributor_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    source_group_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("exercise_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    # The owner's group; None for a part of an exam proposal whose exercise has no group or is new.
+    source_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exercise_groups.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    # Set for an exercise part of an exam proposal (issue #251): decided only with it, never listed on its own.
+    exam_contribution_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("exam_contributions.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    # Name of a "group" part: the exercise group accepting it creates.
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # No FKs: the rows may be superseded or deleted; the proposal must outlive that.
     target_exercise_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     from_exercise_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     kind: Mapped[str] = mapped_column(
-        Enum("version", "variant", name="contribution_kind"), nullable=False
+        Enum("version", "variant", "group", name="contribution_kind"), nullable=False
     )
     variant_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
     latex_body: Mapped[str | None] = mapped_column(Text, nullable=True)

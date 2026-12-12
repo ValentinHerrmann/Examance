@@ -106,6 +106,16 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/criterion-sheets/shared"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/copy"): frozenset({LIBRARY_SHARED}),
     ("POST", f"{_V1}/criterion-sheets/{{sheet_id}}/resync"): frozenset({LIBRARY_SHARED}),
+    # Shared exams (issue #251): browse, read, fork and resync forks; sharing stays the teacher's consent.
+    ("GET", f"{_V1}/exams/shared"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/exams/shared/{{exam_id}}"): frozenset({LIBRARY_SHARED}),
+    ("POST", f"{_V1}/exams/shared/{{exam_id}}/copy"): frozenset({LIBRARY_SHARED}),
+    # Exam proposals (issue #251): read only; proposing and deciding stay in the app.
+    ("GET", f"{_V1}/exam-contributions"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/exam-contributions/{{contribution_id}}"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/exams/sync-status"): frozenset({LIBRARY_SHARED}),
+    ("GET", f"{_V1}/exams/{{exam_id}}/resync-preview"): frozenset({LIBRARY_SHARED}),
+    ("POST", f"{_V1}/exams/{{exam_id}}/resync"): frozenset({LIBRARY_SHARED}),
     # Exams; exercise assignment and order travel in the exam PATCH. No exam DELETE: it takes results with it.
     # `results:read` reads exams too: results mean nothing without their exercises, maxima and grading key.
     ("GET", f"{_V1}/exams"): frozenset({EXAMS_READ, RESULTS_READ}),
@@ -144,13 +154,14 @@ ROUTE_SCOPES: dict[tuple[str, str], frozenset[str]] = {
     ("GET", f"{_V1}/exams/{{exam_id}}/omr-template-pins"): frozenset({SCANS_READ}),
     ("GET", f"{_V1}/statistics"): frozenset({RESULTS_READ}),
     ("GET", f"{_V1}/exams/{{exam_id}}/statistics"): frozenset({RESULTS_READ}),
-    # Courses and gradebook (criterion sheet uses, issue #387), ciphertext only; no deletes, and grades only as suggestions.
+    # Courses and gradebook (criterion sheet uses, issues #387, #440), ciphertext only; grades only as suggestions, items deleted only to the trash and only without grades (routers/gradebook.py).
     ("GET", f"{_V1}/courses"): _COURSE_READ,
     ("GET", f"{_V1}/roster/students"): _COURSE_READ,
     ("GET", f"{_V1}/roster/enrolments"): _COURSE_READ,
     ("GET", f"{_V1}/gradebook/items"): frozenset({GRADEBOOK_READ, PARTICIPATION_READ}),
     ("GET", f"{_V1}/gradebook/entries"): frozenset({GRADEBOOK_READ}),
     ("PUT", f"{_V1}/gradebook/items/{{item_id}}"): frozenset({GRADEBOOK_WRITE}),
+    ("DELETE", f"{_V1}/gradebook/items/{{item_id}}"): frozenset({GRADEBOOK_WRITE}),
     ("PUT", f"{_V1}/gradebook/entries/{{entry_id}}"): frozenset({GRADES_SUGGEST}),
     # Seating plans (issue #389): sealed in the course record, resealed only with expected_updated_at; rooms are plaintext geometry.
     ("PATCH", f"{_V1}/courses/{{course_id}}"): frozenset({SEATING_WRITE}),

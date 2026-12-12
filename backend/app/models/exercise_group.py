@@ -25,9 +25,11 @@ class ExerciseGroup(Base):
     topic_tag: Mapped[str | None] = mapped_column(String(200), nullable=True, index=True)
     grade: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     subject: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
-    # The shared group this one was copied from (resync link). No FK: see Exercise provenance.
+    # The direct parent this fork was copied from (resync link). No FK: see Exercise provenance.
     source_group_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
-    # Set by copy and never cleared (not even by unlink): a copy is not re-shared as one's own.
+    # The network root at fork time (no FK); used only when the parent chain is cut (services/fork_network.py).
+    network_root_group_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    # When the group was forked; kept by duplicates and unlink, informational only since forks may be shared (#251).
     copied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

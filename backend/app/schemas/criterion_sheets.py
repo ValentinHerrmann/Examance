@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
+from app.schemas.fork_network import NetworkInfo
+
 TeamMode = Literal["common", "individual", "commonDeviation"]
 _ID = Field(min_length=1, max_length=64)
 _TITLE = Field(max_length=300)
@@ -74,6 +76,8 @@ class CriterionSheetPatch(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     content: RubricContent | None = None
+    #: `updated_at` the writer read; a differing stored value answers 412 `ERR_SEALED_ROW_STALE` (the connector always sends it).
+    expected_updated_at: datetime | None = None
 
 
 class CriterionSheetSharing(BaseModel):
@@ -108,3 +112,5 @@ class SharedCriterionSheet(BaseModel):
     name: str
     content: RubricContent
     updated_at: datetime
+    # Where it sits among the forks of one original (issue #251); never names anyone.
+    network: NetworkInfo | None = None

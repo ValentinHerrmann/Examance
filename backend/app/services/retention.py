@@ -14,6 +14,7 @@ from app.database import AsyncSessionLocal
 from app.models.account_deletion_request import AccountDeletionRequest
 from app.models.audit_log import AuditLog
 from app.models.exam import Exam
+from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import (
     ExerciseContribution,
@@ -79,6 +80,35 @@ async def _stamp_purged_results(
             .where(Exam.id.in_(exam_ids), Exam.deleted_at.is_(None))
             .values(results_purged_at=now)
         )
+
+
+def _proposal_filter(model: type[ExerciseContribution] | type[ExamContribution], now: datetime) -> ColumnElement[bool]:
+    """Decided proposals past their retention and pending ones past their maximum age."""
+    return or_(
+        and_(
+            model.status != "pending",
+            model.decided_at < now - timedelta(days=settings.CONTRIBUTION_RETENTION_DAYS),
+        ),
+        and_(
+            model.status == "pending",
+            model.created_at < now - timedelta(days=settings.CONTRIBUTION_PENDING_MAX_DAYS),
+        ),
+    )
+
+
+async def _purge_exam_proposals(db: AsyncSession, flt: ColumnElement[bool], count: int) -> None:
+    """Delete expired exam proposals with their exercise parts and files (issue #251)."""
+    if not count:
+        return
+    # Parts and their files first: SQLite (tests) does not enforce the ON DELETE CASCADE.
+    parts = select(ExerciseContribution.id).where(
+        ExerciseContribution.exam_contribution_id.in_(select(ExamContribution.id).where(flt))
+    )
+    await db.execute(
+        delete(ExerciseContributionResource).where(ExerciseContributionResource.contribution_id.in_(parts))
+    )
+    await db.execute(delete(ExerciseContribution).where(ExerciseContribution.id.in_(parts)))
+    await db.execute(delete(ExamContribution).where(flt))
 
 
 async def run(*, dry_run: bool = False) -> int:
@@ -152,21 +182,11 @@ async def run(*, dry_run: bool = False) -> int:
         stale_pending = list(stale_pending_res.scalars().all())
 
         # 8. Exercise proposals: decided ones (payload cleared at decision) and stale pending ones.
-        contribution_filter = or_(
-            and_(
-                ExerciseContribution.status != "pending",
-                ExerciseContribution.decided_at < now - timedelta(
-                    days=settings.CONTRIBUTION_RETENTION_DAYS
-                ),
-            ),
-            and_(
-                ExerciseContribution.status == "pending",
-                ExerciseContribution.created_at < now - timedelta(
-                    days=settings.CONTRIBUTION_PENDING_MAX_DAYS
-                ),
-            ),
-        )
+        contribution_filter = _proposal_filter(ExerciseContribution, now)
         expired_contribution_count = await _count(db, ExerciseContribution, contribution_filter)
+        # 8b. Exam proposals (issue #251), by the same rule; their exercise parts go with them.
+        exam_contribution_filter = _proposal_filter(ExamContribution, now)
+        expired_exam_contribution_count = await _count(db, ExamContribution, exam_contribution_filter)
 
         # 10. Layout reports (plaintext shared with the admins), resolved or not.
         report_filter = LayoutReport.created_at < now - timedelta(
@@ -215,6 +235,7 @@ async def run(*, dry_run: bool = False) -> int:
             + len(stale_pending)
             + expired_deletion_count
             + expired_contribution_count
+            + expired_exam_contribution_count
             + expired_report_count
             + len(purge_exam_ids)
             + stale_refresh_count
@@ -291,6 +312,8 @@ async def run(*, dry_run: bool = False) -> int:
                 )
             )
             await db.execute(delete(ExerciseContribution).where(contribution_filter))
+
+        await _purge_exam_proposals(db, exam_contribution_filter, expired_exam_contribution_count)
 
         if expired_report_count:
             await db.execute(

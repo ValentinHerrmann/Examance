@@ -120,11 +120,21 @@ Der Schalter **Alle Fachpakete immer laden** (wird sofort gespeichert) lässt je
 
 ## Neue Aufgaben teilen {#share-default}
 
-*Gespeichert mit Ihrem Konto; nur sichtbar, wenn Ihr Konto teilen darf.* Nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt Examance einmal, ob Sie sie teilen möchten (siehe [Aufgaben teilen](./sharing#ask-after-save)). Hier wählen Sie:
+*Gespeichert mit Ihrem Konto; nur sichtbar, wenn Ihr Konto teilen darf.* Nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt Examance einmal, ob Sie sie teilen möchten (siehe [Aufgaben und Prüfungen teilen](./sharing#ask-after-save)). Hier wählen Sie:
 
 - **Jedes Mal fragen** (Standard): Die Frage erscheint einmal pro Aufgabe.
 - **Immer teilen**: Neue Aufgaben werden ohne Nachfrage geteilt. Dafür bestätigen Sie, dass Ihre Aufgaben keine personenbezogenen Daten von Schülerinnen und Schülern enthalten und Sie sie weitergeben dürfen.
 - **Nie teilen**: Es wird nicht gefragt; teilen können Sie weiterhin in der Bibliothek.
+
+Eigene Aufgaben, die Sie zu einer [geteilten Prüfung](./sharing#share-exam) hinzufügen, folgen derselben Wahl; bei **Jedes Mal fragen** wird bei jeder hinzugefügten Aufgabe gefragt.
+
+## Neue Prüfungen teilen {#share-exam-default}
+
+*Gespeichert mit Ihrem Konto; nur sichtbar, wenn Ihr Konto teilen darf.* Nach dem Anlegen einer neuen Prüfung fragt Examance einmal, ob Sie sie teilen möchten (siehe [Eine Prüfung teilen](./sharing#share-exam)). Hier wählen Sie:
+
+- **Jedes Mal fragen** (Standard): Die Frage erscheint einmal pro neuer Prüfung.
+- **Immer teilen**: Neue Prüfungen werden ohne Nachfrage geteilt, mit derselben Bestätigung wie oben.
+- **Nie teilen**: Es wird nicht gefragt; teilen können Sie weiterhin in der Prüfungsliste.
 
 ## Räume {#rooms}
 

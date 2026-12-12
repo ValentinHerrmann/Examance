@@ -1,4 +1,4 @@
-/** Courses and criterion sheet uses (issue #387, docs/dev/criterion_sheets.md "Agent tools"): `gradebook:read` reads courses, students, plans and grades; `gradebook:write` puts a library sheet into a course and edits its plan; `grades:suggest` writes criterion SUGGESTIONS the teacher confirms per student. Never deletes, never touches the teacher's own grades. */
+/** Courses and criterion sheet uses (issue #387, docs/dev/criterion_sheets.md "Agent scopes"): `gradebook:read` reads courses, students, plans and grades; `gradebook:write` puts a library sheet into a course and edits its plan (more use edits in `sheetUses.ts`, #440); `grades:suggest` writes criterion SUGGESTIONS the teacher confirms per student. Never writes, rewrites or deletes a grade; deletes only ungraded sheet uses, to the trash. */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { GradeEntryRecord, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent, RubricRow } from '#lib/db/schema';
@@ -7,8 +7,9 @@ import { countsRow, gradeOf, levelsOf, rowsOf, rubricProgress, teamCells, teamMo
 import { formatEntry } from '#lib/gradebook/scales';
 import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuffled, type PlanRow, type SheetPlan } from '#lib/gradebook/sheetPlan';
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
-import { activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
+import { RUBRIC_TYPES, activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
+import { registerSheetUseTools } from './sheetUses';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 const nameOf = (book: CourseBook, sid: string) => book.members.find((m) => m.student.id === sid)?.student.studentName ?? `Student ${sid.slice(0, 8)}`;
@@ -213,8 +214,6 @@ export function planSuggestion(book: CourseBook, items: GradeItemRecord[], rows:
 
 // --- registration ----------------------------------------------------------------------------------
 
-const RUBRIC_TYPES = ['presentation', 'project', 'practical', 'abfrage', 'other'] as const;
-
 /** Scopes that read courses and their students (gradebook, seating plans, participation). */
 const COURSE_SCOPES = ['gradebook:read', 'seating:read', 'participation:read'] as const;
 
@@ -386,6 +385,9 @@ function registerSuggestTool(ctx: StudentContext): void {
 export function registerGradebookTools(ctx: StudentContext): void {
   if (COURSE_SCOPES.some((s) => ctx.requested.has(s))) registerCourseTools(ctx);
   if (ctx.requested.has('gradebook:read')) registerReadTools(ctx);
-  if (ctx.requested.has('gradebook:write')) registerWriteTools(ctx);
+  if (ctx.requested.has('gradebook:write')) {
+    registerWriteTools(ctx);
+    registerSheetUseTools(ctx);
+  }
   if (ctx.requested.has('grades:suggest')) registerSuggestTool(ctx);
 }

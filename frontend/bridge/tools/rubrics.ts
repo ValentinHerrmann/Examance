@@ -1,6 +1,7 @@
-/** Criterion-sheet tools (`rubrics:read`, `rubrics:write`; shared ones with `library:shared`, issue #387): the account's library of sheets for presentations and projects. Sheets hold no student data. */
+/** Criterion-sheet tools (`rubrics:read`, `rubrics:write`; shared ones with `library:shared`, issues #387, #440): the account's library of sheets for presentations and projects. Sheets hold no student data. */
 import { z } from 'zod';
 import type { RubricContent } from '#lib/db/schema';
+import { applyRubricOps, type RubricOp } from '#lib/gradebook/rubricEdit';
 import { validateRubric } from '#lib/gradebook/rubrics';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, has, idPart, READ_TOOL, type ToolContext } from './common';
@@ -28,6 +29,36 @@ const contentSchema = z
       .describe('Each grade becomes its own gradebook column; most sheets have one.'),
   })
   .describe('The sheet. Ids are free short strings, unique within the sheet.');
+
+const rowFields = row.omit({ id: true });
+const rowPatch = z
+  .object({
+    kind: z.enum(['criterion', 'comment']).optional(),
+    title: z.string().min(1).max(500).optional(),
+    description: z.string().max(4000).nullable().optional(),
+    levelTexts: z.array(z.string().max(1000)).nullable().optional(),
+    factor: z.number().nullable().optional(),
+    weight: z.number().min(0).nullable().optional(),
+    scored: z.boolean().nullable().optional(),
+    teamMode: z.enum(['common', 'individual', 'commonDeviation']).nullable().optional(),
+  })
+  .describe('Only the fields to change; null removes an optional field (factor/weight back to 1, team mode back to the default).');
+/** Piecewise edits (`rubricEdit.ts`); ids of new parts are generated unless given. */
+const editOp = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('setMode'), mode: z.enum(['points', 'grades']).describe('Switching to points keeps the levels or sets 0–3.') }),
+  z.object({ op: z.literal('setLevels'), levels: z.array(z.number()).min(1).describe('Points mode: ascending.') }),
+  z.object({ op: z.literal('setIntro'), intro: z.string().max(4000).describe('"" removes it.') }),
+  z.object({ op: z.literal('addGrade'), title: z.string().min(1).max(500), id: z.string().min(1).optional(), index: z.number().int().min(0).optional() }).describe('A new gradebook column; add sections and rows to it in the same call.'),
+  z.object({ op: z.literal('updateGrade'), gradeId: z.string(), title: z.string().min(1).max(500) }),
+  z.object({ op: z.literal('removeGrade'), gradeId: z.string() }),
+  z.object({ op: z.literal('addSection'), gradeId: z.string(), title: z.string().max(500), id: z.string().min(1).optional(), teamMode, index: z.number().int().min(0).optional() }),
+  z.object({ op: z.literal('updateSection'), sectionId: z.string(), title: z.string().max(500).optional(), teamMode: z.enum(['common', 'individual', 'commonDeviation']).nullable().optional().describe('null: the rows decide again.') }),
+  z.object({ op: z.literal('removeSection'), sectionId: z.string() }),
+  z.object({ op: z.literal('addRow'), sectionId: z.string(), row: rowFields.extend({ id: z.string().min(1).optional() }), index: z.number().int().min(0).optional() }),
+  z.object({ op: z.literal('updateRow'), rowId: z.string(), fields: rowPatch }),
+  z.object({ op: z.literal('removeRow'), rowId: z.string() }),
+  z.object({ op: z.literal('move'), id: z.string().describe('A grade, section or row.'), index: z.number().int().min(0).describe('Position in the target list, 0 = first.'), toParentId: z.string().optional().describe('A section into another grade (grade id), a row into another section (section id).') }),
+]);
 
 /** Rejects a sheet the app would refuse, with the reason. */
 function checked(content: unknown): RubricContent {
@@ -59,6 +90,28 @@ export function registerRubricTools(ctx: ToolContext): void {
       ({ sheet_id, name, content }) =>
         answer(ctx, 'rubric_update', async () => brief(await api.patch(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content: checked(content) } : {}) }))),
     );
+    server.registerTool(
+      'rubric_edit',
+      {
+        title: 'Edit parts of a criterion sheet',
+        description: 'Applies edits in order (mode, levels, intro, add/change/remove/move grades, sections and rows) without resending the whole sheet; nothing is saved when one fails or the result is invalid. Ids from rubric_get. Grades already given are not changed.',
+        inputSchema: { sheet_id: z.string(), name: z.string().min(1).max(200).optional(), ops: z.array(editOp).max(50) },
+      },
+      ({ sheet_id, name, ops }) =>
+        answer(ctx, 'rubric_edit', async () => {
+          const sheet = await api.get<{ content: RubricContent; updated_at: string }>(`/criterion-sheets/${idPart(sheet_id)}`);
+          const content = ops.length ? checked(applyRubricOps(sheet.content, ops as RubricOp[])) : undefined;
+          if (!content && !name) throw new Error('nothing to change');
+          const saved = await api.patch<any>(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content } : {}), expected_updated_at: sheet.updated_at });
+          return { ...brief(saved), content: saved.content };
+        }),
+    );
+    server.registerTool('rubric_duplicate', { title: 'Duplicate a criterion sheet', description: 'Copies an own sheet into a new one, e.g. to make a variant.', inputSchema: { sheet_id: z.string(), name: z.string().min(1).max(200).optional().describe('Default: "<name> (copy)".') } }, ({ sheet_id, name }) =>
+      answer(ctx, 'rubric_duplicate', async () => {
+        const sheet = await api.get<{ name: string; content: RubricContent }>(`/criterion-sheets/${idPart(sheet_id)}`);
+        return brief(await api.post('/criterion-sheets', { name: name ?? `${sheet.name} (copy)`.slice(0, 200), content: sheet.content }));
+      }),
+    );
     server.registerTool('rubric_delete', { title: 'Delete a criterion sheet', description: 'Moves a sheet to the trash (restorable there).', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_delete', async () => {
         await api.delete(`/criterion-sheets/${idPart(sheet_id)}`, trashHeaders({ group: newTrashGroup() }));
@@ -68,7 +121,7 @@ export function registerRubricTools(ctx: ToolContext): void {
   }
   if (has(ctx, 'library:shared')) {
     server.registerTool('rubrics_shared_search', { title: 'Shared criterion sheets', description: 'Criterion sheets other teachers of this installation shared. Read-only: copy one with rubric_copy.', inputSchema: {}, ...READ_TOOL }, () =>
-      answer(ctx, 'rubrics_shared_search', async () => (await api.get<any[]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content }))),
+      answer(ctx, 'rubrics_shared_search', async () => (await api.get<any[]>('/criterion-sheets/shared')).map((s) => ({ id: s.id, name: s.name, content: s.content, network: s.network ?? null }))),
     );
     server.registerTool('rubric_copy', { title: 'Copy a shared criterion sheet', description: 'Copies a shared sheet into the own library.', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_copy', async () => brief(await api.post(`/criterion-sheets/${idPart(sheet_id)}/copy`))),

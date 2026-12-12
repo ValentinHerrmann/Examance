@@ -6,6 +6,7 @@
   import { get } from "svelte/store";
   import { awaitSessionReady, isUnlocked, sessionStore } from "#lib/stores/session";
   import { examRepository } from "#lib/repositories/examRepository";
+  import { askToShareExam } from "#lib/exercise-library/askToShare";
   import { getPresetCutoffs } from "#lib/analytics/gradingKey";
   import type { ExamRecord, GradingKeyConfig } from "#lib/db/schema";
   import { t, translate } from "#lib/i18n";
@@ -85,6 +86,8 @@
     };
     try {
       await examRepository.create(exam, { exercise_links: [], mc_groups: [] });
+      // Asked once per new exam (issue #251); the root layout's host shows it over the next page.
+      void askToShareExam(exam.id, exam.title ?? "");
       await goto(`/exam/${exam.id}/content?library=open`);
     } catch (err) {
       error = translate("exam.metadataEditor.createFailed") + (err instanceof Error ? ` ${err.message}` : "");

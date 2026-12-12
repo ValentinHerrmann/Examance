@@ -122,6 +122,20 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     ...(raw.results_purged_at ? { resultsPurgedAt: raw.results_purged_at } : {}),
     isFavorite: (raw.is_favorite ?? raw.isFavorite) === true,
     ...((raw.archived_at ?? raw.archivedAt) ? { archivedAt: raw.archived_at ?? raw.archivedAt } : {}),
+    ...sharingFields(raw),
+  };
+}
+
+/** Sharing state and fork provenance (issue #251); read-only here, the server owns them. */
+function sharingFields(raw: any): Pick<ExamRecord, 'isShared' | 'sharedAt' | 'shareAskedAt' | 'copiedFromExamId'> {
+  const sharedAt = raw.shared_at ?? raw.sharedAt;
+  const askedAt = raw.share_asked_at ?? raw.shareAskedAt;
+  const parent = raw.copied_from_exam_id ?? raw.copiedFromExamId;
+  return {
+    isShared: (raw.is_public ?? raw.isShared) === true,
+    ...(sharedAt ? { sharedAt } : {}),
+    ...(askedAt ? { shareAskedAt: askedAt } : {}),
+    ...(parent ? { copiedFromExamId: String(parent) } : {}),
   };
 }
 

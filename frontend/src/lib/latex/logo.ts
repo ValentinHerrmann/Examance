@@ -1,6 +1,7 @@
 /** Exam header logos (issue #46). The account stores one logo; an exam follows it, prints none, or prints its own. The compile places it next to `main.tex` as `examance-logo.<ext>` and `Schulaufgabe.sty` prints whichever exists, so the LaTeX never names it. Mirrored by `backend/app/services/logo.py` (limits, types, names); the local engine gets the bytes from here. */
 import { api } from '#lib/api/client';
 import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
+import { sha256Hex } from '#lib/crypto/hex';
 import type { TranslationKey } from '#lib/i18n';
 import type { LatexResourceFile } from './resources';
 
@@ -41,8 +42,10 @@ export interface CompileLogo {
   examId: string | null;
   /** Changes whenever the printed logo does, so cached PDFs with an old logo are not reused. */
   fingerprint: string;
-  /** Present for local compiles only. */
+  /** Present for local compiles only, and for `inline` logos. */
   file?: LatexResourceFile;
+  /** The server cannot resolve it (an exam proposal's logo, issue #251): `file` goes to the server as a resource. */
+  inline?: boolean;
 }
 
 /** An exam's logo choice staged in the metadata editor, applied on save with `setExamLogo`. */
@@ -164,6 +167,21 @@ export async function resolveCompileLogo(
     console.warn('[logo] Could not load the exam logo; compiling without it.', err);
     return undefined;
   }
+}
+
+/** The logo of a shared exam's preview (issue #251), from bytes the shared endpoint gave; the server engine resolves the same logo for an exam shared with the viewer. */
+export async function sharedExamCompileLogo(examId: string, bytes: Uint8Array | null, useLocal: boolean): Promise<CompileLogo | undefined> {
+  if (!bytes) return undefined;
+  const fingerprint = `shared:${await sha256Hex(bytes)}`;
+  if (!useLocal) return { examId, fingerprint };
+  return { examId, fingerprint, file: { filename: logoFilename(sniffLogoMime(bytes)), content: bytes } };
+}
+
+/** A logo the server cannot resolve by exam (an exam proposal's, issue #251): its bytes go to both engines. */
+export async function inlineCompileLogo(bytes: Uint8Array | null): Promise<CompileLogo | undefined> {
+  if (!bytes) return undefined;
+  const file = { filename: logoFilename(sniffLogoMime(bytes)), content: bytes };
+  return { examId: null, fingerprint: `inline:${await sha256Hex(bytes)}`, file, inline: true };
 }
 
 /** Drops downloaded logo bytes (e.g. on lock). */
