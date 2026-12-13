@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import type { ArtemisQuiz, ArtemisScore } from '../../src/lib/api/integrations';
+import { translate } from '../../src/lib/i18n';
 
 const quizzes: ArtemisQuiz[] = [
   { id: 7, title: 'Quiz 1', max_points: 4, release_date: null, start_date: '2026-10-15T08:00:00Z', due_date: null },
@@ -23,16 +24,16 @@ describe('ArtemisQuizPicker', () => {
   it('lists the loaded quizzes without crashing and hands over the picked one with its scores (regression: unset boxes threw)', async () => {
     const onLoaded = vi.fn();
     const { getByLabelText, getByRole, findAllByRole } = render(ArtemisQuizPicker, { onLoaded });
-    await fireEvent.input(getByLabelText('Kurs-ID'), { target: { value: '42' } });
-    await fireEvent.input(getByLabelText('Artemis-Token'), { target: { value: 'token' } });
-    await fireEvent.click(getByRole('button', { name: 'Quizze laden' }));
+    await fireEvent.input(getByLabelText(translate('lms.artemis.courseId')), { target: { value: '42' } });
+    await fireEvent.input(getByLabelText(translate('lms.artemis.token')), { target: { value: 'token' } });
+    await fireEvent.click(getByRole('button', { name: translate('collected.importScores.loadQuizzes') }));
 
     const boxes = await findAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
     expect(boxes.every((b) => !(b as HTMLInputElement).checked)).toBe(true);
 
     await fireEvent.click(boxes[1]);
-    await fireEvent.click(getByRole('button', { name: 'Punkte laden (1)' }));
+    await fireEvent.click(getByRole('button', { name: translate('collected.importScores.loadScores', { count: 1 }) }));
     await waitFor(() => expect(onLoaded).toHaveBeenCalledOnce());
     const [course, picked, loaded] = onLoaded.mock.calls[0];
     expect(course).toMatchObject({ courseId: 42, jwt: 'token' });

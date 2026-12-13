@@ -68,6 +68,7 @@ def test_unknown_names_are_ignored() -> None:
 def test_block_covers_everything_that_needs_it() -> None:
     teacher = Teacher(email="t@example.com", role="teacher", blocked_modules=["courses"])
     assert app_modules.blocked_modules(teacher) == {
+        "collected_grades",
         "courses",
         "gradebook",
         "participation",
