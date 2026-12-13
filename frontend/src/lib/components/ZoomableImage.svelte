@@ -81,25 +81,59 @@
     return { destroy: () => node.removeEventListener("wheel", handleWheel) };
   }
 
-  function handleMouseDown(e: MouseEvent) {
-    if (zoomLevel <= 1) return;
-    isDragging = true;
-    dragStartX = e.clientX - panX;
-    dragStartY = e.clientY - panY;
+  // Pointer events cover mouse, pen and touch; two touches pinch (issue #444).
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchDistance: number | null = null;
+
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  function handlePointerDown(e: PointerEvent) {
+    if ((e.target as HTMLElement | null)?.closest("button")) return;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      isDragging = false;
+      pinchDistance = spread();
+    } else if (pointers.size === 1 && zoomLevel > 1) {
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+    }
   }
 
-  function handleMouseMove(e: MouseEvent) {
+  function handlePointerMove(e: PointerEvent) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinchDistance) {
+      const next = spread();
+      const prev = zoomLevel;
+      zoomLevel = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoomLevel * (next / pinchDistance)));
+      pinchDistance = next;
+      // Scale the pan with the zoom, so the spot in view stays put; only fitting or below drops it.
+      panX *= zoomLevel / prev;
+      panY *= zoomLevel / prev;
+      resetPan();
+      return;
+    }
     if (!isDragging) return;
     panX = e.clientX - dragStartX;
     panY = e.clientY - dragStartY;
   }
 
-  function handleMouseUp() {
+  function handlePointerUp(e: PointerEvent) {
+    pointers.delete(e.pointerId);
+    pinchDistance = null;
     isDragging = false;
-  }
-
-  function handleMouseLeave() {
-    isDragging = false;
+    // The finger left on the screen after a pinch carries on panning.
+    const rest = [...pointers.values()][0];
+    if (rest && zoomLevel > 1) {
+      isDragging = true;
+      dragStartX = rest.x - panX;
+      dragStartY = rest.y - panY;
+    }
   }
 </script>
 
@@ -107,10 +141,10 @@
   role="presentation"
   class="relative flex max-h-[70dvh] min-h-[200px] w-full touch-none select-none items-center justify-center overflow-hidden rounded-md bg-surface-viewer {isDragging ? 'cursor-grabbing' : 'cursor-grab'}"
   use:wheelAction
-  onmousedown={handleMouseDown}
-  onmousemove={handleMouseMove}
-  onmouseup={handleMouseUp}
-  onmouseleave={handleMouseLeave}
+  onpointerdown={handlePointerDown}
+  onpointermove={handlePointerMove}
+  onpointerup={handlePointerUp}
+  onpointercancel={handlePointerUp}
   ondblclick={toggleZoom}
 >
   <img

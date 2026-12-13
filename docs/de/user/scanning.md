@@ -75,6 +75,7 @@ Oben auf der Seite zeigen drei Balken, wie viele nicht erkannte, unsichere und s
 
 - Beim Bestätigen bleibt die gespeicherte Punktzahl erhalten, auch eine von Hand eingetragene; erst das Umschalten eines Kästchens berechnet sie neu. Weicht die gespeicherte Punktzahl vom Lösungsschlüssel ab, bietet die Karte **Schlüssel-Punkte übernehmen** an.
 - Die Ansicht bewertet mit dem **aktuellen** Lösungsschlüssel der Aufgabe. Passt die Zahl der Kästchen auf dem Scan nicht mehr zur Aufgabe (weil sie nach dem Druck geändert wurde), weist die Ansicht darauf hin und bewertet die Frage nicht; tippen Sie die Punkte dann in der Korrekturansicht ein (ihr Punktefeld bleibt in diesem Fall bearbeitbar).
+- Ein Tipp auf den Scan-Ausschnitt vergrößert ihn zum Zoomen und Verschieben. Auf dem Handy lässt sich der Ausschnitt seitlich wischen, und eine Leiste am unteren Rand hält die Antwortkästchen (A, B, C …), **Als korrekt bestätigen** sowie Zurück und Weiter immer in Reichweite.
 - **Stichprobe prüfen** öffnet eine zufällige sichere Erkennung, die noch niemand geprüft hat, sodass Sie auch unauffällige Fragen kontrollieren können.
 
 ![MC-Prüfung](../../screenshots/pitch/07-mc-review.jpg)

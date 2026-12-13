@@ -11,13 +11,16 @@
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
-  import { unescapeLatex } from "#lib/latex/scoreParser";
-  import { renderMcCrop } from "#lib/grading/mcCropRender";
+  import { renderMcCrop, type McCropLayers } from "#lib/grading/mcCropRender";
+  import { mcCropKey, mcCropOptions } from "#lib/grading/mcItemPrefetch";
   import { t, translate } from "#lib/i18n";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
   import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
-  import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
+  import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton } from "#lib/components/ui";
+  import McCropPanel from "#lib/components/verify/McCropPanel.svelte";
+  import McQuickBar from "#lib/components/verify/McQuickBar.svelte";
+  import McOptionList from "#lib/components/verify/McOptionList.svelte";
   import { safeLocalStorage } from "#lib/utils/storage";
 
   interface StudentQueueItem {
@@ -42,6 +45,7 @@
     neighbourRects?: Array<[number, number, number, number]>;
     /** Queue label (title + sub-letter for MC-group members); falls back to the exercise name. */
     exerciseLabel?: string;
+    /** Binds the item when called and runs saves in call order: quick taps queue, never wait. */
     onSave: (
       exerciseId: string,
       selectedOptions: number[],
@@ -53,6 +57,12 @@
     onEndOfQueue?: () => void;
     onOpenGrading: () => void;
     onNavigateToItem?: (exerciseId: string, category: McQueueCategory) => void;
+    /** The next item is loading: the card stays in place, dimmed and locked (its props may already name the next item). */
+    busy?: boolean;
+    /** A crop rendered ahead of time for this key, if any (issue #444). */
+    cachedCrop?: (key: string) => McCropLayers | null;
+    /** The exercise was edited in the editor dialog. */
+    onExerciseSaved?: () => void;
   }
 
   let {
@@ -74,7 +84,10 @@
     onPrev,
     onEndOfQueue = () => {},
     onOpenGrading,
-    onNavigateToItem = () => {}
+    onNavigateToItem = () => {},
+    busy = false,
+    cachedCrop = () => null,
+    onExerciseSaved = () => {},
   }: Props = $props();
 
   let editEx: ExerciseRecord | null = $state.raw(null);
@@ -88,7 +101,9 @@
   let cropMarkedUrl: string | null = $state(null);
   let loadingCrop = $state(false);
   let cropError = $state("");
-  let isSaving = $state(false);
+  // Taps never wait for a save: `onSave` queues them in request order (the view).
+  let confirming = $state(false);
+  let cropEnlarged = $state(false);
   let cropRequestId = 0;
   let justRestored = $state(false);
 
@@ -138,38 +153,28 @@
   let keyScore = $derived(mismatch ? null : scoreFor(selectedOptions));
   let keyScoreDiffers = $derived(keyScore !== null && Math.abs(keyScore - score) > 1e-9);
 
-  // Redraws when bubble positions/states, submission or exercise change; the ids avoid template-key collisions across submissions.
-  /** Changes whenever the crop must be redrawn: the boxes, their neighbours and the review state. */
-  function cropKeyOf(): string {
-    if (!scanPdfBytes || !omrMeta?.detections || !submissionId || !exercise?.id) return "";
-    const neighbours = neighbourRects.map((r) => r.join(",")).join(";");
-    const boxes = omrMeta.detections.bubbles.map((b) => [b.optionIndex, b.state, b.rect.join(",")].join(":")).join("|");
-    const reviewed = isScoreReviewed(omrMeta) ? "r" : "u";
-    return [submissionId, exercise.id, omrMeta.detections.pageIndex, neighbours, boxes, reviewed].join(":");
-  }
-  let cropKey = $derived(cropKeyOf());
+  // While the next item loads, its submissionId may already be here beside the old item's boxes: no key until all props match.
+  let cropKey = $derived.by((): string | null => {
+    if (busy) return null;
+    return scanPdfBytes && exercise?.id ? mcCropKey(submissionId, exercise.id, omrMeta, neighbourRects) : "";
+  });
 
   let lastLoadedCropKey = "";
 
-  async function loadCrop(
-    pdfBytes: Uint8Array,
-    pageIndex: number,
-    bubbles: Array<{ optionIndex: number; rect: [number, number, number, number] }>,
-    currentOmrMeta: OmrScoreMeta
-  ) {
+  async function loadCrop(pdfBytes: Uint8Array, currentOmrMeta: OmrScoreMeta, key: string) {
     const thisRequestId = ++cropRequestId;
-    loadingCrop = true;
     cropError = "";
+    const cached = cachedCrop(key);
+    if (cached) {
+      cropDataUrl = cached.plain;
+      cropMarkedUrl = cached.marked;
+      loadingCrop = false;
+      return;
+    }
+    // The previous crop stays until the new one is ready, so the box keeps its size.
+    loadingCrop = true;
     try {
-      const url = await renderMcCrop({
-        pdfBytes,
-        pageIndex,
-        bubbles,
-        scale: 3.0,
-        neighbourRects,
-        // The overlay stamps right/wrong per optionIndex, which is meaningless on a mismatch.
-        overlay: mismatch ? undefined : { exercise, omrMeta: currentOmrMeta },
-      });
+      const url = await renderMcCrop(mcCropOptions(pdfBytes, exercise, currentOmrMeta, neighbourRects));
       if (thisRequestId !== cropRequestId) return;
       cropDataUrl = url.plain;
       cropMarkedUrl = url.marked;
@@ -184,8 +189,19 @@
     }
   }
 
+  /** Hands one save to `onSave` right away (it binds the item now and runs in order); a failure is logged. */
+  async function persist(nextSelected: number[], nextScore: number, nextMeta: OmrScoreMeta, what: string): Promise<boolean> {
+    try {
+      await onSave(exercise.id, nextSelected, nextScore, nextMeta);
+      return true;
+    } catch (err) {
+      console.error(`Failed to ${what}:`, err);
+      return false;
+    }
+  }
+
   async function handleToggleOption(idx: number) {
-    if (mismatch) return;
+    if (mismatch || confirming) return;
     const { nextSelectedOptions, nextScore, nextOmrMeta } = applyMcCorrection(
       questionType,
       selectedOptions,
@@ -200,18 +216,11 @@
     omrMeta = nextOmrMeta;
     score = nextScore;
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, nextSelectedOptions, nextScore, nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to save correction:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(nextSelectedOptions, nextScore, nextOmrMeta, "save correction");
   }
 
   async function handleRestoreOriginal() {
-    if (!omrMeta?.original || isSaving) return;
+    if (!omrMeta?.original || confirming) return;
     const res = restoreOriginalDetection(
       questionType,
       correctAnswers,
@@ -229,36 +238,31 @@
       justRestored = false;
     }, 700);
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to restore original detection:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "restore original detection");
   }
 
   async function handleConfirmAsCorrect() {
-    if (isSaving || mismatch) return;
+    if (confirming || mismatch) return;
     const res = confirmDetection(selectedOptions, score, omrMeta);
 
     selectedOptions = res.nextSelectedOptions;
     omrMeta = res.nextOmrMeta;
 
-    isSaving = true;
+    // The card stays frozen until it advances, so the confirmed record is the last one written for this item.
+    confirming = true;
+    const startedOn = `${submissionId}:${exercise.id}`;
     try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-      (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
-    } catch (err) {
-      console.error("Failed to confirm detection:", err);
+      const saved = await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "confirm detection");
+      if (saved && startedOn === `${submissionId}:${exercise.id}`) {
+        (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
+      }
     } finally {
-      isSaving = false;
+      confirming = false;
     }
   }
 
   async function handleApplyKeyScore() {
-    if (isSaving || mismatch || !omrMeta || !keyScoreDiffers) return;
+    if (mismatch || confirming || !omrMeta || !keyScoreDiffers) return;
     const res = applyAnswerKeyScore(
       questionType,
       selectedOptions,
@@ -272,14 +276,7 @@
     omrMeta = res.nextOmrMeta;
     score = res.nextScore;
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to apply the answer-key score:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "apply the answer-key score");
   }
 
   let originalOptions = $derived(omrMeta?.original?.selectedOptions ?? null);
@@ -327,7 +324,8 @@
   function handleKeydown(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-    if (isSaving) return;
+    // A dialog on top owns the keys; while the next item loads the props may already name it.
+    if (busy || confirming || (cropEnlarged && cropDataUrl) || pendingAdvance !== null || editEx !== null) return;
 
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -372,18 +370,28 @@
     }
   }
 
+  // A new item closes the zoom dialog; a lingering flag would mute every shortcut.
+  let itemKey = $derived(`${submissionId}:${exercise.id}`);
+  $effect.pre(() => {
+    if (itemKey) untrack(() => (cropEnlarged = false));
+  });
+
   $effect.pre(() => {
     const key = cropKey;
     const pdfBytes = scanPdfBytes;
     const meta = omrMeta;
     untrack(() => {
-      if (key !== lastLoadedCropKey) {
+      if (key !== null && key !== lastLoadedCropKey) {
         lastLoadedCropKey = key;
-        cropDataUrl = null;
-        cropMarkedUrl = null;
-        cropError = "";
         if (pdfBytes && meta?.detections && key) {
-          loadCrop(pdfBytes, meta.detections.pageIndex, meta.detections.bubbles, meta);
+          loadCrop(pdfBytes, meta, key);
+        } else {
+          cropRequestId++;
+          cropEnlarged = false;
+          cropDataUrl = null;
+          cropMarkedUrl = null;
+          cropError = "";
+          loadingCrop = false;
         }
       }
     });
@@ -392,7 +400,14 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="min-w-0 space-y-6 rounded-xl border border-line bg-surface-raised p-4 shadow-sm @3xl:p-6">
+<div
+  class="relative min-w-0 space-y-6 rounded-xl border border-line bg-surface-raised p-4 shadow-sm transition-opacity duration-150 @3xl:p-6 {busy ? 'opacity-60' : ''}"
+  inert={busy}
+  aria-busy={busy}
+>
+  {#if busy}
+    <div class="absolute inset-x-0 top-0 m-0! h-1 animate-pulse rounded-t-xl bg-primary" aria-hidden="true"></div>
+  {/if}
   <!-- Top Bar: Header & Counter -->
   <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
     <div>
@@ -461,70 +476,26 @@
   {/if}
 
   <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-    <!-- Left Column: Scan Bubble Crop -->
-    <div class="rounded-md border border-line bg-surface-sunken p-4 flex min-h-80 min-w-0 flex-col items-center justify-center">
-      <div class="text-xs font-medium text-muted mb-2 w-full flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span>{$t("scanning.itemCard.scanCrop")}</span>
-          {#if !mismatch}
-            <Switch
-              checked={showOverlay}
-              label={$t("scanning.itemCard.overlayToggleLabel")}
-              title={showOverlay ? $t("scanning.itemCard.hideOverlayTooltip") : $t("scanning.itemCard.showOverlayTooltip")}
-              class="text-sm"
-              onChange={() => toggleOverlay()}
-            />
-          {/if}
-        </div>
-        <span class="font-mono text-xs text-muted">
-          {$t("scanning.itemCard.sourceConfidence", {
-            source: $t(`scanning.itemCard.sourceLabel.${source}`),
-            confidence: $t(`scanning.itemCard.confidenceLabel.${confidence}`),
-          })}
-        </span>
-      </div>
-      {#if omrMeta?.alignmentUncertain}
-        <Alert severity="warning" class="mb-2 w-full">{$t("scanning.itemCard.alignmentUncertainWarning")}</Alert>
-      {/if}
-      {#if omrMeta?.templateMismatch}
-        <Alert severity="warning" class="mb-2 w-full">{$t("scanning.itemCard.templateMismatchWarning")}</Alert>
-      {/if}
-
-      {#if loadingCrop}
-        <div class="text-xs text-muted animate-pulse py-12">{$t("scanning.itemCard.renderingCrop")}</div>
-      {:else if cropError}
-        <div class="text-xs text-danger-fg py-12">{cropError}</div>
-      {:else if cropDataUrl}
-        <div class="relative w-full overflow-hidden rounded-md border border-line bg-surface-raised">
-          <img
-            src={cropDataUrl}
-            alt={$t("scanning.itemCard.scanCropAlt", { name: exercise.name || "" })}
-            class="max-h-[70dvh] w-full object-contain"
-          />
-          {#if cropMarkedUrl}
-            <!-- Same geometry as the plain crop, stacked on top; toggling only fades it. -->
-            <img
-              src={cropMarkedUrl}
-              alt=""
-              aria-hidden="true"
-              class="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150 {showOverlay
-                ? 'opacity-100'
-                : 'opacity-0'}"
-            />
-          {/if}
-        </div>
-      {:else}
-        <div class="text-xs text-muted italic py-12 text-center">
-          {$t("scanning.itemCard.noCrop")}
-        </div>
-      {/if}
-    </div>
+    <McCropPanel
+      {cropDataUrl}
+      {cropMarkedUrl}
+      {loadingCrop}
+      {cropError}
+      {showOverlay}
+      hasMismatch={mismatch !== null}
+      {omrMeta}
+      {source}
+      {confidence}
+      exerciseName={exercise.name || ""}
+      bind:enlarged={cropEnlarged}
+      onToggleOverlay={toggleOverlay}
+    />
 
     <!-- Right Column: Verification Controls & Options -->
     <div class="flex flex-col justify-between space-y-4">
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <div>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
             <span class="block text-sm font-semibold text-content">
               {$t("scanning.itemCard.confirmAnswers")}
             </span>
@@ -540,7 +511,7 @@
         {#if keyScoreDiffers && keyScore !== null}
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span class="min-w-0">{$t("scanning.itemCard.keyScoreDiffers", { stored: score, key: keyScore })}</span>
-            <Button size="sm" variant="text" disabled={isSaving} title={$t("scanning.itemCard.applyKeyScoreTooltip")} onClick={handleApplyKeyScore}>
+            <Button size="sm" variant="text" disabled={confirming} title={$t("scanning.itemCard.applyKeyScoreTooltip")} onClick={handleApplyKeyScore}>
               {$t("scanning.itemCard.applyKeyScore")}
             </Button>
           </div>
@@ -562,84 +533,28 @@
           </div>
         {/if}
 
-        <div class="space-y-2">
-          {#each options as opt (opt.index)}
-            {@const idx = opt.index}
-            {@const isSelected = selectedOptions.includes(idx)}
-            {@const isFlagged = flaggedOptions.has(idx)}
-            {@const letter = String.fromCharCode(65 + idx)}
-            {@const provisional = opt.bubble?.detectedState === "ambiguous" ? opt.bubble.provisional : undefined}
-            <div
-              role="button"
-              tabindex={mismatch ? -1 : 0}
-              aria-disabled={mismatch !== null}
-              onclick={() => handleToggleOption(idx)}
-              onkeydown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleToggleOption(idx);
-                }
-              }}
-              class="w-full flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-all duration-150 select-none pointer-coarse:min-h-11
-                {mismatch ? 'cursor-default' : 'cursor-pointer'}
-                {isSelected ? 'border-primary bg-highlight font-semibold' : 'border-line bg-surface-sunken hover:border-line-strong'}
-                {isFlagged ? 'border-dashed border-warning' : ''}"
-            >
-              <div class="flex items-center gap-3 flex-1 min-w-0">
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  disabled={isSaving || mismatch !== null}
-                  aria-label={$t("scanning.itemCard.checkboxLabel", { label: letter })}
-                  onclick={(e) => {
-                    e.stopPropagation();
-                    handleToggleOption(idx);
-                  }}
-                  class="size-5 shrink-0 cursor-pointer rounded-sm accent-primary pointer-events-auto"
-                />
-                <span class="font-mono text-xs text-muted font-bold">{letter}.</span>
-                <span class="flex min-w-0 flex-col">
-                  <span class="text-content truncate {opt.text === null ? 'italic' : ''}">
-                    {opt.text === null ? $t("scanning.itemCard.boxWithoutOption") : unescapeLatex(opt.text)}
-                  </span>
-                  {#each opt.bubble?.reasons ?? [] as reason}
-                    <span class="text-xs font-normal text-warning-fg">{$t(`scanning.itemCard.reason.${reason}`)}</span>
-                  {/each}
-                  {#if reviewStatus === "unreviewed" && provisional !== undefined}
-                    <span class="text-xs font-normal text-warning-fg">
-                      {provisional
-                        ? $t("scanning.itemCard.provisionalTicked")
-                        : $t("scanning.itemCard.provisionalNotTicked")}
-                    </span>
-                  {/if}
-                </span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                {#if opt.text !== null && isSelected}
-                  <span class={opt.isCorrect ? "text-success-fg font-bold text-xs" : "text-danger-fg font-bold text-xs"}>
-                    {opt.isCorrect ? $t("scanning.itemCard.correct") : $t("scanning.itemCard.incorrect")}
-                  </span>
-                {:else if opt.isCorrect}
-                  <span class="text-muted text-xs">{$t("scanning.itemCard.keyCorrect")}</span>
-                {/if}
-                {#if isFlagged}
-                  <span class="text-warning-fg font-bold text-xs" title={$t("scanning.itemCard.flaggedTitle")}>?</span>
-                {/if}
-              </div>
-            </div>
-          {/each}
-        </div>
+        <McOptionList
+          {options}
+          {selectedOptions}
+          {flaggedOptions}
+          locked={mismatch !== null}
+          unreviewed={reviewStatus === "unreviewed"}
+          onToggleOption={handleToggleOption}
+        />
 
-        <p class="mt-2 text-xs text-muted">
+        <p class="mt-2 text-xs text-muted pointer-coarse:hidden">
           {$t("scanning.itemCard.optionShortcutHint", { count: options.length })}
         </p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <Button size="sm" severity="success" disabled={isSaving || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
-            {$t("scanning.itemCard.confirmDetection")}
-          </Button>
+          <!-- Phones get Confirm and Previous/Next from the bottom bar. -->
+          <span class="hidden @3xl:contents">
+            <Button size="sm" severity="success" disabled={confirming || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
+              {$t("scanning.itemCard.confirmDetection")}
+            </Button>
+          </span>
           {#if hasOriginal && !isMatchesOriginal}
-            <Button size="sm" variant="outlined" severity="secondary" disabled={isSaving} title={$t("scanning.itemCard.restoreOriginalTooltip")} onClick={handleRestoreOriginal}>
+            <Button size="sm" variant="outlined" severity="secondary" disabled={confirming} title={$t("scanning.itemCard.restoreOriginalTooltip")} onClick={handleRestoreOriginal}>
               {$t("scanning.itemCard.restoreOriginal")}
             </Button>
           {/if}
@@ -647,17 +562,31 @@
       </div>
 
       <!-- Action Navigation Footer -->
-      <div class="flex items-center justify-between pt-4 border-t border-line">
-        <Button variant="outlined" severity="secondary" disabled={currentIndex <= 0} onClick={onPrev}>
+      <div class="hidden items-center justify-between border-t border-line pt-4 @3xl:flex">
+        <Button variant="outlined" severity="secondary" disabled={currentIndex <= 0 || confirming} onClick={onPrev}>
           {$t("scanning.itemCard.previous")}
         </Button>
 
-        <Button onClick={() => requestAdvance(onNext)}>
+        <Button disabled={confirming} onClick={() => requestAdvance(onNext)}>
           {isLastItem ? $t("scanning.itemCard.backToDashboard") : $t("scanning.itemCard.nextItem")}
         </Button>
       </div>
     </div>
   </div>
+
+  <McQuickBar
+    optionIndices={options.map((o) => o.index)}
+    {selectedOptions}
+    {flaggedOptions}
+    locked={mismatch !== null}
+    canGoBack={currentIndex > 0}
+    {isLastItem}
+    onToggleOption={handleToggleOption}
+    onConfirm={handleConfirmAsCorrect}
+    {onPrev}
+    onNext={() => requestAdvance(onNext)}
+    frozen={confirming}
+  />
 </div>
 
 <ConfirmDialog
@@ -673,7 +602,7 @@
 />
 
 {#if editEx}
-  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={onExerciseSaved} />
 {/if}
 
 <style>

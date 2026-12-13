@@ -11,7 +11,7 @@
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
   import { openScan } from "#lib/db/dbEncryption";
-  import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from "#lib/db/schema";
+  import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta, SubmissionRecord } from "#lib/db/schema";
   import McItemVerificationCard from "#lib/components/verify/McItemVerificationCard.svelte";
   import SubmissionVersionSelect from "#lib/components/verify/SubmissionVersionSelect.svelte";
   import { examNavContext } from "#lib/stores/shell";
@@ -20,6 +20,9 @@
   import { flushAll, flushQuestion, stageVerifiedQuestion } from "#lib/services/trainingDonation";
   import { gradeHref, mcCheckHref } from "#lib/utils/links";
   import { createLoadGuard } from "#lib/utils/loadGuard";
+  import { McItemPrefetch, neighbourRectsOf } from "#lib/grading/mcItemPrefetch";
+  import { renderMcCrop } from "#lib/grading/mcCropRender";
+  import { lowMemoryDevice } from "#lib/hardware/detect";
 
   interface Props {
     examId: string;
@@ -43,6 +46,45 @@
   const guard = createLoadGuard();
   // The shown item's guard: a save that resolves after Next must not write into the next item.
   let shownIsStale: () => boolean = () => false;
+  // Only the newest requested save updates the shown record, so queued saves never flip the card back.
+  let saveSeq = 0;
+  // Saves run one after another in request order, each bound to its item when requested.
+  let saveChain: Promise<unknown> = Promise.resolve();
+  // A row without a stored id gets one id for all its quick saves, never one per save.
+  let newRowId: string | null = null;
+  // Exercises are the exam's, not the item's: read once per view (cleared after an edit).
+  let exercisesLoad: { examId: string; list: Promise<ExerciseRecord[]> } | null = null;
+  // The next items are loaded and their crops drawn ahead (issue #444); a decrypted scan lives only while its crop renders.
+  const prefetch = new McItemPrefetch({
+    loadStudent: async (exam, id) => {
+      const key = get(sessionStore).sessionKey;
+      const [submission, scores] = await Promise.all([
+        submissionRepository.getById(exam, id, key),
+        scoreRepository.getBySubmissionId(exam, id, key),
+      ]);
+      return { submission, scores };
+    },
+    openScan: (submission) => decryptScan(submission),
+    renderCrop: (options) => renderMcCrop(options),
+  });
+  const PREFETCH_AHEAD = lowMemoryDevice() ? 1 : 2;
+
+  function examExercises(id: string): Promise<ExerciseRecord[]> {
+    if (exercisesLoad?.examId !== id) {
+      const list = loadExamMcExercises(id, get(sessionStore).sessionKey);
+      exercisesLoad = { examId: id, list };
+      list.catch(() => {
+        if (exercisesLoad?.list === list) exercisesLoad = null;
+      });
+    }
+    return exercisesLoad.list;
+  }
+
+  async function decryptScan(submission: SubmissionRecord): Promise<Uint8Array | null> {
+    const key = get(sessionStore).sessionKey;
+    if (!submission.scanCt || !submission.scanIv || !key) return null;
+    return openScan(submission.id, submission.scanCt, submission.scanIv, key);
+  }
 
   let activeQueueItems = $derived(
     queue === "failed" || queue === "unsure" || queue === "confident" ? mcQueue(stats.items, queue) : stats.items
@@ -68,20 +110,19 @@
   async function loadItem(examId: string, submissionId: string, exerciseId: string) {
     const isStale = guard.begin();
     shownIsStale = isStale;
+    newRowId = null;
     loading = true;
     errorMsg = "";
     try {
-      const key = get(sessionStore).sessionKey;
-      const [exercises, submission, scores] = await Promise.all([
-        loadExamMcExercises(examId, key),
-        submissionRepository.getById(examId, submissionId, key),
-        scoreRepository.getBySubmissionId(examId, submissionId, key),
+      const [exercises, { submission, scores }] = await Promise.all([
+        examExercises(examId),
+        prefetch.student(examId, submissionId),
       ]);
       const exercise = exercises.find((e) => e.id === exerciseId) ?? null;
       let bytes: Uint8Array | null = null;
-      if (submission?.scanCt && submission.scanIv && key) {
+      if (submission) {
         try {
-          bytes = await openScan(submission.id, submission.scanCt, submission.scanIv, key);
+          bytes = await decryptScan(submission);
         } catch (err) {
           console.warn("Failed to decrypt scan PDF:", err);
         }
@@ -92,11 +133,9 @@
       currentExercise = exercise;
       scanPdfBytes = bytes;
       currentScoreRecord = scores.find((s) => s.exerciseId === exerciseId) ?? null;
-      // Other exercises' boxes on the same page bound the crop, so it can't show a neighbouring sub-question.
-      const ownPage = currentScoreRecord?.omrMeta?.detections?.pageIndex;
-      currentNeighbourRects = scores
-        .filter((s) => s.exerciseId !== exerciseId && s.omrMeta?.detections?.pageIndex === ownPage)
-        .flatMap((s) => s.omrMeta!.detections!.bubbles.map((b) => b.rect));
+      currentNeighbourRects = neighbourRectsOf(scores, exerciseId);
+      const index = activeQueueItems.findIndex((i) => i.submissionId === submissionId && i.exerciseId === exerciseId);
+      if (index >= 0) prefetch.prefetch(examId, { submissionId, exerciseId }, activeQueueItems.slice(index + 1, index + 1 + PREFETCH_AHEAD), exercises);
     } catch (err: any) {
       if (isStale()) return;
       console.error("Failed to load MC verification item:", err);
@@ -104,6 +143,13 @@
     } finally {
       if (!isStale()) loading = false;
     }
+  }
+
+  /** An exercise edited in the dialog: everything read with the old version is dropped and the item reloads. */
+  function handleExerciseSaved() {
+    exercisesLoad = null;
+    prefetch.clear();
+    void loadItem(examId, submissionId, exerciseId);
   }
 
   $effect(() => {
@@ -114,19 +160,32 @@
   async function handleSave(exId: string, selectedOptions: number[], score: number, omrMeta: OmrScoreMeta) {
     // Read before the await: Next meanwhile loads another item into these fields.
     const isStale = shownIsStale;
+    const seq = ++saveSeq;
     const bytes = scanPdfBytes;
     const record: ExerciseScoreRecord = {
-      id: currentScoreRecord?.id ?? crypto.randomUUID(),
+      id: currentScoreRecord?.id ?? (newRowId ??= crypto.randomUUID()),
       submissionId,
       exerciseId: exId,
       score,
       selectedOptions,
       omrMeta,
     };
-    await scoreRepository.saveOne(examId, record, get(sessionStore).sessionKey);
+    // The cached rows get the answer at once, so going back before the save lands shows it, not the old one.
+    prefetch.updateScore(examId, record);
+    const run = saveChain.then(() => scoreRepository.saveOne(examId, record, get(sessionStore).sessionKey));
+    saveChain = run.catch(() => undefined);
+    try {
+      await run;
+    } catch (err) {
+      // Not written: the next load of this student reads the server again.
+      prefetch.forgetStudent(examId, record.submissionId);
+      throw err;
+    }
     // Opt-in training-data donation: only staged here, built once the teacher moves on.
     stageVerifiedQuestion(examId, record, bytes);
-    if (!isStale()) currentScoreRecord = record;
+    if (!isStale()) {
+      if (seq === saveSeq) currentScoreRecord = record;
+    }
     // Moved on during the save: leaving already flushed this question, so its donation goes now.
     else void flushQuestion(record.submissionId, record.exerciseId);
   }
@@ -137,7 +196,15 @@
     goto(href);
   }
 
-  onDestroy(() => void flushAll());
+  onDestroy(() => {
+    prefetch.clear();
+    void flushAll();
+  });
+  // A locked session drops whatever was read ahead under its key.
+  const stopSessionWatch = sessionStore.subscribe((s) => {
+    if (!s.sessionKey) prefetch.clear();
+  });
+  onDestroy(stopSessionWatch);
 
   const itemHref = (item: { submissionId: string; exerciseId: string }, q: string = queue) =>
     mcCheckHref(examId, { submissionId: item.submissionId, exerciseId: item.exerciseId, queue: q });
@@ -171,9 +238,9 @@
   {/if}
 </div>
 
-{#if loading}
+{#if loading && !currentExercise}
   <div class="p-12 text-center text-sm text-muted">{$t("scanning.verifyItem.loading")}</div>
-{:else if errorMsg}
+{:else if errorMsg && !loading}
   <Alert severity="danger" class="mx-auto max-w-xl">{errorMsg}</Alert>
 {:else if currentExercise}
   <McItemVerificationCard
@@ -196,6 +263,9 @@
     onPrev={handlePrev}
     onEndOfQueue={() => (showEndOfQueueModal = true)}
     onOpenGrading={() => leaveTo(gradeHref(examId, { submissionId, exerciseId }))}
+    busy={loading}
+    cachedCrop={(key: string) => prefetch.takeCrop(key)}
+    onExerciseSaved={handleExerciseSaved}
     onNavigateToItem={(targetExerciseId: string, category: McQueueCategory) =>
       leaveTo(itemHref({ submissionId, exerciseId: targetExerciseId }, category))}
   />

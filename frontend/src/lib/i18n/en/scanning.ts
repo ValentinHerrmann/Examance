@@ -404,6 +404,7 @@ export const scanning: Translations['scanning'] = {
         canvasWorkspace: 'Canvas Workspace',
         scanCrop: 'Scan Crop',
         scanCropAlt: 'Scan Crop for {name}',
+        enlargeCrop: 'Enlarge scan crop (zoom and pan)',
         sourceConfidence: 'Source: {source} • {confidence}',
         sourceLabel: {
             omr: 'Automatic detection',
