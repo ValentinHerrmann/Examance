@@ -11,6 +11,8 @@
     /** A box/option mismatch: options and Confirm are locked; taps during a save are queued, never blocked. */
     locked: boolean;
     canGoBack: boolean;
+    /** Confirm is saving and will advance: nothing else may act meanwhile. */
+    frozen?: boolean;
     isLastItem: boolean;
     onToggleOption: (index: number) => void;
     onConfirm: () => void;
@@ -24,6 +26,7 @@
     flaggedOptions,
     locked,
     canGoBack,
+    frozen = false,
     isLastItem,
     onToggleOption,
     onConfirm,
@@ -42,7 +45,7 @@
         type="button"
         aria-pressed={isSelected}
         aria-label={$t("scanning.itemCard.checkboxLabel", { label: letter })}
-        disabled={locked}
+        disabled={locked || frozen}
         onclick={() => onToggleOption(idx)}
         class="flex size-11 shrink-0 items-center justify-center rounded-md border font-mono text-base font-bold transition-colors duration-150 disabled:cursor-default disabled:opacity-50
           {isSelected ? 'border-primary bg-highlight text-content' : 'border-line bg-surface-sunken text-muted'}
@@ -53,11 +56,11 @@
     {/each}
   </div>
   <div class="flex items-center gap-2">
-    <Button variant="outlined" severity="secondary" icon={faArrowLeft} iconOnly ariaLabel={$t("scanning.itemCard.previous")} disabled={!canGoBack} onClick={onPrev} />
-    <Button severity="success" class="min-w-0 flex-1" disabled={locked} onClick={onConfirm}>
+    <Button variant="outlined" severity="secondary" icon={faArrowLeft} iconOnly ariaLabel={$t("scanning.itemCard.previous")} disabled={!canGoBack || frozen} onClick={onPrev} />
+    <Button severity="success" class="min-w-0 flex-1" disabled={locked || frozen} onClick={onConfirm}>
       {$t("scanning.itemCard.confirmDetection")}
     </Button>
-    <Button onClick={onNext}>
+    <Button disabled={frozen} onClick={onNext}>
       {isLastItem ? $t("scanning.itemCard.backToDashboard") : $t("scanning.itemCard.nextItem")}
     </Button>
   </div>

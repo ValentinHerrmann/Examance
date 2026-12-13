@@ -101,9 +101,7 @@
   let cropMarkedUrl: string | null = $state(null);
   let loadingCrop = $state(false);
   let cropError = $state("");
-  // Taps never wait for a save: `onSave` queues them in request order (the view), this only counts open ones.
-  let pendingSaves = $state(0);
-  let isSaving = $derived(pendingSaves > 0);
+  // Taps never wait for a save: `onSave` queues them in request order (the view).
   let confirming = $state(false);
   let cropEnlarged = $state(false);
   let cropRequestId = 0;
@@ -155,7 +153,11 @@
   let keyScore = $derived(mismatch ? null : scoreFor(selectedOptions));
   let keyScoreDiffers = $derived(keyScore !== null && Math.abs(keyScore - score) > 1e-9);
 
-  let cropKey = $derived(scanPdfBytes && exercise?.id ? mcCropKey(submissionId, exercise.id, omrMeta, neighbourRects) : "");
+  // While the next item loads, its submissionId may already be here beside the old item's boxes: no key until all props match.
+  let cropKey = $derived.by((): string | null => {
+    if (busy) return null;
+    return scanPdfBytes && exercise?.id ? mcCropKey(submissionId, exercise.id, omrMeta, neighbourRects) : "";
+  });
 
   let lastLoadedCropKey = "";
 
@@ -189,20 +191,17 @@
 
   /** Hands one save to `onSave` right away (it binds the item now and runs in order); a failure is logged. */
   async function persist(nextSelected: number[], nextScore: number, nextMeta: OmrScoreMeta, what: string): Promise<boolean> {
-    pendingSaves++;
     try {
       await onSave(exercise.id, nextSelected, nextScore, nextMeta);
       return true;
     } catch (err) {
       console.error(`Failed to ${what}:`, err);
       return false;
-    } finally {
-      pendingSaves--;
     }
   }
 
   async function handleToggleOption(idx: number) {
-    if (mismatch) return;
+    if (mismatch || confirming) return;
     const { nextSelectedOptions, nextScore, nextOmrMeta } = applyMcCorrection(
       questionType,
       selectedOptions,
@@ -221,7 +220,7 @@
   }
 
   async function handleRestoreOriginal() {
-    if (!omrMeta?.original) return;
+    if (!omrMeta?.original || confirming) return;
     const res = restoreOriginalDetection(
       questionType,
       correctAnswers,
@@ -249,10 +248,12 @@
     selectedOptions = res.nextSelectedOptions;
     omrMeta = res.nextOmrMeta;
 
+    // The card stays frozen until it advances, so the confirmed record is the last one written for this item.
     confirming = true;
+    const startedOn = `${submissionId}:${exercise.id}`;
     try {
-      // Runs after every queued toggle, so the confirmed record is the last one written.
-      if (await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "confirm detection")) {
+      const saved = await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "confirm detection");
+      if (saved && startedOn === `${submissionId}:${exercise.id}`) {
         (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
       }
     } finally {
@@ -261,7 +262,7 @@
   }
 
   async function handleApplyKeyScore() {
-    if (mismatch || !omrMeta || !keyScoreDiffers) return;
+    if (mismatch || confirming || !omrMeta || !keyScoreDiffers) return;
     const res = applyAnswerKeyScore(
       questionType,
       selectedOptions,
@@ -324,7 +325,7 @@
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
     // A dialog on top owns the keys; while the next item loads the props may already name it.
-    if (busy || cropEnlarged || pendingAdvance !== null || editEx !== null) return;
+    if (busy || confirming || (cropEnlarged && cropDataUrl) || pendingAdvance !== null || editEx !== null) return;
 
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -369,17 +370,24 @@
     }
   }
 
+  // A new item closes the zoom dialog; a lingering flag would mute every shortcut.
+  let itemKey = $derived(`${submissionId}:${exercise.id}`);
+  $effect.pre(() => {
+    if (itemKey) untrack(() => (cropEnlarged = false));
+  });
+
   $effect.pre(() => {
     const key = cropKey;
     const pdfBytes = scanPdfBytes;
     const meta = omrMeta;
     untrack(() => {
-      if (key !== lastLoadedCropKey) {
+      if (key !== null && key !== lastLoadedCropKey) {
         lastLoadedCropKey = key;
         if (pdfBytes && meta?.detections && key) {
           loadCrop(pdfBytes, meta, key);
         } else {
           cropRequestId++;
+          cropEnlarged = false;
           cropDataUrl = null;
           cropMarkedUrl = null;
           cropError = "";
@@ -503,7 +511,7 @@
         {#if keyScoreDiffers && keyScore !== null}
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span class="min-w-0">{$t("scanning.itemCard.keyScoreDiffers", { stored: score, key: keyScore })}</span>
-            <Button size="sm" variant="text" disabled={isSaving} title={$t("scanning.itemCard.applyKeyScoreTooltip")} onClick={handleApplyKeyScore}>
+            <Button size="sm" variant="text" disabled={confirming} title={$t("scanning.itemCard.applyKeyScoreTooltip")} onClick={handleApplyKeyScore}>
               {$t("scanning.itemCard.applyKeyScore")}
             </Button>
           </div>
@@ -546,7 +554,7 @@
             </Button>
           </span>
           {#if hasOriginal && !isMatchesOriginal}
-            <Button size="sm" variant="outlined" severity="secondary" disabled={isSaving} title={$t("scanning.itemCard.restoreOriginalTooltip")} onClick={handleRestoreOriginal}>
+            <Button size="sm" variant="outlined" severity="secondary" disabled={confirming} title={$t("scanning.itemCard.restoreOriginalTooltip")} onClick={handleRestoreOriginal}>
               {$t("scanning.itemCard.restoreOriginal")}
             </Button>
           {/if}
@@ -555,11 +563,11 @@
 
       <!-- Action Navigation Footer -->
       <div class="hidden items-center justify-between border-t border-line pt-4 @3xl:flex">
-        <Button variant="outlined" severity="secondary" disabled={currentIndex <= 0} onClick={onPrev}>
+        <Button variant="outlined" severity="secondary" disabled={currentIndex <= 0 || confirming} onClick={onPrev}>
           {$t("scanning.itemCard.previous")}
         </Button>
 
-        <Button onClick={() => requestAdvance(onNext)}>
+        <Button disabled={confirming} onClick={() => requestAdvance(onNext)}>
           {isLastItem ? $t("scanning.itemCard.backToDashboard") : $t("scanning.itemCard.nextItem")}
         </Button>
       </div>
@@ -577,6 +585,7 @@
     onConfirm={handleConfirmAsCorrect}
     {onPrev}
     onNext={() => requestAdvance(onNext)}
+    frozen={confirming}
   />
 </div>
 

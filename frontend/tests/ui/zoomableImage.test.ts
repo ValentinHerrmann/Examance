@@ -28,4 +28,16 @@ describe("ZoomableImage touch gestures (issue #444)", () => {
     await fireEvent(box, pointer("pointermove", 2, 300));
     expect(view.getByText("200%")).toBeTruthy();
   });
+
+  it("a pinch keeps the pan, scaled with the zoom (review round 2)", async () => {
+    const view = render(ZoomableImage, { src: "data:image/png;base64,AA==", alt: "crop" });
+    const box = view.container.querySelector('[role="presentation"]')!;
+    const img = view.getByAltText("crop");
+    await fireEvent.dblClick(box);
+    await fireEvent(box, pointer("pointerdown", 1, 100));
+    await fireEvent(box, pointer("pointermove", 1, 60));
+    await fireEvent(box, pointer("pointerdown", 2, 160));
+    await fireEvent(box, pointer("pointermove", 2, 260));
+    expect(img.getAttribute("style")).toContain("translate(-80px, 0px)");
+  });
 });

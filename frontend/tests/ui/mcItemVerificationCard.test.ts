@@ -95,4 +95,40 @@ describe("McItemVerificationCard (issue #444)", () => {
     expect(renderMcCrop).not.toHaveBeenCalled();
     expect(view.container.querySelector('img[src="data:image/png;base64,CC=="]')).not.toBeNull();
   });
+
+  it("Confirm then → right away advances exactly once, and toggles wait (review round 2)", async () => {
+    let release: () => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    const { onNext } = setup({ onSave });
+    await settle();
+    await fireEvent.keyDown(window, { key: "c" });
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    await fireEvent.keyDown(window, { key: "2" });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    release();
+    await settle();
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("shortcuts work again after the item changes under an open zoom dialog (review round 2)", async () => {
+    const { view, onSave } = setup();
+    await settle();
+    await fireEvent.click(view.container.querySelector("button.cursor-zoom-in")!);
+    await settle();
+    await view.rerender({ scanPdfBytes: null, submissionId: "T" });
+    await settle();
+    expect(view.queryByRole("dialog")).toBeNull();
+    await fireEvent.keyDown(window, { key: "1" });
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts no crop render while the next item loads (review round 2)", async () => {
+    const { renderMcCrop } = await import("../../src/lib/grading/mcCropRender");
+    const { view } = setup();
+    await settle();
+    vi.mocked(renderMcCrop).mockClear();
+    await view.rerender({ busy: true, submissionId: "T" });
+    await settle();
+    expect(renderMcCrop).not.toHaveBeenCalled();
+  });
 });

@@ -114,4 +114,12 @@ describe("McItemPrefetch (issue #444)", () => {
     expect(mcCropOptions(new Uint8Array(), exercises[0], meta(0, 0.2), []).overlay).toBeDefined();
     expect(mcCropOptions(new Uint8Array(), three, meta(0, 0.2), []).overlay).toBeUndefined();
   });
+
+  it("forgetStudent makes the next read go to the source (review round 2)", async () => {
+    const { deps, prefetch } = setup();
+    await prefetch.student("x", "A");
+    prefetch.forgetStudent("x", "A");
+    await prefetch.student("x", "A");
+    expect(deps.loadStudent).toHaveBeenCalledTimes(2);
+  });
 });

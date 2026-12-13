@@ -170,12 +170,19 @@
       selectedOptions,
       omrMeta,
     };
+    // The cached rows get the answer at once, so going back before the save lands shows it, not the old one.
+    prefetch.updateScore(examId, record);
     const run = saveChain.then(() => scoreRepository.saveOne(examId, record, get(sessionStore).sessionKey));
     saveChain = run.catch(() => undefined);
-    await run;
+    try {
+      await run;
+    } catch (err) {
+      // Not written: the next load of this student reads the server again.
+      prefetch.forgetStudent(examId, record.submissionId);
+      throw err;
+    }
     // Opt-in training-data donation: only staged here, built once the teacher moves on.
     stageVerifiedQuestion(examId, record, bytes);
-    prefetch.updateScore(examId, record);
     if (!isStale()) {
       if (seq === saveSeq) currentScoreRecord = record;
     }

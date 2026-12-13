@@ -129,6 +129,11 @@ export class McItemPrefetch {
     this.#students.set(key, next);
   }
 
+  /** Drops one student's held rows (a save that failed), so the next read goes to the source. */
+  forgetStudent(examId: string, submissionId: string): void {
+    this.#students.delete(`${examId}:${submissionId}`);
+  }
+
   /** Drops everything (unmount, session lock, an edited exercise). */
   clear(): void {
     this.#generation++;

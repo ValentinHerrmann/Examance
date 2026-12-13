@@ -97,4 +97,18 @@ describe("McItemVerificationView (issue #298)", () => {
     await settle();
     expect((probe().scoreRecord as ExerciseScoreRecord).selectedOptions).toEqual([0, 1]);
   });
+
+  it("going back before a save lands shows the saved answer, not the old one (review round 2)", async () => {
+    const stats = { items: [] } as unknown as McVerificationStats;
+    const view = render(McItemVerificationView, { examId: "e", submissionId: "A", exerciseId: "ex", queue: "all", stats });
+    await settle();
+    const save = (probe().onSave as (...a: unknown[]) => Promise<void>)("ex", [1], 2, { confidence: "high", source: "manual" });
+    await view.rerender({ examId: "e", submissionId: "B", exerciseId: "ex", queue: "all", stats });
+    await settle();
+    await view.rerender({ examId: "e", submissionId: "A", exerciseId: "ex", queue: "all", stats });
+    await settle();
+    expect((probe().scoreRecord as ExerciseScoreRecord).selectedOptions).toEqual([1]);
+    releaseSave();
+    await save;
+  });
 });

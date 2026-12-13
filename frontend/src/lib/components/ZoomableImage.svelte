@@ -109,8 +109,12 @@
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2 && pinchDistance) {
       const next = spread();
+      const prev = zoomLevel;
       zoomLevel = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoomLevel * (next / pinchDistance)));
       pinchDistance = next;
+      // Scale the pan with the zoom, so the spot in view stays put; only fitting or below drops it.
+      panX *= zoomLevel / prev;
+      panY *= zoomLevel / prev;
       resetPan();
       return;
     }
