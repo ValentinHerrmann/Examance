@@ -8,7 +8,7 @@
     optionIndices: number[];
     selectedOptions: number[];
     flaggedOptions: Set<number>;
-    /** Saving or a box/option mismatch: options and Confirm are locked. */
+    /** A box/option mismatch: options and Confirm are locked; taps during a save are queued, never blocked. */
     locked: boolean;
     canGoBack: boolean;
     isLastItem: boolean;
@@ -32,7 +32,8 @@
   }: Props = $props();
 </script>
 
-<div class="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised px-4 py-2 @3xl:hidden">
+<!-- Local z-10: above the card's own content only, below the page-wide dropdown/modal/toast layers. -->
+<div class="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @3xl:hidden">
   <div class="flex flex-wrap gap-2">
     {#each optionIndices as idx (idx)}
       {@const letter = String.fromCharCode(65 + idx)}

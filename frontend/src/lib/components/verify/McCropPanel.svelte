@@ -18,6 +18,8 @@
     source: NonNullable<OmrScoreMeta["source"]>;
     confidence: NonNullable<OmrScoreMeta["confidence"]>;
     exerciseName: string;
+    /** The zoom dialog is open; the card mutes its shortcuts meanwhile. */
+    enlarged?: boolean;
     onToggleOverlay: () => void;
   }
 
@@ -32,10 +34,10 @@
     source,
     confidence,
     exerciseName,
+    enlarged = $bindable(false),
     onToggleOverlay,
   }: Props = $props();
 
-  let enlarged = $state(false);
   let alt = $derived($t("scanning.itemCard.scanCropAlt", { name: exerciseName }));
 </script>
 
@@ -67,17 +69,17 @@
     <Alert severity="warning" class="mb-2 w-full">{$t("scanning.itemCard.templateMismatchWarning")}</Alert>
   {/if}
 
-  {#if loadingCrop}
+  {#if loadingCrop && !cropDataUrl}
     <div class="animate-pulse py-12 text-xs text-muted">{$t("scanning.itemCard.renderingCrop")}</div>
   {:else if cropError}
     <div class="py-12 text-xs text-danger-fg">{cropError}</div>
   {:else if cropDataUrl}
     <!-- Phones keep a readable width and scroll sideways; a tap opens the zoomable copy. -->
-    <div class="w-full overflow-x-auto rounded-md border border-line bg-surface-raised">
+    <div class="relative w-full overflow-x-auto rounded-md border border-line bg-surface-raised">
       <button
         type="button"
-        class="relative block w-full min-w-xl cursor-zoom-in @3xl:min-w-0"
-        aria-label={$t("scanning.itemCard.enlargeCrop")}
+        class="relative block w-full min-w-xl cursor-zoom-in transition-opacity duration-150 @3xl:min-w-0 {loadingCrop ? 'opacity-40' : ''}"
+        aria-label={`${alt} – ${$t("scanning.itemCard.enlargeCrop")}`}
         title={$t("scanning.itemCard.enlargeCrop")}
         onclick={() => (enlarged = true)}
       >
@@ -94,6 +96,12 @@
           />
         {/if}
       </button>
+      {#if loadingCrop}
+        <!-- The previous crop stays in place, dimmed, until the new one is drawn: no layout jump. -->
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span class="animate-pulse rounded-md bg-surface-raised px-2 py-1 text-xs text-muted">{$t("scanning.itemCard.renderingCrop")}</span>
+        </div>
+      {/if}
     </div>
   {:else}
     <div class="py-12 text-center text-xs text-muted italic">
@@ -102,7 +110,7 @@
   {/if}
 </div>
 
-<Modal open={enlarged && cropDataUrl !== null} size="large" tall title={$t("scanning.itemCard.scanCrop")} closeOnBackdrop onClose={() => (enlarged = false)}>
+<Modal open={enlarged && cropDataUrl !== null} size="large" tall title={$t("scanning.itemCard.scanCrop")} onClose={() => (enlarged = false)}>
   {#if cropDataUrl}
     <ZoomableImage src={showOverlay && cropMarkedUrl ? cropMarkedUrl : cropDataUrl} {alt} />
   {/if}

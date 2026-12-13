@@ -11,7 +11,8 @@
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
-  import { renderMcCrop } from "#lib/grading/mcCropRender";
+  import { renderMcCrop, type McCropLayers } from "#lib/grading/mcCropRender";
+  import { mcCropKey, mcCropOptions } from "#lib/grading/mcItemPrefetch";
   import { t, translate } from "#lib/i18n";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
   import { isScoreReviewed } from "#lib/grading/agentSuggestions";
@@ -44,6 +45,7 @@
     neighbourRects?: Array<[number, number, number, number]>;
     /** Queue label (title + sub-letter for MC-group members); falls back to the exercise name. */
     exerciseLabel?: string;
+    /** Binds the item when called and runs saves in call order: quick taps queue, never wait. */
     onSave: (
       exerciseId: string,
       selectedOptions: number[],
@@ -55,6 +57,12 @@
     onEndOfQueue?: () => void;
     onOpenGrading: () => void;
     onNavigateToItem?: (exerciseId: string, category: McQueueCategory) => void;
+    /** The next item is loading: the card stays in place, dimmed and locked (its props may already name the next item). */
+    busy?: boolean;
+    /** A crop rendered ahead of time for this key, if any (issue #444). */
+    cachedCrop?: (key: string) => McCropLayers | null;
+    /** The exercise was edited in the editor dialog. */
+    onExerciseSaved?: () => void;
   }
 
   let {
@@ -76,7 +84,10 @@
     onPrev,
     onEndOfQueue = () => {},
     onOpenGrading,
-    onNavigateToItem = () => {}
+    onNavigateToItem = () => {},
+    busy = false,
+    cachedCrop = () => null,
+    onExerciseSaved = () => {},
   }: Props = $props();
 
   let editEx: ExerciseRecord | null = $state.raw(null);
@@ -90,7 +101,11 @@
   let cropMarkedUrl: string | null = $state(null);
   let loadingCrop = $state(false);
   let cropError = $state("");
-  let isSaving = $state(false);
+  // Taps never wait for a save: `onSave` queues them in request order (the view), this only counts open ones.
+  let pendingSaves = $state(0);
+  let isSaving = $derived(pendingSaves > 0);
+  let confirming = $state(false);
+  let cropEnlarged = $state(false);
   let cropRequestId = 0;
   let justRestored = $state(false);
 
@@ -140,38 +155,24 @@
   let keyScore = $derived(mismatch ? null : scoreFor(selectedOptions));
   let keyScoreDiffers = $derived(keyScore !== null && Math.abs(keyScore - score) > 1e-9);
 
-  // Redraws when bubble positions/states, submission or exercise change; the ids avoid template-key collisions across submissions.
-  /** Changes whenever the crop must be redrawn: the boxes, their neighbours and the review state. */
-  function cropKeyOf(): string {
-    if (!scanPdfBytes || !omrMeta?.detections || !submissionId || !exercise?.id) return "";
-    const neighbours = neighbourRects.map((r) => r.join(",")).join(";");
-    const boxes = omrMeta.detections.bubbles.map((b) => [b.optionIndex, b.state, b.rect.join(",")].join(":")).join("|");
-    const reviewed = isScoreReviewed(omrMeta) ? "r" : "u";
-    return [submissionId, exercise.id, omrMeta.detections.pageIndex, neighbours, boxes, reviewed].join(":");
-  }
-  let cropKey = $derived(cropKeyOf());
+  let cropKey = $derived(scanPdfBytes && exercise?.id ? mcCropKey(submissionId, exercise.id, omrMeta, neighbourRects) : "");
 
   let lastLoadedCropKey = "";
 
-  async function loadCrop(
-    pdfBytes: Uint8Array,
-    pageIndex: number,
-    bubbles: Array<{ optionIndex: number; rect: [number, number, number, number] }>,
-    currentOmrMeta: OmrScoreMeta
-  ) {
+  async function loadCrop(pdfBytes: Uint8Array, currentOmrMeta: OmrScoreMeta, key: string) {
     const thisRequestId = ++cropRequestId;
-    loadingCrop = true;
     cropError = "";
+    const cached = cachedCrop(key);
+    if (cached) {
+      cropDataUrl = cached.plain;
+      cropMarkedUrl = cached.marked;
+      loadingCrop = false;
+      return;
+    }
+    // The previous crop stays until the new one is ready, so the box keeps its size.
+    loadingCrop = true;
     try {
-      const url = await renderMcCrop({
-        pdfBytes,
-        pageIndex,
-        bubbles,
-        scale: 3.0,
-        neighbourRects,
-        // The overlay stamps right/wrong per optionIndex, which is meaningless on a mismatch.
-        overlay: mismatch ? undefined : { exercise, omrMeta: currentOmrMeta },
-      });
+      const url = await renderMcCrop(mcCropOptions(pdfBytes, exercise, currentOmrMeta, neighbourRects));
       if (thisRequestId !== cropRequestId) return;
       cropDataUrl = url.plain;
       cropMarkedUrl = url.marked;
@@ -183,6 +184,20 @@
       if (thisRequestId === cropRequestId) {
         loadingCrop = false;
       }
+    }
+  }
+
+  /** Hands one save to `onSave` right away (it binds the item now and runs in order); a failure is logged. */
+  async function persist(nextSelected: number[], nextScore: number, nextMeta: OmrScoreMeta, what: string): Promise<boolean> {
+    pendingSaves++;
+    try {
+      await onSave(exercise.id, nextSelected, nextScore, nextMeta);
+      return true;
+    } catch (err) {
+      console.error(`Failed to ${what}:`, err);
+      return false;
+    } finally {
+      pendingSaves--;
     }
   }
 
@@ -202,18 +217,11 @@
     omrMeta = nextOmrMeta;
     score = nextScore;
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, nextSelectedOptions, nextScore, nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to save correction:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(nextSelectedOptions, nextScore, nextOmrMeta, "save correction");
   }
 
   async function handleRestoreOriginal() {
-    if (!omrMeta?.original || isSaving) return;
+    if (!omrMeta?.original) return;
     const res = restoreOriginalDetection(
       questionType,
       correctAnswers,
@@ -231,36 +239,29 @@
       justRestored = false;
     }, 700);
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to restore original detection:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "restore original detection");
   }
 
   async function handleConfirmAsCorrect() {
-    if (isSaving || mismatch) return;
+    if (confirming || mismatch) return;
     const res = confirmDetection(selectedOptions, score, omrMeta);
 
     selectedOptions = res.nextSelectedOptions;
     omrMeta = res.nextOmrMeta;
 
-    isSaving = true;
+    confirming = true;
     try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-      (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
-    } catch (err) {
-      console.error("Failed to confirm detection:", err);
+      // Runs after every queued toggle, so the confirmed record is the last one written.
+      if (await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "confirm detection")) {
+        (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
+      }
     } finally {
-      isSaving = false;
+      confirming = false;
     }
   }
 
   async function handleApplyKeyScore() {
-    if (isSaving || mismatch || !omrMeta || !keyScoreDiffers) return;
+    if (mismatch || !omrMeta || !keyScoreDiffers) return;
     const res = applyAnswerKeyScore(
       questionType,
       selectedOptions,
@@ -274,14 +275,7 @@
     omrMeta = res.nextOmrMeta;
     score = res.nextScore;
 
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to apply the answer-key score:", err);
-    } finally {
-      isSaving = false;
-    }
+    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "apply the answer-key score");
   }
 
   let originalOptions = $derived(omrMeta?.original?.selectedOptions ?? null);
@@ -329,7 +323,8 @@
   function handleKeydown(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-    if (isSaving) return;
+    // A dialog on top owns the keys; while the next item loads the props may already name it.
+    if (busy || cropEnlarged || pendingAdvance !== null || editEx !== null) return;
 
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -381,11 +376,14 @@
     untrack(() => {
       if (key !== lastLoadedCropKey) {
         lastLoadedCropKey = key;
-        cropDataUrl = null;
-        cropMarkedUrl = null;
-        cropError = "";
         if (pdfBytes && meta?.detections && key) {
-          loadCrop(pdfBytes, meta.detections.pageIndex, meta.detections.bubbles, meta);
+          loadCrop(pdfBytes, meta, key);
+        } else {
+          cropRequestId++;
+          cropDataUrl = null;
+          cropMarkedUrl = null;
+          cropError = "";
+          loadingCrop = false;
         }
       }
     });
@@ -394,7 +392,14 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="min-w-0 space-y-6 rounded-xl border border-line bg-surface-raised p-4 shadow-sm @3xl:p-6">
+<div
+  class="relative min-w-0 space-y-6 rounded-xl border border-line bg-surface-raised p-4 shadow-sm transition-opacity duration-150 @3xl:p-6 {busy ? 'opacity-60' : ''}"
+  inert={busy}
+  aria-busy={busy}
+>
+  {#if busy}
+    <div class="absolute inset-x-0 top-0 m-0! h-1 animate-pulse rounded-t-xl bg-primary" aria-hidden="true"></div>
+  {/if}
   <!-- Top Bar: Header & Counter -->
   <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
     <div>
@@ -474,6 +479,7 @@
       {source}
       {confidence}
       exerciseName={exercise.name || ""}
+      bind:enlarged={cropEnlarged}
       onToggleOverlay={toggleOverlay}
     />
 
@@ -523,7 +529,6 @@
           {options}
           {selectedOptions}
           {flaggedOptions}
-          disabled={isSaving}
           locked={mismatch !== null}
           unreviewed={reviewStatus === "unreviewed"}
           onToggleOption={handleToggleOption}
@@ -536,7 +541,7 @@
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <!-- Phones get Confirm and Previous/Next from the bottom bar. -->
           <span class="hidden @3xl:contents">
-            <Button size="sm" severity="success" disabled={isSaving || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
+            <Button size="sm" severity="success" disabled={confirming || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
               {$t("scanning.itemCard.confirmDetection")}
             </Button>
           </span>
@@ -565,7 +570,7 @@
     optionIndices={options.map((o) => o.index)}
     {selectedOptions}
     {flaggedOptions}
-    locked={isSaving || mismatch !== null}
+    locked={mismatch !== null}
     canGoBack={currentIndex > 0}
     {isLastItem}
     onToggleOption={handleToggleOption}
@@ -588,7 +593,7 @@
 />
 
 {#if editEx}
-  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={onExerciseSaved} />
 {/if}
 
 <style>

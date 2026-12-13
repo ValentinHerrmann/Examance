@@ -8,8 +8,6 @@
     options: McBoxOption[];
     selectedOptions: number[];
     flaggedOptions: Set<number>;
-    /** Saving: checkboxes are briefly disabled. */
-    disabled: boolean;
     /** Box/option mismatch: rows can't be toggled. */
     locked: boolean;
     /** Shows the provisional verdict of ambiguous boxes until the item is reviewed. */
@@ -17,7 +15,7 @@
     onToggleOption: (index: number) => void;
   }
 
-  let { options, selectedOptions, flaggedOptions, disabled, locked, unreviewed, onToggleOption }: Props = $props();
+  let { options, selectedOptions, flaggedOptions, locked, unreviewed, onToggleOption }: Props = $props();
 </script>
 
 <div class="space-y-2">
@@ -47,7 +45,7 @@
         <input
           type="checkbox"
           checked={isSelected}
-          disabled={disabled || locked}
+          disabled={locked}
           aria-label={$t("scanning.itemCard.checkboxLabel", { label: letter })}
           onclick={(e) => {
             e.stopPropagation();

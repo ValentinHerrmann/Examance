@@ -63,6 +63,7 @@ describe("MC check on phones (issue #444)", () => {
     });
     expect(view.queryByRole("dialog")).toBeNull();
     const crop = view.container.querySelector("button.cursor-zoom-in") as HTMLButtonElement;
+    expect(crop.getAttribute("aria-label")).toContain("MC");
     await fireEvent.click(crop);
     await tick();
     const dialog = view.getByRole("dialog");
