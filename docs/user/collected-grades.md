@@ -12,7 +12,7 @@ Create one in the gradebook with **New grade → Collected grade**. It opens on 
 
 - **Add part** asks for a title, the date, the maximum points and, if needed, the date of the lesson before (see [rules](#rules)).
 - Type the points into the table; **Enter** moves to the next student. Decimal commas work. Tap a part's header to edit or delete it.
-- An empty field without an absence counts as **0**.
+- An empty field without an absence counts as **0**. For a student added to the course later, parts before the day they joined do not count.
 - **To check:** entries that do not fit together are marked red and counted above the table: absent on the quiz day but with points, or there on the quiz day but with no or 0 points. That way a forgotten absence or a missing score stands out.
 - The last column shows the percentage and the grade. Tap it to type a grade by hand; clear the field to compute it again. A hand-set grade is marked with a pen.
 - On a phone each student is a card with their parts.
@@ -46,7 +46,7 @@ The grading key, weight and category are in the same tab; changing them recomput
 
 - **File**: a score export from Artemis (CSV) or Mebis. Each score column becomes a part; Artemis' `Max` row gives the maximum, its sums and averages are skipped, and students are matched by Artemis login first, then by name.
 - **Paste**: a list with a name and one column of points per part.
-- **Artemis**: connect to your Artemis course, tick its quizzes and load their results directly. Reading from Artemis needs no permission from your administrator.
+- **Artemis**: connect to your Artemis course, tick its quizzes and load their results directly. Artemis gives each result in percent; it becomes points with the part's maximum, to one decimal like Artemis' own export. Reading from Artemis needs no permission from your administrator.
 
 For every column choose a new part or an existing one. New parts need a **date**: enter it by hand, it is never guessed from the file (Artemis quizzes bring their own). The preview shows which rows were matched, lets you assign the others, and lists differing scores, which are only overwritten if you switch that on.
 

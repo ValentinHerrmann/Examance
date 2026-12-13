@@ -49,7 +49,7 @@
   };
 
   const todayIso = today();
-  let results = $derived(new Map<string, CollectedResult>(members.map((m) => [m.student.id, collectedResult(config, writer.entryOf(item.id, m.student.id), todayIso)])));
+  let results = $derived(new Map<string, CollectedResult>(members.map((m) => [m.student.id, collectedResult(config, writer.entryOf(item.id, m.student.id), todayIso, writer.joinedOn(m.student.id))])));
   /** Cells to check per student: points despite missing the quiz day, none or 0 despite being there. */
   let checks = $derived(new Map([...results].map(([sid, r]) => [sid, r.parts.filter((p) => partCheck(p)).length])));
   let checkTotal = $derived([...checks.values()].reduce((a, b) => a + b, 0));

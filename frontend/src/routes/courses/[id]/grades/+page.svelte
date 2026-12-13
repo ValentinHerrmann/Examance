@@ -27,6 +27,7 @@
   import { courseStartYear, orderedTerms } from "#lib/gradebook/schemes";
   import { finalItem, loadExamGrades, loadGradebook, valueLookup, type GradebookData } from "#lib/gradebook/gradebookData";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
+  import { lateJoiners } from "#lib/gradebook/collected";
   import { NoteWriter } from "#lib/participation/noteWriter.svelte";
   import { changedCells, suggestionsFor } from "#lib/participation/suggestions";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
@@ -62,7 +63,7 @@
   const finalGuard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   // The scheme is read when a write runs, so the declaration order below does not matter.
-  const writer = new MarkWriter(key, entriesChanged, () => scheme ?? null);
+  const writer = new MarkWriter(key, entriesChanged, () => scheme ?? null, (sid) => joined.get(sid));
   const noteWriter = new NoteWriter(key);
 
   let course = $derived(data?.course);
@@ -70,6 +71,8 @@
   let scheme = $derived(course?.gradingScheme && { ...course.gradingScheme, terms: orderedTerms(course.gradingScheme.terms) });
   let startYear = $derived(course ? courseStartYear(course) : null);
   let readonly = $derived(!!course?.archivedAt);
+  /** Late joiners' first day: collected parts before it do not count for them. */
+  let joined = $derived(lateJoiners((data?.members ?? []).map((m) => m.enrolment)));
   let members = $derived(classOrder(data?.members ?? []));
   let activeMembers = $derived(members.filter((m) => isActive(m.enrolment)));
   /** Exams linked since the last visit: their category is asked once (never stored yet). */

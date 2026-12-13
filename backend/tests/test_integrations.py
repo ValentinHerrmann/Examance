@@ -104,14 +104,17 @@ async def test_quizzes_and_scores_are_mapped(
             quiz = {"id": 11, "title": "Quiz 01", "maxPoints": 4, "dueDate": "2026-10-06T10:00:00Z"}
             return httpx.Response(200, json=[quiz, {"title": "no id"}])
 
-        def result(login: str, score: float, done: str) -> dict[str, object]:
+        def result(login: str, score: float | None, done: str) -> dict[str, object]:
             part = {"participantIdentifier": login, "participantName": "A B"}
-            res = {"score": score, "completionDate": done, "submission": {"participation": part}}
+            res: dict[str, object] = {"completionDate": done, "submission": {"participation": part}}
+            if score is not None:  # an unrated result has none and must not import as 0
+                res["score"] = score
             # Quiz results carry no feedback, so Artemis reports totalPoints 0 (manual test of #443).
             return {"result": res, "totalPoints": 0}
 
         old, new = "2026-10-06T10:00:00Z", "2026-10-06T10:05:00Z"
-        return httpx.Response(200, json=[result("a", 25, old), result("a", 87.5, new), {"x": 1}])
+        rows = [result("a", 25, old), result("a", 87.5, new), result("b", None, new), {"x": 1}]
+        return httpx.Response(200, json=rows)
 
     _mock_artemis(monkeypatch, handler)
     quizzes = (await client.post(API + "/artemis/quizzes", json=COURSE)).json()["quizzes"]

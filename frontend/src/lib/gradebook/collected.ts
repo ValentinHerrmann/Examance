@@ -1,6 +1,6 @@
 /** Collected grades (Sammelnote, issue #443, docs/dev/collected_grades.md): many small scored parts, absence rules and a grading key from percent. Pure: the page, `MarkWriter` and the imports call it. */
 
-import type { CollectedAction, CollectedCell, CollectedConfig, CollectedLessons, CollectedPart, GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
+import type { CollectedAction, CollectedCell, CollectedConfig, CollectedLessons, CollectedPart, EnrolmentRecord, GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { keyFor, percentToScale } from './scales';
 import { newGradeItem } from './sheetUse';
@@ -120,9 +120,9 @@ const counted = (part: CollectedPart, status: PartStatus, points: number | undef
 
 const notCounted = (part: CollectedPart, status: PartStatus, points: number | undefined): PartResult => ({ partId: part.id, status, points, maxCounted: 0, pointsCounted: 0, bonus: false });
 
-/** One student's result: plain parts count fully (missing = 0), absence rules shape the rest; an "only if it helps" part counts only when its percentage beats the student's percentage over the parts that count without condition. Parts dated after *today* are left out. */
-export function collectedResult(config: CollectedConfig, data: StudentData, today?: string): CollectedResult {
-  const parts = config.parts.filter((p) => p.maxPoints > 0 && (!today || p.date <= today));
+/** One student's result: plain parts count fully (missing = 0), absence rules shape the rest; an "only if it helps" part counts only when its percentage beats the student's percentage over the parts that count without condition. Parts dated after *today* or before a late *joinedOn* (`lateJoiners`) are left out. */
+export function collectedResult(config: CollectedConfig, data: StudentData, today?: string, joinedOn?: string): CollectedResult {
+  const parts = config.parts.filter((p) => p.maxPoints > 0 && (!today || p.date <= today) && (!joinedOn || p.date >= joinedOn));
   const plain: PartResult[] = [];
   const conditional: { part: CollectedPart; status: PartStatus; points?: number; action: CollectedAction }[] = [];
   for (const part of parts) {
@@ -154,10 +154,16 @@ export function collectedGrade(percent: number | null, item: Pick<GradeItemRecor
   return percentToScale(Math.min(percent, 100), keyFor(item, scheme.scale), scheme.scale, scheme.scale) ?? undefined;
 }
 
+/** Students added after the course's first roster, with the day they joined; the first roster's date is when the course was set up, not when the class began. */
+export function lateJoiners(enrolments: readonly Pick<EnrolmentRecord, 'studentId' | 'joinedOn'>[]): Map<string, string> {
+  const first = enrolments.reduce<string | undefined>((min, e) => (e.joinedOn && (!min || e.joinedOn < min) ? e.joinedOn : min), undefined);
+  return new Map(enrolments.flatMap((e): [string, string][] => (first && e.joinedOn && e.joinedOn > first ? [[e.studentId, e.joinedOn]] : [])));
+}
+
 /** Percent and grade for an entry's stored data as of *today* (parts dated later do not count yet); a typed override keeps its value. */
-export function collectedValues(item: GradeItemRecord, scheme: Pick<GradingScheme, 'scale'>, data: StudentData & { override?: boolean; value?: number }, today: string = todayIso()): { percent?: number; value?: number } {
+export function collectedValues(item: GradeItemRecord, scheme: Pick<GradingScheme, 'scale'>, data: StudentData & { override?: boolean; value?: number }, today: string = todayIso(), joinedOn?: string): { percent?: number; value?: number } {
   if (!item.collected) return {};
-  const { percent } = collectedResult(item.collected, data, today);
+  const { percent } = collectedResult(item.collected, data, today, joinedOn);
   const rounded = percent === null ? undefined : Math.round(percent * 10) / 10;
   return { percent: rounded, value: data?.override ? data.value : collectedGrade(percent, item, scheme) };
 }

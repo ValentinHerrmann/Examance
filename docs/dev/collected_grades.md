@@ -19,7 +19,7 @@ Issue #443. User guide: [Collected grades](../user/collected-grades.md). Many sm
 
 - `partStatus`: an absence on the part's date wins over one on its lesson before (`previousLessonOf`: the part's own date, else `defaultPreviousLesson` from the lesson weekdays, at most 14 days back). No points and no absence is `missing` and counts as 0.
 - `partCheck(result)`: the Scores tab marks red and counts cells to check: `absentWithPoints` (absent on the quiz day, points entered, 0 included), `noPoints` and `zeroPoints` (present on the quiz day, which includes absent only the lesson before). Parts that do not count yet are never flagged.
-- `collectedResult`: parts without a condition count first; an `onlyIfBetter` part counts only when its share beats the student's percentage over those (conditional parts never count toward each other's baseline). Bonus points can push the percentage over 100; `collectedGrade` caps at 100 for the key.
+- `collectedResult`: parts without a condition count first; an `onlyIfBetter` part counts only when its share beats the student's percentage over those (conditional parts never count toward each other's baseline). Bonus points can push the percentage over 100; `collectedGrade` caps at 100 for the key. Parts before a late joiner's `joinedOn` are left out (`lateJoiners`: only students added after the course's first roster, whose `joinedOn` is the set-up day, not the start of class); `MarkWriter` gets the lookup from the routes.
 - `collectedValues` gives `percent` (one decimal) and `value` (the override kept) as of today: parts dated later do not count yet, so the collected page and the gradebook recompute on load (only changed entries are written; not in archived courses).
 
 ## Writes
@@ -43,7 +43,7 @@ The gradebook offers the kind in `NewGradeSheet` (method `collected`, behind `$m
 
 ## Artemis
 
-Reading (`POST /integrations/artemis/quizzes`, `/scores`, and the class list) sits on the relay's `read_router` without the `result_delivery` switch; sending stays behind it ([result sharing](result_sharing.md) "Artemis relay"). The quiz list comes from `quiz/courses/{id}/quiz-exercises`, results from `assessment/exercises/{id}/results-with-points-per-criterion` (latest result per login). Points come from the result's percent `score` times the quiz maximum (`artemisTable`): `totalPoints` only sums feedback credits, which quiz results lack, so it is always 0.
+Reading (`POST /integrations/artemis/quizzes`, `/scores`, and the class list) sits on the relay's `read_router` without the `result_delivery` switch; sending stays behind it ([result sharing](result_sharing.md) "Artemis relay"). The quiz list comes from `quiz/courses/{id}/quiz-exercises`, results from `assessment/exercises/{id}/results-with-points-per-criterion` (latest result per login). The relay passes each result's percent `score` (`totalPoints` only sums feedback credits, which quiz results lack, so it is always 0; a result without a score is skipped). `artemisTable` keeps percents (`GradeTable.percent`) and `planPoints` converts them with the target part's maximum to one decimal, Artemis' default rounding, so the import matches its CSV export.
 
 ## Privacy
 

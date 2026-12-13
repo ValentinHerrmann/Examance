@@ -12,6 +12,7 @@
   import { loadGradebook, type GradebookData } from "#lib/gradebook/gradebookData";
   import { courseStartYear } from "#lib/gradebook/schemes";
   import { MarkWriter, type Undo } from "#lib/gradebook/markWriter.svelte";
+  import { lateJoiners } from "#lib/gradebook/collected";
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
@@ -31,12 +32,14 @@
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   // The scheme is read when a write runs, so the order of these declarations does not matter.
-  const writer = new MarkWriter(key, entriesChanged, () => scheme ?? null);
+  const writer = new MarkWriter(key, entriesChanged, () => scheme ?? null, (sid) => joined.get(sid));
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
   let readonly = $derived(!!course?.archivedAt);
   let item = $derived(data?.items.find((i) => i.id === itemId && i.collected));
+  /** Late joiners' first day: collected parts before it do not count for them. */
+  let joined = $derived(lateJoiners((data?.members ?? []).map((m) => m.enrolment)));
   let members = $derived(
     (data?.members ?? [])
       .filter((m) => isActive(m.enrolment))

@@ -43,14 +43,20 @@ describe('pointsToWrite', () => {
 describe('Artemis quizzes', () => {
   const quiz = (id: number, max: number | null) => ({ id, title: `Quiz ${id}`, max_points: max, release_date: null, start_date: '2026-10-06T08:00:00Z', due_date: null });
 
-  it('builds a table with logins, points from the percent score and the quiz maximum', () => {
-    // Regression (manual test of #443): points come from the percent score, never Artemis's feedback-only totalPoints.
-    const t = artemisTable([quiz(1, 4), quiz(2, null)], [[{ login: 'ab12', name: 'Ada Muster', score: 75 }], [{ login: 'ab12', name: 'Ada Muster', score: 1.5 }, { login: 'cd34', name: 'Ben Beispiel', score: 2 }]]);
-    expect(t.rows.map((r) => [r.login, r.cells])).toEqual([['ab12', ['3', '1.5']], ['cd34', ['', '2']]]);
-    expect(t.max).toEqual([4, 100]);
-    expect(columnMax(t, 1)).toBe(100);
-    expect(artemisTable([quiz(3, 3)], [[{ login: 'x', name: 'X', score: 33.333 }]]).rows[0].cells).toEqual(['1']);
+  it('builds a table of percents with logins and the quiz maximum', () => {
+    const t = artemisTable([quiz(1, 4), quiz(2, null)], [[{ login: 'ab12', name: 'Ada Muster', score: 75 }], [{ login: 'ab12', name: 'Ada Muster', score: 37.5 }, { login: 'cd34', name: 'Ben Beispiel', score: 50 }]]);
+    expect(t.rows.map((r) => [r.login, r.cells])).toEqual([['ab12', ['75', '37.5']], ['cd34', ['', '50']]]);
+    expect(t.max).toEqual([4, undefined]);
+    // Without a maximum from Artemis the teacher types one; the highest percent is no maximum.
+    expect(columnMax(t, 1)).toBeUndefined();
     expect(quizDate(quiz(1, 4))).toBe('2026-10-06');
+  });
+
+  it('converts percents with the target part maximum, rounded as Artemis does (review of #443)', () => {
+    const t = artemisTable([quiz(1, 5)], [[{ login: 'ab12', name: 'Ada Muster', score: 87.5 }, { login: 'cd34', name: 'Ben Beispiel', score: 100 }]]);
+    const rowMatches: RowMatch[] = t.rows.map((row, i) => ({ row, studentId: ['a', 'b'][i], candidates: [], picked: false }));
+    // An existing part with 3 points: 87.5 % is 2.6 (the Artemis CSV shows 2.6, not 2.63), 100 % is 3, never invalid against the part's own maximum.
+    expect(planPoints(t, 0, rowMatches, 'p1', 3, [], 'item').map((c) => [c.status, c.points])).toEqual([['new', 2.6], ['new', 3]]);
   });
 
   it('finds the part a quiz already fills', () => {

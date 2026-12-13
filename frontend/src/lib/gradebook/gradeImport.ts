@@ -25,6 +25,8 @@ export interface GradeTable {
   rows: ImportRow[];
   /** Per column, the maximum a `Max` row below the students names (Artemis); undefined without one. */
   max?: (number | undefined)[];
+  /** Per column, whether cells are percent of the maximum rather than points (Artemis API). */
+  percent?: boolean[];
 }
 
 const NUMBER_HEAD = /^(nr\.?|#|no\.?|number|nummer)$/i;

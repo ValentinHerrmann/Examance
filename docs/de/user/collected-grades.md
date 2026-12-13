@@ -12,7 +12,7 @@ Sie legen eine im Notenbuch mit **Neue Note → Sammelnote** an. Sie öffnet sic
 
 - **Teil hinzufügen** fragt Titel, Datum, Höchstpunktzahl und bei Bedarf das Datum der Stunde davor ab (siehe [Regeln](#rules)).
 - Tragen Sie die Punkte in die Tabelle ein; **Enter** springt zum nächsten Schüler. Dezimalkommas gehen. Ein Tipp auf den Kopf eines Teils bearbeitet oder löscht ihn.
-- Ein leeres Feld ohne Fehltag zählt als **0**.
+- Ein leeres Feld ohne Fehltag zählt als **0**. Bei Schülern, die später in den Kurs aufgenommen wurden, zählen Teile vor ihrem Eintrittstag nicht.
 - **Zu prüfen:** Rot markiert und über der Tabelle gezählt sind Einträge, die nicht zusammenpassen: am Testtag gefehlt, aber mit Punkten, oder am Testtag da, aber ohne oder mit 0 Punkten. So fällt ein vergessener Fehltag oder eine fehlende Punktzahl auf.
 - Die letzte Spalte zeigt Prozent und Note. Ein Tipp darauf setzt die Note von Hand; ein leeres Feld rechnet wieder. Eine von Hand gesetzte Note ist mit einem Stift markiert.
 - Am Handy ist jeder Schüler eine Karte mit seinen Teilen.
@@ -46,7 +46,7 @@ Notenschlüssel, Gewicht und Kategorie stehen im selben Reiter; eine Änderung r
 
 - **Datei**: einen Punkteexport aus Artemis (CSV) oder Mebis. Jede Punktespalte wird ein Teil; die `Max`-Zeile von Artemis gibt die Höchstpunktzahl, Summen und Durchschnitte werden übersprungen, und Schüler werden zuerst über den Artemis-Login, dann über den Namen zugeordnet.
 - **Einfügen**: eine Liste mit Name und einer Punktespalte je Teil.
-- **Artemis**: Verbinden Sie Ihren Artemis-Kurs, haken Sie die Quizze an und laden Sie die Ergebnisse direkt. Zum Lesen aus Artemis braucht es keine Freigabe durch die Administration.
+- **Artemis**: Verbinden Sie Ihren Artemis-Kurs, haken Sie die Quizze an und laden Sie die Ergebnisse direkt. Artemis liefert jedes Ergebnis in Prozent; daraus werden mit der Höchstpunktzahl des Teils Punkte, auf eine Nachkommastelle wie im Artemis-Export. Zum Lesen aus Artemis braucht es keine Freigabe durch die Administration.
 
 Wählen Sie je Spalte einen neuen oder einen vorhandenen Teil. Neue Teile brauchen ein **Datum**: Tragen Sie es von Hand ein, es wird nie aus der Datei geraten (Artemis-Quizze bringen ihres mit). Die Vorschau zeigt die zugeordneten Zeilen, lässt die übrigen zuordnen und listet abweichende Punkte, die nur überschrieben werden, wenn Sie das einschalten.
 

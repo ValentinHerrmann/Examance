@@ -40,11 +40,11 @@ const collectedKept = (entry: GradeEntryRecord | undefined): Pick<Written, 'part
 export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
 
 /** A typed mark on an item: on a criterion sheet it overrides the result (and an empty one gives it back to the rows); the rows always stay. */
-function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined, scheme: Scale | null): Written {
+function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined, scheme: Scale | null, joinedOn?: string): Written {
   if (item.collected) {
     // A typed grade overrides the computed one; an empty mark gives it back to the parts, which always stay (without a scheme the result waits for the next recompute).
     const override = mark.value !== undefined;
-    const values = scheme ? collectedValues(item, scheme, { ...current, override, value: mark.value }) : { value: mark.value };
+    const values = scheme ? collectedValues(item, scheme, { ...current, override, value: mark.value }, undefined, joinedOn) : { value: mark.value };
     return { ...collectedKept(current), ...values, tendency: override ? mark.tendency : undefined, note, override };
   }
   if (!item.rubric) return { ...mark, note };
@@ -73,12 +73,19 @@ export class MarkWriter {
   readonly #key: () => CryptoKey | null;
   readonly #onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void;
   readonly #scheme: () => Scale | null;
+  readonly #joinedOn: (studentId: string) => string | undefined;
 
-  /** *onChange* learns every write: the item (now stored) and all grades as they are; *scheme* gives the course scale collected grades are computed on. */
-  constructor(key: () => CryptoKey | null, onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void, scheme: () => Scale | null = () => null) {
+  /** *onChange* learns every write: the item (now stored) and all grades as they are; *scheme* gives the course scale collected grades are computed on; *joinedOn* a late joiner's first day (`lateJoiners`), before which collected parts do not count. */
+  constructor(key: () => CryptoKey | null, onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void, scheme: () => Scale | null = () => null, joinedOn: (studentId: string) => string | undefined = () => undefined) {
     this.#key = key;
     this.#onChange = onChange;
     this.#scheme = scheme;
+    this.#joinedOn = joinedOn;
+  }
+
+  /** The day a late joiner joined, for collected grades; undefined for the first roster. */
+  joinedOn(studentId: string): string | undefined {
+    return this.#joinedOn(studentId);
   }
 
   /** Starts over from freshly loaded grades. */
@@ -98,7 +105,7 @@ export class MarkWriter {
 
   /** A tapped or typed mark replaces the grade and keeps its note; an empty mark without a note removes it. Only a take-over passes `takenFrom`; a typed mark clears it. */
   mark(item: GradeItemRecord, studentId: string, mark: Mark): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note, this.#scheme()));
+    return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note, this.#scheme(), this.#joinedOn(studentId)));
   }
 
   /** A note keeps the grade (and where it was taken from); an emptied note is removed. */
@@ -117,7 +124,7 @@ export class MarkWriter {
       const before = marks.map((m) => ({ studentId: m.studentId, entry: this.entryOf(item.id, m.studentId) }));
       for (const m of marks) {
         const current = this.entryOf(item.id, m.studentId);
-        await this.#apply(item, m.studentId, typed(item, m.mark, current, m.note ?? current?.note, this.#scheme()), current); // NOSONAR: one grade at a time, each on the one before
+        await this.#apply(item, m.studentId, typed(item, m.mark, current, m.note ?? current?.note, this.#scheme(), this.#joinedOn(m.studentId)), current); // NOSONAR: one grade at a time, each on the one before
       }
       return this.#undo(item, before);
     });
@@ -202,7 +209,7 @@ export class MarkWriter {
         const override = change.resetOverride ? undefined : current?.override;
         const data = { parts, absences, override, value: current?.value };
         before.push({ studentId, entry: current });
-        await this.#apply(item, studentId, { ...kept(current), parts, absences, override, tendency: override ? current?.tendency : undefined, ...collectedValues(item, scheme, data) }, current); // NOSONAR: one grade at a time
+        await this.#apply(item, studentId, { ...kept(current), parts, absences, override, tendency: override ? current?.tendency : undefined, ...collectedValues(item, scheme, data, undefined, this.#joinedOn(studentId)) }, current); // NOSONAR: one grade at a time
       }
       return this.#undo(item, before);
     });
@@ -216,7 +223,7 @@ export class MarkWriter {
       const ids = new Set([...this.entries.filter((e) => e.itemId === item.id).map((e) => e.studentId), ...studentIds]);
       for (const studentId of ids) {
         const current = this.entryOf(item.id, studentId);
-        const values = collectedValues(item, scheme, current ?? {});
+        const values = collectedValues(item, scheme, current ?? {}, undefined, this.#joinedOn(studentId));
         if (values.value === current?.value && values.percent === current?.percent) continue;
         await this.#apply(item, studentId, { ...kept(current), ...values }, current); // NOSONAR: one grade at a time
       }

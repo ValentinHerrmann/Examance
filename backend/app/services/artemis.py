@@ -329,8 +329,8 @@ def _score(raw: object) -> tuple[str, str, float, str] | None:
     if not isinstance(result, dict):
         return None
     # `totalPoints` only sums feedback credits, which quiz results lack; `score` is what Artemis's CSV export shows.
-    score = result.get("score", 0)
-    if not isinstance(score, int | float):
+    score = result.get("score")
+    if not isinstance(score, int | float) or isinstance(score, bool):
         return None
     submission = result.get("submission")
     participation = submission.get("participation") if isinstance(submission, dict) else None

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CollectedConfig, CollectedPart, GradeItemRecord } from '../src/lib/db/schema';
-import { COLLECTED_PRESETS, collectedGrade, collectedResult, collectedValues, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partCheck, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
+import { COLLECTED_PRESETS, collectedGrade, collectedResult, collectedValues, defaultPreviousLesson, formatPeriods, lateJoiners, newCollectedConfig, parsePeriods, partCheck, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
 
 // Four quizzes with 4 points each, Tuesdays and Thursdays (issue #443).
 const parts: CollectedPart[] = [
@@ -140,5 +140,21 @@ describe('entries to check (issue #443 manual test)', () => {
 
   it('leaves a part that does not count yet alone', () => {
     expect(partCheck(collectedResult(config(), scores(4), '2026-10-07').parts.find((p) => p.partId === 'q2'))).toBeUndefined();
+  });
+});
+
+describe('late joiners (review of #443)', () => {
+  it('only students added after the first roster join late', () => {
+    const joined = lateJoiners([{ studentId: 'a', joinedOn: '2026-12-01' }, { studentId: 'b', joinedOn: '2026-12-01' }, { studentId: 'c', joinedOn: '2026-12-10' }, { studentId: 'd' }]);
+    // A course set up in December keeps its October quizzes for the first roster.
+    expect([...joined]).toEqual([['c', '2026-12-10']]);
+    expect(lateJoiners([]).size).toBe(0);
+  });
+
+  it('parts before a late join neither count nor get flagged', () => {
+    const r = collectedResult(config(), scores(undefined, undefined, 3, 4), '2026-12-01', '2026-10-20');
+    expect(r.parts.map((p) => p.partId)).toEqual(['q3', 'q4']);
+    expect(r.percent).toBe(87.5);
+    expect(r.parts.filter((p) => partCheck(p))).toEqual([]);
   });
 });
