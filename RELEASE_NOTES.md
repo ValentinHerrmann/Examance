@@ -1,7 +1,6 @@
 ## What's Changed
-* Share whole exams with colleagues, copy shared exams, exercises and criterion sheets as your own versions you can share again, and see shared copies grouped under their original (#251) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/436
-* Student links for results and team sign-up open reliably: damaged links repair themselves, busy moments and slow connections retry instead of failing, and students never land on the sign-in page by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/439
-* Clearer, more compact printed criterion sheets: one page per grade, max points per criterion, formatting in texts and group/individual tags by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/442
+* MC answer check works on phones: readable, zoomable scan crop and a bottom bar with answer boxes, Confirm and Next (#444) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/445
+* Collected grades (Sammelnoten): combine many small quizzes into one grade, with rules for absences and score import from Artemis or Mebis (#443) by @ValentinHerrmann in https://github.com/ValentinHerrmann/Examance/pull/446
 
 
-**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.5...0.10.6
+**Full Changelog**: https://github.com/ValentinHerrmann/Examance/compare/0.10.6...0.10.7
