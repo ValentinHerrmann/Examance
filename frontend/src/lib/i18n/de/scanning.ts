@@ -402,6 +402,7 @@ export const scanning = {
         canvasWorkspace: 'Arbeitsbereich',
         scanCrop: 'Scan-Ausschnitt',
         scanCropAlt: 'Scan-Ausschnitt für {name}',
+        enlargeCrop: 'Scan-Ausschnitt vergrößern (Zoomen und Verschieben)',
         sourceConfidence: 'Quelle: {source} • {confidence}',
         sourceLabel: {
             omr: 'Automatische Erkennung',

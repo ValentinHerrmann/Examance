@@ -11,13 +11,15 @@
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
-  import { unescapeLatex } from "#lib/latex/scoreParser";
   import { renderMcCrop } from "#lib/grading/mcCropRender";
   import { t, translate } from "#lib/i18n";
   import { type McQueueCategory } from "#lib/grading/mcVerification";
   import { isScoreReviewed } from "#lib/grading/agentSuggestions";
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
-  import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
+  import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton } from "#lib/components/ui";
+  import McCropPanel from "#lib/components/verify/McCropPanel.svelte";
+  import McQuickBar from "#lib/components/verify/McQuickBar.svelte";
+  import McOptionList from "#lib/components/verify/McOptionList.svelte";
   import { safeLocalStorage } from "#lib/utils/storage";
 
   interface StudentQueueItem {
@@ -461,70 +463,25 @@
   {/if}
 
   <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-    <!-- Left Column: Scan Bubble Crop -->
-    <div class="rounded-md border border-line bg-surface-sunken p-4 flex min-h-80 min-w-0 flex-col items-center justify-center">
-      <div class="text-xs font-medium text-muted mb-2 w-full flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span>{$t("scanning.itemCard.scanCrop")}</span>
-          {#if !mismatch}
-            <Switch
-              checked={showOverlay}
-              label={$t("scanning.itemCard.overlayToggleLabel")}
-              title={showOverlay ? $t("scanning.itemCard.hideOverlayTooltip") : $t("scanning.itemCard.showOverlayTooltip")}
-              class="text-sm"
-              onChange={() => toggleOverlay()}
-            />
-          {/if}
-        </div>
-        <span class="font-mono text-xs text-muted">
-          {$t("scanning.itemCard.sourceConfidence", {
-            source: $t(`scanning.itemCard.sourceLabel.${source}`),
-            confidence: $t(`scanning.itemCard.confidenceLabel.${confidence}`),
-          })}
-        </span>
-      </div>
-      {#if omrMeta?.alignmentUncertain}
-        <Alert severity="warning" class="mb-2 w-full">{$t("scanning.itemCard.alignmentUncertainWarning")}</Alert>
-      {/if}
-      {#if omrMeta?.templateMismatch}
-        <Alert severity="warning" class="mb-2 w-full">{$t("scanning.itemCard.templateMismatchWarning")}</Alert>
-      {/if}
-
-      {#if loadingCrop}
-        <div class="text-xs text-muted animate-pulse py-12">{$t("scanning.itemCard.renderingCrop")}</div>
-      {:else if cropError}
-        <div class="text-xs text-danger-fg py-12">{cropError}</div>
-      {:else if cropDataUrl}
-        <div class="relative w-full overflow-hidden rounded-md border border-line bg-surface-raised">
-          <img
-            src={cropDataUrl}
-            alt={$t("scanning.itemCard.scanCropAlt", { name: exercise.name || "" })}
-            class="max-h-[70dvh] w-full object-contain"
-          />
-          {#if cropMarkedUrl}
-            <!-- Same geometry as the plain crop, stacked on top; toggling only fades it. -->
-            <img
-              src={cropMarkedUrl}
-              alt=""
-              aria-hidden="true"
-              class="pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150 {showOverlay
-                ? 'opacity-100'
-                : 'opacity-0'}"
-            />
-          {/if}
-        </div>
-      {:else}
-        <div class="text-xs text-muted italic py-12 text-center">
-          {$t("scanning.itemCard.noCrop")}
-        </div>
-      {/if}
-    </div>
+    <McCropPanel
+      {cropDataUrl}
+      {cropMarkedUrl}
+      {loadingCrop}
+      {cropError}
+      {showOverlay}
+      hasMismatch={mismatch !== null}
+      {omrMeta}
+      {source}
+      {confidence}
+      exerciseName={exercise.name || ""}
+      onToggleOverlay={toggleOverlay}
+    />
 
     <!-- Right Column: Verification Controls & Options -->
     <div class="flex flex-col justify-between space-y-4">
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <div>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
             <span class="block text-sm font-semibold text-content">
               {$t("scanning.itemCard.confirmAnswers")}
             </span>
@@ -562,82 +519,27 @@
           </div>
         {/if}
 
-        <div class="space-y-2">
-          {#each options as opt (opt.index)}
-            {@const idx = opt.index}
-            {@const isSelected = selectedOptions.includes(idx)}
-            {@const isFlagged = flaggedOptions.has(idx)}
-            {@const letter = String.fromCharCode(65 + idx)}
-            {@const provisional = opt.bubble?.detectedState === "ambiguous" ? opt.bubble.provisional : undefined}
-            <div
-              role="button"
-              tabindex={mismatch ? -1 : 0}
-              aria-disabled={mismatch !== null}
-              onclick={() => handleToggleOption(idx)}
-              onkeydown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleToggleOption(idx);
-                }
-              }}
-              class="w-full flex items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-all duration-150 select-none pointer-coarse:min-h-11
-                {mismatch ? 'cursor-default' : 'cursor-pointer'}
-                {isSelected ? 'border-primary bg-highlight font-semibold' : 'border-line bg-surface-sunken hover:border-line-strong'}
-                {isFlagged ? 'border-dashed border-warning' : ''}"
-            >
-              <div class="flex items-center gap-3 flex-1 min-w-0">
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  disabled={isSaving || mismatch !== null}
-                  aria-label={$t("scanning.itemCard.checkboxLabel", { label: letter })}
-                  onclick={(e) => {
-                    e.stopPropagation();
-                    handleToggleOption(idx);
-                  }}
-                  class="size-5 shrink-0 cursor-pointer rounded-sm accent-primary pointer-events-auto"
-                />
-                <span class="font-mono text-xs text-muted font-bold">{letter}.</span>
-                <span class="flex min-w-0 flex-col">
-                  <span class="text-content truncate {opt.text === null ? 'italic' : ''}">
-                    {opt.text === null ? $t("scanning.itemCard.boxWithoutOption") : unescapeLatex(opt.text)}
-                  </span>
-                  {#each opt.bubble?.reasons ?? [] as reason}
-                    <span class="text-xs font-normal text-warning-fg">{$t(`scanning.itemCard.reason.${reason}`)}</span>
-                  {/each}
-                  {#if reviewStatus === "unreviewed" && provisional !== undefined}
-                    <span class="text-xs font-normal text-warning-fg">
-                      {provisional
-                        ? $t("scanning.itemCard.provisionalTicked")
-                        : $t("scanning.itemCard.provisionalNotTicked")}
-                    </span>
-                  {/if}
-                </span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                {#if opt.text !== null && isSelected}
-                  <span class={opt.isCorrect ? "text-success-fg font-bold text-xs" : "text-danger-fg font-bold text-xs"}>
-                    {opt.isCorrect ? $t("scanning.itemCard.correct") : $t("scanning.itemCard.incorrect")}
-                  </span>
-                {:else if opt.isCorrect}
-                  <span class="text-muted text-xs">{$t("scanning.itemCard.keyCorrect")}</span>
-                {/if}
-                {#if isFlagged}
-                  <span class="text-warning-fg font-bold text-xs" title={$t("scanning.itemCard.flaggedTitle")}>?</span>
-                {/if}
-              </div>
-            </div>
-          {/each}
-        </div>
+        <McOptionList
+          {options}
+          {selectedOptions}
+          {flaggedOptions}
+          disabled={isSaving}
+          locked={mismatch !== null}
+          unreviewed={reviewStatus === "unreviewed"}
+          onToggleOption={handleToggleOption}
+        />
 
-        <p class="mt-2 text-xs text-muted">
+        <p class="mt-2 text-xs text-muted pointer-coarse:hidden">
           {$t("scanning.itemCard.optionShortcutHint", { count: options.length })}
         </p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <Button size="sm" severity="success" disabled={isSaving || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
-            {$t("scanning.itemCard.confirmDetection")}
-          </Button>
+          <!-- Phones get Confirm and Previous/Next from the bottom bar. -->
+          <span class="hidden @3xl:contents">
+            <Button size="sm" severity="success" disabled={isSaving || mismatch !== null} title={$t("scanning.itemCard.confirmDetectionTooltip")} onClick={handleConfirmAsCorrect}>
+              {$t("scanning.itemCard.confirmDetection")}
+            </Button>
+          </span>
           {#if hasOriginal && !isMatchesOriginal}
             <Button size="sm" variant="outlined" severity="secondary" disabled={isSaving} title={$t("scanning.itemCard.restoreOriginalTooltip")} onClick={handleRestoreOriginal}>
               {$t("scanning.itemCard.restoreOriginal")}
@@ -647,7 +549,7 @@
       </div>
 
       <!-- Action Navigation Footer -->
-      <div class="flex items-center justify-between pt-4 border-t border-line">
+      <div class="hidden items-center justify-between border-t border-line pt-4 @3xl:flex">
         <Button variant="outlined" severity="secondary" disabled={currentIndex <= 0} onClick={onPrev}>
           {$t("scanning.itemCard.previous")}
         </Button>
@@ -658,6 +560,19 @@
       </div>
     </div>
   </div>
+
+  <McQuickBar
+    optionIndices={options.map((o) => o.index)}
+    {selectedOptions}
+    {flaggedOptions}
+    locked={isSaving || mismatch !== null}
+    canGoBack={currentIndex > 0}
+    {isLastItem}
+    onToggleOption={handleToggleOption}
+    onConfirm={handleConfirmAsCorrect}
+    {onPrev}
+    onNext={() => requestAdvance(onNext)}
+  />
 </div>
 
 <ConfirmDialog
