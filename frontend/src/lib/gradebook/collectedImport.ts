@@ -47,20 +47,21 @@ export function pointsToWrite(columns: readonly { partId: string; cells: readonl
   return new Map([...out].map(([sid, points]) => [sid, { points }]));
 }
 
-/** Artemis quiz results as an import table: a column per quiz, a row per login, the quiz's maximum as the column's. */
+/** Artemis quiz results as an import table: a column per quiz, a row per login, points from the percent score and the quiz's maximum (100 without one). */
 export function artemisTable(quizzes: readonly ArtemisQuiz[], scores: readonly (readonly ArtemisScore[])[]): GradeTable {
   const rows = new Map<string, { name: string; cells: string[] }>();
+  const max = quizzes.map((q) => q.max_points ?? 100);
   scores.forEach((list, column) => {
     for (const s of list) {
       const row = rows.get(s.login) ?? { name: s.name, cells: quizzes.map(() => '') };
-      row.cells[column] = String(s.points);
+      row.cells[column] = String(Math.round(s.score * max[column]) / 100);
       rows.set(s.login, row);
     }
   });
   return {
     columns: quizzes.map((q) => q.title),
     rows: [...rows].map(([login, r], i) => ({ line: i + 1, name: r.name, login, cells: r.cells, notes: [] })),
-    max: quizzes.map((q) => q.max_points ?? undefined),
+    max,
   };
 }
 

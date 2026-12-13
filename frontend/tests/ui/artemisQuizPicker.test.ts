@@ -7,7 +7,7 @@ const quizzes: ArtemisQuiz[] = [
   { id: 7, title: 'Quiz 1', max_points: 4, release_date: null, start_date: '2026-10-15T08:00:00Z', due_date: null },
   { id: 9, title: 'Quiz 2', max_points: 4, release_date: null, start_date: '2026-10-22T08:00:00Z', due_date: null },
 ];
-const scores: ArtemisScore[] = [{ login: 'ab12cde', name: 'Muster, Max', points: 3 }];
+const scores: ArtemisScore[] = [{ login: 'ab12cde', name: 'Muster, Max', score: 75 }];
 
 vi.mock('../../src/lib/api/integrations', async (original) => ({
   ...(await original<typeof import('../../src/lib/api/integrations')>()),

@@ -127,7 +127,7 @@ class ArtemisExercise(ArtemisCourse):
 class ArtemisScore(BaseModel):
     login: str
     name: str
-    points: float
+    score: float  # percent of the exercise's maximum
 
 
 class ArtemisScores(BaseModel):
@@ -145,7 +145,7 @@ async def artemis_quizzes(request: Request, body: ArtemisCourse) -> ArtemisQuizz
 @read_router.post("/artemis/scores")
 @limiter.limit("120/hour")
 async def artemis_scores(request: Request, body: ArtemisExercise) -> ArtemisScores:
-    """Each participant's points on one Artemis exercise, for a collected grade (issue #443)."""
+    """Each participant's score in percent on one Artemis exercise, for a collected grade (issue #443)."""
     scores = await artemis.exercise_scores(body.host, body.exercise_id, body.jwt)
     return ArtemisScores(scores=[ArtemisScore(**s) for s in scores])
 

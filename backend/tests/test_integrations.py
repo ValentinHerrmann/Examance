@@ -104,13 +104,14 @@ async def test_quizzes_and_scores_are_mapped(
             quiz = {"id": 11, "title": "Quiz 01", "maxPoints": 4, "dueDate": "2026-10-06T10:00:00Z"}
             return httpx.Response(200, json=[quiz, {"title": "no id"}])
 
-        def result(login: str, points: float, done: str) -> dict[str, object]:
+        def result(login: str, score: float, done: str) -> dict[str, object]:
             part = {"participantIdentifier": login, "participantName": "A B"}
-            res = {"completionDate": done, "submission": {"participation": part}}
-            return {"result": res, "totalPoints": points}
+            res = {"score": score, "completionDate": done, "submission": {"participation": part}}
+            # Quiz results carry no feedback, so Artemis reports totalPoints 0 (manual test of #443).
+            return {"result": res, "totalPoints": 0}
 
         old, new = "2026-10-06T10:00:00Z", "2026-10-06T10:05:00Z"
-        return httpx.Response(200, json=[result("a", 1, old), result("a", 3.5, new), {"x": 1}])
+        return httpx.Response(200, json=[result("a", 25, old), result("a", 87.5, new), {"x": 1}])
 
     _mock_artemis(monkeypatch, handler)
     quizzes = (await client.post(API + "/artemis/quizzes", json=COURSE)).json()["quizzes"]
@@ -118,7 +119,7 @@ async def test_quizzes_and_scores_are_mapped(
         {"id": 11, "title": "Quiz 01", "max_points": 4.0, "release_date": None, "start_date": None, "due_date": "2026-10-06T10:00:00Z"}
     ]
     resp = await client.post(API + "/artemis/scores", json={**COURSE, "exercise_id": 11})
-    assert resp.json()["scores"] == [{"login": "a", "name": "A B", "points": 3.5}]
+    assert resp.json()["scores"] == [{"login": "a", "name": "A B", "score": 87.5}]
     assert seen[0] == "https://artemis.tum.de/api/quiz/courses/7/quiz-exercises"
     assert seen[1].startswith("https://artemis.tum.de/api/assessment/exercises/11/results-with-points-per-criterion")
 

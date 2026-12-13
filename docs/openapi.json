@@ -15428,7 +15428,7 @@
           "integrations"
         ],
         "summary": "Artemis Scores",
-        "description": "Each participant's points on one Artemis exercise, for a collected grade (issue #443).",
+        "description": "Each participant's score in percent on one Artemis exercise, for a collected grade (issue #443).",
         "operationId": "artemis_scores_api_v1_integrations_artemis_scores_post",
         "parameters": [
           {
@@ -17272,16 +17272,16 @@
             "type": "string",
             "title": "Name"
           },
-          "points": {
+          "score": {
             "type": "number",
-            "title": "Points"
+            "title": "Score"
           }
         },
         "type": "object",
         "required": [
           "login",
           "name",
-          "points"
+          "score"
         ],
         "title": "ArtemisScore"
       },

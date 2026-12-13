@@ -322,12 +322,15 @@ async def list_quizzes(host: str, course_id: int, jwt: str) -> list[dict[str, An
 
 
 def _score(raw: object) -> tuple[str, str, float, str] | None:
-    """Login, name, points and completion date of one result; None for anything unreadable."""
+    """Login, name, score in percent and completion date of one result; None for anything unreadable."""
     if not isinstance(raw, dict):
         return None
     result = raw.get("result")
-    points = raw.get("totalPoints")
-    if not isinstance(result, dict) or not isinstance(points, int | float):
+    if not isinstance(result, dict):
+        return None
+    # `totalPoints` only sums feedback credits, which quiz results lack; `score` is what Artemis's CSV export shows.
+    score = result.get("score", 0)
+    if not isinstance(score, int | float):
         return None
     submission = result.get("submission")
     participation = submission.get("participation") if isinstance(submission, dict) else None
@@ -338,11 +341,11 @@ def _score(raw: object) -> tuple[str, str, float, str] | None:
         return None
     name = participation.get("participantName")
     done = result.get("completionDate")
-    return login, name if isinstance(name, str) else "", float(points), done if isinstance(done, str) else ""
+    return login, name if isinstance(name, str) else "", float(score), done if isinstance(done, str) else ""
 
 
 async def exercise_scores(host: str, exercise_id: int, jwt: str) -> list[dict[str, Any]]:
-    """Each participant's points on one exercise as `{login, name, points}`, the latest result per login (issue #443)."""
+    """Each participant's score in percent on one exercise as `{login, name, score}`, the latest result per login (issue #443)."""
     data = await _get_json(
         host,
         "scores",
@@ -356,4 +359,4 @@ async def exercise_scores(host: str, exercise_id: int, jwt: str) -> list[dict[st
     for found in map(_score, data):
         if found is not None and (found[0] not in latest or found[3] >= latest[found[0]][3]):
             latest[found[0]] = found
-    return [{"login": login, "name": name, "points": points} for login, name, points, _ in latest.values()]
+    return [{"login": login, "name": name, "score": score} for login, name, score, _ in latest.values()]

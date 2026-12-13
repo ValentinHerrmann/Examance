@@ -43,7 +43,7 @@ The gradebook offers the kind in `NewGradeSheet` (method `collected`, behind `$m
 
 ## Artemis
 
-Reading (`POST /integrations/artemis/quizzes`, `/scores`, and the class list) sits on the relay's `read_router` without the `result_delivery` switch; sending stays behind it ([result sharing](result_sharing.md) "Artemis relay"). The quiz list comes from `quiz/courses/{id}/quiz-exercises`, results from `assessment/exercises/{id}/results-with-points-per-criterion` (latest result per login).
+Reading (`POST /integrations/artemis/quizzes`, `/scores`, and the class list) sits on the relay's `read_router` without the `result_delivery` switch; sending stays behind it ([result sharing](result_sharing.md) "Artemis relay"). The quiz list comes from `quiz/courses/{id}/quiz-exercises`, results from `assessment/exercises/{id}/results-with-points-per-criterion` (latest result per login). Points come from the result's percent `score` times the quiz maximum (`artemisTable`): `totalPoints` only sums feedback credits, which quiz results lack, so it is always 0.
 
 ## Privacy
 

@@ -43,11 +43,13 @@ describe('pointsToWrite', () => {
 describe('Artemis quizzes', () => {
   const quiz = (id: number, max: number | null) => ({ id, title: `Quiz ${id}`, max_points: max, release_date: null, start_date: '2026-10-06T08:00:00Z', due_date: null });
 
-  it('builds a table with logins and the quiz maximum', () => {
-    const t = artemisTable([quiz(1, 4), quiz(2, null)], [[{ login: 'ab12', name: 'Ada Muster', points: 3 }], [{ login: 'ab12', name: 'Ada Muster', points: 1.5 }, { login: 'cd34', name: 'Ben Beispiel', points: 2 }]]);
+  it('builds a table with logins, points from the percent score and the quiz maximum', () => {
+    // Regression (manual test of #443): points come from the percent score, never Artemis's feedback-only totalPoints.
+    const t = artemisTable([quiz(1, 4), quiz(2, null)], [[{ login: 'ab12', name: 'Ada Muster', score: 75 }], [{ login: 'ab12', name: 'Ada Muster', score: 1.5 }, { login: 'cd34', name: 'Ben Beispiel', score: 2 }]]);
     expect(t.rows.map((r) => [r.login, r.cells])).toEqual([['ab12', ['3', '1.5']], ['cd34', ['', '2']]]);
-    expect(t.max).toEqual([4, undefined]);
-    expect(columnMax(t, 1)).toBe(2);
+    expect(t.max).toEqual([4, 100]);
+    expect(columnMax(t, 1)).toBe(100);
+    expect(artemisTable([quiz(3, 3)], [[{ login: 'x', name: 'X', score: 33.333 }]]).rows[0].cells).toEqual(['1']);
     expect(quizDate(quiz(1, 4))).toBe('2026-10-06');
   });
 

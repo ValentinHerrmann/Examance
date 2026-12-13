@@ -57,7 +57,8 @@ export interface ArtemisQuiz {
 export interface ArtemisScore {
   login: string;
   name: string;
-  points: number;
+  /** Percent of the exercise's maximum. */
+  score: number;
 }
 
 /** The quiz exercises of an Artemis course (issue #443). */
@@ -65,7 +66,7 @@ export async function fetchArtemisQuizzes(c: ArtemisCourse): Promise<ArtemisQuiz
   return (await api.post<{ quizzes: ArtemisQuiz[] }>('/integrations/artemis/quizzes', course(c), quiet)).quizzes;
 }
 
-/** Each participant's points on one Artemis exercise, the latest result per login (issue #443). */
+/** Each participant's score in percent on one Artemis exercise, the latest result per login (issue #443). */
 export async function fetchArtemisScores(c: ArtemisCourse, exerciseId: number): Promise<ArtemisScore[]> {
   return (await api.post<{ scores: ArtemisScore[] }>('/integrations/artemis/scores', { ...course(c), exercise_id: exerciseId }, quiet)).scores;
 }
