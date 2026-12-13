@@ -12,7 +12,8 @@ Sie legen eine im Notenbuch mit **Neue Note → Sammelnote** an. Sie öffnet sic
 
 - **Teil hinzufügen** fragt Titel, Datum, Höchstpunktzahl und bei Bedarf das Datum der Stunde davor ab (siehe [Regeln](#rules)).
 - Tragen Sie die Punkte in die Tabelle ein; **Enter** springt zum nächsten Schüler. Dezimalkommas gehen. Ein Tipp auf den Kopf eines Teils bearbeitet oder löscht ihn.
-- Ein leeres Feld ohne Fehltag zählt als **0** und ist gelb markiert, damit keine fehlenden Punkte übersehen werden.
+- Ein leeres Feld ohne Fehltag zählt als **0**.
+- **Zu prüfen:** Rot markiert und über der Tabelle gezählt sind Einträge, die nicht zusammenpassen: am Testtag gefehlt, aber mit Punkten, oder am Testtag da, aber ohne oder mit 0 Punkten. So fällt ein vergessener Fehltag oder eine fehlende Punktzahl auf.
 - Die letzte Spalte zeigt Prozent und Note. Ein Tipp darauf setzt die Note von Hand; ein leeres Feld rechnet wieder. Eine von Hand gesetzte Note ist mit einem Stift markiert.
 - Am Handy ist jeder Schüler eine Karte mit seinen Teilen.
 

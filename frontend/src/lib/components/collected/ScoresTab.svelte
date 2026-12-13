@@ -1,12 +1,12 @@
 <script lang="ts">
   /** The Scores tab of a collected grade (issue #443): students down, parts across (a card per student on the phone), each cell a score field with its absence menu; the last column the percent and grade, tapped to type a grade over it. */
-  import { faLayerGroup, faPenToSquare, faStarHalfStroke, faTriangleExclamation, faUserSlash } from "@fortawesome/free-solid-svg-icons";
+  import { faCircleExclamation, faLayerGroup, faPenToSquare, faStarHalfStroke, faUserSlash } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Badge, Button, EmptyState, ExpandableCard, Icon, TableScroller, actionIcons } from "#lib/components/ui";
   import GradeCellEditor from "#lib/components/gradebook/GradeCellEditor.svelte";
   import type { CollectedConfig, CollectedPart, GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { CourseMember } from "#lib/courses/courseRoster";
-  import { collectedResult, type CollectedResult } from "#lib/gradebook/collected";
+  import { collectedResult, partCheck, type CollectedResult } from "#lib/gradebook/collected";
   import type { CollectedChange, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { scoreToWrite } from "#lib/grading/scoreInput";
   import { today } from "#lib/courses/enrolment";
@@ -50,6 +50,9 @@
 
   const todayIso = today();
   let results = $derived(new Map<string, CollectedResult>(members.map((m) => [m.student.id, collectedResult(config, writer.entryOf(item.id, m.student.id), todayIso)])));
+  /** Cells to check per student: points despite missing the quiz day, none or 0 despite being there. */
+  let checks = $derived(new Map([...results].map(([sid, r]) => [sid, r.parts.filter((p) => partCheck(p)).length])));
+  let checkTotal = $derived([...checks.values()].reduce((a, b) => a + b, 0));
   let anyOverride = $derived(members.some((m) => writer.entryOf(item.id, m.student.id)?.override));
 
   function commit(member: CourseMember, part: CollectedPart) {
@@ -109,15 +112,23 @@
     </div>
   {/if}
 
+  {#if checkTotal}
+    <p class="m-0 flex items-center gap-2 text-sm text-danger-fg" role="status">
+      <Icon icon={faCircleExclamation} />
+      <span class="font-semibold">{$t("collected.scores.checkCount", { count: checkTotal })}</span>
+      <span class="text-muted">{$t("collected.scores.checkCountHint")}</span>
+    </p>
+  {/if}
+
   {#if !parts.length}
     <EmptyState icon={faLayerGroup} title={$t("collected.scores.emptyTitle")} description={$t("collected.scores.emptyText")} />
   {:else}
     <div class="hidden min-h-0 flex-1 flex-col md:flex">
       <TableScroller fill label={item.title}>
-        <table class="data-table data-table-sticky">
+        <table class="data-table data-table-compact data-table-sticky">
           <thead>
             <tr>
-              <th scope="col" class="sticky start-0 z-[1] bg-surface-raised">{$t("collected.scores.student")}</th>
+              <th scope="col" class="sticky start-0 z-2 bg-surface-raised">{$t("collected.scores.student")}</th>
               {#each parts as part (part.id)}<th scope="col"><PartHeader {part} {readonly} onEdit={(p) => partDialog?.open(p)} /></th>{/each}
               <th scope="col">{$t("collected.scores.result")}</th>
             </tr>
@@ -144,7 +155,10 @@
         {@const sid = member.student.id}
         {@const r = results.get(sid)}
         <ExpandableCard title={member.student.studentName ?? ""} expanded={expanded === sid} onToggle={() => (expanded = expanded === sid ? null : sid)}>
-          {#snippet badges()}<Badge size="xs">{percentText(r)}</Badge>{/snippet}
+          {#snippet badges()}
+            {#if checks.get(sid)}<Badge size="xs" severity="danger">{$t("collected.scores.checkCount", { count: checks.get(sid) ?? 0 })}</Badge>{/if}
+            <Badge size="xs">{percentText(r)}</Badge>
+          {/snippet}
           {#snippet body()}
             <table class="data-table">
               <tbody>
@@ -167,7 +181,7 @@
 
     <p class="m-0 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
       <span><Icon icon={faUserSlash} class="text-info-fg" /> {$t("collected.scores.legend.absentQuizDay")} / {$t("collected.scores.legend.absentBefore")}</span>
-      <span><Icon icon={faTriangleExclamation} class="text-warning-fg" /> {$t("collected.scores.legend.missing")}</span>
+      <span><Icon icon={faCircleExclamation} class="text-danger-fg" /> {$t("collected.scores.legend.check")}</span>
       <span class="opacity-60">{$t("collected.scores.legend.notCounted")}</span>
       <span><Icon icon={faStarHalfStroke} class="text-success-fg" /> {$t("collected.scores.legend.bonus")}</span>
       {#if anyOverride}<span><Icon icon={faPenToSquare} class="text-accent" /> {$t("collected.scores.legend.override")}</span>{/if}

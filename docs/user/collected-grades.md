@@ -12,7 +12,8 @@ Create one in the gradebook with **New grade → Collected grade**. It opens on 
 
 - **Add part** asks for a title, the date, the maximum points and, if needed, the date of the lesson before (see [rules](#rules)).
 - Type the points into the table; **Enter** moves to the next student. Decimal commas work. Tap a part's header to edit or delete it.
-- An empty field without an absence counts as **0** and is marked yellow, so a missing score never goes unnoticed.
+- An empty field without an absence counts as **0**.
+- **To check:** entries that do not fit together are marked red and counted above the table: absent on the quiz day but with points, or there on the quiz day but with no or 0 points. That way a forgotten absence or a missing score stands out.
 - The last column shows the percentage and the grade. Tap it to type a grade by hand; clear the field to compute it again. A hand-set grade is marked with a pen.
 - On a phone each student is a card with their parts.
 

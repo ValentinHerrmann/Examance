@@ -21,10 +21,17 @@ export const collected = {
         present: 'Anwesend',
         savedPoints: '{student}: Punkte gespeichert',
         savedAbsence: '{student}: Fehltag gespeichert',
+        checkCount: 'Zu prüfen: {count}',
+        checkCountHint: 'Rot markierte Einträge: am Testtag gefehlt, aber mit Punkten, oder anwesend, aber ohne oder mit 0 Punkten.',
+        check: {
+            absentWithPoints: 'am Testtag gefehlt, aber Punkte eingetragen',
+            noPoints: 'anwesend, aber keine Punkte: zählt als 0',
+            zeroPoints: 'anwesend, aber 0 Punkte',
+        },
         legend: {
             absentQuizDay: 'am Testtag gefehlt',
             absentBefore: 'in der Stunde davor gefehlt',
-            missing: 'keine Punkte: zählt als 0',
+            check: 'prüfen: gefehlt, aber Punkte; anwesend, aber keine oder 0 Punkte',
             notCounted: 'zählt nicht',
             bonus: 'Bonuspunkte',
             override: 'Note von Hand gesetzt',

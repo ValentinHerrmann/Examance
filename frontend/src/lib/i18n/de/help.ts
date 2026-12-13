@@ -369,7 +369,7 @@ export const help = {
             summary: 'Viele kleine Leistungen wie Kurztests zu einer Note zusammenfassen, mit Regeln für Fehltage und Import aus Artemis oder Mebis.',
             parts: {
                 h: 'Teile und Punkte',
-                p1: 'Im Notenbuch wählen Sie bei „Neue Note“ „Sammelnote“; sie bekommt eine eigene Seite. Unter „Punkte“ legen Sie Teile an (Titel, Datum, Höchstpunktzahl) und tragen die Punkte ein; Enter springt zum nächsten Schüler. Ein leeres Feld ohne Fehltag zählt als 0 und ist gelb markiert. Rechts stehen Prozent und Note über den Notenschlüssel; ein Tipp darauf setzt die Note von Hand, ein leeres Feld rechnet wieder.',
+                p1: 'Im Notenbuch wählen Sie bei „Neue Note“ „Sammelnote“; sie bekommt eine eigene Seite. Unter „Punkte“ legen Sie Teile an (Titel, Datum, Höchstpunktzahl) und tragen die Punkte ein; Enter springt zum nächsten Schüler. Ein leeres Feld ohne Fehltag zählt als 0. Rot markiert und oben gezählt sind Einträge zum Prüfen: am Testtag gefehlt, aber mit Punkten, oder anwesend, aber ohne oder mit 0 Punkten. Rechts stehen Prozent und Note über den Notenschlüssel; ein Tipp darauf setzt die Note von Hand, ein leeres Feld rechnet wieder.',
             },
             rules: {
                 h: 'Regeln für Fehltage',

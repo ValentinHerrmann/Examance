@@ -370,7 +370,7 @@ export const help: Translations['help'] = {
             summary: 'Combine many small results such as short quizzes into one grade, with rules for absences and import from Artemis or Mebis.',
             parts: {
                 h: 'Parts and points',
-                p1: 'In the gradebook, choose "Collected grade" under "New grade"; it gets its own page. Under "Scores" you add parts (title, date, maximum) and enter the points; Enter moves to the next student. An empty field without an absence counts as 0 and is marked yellow. On the right are the percentage and the grade through the grading key; tap it to set the grade by hand, clear it to compute again.',
+                p1: 'In the gradebook, choose "Collected grade" under "New grade"; it gets its own page. Under "Scores" you add parts (title, date, maximum) and enter the points; Enter moves to the next student. An empty field without an absence counts as 0. Entries to check are marked red and counted above the table: absent on the quiz day but with points, or present but with no or 0 points. On the right are the percentage and the grade through the grading key; tap it to set the grade by hand, clear it to compute again.',
             },
             rules: {
                 h: 'Rules for absences',

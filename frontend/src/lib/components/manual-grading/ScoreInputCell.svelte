@@ -39,18 +39,23 @@
 </script>
 
 <td class="whitespace-nowrap {className}">
-  <input
-    type="text"
-    data-score-input
-    aria-label={label}
-    bind:value
-    class="{controlClass} {controlSmClass} w-24 text-right font-semibold"
-    aria-invalid={invalid ? "true" : undefined}
-    placeholder="-"
-    onkeydown={handleKeyDown}
-    onblur={onCommit}
-    onchange={onCommit}
-  />
-  <span class="ml-1.5 text-sm text-muted">/ {max}</span>
-  {@render children?.()}
+  <!-- A fixed box for the field: `controlClass` is full width, which would push "/ max" and the extras into the next column. -->
+  <div class="flex items-center gap-1.5">
+    <span class="w-24 shrink-0">
+      <input
+        type="text"
+        data-score-input
+        aria-label={label}
+        bind:value
+        class="{controlClass} {controlSmClass} text-right font-semibold"
+        aria-invalid={invalid ? "true" : undefined}
+        placeholder="-"
+        onkeydown={handleKeyDown}
+        onblur={onCommit}
+        onchange={onCommit}
+      />
+    </span>
+    <span class="text-sm text-muted">/ {max}</span>
+    {@render children?.()}
+  </div>
 </td>

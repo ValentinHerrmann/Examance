@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CollectedConfig, CollectedPart, GradeItemRecord } from '../src/lib/db/schema';
-import { COLLECTED_PRESETS, collectedGrade, collectedResult, collectedValues, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
+import { COLLECTED_PRESETS, collectedGrade, collectedResult, collectedValues, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partCheck, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
 
 // Four quizzes with 4 points each, Tuesdays and Thursdays (issue #443).
 const parts: CollectedPart[] = [
@@ -118,5 +118,27 @@ describe('collected values follow the date (issue #443 review)', () => {
     const data = scores(4, 4);
     expect(collectedValues(item, { scale: 'grades' }, data, '2026-10-13').percent).toBe(100);
     expect(collectedValues(item, { scale: 'grades' }, data, '2026-10-27').percent).toBe(50);
+  });
+});
+
+describe('entries to check (issue #443 manual test)', () => {
+  // Quiz 2 on 2026-10-13; its lesson before is 2026-10-08.
+  const check = (data: Parameters<typeof collectedResult>[1]) => partCheck(collectedResult(config(), data, '2026-12-01').parts.find((p) => p.partId === 'q2'));
+
+  it('flags points despite missing the quiz day, 0 included', () => {
+    expect(check({ ...scores(4, 3, 4, 4), absences: ['2026-10-13'] })).toBe('absentWithPoints');
+    expect(check({ ...scores(4, 0, 4, 4), absences: ['2026-10-13'] })).toBe('absentWithPoints');
+    expect(check({ ...scores(4, undefined, 4, 4), absences: ['2026-10-13'] })).toBeUndefined();
+  });
+
+  it('flags a present student without points or with 0, also after missing the lesson before', () => {
+    expect(check(scores(4, undefined, 4, 4))).toBe('noPoints');
+    expect(check(scores(4, 0, 4, 4))).toBe('zeroPoints');
+    expect(check({ ...scores(4, undefined, 4, 4), absences: ['2026-10-08'] })).toBe('noPoints');
+    expect(check(scores(4, 3, 4, 4))).toBeUndefined();
+  });
+
+  it('leaves a part that does not count yet alone', () => {
+    expect(partCheck(collectedResult(config(), scores(4), '2026-10-07').parts.find((p) => p.partId === 'q2'))).toBeUndefined();
   });
 });

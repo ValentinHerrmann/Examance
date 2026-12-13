@@ -22,10 +22,17 @@ export const collected: Translations['collected'] = {
         present: 'Present',
         savedPoints: '{student}: points saved',
         savedAbsence: '{student}: absence saved',
+        checkCount: 'To check: {count}',
+        checkCountHint: 'Entries marked red: absent on the quiz day but with points, or present but with no or 0 points.',
+        check: {
+            absentWithPoints: 'absent on the quiz day, but points entered',
+            noPoints: 'present, but no points: counts as 0',
+            zeroPoints: 'present, but 0 points',
+        },
         legend: {
             absentQuizDay: 'absent on the quiz day',
             absentBefore: 'absent in the lesson before',
-            missing: 'no points: counts as 0',
+            check: 'check: absent but with points; present but no or 0 points',
             notCounted: 'does not count',
             bonus: 'bonus points',
             override: 'grade set by hand',

@@ -18,6 +18,7 @@ Issue #443. User guide: [Collected grades](../user/collected-grades.md). Many sm
 ## Computation (`lib/gradebook/collected.ts`, pure)
 
 - `partStatus`: an absence on the part's date wins over one on its lesson before (`previousLessonOf`: the part's own date, else `defaultPreviousLesson` from the lesson weekdays, at most 14 days back). No points and no absence is `missing` and counts as 0.
+- `partCheck(result)`: the Scores tab marks red and counts cells to check: `absentWithPoints` (absent on the quiz day, points entered, 0 included), `noPoints` and `zeroPoints` (present on the quiz day, which includes absent only the lesson before). Parts that do not count yet are never flagged.
 - `collectedResult`: parts without a condition count first; an `onlyIfBetter` part counts only when its share beats the student's percentage over those (conditional parts never count toward each other's baseline). Bonus points can push the percentage over 100; `collectedGrade` caps at 100 for the key.
 - `collectedValues` gives `percent` (one decimal) and `value` (the override kept) as of today: parts dated later do not count yet, so the collected page and the gradebook recompute on load (only changed entries are written; not in archived courses).
 

@@ -84,6 +84,17 @@ export interface CollectedResult {
   parts: PartResult[];
 }
 
+/** Why a cell wants a second look: points despite missing the quiz, or none or 0 despite being there. */
+export type PartCheck = 'absentWithPoints' | 'noPoints' | 'zeroPoints';
+
+/** The check a part's result calls for; none for a part that does not count yet. Absent only the lesson before still means present on the quiz day. */
+export function partCheck(result: PartResult | undefined): PartCheck | undefined {
+  if (!result) return undefined;
+  if (result.status === 'absentQuizDay') return result.points === undefined ? undefined : 'absentWithPoints';
+  if (result.points === undefined) return 'noPoints';
+  return result.points === 0 ? 'zeroPoints' : undefined;
+}
+
 type StudentData = Pick<GradeEntryRecord, 'parts' | 'absences'> | undefined;
 
 /** Which situation a part is in for a student; absence on the quiz day wins over the lesson before. */

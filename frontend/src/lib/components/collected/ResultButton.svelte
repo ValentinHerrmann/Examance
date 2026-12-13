@@ -28,7 +28,7 @@
   aria-label={$t("collected.scores.resultLabel", { student: studentName })}
   onclick={(e) => onOpen(studentId, e.currentTarget)}
 >
-  <span class="text-muted">{percent}</span>
+  <span class="text-muted tabular-nums">{percent}</span>
   <span class="font-semibold">{entry ? formatEntry(entry, item, scheme) : ""}</span>
   {#if entry?.override}<span title={$t("collected.scores.legend.override")}><Icon icon={faPenToSquare} class="text-accent" /></span>{/if}
 </button>

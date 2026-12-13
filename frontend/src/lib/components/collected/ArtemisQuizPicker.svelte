@@ -3,7 +3,7 @@
   import { t } from "#lib/i18n";
   import { Button, Checkbox } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
-  import { fetchArtemisQuizzes, fetchArtemisScores, type ArtemisCourse, type ArtemisQuiz, type ArtemisScore } from "#lib/api/integrations";
+  import { artemisErrorText, fetchArtemisQuizzes, fetchArtemisScores, type ArtemisCourse, type ArtemisQuiz, type ArtemisScore } from "#lib/api/integrations";
   import { formatDate } from "#lib/utils/format";
   import { quizDate } from "#lib/gradebook/collectedImport";
 
@@ -28,7 +28,7 @@
     try {
       await work();
     } catch (err) {
-      error = `${$t("collected.importScores.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = `${$t("collected.importScores.loadFailed")} ${artemisErrorText(err)}`.trim();
     } finally {
       busy = false;
     }
@@ -37,8 +37,10 @@
   const loadQuizzes = () =>
     run(async () => {
       if (!course) return;
-      quizzes = (await fetchArtemisQuizzes(course)).sort((a, b) => quizDate(a).localeCompare(quizDate(b)));
-      chosen = {};
+      const loaded = (await fetchArtemisQuizzes(course)).sort((a, b) => quizDate(a).localeCompare(quizDate(b)));
+      // Every box starts bound to false: binding undefined to Checkbox's fallback prop throws and crashes the page.
+      chosen = Object.fromEntries(loaded.map((q) => [q.id, false]));
+      quizzes = loaded;
     });
 
   const loadScores = () =>
