@@ -33,8 +33,10 @@ const LAST_HEAD = /^(nachname|last ?name|surname)$/i;
 const FIRST_HEAD = /^(vorname|first ?name)$/i;
 const NOTE_HEAD = /^(notiz|bemerkung|kommentar|note text|comment|feedback( als kommentar)?)$/i;
 const LOGIN_HEAD = /^(username|user ?name|benutzername|login)$/i;
-/** Columns that look like grades but are not one: Mebis' maximum and ids, Artemis' sums (`Quiz Points`, `Overall Course Score`). */
-const SKIP_HEAD = /bestmögliche|maximum|max\.?$|^id$|teilnehmer|identifier|kennung|\b(points|score)$|^overall /i;
+/** Columns that look like grades but are not one: Mebis' maximum and ids. */
+const SKIP_HEAD = /bestmögliche|maximum|max\.?$|^id$|teilnehmer|identifier|kennung/i;
+/** Artemis' sums (`Quiz Points`, `Overall Course Score`), skipped only in an Artemis export (a `Username` column), so a teacher's "Lab points" column stays. */
+const ARTEMIS_SUM_HEAD = /\b(points|score)$|^overall /i;
 /** A cell for "took no part" (Artemis writes `-`): read as empty. */
 const NO_SCORE = /^[-–—]$/;
 /** Rows under the students in an Artemis export; `Max` holds each column's maximum. */
@@ -91,7 +93,8 @@ function headerRoles(header: string[], body: string[][], shape: GradeShape): Rol
       return;
     }
     const cells = body.filter((row) => !isSummaryRow(row, roles)).map((row) => scoreCell(row[i])).filter(Boolean);
-    if (!SKIP_HEAD.test(title) && cells.length > 0 && cells.every((c) => looksLikeGrade(c, shape))) roles.grades.push(i);
+    const skip = SKIP_HEAD.test(title) || (roles.login !== undefined && ARTEMIS_SUM_HEAD.test(title));
+    if (!skip && cells.length > 0 && cells.every((c) => looksLikeGrade(c, shape))) roles.grades.push(i);
   });
   return roles;
 }

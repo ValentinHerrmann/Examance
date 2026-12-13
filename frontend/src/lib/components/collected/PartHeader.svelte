@@ -13,7 +13,7 @@
   let { part, readonly, onEdit }: Props = $props();
 </script>
 
-<button type="button" class="flex flex-col items-start rounded-md px-1 text-start hover:bg-surface-inset disabled:hover:bg-transparent" disabled={readonly} aria-label={$t("collected.scores.editPart", { part: part.title })} onclick={() => onEdit(part)}>
+<button type="button" class="flex flex-col items-start rounded-md px-1 text-start pointer-coarse:min-h-11 pointer-coarse:justify-center hover:bg-surface-inset disabled:hover:bg-transparent" disabled={readonly} aria-label={$t("collected.scores.editPart", { part: part.title })} onclick={() => onEdit(part)}>
   <span class="font-semibold">{part.title}</span>
   <span class="text-xs font-normal text-muted">{formatDate(part.date)} · /{part.maxPoints}</span>
 </button>

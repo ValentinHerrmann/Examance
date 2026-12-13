@@ -41,10 +41,10 @@ export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
 
 /** A typed mark on an item: on a criterion sheet it overrides the result (and an empty one gives it back to the rows); the rows always stay. */
 function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined, scheme: Scale | null): Written {
-  if (item.collected && scheme) {
-    // A typed grade overrides the computed one; an empty mark gives it back to the parts, which always stay.
+  if (item.collected) {
+    // A typed grade overrides the computed one; an empty mark gives it back to the parts, which always stay (without a scheme the result waits for the next recompute).
     const override = mark.value !== undefined;
-    const values = collectedValues(item, scheme, { ...current, override, value: mark.value });
+    const values = scheme ? collectedValues(item, scheme, { ...current, override, value: mark.value }) : { value: mark.value };
     return { ...collectedKept(current), ...values, tendency: override ? mark.tendency : undefined, note, override };
   }
   if (!item.rubric) return { ...mark, note };
@@ -208,15 +208,17 @@ export class MarkWriter {
     });
   }
 
-  /** Every collected result of *item* computed again after its parts, rules, lesson times or key changed; typed overrides stay. Null when a write failed. */
-  collectedRecompute(item: GradeItemRecord): Promise<true | null> {
+  /** Every collected result of *item* computed again (parts, rules, lesson times, key or today's date changed); *studentIds* (the active members) get a result even without points yet, since a missing part counts as 0; typed overrides stay. Null when a write failed. */
+  collectedRecompute(item: GradeItemRecord, studentIds: readonly string[] = []): Promise<true | null> {
     return this.#writes.run(async () => {
       const scheme = this.#scheme();
       if (!item.collected || !scheme) return true as const;
-      for (const current of this.entries.filter((e) => e.itemId === item.id)) {
-        const values = collectedValues(item, scheme, current);
-        if (values.value === current.value && values.percent === current.percent) continue;
-        await this.#apply(item, current.studentId, { ...kept(current), ...values }, current); // NOSONAR: one grade at a time
+      const ids = new Set([...this.entries.filter((e) => e.itemId === item.id).map((e) => e.studentId), ...studentIds]);
+      for (const studentId of ids) {
+        const current = this.entryOf(item.id, studentId);
+        const values = collectedValues(item, scheme, current ?? {});
+        if (values.value === current?.value && values.percent === current?.percent) continue;
+        await this.#apply(item, studentId, { ...kept(current), ...values }, current); // NOSONAR: one grade at a time
       }
       return true as const;
     });

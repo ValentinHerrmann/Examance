@@ -125,6 +125,8 @@
       }
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
+      // Collected grades follow the date: a part whose day has come now counts (issue #443).
+      if (!readonly) for (const i of loaded.items.filter((x) => x.collected)) void writer.collectedRecompute(i, activeMembers.map((m) => m.student.id));
       await loadNotes(id, loaded.items);
       if (isStale()) return;
       const s = loaded.course.gradingScheme;
@@ -195,7 +197,6 @@
     entry = { itemId: item.id };
   }
 
-  /** A sheet's items are stored at once (they are columns before the first grade), then their page opens on the plan. */
   /** A collected grade (issue #443) is stored at once; its parts and scores live on its own page. */
   async function startCollected(item: GradeItemRecord) {
     newGradeOpen = false;
@@ -207,6 +208,7 @@
     }
   }
 
+  /** A sheet's items are stored at once (they are columns before the first grade), then their page opens on the plan. */
   async function startRubric(items: GradeItemRecord[]) {
     newGradeOpen = false;
     if (!data || !items.length) return;
@@ -255,6 +257,8 @@
     if (draft?.id === item.id) draft = null;
     writer.reset(data.entries, data.stored);
     if (item.participation && !noteWriter.notes.length) void loadNotes(courseId, data.items);
+    // A changed key (or anything else in the form) changes every collected result.
+    if (item.collected) void writer.collectedRecompute(item, activeMembers.map((m) => m.student.id));
     // A new graded work goes straight to its class list.
     if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric && !item.collected) entry = { itemId: item.id };
   }

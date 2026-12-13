@@ -4,6 +4,7 @@ import type { CollectedAction, CollectedCell, CollectedConfig, CollectedLessons,
 import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { keyFor, percentToScale } from './scales';
 import { newGradeItem } from './sheetUse';
+import { today as todayIso } from '#lib/courses/enrolment';
 
 export type CollectedPreset = 'count' | 'drop' | 'dropBonus' | 'halfBonus' | 'ifBetter';
 
@@ -142,8 +143,8 @@ export function collectedGrade(percent: number | null, item: Pick<GradeItemRecor
   return percentToScale(Math.min(percent, 100), keyFor(item, scheme.scale), scheme.scale, scheme.scale) ?? undefined;
 }
 
-/** Percent and grade for an entry's stored data; a typed override keeps its value. */
-export function collectedValues(item: GradeItemRecord, scheme: Pick<GradingScheme, 'scale'>, data: StudentData & { override?: boolean; value?: number }, today?: string): { percent?: number; value?: number } {
+/** Percent and grade for an entry's stored data as of *today* (parts dated later do not count yet); a typed override keeps its value. */
+export function collectedValues(item: GradeItemRecord, scheme: Pick<GradingScheme, 'scale'>, data: StudentData & { override?: boolean; value?: number }, today: string = todayIso()): { percent?: number; value?: number } {
   if (!item.collected) return {};
   const { percent } = collectedResult(item.collected, data, today);
   const rounded = percent === null ? undefined : Math.round(percent * 10) / 10;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectedConfig, CollectedPart } from '../src/lib/db/schema';
-import { COLLECTED_PRESETS, collectedGrade, collectedResult, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
+import type { CollectedConfig, CollectedPart, GradeItemRecord } from '../src/lib/db/schema';
+import { COLLECTED_PRESETS, collectedGrade, collectedResult, collectedValues, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
 
 // Four quizzes with 4 points each, Tuesdays and Thursdays (issue #443).
 const parts: CollectedPart[] = [
@@ -109,5 +109,14 @@ describe('grade and edits', () => {
     expect(parsePeriods('5-6, 8')).toEqual([5, 6, 8]);
     expect(parsePeriods('5–6 x')).toEqual([5, 6]);
     expect(formatPeriods([1, 3, 4, 5])).toBe('1, 3–5');
+  });
+});
+
+describe('collected values follow the date (issue #443 review)', () => {
+  it('leaves parts dated after today out', () => {
+    const item: GradeItemRecord = { id: 'i', courseId: 'c', type: 'collected', title: 'S', weight: 1, collected: config() };
+    const data = scores(4, 4);
+    expect(collectedValues(item, { scale: 'grades' }, data, '2026-10-13').percent).toBe(100);
+    expect(collectedValues(item, { scale: 'grades' }, data, '2026-10-27').percent).toBe(50);
   });
 });

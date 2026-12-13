@@ -19,14 +19,14 @@ Issue #443. User guide: [Collected grades](../user/collected-grades.md). Many sm
 
 - `partStatus`: an absence on the part's date wins over one on its lesson before (`previousLessonOf`: the part's own date, else `defaultPreviousLesson` from the lesson weekdays, at most 14 days back). No points and no absence is `missing` and counts as 0.
 - `collectedResult`: parts without a condition count first; an `onlyIfBetter` part counts only when its share beats the student's percentage over those (conditional parts never count toward each other's baseline). Bonus points can push the percentage over 100; `collectedGrade` caps at 100 for the key.
-- `collectedValues` gives `percent` (one decimal) and `value` (the override kept).
+- `collectedValues` gives `percent` (one decimal) and `value` (the override kept) as of today: parts dated later do not count yet, so the collected page and the gradebook recompute on load (only changed entries are written; not in archived courses).
 
 ## Writes
 
 Only through `MarkWriter` (`gradebook/markWriter.svelte.ts`), whose constructor takes a scheme getter:
 - `collected(item, Map<studentId, CollectedChange>)`: points, added/removed absence dates, `resetOverride`; one Undo for all students.
-- `collectedRecompute(item)`: after parts, lessons, rules or the key change; typed overrides are kept.
-- `mark()` on a collected item (the gradebook's `GradeCellEditor`) sets the override; an empty mark computes again.
+- `collectedRecompute(item, studentIds)`: after parts, lessons, rules or the key change (also from the gradebook's item form) and on load; the active members get a result even without any points (a missing part counts as 0); typed overrides are kept.
+- `mark()` on a collected item (the gradebook's `GradeCellEditor`) sets the override; an empty mark computes again. Every page's `MarkWriter` gets the scheme getter; without one the parts and absences are still kept.
 
 Deleting a part leaves its points in the entries; nothing reads them and the page's Undo puts the part back with them.
 

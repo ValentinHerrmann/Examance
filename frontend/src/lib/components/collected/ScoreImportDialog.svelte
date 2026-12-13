@@ -11,6 +11,7 @@
   import { artemisTable, columnMax, partOfQuiz, planPoints, pointsToWrite, quizDate, type PlannedPoints } from "#lib/gradebook/collectedImport";
   import { matchRows, parseGradeTable, type GradeTable } from "#lib/gradebook/gradeImport";
   import type { MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
+  import { formatNumber } from "#lib/utils/format";
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import ArtemisQuizPicker from "./ArtemisQuizPicker.svelte";
 
@@ -78,7 +79,10 @@
     targets = target;
     titles = [...parsed.columns];
     dates = date;
-    maxes = parsed.columns.map((_, i) => String(columnMax(parsed, i) ?? "").replace(".", ","));
+    maxes = parsed.columns.map((_, i) => {
+      const max = columnMax(parsed, i);
+      return max === undefined ? "" : formatNumber(max, { useGrouping: false });
+    });
     ids = parsed.columns.map(() => crypto.randomUUID());
     links = artemis;
     table = parsed;

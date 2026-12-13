@@ -22,7 +22,8 @@
 
   let { part, lessons, studentName, result, readonly, value = $bindable(), onCommit, onMark }: Props = $props();
 
-  let status = $derived(result?.status ?? "missing");
+  // No result: the part lies ahead (or has no maximum) and does not count yet, so nothing is flagged.
+  let status = $derived(result?.status ?? "present");
   let before = $derived(previousLessonOf(part, lessons));
   let absent = $derived(status === "absentQuizDay" || status === "absentBefore");
   let dropped = $derived(!!result && result.maxCounted === 0 && result.pointsCounted === 0 && status !== "missing");

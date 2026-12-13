@@ -111,3 +111,10 @@ describe('Artemis score export (issue #443)', () => {
     expect(matchRows(t.rows, [...members, withLogin]).map((m) => m.studentId)).toEqual(['a', 'z']);
   });
 });
+
+describe('score and points columns outside Artemis (issue #443 review)', () => {
+  it('keeps a teacher\'s "… score" and "… points" columns', () => {
+    const t = parseGradeTable('Name;Presentation score;Lab points\nAda Muster;2;3\nBen Beispiel;1;4');
+    expect(t.columns).toEqual(['Presentation score', 'Lab points']);
+  });
+});

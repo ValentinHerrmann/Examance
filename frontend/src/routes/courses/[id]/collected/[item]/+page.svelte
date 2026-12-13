@@ -61,6 +61,8 @@
       }
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
+      // A part whose date has come since the last write now counts.
+      if (item && !readonly) void recompute(item);
     } catch (err) {
       if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
     }
@@ -91,7 +93,7 @@
     try {
       await gradeItemRepository.save(next, key());
       itemSaved(next);
-      await writer.collectedRecompute(next);
+      if (!(await recompute(next))) throw new Error(writer.status.error || $t("gradebook.cell.saveFailed"));
     } catch (err) {
       notice?.show({ message: err instanceof Error ? err.message : String(err), timeoutMs: 6000 });
       return false;
@@ -111,8 +113,11 @@
     if (!data) return;
     data = { ...data, entries };
     writer.reset(entries, data.stored);
-    void writer.collectedRecompute(next);
+    void recompute(next);
   }
+
+  /** Every active member's result after a change; true when all writes went through. */
+  const recompute = async (next: GradeItemRecord) => !!(await writer.collectedRecompute(next, members.map((m) => m.student.id)));
 
   function setTab(next: string) {
     void goto(collectedHref(courseId, itemId, { tab: next as CollectedTab }), { replace: true });

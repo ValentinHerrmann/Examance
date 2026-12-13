@@ -9,6 +9,7 @@
   import { collectedResult, type CollectedResult } from "#lib/gradebook/collected";
   import type { CollectedChange, MarkWriter, Undo } from "#lib/gradebook/markWriter.svelte";
   import { scoreToWrite } from "#lib/grading/scoreInput";
+  import { today } from "#lib/courses/enrolment";
   import { formatNumber, formatPercent } from "#lib/utils/format";
   import PartCell from "./PartCell.svelte";
   import PartHeader from "./PartHeader.svelte";
@@ -47,7 +48,8 @@
     return points === undefined ? "" : formatNumber(points, { useGrouping: false });
   };
 
-  let results = $derived(new Map<string, CollectedResult>(members.map((m) => [m.student.id, collectedResult(config, writer.entryOf(item.id, m.student.id))])));
+  const todayIso = today();
+  let results = $derived(new Map<string, CollectedResult>(members.map((m) => [m.student.id, collectedResult(config, writer.entryOf(item.id, m.student.id), todayIso)])));
   let anyOverride = $derived(members.some((m) => writer.entryOf(item.id, m.student.id)?.override));
 
   function commit(member: CourseMember, part: CollectedPart) {
@@ -80,7 +82,8 @@
     if (!editor) return;
     const at = members.findIndex((m) => m.student.id === editor?.studentId);
     const next = members[at + step];
-    const el = next && document.querySelector<HTMLElement>(`[data-result="${next.student.id}"]`);
+    // The table and the phone cards both hold the button: take the one on screen.
+    const el = next && [...document.querySelectorAll<HTMLElement>(`[data-result="${next.student.id}"]`)].find((x) => x.offsetParent !== null);
     editor = null;
     if (next && el) openEditor(next.student.id, el);
   }
