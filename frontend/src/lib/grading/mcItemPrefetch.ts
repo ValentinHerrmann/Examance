@@ -57,8 +57,8 @@ export interface McItemPrefetchDeps {
 
 /** Holds the current student's data and the next items' rendered crops; decrypted scan bytes are dropped right after rendering. */
 export class McItemPrefetch {
-  #students = new Map<string, Promise<McStudentData>>();
-  #crops = new Map<string, McCropLayers>();
+  readonly #students = new Map<string, Promise<McStudentData>>();
+  readonly #crops = new Map<string, McCropLayers>();
   #chain: Promise<void> = Promise.resolve();
   #generation = 0;
   /** Bumped by `clear`: a render finishing after it is discarded. */
