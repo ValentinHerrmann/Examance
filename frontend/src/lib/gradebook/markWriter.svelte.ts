@@ -1,5 +1,5 @@
 /** The one write path for typed grades (issue #375, docs/dev/gradebook.md): writes run one after another, so each builds on the grade the previous one left, and every write hands back an undo. Used by the class list and the table's cell popover. */
-import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
+import type { GradeEntryRecord, GradeItemRecord, GradingScheme, RubricCell } from '#lib/db/schema';
 import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gradebookRepository';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 import { WriteQueue } from '#lib/utils/writeQueue.svelte';
@@ -11,6 +11,7 @@ import { compactCells, sleepCells, teamCells, teamModes } from './rubrics';
 import type { Mark } from './scales';
 import { markIsEmpty, teamEntries, teamTargets } from './teams';
 import { confirmedAgent, isUnconfirmedAgentEntry } from './agentGrades';
+import { collectedValues, patchAbsences, patchParts } from './collected';
 
 export type { Mark } from './scales';
 
@@ -20,13 +21,32 @@ export type Undo = () => Promise<void>;
 type Before = { studentId: string; entry: GradeEntryRecord | undefined };
 
 /** What one write stores: a mark plus its note and, on a criterion sheet, the rows and whether the result was typed. */
-type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override' | 'agent'>;
+type Written = Mark & Pick<GradeEntryRecord, 'note' | 'criteria' | 'override' | 'agent' | 'parts' | 'absences' | 'percent'>;
+
+/** One student's change on a collected grade (issue #443): points per part (null clears), absence dates to add or remove, or back to the computed result. */
+export interface CollectedChange {
+  points?: Readonly<Record<string, number | null>>;
+  addAbsences?: readonly string[];
+  removeAbsences?: readonly string[];
+  resetOverride?: boolean;
+}
+
+type Scale = Pick<GradingScheme, 'scale'>;
+
+/** The collected fields of an entry, kept as they are. */
+const collectedKept = (entry: GradeEntryRecord | undefined): Pick<Written, 'parts' | 'absences' | 'percent'> => ({ parts: entry?.parts, absences: entry?.absences, percent: entry?.percent });
 
 /** Row changes of a criterion sheet: a cell to set, or null to clear the row. */
 export type RubricPatch = Readonly<Record<string, RubricCell | null>>;
 
 /** A typed mark on an item: on a criterion sheet it overrides the result (and an empty one gives it back to the rows); the rows always stay. */
-function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined): Written {
+function typed(item: GradeItemRecord, mark: Mark, current: GradeEntryRecord | undefined, note: string | undefined, scheme: Scale | null): Written {
+  if (item.collected && scheme) {
+    // A typed grade overrides the computed one; an empty mark gives it back to the parts, which always stay.
+    const override = mark.value !== undefined;
+    const values = collectedValues(item, scheme, { ...current, override, value: mark.value });
+    return { ...collectedKept(current), ...values, tendency: override ? mark.tendency : undefined, note, override };
+  }
   if (!item.rubric) return { ...mark, note };
   const override = mark.value !== undefined;
   const value = rubricEntryValue(item, current?.criteria, override ? mark.value : undefined);
@@ -44,7 +64,7 @@ function patched(current: Readonly<Record<string, RubricCell>> | undefined, patc
 }
 
 /** Everything a write keeps of a grade, the AI mark included. */
-const kept = (entry: GradeEntryRecord | undefined): Written => ({ value: entry?.value, symbol: entry?.symbol, tendency: entry?.tendency, takenFrom: entry?.takenFrom, note: entry?.note, criteria: entry?.criteria, override: entry?.override, agent: entry?.agent });
+const kept = (entry: GradeEntryRecord | undefined): Written => ({ value: entry?.value, symbol: entry?.symbol, tendency: entry?.tendency, takenFrom: entry?.takenFrom, note: entry?.note, criteria: entry?.criteria, override: entry?.override, agent: entry?.agent, ...collectedKept(entry) });
 
 export class MarkWriter {
   entries = $state.raw<GradeEntryRecord[]>([]);
@@ -52,11 +72,13 @@ export class MarkWriter {
   readonly #writes = new WriteQueue();
   readonly #key: () => CryptoKey | null;
   readonly #onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void;
+  readonly #scheme: () => Scale | null;
 
-  /** *onChange* learns every write: the item (now stored) and all grades as they are. */
-  constructor(key: () => CryptoKey | null, onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void) {
+  /** *onChange* learns every write: the item (now stored) and all grades as they are; *scheme* gives the course scale collected grades are computed on. */
+  constructor(key: () => CryptoKey | null, onChange: (item: GradeItemRecord, entries: GradeEntryRecord[]) => void, scheme: () => Scale | null = () => null) {
     this.#key = key;
     this.#onChange = onChange;
+    this.#scheme = scheme;
   }
 
   /** Starts over from freshly loaded grades. */
@@ -76,12 +98,12 @@ export class MarkWriter {
 
   /** A tapped or typed mark replaces the grade and keeps its note; an empty mark without a note removes it. Only a take-over passes `takenFrom`; a typed mark clears it. */
   mark(item: GradeItemRecord, studentId: string, mark: Mark): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note));
+    return this.#write(item, studentId, (current) => typed(item, mark, current, current?.note, this.#scheme()));
   }
 
   /** A note keeps the grade (and where it was taken from); an emptied note is removed. */
   saveNote(item: GradeItemRecord, studentId: string, note: string): Promise<Undo | null> {
-    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined, criteria: current?.criteria, override: current?.override }));
+    return this.#write(item, studentId, (current) => ({ value: current?.value, symbol: current?.symbol, tendency: current?.tendency, takenFrom: current?.takenFrom, note: note || undefined, criteria: current?.criteria, override: current?.override, ...collectedKept(current) }));
   }
 
   /** Removes the grade and its note. */
@@ -95,7 +117,7 @@ export class MarkWriter {
       const before = marks.map((m) => ({ studentId: m.studentId, entry: this.entryOf(item.id, m.studentId) }));
       for (const m of marks) {
         const current = this.entryOf(item.id, m.studentId);
-        await this.#apply(item, m.studentId, typed(item, m.mark, current, m.note ?? current?.note), current); // NOSONAR: one grade at a time, each on the one before
+        await this.#apply(item, m.studentId, typed(item, m.mark, current, m.note ?? current?.note, this.#scheme()), current); // NOSONAR: one grade at a time, each on the one before
       }
       return this.#undo(item, before);
     });
@@ -162,6 +184,39 @@ export class MarkWriter {
           if (value === current.value && criteria === current.criteria) continue;
           await this.#apply(item, current.studentId, { ...kept(current), value, criteria }, current); // NOSONAR: one grade at a time
         }
+      }
+      return true as const;
+    });
+  }
+
+  /** Points, absences or the override of collected grades (issue #443), many students at once with one undo; the result follows unless it was typed. */
+  collected(item: GradeItemRecord, changes: ReadonlyMap<string, CollectedChange>): Promise<Undo | null> {
+    return this.#writes.run(async () => {
+      const scheme = this.#scheme();
+      if (!item.collected || !scheme || !changes.size) return null;
+      const before: Before[] = [];
+      for (const [studentId, change] of changes) {
+        const current = this.entryOf(item.id, studentId);
+        const parts = change.points ? patchParts(current?.parts, change.points) : current?.parts;
+        const absences = change.addAbsences || change.removeAbsences ? patchAbsences(current?.absences, change.addAbsences ?? [], change.removeAbsences) : current?.absences;
+        const override = change.resetOverride ? undefined : current?.override;
+        const data = { parts, absences, override, value: current?.value };
+        before.push({ studentId, entry: current });
+        await this.#apply(item, studentId, { ...kept(current), parts, absences, override, tendency: override ? current?.tendency : undefined, ...collectedValues(item, scheme, data) }, current); // NOSONAR: one grade at a time
+      }
+      return this.#undo(item, before);
+    });
+  }
+
+  /** Every collected result of *item* computed again after its parts, rules, lesson times or key changed; typed overrides stay. Null when a write failed. */
+  collectedRecompute(item: GradeItemRecord): Promise<true | null> {
+    return this.#writes.run(async () => {
+      const scheme = this.#scheme();
+      if (!item.collected || !scheme) return true as const;
+      for (const current of this.entries.filter((e) => e.itemId === item.id)) {
+        const values = collectedValues(item, scheme, current);
+        if (values.value === current.value && values.percent === current.percent) continue;
+        await this.#apply(item, current.studentId, { ...kept(current), ...values }, current); // NOSONAR: one grade at a time
       }
       return true as const;
     });

@@ -1,7 +1,7 @@
 <script lang="ts">
-  /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
+  /** New grade in one tap (issue #375): pick how you grade (direct input, criterion sheet, participation log, collected grade (issue #443), import); the kinds of work under each are shortcuts that pick both, the method alone asks the kind. Title (the kind), date, term, category, scale and weight take defaults. A criterion sheet goes on to choose the sheet (issue #387) and its page opens on the plan; "More settings" opens the full item dialog instead. */
   import { untrack } from "svelte";
-  import { faClipboardList, faComments, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
+  import { faClipboardList, faComments, faLayerGroup, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { Button, Icon, Modal, TextInput, actionIcons } from "#lib/components/ui";
   import RubricEditor from "#lib/components/rubrics/RubricEditor.svelte";
@@ -13,6 +13,7 @@
   import { createCriterionSheet, listCriterionSheets, type CriterionSheet } from "#lib/api/criterionSheets";
   import { emptyRubric } from "#lib/gradebook/rubrics";
   import { termOf, termRange } from "#lib/gradebook/schemes";
+  import { newCollectedItem } from "#lib/gradebook/collected";
 
   interface Props {
     courseId: string;
@@ -26,6 +27,8 @@
     /** The items of one use of a criterion sheet, one per grade of the sheet; its page opens on the plan. */
     onCreateRubric: (items: GradeItemRecord[]) => void;
     onMore: () => void;
+    /** A collected grade (issue #443): stored at once, then its page opens. */
+    onCollected?: (item: GradeItemRecord) => void;
     /** "Import from list…": grades from a pasted list or file. */
     onImport: () => void;
     onClose: () => void;
@@ -35,9 +38,9 @@
     preselect?: string;
   }
 
-  type Method = "direct" | "sheet" | "participation" | "import";
+  type Method = "direct" | "sheet" | "participation" | "collected" | "import";
   const ALL_METHODS: readonly Method[] = ["direct", "sheet", "participation", "import"];
-  let { courseId, scheme, startYear = null, onCreate, onCreateRubric, onParticipation, onMore, onImport, onClose, methods = ALL_METHODS, preselect = "" }: Props = $props();
+  let { courseId, scheme, startYear = null, onCreate, onCreateRubric, onParticipation, onCollected, onMore, onImport, onClose, methods = ALL_METHODS, preselect = "" }: Props = $props();
   // Only criterion sheets: no method to pick, and nothing to go back to.
   let sheetOnly = $derived(methods.length === 1 && methods[0] === "sheet");
   /** Kinds of work per method, in the order shown; participation is always oral. */
@@ -45,7 +48,7 @@
     direct: ["abfrage", "practical", "presentation", "project", "other"],
     sheet: ["presentation", "project", "abfrage", "practical", "other"],
   };
-  const METHOD_ICONS: Record<Method, IconDefinition> = { direct: actionIcons.edit, sheet: faClipboardList, participation: faComments, import: actionIcons.import };
+  const METHOD_ICONS: Record<Method, IconDefinition> = { direct: actionIcons.edit, sheet: faClipboardList, participation: faComments, collected: faLayerGroup, import: actionIcons.import };
 
   let step = $state<"method" | "kind" | "sheet">(untrack(() => (sheetOnly ? "kind" : "method")));
   let kindFor = $state<"direct" | "sheet">(untrack(() => (sheetOnly ? "sheet" : "direct")));
@@ -95,6 +98,10 @@
     }
     if (method === "import") {
       onImport();
+      return;
+    }
+    if (method === "collected") {
+      onCollected?.(newCollectedItem(courseId, translate("gradebook.types.collected"), scheme, today(), startYear));
       return;
     }
     kindFor = method;
@@ -181,8 +188,8 @@
               </span>
             </button>
             <div class="flex flex-wrap items-center gap-x-1 px-3 pb-2 ps-11">
-              {#if method === "import"}
-                <span class="text-sm text-muted">{$t("gradebook.newGrade.importKinds")}</span>
+              {#if method === "import" || method === "collected"}
+                <span class="text-sm text-muted">{$t(`gradebook.newGrade.${method}Kinds`)}</span>
               {:else}
                 {#each kindsOf(method) as kind, i (kind)}
                   {#if i}<span class="text-sm text-muted" aria-hidden="true">·</span>{/if}

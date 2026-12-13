@@ -11,6 +11,7 @@ Teachers switch off parts of the app they do not use; admins can hide the same p
 | `courses` | | Courses menu and home block, course picker and panel on the exam Details and Students steps, roster reminder | roster student and enrolment upserts |
 | `gradebook` | courses | Grades tab, plain open sets on course cards, plain-item home tasks | grade item and entry upserts, unless `criterion_sheets` or `participation` is allowed (the server cannot tell the items apart, they are sealed) |
 | `participation` | courses | Participation tab, "collect from notes" on an oral item, the participation method in New grade | participation note upserts |
+| `collected_grades` | gradebook | the collected method in New grade and the collected grade page (issue #443, [collected grades](collected_grades.md)) | nothing |
 | `seating_plans` | courses | Seating plan tab, the seating view on the Participation tab and in a sheet use's plan, Settings › Rooms | nothing |
 | `criterion_sheets` | | Rubrics menu (the library works without courses), Criterion sheets tab, the sheet method in New grade | nothing |
 | `sheet_planning` | criterion_sheets, courses | dates and topics in a sheet use's plan, projector, schedule PDF, today/this-week home tasks | nothing |

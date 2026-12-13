@@ -31,7 +31,7 @@
   import PlanTab from "#lib/components/sheetUse/PlanTab.svelte";
   import ResultsTab from "#lib/components/sheetUse/ResultsTab.svelte";
   import SendTab from "#lib/components/sheetUse/SendTab.svelte";
-  import SettingsTab from "#lib/components/sheetUse/SettingsTab.svelte";
+  import ItemSettingsTab from "#lib/components/gradebook/ItemSettingsTab.svelte";
   import SheetOutputs from "#lib/components/sheetUse/SheetOutputs.svelte";
   import SheetTab from "#lib/components/sheetUse/SheetTab.svelte";
   import { activeSeatingPlan } from "#lib/participation/seating";
@@ -242,7 +242,7 @@
       {:else if tab === "send"}
         {#key group}<SendTab {courseId} courseTitle={course.title} {group} {title} {scheme} {items} {members} {rows} {writer} />{/key}
       {:else}
-        <SettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseSheetsHref(courseId))} />
+        <ItemSettingsTab courseTitle={course.title} {scheme} startYear={courseStartYear(course)} {items} {members} entries={writer.entries} keyOf={key} onSaved={settingsSaved} onDeleted={() => void goto(courseSheetsHref(courseId))} />
       {/if}
     </div>
   {/if}

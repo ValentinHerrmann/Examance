@@ -4,6 +4,7 @@
   import { t, translate } from "#lib/i18n";
   import { Button, Field, Modal, Select, Switch, TextInput } from "#lib/components/ui";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
+  import ImportRowMatches from "./ImportRowMatches.svelte";
   import { today, type CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradeItemType, GradingScheme } from "#lib/db/schema";
   import { newGradeItem } from "#lib/gradebook/sheetUse";
@@ -102,7 +103,6 @@
   let plans = $derived(table ? table.columns.map((_, i) => planColumn(table!, i, matches, itemAt(i), scheme, writer.entries)) : []);
   let writes = $derived(plans.map((cells, i) => (skipped[i] || written.has(i) ? [] : marksToWrite(cells, overwrite))));
   let total = $derived(writes.reduce((n, w) => n + w.length, 0));
-  let open_ = $derived(auto.filter((m) => !m.studentId));
   let conflicts = $derived(plans.flatMap((cells, i) => cells.filter((c) => c.status === "conflict").map((c) => ({ c, i }))));
   let invalid = $derived(plans.flatMap((cells) => cells.filter((c) => c.status === "invalid")));
   let missingType = $derived(writes.some((w, i) => w.length > 0 && !isTarget(i) && !types[i]));
@@ -118,8 +118,8 @@
     return same > 1 ? `${label(i)} ${same}` : label(i);
   }
 
-  function pick(line: number, value: string) {
-    picks = new Map([...picks, [line, value === "" ? null : value]]);
+  function pick(line: number, studentId: string | null) {
+    picks = new Map([...picks, [line, studentId]]);
   }
 
   const entryText = (cell: PlannedCell, i: number) => (cell.current ? formatEntry(cell.current, itemAt(i), scheme) : "");
@@ -182,32 +182,7 @@
           </section>
         {/each}
 
-        {#if matches.some((m) => m.studentId)}
-          <section class="flex flex-col gap-2">
-            <h3 class="m-0 text-base font-semibold">{$t("gradebook.import.matchedTitle")}</h3>
-            <ul class="m-0 max-h-40 list-none overflow-auto p-0 text-sm">
-              {#each matches.filter((m) => m.studentId) as m (m.row.line)}<li>{$t("gradebook.import.matchedPair", { row: m.row.name, student: nameOf(m.studentId!) })}</li>{/each}
-            </ul>
-          </section>
-        {/if}
-
-        {#if open_.length}
-          <section class="flex flex-col gap-2">
-            <h3 class="m-0 text-base font-semibold">{$t("gradebook.import.unmatchedTitle")}</h3>
-            <p class="m-0 text-sm text-muted">{$t("gradebook.import.unmatchedHint")}</p>
-            <ul class="m-0 flex list-none flex-col gap-2 p-0">
-              {#each open_ as m (m.row.line)}
-                <li class="grid grid-cols-1 items-center gap-1 @md:grid-cols-2">
-                  <span class="min-w-0 truncate">{m.row.number ? `${m.row.number}. ` : ""}{m.row.name}</span>
-                  <Select size="sm" aria-label={m.row.name} value={picks.get(m.row.line) ?? ""} onchange={(e: Event) => pick(m.row.line, (e.currentTarget as HTMLSelectElement).value)}>
-                    <option value="">{$t("gradebook.import.skip")}</option>
-                    {#each members as member (member.student.id)}<option value={member.student.id}>{member.student.studentName}</option>{/each}
-                  </Select>
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/if}
+        <ImportRowMatches {members} {matches} {auto} {picks} onPick={pick} />
 
         {#if conflicts.length}
           <section class="flex flex-col gap-2">

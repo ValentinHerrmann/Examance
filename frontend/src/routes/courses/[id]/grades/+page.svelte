@@ -32,7 +32,7 @@
   import { gradeItemRepository } from "#lib/repositories/gradebookRepository";
   import { awaitSessionReady, sessionStore } from "#lib/stores/session";
   import { createLoadGuard } from "#lib/utils/loadGuard";
-  import { courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
+  import { collectedHref, courseHref, courseParticipationHref, examHref, sheetUseHref } from "#lib/utils/links";
   import { compareText } from "#lib/utils/listSort";
   import { moduleOn } from "#lib/modules/modules";
 
@@ -61,7 +61,8 @@
   const guard = createLoadGuard();
   const finalGuard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
-  const writer = new MarkWriter(key, entriesChanged);
+  // The scheme is read when a write runs, so the declaration order below does not matter.
+  const writer = new MarkWriter(key, entriesChanged, () => scheme ?? null);
   const noteWriter = new NoteWriter(key);
 
   let course = $derived(data?.course);
@@ -76,7 +77,7 @@
   let valueOf = $derived(data && scheme ? valueLookup(data, scheme, examGrades) : () => null);
   /** Items that take typed grades: everything but the exams, plus each term's report grades. */
   let entryItems = $derived([
-    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final" && !i.rubric) ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
+    ...(data?.items.filter((i) => i.type !== "exam" && i.type !== "final" && !i.rubric && !i.collected) ?? []).sort((a, b) => compareText(b.date ?? "", a.date ?? "")),
     ...finals.values(),
     ...(draft && !data?.items.some((i) => i.id === draft?.id) ? [draft] : []),
   ]);
@@ -89,7 +90,7 @@
   const openSheetUse = (item: GradeItemRecord, at: Parameters<typeof sheetUseHref>[2] = {}) => goto(sheetUseHref(courseId, groupOf(item), at));
 
   /** New grade offers criterion sheets and participation only with their app modules (issue #219). */
-  let methods = $derived((["direct", "sheet", "participation", "import"] as const).filter((m) => (m !== "sheet" || $moduleOn("criterion_sheets")) && (m !== "participation" || $moduleOn("participation"))));
+  let methods = $derived((["direct", "sheet", "participation", "collected", "import"] as const).filter((m) => (m !== "sheet" || $moduleOn("criterion_sheets")) && (m !== "participation" || $moduleOn("participation")) && (m !== "collected" || $moduleOn("collected_grades"))));
   let unlinked = $derived([...examGrades.values()].reduce((n, g) => n + g.unlinked, 0));
 
   /** Notes are read only when an item collects them; a failed read leaves the suggestions out and says so. */
@@ -195,6 +196,17 @@
   }
 
   /** A sheet's items are stored at once (they are columns before the first grade), then their page opens on the plan. */
+  /** A collected grade (issue #443) is stored at once; its parts and scores live on its own page. */
+  async function startCollected(item: GradeItemRecord) {
+    newGradeOpen = false;
+    try {
+      await gradeItemRepository.save(item, key());
+      await goto(collectedHref(courseId, item.id));
+    } catch {
+      notice?.show({ message: $t("gradebook.takeOver.createFailed"), timeoutMs: 6000 });
+    }
+  }
+
   async function startRubric(items: GradeItemRecord[]) {
     newGradeOpen = false;
     if (!data || !items.length) return;
@@ -244,7 +256,7 @@
     writer.reset(data.entries, data.stored);
     if (item.participation && !noteWriter.notes.length) void loadNotes(courseId, data.items);
     // A new graded work goes straight to its class list.
-    if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric) entry = { itemId: item.id };
+    if (!known && item.type !== "exam" && item.type !== "final" && !item.rubric && !item.collected) entry = { itemId: item.id };
   }
 
   function itemDeleted(itemId: string) {
@@ -287,6 +299,10 @@
       const item = readonly ? undefined : d.items.find((i) => i.id === id);
       if (item?.rubric) {
         void openSheetUse(item);
+        return;
+      }
+      if (item?.collected) {
+        void goto(collectedHref(courseId, item.id));
         return;
       }
       if (item) entry = { itemId: item.id };
@@ -395,7 +411,7 @@
   />
 {/if}
 {#if newGradeOpen && course && scheme}
-  <NewGradeSheet courseId={course.id} {scheme} {startYear} {methods} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
+  <NewGradeSheet courseId={course.id} {scheme} {startYear} {methods} onCreate={startGrade} onCreateRubric={(items) => void startRubric(items)} onParticipation={startParticipation} onCollected={(item) => void startCollected(item)} onMore={moreSettings} onImport={() => openImport()} onClose={() => (newGradeOpen = false)} />
 {/if}
 {#if cell && scheme}
   {@const c = cell}

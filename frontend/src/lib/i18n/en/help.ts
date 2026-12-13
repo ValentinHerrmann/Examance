@@ -365,6 +365,26 @@ export const help: Translations['help'] = {
                 p1: 'Print a blank sheet; on the page of a presentation, “Print / export” holds the sheet of the chosen group, all filled-in sheets, the plan as a PDF and the Artemis team file. If sharing is enabled for your account, you can share sheets and take sheets others shared; a copy shows when there is a new version.',
             },
         },
+        collected: {
+            title: 'Collected grades',
+            summary: 'Combine many small results such as short quizzes into one grade, with rules for absences and import from Artemis or Mebis.',
+            parts: {
+                h: 'Parts and points',
+                p1: 'In the gradebook, choose "Collected grade" under "New grade"; it gets its own page. Under "Scores" you add parts (title, date, maximum) and enter the points; Enter moves to the next student. An empty field without an absence counts as 0 and is marked yellow. On the right are the percentage and the grade through the grading key; tap it to set the grade by hand, clear it to compute again.',
+            },
+            rules: {
+                h: 'Rules for absences',
+                p1: 'The menu in a cell marks "Absent on the quiz day" or "Absent in the lesson before". Under "Settings" you choose for both cases how the part counts: normally, not at all, not with points as a bonus, half with a bonus, only if better, or a rule of your own. The lesson before follows from your lesson times; you can change it per part.',
+            },
+            import: {
+                h: 'Import scores',
+                p1: '"Import scores…" reads a score export from Artemis or Mebis, a pasted list or the quizzes of an Artemis course directly. Each column becomes a new part or fills an existing one; for new parts you enter the date. The preview shows the matching and differences before anything is saved.',
+            },
+            absences: {
+                h: 'Import absences',
+                p1: '"Import absences…" reads your school\'s absence report. Only days a part was written and the lessons before are kept, without reasons and without other students; a partial day counts only if it touches your lessons.',
+            },
+        },
         participation: {
             title: 'Participation',
             summary: 'Record oral participation in class with a tap, from the list or the seating plan, with a complete log and a suggested grade.',

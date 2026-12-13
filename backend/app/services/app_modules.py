@@ -12,6 +12,8 @@ MODULE_NEEDS: dict[str, tuple[str, ...]] = {
     "courses": (),
     "gradebook": ("courses",),
     "participation": ("courses",),
+    # Collected grades (Sammelnote, issue #443) are gradebook items with their own page.
+    "collected_grades": ("gradebook",),
     "seating_plans": ("courses",),
     # A root: the library (write, print blank, share) needs no course; using a sheet in a course needs "courses" too.
     "criterion_sheets": (),

@@ -214,18 +214,18 @@ export async function saveMark(
   item: GradeItemRecord,
   stored: ReadonlySet<string>,
   studentId: string,
-  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom' | 'note' | 'criteria' | 'override' | 'agent'>,
+  mark: Pick<GradeEntryRecord, 'value' | 'symbol' | 'tendency' | 'takenFrom' | 'note' | 'criteria' | 'override' | 'agent' | 'parts' | 'absences' | 'percent'>,
   current: GradeEntryRecord | undefined,
   key: CryptoKey | null
 ): Promise<GradeEntryRecord | null> {
   const criteria = mark.criteria && hasCells(mark.criteria) ? mark.criteria : undefined;
-  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria;
+  const empty = mark.value === undefined && !mark.symbol && !mark.note && !criteria && !mark.parts && !mark.absences?.length;
   if (empty) {
     if (current) await gradeEntryRepository.delete(current.id, { group: newTrashGroup() });
     return null;
   }
   if (!stored.has(item.id)) await gradeItemRepository.save(item, key);
-  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, agent: 'agent' in mark ? mark.agent : teacherTouched(current?.agent), fromTeam: undefined, convertedTo: undefined };
+  const entry: GradeEntryRecord = { ...(current ?? { id: crypto.randomUUID(), itemId: item.id, studentId }), value: mark.value, symbol: mark.symbol, tendency: mark.tendency, note: mark.note, takenFrom: mark.takenFrom, criteria, override: mark.override || undefined, agent: 'agent' in mark ? mark.agent : teacherTouched(current?.agent), parts: mark.parts, absences: mark.absences?.length ? mark.absences : undefined, percent: mark.percent, fromTeam: undefined, convertedTo: undefined };
   try {
     await gradeEntryRepository.save(entry, key);
     return entry;
@@ -234,16 +234,16 @@ export async function saveMark(
     // This view missed a grade stored meanwhile (another tab, a lost response): write onto it.
     const stored = (await gradeEntryRepository.getByCourse(item.courseId, key)).find((e) => e.itemId === item.id && e.studentId === studentId);
     if (!stored) throw err;
-    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria });
+    const moved = moveOntoStored(entry, stored, { note: mark.note, criteria, parts: mark.parts, absences: entry.absences });
     await gradeEntryRepository.save(moved, key);
     return moved;
   }
 }
 
 /** A mark written onto a grade this view missed: its own fields on the stored entry, which keeps its note and criterion rows unless this mark sets them. */
-export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria'>): GradeEntryRecord {
+export function moveOntoStored(entry: GradeEntryRecord, stored: GradeEntryRecord, sets: Pick<GradeEntryRecord, 'note' | 'criteria' | 'parts' | 'absences'>): GradeEntryRecord {
   // A teacher's mark over an AI suggestion this view missed keeps it open for review, but the agent may no longer change it.
-  return { ...stored, agent: entry.agent ?? teacherTouched(stored.agent), value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, fromTeam: undefined, convertedTo: undefined };
+  return { ...stored, agent: entry.agent ?? teacherTouched(stored.agent), value: entry.value, symbol: entry.symbol, tendency: entry.tendency, takenFrom: entry.takenFrom, override: entry.override, note: sets.note ?? stored.note, criteria: sets.criteria ?? stored.criteria, parts: sets.parts ?? stored.parts, absences: sets.absences ?? stored.absences, percent: entry.percent ?? stored.percent, fromTeam: undefined, convertedTo: undefined };
 }
 
 /** The scheme symbols a course's grades or live participation notes still use: deleting one would orphan them. */

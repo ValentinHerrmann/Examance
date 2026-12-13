@@ -71,12 +71,56 @@ def _mail_body(url: str = RESULT_URL, exam_id: str | None = None) -> dict[str, o
 
 
 @pytest.mark.asyncio
-async def test_switch_off_is_forbidden_everywhere(client: AsyncClient, db: AsyncSession) -> None:
+async def test_switch_off_is_forbidden_for_sending(client: AsyncClient, db: AsyncSession) -> None:
     await _teacher(client, db, "off@example.com", on=False)
-    for path, body in (("/artemis/students", COURSE), ("/mail/results", _mail_body())):
+    message = {**COURSE, "user_id": 3, "content": "hi"}
+    for path, body in (("/artemis/messages", message), ("/mail/results", _mail_body())):
         resp = await client.post(API + path, json=body)
         assert resp.status_code == 403
         assert resp.headers["code"] == "ERR_FEATURE_NOT_ALLOWED"
+
+
+@pytest.mark.asyncio
+async def test_reading_needs_no_switch(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Class lists and quiz scores come from Artemis without the delivery switch (issue #443)."""
+    await _teacher(client, db, "reader@example.com", on=False)
+    _mock_artemis(monkeypatch, lambda _r: httpx.Response(200, json=[]))
+    assert (await client.post(API + "/artemis/students", json=COURSE)).status_code == 200
+    assert (await client.post(API + "/artemis/quizzes", json=COURSE)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_quizzes_and_scores_are_mapped(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _teacher(client, db, "quiz@example.com")
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path.endswith("/quiz-exercises"):
+            quiz = {"id": 11, "title": "Quiz 01", "maxPoints": 4, "dueDate": "2026-10-06T10:00:00Z"}
+            return httpx.Response(200, json=[quiz, {"title": "no id"}])
+
+        def result(login: str, points: float, done: str) -> dict[str, object]:
+            part = {"participantIdentifier": login, "participantName": "A B"}
+            res = {"completionDate": done, "submission": {"participation": part}}
+            return {"result": res, "totalPoints": points}
+
+        old, new = "2026-10-06T10:00:00Z", "2026-10-06T10:05:00Z"
+        return httpx.Response(200, json=[result("a", 1, old), result("a", 3.5, new), {"x": 1}])
+
+    _mock_artemis(monkeypatch, handler)
+    quizzes = (await client.post(API + "/artemis/quizzes", json=COURSE)).json()["quizzes"]
+    assert quizzes == [
+        {"id": 11, "title": "Quiz 01", "max_points": 4.0, "release_date": None, "start_date": None, "due_date": "2026-10-06T10:00:00Z"}
+    ]
+    resp = await client.post(API + "/artemis/scores", json={**COURSE, "exercise_id": 11})
+    assert resp.json()["scores"] == [{"login": "a", "name": "A B", "points": 3.5}]
+    assert seen[0] == "https://artemis.tum.de/api/quiz/courses/7/quiz-exercises"
+    assert seen[1].startswith("https://artemis.tum.de/api/assessment/exercises/11/results-with-points-per-criterion")
 
 
 @pytest.mark.asyncio

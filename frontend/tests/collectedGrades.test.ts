@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import type { CollectedConfig, CollectedPart } from '../src/lib/db/schema';
+import { COLLECTED_PRESETS, collectedGrade, collectedResult, defaultPreviousLesson, formatPeriods, newCollectedConfig, parsePeriods, partStatus, patchAbsences, patchParts, presetOf, relevantDates } from '../src/lib/gradebook/collected';
+
+// Four quizzes with 4 points each, Tuesdays and Thursdays (issue #443).
+const parts: CollectedPart[] = [
+  { id: 'q1', title: 'Quiz 1', date: '2026-10-06', maxPoints: 4 },
+  { id: 'q2', title: 'Quiz 2', date: '2026-10-13', maxPoints: 4 },
+  { id: 'q3', title: 'Quiz 3', date: '2026-10-20', maxPoints: 4 },
+  { id: 'q4', title: 'Quiz 4', date: '2026-10-27', maxPoints: 4 },
+];
+const lessons = [{ weekday: 2, periods: [3] }, { weekday: 4, periods: [5, 6] }];
+
+function config(lessonBefore = COLLECTED_PRESETS.count, quizDay = COLLECTED_PRESETS.drop): CollectedConfig {
+  return { parts, lessons, rules: { quizDay, lessonBefore } };
+}
+
+const scores = (q1?: number, q2?: number, q3?: number, q4?: number) => ({ parts: Object.fromEntries(Object.entries({ q1, q2, q3, q4 }).filter(([, v]) => v !== undefined).map(([k, v]) => [k, { points: v }])) });
+
+describe('previous lesson', () => {
+  it('is the latest lesson weekday before the part', () => {
+    // 2026-10-13 is a Tuesday: the Thursday before.
+    expect(defaultPreviousLesson('2026-10-13', lessons)).toBe('2026-10-08');
+    expect(defaultPreviousLesson('2026-10-15', lessons)).toBe('2026-10-13');
+    expect(defaultPreviousLesson('2026-10-15', [])).toBeUndefined();
+  });
+
+  it('takes a part\'s own date first', () => {
+    const own = { ...parts[1], previousLesson: '2026-10-06' };
+    expect(partStatus(own, lessons, { absences: ['2026-10-06'] })).toBe('absentBefore');
+    expect(partStatus(parts[1], lessons, { absences: ['2026-10-06'] })).toBe('missing');
+  });
+});
+
+describe('collectedResult', () => {
+  it('counts every part and a missing score as 0', () => {
+    const r = collectedResult(config(), scores(4, 2, 3));
+    expect(r).toMatchObject({ achieved: 9, possible: 16 });
+    expect(r.parts.map((p) => p.status)).toEqual(['present', 'present', 'present', 'missing']);
+  });
+
+  it('a: absent on quiz day drops the part', () => {
+    const r = collectedResult(config(), { ...scores(4, 2, 3), absences: ['2026-10-27'] });
+    expect(r).toMatchObject({ achieved: 9, possible: 12 });
+    expect(r.parts[3]).toMatchObject({ status: 'absentQuizDay', maxCounted: 0 });
+  });
+
+  // Absent on Thursday 2026-10-15, the lesson before quiz 3 (2026-10-20 is a Tuesday).
+  const before = { absences: ['2026-10-15'] };
+
+  it('b: absent before drops the part', () => {
+    expect(collectedResult(config(COLLECTED_PRESETS.drop), { ...scores(4, 2, 3, 2), ...before })).toMatchObject({ achieved: 8, possible: 12 });
+  });
+
+  it('c: absent before drops the maximum but keeps the points as bonus', () => {
+    const r = collectedResult(config(COLLECTED_PRESETS.dropBonus), { ...scores(4, 2, 3, 2), ...before });
+    expect(r).toMatchObject({ achieved: 11, possible: 12 });
+    expect(r.parts[2].bonus).toBe(true);
+  });
+
+  it('d: absent before counts half the maximum with the points', () => {
+    expect(collectedResult(config(COLLECTED_PRESETS.halfBonus), { ...scores(4, 2, 3, 2), ...before })).toMatchObject({ achieved: 11, possible: 14 });
+  });
+
+  it('e: absent before counts only when it beats the own average', () => {
+    // Others: 8 of 12 = 66.7 %; 3 of 4 = 75 % helps, 2 of 4 = 50 % does not.
+    expect(collectedResult(config(COLLECTED_PRESETS.ifBetter), { ...scores(4, 2, 3, 2), ...before })).toMatchObject({ achieved: 11, possible: 16 });
+    expect(collectedResult(config(COLLECTED_PRESETS.ifBetter), { ...scores(4, 2, 2, 2), ...before })).toMatchObject({ achieved: 8, possible: 12 });
+  });
+
+  it('compares conditional parts only with the parts that count without condition', () => {
+    const r = collectedResult(config(COLLECTED_PRESETS.ifBetter), { ...scores(2, 4, 4, 2), absences: ['2026-10-15', '2026-10-08'] });
+    // Base: q1 + q4 = 4 of 8 = 50 %; q2 and q3 at 100 % both count.
+    expect(r).toMatchObject({ achieved: 12, possible: 16 });
+  });
+
+  it('absence on the quiz day wins over the lesson before', () => {
+    const r = collectedResult(config(COLLECTED_PRESETS.count), { ...scores(4, 2), absences: ['2026-10-15', '2026-10-20'] });
+    expect(r.parts[2].status).toBe('absentQuizDay');
+  });
+
+  it('has no percentage while nothing counts', () => {
+    expect(collectedResult({ ...newCollectedConfig(), parts: [parts[0]] }, { absences: [parts[0].date] }).percent).toBeNull();
+  });
+});
+
+describe('grade and edits', () => {
+  it('reads the percentage through the item key, above 100 % as 100 %', () => {
+    expect(collectedGrade(120, {}, { scale: 'grades' })).toBe(1);
+    expect(collectedGrade(null, {}, { scale: 'grades' })).toBeUndefined();
+  });
+
+  it('names presets and custom actions', () => {
+    expect(presetOf(COLLECTED_PRESETS.halfBonus)).toBe('halfBonus');
+    expect(presetOf({ maxShare: 0.5, keepPoints: false, onlyIfBetter: false })).toBe('custom');
+  });
+
+  it('patches points and absences', () => {
+    expect(patchParts({ q1: { points: 1 } }, { q1: null, q2: 3 })).toEqual({ q2: { points: 3 } });
+    expect(patchParts({ q1: { points: 1 } }, { q1: null })).toBeUndefined();
+    expect(patchAbsences(['2026-10-20'], ['2026-10-06'], ['2026-10-20'])).toEqual(['2026-10-06']);
+  });
+
+  it('lists the dates absences matter on', () => {
+    expect([...relevantDates({ ...config(), parts: [parts[1]] })].sort((a, b) => a.localeCompare(b))).toEqual(['2026-10-08', '2026-10-13']);
+  });
+
+  it('reads and writes lesson periods', () => {
+    expect(parsePeriods('5-6, 8')).toEqual([5, 6, 8]);
+    expect(parsePeriods('5–6 x')).toEqual([5, 6]);
+    expect(formatPeriods([1, 3, 4, 5])).toBe('1, 3–5');
+  });
+});

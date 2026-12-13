@@ -84,3 +84,30 @@ describe('raw points', () => {
     expect(parseGradeTable('Anna Müller 17', { symbols: [], maxNumber: 20 }).rows[0]).toMatchObject({ name: 'Anna Müller', cells: ['17'] });
   });
 });
+
+describe('Artemis score export (issue #443)', () => {
+  // Synthetic data in the shape of an Artemis course score CSV.
+  const csv = [
+    '"Name";"Username";"Email";"Registration Number";"Quiz 01 (KW41)";"Quiz 02 (KW 42)";"Quiz Points";"Quiz Score";"Overall Course Points";"Overall Course Score"',
+    '"Max Muster";"x_max.muster";"max@example.org";"";"2,9";"-";"2,9";"36,3%";"2,9";"36,3%"',
+    '"Anna Berg";"x_a.berg";"anna@example.org";"";"-";"3";"3";"37,5%";"3";"37,5%"',
+    '"";"";"";"";"";"";"";"";"";""',
+    '"Max";"";"";"";"4";"4";"8";"100%";"8";"100%"',
+    '"Average";"";"";"";"2,9";"3";"3";"37%";"3";"37%"',
+    '"Number of Participations";"";"";"";"1";"1";"";"";"";""',
+  ].join('\n');
+
+  it('reads quiz columns, decimal commas, "-" as empty and the Max row, skipping sums and summary rows', () => {
+    const t = parseGradeTable(csv, { symbols: [], maxNumber: 1000 });
+    expect(t.columns).toEqual(['Quiz 01 (KW41)', 'Quiz 02 (KW 42)']);
+    expect(t.max).toEqual([4, 4]);
+    expect(t.rows).toHaveLength(2);
+    expect(t.rows[0]).toMatchObject({ name: 'Max Muster', login: 'x_max.muster', cells: ['2,9', ''] });
+  });
+
+  it('matches the login before the name', () => {
+    const t = parseGradeTable(csv, { symbols: [], maxNumber: 1000 });
+    const withLogin = { ...member('z', 'Someone Else'), student: { id: 'z', studentName: 'Someone Else', artemisLogin: 'X_A.Berg' } };
+    expect(matchRows(t.rows, [...members, withLogin]).map((m) => m.studentId)).toEqual(['a', 'z']);
+  });
+});
