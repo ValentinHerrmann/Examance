@@ -287,3 +287,76 @@ async def send_file(
             await post_message(client, base, course_id, jwt, conversation, content)
 
     await _within_deadline(host, run)
+
+
+async def _get_json(host: str, step: str, path: str, jwt: str, **kwargs: Any) -> Any:
+    """One GET on the instance's API within the deadline, its JSON body."""
+    url = base_url(host) + path
+
+    async def run() -> httpx.Response:
+        async with _client() as client:
+            return await _call_ok(client, step, "GET", url, jwt, **kwargs)
+
+    return _json(await _within_deadline(host, run))
+
+
+def _quiz(raw: object) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("id"), int):
+        return None
+    points = raw.get("maxPoints")
+    names = {"releaseDate": "release_date", "startDate": "start_date", "dueDate": "due_date"}
+    return {
+        "id": raw["id"],
+        "title": str(raw.get("title") or ""),
+        "max_points": float(points) if isinstance(points, int | float) else None,
+        **{ours: v if isinstance(v := raw.get(theirs), str) else None for theirs, ours in names.items()},
+    }
+
+
+async def list_quizzes(host: str, course_id: int, jwt: str) -> list[dict[str, Any]]:
+    """The course's quiz exercises as `{id, title, max_points, release_date, start_date, due_date}` (issue #443)."""
+    data = await _get_json(host, "quizzes", f"quiz/courses/{course_id}/quiz-exercises", jwt)
+    if not isinstance(data, list):
+        raise _upstream_error()
+    return [q for q in map(_quiz, data) if q is not None]
+
+
+def _score(raw: object) -> tuple[str, str, float, str] | None:
+    """Login, name, score in percent and completion date of one result; None for anything unreadable."""
+    if not isinstance(raw, dict):
+        return None
+    result = raw.get("result")
+    if not isinstance(result, dict):
+        return None
+    # `totalPoints` only sums feedback credits, which quiz results lack; `score` is what Artemis's CSV export shows.
+    score = result.get("score")
+    if not isinstance(score, int | float) or isinstance(score, bool):
+        return None
+    submission = result.get("submission")
+    participation = submission.get("participation") if isinstance(submission, dict) else None
+    if not isinstance(participation, dict):
+        return None
+    login = participation.get("participantIdentifier")
+    if not isinstance(login, str) or not login:
+        return None
+    name = participation.get("participantName")
+    done = result.get("completionDate")
+    return login, name if isinstance(name, str) else "", float(score), done if isinstance(done, str) else ""
+
+
+async def exercise_scores(host: str, exercise_id: int, jwt: str) -> list[dict[str, Any]]:
+    """Each participant's score in percent on one exercise as `{login, name, score}`, the latest result per login (issue #443)."""
+    data = await _get_json(
+        host,
+        "scores",
+        f"assessment/exercises/{exercise_id}/results-with-points-per-criterion",
+        jwt,
+        params={"withSubmissions": "true"},
+    )
+    if not isinstance(data, list):
+        raise _upstream_error()
+    latest: dict[str, tuple[str, str, float, str]] = {}
+    for found in map(_score, data):
+        if found is not None and (found[0] not in latest or found[3] >= latest[found[0]][3]):
+            latest[found[0]] = found
+    return [{"login": login, "name": name, "score": score} for login, name, score, _ in latest.values()]

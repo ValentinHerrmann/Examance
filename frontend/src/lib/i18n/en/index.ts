@@ -37,6 +37,7 @@ import { versions } from './versions';
 import { courses } from './courses';
 import { gradebook } from './gradebook';
 import { participation } from './participation';
+import { collected } from './collected';
 import { home } from './home';
 import { rubrics } from './rubrics';
 import { forks } from './forks';
@@ -82,6 +83,7 @@ export const en: Translations = {
     courses,
     gradebook,
     participation,
+    collected,
     home,
     rubrics,
     forks,

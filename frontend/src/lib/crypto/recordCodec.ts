@@ -229,14 +229,14 @@ export const ENROLMENT_CODEC: RecordCodec<EnrolmentRecord> = {
 export const GRADE_ITEM_CODEC: RecordCodec<GradeItemRecord> = {
   kind: 'gradeItem',
   plain: ['id', 'courseId', 'updatedAt'],
-  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation'],
+  sealed: ['title', 'type', 'customType', 'categoryId', 'date', 'termId', 'scale', 'maxPoints', 'gradingKey', 'weight', 'teams', 'examId', 'excluded', 'convertFrom', 'rubric', 'rubricGroup', 'schedule', 'participation', 'collected'],
   aad: (r) => aadFor('gradeItem', r.id, r.courseId),
 };
 
 export const GRADE_ENTRY_CODEC: RecordCodec<GradeEntryRecord> = {
   kind: 'gradeEntry',
   plain: ['id', 'itemId', 'studentId', 'updatedAt'],
-  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override', 'takenFrom', 'agent'],
+  sealed: ['value', 'symbol', 'tendency', 'note', 'fromTeam', 'convertedTo', 'criteria', 'override', 'takenFrom', 'agent', 'parts', 'absences', 'percent'],
   aad: (r) => aadFor('gradeEntry', r.id, r.itemId, r.studentId),
 };
 

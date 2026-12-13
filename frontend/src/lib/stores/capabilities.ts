@@ -7,7 +7,7 @@ import { isStorageMode, storagePolicyStore, type StorageMode } from '#lib/stores
 import { safeSessionStorage } from '#lib/utils/storage';
 
 /** App modules a teacher may switch off and an admin may block (issue #219); the catalogue comes from the server (`backend/app/services/app_modules.py`). */
-export type ModuleName = 'courses' | 'gradebook' | 'participation' | 'seating_plans' | 'criterion_sheets' | 'sheet_planning' | 'team_signup' | 'grading' | 'analytics' | 'scans' | 'omr' | 'onscreen_grading' | 'result_sharing' | 'objections' | 'exam_timer';
+export type ModuleName = 'courses' | 'gradebook' | 'participation' | 'collected_grades' | 'seating_plans' | 'criterion_sheets' | 'sheet_planning' | 'team_signup' | 'grading' | 'analytics' | 'scans' | 'omr' | 'onscreen_grading' | 'result_sharing' | 'objections' | 'exam_timer';
 
 export interface ModuleState {
   name: ModuleName;

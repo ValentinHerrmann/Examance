@@ -1,4 +1,4 @@
-/** GDPR for persistent students (issues #374, #375, #389): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships, gradebook grades, participation notes, seats). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
+/** GDPR for persistent students (issues #374, #375, #389): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships, gradebook grades, participation notes, seats; collected grades with part points and absence dates). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
 
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
@@ -11,7 +11,7 @@ import { seatingWithout, type CourseSeating } from '#lib/participation/seating';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { purgeLocalRosterStudent } from '#lib/trash/localTrash';
 import { resultWriteRefused } from '#lib/repositories/serverWrite';
-import type { GradeItemRecord, RubricCell } from '#lib/db/schema';
+import type { GradeEntryRecord, GradeItemRecord, RubricCell } from '#lib/db/schema';
 import { gradeOf, rowsOf } from '#lib/gradebook/rubrics';
 import { requireSessionKey, sealAuditEntry } from './audit';
 
@@ -30,7 +30,7 @@ export interface RosterSubjectExport {
   };
   courses: { title: string; schoolYear: string | null; joinedOn: string | null; leftOn: string | null; leftNote: string | null }[];
   /** Gradebook grades (issue #375); grades of linked exams are part of the exam's export. */
-  grades: { course: string; item: string; type: string | null; date: string | null; value: number | null; symbol: string | null; note: string | null; criteria?: { criterion: string; value: number | null; comment: string | null; notCounted?: boolean }[] }[];
+  grades: { course: string; item: string; type: string | null; date: string | null; value: number | null; symbol: string | null; note: string | null; criteria?: { criterion: string; value: number | null; comment: string | null; notCounted?: boolean }[]; parts?: { part: string; date: string; points: number | null }[]; absences?: string[]; percent?: number | null }[];
   /** Participation notes (issue #389) with every earlier version, deleted ones included; `unreadable` marks a note that did not decrypt. */
   participation: ParticipationExport[];
   /** The cells the student sits at in each seating plan, the one-day change included. */
@@ -91,6 +91,13 @@ function criteriaOf(item: GradeItemRecord, cells: Record<string, RubricCell>) {
     .map((row) => ({ criterion: row.title, value: cells[row.id].value ?? null, comment: cells[row.id].text ?? null, ...(cells[row.id].dormant ? { notCounted: true } : {}) }));
 }
 
+/** A collected grade's parts with the student's points, their absence dates and percentage (issue #443). */
+const collectedOf = (item: GradeItemRecord, g: Pick<GradeEntryRecord, 'parts' | 'absences' | 'percent'>) => ({
+  parts: (item.collected?.parts ?? []).map((p) => ({ part: p.title, date: p.date, points: g.parts?.[p.id]?.points ?? null })),
+  absences: g.absences ?? [],
+  percent: g.percent ?? null,
+});
+
 const audit = async (action: 'EXPORT' | 'DELETE', targetId: string, note: string, key: CryptoKey) => db.auditLog.add(await sealAuditEntry(action, targetId, note, key));
 
 /** A readable copy of everything the course management holds about one student. @throws when locked or unknown. */
@@ -141,6 +148,7 @@ export async function exportRosterStudent(studentId: string): Promise<RosterSubj
         symbol: g.symbol ?? null,
         note: g.note ?? null,
         ...(item?.rubric && g.criteria ? { criteria: criteriaOf(item, g.criteria) } : {}),
+        ...(item?.collected ? collectedOf(item, g) : {}),
         // Art. 22 GDPR: the student learns which grade an AI agent suggested and whether the teacher confirmed it.
         ...(g.agent ? { aiSuggestion: { note: g.agent.note, confirmedAt: g.agent.confirmedAt ?? null } } : {}),
       };

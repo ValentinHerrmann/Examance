@@ -1,16 +1,14 @@
 <script lang="ts">
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into the exam's students (issue #209): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. */
-  import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Icon, Panel, Tabs, actionIcons } from "#lib/components/ui";
+  import { Button, Panel, Tabs, actionIcons } from "#lib/components/ui";
   import ArtemisConnect from "#lib/components/lms/ArtemisConnect.svelte";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
   import type { ArtemisStudent } from "#lib/api/integrations";
   import type { StudentRecord } from "#lib/db/schema";
   import type { Contact } from "#lib/lms/contacts";
   import { planImport, type ImportPlan } from "#lib/students/classList";
-  import { featuresStore } from "#lib/stores/capabilities";
   import { formatStudentName } from "#lib/utils/studentQr";
 
   interface Props {
@@ -67,10 +65,9 @@
       <ClassListFile disabled={saving} onContacts={received} />
     {:else if source === "paste"}
       <ClassListFile mode="paste" disabled={saving} onContacts={received} />
-    {:else if $featuresStore.result_delivery}
-      <ArtemisConnect disabled={saving} onLoaded={fromArtemis} />
     {:else}
-      <p class="m-0 flex items-start gap-1.5 text-sm text-muted"><Icon icon={faCircleInfo} class="mt-0.5 shrink-0" />{$t("lms.artemis.importDisabled")}</p>
+      <!-- Reading a class list from Artemis needs no delivery switch (issue #443). -->
+      <ArtemisConnect disabled={saving} onLoaded={fromArtemis} />
     {/if}
 
     {#if pending}

@@ -1,4 +1,4 @@
-/** Delivery of results outside Examance (issue #209): Artemis through the server's allow-listed relay and result links by e-mail. Online-only and `silentError`: the share dialog reports per student. The Artemis token passes through and is never stored, here or on the server. */
+/** Artemis through the server's allow-listed relay and result links by e-mail: reading (class lists, quiz scores, issue #443) for every teacher, sending (issue #209) behind the `result_delivery` switch. Online-only and `silentError`: the dialogs report per student. The Artemis token passes through and is never stored, here or on the server. */
 
 import { api, ApiError } from './client';
 import { ownerChanged, type ShareOwner } from './resultShares';
@@ -42,6 +42,33 @@ const ownerFields = (owner: ShareOwner): Record<string, string> =>
 
 export async function fetchArtemisStudents(c: ArtemisCourse): Promise<ArtemisStudent[]> {
   return (await api.post<{ students: ArtemisStudent[] }>('/integrations/artemis/students', course(c), quiet)).students;
+}
+
+export interface ArtemisQuiz {
+  id: number;
+  title: string;
+  /** Null when Artemis gave none. */
+  max_points: number | null;
+  release_date: string | null;
+  start_date: string | null;
+  due_date: string | null;
+}
+
+export interface ArtemisScore {
+  login: string;
+  name: string;
+  /** Percent of the exercise's maximum. */
+  score: number;
+}
+
+/** The quiz exercises of an Artemis course (issue #443). */
+export async function fetchArtemisQuizzes(c: ArtemisCourse): Promise<ArtemisQuiz[]> {
+  return (await api.post<{ quizzes: ArtemisQuiz[] }>('/integrations/artemis/quizzes', course(c), quiet)).quizzes;
+}
+
+/** Each participant's score in percent on one Artemis exercise, the latest result per login (issue #443). */
+export async function fetchArtemisScores(c: ArtemisCourse, exerciseId: number): Promise<ArtemisScore[]> {
+  return (await api.post<{ scores: ArtemisScore[] }>('/integrations/artemis/scores', { ...course(c), exercise_id: exerciseId }, quiet)).scores;
 }
 
 /** Posts *content* into the teacher's direct chat with the student. */

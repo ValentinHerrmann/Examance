@@ -10,6 +10,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`).
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
 - Uploads → `services/blob_validation.check_upload`.
+- Artemis calls → only `services/artemis.py` (allow-listed hosts, `_get_json` for reads: `list_students`, `list_quizzes`, `exercise_scores`); reads go on `routers/integrations.py` `read_router` (no `result_delivery` switch), sends on `router` (`docs/dev/result_sharing.md`).
 - Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
 
 ## Ownership and responses
