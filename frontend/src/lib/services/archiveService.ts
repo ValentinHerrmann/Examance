@@ -1,5 +1,6 @@
 import { get } from "svelte/store";
 import { clearAllTables } from "#lib/db/db";
+import { localOnlyCount } from "#lib/db/workspace";
 import { projectStore } from "#lib/stores/project";
 import { sessionStore } from "#lib/stores/session";
 import { askAboutConflicts } from "#lib/stores/conflictPrompt";
@@ -115,13 +116,17 @@ export async function exportBgprojArchive(password: string, opts: ArchiveExportO
   return report;
 }
 
-/** Clears the entire local workspace (all tables + project state). @throws Error if clearing fails. */
+/** Clears the entire local workspace (all tables, compiled PDFs, project state); ask `confirmWorkspaceClear()` first. @throws Error if clearing fails. */
 export async function clearWorkspace(): Promise<void> {
   await clearAllTables();
+  const { clearCompileCache } = await import("#lib/latex/compileCache");
+  clearCompileCache();
   projectStore.clear();
 }
 
-/** Shows a confirmation dialog for clearing the workspace; true if confirmed. */
-export function confirmWorkspaceClear(): boolean {
-  return confirm(translate("workspace.archive.confirmClear"));
+/** The one confirm before `clearWorkspace()`: names the rows that exist only in this browser, which the clear destroys for good (issue #450). @throws when IndexedDB cannot be counted. */
+export async function confirmWorkspaceClear(message = translate("workspace.archive.confirmClear")): Promise<boolean> {
+  const count = await localOnlyCount();
+  const warning = count > 0 ? `\n\n${translate("workspace.archive.confirmClearResults", { count })}` : "";
+  return confirm(message + warning);
 }

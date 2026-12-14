@@ -4,7 +4,6 @@
   import { goto } from "$app/navigation";
   import { db } from "#lib/db/db";
   import { eraseStudent } from "#lib/gdpr/erasure";
-  import { wipeDatabase } from "#lib/db/hygiene";
   import { sessionStore, isUnlocked, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
   import { examRepository } from "#lib/repositories/examRepository";
   import { studentRepository } from "#lib/repositories/studentRepository";
@@ -195,8 +194,14 @@
   }
 
   async function handleClearAllSessionData() {
-    if (!confirm(translate("settings.hygiene.confirm"))) return;
-    await wipeDatabase();
+    const { clearWorkspace, confirmWorkspaceClear } = await import("#lib/services/archiveService");
+    try {
+      if (!(await confirmWorkspaceClear(translate("settings.hygiene.confirm")))) return;
+      await clearWorkspace();
+    } catch (err) {
+      alert(translate("workspace.archive.clearFailed", { message: err instanceof Error ? err.message : String(err) }));
+      return;
+    }
     sessionStore.lock();
     window.location.href = "/unlock";
   }

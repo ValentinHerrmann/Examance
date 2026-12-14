@@ -64,7 +64,8 @@ Both modes now seal under the same account data key, and only the results move. 
 
 **Interruptions and leftovers:**
 - **Interrupted move:** every write is an idempotent upsert, so it is simply run again. The layout shows "run again" when a pending record exists that this tab does not own.
-- **Stray local results:** an `all-server` browser that still holds local results (for example a former hybrid browser after another browser switched the account) shows a banner. It runs the same mover towards the server.
+- **Stray local results:** an `all-server` browser that still holds local results (for example a former hybrid browser after another browser switched the account) shows a banner. It runs the same mover towards the server. Until then the all-server lock wipe (`lockSession()`) keeps the result tables and the browser trash (issue #450); it drops only the server cache.
+- **Clearing the workspace:** the settings "clear all session data" button and the workspace menu's "clear" share `confirmWorkspaceClear()` + `clearWorkspace()` (`services/archiveService.ts`); the confirm names how many rows exist only in this browser (`localOnlyCount()`).
 - **Hybrid browser without results:** shows a hint that results live only in the browser where they were recorded.
 
 **The first choice** runs through the same dialog with `from = null`. If neither side holds results, the choice is just the compare-and-set write.

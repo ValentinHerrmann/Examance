@@ -701,7 +701,7 @@ sequenceDiagram
     Page->>Memory: Wipe Crypto Keys & Nonce from RAM
     alt Storage Policy == 'all-server'
         Page->>IDB: Wipe IndexedDB (wipeDatabase())
-        Note over IDB: IndexedDB completely empty in DevTools
+        Note over IDB: Empty, except stray local results and browser trash (only copy until moved, #450)
     else Storage Policy == 'hybrid'
         Note over IDB: IndexedDB contains only encrypted Uint8Array blobs
     end

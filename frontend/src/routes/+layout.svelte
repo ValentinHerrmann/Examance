@@ -248,11 +248,8 @@
 
   async function handleCloseWorkspace() {
     const { clearWorkspace, confirmWorkspaceClear } = await import("#lib/services/archiveService");
-    if (!confirmWorkspaceClear()) {
-      return;
-    }
-
     try {
+      if (!(await confirmWorkspaceClear())) return;
       await clearWorkspace();
       alert(translate("workspace.archive.cleared"));
       window.location.href = "/";
