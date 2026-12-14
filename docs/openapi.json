@@ -23036,7 +23036,8 @@
           }
         },
         "type": "object",
-        "title": "ExerciseGroupUpdate"
+        "title": "ExerciseGroupUpdate",
+        "description": "Absent or null fields keep the stored value; an empty string clears topic, grade or subject of the group and every variant."
       },
       "ExerciseLinkCreate": {
         "properties": {
@@ -23696,7 +23697,8 @@
           }
         },
         "type": "object",
-        "title": "ExerciseUpdate"
+        "title": "ExerciseUpdate",
+        "description": "In PATCH, absent or null fields keep the stored value, an empty string clears topic, grade, subject or variant key, and correct_answers replaces the answer key as sent."
       },
       "ExerciseUsageResponse": {
         "properties": {
