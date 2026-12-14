@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -140,7 +141,7 @@
   }
 
   async function handleDelete(res: ExerciseResourceRecord) {
-    if (!window.confirm(`${translate("editor.resources.confirmDelete", { name: res.filename })}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) {
+    if (!(await askConfirm(`${translate("editor.resources.confirmDelete", { name: res.filename })}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`, { severity: "danger", confirmText: translate("common.delete") }))) {
       return;
     }
     await exerciseResourceRepository.remove(res);

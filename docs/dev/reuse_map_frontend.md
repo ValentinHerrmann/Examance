@@ -68,6 +68,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 - Exercise editor from a list or grading page → `exercises/LazyExerciseEditorModal` (loads CodeMirror on open, #414).
 - Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
+- Confirm, prompt or notice from plain code or an event handler (never the browser's `confirm`/`prompt`/`alert`) → `stores/appDialogs.ts` `askConfirm`/`askText`/`tellUser`, shown by `common/AppDialogHost` in the root layout; a confirm that runs a failing action and must show its error inline stays a `ConfirmDialog` with `busy`/`error`. `navigationStore`'s `beforeNavigate` guard is the one native `confirm` left (it must answer synchronously).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
 - Every vault open → `openAcceptingChange` + `security/EnvelopeChangedDialog` (changed key copies, #180).

@@ -1,6 +1,14 @@
 import type { Translations } from '../types';
 
 export const common: Translations['common'] = {
+    dialog: {
+        confirmTitle: 'Please confirm',
+        noticeTitle: 'Notice',
+        errorTitle: 'Something went wrong',
+        ok: 'OK',
+        confirm: 'Confirm',
+        promptTitle: 'Enter a value',
+    },
     cancel: 'Cancel',
     trashHint: 'You can restore it from the trash for {days} days.',
     save: 'Save',

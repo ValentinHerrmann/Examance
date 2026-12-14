@@ -1,0 +1,33 @@
+import { get } from 'svelte/store';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { askConfirm, askText, dequeueDialog, dialogQueue, tellUser } from '../src/lib/stores/appDialogs';
+
+describe('appDialogs', () => {
+  beforeEach(() => dialogQueue.set([]));
+
+  it('queues requests in order and settles each one', async () => {
+    const first = askConfirm('Delete?', { severity: 'danger' });
+    const second = askText('Name?');
+    const queue = get(dialogQueue);
+    expect(queue.map((r) => r.kind)).toEqual(['confirm', 'prompt']);
+
+    const [a, b] = queue;
+    if (a?.kind === 'confirm') a.settle(false);
+    if (b?.kind === 'prompt') b.settle(null);
+    dequeueDialog(a!);
+    dequeueDialog(b!);
+
+    expect(await first).toBe(false);
+    expect(await second).toBeNull();
+    expect(get(dialogQueue)).toEqual([]);
+  });
+
+  it('resolves a notice once acknowledged', async () => {
+    const done = tellUser('Saved', { severity: 'error' });
+    const [request] = get(dialogQueue);
+    expect(request).toMatchObject({ kind: 'notice', severity: 'error' });
+    if (request?.kind === 'notice') request.settle();
+    await expect(done).resolves.toBeUndefined();
+  });
+});

@@ -71,6 +71,8 @@
   import PreviewBanner from "#lib/components/layout/PreviewBanner.svelte";
   import LatexDownloadProgress from "#lib/components/latex/LatexDownloadProgress.svelte";
   import HelpModal from "#lib/components/help/HelpModal.svelte";
+  import AppDialogHost from "#lib/components/common/AppDialogHost.svelte";
+  import { tellUser } from "#lib/stores/appDialogs";
   import ShareQuestionHost from "#lib/components/exercise-library/ShareQuestionHost.svelte";
   import ModuleQuestionModal from "#lib/components/modules/ModuleQuestionModal.svelte";
   import ModuleOffNotice from "#lib/components/modules/ModuleOffNotice.svelte";
@@ -252,10 +254,10 @@
     try {
       if (!(await confirmWorkspaceClear())) return;
       await clearWorkspace();
-      alert(translate("workspace.archive.cleared"));
+      await tellUser(translate("workspace.archive.cleared"));
       window.location.href = "/";
     } catch (err: any) {
-      alert(translate("workspace.archive.clearFailed", { message: err.message }));
+      await tellUser(translate("workspace.archive.clearFailed", { message: err.message }), { severity: "error" });
     }
   }
 
@@ -484,6 +486,8 @@
   <HelpModal />
 
   <ShareQuestionHost />
+
+  <AppDialogHost />
 
   <StorageChoiceModal isOpen={mustChooseMode} />
 

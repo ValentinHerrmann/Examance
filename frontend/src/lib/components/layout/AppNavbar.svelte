@@ -21,6 +21,7 @@
   } from "@fortawesome/free-solid-svg-icons";
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import { locale, t, toggleLocale, translate, LOCALE_LABELS, type Locale } from "#lib/i18n";
+  import { tellUser } from "#lib/stores/appDialogs";
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import type { TranslationKey } from "#lib/i18n/types";
   import { getStoragePolicyBadge, type StorageMode } from "#lib/stores/storagePolicy";
@@ -226,7 +227,7 @@
       class={control}
       title={$t("statusBar.languageHint", { language: LOCALE_LABELS[nextLocale] })}
       aria-label={$t("statusBar.languageHint", { language: LOCALE_LABELS[nextLocale] })}
-      onclick={() => void toggleLocale().catch(() => alert(translate("statusBar.languageFailed")))}
+      onclick={() => void toggleLocale().catch(() => tellUser(translate("statusBar.languageFailed"), { severity: "error" }))}
     >
       {$locale.toUpperCase()}
     </button>
