@@ -85,7 +85,7 @@
     errorMsg = '';
     try {
       await action();
-    } catch (err: any) {
+    } catch (err) {
       if (err instanceof PendingWritesError) {
         blockedByPendingWrites = true;
       } else if (err instanceof ApiError && err.status === 409) {
@@ -93,7 +93,7 @@
       } else if (err instanceof ApiError && err.status === 403) {
         errorMsg = translate('storagePolicy.notEnabled');
       } else {
-        errorMsg = err?.message ?? String(err);
+        errorMsg = (err as Error | undefined)?.message ?? String(err);
       }
       if (step === 'moving') step = 'explain';
     } finally {

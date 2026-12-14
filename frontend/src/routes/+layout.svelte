@@ -254,8 +254,8 @@
       await clearWorkspace();
       alert(translate("workspace.archive.cleared"));
       window.location.href = "/";
-    } catch (err: any) {
-      alert(translate("workspace.archive.clearFailed", { message: err.message }));
+    } catch (err) {
+      alert(translate("workspace.archive.clearFailed", { message: (err as Error).message }));
     }
   }
 

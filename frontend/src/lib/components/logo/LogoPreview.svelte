@@ -35,7 +35,7 @@
       const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
-      await page.render({ canvasContext: canvas.getContext("2d")!, canvas, viewport } as any).promise;
+      await page.render({ canvasContext: canvas.getContext("2d")!, canvas, viewport }).promise;
       return canvas.toDataURL("image/png");
     } finally {
       void task.destroy();

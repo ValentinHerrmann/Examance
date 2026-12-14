@@ -75,8 +75,8 @@
     try {
       await resetWorkspaceForCurrentSession();
       window.location.href = '/';
-    } catch (err: any) {
-      errorMsg = err?.message ?? String(err);
+    } catch (err) {
+      errorMsg = (err as Error | undefined)?.message ?? String(err);
     } finally {
       busy = false;
     }

@@ -60,8 +60,8 @@
       const data = await exportStudentData(student);
       downloadBlob(toDownloadableJson(data), `auskunft-${data.pseudonymHmac.slice(0, 8)}.json`);
       statusMsg = translate("settings.status.exportDownloaded");
-    } catch (err: any) {
-      statusMsg = err?.message ?? translate("settings.status.exportFailed");
+    } catch (err) {
+      statusMsg = (err as Error | undefined)?.message ?? translate("settings.status.exportFailed");
     }
   }
 
@@ -148,8 +148,8 @@
         result.status === "pending" ? "settings.status.studentErasurePending" : "settings.status.studentErased",
         { id: result.pseudonymHmac.slice(0, 8) },
       );
-    } catch (err: any) {
-      alert(translate("settings.alerts.eraseFailed", { message: err.message }));
+    } catch (err) {
+      alert(translate("settings.alerts.eraseFailed", { message: (err as Error).message }));
     } finally {
       isErasing = false;
     }

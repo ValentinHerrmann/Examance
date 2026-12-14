@@ -8,7 +8,7 @@
 
   interface Props {
     /** Renders a createPreviewFlow(): the "compile now?" prompt and the PDF modal. */
-    flow: PreviewFlow<any>;
+    flow: PreviewFlow<unknown>;
     /** What the flow previews; needed for the layout report. */
     kind: "exam" | "exercise";
   }

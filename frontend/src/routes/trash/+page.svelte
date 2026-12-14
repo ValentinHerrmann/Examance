@@ -30,8 +30,8 @@
     loadError = "";
     try {
       view = await loadTrash();
-    } catch (err: any) {
-      loadError = err?.message || String(err);
+    } catch (err) {
+      loadError = (err as Error | undefined)?.message || String(err);
     }
   }
 
@@ -74,8 +74,8 @@
       }
       pending = null;
       await refresh();
-    } catch (err: any) {
-      actionError = err?.message || String(err);
+    } catch (err) {
+      actionError = (err as Error | undefined)?.message || String(err);
     } finally {
       busy = false;
     }
