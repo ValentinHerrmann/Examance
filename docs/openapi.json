@@ -9211,7 +9211,7 @@
           "exercise-scores"
         ],
         "summary": "Put Scores",
-        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409.",
+        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.",
         "operationId": "put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put",
         "parameters": [
           {
@@ -23471,6 +23471,17 @@
               }
             ],
             "title": "Payload Iv B64"
+          },
+          "if_payload_iv_b64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Payload Iv B64"
           }
         },
         "type": "object",

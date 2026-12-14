@@ -16,7 +16,7 @@ import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMa
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
-import { blockedBy, blockedPart, keepConfirmedParts, writeAgentRows } from './scores';
+import { blockedBy, blockedPart, CHANGED_MEANWHILE, keepConfirmedParts, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
@@ -209,16 +209,17 @@ export function registerAnnotationTools(ctx: StudentContext): void {
           if (await writeLayer(ctx, exam.id, sub.id, layer, scan.iv)) break; // NOSONAR
           if (attempt > 0) throw new Error('The scan\'s marks keep changing (the teacher is grading this submission); try again later.');
         }
-        // The row PUT has no precondition: read the rows once more so a confirmation or teacher score saved meanwhile wins.
+        // Read the rows once more so a confirmation or teacher score saved meanwhile wins; the row PUT then carries the IV read here (issue #459).
         rows = await loadScores(ctx, ctx.keys, exam.id, sub.id);
+        const graded = (reason: string) => new Error(`${reason}. The teacher graded it while you marked: your marks were stored, the points were not changed.`);
         try {
           checkTarget(own, rows, ex.id, args.part);
         } catch (err) {
-          throw new Error(`${err instanceof Error ? err.message : String(err)}. The teacher graded it while you marked: your marks were stored, the points were not changed.`);
+          throw graded(err instanceof Error ? err.message : String(err));
         }
         const existing = rows.find((r) => r.exerciseId === ex.id);
         const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });
-        await writeAgentRows(ctx, exam.id, sub.id, [row]);
+        if ((await writeAgentRows(ctx, exam.id, sub.id, [row], rows)).length) throw graded(`${CHANGED_MEANWHILE} (exercise ${ex.id})`);
         const found = await layoutOf(ctx, exam, sub, pages, rows);
         const detailed = found && hasDetailedLayout(found.payload) ? found : undefined;
         const covering = detailed ? overlapWarnings(placed, pages, detailed.layout, detailed.zones) : [];
