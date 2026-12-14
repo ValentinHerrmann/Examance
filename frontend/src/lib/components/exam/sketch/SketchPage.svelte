@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "#lib/i18n";
   import type { SheetSketchModel, SketchPageModel, SketchPart } from "#lib/exam/sheetSketch";
   import type { RenderedPage } from "#lib/pdf/renderPages";
   import { SAMPLE_HANDWRITTEN, SAMPLE_INFO_END_URI, SAMPLE_INFO_START_URI, SAMPLE_LABEL, SAMPLE_MC_URI, SAMPLE_REST_URI } from "#lib/exam/layoutSample";
@@ -227,7 +228,7 @@
     {:else}
       {#if !link("omr://__qr__") && !thumb}
         <!-- No sample page: draw the line the sty prints. -->
-        <text x={qrBox.x + qrBox.w + 6} y={qrBox.y + 9} font-size="4.5" fill="var(--color-ink)">Name:</text>
+        <text x={qrBox.x + qrBox.w + 6} y={qrBox.y + 9} font-size="4.5" fill="var(--color-ink)">{$t("exam.layout.sketch.nameLabel")}</text>
         <line x1={qrBox.x + qrBox.w + 20} y1={qrBox.y + 9} x2={W - 20} y2={qrBox.y + 9} stroke="var(--color-ink)" stroke-width="0.3" />
       {/if}
       {#if !thumb}<text x={qrBox.x + qrBox.w + 22} y={qrBox.y + 7.5} font-size="6" font-family="'Segoe Script', 'Bradley Hand', cursive" fill="var(--color-ink)" class={lit("name") ? "" : "opacity-80"}>{SAMPLE_HANDWRITTEN}</text>{/if}
@@ -243,7 +244,7 @@
     {:else if !link("omr://__qr__")}
       <!-- No sample page (or one without the box): draw the sticker box itself. -->
       <rect x={qrBox.x} y={qrBox.y} width={qrBox.w} height={qrBox.h} fill={paperColor} stroke="currentColor" stroke-width="0.4" stroke-dasharray="2 1.5" class={tone("qr", lit("qr"))} />
-      {#if !thumb}<text x={qrBox.x + qrBox.w / 2} y={qrBox.y + 10} text-anchor="middle" font-size="4" fill="var(--color-ink)" opacity="0.55">QR Code</text>{/if}
+      {#if !thumb}<text x={qrBox.x + qrBox.w / 2} y={qrBox.y + 10} text-anchor="middle" font-size="4" fill="var(--color-ink)" opacity="0.55">{$t("exam.layout.sketch.qrCode")}</text>{/if}
     {/if}
     {#if model.qr === "sticker"}
       {@render sticker(qrBox.x + 2, qrBox.y + 2, qrBox.w - 4, model.initials ? qrBox.h - 16 : qrBox.h - 4)}
@@ -265,7 +266,7 @@
       <!-- The box's initials field, printed when no name line names the student. -->
       <g class={tone("qr", lit("qr"))}>
         <line x1={qrBox.x + 5} y1={qrBox.y + qrBox.h - 12} x2={qrBox.x + qrBox.w - 5} y2={qrBox.y + qrBox.h - 12} stroke="currentColor" stroke-width="0.4" />
-        {#if !thumb}<text x={qrBox.x + qrBox.w / 2} y={qrBox.y + qrBox.h - 7} text-anchor="middle" font-size="3" fill="currentColor">↑ Deine Initialen ↑</text>{/if}
+        {#if !thumb}<text x={qrBox.x + qrBox.w / 2} y={qrBox.y + qrBox.h - 7} text-anchor="middle" font-size="3" fill="currentColor">{$t("exam.layout.sketch.initialsHint")}</text>{/if}
       </g>
     {/if}
     {#if model.qr !== "none"}{@render glow("qr", qrBox.x, qrBox.y, qrBox.w, qrBox.h)}{/if}
@@ -281,7 +282,7 @@
     {@render glow("info", infoBox.x, infoBox.y, infoBox.w, infoBox.h)}
     {#if model.logo}
       <rect x={fromOther(15, 40)} y="8" width="40" height="9" rx="1" fill="none" stroke="currentColor" stroke-dasharray="1.5 1" class={tone("logo", lit("logo"))} />
-      {#if !thumb}<text x={fromOther(15, 40) + 20} y="14" text-anchor="middle" font-size="4" fill="currentColor" class={tone("logo", lit("logo"))}>Logo</text>{/if}
+      {#if !thumb}<text x={fromOther(15, 40) + 20} y="14" text-anchor="middle" font-size="4" fill="currentColor" class={tone("logo", lit("logo"))}>{$t("exam.layout.sketch.logoLabel")}</text>{/if}
       {@render glow("logo", fromOther(15, 40), 8, 40, 9)}
     {/if}
   {/if}

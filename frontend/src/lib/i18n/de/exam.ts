@@ -278,6 +278,10 @@ export const exam = {
             saveFailed: 'Die Vorlage ließ sich nicht speichern: {message}',
         },
         sketch: {
+            nameLabel: 'Name:',
+            qrCode: 'QR-Code',
+            initialsHint: '↑ Deine Initialen ↑',
+            logoLabel: 'Logo',
             title: 'So sieht die Arbeit aus',
             pageOf: 'Seite {page} von {pages}: {role}',
             loading: 'Beispielarbeit wird erstellt …',
