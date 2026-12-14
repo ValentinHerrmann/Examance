@@ -6,7 +6,7 @@ import { translate, type TranslationKey } from '#lib/i18n';
 import type { Locale } from '#lib/i18n/types';
 import type { FeatureName } from '#lib/stores/capabilities';
 import { downloadBlob } from '#lib/utils/download';
-import { channelUnavailable, incompatibleStudents, sendsPdf as channelSendsPdf, SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from './channels';
+import { channelUnavailable, incompatibleStudents, sendsMessage as channelSendsMessage, sendsPdf as channelSendsPdf, SHARE_CHANNELS, type ArtemisMode, type ShareChannelId } from './channels';
 import { watchBounces } from './delivery';
 import { DEFAULT_EXPIRY_DAYS, downgrades, keptExpiryRange, latestDeliveries, undelivered, type SendOptions, type ShareListing, type ShareOutcome, type SharePhase } from './sendRun';
 import type { ShareFactor } from './shareCrypto';
@@ -52,7 +52,7 @@ export class SendForm {
   /** Artemis PDF mode and Mebis make no link, so no factor applies. */
   sendsPdf = $derived(channelSendsPdf(this.currentChannel.id, this.artemisMode));
   /** E-mail and Artemis write a message to each student; slips and the Mebis ZIP do not. */
-  sendsMessage = $derived(this.currentChannel.id === 'email' || this.currentChannel.id === 'artemis');
+  sendsMessage = $derived(channelSendsMessage(this.currentChannel.id));
   setupMissing = $derived(this.currentChannel.id === 'artemis' && !this.artemisCourse);
   chosen = $derived.by(() => this.#listing()?.students.filter((s) => this.selected.has(s.key)) ?? []);
   keptRange = $derived(keptExpiryRange(this.chosen));

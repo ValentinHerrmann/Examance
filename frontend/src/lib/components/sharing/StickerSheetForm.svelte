@@ -12,7 +12,7 @@
   import { renderExamCopies, type ExamCopies } from "#lib/qr/examCopies";
   import type { ExamRecord } from "#lib/db/schema";
   import type { CopiesOrder } from "#lib/exam/examChecks";
-  import { copyRuns, copyVersionOf, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
+  import { copyRuns, copyVersionOf, singleSheetLoader, unplannedStudents, versionsInUse } from "#lib/exam/versionPrint";
   import { hasSeveralVersions } from "#lib/exam/versions";
   import { imposeBooklet, scaleToA3, splitCopies } from "#lib/qr/booklet";
   import { printedLabel, renderStickerSheet, STICKER_GRID, type StickerEntry } from "#lib/qr/stickerSheet";
@@ -188,7 +188,7 @@
     if (issues.duplicates.length) throw new Error($t("sharing.stickers.idDuplicates", { names: issues.duplicates.join(", ") }));
     const base = { examTitle: fileExam.title ?? "", examId };
     if (!versionPlan || !severalVersions) {
-      if (!examPdf) return;
+      if (!examPdf) throw new Error($t("sharing.stickers.noExamPdf"));
       const made = await arrangeCopies(list, await renderExamCopies(examPdf, list, base));
       deliver(made.pdf, "copies", made.fileName, made.download);
       return;
@@ -229,7 +229,7 @@
       }
       if (copiesMode && (loadExamPdf || versionPlan)) {
         progress = $t("sharing.stickers.compiling");
-        await deliverCopies(list, severalVersions ? undefined : await loadExamPdf?.());
+        await deliverCopies(list, severalVersions ? undefined : await singleSheetLoader(loadExamPdf, versionPlan)?.());
         return;
       }
       const pdf = await renderStickerSheet(list, {

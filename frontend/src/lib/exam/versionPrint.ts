@@ -4,7 +4,7 @@ import type { ExamRecord, ExamVersion } from '#lib/db/schema';
 import type { CopiesOrder } from '#lib/exam/examChecks';
 import type { CopyVersion } from '#lib/qr/examCopies';
 import type { StickerEntry } from '#lib/qr/stickerSheet';
-import { findVersion, hasSeveralVersions, pageCodeLabel, versionsOf } from '#lib/exam/versions';
+import { defaultVersion, findVersion, hasSeveralVersions, pageCodeLabel, versionsOf } from '#lib/exam/versions';
 
 type WithVersions = Pick<ExamRecord, 'id' | 'versions'>;
 
@@ -43,4 +43,11 @@ export function versionsInUse(entries: readonly StickerEntry[], exam: WithVersio
   const versionOf = copyVersionOf(exam);
   const used = new Set(entries.map((e) => versionOf(e).id));
   return versionsOf(exam).filter((v) => used.has(v.id));
+}
+
+/** The exam sheet of a single-version print: the caller's own loader, else the version plan's for its one version; null when neither is given. */
+export function singleSheetLoader(loadExamPdf: (() => Promise<Uint8Array>) | undefined, versionPlan: { exam: WithVersions; loadPdf: (versionId: string) => Promise<Uint8Array> } | undefined): (() => Promise<Uint8Array>) | null {
+  if (loadExamPdf) return loadExamPdf;
+  if (versionPlan) return () => versionPlan.loadPdf(defaultVersion(versionPlan.exam).id);
+  return null;
 }

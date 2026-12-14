@@ -38,7 +38,7 @@ export interface ShareHeader {
 }
 
 export interface ShareClassStats {
-  /** Results counted (fully and partly graded papers). */
+  /** Results counted: fully graded papers only (`classInfo.ts`). */
   count: number;
   meanPoints: number | null;
   /** This student's version maximum, for "x / max". */
@@ -131,7 +131,7 @@ async function contentKeyBits(link: ShareLink, factor: ShareFactor, code: string
   return hkdf(ikm, link.shareId, `examance-share-key:v1:${factor}`);
 }
 
-const aesKey = (raw: Uint8Array) => crypto.subtle.importKey('raw', toArrayBuffer(raw), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+export const aesKey = (raw: Uint8Array) => crypto.subtle.importKey('raw', toArrayBuffer(raw), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 
 const aad = (shareId: string) => encoder.encode(`share:v1:${shareId}`);
 

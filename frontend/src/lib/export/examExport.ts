@@ -319,7 +319,7 @@ export async function forEachGradedPdf(
   key: CryptoKey,
   fallbackKey: CryptoKey | null,
   onPdf: (pdf: Uint8Array, row: GradeRow | undefined, state: GradingState, name: string) => Promise<void> | void,
-  options: { only?: ReadonlySet<string>; progress?: (done: number, total: number) => void; reviewPrint?: ReviewPrintOptions } = {}
+  options: { only?: ReadonlySet<string>; progress?: (done: number, total: number) => void; reviewPrint?: ReviewPrintOptions; stopOn?: (err: unknown) => boolean } = {}
 ): Promise<string[]> {
   const warnings: string[] = [];
   const resultBySubmission = new Map(computed.stats.results.map((r) => [r.submissionId, r]));
@@ -361,6 +361,7 @@ export async function forEachGradedPdf(
       const pdf = await renderGradedPdf(full, scoresBySubmission.get(sub.id) ?? [], key, { fallbackKey, scoreBoxes, exercises: own, studentName: row?.studentName, review: { items: reviewBySubmission.get(sub.id) ?? [], options: reviewPrint } }); // NOSONAR: one scan at a time keeps memory bounded
       await onPdf(pdf, row, gradingState(resultBySubmission.get(sub.id)), name); // NOSONAR: one scan at a time keeps memory bounded
     } catch (err) {
+      if (options.stopOn?.(err)) throw err;
       warnings.push(translate('export.exam.warnings.gradedOne', { name, error: errorText(err) }));
     }
   }

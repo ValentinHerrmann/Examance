@@ -28,6 +28,7 @@ export const sharing = {
         copiesPrintHint: 'Drucken Sie beidseitig mit Wenden an der langen Kante oder als Broschüre: Jede Seite zeigt die Schnittlinie an ihrer äußeren Ecke (ungerade Seiten oben rechts, gerade oben links), so dass Sie den ganzen Stapel auf einmal mit der Schneidemaschine schneiden können. Jedes Exemplar füllt ganze Blätter (bei älteren Prüfungen ohne Seitencodes bekommt ein Exemplar mit ungerader Seitenzahl eine leere Seite), damit jedes auf einem neuen Blatt beginnt.',
         copiesBookletHint: 'Broschüren: Die Exemplare sind so angeordnet, wie Sie es im Druckplan gewählt haben. Schneiden Sie die Ecke durch den gefalteten Stapel; die Schnittlinie liegt an der äußeren oberen Ecke jeder Seite. Auf den A3-Bögen von Examance zeigen Markierungen oben und unten in der Mitte die Falz.',
         compiling: 'Prüfung wird kompiliert …',
+        noExamPdf: 'Das Prüfungsblatt konnte nicht geladen werden, daher wurden keine Exemplare erstellt.',
         copiesTitle: 'Prüfungsexemplare',
         idDuplicates: 'Diese Schüler teilen sich eine ID, die Seitencodes könnten sie nicht unterscheiden: {names}. Geben Sie jedem eine eigene ID.',
         idMissing: 'Ohne ID tragen nur die Titelseiten dieser Schüler ihren Code, die übrigen Seiten werden über die Reihenfolge zugeordnet: {names}.',

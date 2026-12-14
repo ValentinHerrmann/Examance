@@ -76,6 +76,11 @@ export function sendsPdf(channel: ShareChannelId, artemisMode: ArtemisMode): boo
   return channel === 'mebis' || (channel === 'artemis' && artemisMode === 'pdf');
 }
 
+/** Channels that write each student a message in the teacher's chosen language; slips and the Mebis ZIP do not. */
+export function sendsMessage(channel: ShareChannelId): boolean {
+  return channel === 'email' || channel === 'artemis';
+}
+
 export const SHARE_FACTORS: readonly ShareFactor[] = ['none', 'sticker', 'code'];
 
 /** Why *factor* cannot protect *student*'s result, or null when it can. */

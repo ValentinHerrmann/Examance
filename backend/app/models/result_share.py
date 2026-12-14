@@ -68,6 +68,8 @@ class ResultShare(Base):
     content_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Objections are accepted until then; null = off.
     review_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "de" or "en": the language of the last e-mail or Artemis message with this link, so the reply mail matches; null = none sent.
+    language: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     def __repr__(self) -> str:
         return f"ResultShare(id={self.id!r}, exam={self.exam_id!r}, factor={self.factor!r})"

@@ -12,7 +12,7 @@ import { awaitSessionReady, sessionStore } from '#lib/stores/session';
 import { compareText } from '#lib/utils/listSort';
 import { randomCode } from '#lib/utils/randomCode';
 import { stickerRawOf } from '#lib/utils/studentQr';
-import { incompatibleStudents, SHARE_CHANNELS, type Recipient, type ShareChannelId } from './channels';
+import { incompatibleStudents, sendsMessage, SHARE_CHANNELS, type Recipient, type ShareChannelId } from './channels';
 import { createDelivery, type ArtemisTarget, type DeliveryFile } from './delivery';
 import { DAY_MS } from './reviewItems';
 import { lookupHash, lookupSecret, newShareLink, openReviewPart, sealReviewPart, sealShare, shareUrl, unwrapShareKey, wrapShareKey, type ReviewItem, type ShareDocuments, type ShareFactor, type ShareHeader, type ShareLink } from './shareCrypto';
@@ -217,6 +217,8 @@ export async function storeStudentShare(input: StudentShareInput): Promise<{ lin
       reviewUntil,
       keepExpiry,
       review,
+      // The reply mail to an objection follows the language of the message that carried the link (issue #484).
+      ...(sendsMessage(request.channel) ? { language: request.language } : {}),
     });
     return { link, expiresAt };
   } catch (err) {

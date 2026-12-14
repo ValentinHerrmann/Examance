@@ -14,6 +14,7 @@ import type { PlanRow } from '#lib/gradebook/sheetPlan';
 import { translate } from '#lib/i18n';
 import { formatStudentName } from '#lib/utils/studentQr';
 import type { Recipient } from './channels';
+import { stopsRun } from './delivery';
 import { latestDeliveries, openRun, sessionKeys, type RunRecipient, type SendOptions, type ShareListing, type ShareOutcome, type ShareProgress } from './sendRun';
 
 /** One use of a criterion sheet as the Send tab sees it. */
@@ -96,6 +97,7 @@ export async function shareSheets(source: SheetUseSource, options: SendOptions, 
     try {
       await run.serve(recipient, await renderFilledSheetPdf(sheet)); // NOSONAR: one student after another, like the exam loop
     } catch (err) {
+      if (stopsRun(err)) throw err;
       run.warnings.push(`${recipient.name}: ${err instanceof Error ? err.message : String(err)}`);
     }
     progress(run.loopPhase, ++done, todo.length);

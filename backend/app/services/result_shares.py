@@ -74,6 +74,7 @@ def to_out(share: ResultShare, review: ResultShareReview | None = None) -> Resul
         review_opened_at=review.opened_at if review else None,
         review_replied_at=review.replied_at if review else None,
         review_reply_complete=review.reply_complete if review else None,
+        language=share.language,  # type: ignore[arg-type]
     )
 
 
@@ -191,6 +192,8 @@ async def create_or_replace(
         kept.expires_at = expires_at
         kept.wrapped_key = wrapped
         kept.review_until = review_until
+        if body.language is not None:
+            kept.language = body.language
         await _update_in_place(db, kept, iv, data, body.review)
         return kept
 
@@ -208,6 +211,7 @@ async def create_or_replace(
         expires_at=expires_at,
         wrapped_key=wrapped,
         review_until=review_until,
+        language=body.language,
     )
     await _store_ciphertext(db, share, data)
     db.add(share)
