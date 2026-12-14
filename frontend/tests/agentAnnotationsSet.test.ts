@@ -36,6 +36,7 @@ describe('annotations_set while the teacher grades', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     io.readScan.mockResolvedValue({ strokes: [], iv: 'iv', pdf: new Uint8Array(), pages: [pagePixels(595.28, 841.89)] });
+    io.writeAgentRows.mockResolvedValue([]);
   });
 
   it('stops on the retry after a 412 when the teacher confirmed the exercise meanwhile', async () => {
@@ -64,5 +65,16 @@ describe('annotations_set while the teacher grades', () => {
     expect(res.isError).toBeUndefined();
     expect(io.writeAgentRows).toHaveBeenCalledTimes(1);
     expect(io.writeAgentRows.mock.calls[0][3]).toMatchObject([{ exerciseId: EX.id, score: 1, omrMeta: { source: 'agent' } }]);
+  });
+
+  it('reports the points as skipped when the score row changed after the last read', async () => {
+    io.loadScores.mockResolvedValue([]);
+    io.writeLayer.mockResolvedValue(true);
+    io.writeAgentRows.mockResolvedValue([EX.id]);
+    const res = await annotationsSet();
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toMatch(/^changed_meanwhile.*points were not changed/s);
+    expect(io.writeAgentRows).toHaveBeenCalledTimes(1);
+    expect(io.writeAgentRows.mock.calls[0][4]).toEqual([]);
   });
 });

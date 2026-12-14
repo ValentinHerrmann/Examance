@@ -52,6 +52,9 @@ class CapabilitiesOut(BaseModel):
     modules: list[ModuleState] = Field(default_factory=list)
     # Whether to ask the teacher about modules now: one they may use was never answered, and "ask me later" has run out.
     modules_question: bool = False
+    # The server's retention window in days from today (RETENTION_MIN_DAYS/RETENTION_MAX_DAYS); a date outside answers 422.
+    retention_min_days: int = 0
+    retention_max_days: int = 3650
 
 
 class StorageModeUpdate(BaseModel):
