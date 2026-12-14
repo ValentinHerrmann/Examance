@@ -1,12 +1,14 @@
-"""Deleting an account (GDPR Art. 17) by its holder (mailed single-use link) or an admin. Flow: docs/account_creation_and_management.md. Students are soft-deleted first (grace period); audit rows stay (Art. 17(3)(b)) until AUDIT_LOG_RETENTION_DAYS; kept exercises have no owner."""
+"""Deleting an account (GDPR Art. 17) by its holder (mailed single-use link) or an admin. Flow: docs/account_creation_and_management.md. Exams, students and submissions are erased at once with the account (no grace period); audit rows stay (Art. 17(3)(b)) until AUDIT_LOG_RETENTION_DAYS; kept exercises have no owner."""
 from __future__ import annotations
 
 import secrets
+import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -28,7 +30,6 @@ from app.services.tokens import aware, hash_token, rowcount
 class DeletionResult:
     purged_student_identities: int
     purged_submissions: int
-    retention_until: date
 
 
 def _invalid_token() -> HTTPException:
@@ -111,6 +112,17 @@ async def ensure_not_last_admin(db: AsyncSession, teacher: Teacher) -> None:
         )
 
 
+async def _count_live(
+    db: AsyncSession, model: type[StudentIdentity] | type[ScanSubmission], exam_ids: Sequence[uuid.UUID]
+) -> int:
+    return int(
+        await db.scalar(
+            select(func.count()).select_from(model).where(model.exam_id.in_(exam_ids), model.deleted_at.is_(None))
+        )
+        or 0
+    )
+
+
 async def delete_account(
     db: AsyncSession,
     teacher: Teacher,
@@ -120,8 +132,6 @@ async def delete_account(
     request_ip: str | None = None,
 ) -> DeletionResult:
     """Delete *teacher* and everything the account owns; *actor* (holder or admin) is audited. The caller checks permission and `ensure_not_last_admin`. With *keep_exercises* the library exercises (every version, with resources) stay without an owner instead."""
-    now = datetime.now(UTC)
-    retention_until = date.today() + timedelta(days=settings.RETENTION_GRACE_DAYS)
 
     exam_ids = (
         await db.execute(select(Exam.id).where(Exam.teacher_id == teacher.id))
@@ -139,30 +149,9 @@ async def delete_account(
         # Deleting the teacher cascades to the scan rows; their files follow the commit.
         await scan_storage.forget_scans_of_exams(db, list(exam_ids))
         result_shares.forget_files(db, list(exam_ids))
-        students_res = await db.execute(
-            update(StudentIdentity)
-            .where(
-                StudentIdentity.exam_id.in_(exam_ids),
-                StudentIdentity.deleted_at.is_(None),
-            )
-            .values(deleted_at=now, retention_until=retention_until)
-        )
-        purged_students = rowcount(students_res)
-        submissions_res = await db.execute(
-            update(ScanSubmission)
-            .where(
-                ScanSubmission.exam_id.in_(exam_ids),
-                ScanSubmission.deleted_at.is_(None),
-            )
-            .values(deleted_at=now, retention_until=retention_until)
-        )
-        purged_submissions = rowcount(submissions_res)
-
-        await db.execute(
-            update(Exam)
-            .where(Exam.teacher_id == teacher.id, Exam.deleted_at.is_(None))
-            .values(deleted_at=now, retention_until=retention_until, is_public=False, shared_at=None)
-        )
+        # Counted for the reply only: the teacher delete below cascades these rows away at once (no grace period).
+        purged_students = await _count_live(db, StudentIdentity, exam_ids)
+        purged_submissions = await _count_live(db, ScanSubmission, exam_ids)
 
     if keep_exercises:
         # Cut every link to the account first: the teacher FK cascades, and so would the group's ORM delete-orphan.
@@ -194,5 +183,4 @@ async def delete_account(
     return DeletionResult(
         purged_student_identities=purged_students,
         purged_submissions=purged_submissions,
-        retention_until=retention_until,
     )

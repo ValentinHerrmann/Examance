@@ -37,7 +37,7 @@ The user guide section is [Groups and retakes](../user/exams#versions).
 - **`PATCH /exams/{id}`.**
   - `versions` replaces the list (`services/exam_versions.replace_versions`).
   - It refuses fewer than one version, more than four groups or nine retakes, a label that does not fit its kind, and an unknown `version_id` on a link or group (400).
-  - Dropping a version that holds live submissions is a `409 ERR_VERSION_HAS_RESULTS`.
+  - Dropping a version that holds submissions (live, soft-deleted or in the trash; one without a version counts for the first) is a `409 ERR_VERSION_HAS_RESULTS` (`versions_with_results`, shared with exam resync). Relabelling (a swap A↔B too) parks the changed labels first, since `uq_exam_versions_label` is checked per row.
   - A dropped version, its links and MC groups go to the trash (`snapshot_exam_links(kept_versions=…)`).
 - **Older clients.**
   - A link or group without `version_id` belongs to the first version.

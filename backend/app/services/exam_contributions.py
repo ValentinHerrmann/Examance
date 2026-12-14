@@ -493,12 +493,29 @@ async def _part_files(part: ExerciseContribution, db: AsyncSession) -> list[dict
     return [file_fields(f) for f in rows]
 
 
+async def _lock_base_groups(part: ExerciseContribution, db: AsyncSession) -> None:
+    """The group lock the editor, resync and exercise accepts take, so a concurrent save never leaves two current rows."""
+    target_group = (
+        await db.scalar(select(Exercise.exercise_group_id).where(Exercise.id == part.target_exercise_id))
+        if part.target_exercise_id
+        else None
+    )
+    ids = {gid for gid in (part.source_group_id, target_group) if gid is not None}
+    if ids:
+        await db.execute(
+            select(ExerciseGroup.id).where(ExerciseGroup.id.in_(ids)).order_by(ExerciseGroup.id).with_for_update()
+        )
+
+
 async def _accept_part(
     owner: Teacher, original: Exam, part: ExerciseContribution, latex: str | None, db: AsyncSession
 ) -> Exercise:
     """The owner's new row for one taken part: a new version of the row it changes, else (added, or that row is gone) version 1 in a new own group."""
     content = edited_content({**content_of(part), "question_type": part.question_type or "free_text"}, latex)
-    base = await ex_contrib.resolve_base(part, db) if part.kind == "version" else None
+    base = None
+    if part.kind == "version":
+        await _lock_base_groups(part, db)
+        base = await ex_contrib.resolve_base(part, db)
     if base is not None:
         result = next_version(base, **content)
     else:

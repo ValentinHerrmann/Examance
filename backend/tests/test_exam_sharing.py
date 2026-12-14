@@ -8,13 +8,15 @@ from typing import Any
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
+from app.models.exam_mc_group import ExamMcGroup
 from app.models.exercise import Exercise
 from app.models.teacher import Teacher
+from app.services.exam_copy import KeptLink, relink_kept
 from app.services.exam_sharing import EXAM_CONTENT_FIELDS
 
 from .factors import sign_in
@@ -322,3 +324,27 @@ async def test_an_update_keeps_the_forks_own_exercises_and_asks_about_removals(s
     result = (await b.post(f"{EXAMS}/{fork['id']}/resync", json=body)).json()
     assert result["title"] == "Zwei"
     assert sorted(e["name"] for e in result["exercises"]) == ["Brüche", "Meins"]
+
+
+@pytest.mark.asyncio
+async def test_a_kept_graded_link_returns_in_its_mc_block_after_the_last_item(setup, db: AsyncSession) -> None:
+    # Regression: a rebuild re-added graded links without their MC block and at a clashing position.
+    a, ex, exam = setup["a"], setup["ex"], setup["exam"]
+    exam_id, version_id = uuid.UUID(exam["id"]), uuid.UUID(exam["versions"][0]["id"])
+    (old_group,) = exam["mc_groups"]
+    other = (await a.post(API, json={"name": "Neu", "latex_body": "\\BE Neu"})).json()
+    # The rebuilt version: the structure placed only the other exercise, at the graded one's old position.
+    await db.execute(delete(ExamExercise).where(ExamExercise.exam_id == exam_id))
+    await db.execute(delete(ExamMcGroup).where(ExamMcGroup.exam_id == exam_id))
+    db.add(ExamExercise(exam_id=exam_id, version_id=version_id, exercise_id=uuid.UUID(other["id"]), order_index=1))
+    await db.flush()
+    kept = KeptLink(version_id, uuid.UUID(ex["id"]), 1, 0, uuid.UUID(old_group["id"]), "MC", "")
+    await relink_kept(exam_id, [kept], db)
+    link = (
+        await db.execute(select(ExamExercise).where(ExamExercise.exercise_id == uuid.UUID(ex["id"]),
+                                                    ExamExercise.exam_id == exam_id))
+    ).scalar_one()
+    group = await db.get(ExamMcGroup, link.mc_group_id)
+    assert group is not None
+    assert (group.title, group.version_id) == ("MC", version_id)
+    assert (link.order_index, group.order_index, link.sub_index) == (2, 2, 0)

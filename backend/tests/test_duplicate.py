@@ -12,6 +12,9 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.exam import Exam
+from app.models.exam_exercise import ExamExercise
+from app.models.exercise import Exercise
 from app.models.exercise_resource import ExerciseResource
 
 from .factors import sign_in
@@ -125,3 +128,36 @@ async def test_duplicate_foreign_exam_is_404(setup) -> None:
         f"{EXAMS}/{source['id']}/duplicate", json={"retention_until": RETENTION}
     )
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_duplicate_exam_copies_legacy_exercise_with_files(setup, db: AsyncSession) -> None:
+    """A legacy exam-embedded exercise is copied with its files and metadata, so the duplicate still compiles."""
+    a = setup["a"]
+    source = await _exam(a, setup["ex"]["id"])
+    exam_id = uuid.UUID(source["id"])
+    teacher_id = (await db.execute(select(Exam.teacher_id).where(Exam.id == exam_id))).scalar_one()
+    legacy = Exercise(
+        teacher_id=teacher_id, exam_id=exam_id, name="Alt", latex_body="\\includegraphics{alt.png}",
+        max_points=3, grade="7", subject="Mathe", variant_key="B",
+    )
+    db.add(legacy)
+    await db.flush()
+    db.add(ExerciseResource(exercise_id=legacy.id, filename="alt.png", mime_type="image/png",
+                            byte_size=3, content=b"img"))
+    db.add(ExamExercise(exam_id=exam_id, version_id=uuid.UUID(source["versions"][0]["id"]),
+                        exercise_id=legacy.id, order_index=2))
+    await db.commit()
+
+    resp = await a.post(f"{EXAMS}/{source['id']}/duplicate", json={"retention_until": RETENTION})
+    assert resp.status_code == 201, resp.text
+    ids = {uuid.UUID(e["id"]) for e in resp.json()["exercises"]}
+    assert legacy.id not in ids
+    copy = (
+        await db.execute(select(Exercise).where(Exercise.id.in_(ids), Exercise.name == "Alt"))
+    ).scalar_one()
+    assert (copy.grade, copy.subject, copy.variant_key, copy.max_points) == ("7", "Mathe", "B", 3)
+    files = (
+        await db.execute(select(ExerciseResource.filename).where(ExerciseResource.exercise_id == copy.id))
+    ).scalars().all()
+    assert files == ["alt.png"]

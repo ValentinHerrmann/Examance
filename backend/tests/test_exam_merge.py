@@ -79,3 +79,15 @@ def test_merge_fields_takes_only_picked_fields() -> None:
     ours = {"title": "Mine", "klasse": "7a", "topic": "Brüche"}
     theirs = {"title": "Theirs", "klasse": "7b", "topic": "Dezimalzahlen"}
     assert merge_fields(ours, theirs, ["topic", "logo"]) == {"title": "Mine", "klasse": "7a", "topic": "Dezimalzahlen"}
+
+
+def test_insertions_follow_their_print_order_not_hash_order() -> None:
+    # Regression: versions were walked in set order, so a preview and the apply after a restart could differ.
+    ours = _exam(["a"])
+    theirs = ExamStructure(
+        versions=[VersionSpec("w", "group", "A", 0), VersionSpec("u", "group", "B", 1)],
+        links=[LinkSpec("a", 1, "w"), LinkSpec("x", 2, "w"), LinkSpec("a", 1, "u"), LinkSpec("y", 2, "u")],
+    )
+    merged = merge_structure(ours, theirs, take_structure=False, add={"x", "y"}, remove=())
+    # Both of their versions land in our only one; A is walked first, so B's addition ends up right after "a".
+    assert _order(merged) == ["a", "y", "x"]

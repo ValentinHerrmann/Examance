@@ -107,7 +107,8 @@ async def criterion_sheet_view(viewer: Teacher, db: AsyncSession) -> SharedView:
     items = [
         _Item(
             r.id,
-            r.updated_at,
+            # Sheets keep no share date; creation is the stable stand-in (the last edit would reorder forks).
+            r.created_at,
             r.copied_from_id is not None and sheets.fingerprint(r.content) != r.synced_fingerprint,
         )
         for r in rows

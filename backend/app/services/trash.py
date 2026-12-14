@@ -1010,3 +1010,16 @@ async def purge_submission(
 async def all_blob_refs(db: AsyncSession) -> set[str]:
     """Every scan file the trash still points at (the blob sweep keeps them)."""
     return {ref for refs in await db.scalars(select(TrashItem.blob_refs)) for ref in (refs or [])}
+
+
+async def trashed_submission_versions(db: AsyncSession, exam_id: uuid.UUID) -> set[uuid.UUID | None]:
+    """The version ids of this exam's submissions waiting in the trash (student and submission deletes); None for a paper without one."""
+    payloads = await db.scalars(
+        select(TrashItem.payload).where(TrashItem.exam_id == exam_id, TrashItem.kind.in_(("student", "submission")))
+    )
+    out: set[uuid.UUID | None] = set()
+    for payload in payloads:
+        for row in _decode_doc(payload).get("rows", {}).get("scan_submissions", []):
+            raw = row.get("version_id")
+            out.add(uuid.UUID(raw) if raw else None)
+    return out

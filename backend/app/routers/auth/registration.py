@@ -132,5 +132,4 @@ async def confirm_account_deletion(
         "kept_exercises": deletion.keep_exercises,
         "purged_student_identities": result.purged_student_identities,
         "purged_submissions": result.purged_submissions,
-        "retention_until": result.retention_until.isoformat(),
     }

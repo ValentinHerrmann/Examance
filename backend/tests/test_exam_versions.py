@@ -9,7 +9,10 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.scan_submission import ScanSubmission
 
 from .factors import sign_in
 
@@ -123,3 +126,69 @@ async def test_version_with_results_cannot_be_dropped(client: AsyncClient, db: A
         json={"pseudonym_hmac": pseudonym, "version_id": str(uuid.uuid4())},
     )
     assert foreign.status_code == 422
+
+
+async def _submit(client: AsyncClient, url: str, version_id: str) -> str:
+    """One student with one submission in *version_id*; returns the submission id."""
+    pseudonym = secrets.token_hex(32)
+    student = await client.post(
+        f"{url}/students",
+        json={
+            "pseudonym_hmac": pseudonym,
+            "pii_ciphertext_b64": base64.b64encode(b"pii").decode(),
+            "iv_b64": base64.b64encode(b"123456789012").decode(),
+            "encryption_salt_b64": base64.b64encode(b"1234567890123456").decode(),
+        },
+    )
+    assert student.status_code == 201, student.text
+    sub = await client.post(
+        f"{url}/submissions",
+        json={"pseudonym_hmac": pseudonym, "version_id": version_id,
+              "scan_ciphertext_b64": base64.b64encode(b"scan").decode(),
+              "scan_iv_b64": base64.b64encode(b"123456789012").decode()},
+    )
+    assert sub.status_code == 201, sub.text
+    return str(sub.json()["id"])
+
+
+@pytest.mark.asyncio
+async def test_swapping_two_labels_saves(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, f"versions-swap-{uuid.uuid4().hex[:8]}@example.com")
+    exam = (await client.post(EXAMS, json={"title": "SA", "retention_until": RETENTION})).json()
+    url = f"{EXAMS}/{exam['id']}"
+    a, b = exam["versions"][0], _version("B", order=1)
+    assert (await client.patch(url, json={"versions": [a, b]})).status_code == 200
+    swapped = [{**a, "label": "B"}, {**b, "label": "A"}]
+    resp = await client.patch(url, json={"versions": swapped})
+    assert resp.status_code == 200, resp.text
+    labels = {v["id"]: v["label"] for v in resp.json()["versions"]}
+    assert labels == {a["id"]: "B", b["id"]: "A"}
+
+
+@pytest.mark.asyncio
+async def test_a_trashed_submission_keeps_its_version(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, f"versions-trash-{uuid.uuid4().hex[:8]}@example.com")
+    exam = (await client.post(EXAMS, json={"title": "SA", "retention_until": RETENTION})).json()
+    url = f"{EXAMS}/{exam['id']}"
+    a, b = exam["versions"][0], _version("B", order=1)
+    assert (await client.patch(url, json={"versions": [a, b]})).status_code == 200
+    sub_id = await _submit(client, url, b["id"])
+    assert (await client.delete(f"{url}/submissions/{sub_id}")).status_code == 204
+    resp = await client.patch(url, json={"versions": [a]})
+    assert resp.status_code == 409
+    assert resp.headers.get("code") == "ERR_VERSION_HAS_RESULTS"
+
+
+@pytest.mark.asyncio
+async def test_a_paper_without_version_keeps_the_first(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, f"versions-null-{uuid.uuid4().hex[:8]}@example.com")
+    exam = (await client.post(EXAMS, json={"title": "SA", "retention_until": RETENTION})).json()
+    url = f"{EXAMS}/{exam['id']}"
+    a, b = exam["versions"][0], _version("B", order=1)
+    assert (await client.patch(url, json={"versions": [a, b]})).status_code == 200
+    sub_id = await _submit(client, url, a["id"])
+    await db.execute(update(ScanSubmission).where(ScanSubmission.id == uuid.UUID(sub_id)).values(version_id=None))
+    await db.commit()
+    resp = await client.patch(url, json={"versions": [b]})
+    assert resp.status_code == 409
+    assert resp.headers.get("code") == "ERR_VERSION_HAS_RESULTS"

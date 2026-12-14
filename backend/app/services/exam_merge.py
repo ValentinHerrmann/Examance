@@ -98,7 +98,10 @@ def _insert(base: ExamStructure, other: ExamStructure, keys: set[str]) -> None:
     groups = _group_pairs(base, other, versions)
     other_first_key = _first_key(other)
     base_first_key = _first_key(base)
-    for vo in [*{link.version_key or other_first_key for link in other.links}]:
+    # Print order, never set order: string hashes differ per process, and preview and apply must place alike.
+    rank = {v.key: i for i, v in enumerate(_sorted_versions(other))}
+    used = dict.fromkeys(link.version_key or other_first_key for link in other.links)
+    for vo in sorted(used, key=lambda k: (rank.get(k, len(rank)) if k is not None else len(rank), k or "")):
         target = versions.get(vo, base_first_key)
         ordered = _in_version(base.links, target, base_first_key)
         before = [lk.exercise_key for lk in _in_version(other.links, vo, other_first_key)]
