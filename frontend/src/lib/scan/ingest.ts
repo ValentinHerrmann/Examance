@@ -494,22 +494,17 @@ class ScanPass {
   }
 }
 
-/** The student row a scan writes: a student already in the exam (from the Students page) keeps name, e-mail, Mebis/Artemis ids, list flag, list number, time extension and large print, and the scan only fills what is empty. The save replaces the whole sealed record, so without this a scan would erase an imported address. */
+/** The student row a scan writes: a student already in the exam keeps every stored field (e-mail, list data, course link, per-exam overrides, ...) and the scan only fills an empty name, number or fallback code. The save replaces the whole sealed record, so starting from the scan would erase them. */
 export function mergeScannedStudent(existing: StudentRecord | undefined, scanned: StudentRecord): StudentRecord {
   if (!existing) return scanned;
+  const { studentName, studentNumber, fallbackCode, ...identity } = scanned;
+  // Existing first so fields added later are never forgotten (issue #455); the scan's pseudonym and placeholders still win.
   return {
-    ...scanned,
-    studentName: existing.studentName || scanned.studentName,
-    studentNumber: existing.studentNumber || scanned.studentNumber,
-    fallbackCode: existing.fallbackCode || scanned.fallbackCode,
-    email: existing.email,
-    mebisId: existing.mebisId,
-    artemisId: existing.artemisId,
-    fromList: existing.fromList,
-    classPosition: existing.classPosition,
-    timeExtension: existing.timeExtension,
-    largePrint: existing.largePrint,
-    versionId: existing.versionId,
+    ...existing,
+    ...identity,
+    studentName: existing.studentName || studentName,
+    studentNumber: existing.studentNumber || studentNumber,
+    fallbackCode: existing.fallbackCode || fallbackCode,
   };
 }
 

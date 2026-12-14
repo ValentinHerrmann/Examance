@@ -490,6 +490,12 @@ describe("studentToWrite (issue #298)", () => {
     expect(studentToWrite(row({ email: "a@example.org" }), row({ studentName: "Scan" }))?.email).toBe("a@example.org");
     expect(studentToWrite(undefined, row({ studentName: "Scan" }))?.studentName).toBe("Scan");
   });
+
+  // Regression (issue #455): the merge listed fields by hand and dropped the course link and per-exam overrides.
+  it("keeps the course link and per-exam overrides of a course-synced student", () => {
+    const merged = studentToWrite(row({ rosterStudentId: "r1", examOverrides: ["email"], studentName: "" }), row({ studentName: "Scan", pseudonymHmac: "k" }));
+    expect(merged).toMatchObject({ rosterStudentId: "r1", examOverrides: ["email"], studentName: "Scan", pseudonymHmac: "k" });
+  });
 });
 
 describe("tiltCountAfter", () => {
