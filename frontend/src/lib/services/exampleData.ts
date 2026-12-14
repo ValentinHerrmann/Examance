@@ -5,6 +5,7 @@
  */
 import { get } from 'svelte/store';
 import { defaultRetentionUntil } from '#lib/exam/retention';
+import { retentionWindow } from '#lib/stores/capabilities';
 import { sessionStore } from '#lib/stores/session';
 import { collectHttpErrors } from '#lib/stores/httpErrorStore';
 import { applyResolutions, type DecisionMap } from '#lib/archive/conflicts';
@@ -63,7 +64,7 @@ async function loadPayload(): Promise<Record<string, any>> {
   // A copied exam's submissions, scores and reviews get fresh ids there too: they are global keys on the server.
   const { payload } = applyResolutions(raw, decisions);
 
-  const retentionUntil = defaultRetentionUntil();
+  const retentionUntil = defaultRetentionUntil(Date.now(), retentionWindow());
   const createdAt = new Date().toISOString();
   for (const exam of payload.exams ?? []) Object.assign(exam, { retentionUntil, createdAt });
   return payload;

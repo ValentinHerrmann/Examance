@@ -114,7 +114,7 @@ async def own_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID)
     return student
 
 
-def stale(detail: str, code: str) -> HTTPException:
+def stale(detail: str | dict[str, Any], code: str) -> HTTPException:
     # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
     return api_error(status.HTTP_412_PRECONDITION_FAILED, detail, code)
 

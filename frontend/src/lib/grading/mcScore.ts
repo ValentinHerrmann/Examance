@@ -9,14 +9,13 @@ export function isMcQuestion(ex: { questionType?: string }): boolean {
   return ex.questionType === 'mc' || ex.questionType === 'sc' || ex.questionType === 'tf';
 }
 
-/** Points one wrongly ticked box costs, as `computeMcScore` applies it (and the overlay stamps it): `mc` takes `|penalty|`; `sc`/`tf` only a negative `penalty`. A missing or non-numeric penalty costs nothing. */
+/** Points one wrongly ticked box costs, as `computeMcScore` applies it (and the overlay stamps it): `mc` takes `|penalty|`; `sc`/`tf` never deduct, a wrong answer is simply 0. A missing or non-numeric penalty costs nothing. */
 export function wrongTickDeduction(questionType: McQuestionType, penalty: number): number {
-  if (!Number.isFinite(penalty)) return 0;
-  if (questionType === 'mc') return Math.abs(penalty);
-  return penalty < 0 ? -penalty : 0;
+  if (questionType !== 'mc' || !Number.isFinite(penalty)) return 0;
+  return Math.abs(penalty);
 }
 
-/** Score for one MC/SC/TF exercise. `mc`: `clamp(#correctSelected - |penalty| * #wrongSelected, 0, maxPoints)`. `sc`/`tf`: exact match scores `maxPoints`, else `0` or the signed `penalty` if negative (legacy negative marking for a wrong single choice). */
+/** Score for one MC/SC/TF exercise, never below 0 (owner rule, #463). `mc`: `clamp(#correctSelected - |penalty| * #wrongSelected, 0, maxPoints)`. `sc`/`tf`: exact match scores `maxPoints`, else 0 (a legacy negative `penalty` no longer deducts). */
 export function computeMcScore(
   questionType: McQuestionType,
   selectedOptions: number[],
@@ -43,10 +42,7 @@ export function computeMcScore(
     selectedOptions.length === correctAnswers.length &&
     [...selectedSet].every((opt) => correctSet.has(opt));
 
-  if (isExactMatch) return maxPoints;
-  const deduction = wrongTickDeduction(questionType, penalty);
-  if (selectedOptions.length > 0 && deduction > 0) return -deduction;
-  return 0;
+  return isExactMatch ? Math.max(0, maxPoints) : 0;
 }
 
 export type { OmrScoreMeta };

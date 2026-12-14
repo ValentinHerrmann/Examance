@@ -123,7 +123,7 @@ Pages break between parts. Where that doesn't suit you, `\Seitenumbruch` (in the
 
 ## Multiple choice {#multiple-choice}
 
-An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking; an exercise never drops below zero points).
+An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking). The penalty applies only to multiple choice: each wrong tick costs it, but every question scores at least 0 points, never less, however many wrong ticks it has. A wrong single choice scores 0.
 
 - Up to 26 options per question. Options are LaTeX like the question: `$x^2$` prints a formula, and `\&` or `\_` prints the character (a plain `%` is printed as a percent sign).
 - **Answer option columns** sets how many columns (1–10) the options are printed in.

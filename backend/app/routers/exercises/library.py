@@ -36,6 +36,7 @@ from app.services import trash, trash_snapshots
 from app.services.exam_queries import find_own_exercise
 from app.services.exercise_library import (
     cascade_group_metadata,
+    cleared,
     filtered,
     get_own_group,
     group_of,
@@ -48,7 +49,7 @@ from app.services.overview_flags import archived_since
 listing = APIRouter()
 router = APIRouter()
 
-#: Columns `PATCH /exercises/{id}` copies as sent; a null keeps the stored value.
+#: Columns `PATCH /exercises/{id}` copies as sent; a null keeps the stored value, "" clears the optional text ones.
 _PLAIN_UPDATE_FIELDS = {
     "name",
     "topic_tag",
@@ -241,7 +242,7 @@ async def update_exercise(
     sent = body.model_dump(exclude_unset=True, include=_PLAIN_UPDATE_FIELDS)
     for name, value in sent.items():
         if value is not None:
-            setattr(ex, name, value)
+            setattr(ex, name, cleared(name, value))
     # Points follow the LaTeX only when there is some: an empty body used to reset max_points to 0, which zeroed every score scale of an exercise saved without code.
     if body.latex_body:
         ex.max_points = parse_exercise_score(body.latex_body)

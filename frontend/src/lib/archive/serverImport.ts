@@ -2,6 +2,7 @@
 
 import { rememberServerVersion } from '#lib/services/pseudonymRekey';
 import { defaultRetentionUntil } from '#lib/exam/retention';
+import { retentionWindow } from '#lib/stores/capabilities';
 import { today } from '#lib/courses/enrolment';
 import { stepChecksField } from '#lib/exam/examChecks';
 import { examRepository } from '#lib/repositories/examRepository';
@@ -239,7 +240,7 @@ function examBody(
   const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), ...(stepChecks ? { step_checks: stepChecks } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
   // ZIP exports carry no retention date and an old archive's date may have passed (the server refuses it): both get a new exam's default.
   if (!body.retention_until || body.retention_until < today()) {
-    body.retention_until = defaultRetentionUntil();
+    body.retention_until = defaultRetentionUntil(Date.now(), retentionWindow());
     exam.retentionUntil = body.retention_until; // the local mirror (`applyArchive`) writes the same date
   }
   return body;
