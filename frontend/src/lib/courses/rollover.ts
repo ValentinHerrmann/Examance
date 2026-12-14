@@ -5,7 +5,7 @@ import { courseStartYear, courseYears } from '#lib/gradebook/schemes';
 import { emptySeats } from '#lib/participation/seating';
 import { courseRepository } from '#lib/repositories/rosterRepository';
 import { parseSchoolYear, schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
-import { enrol, isActive, type CourseMember } from './courseRoster';
+import { classOrder, enrol, isActive, type CourseMember } from './courseRoster';
 
 /** The school year a date falls in, as course text: "2026/27". */
 export function schoolYearText(date = new Date()): string {
@@ -47,12 +47,12 @@ export function nextTitle(title: string): string {
 export interface RolloverChoice {
   title: string;
   schoolYear: string;
-  /** Persistent student ids to take along, in the list's order. */
+  /** Persistent student ids to take along; they are numbered in the old course's class order. */
   studentIds: readonly string[];
   archiveOld: boolean;
 }
 
-/** Creates the follow-up course and enrols the chosen students with their order; returns the new course. */
+/** Creates the follow-up course and enrols the chosen students in the old class order (never repository order, which would reshuffle the numbers); returns the new course. */
 export async function applyRollover(course: CourseRecord, members: readonly CourseMember[], choice: RolloverChoice, key: CryptoKey | null): Promise<CourseRecord> {
   const next: CourseRecord = {
     id: crypto.randomUUID(),
@@ -67,11 +67,10 @@ export async function applyRollover(course: CourseRecord, members: readonly Cour
     activeSeatingPlanId: course.activeSeatingPlanId,
   };
   await courseRepository.save(next, key, { isNew: true });
-  const byStudent = new Map(members.map((m) => [m.student.id, m]));
+  const chosen = new Set(choice.studentIds);
   let position = 0;
-  for (const id of choice.studentIds) {
-    const member = byStudent.get(id);
-    if (!member) continue;
+  for (const member of classOrder(members)) {
+    if (!chosen.has(member.student.id)) continue;
     await enrol(next.id, member.student, [], key, ++position); // NOSONAR: one row at a time keeps the order
   }
   if (choice.archiveOld) await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: new Date().toISOString() }), key);

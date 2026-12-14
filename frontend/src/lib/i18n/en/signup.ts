@@ -28,6 +28,7 @@ export const signup: Translations['signup'] = {
     back: 'Back',
     taken: 'Someone in your team was just signed up by another team. The list is up to date now; please choose again.',
     size: 'This team size is not allowed.',
+    full: 'This link takes no more sign-ups right now. Please tell your teacher.',
     doneTitle: 'Team signed up',
     done: 'Your teacher sees the team as soon as they open the plan. These members are signed up:',
     expires: 'Sign-up open until {date}',

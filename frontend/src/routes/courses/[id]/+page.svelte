@@ -15,7 +15,7 @@
   import StudentImport from "#lib/components/students/StudentImport.svelte";
   import type { CourseRecord, ExamRecord, StudentRecord } from "#lib/db/schema";
   import { courseSpan, courseYearsText } from "#lib/courses/rollover";
-  import { addTypedStudent, applyCourseImport, asListRow, loadRoster, membersOf, type RosterData } from "#lib/courses/courseRoster";
+  import { addTypedStudent, applyCourseImport, asListRow, classOrder, loadRoster, membersOf, type RosterData } from "#lib/courses/courseRoster";
   import { courseRepository } from "#lib/repositories/rosterRepository";
   import { examRepository } from "#lib/repositories/examRepository";
   import type { ImportPlan } from "#lib/students/classList";
@@ -173,7 +173,7 @@
   <StudentEditDialog students={[]} all={rows} hasSubmission={() => false} create={addStudent} onSaved={() => ((adding = false), reload())} onClose={() => (adding = false)} />
 {/if}
 {#if rolling && course}
-  <RolloverDialog {course} {members} onDone={(next) => ((rolling = false), goto(courseHref(next.id)))} onClose={() => (rolling = false)} />
+  <RolloverDialog {course} members={classOrder(members)} onDone={(next) => ((rolling = false), goto(courseHref(next.id)))} onClose={() => (rolling = false)} />
 {/if}
 <ConfirmDialog
   open={deleting}

@@ -28,8 +28,8 @@
   let submitted = $state.raw<SignupStudent[]>([]);
   let canRetry = $state(false);
   let retryNotice = $state("");
-  /** The id of a team sent before, kept while its members stay the same: a repeat after a lost answer is then recognised by the server, not refused as "taken". */
-  let lastSubmission: { id: string; members: string } | null = null;
+  /** The id of a team sent before, kept while its members, topic and note stay the same: a repeat after a lost answer is then recognised by the server (which never compares the content), not refused as "taken". */
+  let lastSubmission: { id: string; content: string } | null = null;
   /** The code that opened the link; spent only by the submit. */
   let acceptedCode: string | null = null;
   let link: ShareLink | null = null;
@@ -108,9 +108,9 @@
     error = "";
     try {
       const handles = team.members.map((m) => m.h);
-      const members = [...handles].sort((a, b) => a.localeCompare(b)).join(",");
-      const id = lastSubmission?.members === members ? lastSubmission.id : crypto.randomUUID();
-      lastSubmission = { id, members };
+      const content = JSON.stringify([[...handles].sort((a, b) => a.localeCompare(b)), team.topic, team.note]);
+      const id = lastSubmission?.content === content ? lastSubmission.id : crypto.randomUUID();
+      lastSubmission = { id, content };
       const sealed = await sealSignup(link.shareId, contentKey, id, { members: handles, topic: team.topic || undefined, note: team.note || undefined });
       const { shareId } = link;
       const secret = lookup;
@@ -129,6 +129,7 @@
         error = translate("signup.taken");
         await load(acceptedCode);
       } else if (errCode === "ERR_SIGNUP_SIZE") error = translate("signup.size");
+      else if (errCode === "ERR_SIGNUP_FULL") error = translate("signup.full");
       else if (failureKind(err) === "gone") fail("signup.notFound");
       else {
         reportStudentPageError("teams", "submit", err);

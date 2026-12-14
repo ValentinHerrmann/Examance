@@ -97,8 +97,9 @@
       data = null;
       chosenPlanId = undefined;
       view = moduleEnabled("seating_plans") ? "seating" : "list";
+      // A reload keeps the lesson date the teacher picked.
+      lessonDate = today();
     }
-    lessonDate = today();
     loadError = "";
     missing = false;
     try {
@@ -147,6 +148,7 @@
   /** A new period over today's term, stored at once. */
   async function newPeriod() {
     if (!data || !scheme) return;
+    const courseOf = data.course.id;
     creating = true;
     actionError = "";
     try {
@@ -156,6 +158,8 @@
       const title = term ? $t("participation.period.titleTerm", { term }) : $t("participation.period.title");
       const item = { ...newGradeItem(data.course.id, "oral", title, scheme, range.from, startYear), participation: range };
       await gradeItemRepository.save(item, key());
+      // The page may have moved to another course while saving.
+      if (data?.course.id !== courseOf) return;
       data = { ...data, items: [...data.items, item], stored: new Set([...data.stored, item.id]) };
       selectPeriod(item.id);
     } catch (err) {

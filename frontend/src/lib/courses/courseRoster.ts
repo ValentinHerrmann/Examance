@@ -1,11 +1,11 @@
 /** A course's students (issue #374, docs/dev/courses.md): members joined from enrolments and persistent students, shown and edited as class-list rows so the exam's class-list tools (`students/classList.ts`: import plan, numbering, edit warnings, the edit and import dialogs) work on a course unchanged. Every course roster write goes through this module. */
 
-import { stickerId } from '#lib/crypto/stickerKey';
 import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord } from '#lib/db/schema';
 import type { Contact } from '#lib/lms/contacts';
 import { courseRepository, enrolmentRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/students/classList';
 import { compareText } from '#lib/utils/listSort';
+import { randomCode } from '#lib/utils/randomCode';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
 import { eraseRosterStudent } from '#lib/gdpr/rosterSubject';
@@ -76,8 +76,8 @@ function withRowFields(student: RosterStudentRecord, row: StudentRecord): Roster
   return next;
 }
 
-/** A new persistent student from a contact: the sticker payload is minted once, from the LMS id or a stable id from the name. */
-export async function newRosterStudent(contact: Contact): Promise<RosterStudentRecord> {
+/** A new persistent student from a contact: the sticker payload is minted once and stored, from the LMS id or a random id (never from the name, so two students with one name never share a pseudonym). */
+export function newRosterStudent(contact: Contact): RosterStudentRecord {
   const name = formatStudentName(contact.name);
   const id = normalizeLmsId(contact.id);
   return {
@@ -87,7 +87,7 @@ export async function newRosterStudent(contact: Contact): Promise<RosterStudentR
     ...(contact.source === 'mebis' && id ? { mebisId: id } : {}),
     ...(contact.source === 'artemis' && id ? { artemisId: id } : {}),
     ...(contact.login ? { artemisLogin: contact.login } : {}),
-    stickerRaw: formatStudentQr(name, contact.id || (await stickerId(name))),
+    stickerRaw: formatStudentQr(name, contact.id || randomCode(6)),
   };
 }
 
@@ -128,7 +128,7 @@ export function contactOf(student: Pick<RosterStudentRecord, 'studentName' | 'me
 
 /** Adds one student typed into the edit dialog (a list row) as a new persistent student of the course. */
 export async function addTypedStudent(courseId: string, row: StudentRecord, members: readonly CourseMember[], key: CryptoKey | null): Promise<void> {
-  const base = await newRosterStudent(contactOf(row));
+  const base = newRosterStudent(contactOf(row));
   const student = withRowFields(base, row);
   await rosterStudentRepository.save(student, key);
   await enrol(courseId, student, members, key);
@@ -150,7 +150,7 @@ export async function applyCourseImport(courseId: string, plan: ImportPlan, memb
   }
   const next = nextClassPosition(members.map(asListRow));
   for (const [i, contact] of plan.add.entries()) {
-    const student = await newRosterStudent(contact); // NOSONAR: as above
+    const student = newRosterStudent(contact);
     await rosterStudentRepository.save(student, key); // NOSONAR: as above
     await enrol(courseId, student, members, key, next === undefined ? undefined : next + i); // NOSONAR: as above
   }
