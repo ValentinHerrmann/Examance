@@ -58,7 +58,7 @@ A type that needs more than the class list gets its own page, table and sealed d
 
 ## Storage modes, trash, backup, GDPR
 
-- The mover (`services/resultsMover.ts` `moveGradebook`) moves items and grades as stored rows after the roster and verifies them by id; `deleteOldCopy` clears the browser tables; hybrid → server skips items of courses the server no longer has.
+- The mover (`services/resultsMover.ts` `moveGradebook`) moves items and grades as stored rows after the roster and verifies them by id; `deleteOldCopy` clears only the rows that verified (`movedCourseRows`, #474); hybrid → server skips items of courses the server no longer has.
 - Hybrid deletes go to the local trash (kinds `grade_item`, `grade_entry`; course and student deletes carry their grades); `restoreRoster` puts back an item, and a grade only with its item and student and while the pair is free.
 - The workspace backup (`archive/packer.ts`) carries `gradeItems` and `gradeEntries`; `archive/rosterImport.ts` `importGradebook` writes them after the roster, onto the course and student ids actually written; final items are derived from their new course again. Exam items wait for the exams: `importRoster` returns them and `importExamGradeItems` (called by `archive/unpacker.ts` after `importPayloadToServer`) writes them under the exam's new id. A grade whose item or student did not arrive is reported as failed. A single-exam backup carries none.
 - GDPR: `gdpr/rosterSubject.ts` exports a student's grades with item and course titles and erases them (the server cascade, the local delete, the local trash and the teams).

@@ -7,7 +7,7 @@ import { db } from '../src/lib/db/db';
 import type { ParticipationNoteRecord } from '../src/lib/db/schema';
 import { NoteWriter } from '../src/lib/participation/noteWriter.svelte';
 import { clearOfflineQueue, offlineQueue } from '../src/lib/services/offlineQueue';
-import { notesMissingLocally } from '../src/lib/services/resultsMover';
+import { rowsMissingLocally } from '../src/lib/services/resultsMover';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 
 vi.mock('../src/lib/api/client', () => ({ api: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
@@ -96,7 +96,7 @@ describe('moving notes into this browser', () => {
   it('finds a moved note missing even when older notes keep the count up', async () => {
     await db.participationNotes.clear();
     await db.participationNotes.bulkPut([{ id: 'old-1', courseId: 'c', studentId: 's' }, { id: 'old-2', courseId: 'c', studentId: 's' }]);
-    expect(await notesMissingLocally(['moved-1'])).toBe(true);
-    expect(await notesMissingLocally(['old-1', 'old-2'])).toBe(false);
+    expect(await rowsMissingLocally(db.participationNotes, ['moved-1'])).toBe(true);
+    expect(await rowsMissingLocally(db.participationNotes, ['old-1', 'old-2'])).toBe(false);
   });
 });

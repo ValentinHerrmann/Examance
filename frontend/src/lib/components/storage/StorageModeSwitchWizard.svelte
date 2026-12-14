@@ -118,7 +118,7 @@
   }
 
   async function handleDeleteOld() {
-    deleted = await deleteOldCopy(direction, result?.movedExams ?? []);
+    deleted = await deleteOldCopy(direction, result?.movedExams ?? [], result?.movedCourseRows ?? {});
     step = 'done';
   }
 

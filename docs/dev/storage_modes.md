@@ -55,11 +55,11 @@ Both modes now seal under the same account data key, and only the results move. 
    - **Browser → server:** students by `POST` (upsert on pseudonym), submissions by `POST` with id (upsert), scores by `PUT` (upsert on submission+exercise).
 
    A record that fails to decrypt aborts the move rather than being re-sealed as blanks.
-3. **Verify** the destination counts per exam (`MoveVerificationError`).
+3. **Verify** by identity, never by count (`MoveVerificationError`): every exam's records by id (students by join key); course rows towards the browser by id, towards the server by id and seal (IV), so an older server copy under the same id does not pass (#474).
 4. **Commit.** Write the account's mode with compare-and-set on `from`, publish it, remember it in the manifest, and announce it (`bg_mode_changed`) so other tabs reload.
 5. **Old copy, asked each time.** The user keeps it or deletes it:
    - **To the browser:** `POST /user/purge-server-student-data` soft-deletes, with a 7-day grace period.
-   - **To the server:** the local results of the exams that moved and verified (`movedExams`) are cleared in one Dexie transaction. A skipped exam keeps them, since they exist nowhere else (F11).
+   - **To the server:** the local results of the exams that moved and verified (`movedExams`) are cleared in one Dexie transaction. A skipped exam keeps them, since they exist nowhere else (F11). Course data likewise: only the course rows that verified (`movedCourseRows`) are deleted; rows of a course gone from the server stay, and so does a persistent student that a kept row still points at (#474). An older duplicate grade of a pair whose newest grade verified counts as moved, because the server keeps one grade per pair.
 6. **Reload** the page, because every list was loaded under the old mode.
 
 **Interruptions and leftovers:**
