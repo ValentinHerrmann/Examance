@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, AdminTeacher
+from app.errors import api_error
 from app.routers.maintenance import status_of as maintenance_status_of
 from app.schemas.maintenance import (
     AdminMaintenanceResponse,
@@ -66,10 +67,10 @@ async def start_maintenance(
             started_by=admin.id,
         )
     except maintenance_svc.WindowBusyError:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An update is being deployed right now; try again when it is done.",
-            headers={"code": "ERR_MAINTENANCE_DEPLOYMENT_RUNNING"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "An update is being deployed right now; try again when it is done.",
+            "ERR_MAINTENANCE_DEPLOYMENT_RUNNING",
         ) from None
     await audit_svc.log(db, request, admin, "MAINTENANCE_STARTED", f"maintenance:{state.revision}")
     await db.flush()
@@ -86,10 +87,10 @@ async def start_maintenance_now(
     """Cut the countdown of the open window short, e.g. when nobody is online (issue #149)."""
     state = await maintenance_svc.start_now(db, body.revision)
     if state is None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The maintenance has already started or ended.",
-            headers={"code": "ERR_MAINTENANCE_NOT_PENDING"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The maintenance has already started or ended.",
+            "ERR_MAINTENANCE_NOT_PENDING",
         )
     await audit_svc.log(
         db, request, admin, "MAINTENANCE_STARTED_EARLY", f"maintenance:{state.revision}"

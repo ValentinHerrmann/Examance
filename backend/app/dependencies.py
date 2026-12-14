@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import DbDep
+from app.errors import api_error
 from app.models.agent_token import AgentToken
 from app.models.exam import Exam
 from app.models.exercise import Exercise
@@ -29,20 +30,22 @@ async def _decode_session(
     access_token: str | None, expected_account: str | None, db: AsyncSession
 ) -> tuple[Teacher, dict[str, object]]:
     """The approved account and claims of the access cookie (never an Authorization header), or 401. A tab that names the account it holds keys for (`X-Expected-Account`) gets 409 when the cookie now belongs to another one (S12): it must lock instead of writing into that account."""
-    credentials_exc = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Not authenticated.",
-        headers={"WWW-Authenticate": "Bearer"},
+    credentials_exc = api_error(
+        status.HTTP_401_UNAUTHORIZED,
+        "Not authenticated.",
+        "ERR_UNAUTHORIZED",
+        {"WWW-Authenticate": "Bearer"},
     )
     if not access_token:
         raise credentials_exc
     try:
         payload = decode_token(access_token)
     except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired.",
-            headers={"WWW-Authenticate": "Bearer"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "Session expired.",
+            "ERR_UNAUTHORIZED",
+            {"WWW-Authenticate": "Bearer"},
         ) from None
     except jwt.InvalidTokenError:
         raise credentials_exc from None
@@ -59,10 +62,10 @@ async def _decode_session(
     if teacher is None or teacher.approved_at is None:
         raise credentials_exc
     if expected_account and expected_account != str(teacher.id):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This browser tab belongs to another account. Sign in again.",
-            headers={"code": "ERR_ACCOUNT_MISMATCH"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "This browser tab belongs to another account. Sign in again.",
+            "ERR_ACCOUNT_MISMATCH",
         )
     return teacher, payload
 
@@ -84,10 +87,8 @@ def agent_lacks(request: Request, scope: str) -> bool:
 
 
 def agent_scope_refused(detail: str, reason: str | None = None) -> HTTPException:
-    headers = {"code": "ERR_AGENT_SCOPE"}
-    if reason:
-        headers["X-Agent-Scope-Reason"] = reason
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail, headers=headers)
+    extra = {"X-Agent-Scope-Reason": reason} if reason else None
+    return api_error(status.HTTP_403_FORBIDDEN, detail, "ERR_AGENT_SCOPE", extra)
 
 
 async def _authenticate_agent(
@@ -98,10 +99,10 @@ async def _authenticate_agent(
     from app.services import agent_tokens
 
     if access_token:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Send either a session cookie or an agent token, not both.",
-            headers={"code": "ERR_AGENT_CREDENTIALS"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Send either a session cookie or an agent token, not both.",
+            "ERR_AGENT_CREDENTIALS",
         )
     return await agent_tokens.authenticate(request, db, raw)
 
@@ -146,18 +147,12 @@ async def get_current_teacher(
     # Everything outside the login and enrollment endpoints needs a session that two distinct factors earned. A token minted halfway through a sign-in, or for an account that has not finished enrolling, reaches nothing else.
     scope = payload.get("scope", "full")
     if scope != "full":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Finish setting up your sign-in factors."
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Finish setting up your sign-in factors."
                 if scope == "enroll"
-                else "Another sign-in factor is required."
-            ),
-            headers={
-                "code": (
-                    "ERR_MFA_ENROLLMENT_REQUIRED" if scope == "enroll" else "ERR_MFA_REQUIRED"
-                )
-            },
+                else "Another sign-in factor is required.",
+            "ERR_MFA_ENROLLMENT_REQUIRED" if scope == "enroll" else "ERR_MFA_REQUIRED",
         )
     return teacher
 
@@ -200,7 +195,11 @@ async def get_admin_teacher(  # NOSONAR(S7503)
 ) -> Teacher:
     """Require admin role, from a session cookie only: an agent token never reaches an admin endpoint."""
     if teacher.role != "admin" or getattr(request.state, "agent_token", None) is not None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required.")
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Admin role required.",
+            "ERR_ADMIN_ROLE_REQUIRED",
+        )
     return teacher
 
 
@@ -210,11 +209,11 @@ async def get_teaching_teacher(
 ) -> Teacher:
     """Require a teacher account: admins manage users and the server only (issue #58). Gates every endpoint that reads or writes exams, exercises, results or their settings. An admin's legacy data is kept but unreachable until `cli.py set-role` makes it a teacher."""
     if teacher.role != "teacher":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin accounts manage users and the server; exams and exercises need a "
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Admin accounts manage users and the server; exams and exercises need a "
             "teacher account.",
-            headers={"code": "ERR_TEACHER_ROLE_REQUIRED"},
+            "ERR_TEACHER_ROLE_REQUIRED",
         )
     # Maintenance (issue #130): teaching data stays still while it is backed up or migrated.
     await maintenance.ensure_teaching_allowed(db)
@@ -229,11 +228,7 @@ async def get_exam_for_teacher(
     """Return the exam if it belongs to *teacher* and is not soft-deleted. Missing, foreign and deleted all answer the same 404, so existence never leaks. Not 401: the client would refresh the session, and a queued write for a deleted exam would retry forever."""
     exam = await find_own_exam(db, teacher.id, exam_id)
     if exam is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Exam not found.",
-            headers={"code": "ERR_EXAM_NOT_FOUND"},
-        )
+        raise api_error(status.HTTP_404_NOT_FOUND, "Exam not found.", "ERR_EXAM_NOT_FOUND")
     return exam
 
 
@@ -245,7 +240,7 @@ async def get_exercise_for_teacher(
     """Return the exercise only if it belongs to *teacher*; use for every write path. Shared (`is_public`) exercises are never writable by non-owners. Raises 404, not 403, so a non-owner cannot tell "someone else's" from "does not exist"."""
     exercise = await find_own_exercise(db, teacher.id, exercise_id)
     if exercise is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exercise not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Exercise not found", "ERR_EXERCISE_NOT_FOUND")
     return exercise
 
 
@@ -260,7 +255,7 @@ async def get_readable_exercise(
     )
     exercise = result.scalar_one_or_none()
     if exercise is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exercise not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Exercise not found", "ERR_EXERCISE_NOT_FOUND")
     return exercise
 
 
@@ -279,7 +274,11 @@ async def get_submission_for_teacher(
     )
     submission = result.scalar_one_or_none()
     if submission is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found.")
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Submission not found.",
+            "ERR_SUBMISSION_NOT_FOUND",
+        )
     return submission
 
 
@@ -309,10 +308,11 @@ async def get_agent_context(
 
     raw_agent = bearer_agent_token(authorization)
     if raw_agent is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="An agent token is required.",
-            headers={"WWW-Authenticate": "Bearer", "code": "ERR_AGENT_TOKEN_INVALID"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "An agent token is required.",
+            "ERR_AGENT_TOKEN_INVALID",
+            {"WWW-Authenticate": "Bearer"},
         )
     return await _authenticate_agent(request, db, raw_agent, access_token)
 

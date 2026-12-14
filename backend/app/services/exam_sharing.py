@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, delete, false, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exam_mc_group import ExamMcGroup
@@ -72,11 +73,7 @@ def shared_exam_ids(viewer: Teacher) -> Any:
 
 
 def not_found() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Exam not found.",
-        headers={"code": "ERR_EXAM_NOT_FOUND"},
-    )
+    return api_error(status.HTTP_404_NOT_FOUND, "Exam not found.", "ERR_EXAM_NOT_FOUND")
 
 
 async def shared_exam(db: AsyncSession, viewer: Teacher, exam_id: uuid.UUID) -> Exam:
@@ -181,13 +178,13 @@ def withheld_exercises(parts: ExamParts) -> list[Exercise]:
 
 def withheld_error(rows: Iterable[Exercise]) -> HTTPException:
     """400 naming the exercises as a list, so names with commas or colons reach the dialog intact."""
-    return HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail={
+    return api_error(
+        status.HTTP_400_BAD_REQUEST,
+        {
             "message": "Exercises without code cannot be shared.",
             "exercises": sorted({r.name or "?" for r in rows}),
         },
-        headers={"code": "ERR_EXAM_SHARE_WITHHELD"},
+        "ERR_EXAM_SHARE_WITHHELD",
     )
 
 
@@ -468,18 +465,13 @@ async def plan_resync(fork: Exam, viewer: Teacher, db: AsyncSession) -> ExamPlan
     return plan
 
 
-class ExamResyncConflict(HTTPException):
-    def __init__(self, code: str, detail: str) -> None:
-        super().__init__(status.HTTP_409_CONFLICT, detail, headers={"code": code})
-
-
 def require_source(plan: ExamPlan) -> ExamParts:
     """The fork's parent; 404 once it is no longer shared."""
     if plan.source is None or plan.source_fp is None:
-        raise HTTPException(
+        raise api_error(
             status.HTTP_404_NOT_FOUND,
             "The original of this exam is no longer shared.",
-            headers={"code": "ERR_EXAM_SOURCE_UNAVAILABLE"},
+            "ERR_EXAM_SOURCE_UNAVAILABLE",
         )
     return plan.source
 
@@ -488,9 +480,9 @@ def _check_resync(plan: ExamPlan, reviewed: str, force: bool) -> ExamParts:
     """The parent to rebuild from, once the review and local edits allow it."""
     source = require_source(plan)
     if plan.source_fp != reviewed:
-        raise ExamResyncConflict("ERR_EXAM_SOURCE_CHANGED", "The original changed meanwhile; review the update again.")
+        raise api_error(status.HTTP_409_CONFLICT, "The original changed meanwhile; review the update again.", "ERR_EXAM_SOURCE_CHANGED")
     if plan.locally_modified and not force:
-        raise ExamResyncConflict("ERR_EXAM_LOCALLY_MODIFIED", "This exam was changed since its last sync.")
+        raise api_error(status.HTTP_409_CONFLICT, "This exam was changed since its last sync.", "ERR_EXAM_LOCALLY_MODIFIED")
     return source
 
 
@@ -641,7 +633,11 @@ def _check_fields(fields: Iterable[str]) -> list[str]:
     allowed = {*EXAM_CONTENT_FIELDS, LOGO_FIELD}
     picked = list(dict.fromkeys(fields))
     if any(f not in allowed for f in picked):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown exam field.")
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Unknown exam field.",
+            "ERR_VALIDATION",
+        )
     return picked
 
 
@@ -664,9 +660,17 @@ async def apply_resync(
     parent = _check_resync(plan, reviewed, force)
     overrides = overrides or {}
     if not set(overrides) <= take:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Merged exercises must be taken over.")
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Merged exercises must be taken over.",
+            "ERR_VALIDATION",
+        )
     if not drop <= await parent_removed(plan, db):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only exercises the original removed can be dropped.")
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Only exercises the original removed can be dropped.",
+            "ERR_VALIDATION",
+        )
     picked = _check_fields(fields)
     fork, source = plan.fork.exam, parent.exam
     keep = keep | {i.own.id for i in plan.items if i.graded and i.own is not None}

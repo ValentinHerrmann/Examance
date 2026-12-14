@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from app.dependencies import (
     get_submission_for_teacher,
     get_teaching_teacher,
 )
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
@@ -124,9 +125,10 @@ async def put_scores(
             # Legacy exams link via exercise.exam_id, like the exam fetch does.
             linked = set(await db.scalars(select(Exercise.id).where(Exercise.exam_id == exam.id)))
         if requested - linked:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="One or more exercises are not part of this exam.",
+            raise api_error(
+                status.HTTP_404_NOT_FOUND,
+                "One or more exercises are not part of this exam.",
+                "ERR_EXERCISE_NOT_IN_EXAM",
             )
 
     existing = await _stored(db, submission.id, requested)

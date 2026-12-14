@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, status
 
 from app.config import settings
 from app.dependencies import get_teaching_teacher
+from app.errors import api_error
 from app.models.teacher import STORAGE_MODES, Teacher
 from app.services import email as email_svc
 from app.services.agent_scopes import (
@@ -87,11 +88,7 @@ def capabilities_for(teacher: Teacher) -> Capabilities:
 
 
 def _not_allowed(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail=detail,
-        headers={"code": "ERR_FEATURE_NOT_ALLOWED"},
-    )
+    return api_error(status.HTTP_403_FORBIDDEN, detail, "ERR_FEATURE_NOT_ALLOWED")
 
 
 # Async without await on purpose: keeps the dependency on the event loop, not the threadpool.

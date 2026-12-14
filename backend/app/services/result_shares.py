@@ -12,6 +12,7 @@ from sqlalchemy import delete, distinct, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.errors import api_error
 from app.models.course import Course
 from app.models.result_share import ResultShare, ResultShareReview
 from app.models.team_signup import TeamSignupLink
@@ -39,19 +40,11 @@ WRAPPED_KEY_MAX_BYTES = 256
 
 def not_found() -> HTTPException:
     """Unknown, expired, revoked and wrong-link requests answer alike, so a guess learns nothing."""
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Result not found.",
-        headers={"code": "ERR_SHARE_NOT_FOUND"},
-    )
-
-
-def _conflict(detail: str, code: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail, headers={"code": code})
+    return api_error(status.HTTP_404_NOT_FOUND, "Result not found.", "ERR_SHARE_NOT_FOUND")
 
 
 def _bad_request(detail: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    return api_error(status.HTTP_400_BAD_REQUEST, detail, "ERR_BAD_REQUEST")
 
 
 def to_out(share: ResultShare, review: ResultShareReview | None = None) -> ResultShareOut:
@@ -165,10 +158,10 @@ async def create_or_replace(
     # Ids are minted by the browser: one held by another student or another owner is refused.
     taken = await db.get(ResultShare, body.id)
     if taken is not None and not any(s.id == body.id and s.student_key == body.student_key for s in old):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Share id in use.")
+        raise api_error(status.HTTP_409_CONFLICT, "Share id in use.", "ERR_SHARE_EXISTS")
     kept = next((s for s in old if s.id == body.id), None)
     if kept is not None and not hmac.compare_digest(kept.lookup_hash, body.lookup_hash):
-        raise _conflict("The link of this share cannot change; revoke it for a new one.", "ERR_SHARE_LINK_MISMATCH")
+        raise api_error(status.HTTP_409_CONFLICT, "The link of this share cannot change; revoke it for a new one.", "ERR_SHARE_LINK_MISMATCH")
     expires_at = (
         aware(kept.expires_at) if kept is not None and body.keep_expiry else now + timedelta(days=body.expiry_days)
     )
@@ -246,7 +239,7 @@ async def _check_review_unchanged(db: AsyncSession, share_id: uuid.UUID, seen: R
         and (review.reply_ct is None or seen.reply_ct_b64 is not None)
     )
     if not unchanged:
-        raise _conflict("The objection changed during the send; send again.", "ERR_SHARE_REVIEW_CHANGED")
+        raise api_error(status.HTTP_409_CONFLICT, "The objection changed during the send; send again.", "ERR_SHARE_REVIEW_CHANGED")
 
 
 async def _reseal_review(db: AsyncSession, share_id: uuid.UUID, reseal: ReviewReseal) -> None:
@@ -462,7 +455,7 @@ async def update_content(
     """Re-seal the share's PDF in place: link, lookup, factor and salt stay. Only shares with a wrapped key qualify."""
     share = await _own(db, exam_id, share_id)
     if share.wrapped_key is None:
-        raise _conflict("This share was made before updates existed; share it again.", "ERR_SHARE_NOT_UPDATABLE")
+        raise api_error(status.HTTP_409_CONFLICT, "This share was made before updates existed; share it again.", "ERR_SHARE_NOT_UPDATABLE")
     iv = decode_b64(iv_b64, "iv_b64", expected_len=GCM_IV_BYTES)
     data = _checked_pdf(ciphertext_b64)
     await _store_ciphertext(db, share, data)
@@ -474,7 +467,7 @@ async def update_content(
 
 
 def _review_closed() -> HTTPException:
-    return _conflict("Objections are closed for this result.", "ERR_REVIEW_CLOSED")
+    return api_error(status.HTTP_409_CONFLICT, "Objections are closed for this result.", "ERR_REVIEW_CLOSED")
 
 
 async def _open_for_objection(

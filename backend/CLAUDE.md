@@ -33,6 +33,7 @@ Any change here touches auth/crypto: read `docs/data_flow_and_security.md` and `
 
 ## Gotchas
 
+- **Errors**: raise `app.errors.api_error(status, detail, "ERR_...")`, never a bare `HTTPException`; every code needs en+de `errors.code.*` texts (`tests/test_error_codes.py`).
 - **A new audit action needs an `audit_action` enum member and a migration** (`ALTER TYPE audit_action ADD VALUE`, see `0084_criterion_sheet_audit.py`): SQLite accepts any string, Postgres answers 500. `tests/test_audit_actions.py` checks the literals.
 - **Every migration needs a working `downgrade()`** (no-op where Postgres cannot undo): the shared preview rewinds other PRs' migrations with it; migrations run forward-only on deploy (`docs/deployment.md`).
 - **A 500 has to carry CORS headers itself.** The global handler in `app/main.py` runs outside `CORSMiddleware` and echoes an allowlisted `Origin` (`is_allowed_origin`); do not remove it, or the real fault shows as a CORS error.

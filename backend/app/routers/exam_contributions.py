@@ -10,7 +10,6 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
-    HTTPException,
     Query,
     Request,
     Response,
@@ -20,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
@@ -253,7 +253,7 @@ async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, te
     row = await contrib.load_for(teacher, contribution_id, db)
     content = await contrib.logo_content(row, db) if row.logo_mode == "custom" else None
     if content is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Logo not found", "ERR_LOGO_NOT_FOUND")
     return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
 
 
@@ -266,7 +266,7 @@ async def download_exam_contribution_resource(
     part = await db.get(ExerciseContribution, part_id)
     file = await db.get(ExerciseContributionResource, resource_id)
     if part is None or part.exam_contribution_id != row.id or file is None or file.contribution_id != part.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Resource not found", "ERR_RESOURCE_NOT_FOUND")
     return resource_response(file.content, file.mime_type, file.filename)
 
 

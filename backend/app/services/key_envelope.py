@@ -4,10 +4,11 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
@@ -48,10 +49,10 @@ async def _assert_secret_wraps_kept(
             if old.kind in ("password", "recovery") and old.invalidated_at is None
         )
     ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="A full session is required to replace these key copies.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "A full session is required to replace these key copies.",
+            "ERR_MFA_REQUIRED",
         )
 
 
@@ -110,10 +111,10 @@ def _decode_credential(credential_id_b64: str | None) -> bytes | None:
         return None
     credential_id = decode_credential_id(credential_id_b64, "credential_id_b64")
     if not credential_id or len(credential_id) > MAX_CREDENTIAL_ID_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Field 'credential_id_b64' has an implausible length.",
-            headers={"code": "ERR_BAD_REQUEST"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Field 'credential_id_b64' has an implausible length.",
+            "ERR_BAD_REQUEST",
         )
     return credential_id
 
@@ -133,26 +134,26 @@ async def replace_envelope_set(
         iv = decode_b64(envelope.wrap_iv_b64, "wrap_iv_b64", expected_len=GCM_IV_BYTES)
         bundle = decode_b64(envelope.wrapped_bundle_b64, "wrapped_bundle_b64")
         if not bundle or len(bundle) > MAX_WRAPPED_BUNDLE_BYTES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Field 'wrapped_bundle_b64' has an implausible length.",
-                headers={"code": "ERR_BAD_REQUEST"},
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "Field 'wrapped_bundle_b64' has an implausible length.",
+                "ERR_BAD_REQUEST",
             )
 
         credential_id = _decode_credential(envelope.credential_id_b64)
         if envelope.kind == "passkey" and credential_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="A passkey wrap must name the credential it belongs to.",
-                headers={"code": "ERR_BAD_REQUEST"},
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "A passkey wrap must name the credential it belongs to.",
+                "ERR_BAD_REQUEST",
             )
 
         factor = (envelope.kind, credential_id)
         if factor in seen:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The envelope set holds two wraps for the same factor.",
-                headers={"code": "ERR_BAD_REQUEST"},
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "The envelope set holds two wraps for the same factor.",
+                "ERR_BAD_REQUEST",
             )
         seen.add(factor)
 
@@ -173,10 +174,10 @@ async def replace_envelope_set(
 
     if not any(row.kind == "recovery" for row in rows):
         # Without it, a teacher who loses their password has no way back to their data at all. This is the one wrap that is never optional.
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The envelope set must include a recovery wrap.",
-            headers={"code": "ERR_BAD_REQUEST"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "The envelope set must include a recovery wrap.",
+            "ERR_BAD_REQUEST",
         )
 
     if keep_secret_wraps:

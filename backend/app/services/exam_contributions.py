@@ -8,9 +8,11 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
+from fastapi import HTTPException
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
 from app.models.exercise import Exercise
@@ -53,14 +55,13 @@ from app.services.logo import get_exam_logo
 from app.services.notice_throttle import announced_recently
 from app.services.tokens import rowcount
 
-ContributionError = ex_contrib.ContributionError
 AcceptMode = Literal["in_place", "new_exam"]
 # Key of the offered fields, structure flag and removals in a proposal's stored structure.
 PROPOSED = "proposed"
 
 
-def _nothing() -> ContributionError:
-    return ContributionError(400, "Nothing to propose.", "ERR_NOT_CONTRIBUTABLE")
+def _nothing() -> HTTPException:
+    return api_error(400, "Nothing to propose.", "ERR_NOT_CONTRIBUTABLE")
 
 
 def _group_key(part_id: uuid.UUID) -> str:
@@ -181,7 +182,7 @@ async def _proposal_structure(fork: Exam, key_of: Mapping[str, str], db: AsyncSe
 def _check_pick(offer: Proposable, pick: Pick) -> Exam:
     """The parent to propose to, once every picked part is proposable."""
     if offer.plan.source is None:
-        raise ContributionError(404, "The original is no longer shared.", "ERR_EXAM_SOURCE_UNAVAILABLE")
+        raise api_error(404, "The original is no longer shared.", "ERR_EXAM_SOURCE_UNAVAILABLE")
     if (
         any(eid not in offer.exercises for eid in pick.exercise_ids)
         or any(f not in offer.fields for f in pick.fields)
@@ -190,7 +191,7 @@ def _check_pick(offer: Proposable, pick: Pick) -> Exam:
     ):
         raise _nothing()
     if pick.empty:
-        raise ContributionError(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
+        raise api_error(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
     return offer.plan.source.exam
 
 
@@ -207,7 +208,7 @@ async def _check_limit(contributor: Teacher, fork: Exam, db: AsyncSession) -> No
         .where(ExamContribution.contributor_id == contributor.id, ExamContribution.status == "pending")
     ) or 0
     if pending >= ex_contrib.MAX_PENDING_PER_CONTRIBUTOR:
-        raise ContributionError(429, "Too many open proposals; wait for decisions first.", "ERR_CONTRIBUTION_LIMIT")
+        raise api_error(429, "Too many open proposals; wait for decisions first.", "ERR_CONTRIBUTION_LIMIT")
 
 
 async def _snapshot_header(
@@ -558,7 +559,7 @@ async def _load_for_accept(
         raise ex_contrib.decided()
     original = await db.get(Exam, row.source_exam_id, with_for_update=lock)
     if original is None or original.teacher_id != owner.id or original.deleted_at is not None:
-        raise ContributionError(409, "The original exam no longer exists.", "ERR_CONTRIBUTION_TARGET_GONE")
+        raise api_error(409, "The original exam no longer exists.", "ERR_CONTRIBUTION_TARGET_GONE")
     parts = {p.id: p for p in await parts_of(row, db)}
     offered = proposed_of(row)
     if (
@@ -570,9 +571,9 @@ async def _load_for_accept(
     ):
         raise _nothing()
     if choice.empty:
-        raise ContributionError(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
+        raise api_error(400, "Choose at least one part.", "ERR_NOT_CONTRIBUTABLE")
     if lock and choice.mode == "new_exam" and choice.retention_until is None:
-        raise ContributionError(422, "A new exam needs a retention date.")
+        raise api_error(422, "A new exam needs a retention date.", "ERR_RETENTION_REQUIRED")
     return row, original, parts
 
 

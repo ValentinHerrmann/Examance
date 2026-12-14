@@ -4,11 +4,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.omr_template_pin import OmrTemplatePin
 from app.schemas.binary import decode_sealed_payload, encode_b64
@@ -106,6 +107,6 @@ async def delete_pin(
 ) -> Response:
     row = await _find(db, exam, layout_hash)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pin not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Pin not found.", "ERR_PIN_NOT_FOUND")
     await db.delete(row)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException, status
 
+from app.errors import api_error
+
 _MB = 1024 * 1024
 
 
@@ -26,15 +28,11 @@ def check_upload(
 
 def payload_too_large(detail: str) -> HTTPException:
     """413 carrying the code clients translate (the body-limit middleware answers the same)."""
-    return HTTPException(
-        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-        detail=detail,
-        headers={"code": "ERR_PAYLOAD_TOO_LARGE"},
-    )
+    return api_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail, "ERR_PAYLOAD_TOO_LARGE")
 
 
 def upload_http_error(exc: UploadRejected) -> HTTPException:
     """The response for a rejected upload: 413 when too large, else 400."""
     if isinstance(exc, UploadTooLarge):
         return payload_too_large(str(exc))
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return api_error(status.HTTP_400_BAD_REQUEST, str(exc), "ERR_BAD_REQUEST")

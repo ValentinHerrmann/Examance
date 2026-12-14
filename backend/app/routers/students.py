@@ -4,11 +4,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
@@ -109,8 +110,10 @@ async def erase_student_identity(
     )
     identity = result.scalar_one_or_none()
     if identity is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Student identity not found."
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Student identity not found.",
+            "ERR_STUDENT_NOT_FOUND",
         )
 
     snap = await trash.snapshot_student(db, exam, pseudonym_hmac)

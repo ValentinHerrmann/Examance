@@ -25,6 +25,7 @@ from app.dependencies import (
     PendingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
@@ -227,10 +228,10 @@ async def change_password(
 ) -> dict[str, str]:
     """Change the password of a signed-in account, keeping the session. The client re-wraps the data key; wrap and password go in one transaction so they never diverge. The current password uses the `/auth/login` throttle, else this is a cooloff-free oracle."""
     if session.scope != "full":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="A full session is required.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "A full session is required.",
+            "ERR_MFA_REQUIRED",
         )
 
     teacher = session.teacher
@@ -241,10 +242,10 @@ async def change_password(
         await login_throttle.register_failure(db, normalized_email, teacher)
         await audit_svc.log(db, request, teacher, "LOGIN_FAILED")
         await db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="That is not your current password.",
-            headers={"code": "ERR_INVALID_CREDENTIALS"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "That is not your current password.",
+            "ERR_INVALID_CREDENTIALS",
         )
 
     await login_throttle.register_success(db, normalized_email, teacher)
@@ -323,10 +324,10 @@ async def advance_sign_in(
 
 def _factor_already_presented() -> HTTPException:
     """Presenting a factor twice is a mistake to correct, not a sign-in to end."""
-    return HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="That factor has already been used for this sign-in.",
-        headers={"code": "ERR_FACTOR_ALREADY_PRESENTED"},
+    return api_error(
+        status.HTTP_400_BAD_REQUEST,
+        "That factor has already been used for this sign-in.",
+        "ERR_FACTOR_ALREADY_PRESENTED",
     )
 
 
@@ -348,19 +349,19 @@ async def _require_pending(
 ) -> None:
     """Reject a pending token that is the wrong kind, or already spent. Consuming the token makes it single-use, so it happens here, but only *after* the scope check. The caller hands out a fresh one when the factor is wrong (`_reject_factor`)."""
     if session.scope not in allow_scopes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Start the sign-in again.",
-            headers={"code": "ERR_FACTOR_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Start the sign-in again.",
+            "ERR_FACTOR_REQUIRED",
         )
     if session.scope == "auth_pending":
         # Before consuming, so a teacher refused for maintenance keeps the step (issue #130).
         await maintenance.ensure_sign_in_allowed(db, session.teacher.role)
     if not await pending_token.consume(session.jti):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This sign-in step has expired. Start again.",
-            headers={"code": "ERR_STEP_EXPIRED"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "This sign-in step has expired. Start again.",
+            "ERR_STEP_EXPIRED",
         )
 
 
@@ -406,11 +407,7 @@ async def _reject_factor(
         await audit_svc.log(db, request, teacher, "LOGIN_FAILED")
     retry_headers = await reissue_pending_headers(session)
     await db.commit()
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"code": code, **retry_headers},
-    )
+    raise api_error(status.HTTP_401_UNAUTHORIZED, detail, code, retry_headers)
 
 
 @router.post("/factor/password")
@@ -425,10 +422,10 @@ async def factor_password(
     """Present the password as the *second* factor (`/auth/login` can only open a sign-in). The account comes from the pending token; taking an email here would make the second step an account-existence probe. Not reachable in the reset flow (the emailed token stands in)."""
     # Scope before anything else, so the reset refusal is about the flow rather than about a reset token happening to carry `password` in its amr.
     if session.scope != "auth_pending":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="The password cannot be used as a factor here.",
-            headers={"code": "ERR_FACTOR_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "The password cannot be used as a factor here.",
+            "ERR_FACTOR_REQUIRED",
         )
     # Checked before the token is consumed (see `_factor_already_presented`).
     if "password" in session.amr:
@@ -562,10 +559,10 @@ async def login(
                 await audit_svc.log(db, request, teacher, "ACCOUNT_LOCKED")
         # get_db rolls back on an exception, so the lock mirror and the audit row have to be committed before the 401 is raised or neither survives.
         await db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials.",
-            headers={"code": "ERR_INVALID_CREDENTIALS"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid credentials.",
+            "ERR_INVALID_CREDENTIALS",
         )
 
     await login_throttle.register_success(db, normalized_email, teacher)
@@ -585,9 +582,10 @@ async def refresh(
     refresh_token: Annotated[str | None, Cookie()] = None,
 ) -> AuthResponse:
     """Issue new access + refresh cookies, revoke the old refresh token. Detects concurrent use (token theft) if the token is already revoked."""
-    credentials_exc = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Session expired. Please log in again.",
+    credentials_exc = api_error(
+        status.HTTP_401_UNAUTHORIZED,
+        "Session expired. Please log in again.",
+        "ERR_UNAUTHORIZED",
     )
     payload = _refresh_claims(refresh_token)
     if payload is None:

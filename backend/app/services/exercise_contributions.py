@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.exercise_group import ExerciseGroup
@@ -36,21 +37,16 @@ MAX_PENDING_PER_CONTRIBUTOR = 20
 STANDALONE = ExerciseContribution.exam_contribution_id.is_(None)
 
 
-class ContributionError(HTTPException):
-    def __init__(self, status: int, detail: str, code: str | None = None) -> None:
-        super().__init__(status, detail, headers={"code": code} if code else None)
+def not_found() -> HTTPException:
+    return api_error(404, "Proposal not found", "ERR_PROPOSAL_NOT_FOUND")
 
 
-def not_found() -> ContributionError:
-    return ContributionError(404, "Proposal not found")
+def decided() -> HTTPException:
+    return api_error(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
 
 
-def decided() -> ContributionError:
-    return ContributionError(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
-
-
-def _not_contributable() -> ContributionError:
-    return ContributionError(400, "Nothing to propose for this variant.", "ERR_NOT_CONTRIBUTABLE")
+def _not_contributable() -> HTTPException:
+    return api_error(400, "Nothing to propose for this variant.", "ERR_NOT_CONTRIBUTABLE")
 
 
 def _pick_variants(
@@ -82,7 +78,7 @@ async def submit(
     plan = await plan_group(contributor, db, group_id, lock=True)
     sources = [v.source for v in plan.variants if v.source is not None]
     if not sources or plan.group.source_group_id is None:
-        raise ContributionError(
+        raise api_error(
             404, "The original is no longer shared.", "ERR_SHARE_SOURCE_UNAVAILABLE"
         )
     owner_id = sources[0].teacher_id  # never None: shared rows have an approved owner
@@ -90,7 +86,7 @@ async def submit(
 
     picked = _pick_variants(by_own, own_exercise_ids)
     if not picked:
-        raise ContributionError(400, "Choose at least one variant.", "ERR_NOT_CONTRIBUTABLE")
+        raise api_error(400, "Choose at least one variant.", "ERR_NOT_CONTRIBUTABLE")
 
     source_group_id = plan.group.source_group_id
     # One pending proposal per variant: a newer one replaces (withdraws) the older.
@@ -119,7 +115,7 @@ async def submit(
         )
     ) or 0
     if pending + len(picked) > MAX_PENDING_PER_CONTRIBUTOR:
-        raise ContributionError(
+        raise api_error(
             429, "Too many open proposals; wait for decisions first.", "ERR_CONTRIBUTION_LIMIT"
         )
 
@@ -289,7 +285,7 @@ async def _add_variant(
     key = (variant_key or "").strip() or row.variant_key
     if any(r.variant_key == key for r in current):
         # A second current row with one key would make later matching ambiguous.
-        raise ContributionError(
+        raise api_error(
             409, "This variant key already exists in the exercise.", "ERR_VARIANT_KEY_TAKEN"
         )
     return new_variant_row(group, current[0] if current else None, variant_key=key, **content)
@@ -330,7 +326,7 @@ async def accept(
     ]
     base = None if as_variant else await resolve_base(row, db)
     if row.kind == "version" and not as_variant and base is None:
-        raise ContributionError(
+        raise api_error(
             409,
             "The variant this proposal changes no longer exists; accept it as a new variant.",
             "ERR_CONTRIBUTION_TARGET_GONE",
