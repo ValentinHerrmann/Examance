@@ -30,6 +30,7 @@ const payload = () => ({
   students: [{ pseudonymId: 'stu-1', examId: 'exam-1' }],
   submissions: [{ id: 'sub-1', examId: 'exam-1', pseudonymHash: 'abc' }],
   exerciseScores: [{ id: 'sc-1', submissionId: 'sub-1', exerciseId: 'ex-1' }],
+  gradingReviews: [{ id: 'rev-1', submissionId: 'sub-1' }],
   exerciseResources: [{ id: 'res-1', exerciseId: 'ex-1', filename: 'fig.png' }],
 });
 
@@ -93,6 +94,24 @@ describe('applyResolutions', () => {
     expect(next.exerciseExams[0].examId).toBe(newId);
     expect(next.students[0].examId).toBe(newId);
     expect(next.submissions[0].examId).toBe(newId);
+  });
+
+  it("gives a copied exam's submissions, scores and reviews fresh ids so the original keeps its own (issue #453)", () => {
+    // Under the archived ids a take of the submission overwrote the original exam's row locally and hit a 409 on the server.
+    const decisions: DecisionMap = new Map([
+      ['exam-1', { id: 'exam-1', kind: 'exam', choice: 'import-as-copy' }],
+      ['sub-1', { id: 'sub-1', kind: 'submission', choice: 'take-imported' }],
+    ]);
+    const { payload: next } = applyResolutions(payload(), decisions);
+
+    const subId = next.submissions[0].id;
+    expect(subId).not.toBe('sub-1');
+    expect(next.exerciseScores).toHaveLength(1);
+    expect(next.exerciseScores[0].submissionId).toBe(subId);
+    expect(next.exerciseScores[0].id).not.toBe('sc-1');
+    expect(next.gradingReviews).toHaveLength(1);
+    expect(next.gradingReviews[0].submissionId).toBe(subId);
+    expect(next.gradingReviews[0].id).not.toBe('rev-1');
   });
 
   it('keeps a kept submission from dragging the archive scores in with it', () => {

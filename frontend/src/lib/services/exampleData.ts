@@ -60,17 +60,8 @@ async function loadPayload(): Promise<Record<string, any>> {
   copy('exam', raw.exams);
   copy('exercise', raw.exercises);
   copy('mcGroup', raw.examMcGroups);
+  // A copied exam's submissions, scores and reviews get fresh ids there too: they are global keys on the server.
   const { payload } = applyResolutions(raw, decisions);
-  // Submission and score ids are global keys on the server, and `applyArchive` keeps them when it sees no exam id change (it cannot, the copy was made here).
-  const submissionIds = new Map<string, string>();
-  for (const sub of payload.submissions ?? []) {
-    submissionIds.set(sub.id, crypto.randomUUID());
-    sub.id = submissionIds.get(sub.id);
-  }
-  for (const score of payload.exerciseScores ?? []) {
-    score.submissionId = submissionIds.get(score.submissionId) ?? score.submissionId;
-    score.id = crypto.randomUUID();
-  }
 
   const retentionUntil = defaultRetentionUntil();
   const createdAt = new Date().toISOString();
