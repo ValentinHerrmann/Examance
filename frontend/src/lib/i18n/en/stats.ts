@@ -136,6 +136,7 @@ export const stats: Translations['stats'] = {
     keepOption: {
         label: 'Keep in my personal statistics (visible only to you)',
         hint: 'Anonymous, without names or scans; you can delete them later in the analytics.',
+        saveFailed: 'Deleted, but the statistics choice was not saved for: {items}',
     },
     analyticsBanner: {
         loading: 'Loading analytics data across all exams…',

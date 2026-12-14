@@ -134,6 +134,7 @@ export const stats = {
     keepOption: {
         label: 'In meinen persönlichen Statistiken behalten (nur für Sie sichtbar)',
         hint: 'Anonym, ohne Namen und Scans; Sie können sie später in der Analyse löschen.',
+        saveFailed: 'Gelöscht, aber die Statistik-Auswahl wurde nicht gespeichert für: {items}',
     },
     analyticsBanner: {
         loading: 'Analysedaten für alle Prüfungen werden geladen…',

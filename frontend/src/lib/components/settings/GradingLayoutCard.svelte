@@ -30,8 +30,8 @@
       <h2 class="m-0 mb-2 text-xl font-medium text-content">{$t("settings.gradingLayout.heading")}</h2>
       <p class="m-0 mb-4 text-sm text-muted">{$t("settings.gradingLayout.description")}</p>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <OptionTile name="grading-controls-side" value="left" checked={side === "left"} disabled={busy} icon={faHandPointLeft} title={$t("settings.gradingLayout.left")} text={$t("settings.gradingLayout.leftHint")} onToggle={() => choose("left")} />
-        <OptionTile name="grading-controls-side" value="right" checked={side === "right"} disabled={busy} icon={faHandPointRight} title={$t("settings.gradingLayout.right")} text={$t("settings.gradingLayout.rightHint")} onToggle={() => choose("right")} />
+        <OptionTile name="grading-controls-side" value="left" checked={side === "left"} disabled={busy} icon={faHandPointLeft} title={$t("settings.gradingLayout.left")} text={$t("settings.gradingLayout.leftHint")} onRequest={() => choose("left")} />
+        <OptionTile name="grading-controls-side" value="right" checked={side === "right"} disabled={busy} icon={faHandPointRight} title={$t("settings.gradingLayout.right")} text={$t("settings.gradingLayout.rightHint")} onRequest={() => choose("right")} />
       </div>
       {#if error}
         <Alert severity="danger" class="mt-3">{error}</Alert>

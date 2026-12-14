@@ -17,6 +17,7 @@
   } from '#lib/services/resultsMover';
   import { PendingWritesError } from '#lib/services/storageModeSwitch';
   import { flushOfflineQueue, pendingWritesCount } from '#lib/services/offlineQueue';
+  import { createLoadGuard } from '#lib/utils/loadGuard';
   import ExportOptionsModal from '#lib/components/export/ExportOptionsModal.svelte';
 
   interface Props {
@@ -55,7 +56,10 @@
     return getStoragePolicyBadge({ storageMode: mode, latexCompilation: 'local' }).text;
   }
 
+  const prepareGuard = createLoadGuard();
+
   async function prepare() {
+    const isStale = prepareGuard.begin();
     step = 'explain';
     // An admin may have disallowed the account's mode: the workspace then publishes no mode (needs-choice) while the server still records it. The move must start from that recorded mode, or its compare-and-set fails and the results stay behind.
     from = get(storagePolicyStore).storageMode ?? get(capabilitiesStore)?.storageMode ?? null;
@@ -65,12 +69,15 @@
     deleted = null;
     backupDone = false;
     blockedByPendingWrites = get(pendingWritesCount) > 0;
+    let found: boolean;
     try {
-      somethingToMove = target ? await hasResultsToMove(directionFor(target)) : false;
+      found = target ? await hasResultsToMove(directionFor(target)) : false;
     } catch {
       // Unknown: the move itself will find out; say there may be something to move.
-      somethingToMove = true;
+      found = true;
     }
+    // A newer target started its own check meanwhile.
+    if (!isStale()) somethingToMove = found;
   }
 
   async function run(action: () => Promise<unknown>) {

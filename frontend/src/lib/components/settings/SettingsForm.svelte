@@ -53,8 +53,7 @@
   let previewError = $state("");
 
   /** Gated: the tile switches only once the account saved the choice (the store follows the save). */
-  async function setPreviewDrawn(event: MouseEvent, next: boolean) {
-    event.preventDefault();
+  async function setPreviewDrawn(next: boolean) {
     if (next === drawnPages || previewBusy) return;
     previewBusy = true;
     previewError = "";
@@ -70,12 +69,6 @@
   const sectionId = "scroll-mt-16 lg:scroll-mt-4";
   const options = "flex flex-col gap-3";
   const description = "mt-0 mb-4 text-sm text-muted";
-
-  /** Storage tiles only: a mode change runs through the move dialog (and may be cancelled), so the native toggle is cancelled and the store moves the dot once committed. Never for a setting that changes inside the click: the browser restores the old radio after a cancelled click, over Svelte's update. */
-  function gated(event: MouseEvent, request: () => void) {
-    event.preventDefault();
-    request();
-  }
 </script>
 
 {#if part === "storage"}
@@ -95,7 +88,7 @@
         icon={dataPlaceIcons["all-server"]}
         title={$t("settings.storage.allServerTitle")}
         text={$t("settings.storage.allServerText")}
-        onclick={(e) => gated(e, () => onStorageModeChange("all-server"))}
+        onRequest={() => onStorageModeChange("all-server")}
       >
         {#snippet titleExtra()}<InfoTip text={$t("help.tips.storageServer")} topic="storageModes" />{/snippet}
       </OptionTile>
@@ -107,7 +100,7 @@
         icon={dataPlaceIcons.hybrid}
         title={$t("settings.storage.hybridTitle")}
         text={$t("settings.storage.hybridText")}
-        onclick={(e) => gated(e, () => onStorageModeChange("hybrid"))}
+        onRequest={() => onStorageModeChange("hybrid")}
       >
         {#snippet titleExtra()}<InfoTip text={$t("help.tips.storageHybrid")} topic="storageModes" />{/snippet}
       </OptionTile>
@@ -165,7 +158,7 @@
             checked={drawnPages}
             disabled={previewBusy || latexCompilation === "server"}
             title={$t("settings.latex.previewDrawn")}
-            onclick={(e) => setPreviewDrawn(e, true)}
+            onRequest={() => setPreviewDrawn(true)}
           />
           <OptionTile
             name="previewMode"
@@ -173,7 +166,7 @@
             checked={!drawnPages}
             disabled={previewBusy || latexCompilation === "server"}
             title={$t("settings.latex.previewExact")}
-            onclick={(e) => setPreviewDrawn(e, false)}
+            onRequest={() => setPreviewDrawn(false)}
           />
         </div>
         {#if latexCompilation === "server"}

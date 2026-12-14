@@ -133,7 +133,11 @@
   let roleKnown = $derived(!isInitializing || $workspaceStatusStore.state !== "unchecked");
   // Also while an unlocked tab has not yet proven it owns this browser's workspace (openWorkspace pending).
   let ownerPending = $derived($isUnlocked && $workspaceStatusStore.state === "unchecked" && !isPublicPath(page.url.pathname));
-  let holdRoute = $derived(ownerPending || (!isAdminPath(page.url.pathname) && (!roleKnown || isAdmin)));
+  /** Signed-out visitors go to /unlock only from a route that exists: an unknown path shows "not found" (with a sign-in button) instead of a silent sign-in page. */
+  const signInRequired = (pathname: string, routeId: string | null) => routeId !== null && !isPublicPath(pathname);
+  // A signed-out tab keeps the route unmounted until the redirect to /unlock lands, so no route fires requests without a session (#472).
+  let signedOutHold = $derived(!isInitializing && !$isUnlocked && signInRequired(page.url.pathname, page.route.id));
+  let holdRoute = $derived(ownerPending || signedOutHold || (!isAdminPath(page.url.pathname) && (!roleKnown || isAdmin)));
 
   let showFullNav = $derived($isUnlocked && page.url.pathname !== "/unlock");
   let showExamSidebar = $derived(
@@ -164,9 +168,6 @@
   }
 
   registerNavigationGuard();
-
-  /** Signed-out visitors go to /unlock only from a route that exists: an unknown path shows "not found" (with a sign-in button) instead of a silent sign-in page. */
-  const signInRequired = (pathname: string, routeId: string | null) => routeId !== null && !isPublicPath(pathname);
 
   onMount(async () => {
     // A student link damaged on its way (encoded "#", changed case) reloads as itself before anything else runs.
@@ -460,7 +461,7 @@
           <p class="text-center text-sm text-muted">{$t("storagePolicy.choice.waiting")}</p>
         </PageShell>
       {:else if holdRoute}
-        <!-- A teaching route while the role is unknown, or for an admin (redirected below). -->
+        <!-- A teaching route while the role is unknown, for an admin, or while signed out (both redirected below). -->
       {:else if moduleOff}
         <ModuleOffNotice name={moduleOff} />
       {:else}

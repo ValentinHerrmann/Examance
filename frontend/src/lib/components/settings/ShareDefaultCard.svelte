@@ -67,7 +67,8 @@
             disabled={busy}
             title={$t(`${ns}.${choice}`)}
             text={$t(`${ns}.${choice}Hint`)}
-            onchange={() => pick(choice)}
+            onchange={choice === "always" ? () => pick(choice) : undefined}
+            onRequest={choice === "always" ? undefined : () => pick(choice)}
           />
         {/each}
       </div>

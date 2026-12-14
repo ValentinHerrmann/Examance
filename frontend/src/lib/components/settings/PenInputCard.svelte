@@ -52,7 +52,7 @@
     {/if}
     {#if scratchOut && $capabilitiesStore}
       <div class="mt-4 border-t border-line pt-4">
-        <OptionTile type="checkbox" checked={scratchOn} disabled={busy} icon={faEraser} title={$t("settings.penInput.scratchOut")} text={$t("settings.penInput.scratchOutHint")} onToggle={toggleScratchOut} />
+        <OptionTile type="checkbox" checked={scratchOn} disabled={busy} icon={faEraser} title={$t("settings.penInput.scratchOut")} text={$t("settings.penInput.scratchOutHint")} onRequest={toggleScratchOut} />
         {#if error}
           <Alert severity="danger" class="mt-3">{error}</Alert>
         {/if}

@@ -2,9 +2,8 @@
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import type { ExamRecord } from "#lib/db/schema";
-  import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import { examRepository } from "#lib/repositories/examRepository";
-  import { statisticsRepository } from "#lib/repositories/statisticsRepository";
+  import { deleteKeepingStatistics } from "#lib/analytics/deleteKeepingStatistics";
   import { sessionStore } from "#lib/stores/session";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -34,7 +33,7 @@
   let busy = $state(false);
   let error = $state("");
   let keepStatistics = $state(true);
-  let statisticsRecordIds = $state<string[]>([]);
+  let statisticsRecords = $state.raw<Record<string, string>>({});
 
   export function open(next: Kind, exams: ExamRecord[]) {
     if (!exams.length) return;
@@ -87,7 +86,7 @@
       const next = edited(exam, patch);
       if (!next) continue;
       try {
-        await saveExamEncrypted(next, key); // NOSONAR: one PATCH at a time, so a failure is reported per exam
+        await examRepository.save(next, key); // NOSONAR: one PATCH at a time, so a failure is reported per exam
       } catch (err) {
         failed.push(`${titleOf(exam)} (${(err as Error)?.message ?? err})`);
       }
@@ -105,25 +104,24 @@
     busy = true;
     error = "";
     const failed: string[] = [];
+    let keepFailed: string[] = [];
     try {
-      // The records outlive the exams unless the teacher unticks it (issue #238).
-      for (const id of statisticsRecordIds) await statisticsRepository.setKeep(id, keepStatistics);
-      // One trash entry for the whole action (issue #125).
+      // One trash entry for the whole action (issue #125); the keep choice reaches only deleted exams (#472).
       const group = newTrashGroup();
-      for (const exam of targets) {
-        try {
-          await examRepository.delete(exam.id, { group }); // NOSONAR: sequential, so a refused delete is reported per exam
-        } catch (err) {
-          failed.push(`${titleOf(exam)} (${(err as Error)?.message ?? err})`);
-        }
-      }
+      const outcome = await deleteKeepingStatistics(targets.map((exam) => exam.id), statisticsRecords, keepStatistics, (id) => examRepository.delete(id, { group }));
+      const byId = new Map(targets.map((exam) => [exam.id, exam]));
+      for (const { examId, error: err } of outcome.deleteFailed) failed.push(`${titleOf(byId.get(examId)!)} (${(err as Error)?.message ?? err})`);
+      keepFailed = outcome.keepFailed.map((id) => titleOf(byId.get(id)!));
     } catch (err) {
       failed.push((err as Error)?.message ?? String(err));
     } finally {
       busy = false;
     }
     await onChanged();
-    if (failed.length) error = translate("dashboard.bulk.deleteFailedSome", { items: failed.join(", ") });
+    const messages = [];
+    if (failed.length) messages.push(translate("dashboard.bulk.deleteFailedSome", { items: failed.join(", ") }));
+    if (keepFailed.length) messages.push(translate("stats.keepOption.saveFailed", { items: keepFailed.join(", ") }));
+    if (messages.length) error = messages.join(" ");
     else close();
   }
 
@@ -163,5 +161,5 @@
   onConfirm={confirmDelete}
   onClose={close}
 >
-  <KeepStatisticsOption examIds={kind === "delete" ? targets.map((exam) => exam.id) : []} bind:keep={keepStatistics} bind:recordIds={statisticsRecordIds} />
+  <KeepStatisticsOption examIds={kind === "delete" ? targets.map((exam) => exam.id) : []} bind:keep={keepStatistics} bind:records={statisticsRecords} />
 </DeleteWithUsageModal>

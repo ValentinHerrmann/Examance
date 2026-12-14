@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { page } from "$app/state";
   import { faRotateRight, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { httpErrorStore } from "#lib/stores/httpErrorStore";
@@ -12,10 +12,6 @@
   let message = $derived(page.error?.message || translate("dashboard.error.notFound"));
   // Students have no account: no cat dialog, no way into the app, only a reload that keeps their link.
   let student = $derived(studentPageOf(page.url.pathname) !== null);
-
-  onMount(() => {
-    if (!student) httpErrorStore.showError(status, message);
-  });
 
   $effect.pre(() => {
     const s = status;
