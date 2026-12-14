@@ -61,6 +61,36 @@ describe('createAutosave', () => {
     expect(get(save).state).toBe('saved');
   });
 
+  // Regression (issue #458): two quick exam link edits sent overlapping PATCHes; the older one could land last and the server kept the older order.
+  it('runs immediate saves one at a time and ends on the newest edit', async () => {
+    let local = 'A';
+    let server = 'A';
+    let inFlight = 0;
+    let release!: () => void;
+    const run = vi.fn(async () => {
+      const sent = local;
+      inFlight++;
+      expect(inFlight).toBe(1);
+      await new Promise<void>((resolve) => (release = resolve));
+      server = sent;
+      inFlight--;
+    });
+    const save = createAutosave({ run });
+    local = 'B';
+    const first = save.flush();
+    local = 'C';
+    const second = save.flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(2);
+    release();
+    await Promise.all([first, second]);
+    expect(server).toBe('C');
+    expect(get(save).state).toBe('saved');
+    expect(save.busy).toBe(false);
+  });
+
   it('shows immediate saves through track', async () => {
     const save = createAutosave({ run: async () => {} });
     const work = save.track(Promise.resolve(1));
