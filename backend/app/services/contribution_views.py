@@ -65,15 +65,14 @@ async def summaries(
         .tuples()
         .all()
     )
+    # Derived from the author's current rows, so only the author gets it.
+    stale_by_id = await contrib.staleness_many(
+        [r for r in rows if r.owner_id == viewer.id and r.status == "pending"], db
+    )
     out: list[ContributionSummary] = []
     for row in rows:
         incoming = row.owner_id == viewer.id
-        # Derived from the author's current rows, so only the author gets it.
-        st = (
-            await contrib.staleness(row, db)
-            if incoming and row.status == "pending"
-            else contrib.Staleness(False, False)
-        )
+        st = stale_by_id.get(row.id, contrib.Staleness(False, False))
         out.append(
             ContributionSummary(
                 id=row.id,

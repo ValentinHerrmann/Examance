@@ -128,6 +128,16 @@ def _drop(structure: ExamStructure, keys: set[str]) -> None:
             v.page_breaks = [k for k in v.page_breaks if k not in keys and k not in emptied] or None
 
 
+def _clone(structure: ExamStructure) -> ExamStructure:
+    """Versions, groups and links copied; the linked exercise rows stay shared, never deep-copied."""
+    return ExamStructure(
+        versions=copy.deepcopy(structure.versions),
+        groups=copy.deepcopy(structure.groups),
+        links=copy.deepcopy(structure.links),
+        exercises=dict(structure.exercises),
+    )
+
+
 def merge_structure(
     ours: ExamStructure,
     theirs: ExamStructure,
@@ -141,11 +151,11 @@ def merge_structure(
     mine, other = exercise_keys(ours), exercise_keys(theirs)
     additions, removals = other - mine, mine - other
     if take_structure:
-        out = copy.deepcopy(theirs)
+        out = _clone(theirs)
         _drop(out, additions - add_keys)
         _insert(out, ours, removals - remove_keys)
     else:
-        out = copy.deepcopy(ours)
+        out = _clone(ours)
         _drop(out, removals & remove_keys)
         _insert(out, theirs, additions & add_keys)
     out.exercises = {**theirs.exercises, **ours.exercises}
@@ -191,7 +201,7 @@ def shape(structure: ExamStructure) -> Shape:
 def structure_differs(ours: ExamStructure, theirs: ExamStructure) -> bool:
     """Whether order, versions, MC blocks or page breaks differ, over the exercises both link (additions and removals are parts of their own)."""
     common = exercise_keys(ours) & exercise_keys(theirs)
-    a, b = copy.deepcopy(ours), copy.deepcopy(theirs)
+    a, b = _clone(ours), _clone(theirs)
     _drop(a, exercise_keys(a) - common)
     _drop(b, exercise_keys(b) - common)
     return shape(a) != shape(b)
@@ -199,6 +209,6 @@ def structure_differs(ours: ExamStructure, theirs: ExamStructure) -> bool:
 
 def without(structure: ExamStructure, keys: Iterable[str]) -> ExamStructure:
     """A copy without the links of *keys*, their page breaks and the MC groups that leaves empty."""
-    out = copy.deepcopy(structure)
+    out = _clone(structure)
     _drop(out, set(keys))
     return out

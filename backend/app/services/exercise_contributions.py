@@ -254,16 +254,31 @@ class Staleness:
     target_gone: bool
 
 
+async def staleness_many(rows: Sequence[ExerciseContribution], db: AsyncSession) -> dict[uuid.UUID, Staleness]:
+    """`staleness` for many proposals with one batched load of their targets and one of the resource digests."""
+    version_rows = [r for r in rows if r.kind == "version"]
+    target_ids = {r.target_exercise_id for r in version_rows if r.target_exercise_id is not None}
+    if target_ids:
+        # Fills the identity map, so resolve_base's `db.get` costs no query per row.
+        await db.execute(select(Exercise).where(Exercise.id.in_(target_ids)))
+    bases = {r.id: await resolve_base(r, db) for r in version_rows}
+    digests = await resource_digests([b.id for b in bases.values() if b is not None], db)
+    out: dict[uuid.UUID, Staleness] = {}
+    for r in rows:
+        base = bases.get(r.id)
+        if r.kind != "version":
+            out[r.id] = Staleness(False, False)
+        elif base is None:
+            out[r.id] = Staleness(True, True)
+        else:
+            current = content_fingerprint(base, digests.get(base.id, []))
+            out[r.id] = Staleness(base.id != r.target_exercise_id or current != r.base_fingerprint, False)
+    return out
+
+
 async def staleness(row: ExerciseContribution, db: AsyncSession) -> Staleness:
     """Whether the owner's variant moved on since the contributor's last sync."""
-    if row.kind != "version":
-        return Staleness(False, False)
-    base = await resolve_base(row, db)
-    if base is None:
-        return Staleness(True, True)
-    digests = await resource_digests([base.id], db)
-    current = content_fingerprint(base, digests.get(base.id, []))
-    return Staleness(base.id != row.target_exercise_id or current != row.base_fingerprint, False)
+    return (await staleness_many([row], db))[row.id]
 
 
 async def _add_variant(

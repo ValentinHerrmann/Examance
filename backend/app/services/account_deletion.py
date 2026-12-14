@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.config import settings
 from app.models.account_deletion_request import AccountDeletionRequest
@@ -163,7 +164,12 @@ async def delete_account(
 
     # The trash cascades with the account; its scan files of already deleted exams go now too.
     await trash.purge(
-        db, list(await db.scalars(select(TrashItem).where(TrashItem.teacher_id == teacher.id)))
+        db,
+        list(
+            await db.scalars(
+                select(TrashItem).where(TrashItem.teacher_id == teacher.id).options(defer(TrashItem.payload))
+            )
+        ),
     )
 
     # Written before the row disappears; audit_svc snapshots the email.
