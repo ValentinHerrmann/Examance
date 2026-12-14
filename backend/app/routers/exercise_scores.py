@@ -23,6 +23,7 @@ from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64_or_none
 from app.schemas.exercise_score import ExerciseScoreBulkPut, ExerciseScoreResponse
 from app.services import trash
 from app.services.capabilities import require_server_results_writable
+from app.services.sealed_rows import insert_or_winner
 
 router = APIRouter(
     prefix="/exams/{exam_id}/submissions/{submission_id}/scores",
@@ -73,6 +74,34 @@ async def list_exam_scores(
     return [_to_response(row) for row in rows.scalars()]
 
 
+async def _stored(
+    db: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, ExerciseScore]:
+    rows = await db.scalars(
+        select(ExerciseScore).where(
+            ExerciseScore.submission_id == submission_id,
+            ExerciseScore.exercise_id.in_(exercise_ids),
+        )
+    )
+    return {row.exercise_id: row for row in rows}
+
+
+async def _insert(
+    db: AsyncSession, submission_id: uuid.UUID, exercise_id: uuid.UUID, wanted_id: uuid.UUID | None
+) -> ExerciseScore:
+    """Insert the (submission, exercise) row; a concurrent first PUT loses the race and gets the winner's row."""
+    # A client id that already belongs to another row is ignored, never reused.
+    taken = wanted_id is not None and await db.get(ExerciseScore, wanted_id) is not None
+    row = ExerciseScore(submission_id=submission_id, exercise_id=exercise_id)
+    if wanted_id is not None and not taken:
+        row.id = wanted_id
+    winner = select(ExerciseScore).where(
+        ExerciseScore.submission_id == submission_id, ExerciseScore.exercise_id == exercise_id
+    )
+    row, _ = await insert_or_winner(db, row, lambda: db.scalar(winner))
+    return row
+
+
 @router.put(
     "",
     dependencies=[Depends(require_server_results_writable)],
@@ -100,13 +129,7 @@ async def put_scores(
                 detail="One or more exercises are not part of this exam.",
             )
 
-    existing_rows = await db.execute(
-        select(ExerciseScore).where(
-            ExerciseScore.submission_id == submission.id,
-            ExerciseScore.exercise_id.in_(requested),
-        )
-    )
-    existing = {row.exercise_id: row for row in existing_rows.scalars()}
+    existing = await _stored(db, submission.id, requested)
 
     for item in body.scores:
         payload = (
@@ -121,10 +144,7 @@ async def put_scores(
         )
         row = existing.get(item.exercise_id)
         if row is None:
-            row = ExerciseScore(submission_id=submission.id, exercise_id=item.exercise_id)
-            if item.id is not None:
-                row.id = item.id
-            db.add(row)
+            row = await _insert(db, submission.id, item.exercise_id, item.id)
             # A repeated exercise in one batch updates this row instead of inserting a duplicate.
             existing[item.exercise_id] = row
         row.payload_ciphertext = payload

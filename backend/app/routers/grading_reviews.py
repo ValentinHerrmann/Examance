@@ -6,7 +6,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import (
@@ -21,6 +20,7 @@ from app.models.scan_submission import ScanSubmission
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64_or_none
 from app.schemas.grading_review import GradingReviewIn, GradingReviewResponse
 from app.services.capabilities import require_server_results_writable
+from app.services.sealed_rows import insert_or_winner
 
 router = APIRouter(
     prefix="/exams/{exam_id}/submissions/{submission_id}/grading-review",
@@ -64,18 +64,11 @@ async def _insert(
     row = GradingReview(exam_id=exam_id, submission_id=submission_id, payload_ciphertext=payload, payload_iv=iv)
     if wanted_id is not None and not taken:
         row.id = wanted_id
-    try:
-        async with db.begin_nested():
-            db.add(row)
-            await db.flush()
-    except IntegrityError:
-        existing = await _for_submission(db, submission_id)
-        if existing is None:
-            raise
-        existing.payload_ciphertext = payload
-        existing.payload_iv = iv
+    row, fresh = await insert_or_winner(db, row, lambda: _for_submission(db, submission_id))
+    if not fresh:
+        row.payload_ciphertext = payload
+        row.payload_iv = iv
         await db.flush()
-        row = existing
     await db.refresh(row)
     return row
 

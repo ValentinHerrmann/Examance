@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import base64
 import uuid
+from unittest.mock import patch
 from urllib.parse import unquote
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
 
 from .factors import sign_in, unique_email
 
@@ -61,3 +64,16 @@ async def test_plain_file_name_header_is_unchanged(client_factory, db: AsyncSess
 
     assert resp.status_code == 200, resp.text
     assert resp.headers["content-disposition"] == 'inline; filename="exam-1.pdf"'
+
+
+async def test_malformed_report_spends_no_quota(client, db: AsyncSession) -> None:
+    await sign_in(client, db, unique_email("reporter"))
+
+    def report(content_b64: str) -> dict[str, object]:
+        file = {"filename": "a.pdf", "mime_type": "application/pdf", "content_b64": content_b64}
+        return {"source_kind": "exam", "engine": "browser", "problem": "Broken", "expected": "Fine", "files": [file]}
+
+    with patch.object(settings, "LAYOUT_REPORTS_PER_TEACHER_PER_DAY", 1):
+        assert (await client.post(REPORTS, json=report("not base64!"))).status_code == 400
+        sent = await client.post(REPORTS, json=report(base64.b64encode(b"%PDF-1.4").decode()))
+    assert sent.status_code == 204, sent.text

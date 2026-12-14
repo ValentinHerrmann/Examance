@@ -352,7 +352,7 @@ async def reset_user_factors(
 async def list_audit_logs(
     _admin: AdminTeacher,
     db: DB,
-    limit: Annotated[int, Query(le=100)] = 50,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[AuditLogResponse]:
     """Get paginated audit logs (Admin only)."""

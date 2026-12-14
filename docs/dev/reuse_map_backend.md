@@ -27,7 +27,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## Courses, gradebook, criterion sheets, participation
 
 - Courses, persistent students, enrolments (issue #374) → `routers/courses.py`, `find_own_course`, `services/courses.py` (`purge_server_roster` also erases the gradebook and the participation notes); `docs/dev/courses.md`.
-- Sealed rows keyed by client ids (roster, gradebook) → upsert only through `services/sealed_rows.py` (`upsert_sealed`, 409s through `flush_or_conflict`, `own_course`, `own_student`); pass a `clash` wherever two first writes of one id can race (grade items), or the insert clash is a 500.
+- Sealed rows keyed by client ids (roster, gradebook) → upsert only through `services/sealed_rows.py` (`upsert_sealed`, 409s through `flush_or_conflict`, `own_course`, `own_student`); pass a `clash` wherever two first writes of one id can race (grade items), or the insert clash is a 500. Rows keyed by a natural pair whose racing first write should update the winner (scores, grading reviews, student identities) insert through `insert_or_winner`.
 - Gradebook (issue #375) → `routers/gradebook.py` (`grade_items`, `grade_entries`); `docs/dev/gradebook.md`.
 - Criterion sheets (issue #387, plaintext library) → `routers/criterion_sheets.py`, `services/criterion_sheets.py` (`own_sheet`, `shared_with_clause`, `copy_of`, `resync`); `docs/dev/criterion_sheets.md`.
 - Fork networks of shared items (issue #251) → `services/fork_network.py` (`Columns`, `load_nodes`, `effective_root`, `group_networks`, `placements`; computed in memory, never written to foreign rows); the shared views of groups and sheets → `services/shared_networks.py` (`exercise_group_view`, `criterion_sheet_view`); `docs/dev/exam_sharing.md`.

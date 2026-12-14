@@ -31,15 +31,20 @@ def filtered[*Ts](
     if subject:
         query = query.where(Exercise.subject == subject)
     if search:
-        search_pattern = f"%{search}%"
+        # autoescape: a "%" or "_" in the search is a literal character, not a wildcard.
         query = query.where(
             or_(
-                Exercise.name.ilike(search_pattern),
-                Exercise.latex_body.ilike(search_pattern),
-                Exercise.topic_tag.ilike(search_pattern),
-                Exercise.grade.ilike(search_pattern),
-                Exercise.subject.ilike(search_pattern),
-                Exercise.variant_key.ilike(search_pattern),
+                *(
+                    column.icontains(search, autoescape=True)
+                    for column in (
+                        Exercise.name,
+                        Exercise.latex_body,
+                        Exercise.topic_tag,
+                        Exercise.grade,
+                        Exercise.subject,
+                        Exercise.variant_key,
+                    )
+                )
             )
         )
     return query

@@ -58,6 +58,12 @@ async def donate_omr_samples(
     n = len(body.samples)
     now = datetime.now(tz=UTC)
 
+    # Decoded before the reservation, so a malformed batch (422) never spends quota.
+    crops = [
+        decode_b64(sample.crop_b64, "crop_b64", expected_len=OMR_CROP_BYTES)
+        for sample in body.samples
+    ]
+
     # Per account, per UTC day.
     reservation = await ephemeral_store.reserve_daily_quota(
         _QUOTA_PREFIX, teacher.id, settings.TRAINING_SAMPLES_PER_TEACHER_PER_DAY, n, now=now
@@ -74,11 +80,6 @@ async def donate_omr_samples(
     if (today_total or 0) + n > settings.TRAINING_SAMPLES_PER_DAY_MAX:
         await reservation.release()
         raise _quota_exceeded()
-
-    crops = [
-        decode_b64(sample.crop_b64, "crop_b64", expected_len=OMR_CROP_BYTES)
-        for sample in body.samples
-    ]
 
     # A known token means the teacher changed the verified label: replace the row.
     tokens = [s.sample_token for s in body.samples if s.sample_token is not None]

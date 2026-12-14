@@ -1,10 +1,12 @@
 """Students router — /api/v1/exams/{id}/students"""
 from __future__ import annotations
 
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teaching_teacher
 from app.models.exam import Exam
@@ -16,6 +18,7 @@ from app.services import audit as audit_svc
 from app.services import result_shares, scan_storage, trash
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
+from app.services.sealed_rows import insert_or_winner
 from app.services.share_owner import ShareOwner
 
 router = APIRouter(
@@ -23,6 +26,10 @@ router = APIRouter(
     tags=["students"],
     dependencies=[Depends(get_teaching_teacher)],
 )
+
+
+async def _stored(db: AsyncSession, key: tuple[str, uuid.UUID]) -> StudentIdentity | None:
+    return await db.get(StudentIdentity, key)
 
 
 @router.post(
@@ -44,15 +51,25 @@ async def upload_student_identity(
     )
 
     # Check if this exam already holds the identity. Identities are keyed by (pseudonym_hmac, exam_id), so the same hmac under a different exam is a different identity and must not be matched here.
-    result = await db.execute(
-        select(StudentIdentity).where(
-            StudentIdentity.pseudonym_hmac == body.pseudonym_hmac,
-            StudentIdentity.exam_id == exam.id,
-        )
-    )
-    existing = result.scalar_one_or_none()
+    key = (body.pseudonym_hmac, exam.id)
+    existing = await _stored(db, key)
 
-    if existing:
+    if existing is None:
+        identity = StudentIdentity(
+            pseudonym_hmac=body.pseudonym_hmac,
+            exam_id=exam.id,
+            pii_ciphertext=pii_bytes,
+            iv=iv_bytes,
+            encryption_salt=salt_bytes,
+        )
+        # A concurrent first upload of this pseudonym may win the insert; this one then updates its row.
+        identity, fresh = await insert_or_winner(
+            db, identity, lambda: db.get(StudentIdentity, key)
+        )
+        if not fresh:
+            existing = identity
+
+    if existing is not None:
         existing.pii_ciphertext = pii_bytes
         existing.iv = iv_bytes
         existing.encryption_salt = salt_bytes
@@ -60,28 +77,10 @@ async def upload_student_identity(
         existing.deleted_at = None
         existing.retention_until = None
         await db.flush()
-        return StudentIdentityResponse(
-            pseudonym_hmac=existing.pseudonym_hmac,
-            exam_id=existing.exam_id,
-            pii_ciphertext_b64=body.pii_ciphertext_b64,
-            iv_b64=body.iv_b64,
-            encryption_salt_b64=body.encryption_salt_b64,
-            pseudonym_version=exam.pseudonym_version,
-        )
-
-    identity = StudentIdentity(
-        pseudonym_hmac=body.pseudonym_hmac,
-        exam_id=exam.id,
-        pii_ciphertext=pii_bytes,
-        iv=iv_bytes,
-        encryption_salt=salt_bytes,
-    )
-    db.add(identity)
-    await db.flush()
 
     return StudentIdentityResponse(
-        pseudonym_hmac=identity.pseudonym_hmac,
-        exam_id=identity.exam_id,
+        pseudonym_hmac=body.pseudonym_hmac,
+        exam_id=exam.id,
         pii_ciphertext_b64=body.pii_ciphertext_b64,
         iv_b64=body.iv_b64,
         encryption_salt_b64=body.encryption_salt_b64,

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -72,6 +73,21 @@ async def flush_or_conflict(db: AsyncSession, detail: str, code: str) -> None:
     except IntegrityError:
         await db.rollback()
         raise conflict(detail, code) from None
+
+
+async def insert_or_winner[R](
+    db: AsyncSession, row: R, winner: Callable[[], Awaitable[R | None]]
+) -> tuple[R, bool]:
+    """Insert *row* in a savepoint: `(row, True)`; on a unique clash (a concurrent first write) `(winner(), False)` for the caller to update, re-raising when there is none."""
+    try:
+        async with db.begin_nested():
+            db.add(row)
+    except IntegrityError:
+        found = await winner()
+        if found is None:
+            raise
+        return found, False
+    return row, True
 
 
 async def flush_or_stale(db: AsyncSession) -> None:

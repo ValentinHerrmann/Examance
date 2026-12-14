@@ -113,6 +113,7 @@ async def start_compile_job(
     db: DB,
 ) -> dict[str, str] | JSONResponse:
     """Start a compile (body limit: BODY_LIMIT_COMPILE) and answer at once with its `job_id`; poll `GET /compile/latex/jobs/{job_id}`. The run gets the full COMPILE_TIMEOUT_SECONDS, which no proxy sees."""
+    compile_jobs.ensure_capacity(teacher.id)
     try:
         files, logo = await _load_inputs(body, teacher, db)
     except ResourceError as exc:

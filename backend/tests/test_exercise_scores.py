@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
+from app.models.exercise_score import ExerciseScore
+from app.models.student_identity import StudentIdentity
+from app.routers import exercise_scores, students
 
 from .factors import sign_in
 
@@ -123,6 +126,95 @@ async def test_put_ignores_a_stale_client_id_for_an_existing_pair(
     assert replayed.status_code == 200, replayed.text
     assert len(replayed.json()) == 1
     assert replayed.json()[0]["id"] == row_id
+
+
+async def test_put_ignores_a_client_id_of_another_row(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-takenid@example.com"
+    )
+    other = await client.post(
+        f"/api/v1/exams/{exam_id}/submissions",
+        json={
+            "pseudonym_hmac": "a" * 64,
+            "scan_ciphertext_b64": base64.b64encode(b"EncryptedScan2").decode(),
+            "scan_iv_b64": IV_B64,
+        },
+    )
+    assert other.status_code == 201, other.text
+    item = {"exercise_id": exercise_id, "payload_iv_b64": IV_B64}
+    first = await client.put(
+        f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores", json={"scores": [item]}
+    )
+    taken_id = first.json()[0]["id"]
+
+    # Reusing another row's id for a new row used to fail the primary key as a 500.
+    second = await client.put(
+        f"/api/v1/exams/{exam_id}/submissions/{other.json()['id']}/scores",
+        json={"scores": [{**item, "id": taken_id}]},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()[0]["id"] != taken_id
+
+
+async def test_racing_first_put_updates_the_winner(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-race@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    item = {"exercise_id": exercise_id, "payload_iv_b64": IV_B64}
+    won = await client.put(
+        url, json={"scores": [{**item, "payload_ciphertext_b64": base64.b64encode(b"winner").decode()}]}
+    )
+    assert won.status_code == 200, won.text
+
+    real = exercise_scores._stored
+
+    async def blind(
+        session: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, ExerciseScore]:
+        await real(session, submission_id, set())
+        return {}
+
+    # The pre-read misses the row a concurrent first PUT has just inserted.
+    monkeypatch.setattr(exercise_scores, "_stored", blind)
+    late = await client.put(
+        url, json={"scores": [{**item, "payload_ciphertext_b64": base64.b64encode(b"late").decode()}]}
+    )
+    assert late.status_code == 200, late.text
+    assert [row["id"] for row in late.json()] == [won.json()[0]["id"]]
+    assert base64.b64decode(late.json()[0]["payload_ciphertext_b64"]) == b"late"
+
+
+async def test_racing_first_student_upload_updates_the_winner(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    exam_id, _, _ = await _exam_with_submission(client, db, "students-race@example.com")
+
+    real = students._stored
+
+    async def blind(session: AsyncSession, key: tuple[str, uuid.UUID]) -> StudentIdentity | None:
+        await real(session, ("b" * 64, key[1]))
+        return None
+
+    # The pre-read misses the identity a concurrent first upload has just inserted.
+    monkeypatch.setattr(students, "_stored", blind)
+    resp = await client.post(
+        f"/api/v1/exams/{exam_id}/students",
+        json={
+            "pseudonym_hmac": "a" * 64,
+            "pii_ciphertext_b64": base64.b64encode(b"LatePII").decode(),
+            "iv_b64": IV_B64,
+            "encryption_salt_b64": base64.b64encode(b"1234567890123456").decode(),
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    stored = await db.get(StudentIdentity, ("a" * 64, uuid.UUID(exam_id)))
+    assert stored is not None
+    assert stored.pii_ciphertext == b"LatePII"
 
 
 async def test_put_with_a_repeated_exercise_stores_one_row(

@@ -528,6 +528,11 @@ async def test_exercise_and_exam_filtering(client: AsyncClient, db: AsyncSession
     assert res_search.status_code == 200
     assert len(res_search.json()) == 1
 
+    # "%" is a literal character, not a wildcard matching every exercise.
+    res_wild = await client.get("/api/v1/exercises", params={"search": "%"})
+    assert res_wild.status_code == 200
+    assert res_wild.json() == []
+
     # Create exams with grade and course (klasse) and subject (fach)
     retention_date = (date.today() + timedelta(days=365)).isoformat()
     await client.post(
