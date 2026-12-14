@@ -219,6 +219,23 @@ describe('examRepository mapping & saving', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  // Regression (#466): an expired exam's past date made every save of it answer 422.
+  it('leaves an expired retention date out of the PATCH, and keeps a valid one', async () => {
+    (api.patch as any).mockResolvedValue({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-old', teacherId: 't-1', title: 'Old', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+
+    await examRepository.save(exam, null);
+    const sent = (api.patch as any).mock.calls[0][1];
+    expect(sent.title).toBe('Old');
+    expect(sent.retention_until).toBeUndefined();
+
+    const future = new Date();
+    future.setDate(future.getDate() + 30);
+    const valid = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+    await examRepository.save({ ...exam, retentionUntil: valid }, null);
+    expect((api.patch as any).mock.calls[1][1].retention_until).toBe(valid);
+  });
+
   it('issues POST request for new exam (without ID) on save', async () => {
     (api.post as any).mockResolvedValueOnce({ status: 'ok' });
 

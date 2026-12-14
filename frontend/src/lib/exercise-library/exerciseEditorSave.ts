@@ -13,6 +13,11 @@ import { recordValue } from '#lib/utils/recentValues';
 /** Typing LaTeX is bursty and each save encrypts and PATCHes the record: wait longer than the form default. */
 export const EDITOR_AUTOSAVE_MS = 2000;
 
+/** PATCH value of an optional text field: the trimmed text, "" to clear a stored value (the server keeps it on null, #469), null when both are empty. */
+function patchedText(draft: string, stored: string | undefined): string | null {
+  return draft.trim() || (stored?.trim() ? '' : null);
+}
+
 /** Writes *draft* onto *base* (or a new exercise when null) and returns the stored record. */
 export async function writeExercise(
   base: ExerciseRecord | null,
@@ -45,15 +50,15 @@ export async function writeExercise(
     await saveExerciseEncrypted(record, key);
     return record;
   }
-  // An existing exercise is one PATCH (never POST then PATCH); explicit nulls travel with it, also through the offline queue.
+  // An existing exercise is one PATCH (never POST then PATCH), also through the offline queue.
   await exerciseRepository.update(record.id, {
     name: record.name,
-    topic_tag: record.topicTag,
-    grade: record.grade || null,
-    subject: record.subject || null,
+    topic_tag: patchedText(draft.topicTag, base.topicTag),
+    grade: patchedText(draft.grade, base.grade),
+    subject: patchedText(draft.subject, base.subject),
     latex_body: record.latexBody,
     max_points: record.maxPoints,
-    variant_key: record.variantKey || null,
+    variant_key: patchedText(draft.variantKey, base.variantKey),
     question_type: record.questionType || 'free_text',
     correct_answers: answers,
     penalty: record.penalty || 0,
