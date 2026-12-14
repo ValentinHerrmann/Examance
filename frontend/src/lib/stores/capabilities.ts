@@ -4,6 +4,7 @@ import { derived, get, writable } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { sessionStore } from '#lib/stores/session';
 import { isStorageMode, storagePolicyStore, type StorageMode } from '#lib/stores/storagePolicy';
+import { DEFAULT_RETENTION_WINDOW, type RetentionWindow } from '#lib/exam/retention';
 import { safeSessionStorage } from '#lib/utils/storage';
 
 /** App modules a teacher may switch off and an admin may block (issue #219); the catalogue comes from the server (`backend/app/services/app_modules.py`). */
@@ -54,6 +55,8 @@ export interface Capabilities {
   modules?: ModuleState[];
   /** Ask the teacher about modules now (never answered one, not snoozed). */
   modulesQuestion?: boolean;
+  /** The server's retention window in days from today; absent in an older cache. */
+  retention?: RetentionWindow;
 }
 
 const CACHE_KEY = 'bg_capabilities';
@@ -107,6 +110,8 @@ interface CapabilitiesResponse {
   roster_reminder_months?: number | null;
   modules?: ModuleState[];
   modules_question?: boolean;
+  retention_min_days?: number;
+  retention_max_days?: number;
 }
 
 function fromResponse(res: CapabilitiesResponse): Capabilities {
@@ -127,6 +132,10 @@ function fromResponse(res: CapabilitiesResponse): Capabilities {
     rosterReminderMonths: typeof res.roster_reminder_months === 'number' ? res.roster_reminder_months : null,
     modules: Array.isArray(res.modules) ? res.modules.map((m) => ({ ...m, needs: m.needs ?? [] })) : [],
     modulesQuestion: res.modules_question === true,
+    retention: {
+      minDays: typeof res.retention_min_days === 'number' ? res.retention_min_days : DEFAULT_RETENTION_WINDOW.minDays,
+      maxDays: typeof res.retention_max_days === 'number' ? res.retention_max_days : DEFAULT_RETENTION_WINDOW.maxDays,
+    },
   };
 }
 
@@ -241,6 +250,14 @@ export function featureEnabled(name: FeatureName): boolean {
 }
 
 export const featuresStore = derived(capabilitiesStore, ($c) => featuresFrom($c));
+
+/** The retention window the server enforces (#466); its defaults until the capabilities are known. */
+export function retentionWindow(caps: Capabilities | null = get(capabilitiesStore)): RetentionWindow {
+  return caps?.retention ?? DEFAULT_RETENTION_WINDOW;
+}
+
+/** Reactive `retentionWindow`, for markup. */
+export const retentionWindowStore = derived(capabilitiesStore, ($c) => retentionWindow($c));
 
 /** The LaTeX engine actually used: the browser's preference, unless this account may not compile on the server. Every compile call site chooses its engine through this, never through the raw preference. */
 export function effectiveLatexCompilation(): 'server' | 'local' {

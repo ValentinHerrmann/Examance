@@ -3,7 +3,7 @@
 import { DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord, type ExerciseRecord, type ExtraNotes } from "#lib/db/schema";
 import type { McGroup } from "#lib/db/dbEncryption";
 import type { ExamItemRef } from "#lib/exam/examContext";
-import { escapeLatex, formatExerciseLatex, formatMcGroupLatex } from "#lib/latex/scoreParser";
+import { escapeLatex, formatExerciseLatex, formatMcGroupLatex, latexArgument } from "#lib/latex/scoreParser";
 import { printedMcOptions } from "#lib/latex/mcOptions";
 import { examCourse, printedDatum } from "#lib/utils/examLabel";
 import { documentLayers, withPackages, type LatexPackageEntry } from "#lib/latex/packages";
@@ -69,7 +69,7 @@ export function buildExerciseInputs(
     .join("\n\n");
 }
 
-/** Full exam document; header fields are plain text and escaped, only `infoText` is raw LaTeX. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
+/** Full exam document; every teacher-typed header field is LaTeX (`latexArgument`), only the generated version label is escaped. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
 export function buildExamLatex(
   exam: ExamRecord,
   exerciseInputs: string,
@@ -80,17 +80,17 @@ export function buildExamLatex(
   const doc = String.raw`\documentclass[${classOptions(exam)}]{article}
 \usepackage[${withExamOptions(options, exam, { fill })}]{sty/Schulaufgabe}${pageCodeDefinitions(exam, options)}
 \Info{${exam.infoText || ""}}
-\Fach{${escapeLatex(exam.fach || "Informatik")}}
-\Lehrernachname{${escapeLatex(exam.lehrernachname)}}
+\Fach{${latexArgument(exam.fach || "Informatik")}}
+\Lehrernachname{${latexArgument(exam.lehrernachname)}}
 \usepackage{fontspec}
 \usetikzlibrary{shapes.geometric, arrows}
 \neverindent
 \WarningsOff
 \begin{document}
-\Testart{${escapeLatex(exam.testart || "Kurzarbeit")}}
-\Klasse{${escapeLatex(examCourse(exam))}}
-\Datum{${escapeLatex(printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam))}}
-\Nr{${escapeLatex(exam.nr || "1")}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
+\Testart{${latexArgument(exam.testart || "Kurzarbeit")}}
+\Klasse{${latexArgument(examCourse(exam))}}
+\Datum{${latexArgument(printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam))}}
+\Nr{${latexArgument(exam.nr || "1")}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
 
 ${exerciseInputs}
 ${extraNotesLatex(exam.extraNotes)}
@@ -110,7 +110,7 @@ export function extraNotesLatex(notes: ExtraNotes | null | undefined): string {
   const clamp = (v: number) => (Number.isFinite(v) ? Math.min(25, Math.max(1, v)) : 1);
   const min = clamp(notes.minHeightCm);
   const max = Math.max(min, clamp(notes.maxHeightCm));
-  return `\n\\ExamNotes{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}{${min}}{${max}}\n`;
+  return `\n\\ExamNotes{${latexArgument(notes.title)}}{${latexArgument(notes.description ?? "")}}{${min}}{${max}}\n`;
 }
 
 type LayoutFields = Pick<ExamRecord, "nameLine" | "pageCodes" | "printLayout" | "printMode" | "stickerSpots" | "paperStyle" | "extraPages" | "digitalGrading" | "resultsQrBox" | "cutCorner" | "foldStrip" | "dottedFields">;
@@ -137,7 +137,7 @@ function pageCodeDefinitions(exam: ExamRecord, options: string): string {
   if (print.mode === "stickers" && print.stickerSpots !== "cover") spots = print.stickerSpots === "a3" ? "a3" : "bogen";
   // Extra pages carry the writing space's heading and note, also when the rest-of-page area is off.
   const notes = exam.extraNotes ?? DEFAULT_EXTRA_NOTES;
-  const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}`;
+  const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${latexArgument(notes.title)}}{${latexArgument(notes.description ?? "")}}`;
   return [print.pageCodes && pageCodesLatex(exam.id, undefined, pageCodeLabel(boundVersion(exam))), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
 }
 
