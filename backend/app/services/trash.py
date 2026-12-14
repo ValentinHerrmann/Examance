@@ -75,6 +75,8 @@ TABLE_ORDER: tuple[str, ...] = (
     "exercise_scores",
     "grading_reviews",
     "teacher_logos",
+    "exam_contributions",
+    "exercise_contributions",
     "exercise_contribution_resources",
     "roster_students",
     "course_enrolments",
@@ -251,7 +253,7 @@ async def _scores_of(snap: Snapshot, db: AsyncSession, sub_ids: Iterable[uuid.UU
 
 
 async def snapshot_exam(db: AsyncSession, exam: Exam) -> Snapshot:
-    """The exam and everything its delete cascades to (links, MC groups, logo, OMR pins, results)."""
+    """The exam and everything its delete cascades to (links, MC groups, logo, OMR pins, proposals sent to it, results)."""
     await db.flush()
     snap = Snapshot(meta={"pseudonym_versions": {str(exam.id): exam.pseudonym_version}})
     await snap.add(db, Exam, Exam.id == exam.id)
@@ -260,6 +262,14 @@ async def snapshot_exam(db: AsyncSession, exam: Exam) -> Snapshot:
     await snap.add(db, ExamExercise, ExamExercise.exam_id == exam.id)
     await snap.add(db, ExamLogo, ExamLogo.exam_id == exam.id)
     await snap.add(db, OmrTemplatePin, OmrTemplatePin.exam_id == exam.id)
+    # Proposals sent to this exam (other teachers' work) cascade with it: keep them so a restore reopens them.
+    proposals = select(ExamContribution.id).where(ExamContribution.source_exam_id == exam.id)
+    parts = select(ExerciseContribution.id).where(ExerciseContribution.exam_contribution_id.in_(proposals))
+    await snap.add(db, ExamContribution, ExamContribution.source_exam_id == exam.id)
+    await snap.add(db, ExerciseContribution, ExerciseContribution.exam_contribution_id.in_(proposals))
+    await snap.add(
+        db, ExerciseContributionResource, ExerciseContributionResource.contribution_id.in_(parts)
+    )
     await snap.add(db, StudentIdentity, StudentIdentity.exam_id == exam.id)
     subs = await snap.add(db, ScanSubmission, ScanSubmission.exam_id == exam.id)
     await _scores_of(snap, db, [s["id"] for s in subs])
@@ -744,6 +754,14 @@ async def _apply_fill(db: AsyncSession, fill: dict[str, Any], report: RestoreRep
         report.skip(table.name, ref, "changed_since")
 
 
+# Skips a later restore of another group can still resolve.
+_WAITS_FOR_PARENT = frozenset({"parent_missing", "gone"})
+
+
+def _waits_for_parent(report: RestoreReport, seen: int) -> bool:
+    return any(s["reason"] in _WAITS_FOR_PARENT for s in report.skipped[seen:])
+
+
 def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
     """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
     return any(
@@ -766,19 +784,27 @@ async def restore(
         await require_server_results_writable(teacher)
     report = RestoreReport()
     versions: dict[uuid.UUID, int | None] = {}
+    waiting: set[int] = set()
     for name in TABLE_ORDER:
         table = _table(name)
-        for doc in docs:
+        for index, doc in enumerate(docs):
             meta = doc.get("meta", {})
+            seen = len(report.skipped)
             for raw in doc.get("rows", {}).get(name, []):
                 row = _decode(table, raw)
                 await _restore_row(db, table, row, meta, report, versions)
                 _warn_missing_scan(name, row)
-    for doc in docs:
+            if _waits_for_parent(report, seen):
+                waiting.add(index)
+    for index, doc in enumerate(docs):
+        seen = len(report.skipped)
         for fill in doc.get("fills", []):
             await _apply_fill(db, fill, report)
+        if _waits_for_parent(report, seen):
+            waiting.add(index)
     await db.flush()
-    await purge(db, items, restored=True)
+    # An entry with rows still waiting for their parent stays until purge_after (issue #475): restoring that parent later brings them back.
+    await purge(db, [item for index, item in enumerate(items) if index not in waiting], restored=True)
     await audit_svc.log(db, request, teacher, "TRASH_RESTORED", group_id)
     return report
 

@@ -152,6 +152,29 @@ async def test_rows_whose_parent_is_gone_are_reported(
     assert body["skipped"][0]["reason"] == "parent_missing"
 
 
+async def test_rows_waiting_for_their_parent_stay_in_the_trash(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #475: restoring a student before its exam erased the student's entry and scan file."""
+    exam_id, _, sub_id = await _exam_with_submission(client, db, unique_email("trash-475"))
+    assert (await client.delete(f"/api/v1/exams/{exam_id}/students/{'a' * 64}")).status_code == 204
+    (student_group,) = await _groups(client)
+    assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
+    exam_group = next(g for g in await _groups(client) if g["group_id"] != student_group["group_id"])
+
+    early = (await client.post(f"/api/v1/trash/{student_group['group_id']}/restore")).json()
+    assert early["restored"] == {}
+    assert {s["reason"] for s in early["skipped"]} == {"parent_missing"}
+    assert student_group["group_id"] in {g["group_id"] for g in await _groups(client)}
+
+    assert (await client.post(f"/api/v1/trash/{exam_group['group_id']}/restore")).status_code == 200
+    late = (await client.post(f"/api/v1/trash/{student_group['group_id']}/restore")).json()
+    assert late["skipped"] == []
+    assert late["restored"]["scan_submissions"] == 1
+    assert (await client.get(f"/api/v1/exams/{exam_id}/submissions/{sub_id}")).status_code == 200
+    assert await _groups(client) == []
+
+
 async def test_deleted_current_version_takes_back_its_place(
     client: AsyncClient, db: AsyncSession
 ) -> None:

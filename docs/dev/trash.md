@@ -22,7 +22,7 @@ Columns: `id`, `teacher_id` (FK, cascade), `group_id`, `kind`, `exam_id` (no FK,
 
 | Kind | Delete path | Captures |
 |---|---|---|
-| `exam` | `DELETE /exams/{id}` | exam, MC groups, exercise links, exam logo, student identities, submissions, their scores |
+| `exam` | `DELETE /exams/{id}` | exam, MC groups, exercise links, exam logo, the proposals sent to it (with their exercise parts and files, issue #475), student identities, submissions, their scores |
 | `exam_links` | `PATCH /exams/{id}` | MC groups and exercise links the edit dropped |
 | `student` | `DELETE /exams/{e}/students/{hmac}` | identity, the student's submissions and scores |
 | `submission` | `DELETE .../submissions/{id}` | the submission and its scores |
@@ -60,7 +60,7 @@ Snapshot builders are `snapshot_*` in the service. They only read; the router th
 
 3. **Fills** undo an in-place clear: the captured columns are written back only while the row is still empty (`null` columns are NULL, `equal` columns match, e.g. a logo still at mode `none`). A logo row that is gone is inserted again. Anything the teacher entered after the clear wins.
 4. **Version promotion.** Deleting the current version of an exercise promotes another one (`meta.promoted`). The deleted version becomes current again only if that promoted version is still current (the promotion is undone); otherwise it comes back as a non-current older version (`older_version`). The group row is locked first (`_current_rival`).
-5. The group's entries are removed from the trash (`purge`) and `TRASH_RESTORED` is audited. Scan files stay on disk (they were kept for the entry).
+5. The group's entries are removed from the trash (`purge`) and `TRASH_RESTORED` is audited, except an entry with a row skipped as `parent_missing` or `gone`: it stays until its `purge_after` with its scan files (issue #475), so restoring the parent's group afterwards and then this one again brings the rest back (rows already back answer `already_exists`). The browser trash keeps skipped entries the same way. Scan files stay on disk (they were kept for the entry).
 
 The response is `{restored: {table: n}, skipped: [{table, id, reason}]}`; the page shows what could not come back.
 
