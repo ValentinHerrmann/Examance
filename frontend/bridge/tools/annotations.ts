@@ -186,7 +186,8 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     (args) =>
       answer(ctx, 'annotations_set', async () => {
         for (const scope of ['scans:read', 'scores:write', 'results:read', 'annotations:write']) requireStudentScope(ctx, scope);
-        const [{ exam, sub, own }, rows] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
+        const [{ exam, sub, own }, firstRows] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
+        let rows = firstRows;
         const ex = checkTarget(own, rows, args.exercise_id, args.part);
         const target = { exerciseId: ex.id, partLabel: args.part };
         let layer: VectorStroke[] = [];
@@ -195,6 +196,11 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         let pdf: Uint8Array = new Uint8Array();
         // The teacher may save between our read and write: then read again and retry once.
         for (let attempt = 0; ; attempt++) {
+          // A 412 may mean the teacher confirmed or scored the exercise meanwhile (issue #459).
+          if (attempt > 0) {
+            rows = await loadScores(ctx, ctx.keys, exam.id, sub.id); // NOSONAR
+            checkTarget(own, rows, ex.id, args.part);
+          }
           const scan = await readScan(ctx, exam.id, sub.id); // NOSONAR: at most two rounds
           pages = scan.pages;
           pdf = scan.pdf;
@@ -202,6 +208,13 @@ export function registerAnnotationTools(ctx: StudentContext): void {
           layer = replaceAgentMarks(scan.strokes, target, placed);
           if (await writeLayer(ctx, exam.id, sub.id, layer, scan.iv)) break; // NOSONAR
           if (attempt > 0) throw new Error('The scan\'s marks keep changing (the teacher is grading this submission); try again later.');
+        }
+        // The row PUT has no precondition: read the rows once more so a confirmation or teacher score saved meanwhile wins.
+        rows = await loadScores(ctx, ctx.keys, exam.id, sub.id);
+        try {
+          checkTarget(own, rows, ex.id, args.part);
+        } catch (err) {
+          throw new Error(`${err instanceof Error ? err.message : String(err)}. The teacher graded it while you marked: your marks were stored, the points were not changed.`);
         }
         const existing = rows.find((r) => r.exerciseId === ex.id);
         const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });
