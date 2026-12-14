@@ -1,4 +1,5 @@
 /** Rendering and QR decoding of one uploaded scan page for `ingest.ts`; a page the QR reader failed on is told apart from a page without a code. */
+import { errorText } from "#lib/utils/errorText";
 import { releaseCanvas } from "#lib/utils/canvas";
 import type { PageViewport, PDFPageProxy } from "pdfjs-dist";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
@@ -6,7 +7,7 @@ import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 /** The QR reader itself failed (worker crash, WASM not loaded): the page's student is unknown, never "no code on this page". */
 export class QrDecodeFailed extends Error {
   constructor(cause: unknown) {
-    super(`QR decoding failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    super(`QR decoding failed: ${errorText(cause)}`, { cause });
     this.name = "QrDecodeFailed";
   }
 }

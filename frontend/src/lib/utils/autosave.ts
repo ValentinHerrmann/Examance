@@ -1,5 +1,6 @@
 /** Forms that save themselves (issue #228): one debounced save at a time, a re-run for edits made during it, and one status for the "Saving… / Saved" line (`ui/SaveStatus`). Every self-saving form goes through it. */
 
+import { errorText } from "#lib/utils/errorText";
 import { writable, type Readable } from 'svelte/store';
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -35,7 +36,7 @@ export interface AutosaveOptions {
 
 export const AUTOSAVE_DELAY_MS = 800;
 
-const defaultMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const defaultMessage = (err: unknown) => (errorText(err));
 
 /** Autosaves with an edit waiting or a save running: a tab close or reload asks first (onDestroy's flush never runs then). */
 const unsaved = new Set<Autosave>();

@@ -1,6 +1,7 @@
 /** Deleting one's own account (GDPR Art. 17): ask in the settings, confirm through the mailed link. The link's page previews first and deletes only on an explicit click, so a mail scanner opening the link deletes nothing. Every call is `silentError`; the pages report failures inline. */
 
 import { api } from './client';
+import { isoDay } from '#lib/utils/isoDay';
 
 export interface AccountDeletionPreview {
   email: string;
@@ -35,6 +36,5 @@ export async function exportAccountData(): Promise<unknown> {
 
 /** The download name of the account export, dated so several copies do not overwrite each other. */
 export function accountExportFileName(now = new Date()): string {
-  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return `examance-account-${day}.json`;
+  return `examance-account-${isoDay(now)}.json`;
 }

@@ -5,7 +5,7 @@ import { projectStore } from "#lib/stores/project";
 import { sessionStore } from "#lib/stores/session";
 import { askAboutConflicts } from "#lib/stores/conflictPrompt";
 import { showArchiveReport } from "#lib/stores/archiveReport";
-import { collectHttpErrors, type CollectedHttpError } from "#lib/stores/httpErrorStore";
+import { collectHttpErrors, describeHttpErrors } from "#lib/stores/httpErrorStore";
 import { bump, newReport, type ArchiveReport, type ReportKind } from "#lib/archive/report";
 import { packProject, type PackOptions } from "#lib/archive/packer";
 import { applyArchive, decryptArchive, type ImportResult } from "#lib/archive/unpacker";
@@ -30,14 +30,6 @@ const KIND_TO_REPORT: Record<ConflictKind, ReportKind> = {
   student: "students",
   submission: "submissions",
 };
-
-/** HTTP errors a batch run collected instead of showing, as report details. */
-function describeHttpErrors(errors: CollectedHttpError[]): string[] {
-  return errors.map((e) => {
-    const code = e.code ? ` ${e.code}` : "";
-    return `HTTP ${e.status}${code}: ${e.message}`;
-  });
-}
 
 /**
  * Imports an encrypted archive, merging with the workspace: decrypt (touches nothing), ask about every collision, then write

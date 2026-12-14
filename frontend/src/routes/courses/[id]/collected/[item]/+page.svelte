@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One collected grade (Sammelnote, issue #443, docs/dev/collected_grades.md): its parts and every student's points and absences on the Scores tab, rules, lesson times and key on the Settings tab. Built like a criterion sheet's use page; the result is an ordinary gradebook grade. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -67,7 +68,7 @@
       // A part whose date has come since the last write now counts.
       if (item && !readonly) void recompute(item);
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -98,7 +99,7 @@
       itemSaved(next);
       if (!(await recompute(next))) throw new Error(writer.status.error || $t("gradebook.cell.saveFailed"));
     } catch (err) {
-      notice?.show({ message: err instanceof Error ? err.message : String(err), timeoutMs: 6000 });
+      notice?.show({ message: errorText(err), timeoutMs: 6000 });
       return false;
     }
     if (undoable && before.collected) {

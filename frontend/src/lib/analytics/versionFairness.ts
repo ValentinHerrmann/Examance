@@ -4,6 +4,7 @@ import type { McGroup } from '#lib/db/dbEncryption';
 import { buildExamItems } from '#lib/exam/examContext';
 import { exercisesOfVersion, mcGroupsOfVersion, versionsOf } from '#lib/exam/versions';
 import type { ExamResult } from './stats';
+import { meanOf } from '#lib/utils/mean';
 
 /** A gap of this many percentage points between versions is flagged, as between exercise variants on the analytics page. */
 export const FAIRNESS_GAP_PERCENT = 15;
@@ -35,8 +36,6 @@ export interface VersionFairness {
   gap: number | null;
   flagged: boolean;
 }
-
-const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 
 function gapOf(values: (number | null)[]): number | null {
   const known = values.filter((v): v is number => v !== null);
@@ -87,12 +86,12 @@ export function versionFairness(
   const perPosition: (number | null)[][] = [];
   all.forEach((version, vi) => {
     const own = results.filter((r) => r.versionId === version.id);
-    const avg = mean(own.map((r) => r.percentage));
+    const avg = meanOf(own.map((r) => r.percentage));
     versions.push({ version, count: own.length, avgPercent: avg });
     positionsOfVersion(exam, exercises, mcGroups, version.id).forEach(({ ids, max }, pi) => {
       const values = own.map((r) => positionPercent(ids, max, bySubmission.get(r.submissionId) ?? new Map())).filter((v): v is number => v !== null);
       perPosition[pi] ??= all.map(() => null);
-      perPosition[pi][vi] = mean(values);
+      perPosition[pi][vi] = meanOf(values);
     });
   });
   const positions = perPosition.map((perVersion, i) => {

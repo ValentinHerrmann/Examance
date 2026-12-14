@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { downloadBlob } from "#lib/utils/download";
   import { apiHost } from "#lib/api/origin";
   import { goto } from "$app/navigation";
@@ -107,7 +108,7 @@
       // The table must not claim "no students stored" for a failed read.
       students = [];
       gdprLoadError = translate("admin.gdprErasureTable.loadFailed", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
       });
     }
   });
@@ -199,7 +200,7 @@
       if (!(await confirmWorkspaceClear(translate("settings.hygiene.confirm")))) return;
       await clearWorkspace();
     } catch (err) {
-      alert(translate("workspace.archive.clearFailed", { message: err instanceof Error ? err.message : String(err) }));
+      alert(translate("workspace.archive.clearFailed", { message: errorText(err) }));
       return;
     }
     sessionStore.lock();

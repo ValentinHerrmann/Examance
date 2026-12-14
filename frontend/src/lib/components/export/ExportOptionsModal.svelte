@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { errorText } from "#lib/utils/errorText";
   export interface ExportOption {
     key: string;
     label: string;
@@ -82,7 +83,7 @@
       if (warnings.length) finished = true;
       else onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       running = false;
     }

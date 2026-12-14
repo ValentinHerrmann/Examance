@@ -1,3 +1,4 @@
+import { isoDay } from '#lib/utils/isoDay';
 /** How long a new exam is kept before retention erases it, unless the teacher changes it; one default for the new-exam form, imports, example data and the agent bridge. */
 export const DEFAULT_RETENTION_DAYS = 365;
 
@@ -10,8 +11,6 @@ export function defaultRetentionUntil(now = Date.now()): string {
 export const RETENTION_MAX_DAYS = 3650;
 
 export type RetentionError = 'required' | 'past' | 'tooFar';
-
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Why *value* (ISO date) cannot be saved as the retention date, or null: an empty field would clear it and an out-of-window date is refused by the server. */
 export function retentionError(value: string, now = new Date()): RetentionError | null {

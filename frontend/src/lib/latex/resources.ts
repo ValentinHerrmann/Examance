@@ -2,6 +2,7 @@
 import { LOGO_FILENAMES } from './logo';
 import { fetchAssetIndex } from './assets';
 import { formatBytes } from '#lib/utils/format';
+import { bytesEqual } from '#lib/utils/bytes';
 
 /** Hard cap for a single file. */
 export const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
@@ -144,11 +145,6 @@ export function mergeResources(files: LatexResourceFile[]): LatexResourceFile[] 
   return result;
 }
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
 
 /** Guess a MIME type when the browser does not supply one. */
 export function guessMimeType(filename: string, provided?: string): string {

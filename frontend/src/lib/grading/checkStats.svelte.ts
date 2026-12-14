@@ -1,5 +1,6 @@
 /** The data both tabs of "Check automatic results" read (issue #368): loaded once by the step's layout and refreshed after every item change, so counts and queues follow the teacher's last save. */
 
+import { errorText } from "#lib/utils/errorText";
 import { getContext, setContext } from "svelte";
 import { get } from "svelte/store";
 import { sessionStore } from "#lib/stores/session";
@@ -33,7 +34,7 @@ export class CheckStats {
     } catch (err) {
       if (seq !== this.#seq) return;
       console.error("Failed to load the check data:", err);
-      this.errorMsg = translate("scanning.verify.loadError", { message: err instanceof Error ? err.message : String(err) });
+      this.errorMsg = translate("scanning.verify.loadError", { message: errorText(err) });
     } finally {
       if (seq === this.#seq) this.loading = false;
     }

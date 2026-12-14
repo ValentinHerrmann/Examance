@@ -1,3 +1,4 @@
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { askToShare } from '#lib/exercise-library/askToShare';
@@ -54,7 +55,7 @@ export class EditorSession {
     this.autosave = createAutosave({
       run: () => this.run(),
       delayMs: EDITOR_AUTOSAVE_MS,
-      message: (err) => (err instanceof Error ? err.message : String(err)),
+      message: (err) => (errorText(err)),
     });
   }
 

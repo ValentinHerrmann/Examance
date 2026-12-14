@@ -1,4 +1,5 @@
 /** Pinned OMR templates (issue #239, docs/dev/omr.md): the answer-sheet layout captured when an exam is printed, sealed on the server, so sheets printed before a later edit or update are still read where their boxes really are. The one place that reads, writes and chooses pins. */
+import { errorText } from "#lib/utils/errorText";
 import { loadOmrTemplateEncrypted, openOmrTemplatePin, sealOmrTemplatePin } from "#lib/db/dbEncryption";
 import { api } from "#lib/api/client";
 import { base64ToUint8Array, uint8ArrayToBase64 } from "#lib/crypto/aesGcm";
@@ -92,7 +93,7 @@ export interface OmrCandidatesResult {
   currentError?: string;
 }
 
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const messageOf = (err: unknown) => (errorText(err));
 
 /** Every template a scan of this exam may have been printed with; a failed pin read or capture is reported, the rest still serves. */
 export async function loadOmrTemplateCandidates(examId: string, key: CryptoKey | null, ctx: LayoutContext | null, onProgress?: (msg: string) => void): Promise<OmrCandidatesResult> {

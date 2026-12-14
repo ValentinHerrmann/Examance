@@ -1,4 +1,5 @@
 /** Raw exam export (issue #82): graded scans, LaTeX source, compiled PDFs, summary and grades as one plaintext ZIP. */
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { assertNoUnconfirmedAgentScores } from '#lib/grading/agentSuggestions';
 import { buildGradesCsv } from '#lib/analytics/csvExport';
@@ -46,7 +47,6 @@ function scanAidsOf(exam: Parameters<typeof printSettingsOf>[0]) {
 
 export type ExamExportPart = 'graded' | 'gradedCombined' | 'latex' | 'pdf' | 'summary' | 'csv';
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const GRADED_SUFFIX: Record<GradingState, string> = { complete: '', partial: FILE_KIND.partial, ungraded: FILE_KIND.ungraded };
 
 type ExamContext = NonNullable<Awaited<ReturnType<typeof loadExamCompileContext>>>;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { faClipboard, faPen, faUser, faUsers } from "@fortawesome/free-solid-svg-icons";
   import { Alert, Button, Card, Tabs } from "#lib/components/ui";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
@@ -107,7 +108,7 @@
     } catch (err) {
       if (seq !== refreshSeq) return;
       console.error("Failed to load manual grading data:", err);
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     } finally {
       if (seq === refreshSeq) loading = false;
     }

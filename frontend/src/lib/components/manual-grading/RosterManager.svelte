@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { Alert, Badge, Button, EmptyState, Field, Panel, SelectionToolbar, Textarea, TextInput } from "#lib/components/ui";
   import { Selection } from "#lib/utils/selection.svelte";
@@ -52,7 +53,7 @@
   // One add at a time: a double click or a second Enter must not create the student twice (issue #483).
   let adding = $state(false);
   let addError = $state("");
-  const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+  const messageOf = (err: unknown) => (errorText(err));
 
   async function handleAddSingle() {
     if (adding || !newName.trim()) return;

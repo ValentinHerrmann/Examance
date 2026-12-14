@@ -18,6 +18,7 @@ import type { ExamStats } from '#lib/utils/examStats';
 import { courseGradesHref, examHref, gradeHref, reviewsHref, sheetUseHref } from '#lib/utils/links';
 import { compareText, sortExams } from '#lib/utils/listSort';
 import type { ModuleName } from '#lib/stores/capabilities';
+import { isoDay } from '#lib/utils/isoDay';
 
 export const RECENT_EXAMS = 4;
 export const HOME_COURSES = 6;
@@ -130,7 +131,7 @@ export function baseTasks(exams: readonly ExamRecord[], stats: Map<string, ExamS
 function weekEnd(day: string): string {
   const d = new Date(`${day}T12:00:00`);
   d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return isoDay(d);
 }
 
 /** Presentations, projects and every criterion sheet use of live courses, one line each (issue #387): talks planned for *today*, else partly graded (started, not finished), else talks later this week. */

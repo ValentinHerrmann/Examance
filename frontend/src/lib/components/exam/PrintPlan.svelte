@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { errorText } from "#lib/utils/errorText";
   /** The panes of the Print step's preview. */
   export interface PrintPreviews {
     angabe: boolean;
@@ -273,7 +274,7 @@
       }
       if (!extraMade) await makeExtraSheet();
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       preparing = false;
     }
@@ -357,7 +358,7 @@
       }
       if (job === "exam") onPin?.("download", version.id);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     }
   }
 
@@ -459,7 +460,7 @@
       if (!want || want === have || imposingFor === want) return;
       imposingFor = want;
       imposeSheet()
-        .catch((e) => (error = e instanceof Error ? e.message : String(e)))
+        .catch((e) => (error = errorText(e)))
         .finally(() => {
           if (imposingFor === want) imposingFor = "";
         });

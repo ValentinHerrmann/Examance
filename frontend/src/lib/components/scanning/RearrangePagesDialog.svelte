@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Puts a stored scan's pages into their slots by hand (issue #381): tap a scanned page, then its slot; "Apply" rewrites the scan once and reads its MC answers again. Opened through `open`. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
@@ -28,7 +29,7 @@
   let picked = $state<number | null>(null);
   let loadSeq = 0;
 
-  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.rearrange.error", { message: err instanceof Error ? err.message : String(err) }));
+  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.rearrange.error", { message: errorText(err) }));
 
   /** Opens the dialog for submission *id*; *label* names the student in the title. */
   export async function open(id: string, label: string): Promise<void> {

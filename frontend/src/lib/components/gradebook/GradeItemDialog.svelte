@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. `inline` renders the form without a dialog (the settings tab of a presentation's or collected grade's page, issues #387, #443). */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
@@ -147,7 +148,7 @@
       };
       onSaved(next, await saveGradeItem(next, item, scheme, entries, key));
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }
@@ -161,7 +162,7 @@
       confirmDelete = false;
       onDeleted?.(item.id);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

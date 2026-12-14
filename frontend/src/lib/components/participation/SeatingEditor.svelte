@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The seating plans of a course (issue #389, docs/dev/participation.md "Editor"): named plans (one active) in a bar on top, then two tabs. Seats: students placed by tap-to-pick then tap-to-place, names on seats (nicknames), a warning for a student seated twice, seats for today only, export. Room: the plan's room, changed only through "Change room" with a warning, and its tables (`RoomForm`, saved on its own). Plans and seat names are a draft until Save; picking and renaming are separate steps (`NameDialog`). Plans without a room are linked to one on opening. Opened through `open`. */
   import { faChair, faDownload, faTableCells } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -100,7 +101,6 @@
     { id: "room", label: $t("participation.editor.roomTab"), icon: faTableCells },
   ]);
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
   const planName = (n: number) => $t("participation.editor.planName", { n });
   const roomName = () => $t("participation.rooms.defaultName", { n: rooms.length + 1 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import type { ExerciseRecord } from "#lib/db/schema";
@@ -300,7 +301,7 @@
       void askToShare(saved.exercise.id);
       dirtyClose.force();
     } catch (err) {
-      errorMsg = translate("exercises.editor.saveFailed", { message: err instanceof Error ? err.message : String(err) });
+      errorMsg = translate("exercises.editor.saveFailed", { message: errorText(err) });
     } finally {
       isSaving = false;
     }

@@ -6,7 +6,7 @@
 import { get } from 'svelte/store';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import { sessionStore } from '#lib/stores/session';
-import { collectHttpErrors } from '#lib/stores/httpErrorStore';
+import { collectHttpErrors, describeHttpErrors } from '#lib/stores/httpErrorStore';
 import { applyResolutions, type DecisionMap } from '#lib/archive/conflicts';
 import { applyArchive, type ImportResult } from '#lib/archive/unpacker';
 import { decodeBinary } from '#lib/archive/binary';
@@ -75,11 +75,6 @@ export async function addExampleData(): Promise<ImportResult> {
   const payload = await loadPayload();
   const report = newReport('import', translate('dashboard.exampleData.reportName'));
   const { result, errors } = await collectHttpErrors(() => applyArchive(payload, undefined, { report }));
-  report.problems.push(
-    ...errors.map((e) => {
-      const code = e.code ? ` ${e.code}` : '';
-      return `HTTP ${e.status}${code}: ${e.message}`;
-    })
-  );
+  report.problems.push(...describeHttpErrors(errors));
   return result;
 }

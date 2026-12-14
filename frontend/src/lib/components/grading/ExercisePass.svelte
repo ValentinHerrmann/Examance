@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // An exercise pass (issue #236, docs/dev/grading_by_exercise.md): one exercise (or part) for every student in the exam's order, from the beginning or the first open one, run through the one grading flow `GradingSession`; at the end it offers the next exercise with open students.
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
@@ -89,7 +90,7 @@
       }
       scope = { order, open: kind === "objections" ? null : open, startId, unit, onDone: () => void finish(unit) };
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      errorMsg = errorText(err);
     }
   });
 
@@ -100,7 +101,7 @@
       data = d;
       ended = { next: nextOpenUnit(allUnits(d), unit, openCount(d)), remaining: openCount(d)(unit) };
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      errorMsg = errorText(err);
     }
   }
 

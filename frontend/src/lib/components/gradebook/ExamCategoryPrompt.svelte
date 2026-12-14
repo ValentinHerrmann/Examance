@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Asks once where newly linked exams count (issue #375): each exam with the category its testart suggests (the exam category only for a Schulaufgabe); saving stores the exam items, so they are not asked again. */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
@@ -31,7 +32,7 @@
       for (const item of items) await gradeItemRepository.save({ ...item, categoryId: chosen[item.id] || undefined }, key); // NOSONAR: one item at a time
       onSaved();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

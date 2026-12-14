@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The "By exercise" and (`whole`) "Whole exams" tabs of Digital grading (issue #236, docs/dev/grading_by_exercise.md): progress with the start buttons of each pass or of the full review (the route tabs are the step's only navigation); publishing and objections live in the Review step, shared with paper grading.
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
@@ -40,7 +41,7 @@
       data = d;
       progress = passProgress(examId, d.exercises, d.studentsOf, []);
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : String(err);
+      errorMsg = errorText(err);
     }
   });
 

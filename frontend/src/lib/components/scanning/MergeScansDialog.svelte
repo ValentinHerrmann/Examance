@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Merges a scan into another scan, or assigns it to a student without one (docs/dev/multi_sheet_exams.md "Merge and assign"): the repair for a student's pages that ended up in two scans or under no student. An `ID-x` scan suggests the student with sticker ID x. Opened through `open`. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
@@ -45,7 +46,7 @@
     const session = get(sessionStore);
     return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey, exam: get(examNavContext)?.exam ?? undefined };
   };
-  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.merge.error", { message: err instanceof Error ? err.message : String(err) }));
+  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.merge.error", { message: errorText(err) }));
 
   /** Opens the dialog for scan *item*; *all* is the exam's scan list. */
   export async function open(item: MergeItem, all: readonly MergeItem[]): Promise<void> {

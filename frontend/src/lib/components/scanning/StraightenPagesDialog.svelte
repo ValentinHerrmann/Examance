@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Shows the tilted pages of one scan or many, each as scanned beside the straightened preview; only the pages the teacher keeps ticked are turned, every shown scan counts as reviewed (docs/dev/omr.md "Tilted pages"). Opened through `open`; `restore` undoes a straighten. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
@@ -50,7 +51,7 @@
     return $t(progress.key, { current: progress.current, total: progress.total });
   });
   const pick = (id: string, index: number) => `${id}:${index}`;
-  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.error", { message: err instanceof Error ? err.message : String(err) }));
+  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.error", { message: errorText(err) }));
   const keys = () => {
     const session = get(sessionStore);
     return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey };
@@ -120,7 +121,7 @@
       }
       onDone(translate(result.reread ? "scanning.straighten.restored" : "scanning.straighten.restoredNoReread", { count: result.restored }), [target.id]);
     } catch (err) {
-      alert(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: err instanceof Error ? err.message : String(err) }));
+      alert(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }));
     }
   }
 

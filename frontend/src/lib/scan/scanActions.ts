@@ -1,4 +1,5 @@
 /** Delete, split, merge, assignment, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
+import { errorText } from '#lib/utils/errorText';
 import { openAnnotation, openScan, sealScan } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, PseudonymVersion, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { joinKey } from '#lib/crypto/pseudonymKey';
@@ -103,7 +104,7 @@ async function loadScan(examId: string, id: string, key: CryptoKey) {
     stored = await submissionRepository.getById(examId, id, key);
     scores = await scoreRepository.getBySubmissionId(examId, id, key);
   } catch (err) {
-    throw new SplitRefused('scanning.errorLoadScan', { message: err instanceof Error ? err.message : String(err) });
+    throw new SplitRefused('scanning.errorLoadScan', { message: errorText(err) });
   }
   if (!stored?.scanCt || !stored.scanIv) throw new SplitRefused('scanning.splitNoScan');
   return { stored, scores, ct: stored.scanCt, iv: stored.scanIv };

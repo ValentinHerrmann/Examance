@@ -2,6 +2,7 @@
 import { slug } from '#lib/export/zip';
 import { examCourse } from '#lib/utils/examLabel';
 import { parseExamDatum } from '#lib/utils/listSections';
+import { isoDay } from '#lib/utils/isoDay';
 
 /** The exam fields a file name is built from. */
 export type ExamFileFields = {
@@ -57,12 +58,6 @@ function clip(value: string, max: number): string {
   let end = Math.min(value.length, max);
   while (end > 0 && (value[end - 1] === '_' || value[end - 1] === '.')) end--;
   return value.slice(0, end);
-}
-
-function isoDay(date: Date): string {
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${mm}-${dd}`;
 }
 
 /** `2026-11-05_Informatik_10a_Kurzarbeit_1`; the slugged title (else `exam`) when subject, course, type and number are all empty. */

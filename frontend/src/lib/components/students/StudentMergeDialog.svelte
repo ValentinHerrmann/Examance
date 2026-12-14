@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Merges two entries of one student (issue #209). A merge means something already went wrong, so nothing is decided silently: both entries side by side, a choice for every field both fill, and a preview of the result with what it means for sharing; merging needs an explicit "checked". Entry A (the scanned one, else the sticker one) stays, B goes to the trash. */
   import { faCodeMerge } from "@fortawesome/free-solid-svg-icons";
   import { get } from "svelte/store";
@@ -59,7 +60,7 @@
       await applyMerge(examId, { merged: result, drop: plan.drop }, get(sessionStore).sessionKey);
       onDone();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

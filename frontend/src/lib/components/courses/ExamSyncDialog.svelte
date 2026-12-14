@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Takes the linked course's students into the exam, or brings the exam's list up to date (issue #374): a preview of new, changed, exam-only and left students first, nothing written before the teacher confirms. Scanned students are never removed. */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -44,7 +45,7 @@
       removeLeft.set(plan.left.filter((l) => !l.scanned).map((l) => l.row.pseudonymHmac));
       addChosen.set(plan.addTicked);
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     }
   });
 

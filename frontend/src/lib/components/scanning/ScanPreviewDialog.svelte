@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import ScanPreviewModal from "#lib/components/scanning/ScanPreviewModal.svelte";
@@ -40,7 +41,6 @@
   /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
   let seq = 0;
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   onMount(() => () => {
     if (objectUrl) URL.revokeObjectURL(objectUrl);

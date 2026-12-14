@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One course (issue #374): its students with time extension and large print, the class-list import, leaving students, the move into the next school year and the exams written in it. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -59,7 +60,7 @@
       data = roster;
       exams = allExams.filter((e) => e.courseId === id).sort((a, b) => compareText(b.createdAt ?? "", a.createdAt ?? ""));
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -71,7 +72,7 @@
     try {
       await work();
     } catch (err) {
-      actionError = err instanceof Error ? err.message : String(err);
+      actionError = errorText(err);
     } finally {
       busy = false;
     }

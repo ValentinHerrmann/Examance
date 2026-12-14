@@ -4,6 +4,7 @@ import { countingItems, type ValueOf } from './averages';
 import { gradeStep } from './scales';
 import { itemTerm } from './schemes';
 import { compareText } from '#lib/utils/listSort';
+import { meanOf } from '#lib/utils/mean';
 
 /** Whether *a* is a better mark than *b*: lower grades, higher points. */
 export const better = (a: number, b: number, scale: CourseScale): boolean => (scale === 'points15' ? a > b : a < b);
@@ -38,11 +39,9 @@ export function classSeries(scheme: GradingScheme, items: readonly GradeItemReco
   return timeline(scheme, items, scope).flatMap((item) => {
     const values = studentIds.map((id) => valueOf(item.id, id)).filter((v): v is number => v !== null);
     if (!values.length) return [];
-    return [{ item, mean: mean(values), min: Math.min(...values), max: Math.max(...values) }];
+    return [{ item, mean: meanOf(values) as number, min: Math.min(...values), max: Math.max(...values) }];
   });
 }
-
-const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
 export interface Trend {
   direction: 'up' | 'down' | 'flat';
@@ -54,8 +53,8 @@ export interface Trend {
 /** Latest three values against all earlier ones; null below four values. "up" means better on either scale; a gap under half a grade (1.5 points) is flat. */
 export function trendOf(values: readonly number[], scale: CourseScale): Trend | null {
   if (values.length < 4) return null;
-  const recent = mean(values.slice(-3));
-  const before = mean(values.slice(0, -3));
+  const recent = meanOf(values.slice(-3)) as number;
+  const before = meanOf(values.slice(0, -3)) as number;
   const minGap = scale === 'points15' ? 1.5 : 0.5;
   if (Math.abs(recent - before) < minGap) return { direction: 'flat', recent, before };
   return { direction: better(recent, before, scale) ? 'up' : 'down', recent, before };

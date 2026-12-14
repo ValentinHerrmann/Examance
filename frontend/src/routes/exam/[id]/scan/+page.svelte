@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { newTrashGroup } from "#lib/trash/group";
@@ -290,7 +291,6 @@
     }
   }
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   async function handleDeleteScan(item: ScannedSubmissionItem) {
     if (!confirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) return;
@@ -454,7 +454,7 @@
       uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
-      let message = err instanceof Error ? err.message : String(err);
+      let message = errorText(err);
       if (err instanceof IngestStopped) message = translate(`scanning.status.stopped.${err.reason}`);
       statusText = translate("scanning.status.failed", { message });
     } finally {

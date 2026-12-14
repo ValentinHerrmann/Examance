@@ -1,5 +1,6 @@
 /** Client-side LaTeX compiler: the browser engine (compiler.worker.ts, issue #346) or a server compile job (POST /api/v1/compile/latex/jobs). */
 
+import { errorText } from '#lib/utils/errorText';
 import { api } from '#lib/api/client';
 import { translate } from '#lib/i18n';
 import { featureEnabled } from '#lib/stores/capabilities';
@@ -151,7 +152,7 @@ async function answerTreeRequest(w: Worker, m: { reqId: number; kind: 'manifest'
     const bytes = new Uint8Array(await api.getBinary(`/texlive/${path}?v=${encodeURIComponent(m.version ?? '')}`, { silentError: true }));
     w.postMessage({ type: 'tree-reply', reqId: m.reqId, value: bytes }, [bytes.buffer]);
   } catch (err) {
-    w.postMessage({ type: 'tree-reply', reqId: m.reqId, error: err instanceof Error ? err.message : String(err) });
+    w.postMessage({ type: 'tree-reply', reqId: m.reqId, error: errorText(err) });
   }
 }
 

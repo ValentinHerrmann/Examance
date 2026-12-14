@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's gradebook (issue #375, docs/dev/gradebook.md): the grading structure, graded items, one-tap New grade, grades edited in place at the tapped cell with Undo, the course's exams with their live grades and weighted averages per term. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -144,7 +145,7 @@
       examGrades = result.grades;
       failedExams = result.failed;
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -221,7 +222,7 @@
       writer.reset(data.entries, data.stored);
       await openSheetUse(items[0], { tab: "plan" });
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     }
   }
 
