@@ -8,7 +8,7 @@ import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { addPlaceholderPage, attachOriginals, carryAttachments, placeholderOf } from "#lib/scan/scanPdf";
 import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
 import { bookletLayout, type PdfPageRef, type StudentBooklet } from "#lib/scan/pageGrouping";
-import type { IngestWarning } from "#lib/scan/ingest";
+import type { IngestWarning } from "#lib/scan/ingestTypes";
 
 export interface JoinedScan {
   id: string;

@@ -2,13 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   baseBubbleState,
   blackReference,
-  classifyV2,
   classifyV4,
   effectiveRedoRect,
   measureBox,
   type OmrShapeFeatures,
   type PixelBox,
 } from "../src/lib/grading/omrShape";
+import { classifyV2 } from "../src/lib/grading/omrLegacyV2";
 import { DEFAULT_OMR_PARAMS } from "../src/lib/grading/omrSettings";
 
 // Synthetic page at scanScale 3: a printed 38 px box (≈ 4.5 mm) with a 1 px border, a redo zone (≈ 4 mm) directly left of it. The template rect sits 5 px *below* the printed box, like the real `\OmrBox` link annotation (baseline) vs its TikZ drawing (baseline=-0.5ex).

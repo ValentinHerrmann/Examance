@@ -2,20 +2,14 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
-import { saveStudentEncrypted, saveSubmissionEncrypted, sealScan } from "#lib/db/dbEncryption";
-import { pseudonymFor } from "#lib/services/pseudonymRekey";
-import { joinKey, joinKeys } from "#lib/crypto/pseudonymKey";
+import { joinKeys } from "#lib/crypto/pseudonymKey";
 import { studentRepository } from "#lib/repositories/studentRepository";
-import type { StudentRecord, SubmissionRecord } from "#lib/db/schema";
-import { buildOmrScoreRecord } from "#lib/grading/omrResult";
-import { createOmrRun, type OmrPageStats, type OmrRunInfo, type OmrSettingsProfile } from "#lib/grading/omrSettings";
-import { scoreRepository } from "#lib/repositories/scoreRepository";
-import { readWithTemplates, TEMPLATE_FIT_MIN, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
-import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
+import type { StudentRecord } from "#lib/db/schema";
+import { createOmrRun, type OmrRunInfo } from "#lib/grading/omrSettings";
+import { readWithTemplates, TEMPLATE_FIT_MIN, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
 import { examTag, isExtraSheetCode, parsePageCode } from "#lib/exam/pageCodes";
 import { submissionRepository } from "#lib/repositories/submissionRepository";
-import { versionIdOf } from "#lib/exam/versions";
-import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
+import { codeVersionLabel, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
 import { decodeQr, QrDecodeFailed, renderCodeSpot, renderPage } from "#lib/scan/pageRead";
 import { halfImage, isA3Landscape, isLandscape, splitA3 } from "#lib/scan/scanPdf";
@@ -32,166 +26,15 @@ import {
   type PdfPageRef,
   type StudentBooklet,
 } from "#lib/scan/pageGrouping";
-import { assembleBooklet, mergeCheckedRows, submissionToJoin, type Assembled } from "#lib/scan/bookletAssembly";
 import { describeCodes, placementOf, type ScanReportRow } from "#lib/scan/scanReport";
-import type {
-  OmrExerciseAnswerKey,
-  OmrExerciseResult,
-  OmrTiltRequest,
-  OmrTiltResponse,
-  OmrWorkerRequest,
-  OmrWorkerResponse,
-} from "#lib/workers/omrWorker";
-
-export type { QrResult } from "#lib/scan/qrText";
-export type { PdfPageRef, StudentBooklet };
-type OmrResponse = Extract<OmrWorkerResponse, { type: "OMR_RESULT" }>;
-
-/** Index = corner number in `OmrWorkerResponse.fiducialCorners`. */
-const CORNER_NAMES = ["bottom-left", "bottom-right", "top-right", "top-left"];
-
-export type IngestProgress =
-  | { phase: "analyzing"; progress: number }
-  | { phase: "scanning"; progress: number; current: number; total: number; fileName: string }
-  | { phase: "saving"; progress: number; current: number; total: number; pages: number };
-
-/** Problems that skip a file or page without failing the upload (also logged to the console). */
-export type IngestWarning =
-  | { kind: "pdfUnreadable"; fileName: string; error: unknown }
-  | { kind: "unsupportedFile"; fileName: string }
-  | { kind: "omrFailed"; fileName: string; error: unknown }
-  /** A page that could not be rendered or decoded: *kept* as its own unmatched scan (never glued to the previous student), or not storable at all. */
-  | { kind: "pageUnread"; fileName: string; page: number; kept: boolean; error: unknown }
-  /** A page code of another exam: the page went to its own unmatched booklet. */
-  | { kind: "foreignPage"; fileName: string }
-  /** A personalised page code whose sticker ID no student of the exam has, nor any sticker of this upload: the page went to an unmatched scan named by the ID. */
-  | { kind: "unknownId"; fileName: string; id: string }
-  /** A personalised page code whose sticker ID two students of the exam share: the page went to an unmatched scan named by the ID. */
-  | { kind: "sharedId"; fileName: string; id: string }
-  /** Back pages whose code was not read, placed after their sheet's front page: the teacher should check them in "Arrange pages". */
-  | { kind: "inferredPages"; student: string; pages: number[]; submissionId: string }
-  /** A student's scan lacks printed pages: placeholders stand in until they are scanned. */
-  | { kind: "missingPages"; student: string; pages: number[]; submissionId: string }
-  /** Pages of this upload look tilted (`TILT_NOTICE_DEG` or more): stored as scanned; the teacher may straighten them in `StraightenPagesDialog`. */
-  | { kind: "tiltedPages"; student: string; count: number; submissionId: string }
-  /** Pages without a readable page code (loose paper with a sticker, issue #228): kept after the exam's pages; a note, not a fault. */
-  | { kind: "extraPages"; student: string; count: number }
-  /** Printed pages this student's scan already holds (scanned again, or a second student whose sticker was not read): kept at the end, their MC answers not read (issue #283). */
-  | { kind: "repeatedPages"; student: string; pages: number[]; graded: boolean }
-  /** The exam's row for this student could not be decrypted: it is left as it is (never sealed over), the scan still joins. */
-  | { kind: "studentUnreadable"; student: string }
-  /** The scan names another version than the one planned for this student on the Students page; the scan wins (labels). */
-  | { kind: "versionMismatch"; student: string; scanned: string; planned: string }
-  /** This student's pages name two versions: the booklet keeps the first, the other pages are kept after its pages without MC reading. */
-  | { kind: "mixedVersions"; student: string; kept: string; other: string };
-
-export interface OmrSummary {
-  alignmentFailures: number;
-  /** Fewest fiducials found on any OMR page; null if no page was processed. */
-  minFiducialsFound: number | null;
-  missingCorners: string[];
-}
-
-export interface IngestResult {
-  fileCount: number;
-  pageCount: number;
-  bookletCount: number;
-  warnings: IngestWarning[];
-  omr: OmrSummary;
-  /** Where every scanned page went and why, in upload order (the scan page's "Scan report"); kept in this tab only. */
-  report: ScanReportRow[];
-}
-
-export interface OmrContext {
-  /** Pins newest first, then the current layout (`loadOmrTemplateCandidates`, issue #239); each page keeps the one that fits. */
-  templates: OmrTemplateCandidate[];
-  answerKeys: OmrExerciseAnswerKey[];
-}
-
-/** One OMR reading and the template it was read with. */
-interface OmrReading {
-  result: OmrExerciseResult;
-  pageStats: OmrPageStats;
-  template?: Pick<OmrTemplateCandidate, "hash" | "pinnedAt">;
-  /** The scanned page it was read from: only a page that takes its slot in the stored scan writes MC rows (issue #283). */
-  pageRef: PdfPageRef;
-}
-
-interface Dispatcher<Req, Res> {
-  dispatch(request: Req): Promise<Res>;
-}
-
-export interface IngestDeps {
-  examId: string;
-  /** Read at each use, never cached: the key can change while a long upload runs. */
-  getSessionKey: () => CryptoKey | null;
-  qrPool: Dispatcher<QrWorkerRequest, QrWorkerResponse> | null;
-  omrPool: Dispatcher<OmrWorkerRequest, OmrWorkerResponse | OmrTiltResponse> | null;
-  /** Measures each page's tilt so tilted pages can be named after the upload (docs/dev/omr.md "Tilted pages"); absent measures nothing. Pages are never turned at upload. */
-  tiltPool?: Dispatcher<OmrTiltRequest, OmrWorkerResponse | OmrTiltResponse> | null;
-  /** Read per page with the booklet's version label (absent: no page code read, the default version): null while that version has no usable OMR template (it may finish loading mid-upload); a promise while another version's templates load. */
-  getOmrContext: (versionLabel?: string) => OmrContext | null | Promise<OmrContext | null>;
-  /** The exam's versions: a page code's label picks the booklet's version; absent reads every page as the default version. */
-  exam?: VersionedExam;
-  /** Snapshotted once into the run stamped on every score row (issue #32). */
-  omrSettings: OmrSettingsProfile;
-  monitor?: { checkMemoryHealth(): void };
-  onProgress?: (progress: IngestProgress) => void;
-  /** The exam prints page codes: a page whose code the full-page pass missed gets a closer look at the code's spot (issue #220). */
-  pageCodes?: boolean;
-}
+import { OmrAccumulator } from "#lib/scan/omrAccumulator";
+import { saveBooklet } from "#lib/scan/saveBooklet";
+import { IngestStopped, type IngestDeps, type IngestResult, type IngestWarning } from "#lib/scan/ingestTypes";
 
 export function isPdfFile(file: Pick<File, "name" | "type">): boolean {
   return file.type === "application/pdf" || file.name.endsWith(".pdf");
 }
 
-
-/** Collects OMR results per booklet across its pages, plus the alignment diagnostics of the whole upload. */
-export class OmrAccumulator {
-  private readonly byPseudonym = new Map<string, OmrReading[]>();
-  /** Template hash that fit each booklet so far: its other pages try it first. */
-  readonly fitted = new Map<string, string>();
-  private alignmentFailures = 0;
-  private minFiducialsFound: number | null = null;
-  private readonly missingCorners = new Set<string>();
-
-  add(pseudonymId: string, res: OmrResponse, template: OmrReading["template"], pageRef: PdfPageRef): void {
-    const list = this.byPseudonym.get(pseudonymId) ?? [];
-    list.push(...res.results.map((result) => ({ result, pageStats: res.pageStats, template, pageRef })));
-    this.byPseudonym.set(pseudonymId, list);
-    if (res.alignmentFailed) this.alignmentFailures++;
-    this.minFiducialsFound =
-      this.minFiducialsFound === null ? res.fiducialsFound : Math.min(this.minFiducialsFound, res.fiducialsFound);
-    if (res.fiducialCorners) {
-      for (let c = 0; c < 4; c++) {
-        if (!res.fiducialCorners.includes(c)) this.missingCorners.add(CORNER_NAMES[c]);
-      }
-    }
-  }
-
-  resultsFor(pseudonymId: string): OmrReading[] {
-    return this.byPseudonym.get(pseudonymId) ?? [];
-  }
-
-  /** Re-keys a booklet's readings when it joins another one (`BookletCollector.resolveIds`); the joined booklet keeps its fitted template. */
-  move(from: string, to: string): void {
-    if (from === to) return;
-    const moved = this.byPseudonym.get(from);
-    if (moved) this.byPseudonym.set(to, [...(this.byPseudonym.get(to) ?? []), ...moved]);
-    this.byPseudonym.delete(from);
-    const fit = this.fitted.get(from);
-    if (fit && !this.fitted.has(to)) this.fitted.set(to, fit);
-    this.fitted.delete(from);
-  }
-
-  summary(): OmrSummary {
-    return {
-      alignmentFailures: this.alignmentFailures,
-      minFiducialsFound: this.minFiducialsFound,
-      missingCorners: Array.from(this.missingCorners),
-    };
-  }
-}
 
 type ScanSource =
   | { kind: "pdf"; file: File; pdf: PDFDocumentProxy; loadingTask: PDFDocumentLoadingTask }
@@ -237,14 +80,6 @@ function studentSourceOf(codes: PageCodes): ScanReportRow["student"] {
 /** The exam's page count from the template a booklet was read with (a reprint may have another), else the newest. */
 function templatePagesOf(templates: readonly OmrTemplateCandidate[], fitted: string | undefined): number {
   return (templates.find((t) => t.hash === fitted) ?? templates[0])?.payload.pages.length ?? 0;
-}
-
-/** Stops an upload before anything of the failing step is saved: *locked* (no session key to seal with), *qrFailed* (the QR reader failed on consecutive pages). */
-export class IngestStopped extends Error {
-  constructor(readonly reason: "locked" | "qrFailed") {
-    super(`Scan upload stopped: ${reason}`);
-    this.name = "IngestStopped";
-  }
 }
 
 /** Consecutive pages the QR reader may fail on before the upload stops: a broken reader would make every page its own unmatched scan. */
@@ -501,106 +336,6 @@ class ScanPass {
       this.warnings.push({ kind: "omrFailed", fileName, error });
     }
   }
-}
-
-/** The student row a scan writes: a student already in the exam keeps every stored field (e-mail, list data, course link, per-exam overrides, ...) and the scan only fills an empty name, number or fallback code. The save replaces the whole sealed record, so starting from the scan would erase them. */
-export function mergeScannedStudent(existing: StudentRecord | undefined, scanned: StudentRecord): StudentRecord {
-  if (!existing) return scanned;
-  const { studentName, studentNumber, fallbackCode, ...identity } = scanned;
-  // Existing first so fields added later are never forgotten (issue #455); the scan's pseudonym and placeholders still win.
-  return {
-    ...existing,
-    ...identity,
-    studentName: existing.studentName || studentName,
-    studentNumber: existing.studentNumber || studentNumber,
-    fallbackCode: existing.fallbackCode || fallbackCode,
-  };
-}
-
-/** The student row a scan writes, or null when the stored row failed to decrypt: sealing the merge would replace its real payload with the scan's blanks. */
-export function studentToWrite(existing: StudentRecord | undefined, scanned: StudentRecord): StudentRecord | null {
-  return existing?.decryptFailed ? null : mergeScannedStudent(existing, scanned);
-}
-
-/** Assembles the booklet PDF (filling an earlier scan's placeholders when there is one), seals it and writes student, submission and OMR scores through their repositories. *known* holds the exam's students by join key; *templatePages* is the exam's page count when known. */
-export async function saveBooklet(
-  booklet: StudentBooklet,
-  deps: Pick<IngestDeps, "examId" | "getSessionKey">,
-  omrRun: OmrRunInfo,
-  omrResults: OmrReading[],
-  known: ReadonlyMap<string, StudentRecord> = new Map(),
-  more: { templatePages?: number; warnings?: IngestWarning[]; submissions?: readonly SubmissionRecord[]; pageCodes?: boolean; exam?: VersionedExam } = {},
-): Promise<{ submissionId: string; label: string } & Pick<Assembled, "placed" | "positions">> {
-  const { templatePages = 0, warnings = [], submissions = [], pageCodes = false, exam } = more;
-  const { examId } = deps;
-  const lib = await import("pdf-lib");
-  const key = deps.getSessionKey();
-  // Never stored unsealed or under a zero IV: the upload stops and its files can be uploaded again after unlocking.
-  if (!key) throw new IngestStopped("locked");
-  // The raw QR value never becomes a key or a plain column: it is keyed per exam and sealed into the identity (issue #177).
-  const pseudonym = await pseudonymFor(examId, booklet.pseudonymId);
-  const coded = booklet.pageRefs.some((r) => r.page !== undefined);
-  const extraOnly = onlyExtraPaper(booklet, pageCodes);
-  // Unset while the exam has one version or no code was read: the default version, as before versions.
-  const versionId = bookletVersionId(exam, booklet.versionLabel);
-  // New pages fill only a scan of their own version.
-  const sameVersion = (s: SubmissionRecord) => !versionId || !exam || versionIdOf(s, exam) === versionId;
-  // An `ID-x` scan joins the earlier scan of that unmatched student (`BookletCollector` reuses its raw); any other unmatched scan is new.
-  const joinable = !booklet.isUnmatched || idOfFallbackCode(booklet.fallbackCode) !== null;
-  const earlier = (coded || extraOnly) && joinable ? await submissionToJoin(examId, pseudonym.pseudonymHmac, key, submissions, true, sameVersion) : null;
-
-  const label = booklet.studentName || booklet.fallbackCode;
-  // The id first: the scan's ciphertext is bound to its submission (AAD, issue #178), and a missing-pages note links to it (issue #381).
-  const subId: string = earlier?.id ?? crypto.randomUUID();
-  // Read before anything of this submission is written: a joined scan's checked rows are merged, never overwritten.
-  const stored = earlier ? await scoreRepository.getBySubmissionId(examId, subId, key) : [];
-  // Typed points count as grading too (as `loadUngradedScan` decides): such a scan gets no tilt note and keeps its count.
-  const joined = earlier && { ...earlier, graded: earlier.graded || stored.some((row) => !row.omrMeta) };
-  const { scanBuffer, placed, positions, repeated, tiltedPages } = await assembleBooklet(lib, booklet, joined, templatePages, label, warnings, subId);
-
-  const { ct: scanCt, iv: scanIv } = await sealScan(subId, scanBuffer, key);
-
-  const scanned: StudentRecord = {
-    ...pseudonym,
-    examId,
-    fallbackCode: booklet.fallbackCode,
-    studentName: booklet.studentName,
-    studentNumber: booklet.studentNumber,
-    piiCt: new Uint8Array([0]),
-    piiIv: new Uint8Array(12),
-  };
-  const existing = known.get(await joinKey(scanned));
-  const mismatch = versionMismatch(exam, existing?.versionId, versionId, label);
-  if (mismatch) warnings.push(mismatch);
-  const student = studentToWrite(existing, scanned);
-  if (student) await saveStudentEncrypted(student, key);
-  else warnings.push({ kind: "studentUnreadable", student: label });
-
-  if (repeated.length) warnings.push({ kind: "repeatedPages", student: label, pages: repeated, graded: Boolean(joined?.graded) });
-  // Written once per booklet, not per MC question and pupil: hundreds of sequential requests in server mode.
-  const omrScores = omrResults
-    .filter((reading) => placed.has(reading.pageRef))
-    .map(({ result, pageStats, template }) => buildOmrScoreRecord(result, { id: crypto.randomUUID(), submissionId: subId, run: withTemplate(omrRun, template), pageStats }));
-  const toSave = earlier ? mergeCheckedRows(omrScores, stored) : omrScores;
-  // A joined scan's rows go first: if saving the scan then fails, a retry still finds its placeholders and reads them again. A new submission must exist before its rows.
-  if (earlier) await scoreRepository.saveMany(examId, subId, toSave, key);
-
-  await saveSubmissionEncrypted(
-    {
-      id: subId,
-      examId,
-      pseudonymHmac: pseudonym.pseudonymHmac,
-      pseudonymVersion: pseudonym.pseudonymVersion,
-      ...(versionId ? { versionId } : {}),
-      scanCt,
-      scanIv,
-      createdAt: earlier?.createdAt ?? new Date().toISOString(),
-    },
-    key,
-    { tilt: tiltedPages },
-  );
-  if (!earlier) await scoreRepository.saveMany(examId, subId, toSave, key);
-  return { submissionId: subId, label, placed, positions };
 }
 
 /** One OMR settings snapshot covers the whole batch. A storage failure throws with the earlier booklets already saved (no rollback); the caller reports it. */

@@ -43,7 +43,8 @@
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
-  import { ingestScans, IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
+  import { ingestScans } from "#lib/scan/ingest";
+  import { IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingestTypes";
   import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused, type ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
