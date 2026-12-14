@@ -97,7 +97,7 @@ export function exerciseEntry(ex: ExerciseRecord, name: string, dir: string, res
     options: ex.options ?? [],
     correctAnswers: ex.correctAnswers ?? [],
     penalty: ex.penalty,
-    maxPoints: parseExerciseScore(body) || ex.maxPoints || 0,
+    maxPoints: parseExerciseScore(body) ?? ex.maxPoints ?? 0,
     version: ex.version,
     path: dir,
     texFile: `${dir}/exercise.tex`,

@@ -85,6 +85,7 @@ export class LocalEngine {
         source: treeSource(this.api, this.config),
         loadEngineFile: engineLoader(this.config),
         formatCache: formatCache(this.config),
+        engineBuild: ENGINE_SUMS.get('xetex.wasm') ?? '',
         canvas: null,
         treeCache: false,
       });

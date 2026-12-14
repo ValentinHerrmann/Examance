@@ -100,7 +100,7 @@
     else isSavingRight = true;
     error = "";
     try {
-      const updatedMaxPoints = parseExerciseScore(latex);
+      const updatedMaxPoints = parseExerciseScore(latex) ?? 0;
       // The answer key follows the edited LaTeX, or the stored one would score the old options.
       const updatedRecord: ExerciseRecord = normalizeMcExercise({
         ...ex,

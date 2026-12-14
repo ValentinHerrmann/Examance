@@ -231,6 +231,18 @@ Programmieren einen Tisch. \\BE
     assert parse_exercise_score(snippet_2) == 1.0
 
 
+def test_parse_exercise_score_matches_client_fixture() -> None:
+    """Same cases as frontend/tests/scoreParser.test.ts: one score semantics on both sides."""
+    import json
+    from pathlib import Path
+
+    from app.services.latex_score import parse_exercise_score
+
+    cases = json.loads((Path(__file__).parent / "fixtures" / "exercise_scores.json").read_text(encoding="utf-8"))
+    for case in cases:
+        assert parse_exercise_score(case["latex"]) == case["score"], case["name"]
+
+
 @pytest.mark.asyncio
 async def test_compile_latex_auto_wraps_snippet() -> None:
     import tempfile

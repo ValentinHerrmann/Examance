@@ -23,7 +23,7 @@
     onQuickEdit
   }: Props = $props();
 
-  let modalScore = $derived(parseExerciseScore(previewModalEx.latexBody || "") || previewModalEx.maxPoints || 0);
+  let modalScore = $derived(parseExerciseScore(previewModalEx.latexBody) ?? previewModalEx.maxPoints ?? 0);
 </script>
 
 <Modal open={true} size="large" onClose={onClose}>

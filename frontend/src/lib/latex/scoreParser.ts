@@ -4,8 +4,9 @@ import { usesAlphaLabels } from "#lib/grading/mcGroupLabels";
 import { parseExerciseStructure } from "#lib/latex/exerciseStructure";
 import { markSource } from "#lib/latex/sourceMap";
 
-export function parseExerciseScore(latex: string): number {
-  if (!latex) return 0;
+/** The LaTeX's score; null without LaTeX, so callers fall back to the stored maximum with `??` and a fixed 0 stays 0. */
+export function parseExerciseScore(latex: string | null | undefined): number | null {
+  if (!latex) return null;
   return parseExerciseStructure(latex).score;
 }
 
@@ -22,7 +23,7 @@ const TEX_ESCAPE_MAP: Record<string, string> = {
   "^": String.raw`\textasciicircum{}`
 };
 
-/** Escapes LaTeX special characters in plain user text (e.g. titles) before interpolating it into a command argument. Mirrors `escape_tex` in backend/app/services/latex.py. Do NOT use on fields that are raw LaTeX by design (latexBody). */
+/** Escapes LaTeX special characters in plain user text (e.g. titles) before interpolating it into a command argument. Do NOT use on fields that are raw LaTeX by design (latexBody). */
 export function escapeLatex(text: string | undefined | null): string {
   if (!text) return "";
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);

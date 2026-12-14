@@ -78,7 +78,7 @@
 
   function groupPoints(group: McGroup): number {
     return memberExercises(group).reduce(
-      (sum, ex) => sum + (parseExerciseScore(ex.latexBody || "") || ex.maxPoints || 0),
+      (sum, ex) => sum + (parseExerciseScore(ex.latexBody) ?? ex.maxPoints ?? 0),
       0,
     );
   }

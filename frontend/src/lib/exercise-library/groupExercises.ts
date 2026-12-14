@@ -50,7 +50,7 @@ export function resyncVariantLabel(v: ResyncVariant, prefer: "own" | "source"): 
 /** Points of one exercise: the LaTeX score wins, the stored maximum is the fallback. */
 export function variantPoints(source: VariantMember | ExerciseRecord): number {
   const ex = "ex" in source ? source.ex : source;
-  return parseExerciseScore(ex.latexBody || "") || ex.maxPoints || 0;
+  return parseExerciseScore(ex.latexBody) ?? ex.maxPoints ?? 0;
 }
 
 /** The variant key `key` takes in `group`: unchanged when free, else the first free "key (n)"; a missing key counts as `_General`. */

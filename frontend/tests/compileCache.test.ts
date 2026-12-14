@@ -14,6 +14,7 @@ import {
   type CompileCacheKey,
 } from '../src/lib/latex/compileCache';
 import * as compilerModule from '../src/lib/latex/compiler';
+import { exerciseResourceRepository } from '../src/lib/repositories/exerciseResourceRepository';
 import type { CompileResult } from '../src/lib/latex/compiler';
 import type { LatexResourceFile } from '../src/lib/latex/resources';
 
@@ -275,6 +276,22 @@ describe('compileCache', () => {
 
       // Third run with modified LaTeX: cache miss -> compiles again
       await compileWithCache(key, source + ' extra', true);
+      expect(compileSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('compiles again on the server when an exercise file was replaced under the same name (#470)', async () => {
+      const compileSpy = vi
+        .spyOn(compilerModule, 'compileLatex')
+        .mockResolvedValue({ pdfBytes: new Uint8Array([0x25]), usedFallback: false, engineUsed: 'server' });
+      const signature = vi.spyOn(exerciseResourceRepository, 'stagedSignature').mockResolvedValue('row-1:fig.png:10:0');
+      const key: CompileCacheKey = { kind: 'exam', id: 'exam-files', variant: 'angabe' };
+      const opts = { resourceExerciseIds: ['ex-1'] };
+
+      await compileWithCache(key, 'doc', false, undefined, opts);
+      expect((await compileWithCache(key, 'doc', false, undefined, opts)).fromCache).toBe(true);
+
+      signature.mockResolvedValue('row-2:fig.png:10:0');
+      expect((await compileWithCache(key, 'doc', false, undefined, opts)).fromCache).toBeFalsy();
       expect(compileSpy).toHaveBeenCalledTimes(2);
     });
 

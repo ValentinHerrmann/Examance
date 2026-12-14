@@ -69,7 +69,7 @@ export function buildExerciseInputs(
     .join("\n\n");
 }
 
-/** Full exam document. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
+/** Full exam document; header fields are plain text and escaped, only `infoText` is raw LaTeX. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
 export function buildExamLatex(
   exam: ExamRecord,
   exerciseInputs: string,
@@ -80,17 +80,17 @@ export function buildExamLatex(
   const doc = String.raw`\documentclass[${classOptions(exam)}]{article}
 \usepackage[${withExamOptions(options, exam, { fill })}]{sty/Schulaufgabe}${pageCodeDefinitions(exam, options)}
 \Info{${exam.infoText || ""}}
-\Fach{${exam.fach || "Informatik"}}
-\Lehrernachname{${exam.lehrernachname || ""}}
+\Fach{${escapeLatex(exam.fach || "Informatik")}}
+\Lehrernachname{${escapeLatex(exam.lehrernachname)}}
 \usepackage{fontspec}
 \usetikzlibrary{shapes.geometric, arrows}
 \neverindent
 \WarningsOff
 \begin{document}
-\Testart{${exam.testart || "Kurzarbeit"}}
-\Klasse{${examCourse(exam)}}
-\Datum{${printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam)}}
-\Nr{${exam.nr || "1"}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
+\Testart{${escapeLatex(exam.testart || "Kurzarbeit")}}
+\Klasse{${escapeLatex(examCourse(exam))}}
+\Datum{${escapeLatex(printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam))}}
+\Nr{${escapeLatex(exam.nr || "1")}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
 
 ${exerciseInputs}
 ${extraNotesLatex(exam.extraNotes)}

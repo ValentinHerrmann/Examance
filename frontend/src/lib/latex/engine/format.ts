@@ -33,8 +33,8 @@ export function dumpSource(preamble: string): string {
   return BEFORE_DUMP + preamble + AFTER_DUMP;
 }
 
-/** The format's name: tree version, assets, the wrapper and the preamble, like the server's `format_key`. */
-export async function formatKey(treeVersion: string, assetsDigest: string, preamble: string): Promise<string> {
-  const hex = await sha256Hex(new TextEncoder().encode(`${treeVersion}\0${assetsDigest}\0${BEFORE_DUMP}${AFTER_DUMP}\0${preamble}`));
+/** The format's name: tree version, engine build, assets, the wrapper and the preamble, like the server's `format_key`; a rebuilt xetex.wasm cannot load an older dump (#470). */
+export async function formatKey(treeVersion: string, engineBuild: string, assetsDigest: string, preamble: string): Promise<string> {
+  const hex = await sha256Hex(new TextEncoder().encode(`${treeVersion}\0${engineBuild}\0${assetsDigest}\0${BEFORE_DUMP}${AFTER_DUMP}\0${preamble}`));
   return `p${hex.slice(0, 39)}`;
 }

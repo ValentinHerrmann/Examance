@@ -158,6 +158,11 @@ export class LazyTree implements Tree {
     for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) this.dirs.add(path.slice(0, i));
   }
 
+  /** Drops a file `add` put there (a format the engine refused). */
+  remove(path: string): void {
+    this.extra.delete(path);
+  }
+
   load(path: string): Promise<Uint8Array> {
     const hit = this.cached(path);
     if (hit) return Promise.resolve(hit);

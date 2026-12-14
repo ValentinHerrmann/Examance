@@ -4,6 +4,7 @@ import { DEFAULT_MC_GROUP_SCORING_TEXT } from '../src/lib/exam/mcGroupStaging';
 import { buildExerciseInputs } from '../src/lib/exam/examDocument';
 import type { ExerciseRecord } from '../src/lib/db/schema';
 import type { ExamItemRef } from '../src/lib/exam/examContext';
+import scoreFixtures from '../../backend/tests/fixtures/exercise_scores.json';
 
 describe('LaTeX Score Parser (parseExerciseScore)', () => {
   it('parses \\Lmulti tags as 1.0 point each', () => {
@@ -57,9 +58,13 @@ Teil A \\BE
     expect(parseExerciseScore(latex)).toBe(5);
   });
 
-  it('returns 0 for empty or tagless latex', () => {
-    expect(parseExerciseScore('')).toBe(0);
+  it('returns null without latex and 0 for tagless latex', () => {
+    expect(parseExerciseScore('')).toBeNull();
     expect(parseExerciseScore('Just text without score tags')).toBe(0);
+  });
+
+  it.each(scoreFixtures.map((f) => [f.name, f] as const))('scores like the backend parser: %s', (_name, f) => {
+    expect(parseExerciseScore(f.latex) ?? 0).toBe(f.score);
   });
 });
 

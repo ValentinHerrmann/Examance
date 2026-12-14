@@ -28,6 +28,19 @@ describe('buildExamLatex font size (issue #402)', () => {
   });
 });
 
+describe('buildExamLatex header fields (#470)', () => {
+  it('escapes plain-text header fields and keeps the info text raw', () => {
+    const exam = { ...base, fach: 'Wirtschaft & Recht', lehrernachname: 'Müller_Söhne', testart: '100% Test', nr: '#2', course: 'Q{11}', datum: '05.11.', infoText: '\\item $x^2$' };
+    const tex = buildExamLatex(exam, '', 'sans,punkte', []);
+    expect(tex).toContain('\\Fach{Wirtschaft \\& Recht}');
+    expect(tex).toContain('\\Lehrernachname{Müller\\_Söhne}');
+    expect(tex).toContain('\\Testart{100\\% Test}');
+    expect(tex).toContain('\\Nr{\\#2}');
+    expect(tex).toContain('\\Klasse{Q\\{11\\}}');
+    expect(tex).toContain('\\Info{\\item $x^2$}');
+  });
+});
+
 describe('buildExamLatex extra notes', () => {
   it('ends the body with \\ExamNotes, after the exercises', () => {
     const exam = { ...base, extraNotes: { title: 'Platz & mehr_', description: 'Hinweis', minHeightCm: 4, maxHeightCm: 12 } };

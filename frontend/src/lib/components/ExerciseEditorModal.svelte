@@ -457,7 +457,7 @@
                 title={$t("exercises.structure.openTitle")}
               >
                 <span class="hidden @7xl:inline">{$t("exercises.structure.title")}</span>
-                <Badge severity="primary" size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(parseExerciseScore(editorLatexBody)) })}</Badge>
+                <Badge severity="primary" size="xs">{$t("exercises.structure.scoreBadge", { score: $fmt.number(parseExerciseScore(editorLatexBody) ?? 0) })}</Badge>
               </Button>
               <Button
                 size="sm"
@@ -520,7 +520,7 @@
               <Icon icon={faCode} class="shrink-0 text-base" />
               <span
                 class="whitespace-nowrap text-xs font-semibold @3xl:[writing-mode:vertical-rl] @3xl:rotate-180"
-              >{$t("exercises.editor.latexPanelCollapsedLabel", { score: parseExerciseScore(editorLatexBody) })}</span>
+              >{$t("exercises.editor.latexPanelCollapsedLabel", { score: parseExerciseScore(editorLatexBody) ?? 0 })}</span>
             </button>
           {/if}
         </div>
