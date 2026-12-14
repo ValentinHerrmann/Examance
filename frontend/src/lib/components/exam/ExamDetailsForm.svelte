@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ExamApi } from "#lib/api/schemas";
   import { onDestroy, untrack } from "svelte";
   import { createAutosave, IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
   import { get } from "svelte/store";
@@ -83,7 +84,7 @@
     if (retentionError(values.retentionUntil)) values.retentionUntil = saved.retentionUntil;
     if (JSON.stringify(values) === JSON.stringify(saved)) return;
     // Sent even when empty: "" is how the server learns the topic was cleared.
-    const raw = await api.patch<unknown>(
+    const raw = await api.patch<ExamApi>(
       `/exams/${exam.id}`,
       {
         title: values.title,

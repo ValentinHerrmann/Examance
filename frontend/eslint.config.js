@@ -11,6 +11,7 @@ export default [
       '.svelte-kit/',
       'node_modules/',
       'static/',
+      'src/lib/api/schema.d.ts',
       'coverage/',
       'playwright-report/',
       'test-results/',
