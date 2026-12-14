@@ -200,6 +200,47 @@ async def test_deleted_resource_comes_back(client: AsyncClient, db: AsyncSession
     assert [r["filename"] for r in listed] == ["fig.png"]
 
 
+async def test_table_order_puts_every_parent_first() -> None:
+    """Regression for issue #451: a child table restored before its parent is skipped as `parent_missing`."""
+    position = {name: i for i, name in enumerate(trash.TABLE_ORDER)}
+    for name in trash.TABLE_ORDER:
+        for fk in trash._table(name).foreign_key_constraints:
+            parent = fk.referred_table.name
+            if parent in position and parent != name:
+                assert position[parent] < position[name], f"{parent} must come before {name}"
+
+
+async def test_deleted_exercise_comes_back_into_its_exams(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #451: the exercise came back without its exam links."""
+    await sign_in(client, db, unique_email("trash-451"))
+    ex = await client.post(
+        "/api/v1/exercises", json={"name": "Aufgabe", "latex_body": "x", "max_points": 1}
+    )
+    assert ex.status_code == 201, ex.text
+    ex_id = ex.json()["id"]
+    exam = await client.post(
+        "/api/v1/exams",
+        json={
+            "title": "Schulaufgabe",
+            "retention_until": "2027-12-31",
+            "exercise_links": [{"exercise_id": ex_id, "order_index": 1}],
+        },
+    )
+    assert exam.status_code == 201, exam.text
+    linked_url = f"/api/v1/exams/{exam.json()['id']}/exercises"
+    assert (await client.delete(f"/api/v1/exercises/{ex_id}")).status_code == 204
+    assert (await client.get(linked_url)).json() == []
+
+    (group,) = await _groups(client)
+    restored = await client.post(f"/api/v1/trash/{group['group_id']}/restore")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["skipped"] == []
+    assert restored.json()["restored"] == {"exercises": 1, "exam_exercises": 1}
+    assert [e["id"] for e in (await client.get(linked_url)).json()] == [ex_id]
+
+
 async def test_foreign_and_unknown_groups_are_the_same_404(
     client: AsyncClient, db: AsyncSession
 ) -> None:

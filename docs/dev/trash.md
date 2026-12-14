@@ -46,7 +46,7 @@ Snapshot builders are `snapshot_*` in the service. They only read; the router th
 `POST /trash/{group_id}/restore` runs `trash.restore` in one transaction:
 
 1. All entries of the group are decoded. If any touches a result table (`student_identities`, `scan_submissions`, `exercise_scores`) the account needs the `server_results` feature (`403 ERR_FEATURE_NOT_ALLOWED`); restoring results is a result write. A group without result rows (exercises, logos, an exam without results) has no gate.
-2. Rows are inserted in `TABLE_ORDER` (parents first). A restore **never overwrites** a live row. Skips are reported, not errors:
+2. Rows are inserted in `TABLE_ORDER` (parents first; exercises and their files come before the exam tables, so a restored exercise gets its exam links back, issue #451). A restore **never overwrites** a live row. Skips are reported, not errors:
 
 | Reason | Meaning |
 |---|---|

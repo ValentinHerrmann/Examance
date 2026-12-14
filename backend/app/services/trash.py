@@ -59,17 +59,17 @@ from app.services import blob_store, exam_statistics
 from app.services.capabilities import require_server_results_writable
 from app.services.tokens import rowcount
 
-# Parents before children: restore inserts in this order, delete runs it backwards.
+# Parents before children (exercises before their exam links): restore inserts in this order, delete runs it backwards.
 TABLE_ORDER: tuple[str, ...] = (
     "courses",
     "exams",
+    "exercises",
+    "exercise_resources",
     "exam_versions",
     "exam_mc_groups",
     "exam_exercises",
     "exam_logos",
     "omr_template_pins",
-    "exercises",
-    "exercise_resources",
     "student_identities",
     "scan_submissions",
     "exercise_scores",
