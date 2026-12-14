@@ -2,6 +2,9 @@
 
 import { rememberServerVersion } from '#lib/services/pseudonymRekey';
 import { defaultRetentionUntil } from '#lib/exam/retention';
+import { today } from '#lib/courses/enrolment';
+import { stepChecksField } from '#lib/exam/examChecks';
+import { examRepository } from '#lib/repositories/examRepository';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { isTransientError } from '#lib/services/offlineQueue';
@@ -231,9 +234,11 @@ function examBody(
     order_index: g.orderIndex ?? 1,
   }));
   // An imported exam keys its pseudonyms from the start; the importer re-keys the archived ones into it (issue #177).
-  const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
-  // ZIP exports carry no retention date; a fresh exam gets a new exam's default.
-  if (!body.retention_until) {
+  // The ticks travel with the create (the mapper leaves them to their own write); the flags follow in `importExam`.
+  const stepChecks = stepChecksField(exam.stepChecks);
+  const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), ...(stepChecks ? { step_checks: stepChecks } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
+  // ZIP exports carry no retention date and an old archive's date may have passed (the server refuses it): both get a new exam's default.
+  if (!body.retention_until || body.retention_until < today()) {
     body.retention_until = defaultRetentionUntil();
     exam.retentionUntil = body.retention_until; // the local mirror (`applyArchive`) writes the same date
   }
@@ -265,6 +270,7 @@ async function importExam(
     return;
   }
   rememberServerVersion(created.id, 2);
+  if (exam.isFavorite || exam.archivedAt) await restoreFlags(created.id, exam, label, errors);
   if (exam.id) {
     createdExamIds.add(exam.id);
     if (created.id !== exam.id) idMap.set(exam.id, created.id);
@@ -273,6 +279,15 @@ async function importExam(
   const examOutcome = exam.id && created.id !== exam.id ? 'newId' : 'created';
   bump(report, 'exams', decided.get(exam.id) ?? examOutcome);
   for (const g of groups) bump(report, 'mcGroups', decided.get(g.id) ?? 'created');
+}
+
+/** The overview flags, which a create does not take; a failure is reported and the exam kept. */
+async function restoreFlags(id: string, exam: ExamRecord, label: string, errors: string[]): Promise<void> {
+  try {
+    await examRepository.saveFlags(id, { isFavorite: exam.isFavorite === true, archived: !!exam.archivedAt });
+  } catch (err) {
+    errors.push(`Exam "${label}": ${describeError(err)}`);
+  }
 }
 
 /** 2. Exams with exercise links and MC groups inline (POST /exams persists all three). MC group ids are re-minted per import (see `mcGroupIdMap`) to avoid 409s on re-import. */

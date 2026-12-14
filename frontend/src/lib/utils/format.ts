@@ -16,7 +16,9 @@ export function intlLocale(activeLocale: Locale = get(locale)): string {
 type DateInput = Date | string | number;
 
 function toDate(value: DateInput): Date | null {
-    const date = value instanceof Date ? value : new Date(value);
+    // A bare YYYY-MM-DD is a calendar day: read it as local noon, never UTC midnight (the day before west of UTC).
+    const local = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value;
+    const date = local instanceof Date ? local : new Date(local);
     return Number.isNaN(date.getTime()) ? null : date;
 }
 

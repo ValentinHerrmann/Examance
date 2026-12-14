@@ -124,6 +124,33 @@ describe('examRepository mapping & saving', () => {
     expect(mapped.retentionUntil).toBe('2027-08-14');
   });
 
+  // Regression (#476): the mapper invented a retention date (which a save then sent over the server's), lost a camelCase `resultsPurgedAt`, collapsed a cleared info text and re-split a cleared duration.
+  it('round-trips a record without inventing or losing fields', () => {
+    const partial = mapApiToExamRecord({ id: 'ex-p', title: 'Header only' });
+    expect(partial.retentionUntil).toBeUndefined();
+    expect(partial.createdAt).toBeUndefined();
+    expect(partial.compilationStatus).toBeUndefined();
+    expect('retention_until' in JSON.parse(JSON.stringify(mapExamRecordToApi(partial)))).toBe(false);
+
+    const stored = mapApiToExamRecord({ id: 'ex-s', title: 'Stored', resultsPurgedAt: '2026-01-01T00:00:00Z', infoText: '', datum: '20.05.2025 (30 Min)', durationMinutes: 30 });
+    expect(stored.resultsPurgedAt).toBe('2026-01-01T00:00:00Z');
+    expect(stored.infoText).toBe('');
+    expect(mapExamRecordToApi(stored).info_text).toBe('');
+
+    const cleared = mapExamRecordToApi({ ...stored, datum: '20.05.2025 (30 Min)', durationMinutes: null });
+    expect(cleared).toMatchObject({ datum: '20.05.2025 (30 Min)', duration_minutes: null });
+    // A pre-#265 archive record has no duration field: its bracket is still split.
+    const { durationMinutes: _d, ...legacy } = stored;
+    expect(mapExamRecordToApi({ ...legacy, datum: '20.05.2025 (30 Min)' })).toMatchObject({ datum: '20.05.2025', duration_minutes: 30 });
+  });
+
+  it('maps a malformed version label and writing space without "undefined" or NaN', () => {
+    const mapped = mapApiToExamRecord({ id: 'ex-v', title: 'V', versions: [{ id: 'v1' }], extra_notes: { title: 'Platz' } });
+    expect(mapped.versions?.[0].label).toBe('');
+    expect(Number.isNaN(mapped.extraNotes?.minHeightCm)).toBe(false);
+    expect(Number.isNaN(mapped.extraNotes?.maxHeightCm)).toBe(false);
+  });
+
   it('getAll throws on a failed server read in all-server mode (an empty list would feed export and erasure)', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'server' });
     (api.get as any).mockRejectedValue(new Error('offline'));

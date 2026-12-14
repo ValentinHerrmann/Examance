@@ -3,6 +3,7 @@
   import type { ExamRecord } from '#lib/db/schema';
   import type { RetentionCheckResult } from '#lib/gdpr/retention';
   import { saveExamEncrypted } from '#lib/db/dbEncryption';
+  import { defaultRetentionUntil } from '#lib/exam/retention';
   import { sessionStore } from '#lib/stores/session';
   import { t, translate } from "#lib/i18n";
   import { Modal, Button } from "#lib/components/ui";
@@ -23,7 +24,7 @@
   async function extend() {
     busy = true;
     error = "";
-    const retentionUntil = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
+    const retentionUntil = defaultRetentionUntil();
     try {
       // A copy: the list's record stays untouched if the save fails.
       await saveExamEncrypted({ ...expiredExam.exam, retentionUntil }, get(sessionStore).sessionKey);

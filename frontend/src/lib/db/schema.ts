@@ -136,7 +136,8 @@ export interface ExamRecord extends MaybeUndecryptable {
   isFavorite?: boolean;
   /** ISO time the exam was archived; absent = not archived. */
   archivedAt?: string;
-  retentionUntil: string;  // ISO date string
+  /** ISO date; absent only on a partial copy (proposal header, old payload), never invented by the mapper. */
+  retentionUntil?: string;
   /** Set by the server once retention erased this exam's results; its kept statistics are then never rebuilt (issue #238). */
   resultsPurgedAt?: string;
   /** Shared with every account of the installation (issue #251); written only through `lib/api/examSharing.ts`. */
@@ -146,8 +147,8 @@ export interface ExamRecord extends MaybeUndecryptable {
   shareAskedAt?: string;
   /** The shared exam this one was forked from (its direct parent); absent for an original. */
   copiedFromExamId?: string;
-  compilationStatus: 'pending' | 'compiled' | 'failed';
-  createdAt: string;
+  compilationStatus?: 'pending' | 'compiled' | 'failed';
+  createdAt?: string;
   isDirty?: boolean;
   /** AES-256-GCM encrypted payload containing title, metadata, & LaTeX templates. */
   payloadCt?: Uint8Array;

@@ -47,7 +47,7 @@ describe('RetentionModal (#449)', () => {
     await settle();
     const saved = saveExamEncrypted.mock.calls[0][0];
     expect(saved).not.toBe(exam);
-    expect(saved.retentionUntil > '2020-01-01').toBe(true);
+    expect(saved.retentionUntil! > '2020-01-01').toBe(true);
     expect(exam.retentionUntil).toBe('2020-01-01');
     expect(onExtended).toHaveBeenCalledTimes(1);
   });

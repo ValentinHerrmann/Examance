@@ -14,6 +14,7 @@ import { newTrashGroup, trashHeaders, type DeleteOptions } from '#lib/trash/grou
 import { captureLocal, storedExamRows } from '#lib/trash/localTrash';
 import type { StepChecks } from '#lib/exam/examChecks';
 import { emitExamChanged } from '#lib/stores/examChanges';
+import { defaultRetentionUntil } from '#lib/exam/retention';
 
 export interface ExamStructure {
   links: ExamExerciseRecord[];
@@ -172,11 +173,10 @@ export const examRepository = {
   },
 
   /** Copies an exam's header, settings and exercise links (never its results) into a new exam. Online-only like the create flow's server round trip; returns the new exam. */
-  async duplicate(id: string, retentionDays = 365): Promise<ExamRecord> {
-    const retentionUntil = new Date(Date.now() + retentionDays * 86400000).toISOString().slice(0, 10);
+  async duplicate(id: string): Promise<ExamRecord> {
     const raw = await api.post<any>(
       `/exams/${id}/duplicate`,
-      { retention_until: retentionUntil, ...NEW_EXAM },
+      { retention_until: defaultRetentionUntil(), ...NEW_EXAM },
       { silentError: true }
     );
     return mapApiToExamRecord(raw);

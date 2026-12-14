@@ -1,7 +1,7 @@
-/** The one API <-> ExamRecord mappers, pure so the agent bridge (issue #361) can use them. */
+/** The one API <-> ExamRecord mappers, pure so the agent bridge (issue #361) can use them; step checks, flags and sharing state have their own writes and are never sent by `mapExamRecordToApi`. */
 import { printSettingsOf } from '#lib/exam/printLayout';
 import { serverVersion } from '#lib/crypto/pseudonymCore';
-import type { ExamRecord, ExamVersion, ExtraNotes } from '#lib/db/schema';
+import { DEFAULT_EXTRA_NOTES, type ExamRecord, type ExamVersion, type ExtraNotes } from '#lib/db/schema';
 import { stepChecksField } from '#lib/exam/examChecks';
 import { splitLegacyDatum } from '#lib/utils/examLabel';
 
@@ -15,7 +15,7 @@ function versionsField(value: unknown): ExamVersion[] | undefined {
   return value.map((v: any, idx: number) => ({
     id: String(v.id),
     kind: v.kind === 'retake' ? 'retake' : 'group',
-    label: String(v.label),
+    label: String(v.label ?? ''),
     orderIndex: v.order_index ?? v.orderIndex ?? idx,
     datum: v.datum ?? null,
     pageBreaks: pageBreaksField(v.page_breaks !== undefined ? v.page_breaks : v.pageBreaks),
@@ -41,8 +41,8 @@ function extraNotesField(value: any): ExtraNotes | null | undefined {
   return {
     title: String(value.title ?? ''),
     description: String(value.description ?? ''),
-    minHeightCm: Number(value.min_height_cm ?? value.minHeightCm),
-    maxHeightCm: Number(value.max_height_cm ?? value.maxHeightCm),
+    minHeightCm: Number(value.min_height_cm ?? value.minHeightCm ?? DEFAULT_EXTRA_NOTES.minHeightCm),
+    maxHeightCm: Number(value.max_height_cm ?? value.maxHeightCm ?? DEFAULT_EXTRA_NOTES.maxHeightCm),
     // Only off is stored: absent means on, so blocks saved before issue #228 read the same.
     ...(value.fill === false ? { fill: false } : {}),
   };
@@ -103,7 +103,8 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     fach: raw.fach,
     topic: raw.topic ?? undefined,
     lehrernachname: raw.lehrernachname,
-    infoText: raw.info_text || raw.infoText,
+    // `??`, not `||`: "" (cleared) must survive a round trip, undefined leaves the server's value alone.
+    infoText: raw.info_text ?? raw.infoText ?? undefined,
     gradingKey: raw.grading_key || raw.gradingKey,
     versions: versionsField(raw.versions),
     // Only a copy sealed before versions carries breaks of its own; `versionsOf` reads them as version A's.
@@ -114,12 +115,13 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     pseudonymVersion: raw.pseudonymVersion === 2 ? 2 : serverVersion(raw),
     extraNotes: extraNotesField(raw.extra_notes !== undefined ? raw.extra_notes : raw.extraNotes),
     stepChecks: stepChecksField(raw.step_checks !== undefined ? raw.step_checks : raw.stepChecks),
-    latexPreamble: raw.latex_preamble || raw.latexPreamble,
-    latexTemplate: raw.latex_template || raw.latexTemplate,
-    retentionUntil: raw.retention_until || raw.retentionUntil || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
-    compilationStatus: raw.compilation_status || raw.compilationStatus || 'pending',
-    createdAt: raw.created_at || raw.createdAt || new Date().toISOString(),
-    ...(raw.results_purged_at ? { resultsPurgedAt: raw.results_purged_at } : {}),
+    latexPreamble: raw.latex_preamble ?? raw.latexPreamble ?? undefined,
+    latexTemplate: raw.latex_template ?? raw.latexTemplate ?? undefined,
+    // Never invented: a made-up retention date would overwrite the server's on the next save; create sites fill `defaultRetentionUntil()`.
+    retentionUntil: raw.retention_until || raw.retentionUntil || undefined,
+    compilationStatus: raw.compilation_status || raw.compilationStatus || undefined,
+    createdAt: raw.created_at || raw.createdAt || undefined,
+    ...((raw.results_purged_at ?? raw.resultsPurgedAt) ? { resultsPurgedAt: raw.results_purged_at ?? raw.resultsPurgedAt } : {}),
     isFavorite: (raw.is_favorite ?? raw.isFavorite) === true,
     ...((raw.archived_at ?? raw.archivedAt) ? { archivedAt: raw.archived_at ?? raw.archivedAt } : {}),
     ...sharingFields(raw),
@@ -174,6 +176,8 @@ export function mapApiToExamSummary(raw: any): ExamSummary {
 export const NEW_EXAM = { pseudonym_version: 2 } as const;
 
 export function mapExamRecordToApi(exam: ExamRecord): any {
+  // Only a record without the field (a pre-#265 archive) is split; a cleared duration (null) stays cleared.
+  const datum = exam.durationMinutes === undefined ? datumFields(exam) : { datum: exam.datum, durationMinutes: exam.durationMinutes };
   return {
     id: exam.id,
     title: exam.title || 'Unbenannte Prüfung',
@@ -183,8 +187,8 @@ export function mapExamRecordToApi(exam: ExamRecord): any {
     course: exam.course ?? "",
     // Undefined leaves the stored link alone, null unlinks it (issue #374).
     ...(exam.courseId === undefined ? {} : { course_id: exam.courseId }),
-    datum: datumFields(exam).datum,
-    duration_minutes: datumFields(exam).durationMinutes,
+    datum: datum.datum,
+    duration_minutes: datum.durationMinutes,
     reading_minutes: exam.readingMinutes ?? null,
     nr: exam.nr,
     fach: exam.fach,

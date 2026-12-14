@@ -111,6 +111,29 @@ describe('.bgproj Archive Packer and Unpacker', () => {
     expect(restoredStudents[0].fallbackCode).toBe('A-X7K2M9');
   });
 
+  // Regression (#476): a passed retention date was sent as is (the server refuses it), and ticks, favourite and archived state were dropped.
+  it('imports an old archive with a new retention date and keeps ticks and flags', async () => {
+    const examId = 'exam-old';
+    await saveExamEncrypted({ ...exam(examId, 'Old Exam'), retentionUntil: '2020-01-01' }, testKey);
+    const tick = { at: '2020-01-01T10:00:00Z', stamp: 's1' };
+    Object.assign(fakeServer.state.exams.get(examId)!, {
+      retention_until: '2020-01-01',
+      is_favorite: true,
+      archived_at: '2020-02-01T00:00:00Z',
+      step_checks: { print: { exam: tick } },
+    });
+
+    const packedBytes = await packBlob(testPassword);
+    fakeServer.reset();
+    expect((await unpackProject(packedBytes, testPassword)).errors).toEqual([]);
+
+    const restored = fakeServer.state.exams.get(examId)!;
+    expect(checkRetention(restored.retention_until).isExpired).toBe(false);
+    expect(restored.is_favorite).toBe(true);
+    expect(restored.archived_at).toBeTruthy();
+    expect(restored.step_checks.print.exam).toEqual(tick);
+  });
+
   it('preserves exercise-exam junction links on pack and unpack round-trip', async () => {
     const examId = 'exam-uuid-2';
     const exerciseId = 'exercise-uuid-1';
