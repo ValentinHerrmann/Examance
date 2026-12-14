@@ -47,7 +47,7 @@ from app.services.overview_flags import archived_since
 listing = APIRouter()
 router = APIRouter()
 
-#: Columns `PATCH /exercises/{id}` copies as sent; a null keeps the stored value unless the column is clearable.
+#: Columns `PATCH /exercises/{id}` copies as sent; a null keeps the stored value.
 _PLAIN_UPDATE_FIELDS = {
     "name",
     "topic_tag",
@@ -59,8 +59,6 @@ _PLAIN_UPDATE_FIELDS = {
     "correct_answers",
     "penalty",
 }
-#: Nullable columns an explicit null clears; name, LaTeX, question type and penalty are never cleared.
-_CLEARABLE_FIELDS = {"topic_tag", "grade", "subject", "variant_key", "correct_answers"}
 
 
 async def _lock_current(ex: Exercise, teacher: Teacher, db: AsyncSession) -> ExerciseGroup:
@@ -240,7 +238,7 @@ async def update_exercise(
     """Update a library exercise in place."""
     sent = body.model_dump(exclude_unset=True, include=_PLAIN_UPDATE_FIELDS)
     for name, value in sent.items():
-        if value is not None or name in _CLEARABLE_FIELDS:
+        if value is not None:
             setattr(ex, name, value)
     # Points follow the LaTeX only when there is some: an empty body used to reset max_points to 0, which zeroed every score scale of an exercise saved without code.
     if body.latex_body:

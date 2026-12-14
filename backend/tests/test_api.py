@@ -1009,39 +1009,3 @@ async def test_exercise_writes_reject_values_the_columns_cannot_hold(
         f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"name": "x" * 201}
     )
     assert group.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_exercise_patch_clears_nullable_fields_on_explicit_null(
-    client: AsyncClient, db: AsyncSession
-) -> None:
-    await _create_teacher_and_login(client, db, f"ex-clear-{uuid.uuid4().hex[:8]}@example.com")
-    created = await client.post(
-        "/api/v1/exercises",
-        json={"name": "Clear me", "grade": "7", "subject": "Math", "variant_key": "A", "penalty": 0.5},
-    )
-    assert created.status_code == 201, created.text
-    ex = created.json()
-
-    # An absent field keeps its value; an explicit null clears nullable fields only.
-    resp = await client.patch(
-        f"/api/v1/exercises/{ex['id']}",
-        json={"grade": None, "subject": None, "variant_key": None, "name": None, "penalty": None},
-    )
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["grade"] is None
-    assert body["subject"] is None
-    assert body["variant_key"] is None
-    assert body["name"] == "Clear me"
-    assert body["penalty"] == 0.5
-
-    # A flags-only group PATCH reads the group back unchanged: the clear cascaded onto it.
-    group_resp = await client.patch(
-        f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"is_favorite": False}
-    )
-    assert group_resp.status_code == 200, group_resp.text
-    group = group_resp.json()
-    assert group["grade"] is None
-    assert group["subject"] is None
-    assert group["name"] == "Clear me"

@@ -83,17 +83,14 @@ async def group_of(ex: Exercise, teacher: Teacher, db: AsyncSession) -> Exercise
     return group
 
 
-def metadata_changes(body: ExerciseGroupUpdate | ExerciseUpdate) -> dict[str, str | None]:
-    """The group metadata a request sets; an absent field stays, an explicit null clears it (never the name)."""
-    return {
-        name: getattr(body, name)
-        for name in GROUP_METADATA_FIELDS
-        if getattr(body, name) is not None or (name != "name" and name in body.model_fields_set)
-    }
+def metadata_changes(body: ExerciseGroupUpdate | ExerciseUpdate) -> dict[str, str]:
+    """The group metadata a request sets; null leaves a field alone."""
+    values = {name: getattr(body, name) for name in GROUP_METADATA_FIELDS}
+    return {name: value for name, value in values.items() if value is not None}
 
 
 async def cascade_group_metadata(
-    group_id: uuid.UUID, teacher_id: uuid.UUID, changes: Mapping[str, str | None], db: AsyncSession
+    group_id: uuid.UUID, teacher_id: uuid.UUID, changes: Mapping[str, str], db: AsyncSession
 ) -> None:
     """Write *changes* onto the group and every row in it. Both are scoped to the owner, so a shared group id can never reach another account's rows."""
     group = await db.get(ExerciseGroup, group_id)
