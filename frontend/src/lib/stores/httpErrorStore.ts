@@ -77,5 +77,8 @@ export async function collectHttpErrors<T>(fn: () => Promise<T>): Promise<{ resu
 
 /** HTTP errors a batch run collected instead of showing, as report details. */
 export function describeHttpErrors(errors: CollectedHttpError[]): string[] {
-  return errors.map((e) => `HTTP ${e.status}${e.code ? ` ${e.code}` : ''}: ${e.message}`);
+  return errors.map((e) => {
+    const code = e.code ? ` ${e.code}` : '';
+    return `HTTP ${e.status}${code}: ${e.message}`;
+  });
 }
