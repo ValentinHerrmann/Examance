@@ -22,9 +22,11 @@
     submissionCount: (examId: string) => number;
     /** Reloads the list after a change. */
     onChanged: () => Promise<void> | void;
+    /** Called whenever a dialog closes, after a done action or a cancel. */
+    onClose?: () => void;
   }
 
-  let { submissionCount, onChanged }: Props = $props();
+  let { submissionCount, onChanged, onClose }: Props = $props();
 
   type Kind = "edit" | "delete" | "export";
   let kind = $state<Kind | null>(null);
@@ -44,6 +46,7 @@
   function close() {
     kind = null;
     targets = [];
+    onClose?.();
   }
 
   const untitled = () => translate("dashboard.examList.untitledExam");
