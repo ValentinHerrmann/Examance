@@ -19,7 +19,6 @@ export const exercises: Translations['exercises'] = {
         diffSaveRightFailed: 'Failed to save right exercise: {message}',
         variantKeyRequired: 'Variant key (e.g. furniture, vehicle, animal) is required.',
         variantCreateFailed: 'Failed to create variant: {message}',
-        diffSelectVariantSuffix: ', variant: {key}',
     },
     editor: {
         titleNewVersion: 'New version: {name}',

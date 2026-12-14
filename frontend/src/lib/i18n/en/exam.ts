@@ -3,7 +3,6 @@ import type { Translations } from '../types';
 export const exam: Translations['exam'] = {
     page: {
         loading: 'Loading exam details…',
-        untitledExam: 'Untitled Exam',
         examNotFoundOrDeleted: 'Exam not found or has been deleted from server.',
         examLoadFailed: 'The exam could not be loaded: {message}. Reload the page.',
         localFallback: {
@@ -66,7 +65,6 @@ export const exam: Translations['exam'] = {
         library: {
             discardTitle: 'Discard Exercise Selections?',
             discardMessage: 'You have unsaved changes in your selected exercises. Are you sure you want to exit without applying?',
-            untitled: 'Untitled',
         },
         pdfPreview: {
             emptyTitle: 'No preview yet',
@@ -81,8 +79,6 @@ export const exam: Translations['exam'] = {
         delete: 'Delete',
     },
     metadata: {
-        submissions: 'Submissions',
-        graded: 'Graded',
         gradeType: {
             linear50: 'Linear (50%)',
             linear40: 'Linear (40%)',
@@ -169,7 +165,6 @@ export const exam: Translations['exam'] = {
     exerciseList: {
         addExercises: 'Add exercises',
         heading: 'Exercises ({count})',
-        untitled: 'Untitled',
         points: 'pts',
         mcGroupLabel: 'MC Group: {title}',
         subExercisesCount: 'MC · {count} sub-exercises',

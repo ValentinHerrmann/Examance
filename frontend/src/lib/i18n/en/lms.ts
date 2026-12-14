@@ -138,7 +138,6 @@ export const lms: Translations['lms'] = {
         empty: 'No students found in the list.',
     },
     artemis: {
-        fromCourse: 'Load from an Artemis course',
         host: 'Artemis address',
         courseId: 'Course ID',
         courseIdHint: 'The number in the course address, e.g. …/courses/123',

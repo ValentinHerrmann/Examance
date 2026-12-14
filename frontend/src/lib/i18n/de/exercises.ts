@@ -17,7 +17,6 @@ export const exercises = {
         diffSaveRightFailed: 'Rechte Aufgabe konnte nicht gespeichert werden: {message}',
         variantKeyRequired: 'Varianten-Schlüssel (z. B. Moebel, Fahrzeug, Wildtier) ist erforderlich.',
         variantCreateFailed: 'Variante konnte nicht erstellt werden: {message}',
-        diffSelectVariantSuffix: ', Variante: {key}',
     },
     editor: {
         titleNewVersion: 'Neue Version: {name}',

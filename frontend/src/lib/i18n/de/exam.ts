@@ -1,7 +1,6 @@
 export const exam = {
     page: {
         loading: 'Prüfungsdetails werden geladen…',
-        untitledExam: 'Unbenannte Prüfung',
         examNotFoundOrDeleted: 'Prüfung nicht gefunden oder wurde vom Server gelöscht.',
         examLoadFailed: 'Die Prüfung konnte nicht geladen werden: {message}. Laden Sie die Seite neu.',
         localFallback: {
@@ -64,7 +63,6 @@ export const exam = {
         library: {
             discardTitle: 'Aufgabenauswahl verwerfen?',
             discardMessage: 'Es gibt ungespeicherte Änderungen in Ihrer Aufgabenauswahl. Möchten Sie den Vorgang wirklich ohne Übernehmen beenden?',
-            untitled: 'Unbenannt',
         },
         pdfPreview: {
             emptyTitle: 'Noch keine Vorschau',
@@ -79,8 +77,6 @@ export const exam = {
         delete: 'Löschen',
     },
     metadata: {
-        submissions: 'Abgaben',
-        graded: 'Korrigiert',
         gradeType: {
             linear50: 'Linear (50%)',
             linear40: 'Linear (40%)',
@@ -167,7 +163,6 @@ export const exam = {
     exerciseList: {
         addExercises: 'Aufgaben hinzufügen',
         heading: 'Aufgaben ({count})',
-        untitled: 'Unbenannt',
         points: 'Pkt',
         mcGroupLabel: 'MC-Gruppe: {title}',
         subExercisesCount: 'MC · {count} Teilaufgaben',

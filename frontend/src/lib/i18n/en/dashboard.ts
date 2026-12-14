@@ -72,7 +72,6 @@ export const dashboard: Translations['dashboard'] = {
         extendRetention: 'Extend Retention (+1 Year)',
     },
     importDecrypting: 'Decrypting & unpacking archive…',
-    deleteFailed: 'Delete failed: {message}',
     duplicateFailed: 'Duplicating failed: {message}',
     deleteModal: {
         title: 'Delete exam: {title}',
@@ -87,7 +86,6 @@ export const dashboard: Translations['dashboard'] = {
         editTitle: 'Edit {count} exam(s)',
         apply: 'Apply to {count} exam(s)',
         exportAction: 'Export',
-        saveFailed: 'Saving failed: {message}',
         deleteTitle: 'Delete {count} exam(s)',
         deleteUsage: '{count} of the selected exams contain submissions:',
         deleteConfirm: 'Do you really want to delete the {count} selected exams?',
