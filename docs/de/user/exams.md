@@ -14,6 +14,8 @@ Eine Prüfung besteht aus einer Auswahl von Aufgaben aus Ihrer Bibliothek, Kopfd
 
 **Fach**, **Klasse**, **Testart**, **Datum** und **Nummer** erscheinen auf dem Deckblatt. Sie sind Prüfungsinhalt und werden deshalb immer auf Deutsch gedruckt, unabhängig von der Sprache der Oberfläche.
 
+Jeder Text, den Sie eingeben und der auf der Prüfung oder der Lösung gedruckt wird, ist LaTeX: diese Felder, der Name der Lehrkraft, die gedruckte Klasse, die Titel von Aufgaben und MC-Gruppen sowie Überschrift und Hinweis des Schreibplatzes. `\&` druckt also &, `$x^2$` eine Formel und `\textbf{…}` fetten Text; ein einzelnes `&`, `#` oder `_` lässt das PDF nicht kompilieren. Ein `%` in der letzten Zeile wird als Prozentzeichen gedruckt. Bei unpaarigen Klammern oder einem `\` am Ende wird der Text wörtlich gedruckt. In Examance selbst (Titel, Listen, Dateinamen) steht der Text so, wie Sie ihn eingegeben haben.
+
 Der **Titel** entsteht aus diesen Angaben (zum Beispiel „Kurzarbeit 1 · Informatik 10a · 05.11.2026“) und ändert sich beim Bearbeiten mit. Er ist nur in Examance zu sehen und wird nicht gedruckt. Mit dem Stift daneben setzen Sie einen eigenen Titel: Er ist dann als **eigener Titel** markiert und ändert sich nicht mehr mit den Angaben; ↺ lässt ihn wieder automatisch entstehen.
 
 Die **gedruckte Klasse** (`\Klasse` auf dem Deckblatt) entsteht aus Jahrgangsstufe und Klasse (10 und a ergeben „10a“) und steht als kleine Zeile unter dem Feld **Klasse** („Gedruckt: 10a“). Ein Klick darauf lässt Sie stattdessen etwas anderes drucken, zum Beispiel „Q11 Inf“; das ist dann als eigene Angabe markiert, und ↺ kehrt zu Jahrgangsstufe und Klasse zurück.

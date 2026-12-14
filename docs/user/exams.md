@@ -14,6 +14,8 @@ An exam is a selection of exercises from your library plus header data, a gradin
 
 **Subject**, **class**, **exam type**, **date** and **number** appear on the cover sheet. They are exam content and are therefore always printed in German, whatever language the interface is in.
 
+Every text you type that is printed on the exam or the solution is LaTeX: these fields, the teacher name, the printed class, exercise and MC group titles and the writing space's heading and note. So `\&` prints &, `$x^2$` a formula and `\textbf{…}` bold text; a bare `&`, `#` or `_` stops the PDF from compiling. A `%` on the last line prints as a percent sign. Unbalanced braces or a trailing `\` print the text literally. In Examance itself (title, lists, file names) the text shows as you typed it.
+
 The **title** is made from these details (for example "Kurzarbeit 1 · Informatik 10a · 05.11.2026") and follows them while you edit. It is shown in Examance only, not printed. Click the pen next to it to set your own title: it is then marked **custom title** and no longer changes with the details; ↺ makes it generated again.
 
 The **printed class** (`\Klasse` on the cover sheet) is made from grade and class (10 and a give "10a") and shows as a small line under the **Class** field ("Printed: 10a"). Click it to print something else instead, for example "Q11 Inf"; it is then marked as your own entry, and ↺ goes back to grade and class.
