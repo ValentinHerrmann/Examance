@@ -7,7 +7,8 @@
     examsCount: number;
     totalSubmissionsCount: number;
     gradedSubmissionsCount: number;
-    overallAvgScore: number | null;
+    /** Mean percentage of every graded result, each against its own exam's maximum. */
+    overallAvgPercent: number | null;
     flaggedCount: number;
   }
 
@@ -15,7 +16,7 @@
     examsCount,
     totalSubmissionsCount,
     gradedSubmissionsCount,
-    overallAvgScore,
+    overallAvgPercent,
     flaggedCount
   }: Props = $props();
 </script>
@@ -35,9 +36,9 @@
   <Card class="flex flex-col gap-1">
     <span class="text-sm text-muted">{$t('stats.kpi.avgScore')}</span>
     <span class="text-3xl font-semibold text-content">
-      {overallAvgScore !== null ? $t('stats.kpi.avgScoreValue', { score: $fmt.number(overallAvgScore) }) : $t('stats.kpi.avgScoreNA')}
+      {overallAvgPercent !== null ? $fmt.percent(overallAvgPercent / 100, 0) : $t('stats.kpi.avgScoreNA')}
     </span>
-    <span class="text-xs text-muted">{overallAvgScore !== null ? $t('stats.kpi.avgScoreAcrossGraded') : $t('stats.kpi.avgScoreNoRecords')}</span>
+    <span class="text-xs text-muted">{overallAvgPercent !== null ? $t('stats.kpi.avgScoreAcrossGraded') : $t('stats.kpi.avgScoreNoRecords')}</span>
   </Card>
 
   <Card tone="danger" class="flex flex-col gap-1">

@@ -4,12 +4,11 @@
   import { t, translate } from '#lib/i18n';
   import { onMount, untrack } from 'svelte';
   import { browser } from '$app/env';
-  import { afterNavigate, goto } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { get } from 'svelte/store';
   import { sessionStore, isUnlocked, awaitSessionReady } from '#lib/stores/session';
-  import { db } from '#lib/db/db';
   import type { ExamRecord, ExerciseRecord, SubmissionRecord } from '#lib/db/schema';
-  import { loadExamsEncrypted, loadExercisesEncrypted, loadExamExercisesEncrypted, decryptExercise, decryptScore } from '#lib/db/dbEncryption';
+  import { loadExamsEncrypted, loadExercisesEncrypted, loadExamExercisesEncrypted } from '#lib/db/dbEncryption';
   import { scoreRepository } from '#lib/repositories/scoreRepository';
   import { submissionRepository } from '#lib/repositories/submissionRepository';
   import type { ExercisePerformance, VariantDetail, VariantGroupComparison } from '#lib/analytics/analyticsTypes';
@@ -18,7 +17,7 @@
     type OverallScoreDistribution,
   } from '#lib/analytics/overallScores';
   import { maxPointsByVersion } from '#lib/analytics/examResults';
-  import { FAIRNESS_GAP_PERCENT } from '#lib/analytics/versionFairness';
+  import { FAIRNESS_GAP_PERCENT, PROBLEM_PERCENT } from '#lib/analytics/versionFairness';
   import { versionIdOf } from '#lib/exam/versions';
   import AnalyticsStateBanner from '#lib/components/analytics/AnalyticsStateBanner.svelte';
   import KpiSummaryBar from '#lib/components/analytics/KpiSummaryBar.svelte';
@@ -39,7 +38,6 @@
   let editEx: ExerciseRecord | null = $state.raw(null);
   let exerciseStats: ExercisePerformance[] = $state.raw([]);
   let variantGroups: VariantGroupComparison[] = $state.raw([]);
-  let overallAvgScore: number | null = $state(null);
   let totalSubmissionsCount = $state(0);
   let gradedSubmissionsCount = $state(0);
   let scoreDistribution: OverallScoreDistribution | null = $state.raw(null);
@@ -51,6 +49,8 @@
   let deleteStatsBusy = $state(false);
   let deleteStatsError = $state('');
   let maxPointsByRecord = new Map<string, Map<string, number>>();
+  // Each live exam's exercise list, read once per load and shared by the join and the score maxima.
+  let exercisesByExam = new Map<string, ExerciseRecord[]>();
   let keptLoadError = $state('');
 
   let displayedExerciseStats = $derived(showAllExercises
@@ -61,22 +61,12 @@
     ? variantGroups
     : variantGroups.filter((g) => g.variants.some((v) => v.avgScorePercent !== null)));
 
-  afterNavigate(() => {
-    if ($isUnlocked && $sessionStore.sessionKey) {
-      triggerAnalyticsLoad();
-    }
-  });
-
+  // The load itself runs from the `$effect.pre` keyed on the session key; this only sends a locked tab to the unlock page.
   onMount(async () => {
     await awaitSessionReady();
-    try {
-      if (!$isUnlocked) {
-        await goto("/unlock");
-        return;
-      }
-      await triggerAnalyticsLoad();
-    } finally {
+    if (!get(isUnlocked)) {
       isInitializing = false;
+      await goto("/unlock");
     }
   });
 
@@ -96,6 +86,7 @@
         await loadAnalytics();
       } finally {
         activeLoadPromise = null;
+        isInitializing = false;
       }
     })();
 
@@ -109,16 +100,19 @@
       const liveExams = await loadExamsEncrypted(key);
 
     const repoExercises = await loadExercisesEncrypted(key);
-    const rawExercises = await db.exercises.toArray();
-    const decryptedRaw = await Promise.all(rawExercises.map((ex) => decryptExercise(ex, key)));
+    // Exam links through the repository, never the local mirror, which is empty in a fresh or just unlocked tab.
+    exercisesByExam = new Map(
+      await Promise.all(liveExams.map(async (exam) => [exam.id, await loadExamExercisesEncrypted(exam.id, key)] as const)),
+    );
+    const liveLinks = [...exercisesByExam].flatMap(([examId, list]) => list.map((ex) => ({ examId, exerciseId: ex.id })));
 
     const exerciseMap = new Map<string, ExerciseRecord>();
     repoExercises.forEach((ex) => exerciseMap.set(ex.id, ex));
-    decryptedRaw.forEach((ex) => {
+    for (const ex of [...exercisesByExam.values()].flat()) {
       if (!exerciseMap.has(ex.id) || ex.exerciseGroupId || ex.variantKey) {
         exerciseMap.set(ex.id, { ...exerciseMap.get(ex.id), ...ex });
       }
-    });
+    }
     const liveSubmissions = await submissionRepository.getAll(key, liveExams);
     // Through the repository, so server mode sees its own rows rather than an empty local cache that lockSession() wiped.
     const liveScores = await scoreRepository.getAll(
@@ -134,7 +128,7 @@
       keptLoadError = translate('stats.analyticsPage.keptLoadFailed', { message: err instanceof Error ? err.message : String(err) });
     }
     const merged = mergeKeptStatistics(
-      { exams: liveExams, exercises: Array.from(exerciseMap.values()), examExercises: await db.examExercises.toArray(), submissions: liveSubmissions, scores: liveScores },
+      { exams: liveExams, exercises: Array.from(exerciseMap.values()), examExercises: liveLinks, submissions: liveSubmissions, scores: liveScores },
       stored,
     );
     exams = merged.exams;
@@ -154,13 +148,6 @@
       (s) => typeof s.totalScore === 'number' && !isNaN(s.totalScore)
     );
     gradedSubmissionsCount = gradedSubmissions.length;
-
-    if (gradedSubmissionsCount > 0) {
-      const sum = gradedSubmissions.reduce((acc, s) => acc + (s.totalScore || 0), 0);
-      overallAvgScore = Math.round(sum / gradedSubmissionsCount);
-    } else {
-      overallAvgScore = null;
-    }
 
     const validExamIds = new Set(exams.map((e) => e.id));
 
@@ -203,7 +190,9 @@
 
     for (const ex of allExercises) {
       const groupKey = ex.exerciseGroupId || (ex.name && ex.name.trim() ? ex.name.trim() : null) || ex.id;
-      const displayName = ex.name || ex.title || (ex.topicTag ? `${ex.topicTag} Question` : `Question ${ex.id.substring(0, 6)}`);
+      const displayName = ex.name || ex.title || (ex.topicTag
+        ? translate('stats.analyticsPage.topicQuestion', { topic: ex.topicTag })
+        : translate('stats.analyticsPage.questionFallback', { id: ex.id.substring(0, 6) }));
 
       if (!exGroupMap.has(groupKey)) {
         exGroupMap.set(groupKey, {
@@ -229,10 +218,10 @@
         group.examIds.add(ex.examId);
       }
 
-      // Add scores paired with their own maxPoints (variants can have different maxPoints)
+      // Scores paired with their own maxPoints (variants can differ); without a positive maximum there is no percentage.
       const exScores = scoresByExercise.get(ex.id);
-      if (exScores) {
-        const exMax = ex.maxPoints || 10;
+      const exMax = ex.maxPoints ?? 0;
+      if (exScores && exMax > 0) {
         for (const sc of exScores) {
           group.scorePairs.push({ score: sc, maxPoints: exMax });
         }
@@ -250,10 +239,10 @@
 
       if (group.scorePairs.length > 0) {
         // Calculate percentage per score using its own maxPoints, then average percentages
-        const pcts = group.scorePairs.map((p) => (p.score / Math.max(p.maxPoints, 1)) * 100);
+        const pcts = group.scorePairs.map((p) => (p.score / p.maxPoints) * 100);
         const avgPct = pcts.reduce((a, b) => a + b, 0) / pcts.length;
         avgScorePct = Math.min(100, Math.max(0, Math.round(avgPct)));
-        isProblematic = avgScorePct < 60;
+        isProblematic = avgScorePct < PROBLEM_PERCENT;
       }
 
       list.push({
@@ -288,7 +277,8 @@
         name: string;
         maxPoints: number;
         examIds: Set<string>;
-        scores: number[];
+        /** One percentage per score, each against its own exercise row's maximum. */
+        percents: number[];
       }>;
     }>();
 
@@ -296,8 +286,8 @@
       const gId = ex.exerciseGroupId || (ex.variantKey ? (ex.name || ex.title || ex.id) : null);
       if (!gId) continue;
 
-      const vKey = ex.variantKey || 'Default Variant';
-      const displayName = ex.name || ex.title || 'Untitled Exercise';
+      const vKey = ex.variantKey || translate('stats.analyticsPage.defaultVariant');
+      const displayName = ex.name || ex.title || translate('stats.analyticsPage.untitledExercise');
 
       if (!vGroupMap.has(gId)) {
         vGroupMap.set(gId, {
@@ -315,9 +305,9 @@
           exerciseId: ex.id,
           variantKey: vKey,
           name: displayName,
-          maxPoints: ex.maxPoints || 10,
+          maxPoints: ex.maxPoints ?? 0,
           examIds: new Set<string>(),
-          scores: [],
+          percents: [],
         });
       }
 
@@ -334,8 +324,9 @@
       }
 
       const exScores = scoresByExercise.get(ex.id);
-      if (exScores) {
-        vItem.scores.push(...exScores);
+      const exMax = ex.maxPoints ?? 0;
+      if (exScores && exMax > 0) {
+        vItem.percents.push(...exScores.map((sc) => (sc / exMax) * 100));
       }
     }
 
@@ -354,9 +345,9 @@
 
       gData.variants.forEach((vData) => {
         let avgPct: number | null = null;
-        if (vData.scores.length > 0 && vData.maxPoints > 0) {
-          const sum = vData.scores.reduce((a, b) => a + b, 0);
-          avgPct = Math.min(100, Math.max(0, Math.round(((sum / vData.scores.length) / vData.maxPoints) * 100)));
+        if (vData.percents.length > 0) {
+          const sum = vData.percents.reduce((a, b) => a + b, 0);
+          avgPct = Math.min(100, Math.max(0, Math.round(sum / vData.percents.length)));
           validPercents.push(avgPct);
         }
 
@@ -410,7 +401,7 @@
         const kept = maxPointsByRecord.get(examId);
         const exam = examById.get(examId);
         if (kept) maxPointsByExam.set(examId, kept);
-        else if (exam) maxPointsByExam.set(examId, maxPointsByVersion(exam, await loadExamExercisesEncrypted(examId, key)));
+        else if (exam) maxPointsByExam.set(examId, maxPointsByVersion(exam, exercisesByExam.get(examId) ?? (await loadExamExercisesEncrypted(examId, key))));
       }),
     );
     return calculateOverallScoreDistribution(submissions, (s) => {
@@ -437,10 +428,11 @@
     }
   }
 
+  // Keyed on the key's identity only, so other session-store emissions do not reload the page.
+  const loadKey = $derived(browser && $isUnlocked ? $sessionStore.sessionKey : null);
   $effect.pre(() => {
-    if (browser && $isUnlocked && $sessionStore.sessionKey) {
-      untrack(() => triggerAnalyticsLoad());
-    }
+    const key = loadKey;
+    if (key) untrack(() => triggerAnalyticsLoad());
   });
 </script>
 
@@ -464,7 +456,7 @@
       examsCount={exams.length}
       {totalSubmissionsCount}
       {gradedSubmissionsCount}
-      {overallAvgScore}
+      overallAvgPercent={scoreDistribution?.stats.summary?.mean ?? null}
       flaggedCount={exerciseStats.filter((e) => e.flaggedProblematic).length}
     />
 
@@ -535,5 +527,5 @@
 />
 
 {#if editEx}
-  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => loadAnalytics()} />
+  <LazyExerciseEditorModal exercise={editEx} onClose={() => (editEx = null)} onSave={() => triggerAnalyticsLoad()} />
 {/if}

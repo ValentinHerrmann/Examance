@@ -1,12 +1,13 @@
 <script lang="ts">
   // Stats chart in a card with SVG/PDF/PNG download; exports render an off-screen copy (renderChart.ts) at a fixed size.
   import type { Snippet } from 'svelte';
-  import { t } from '#lib/i18n';
+  import { t, translate } from '#lib/i18n';
   import { faDownload } from '@fortawesome/free-solid-svg-icons';
   import { Button, Card, Icon } from '#lib/components/ui';
   import ColumnChart from './ColumnChart.svelte';
   import type { ChartCurve, ChartLayer, ChartMarker, ChartSpan } from './chartColumns';
   import { svgToPdf, svgToPng } from './chartExport';
+  import { lowMemoryDevice } from '#lib/hardware/detect';
   import { downloadBlob } from '#lib/utils/download';
   import { slug } from '#lib/export/zip';
   import { examFileName, type ExamFileFields } from '#lib/export/fileName';
@@ -54,10 +55,15 @@
   const EXPORT_FORMATS: ExportFormat[] = ['svg', 'pdf', 'png'];
 
   let exporting: ExportFormat | null = $state(null);
+  let exportError = $state('');
+  // Low-memory devices export PNG at 4K (`defaultPngFit`); the tooltip says so.
+  const pngTitleKey = lowMemoryDevice() ? 'stats.download.png4k' : 'stats.download.png';
+  const titleKey = (format: ExportFormat) => (format === 'png' ? pngTitleKey : (`stats.download.${format}` as const));
 
   async function download(format: ExportFormat) {
     if (exporting) return;
     exporting = format;
+    exportError = '';
     try {
       const docTitle = [title.replace(/^\P{L}+/u, ''), examTitle].filter(Boolean).join(' — ');
       const markup = renderChartSvg({ domain, layers, markers, spans, curve, axisLabel, ariaLabel: title }, docTitle);
@@ -68,6 +74,8 @@
             ? await svgToPdf(markup, docTitle)
             : await svgToPng(markup);
       downloadBlob(blob, exam ? examFileName(exam, [fileName], format) : `${slug(examTitle, 'exam')}_${fileName}.${format}`);
+    } catch (err) {
+      exportError = translate('stats.download.failed', { message: err instanceof Error ? err.message : String(err) });
     } finally {
       exporting = null;
     }
@@ -91,13 +99,16 @@
           size="sm"
           loading={exporting === format}
           disabled={exporting !== null}
-          title={$t(`stats.download.${format}`)}
-          ariaLabel={$t(`stats.download.${format}`)}
+          title={$t(titleKey(format))}
+          ariaLabel={$t(titleKey(format))}
           onClick={() => download(format)}>{format.toUpperCase()}</Button
         >
       {/each}
     </div>
   </div>
+  {#if exportError}
+    <p class="mb-2 text-sm text-danger-fg" role="alert">{exportError}</p>
+  {/if}
   <ColumnChart {domain} {plotHeight} {layers} {markers} {spans} {curve} {axisLabel} ariaLabel={title} />
   {@render children?.()}
 </Card>

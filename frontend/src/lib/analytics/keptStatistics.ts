@@ -27,12 +27,16 @@ export function mergeKeptStatistics(live: AnalyticsInput, stored: StoredStatisti
   const liveExamIds = new Set(live.exams.map((e) => e.id));
   const gradedExamIds = new Set(live.submissions.filter(hasResult).map((s) => s.examId));
   const knownExercises = new Set(live.exercises.map((ex) => ex.id));
+  // Ungraded live papers of a record-backed exam would count the paper twice next to the record's rows.
+  const recordBacked = new Set(stored.map((r) => r.examId).filter((id) => !gradedExamIds.has(id)));
+  const liveSubmissions = live.submissions.filter((s) => !recordBacked.has(s.examId));
+  const keptSubmissionIds = new Set(liveSubmissions.map((s) => s.id));
   const out: MergedAnalytics = {
     exams: [...live.exams],
     exercises: [...live.exercises],
     examExercises: [...live.examExercises],
-    submissions: [...live.submissions],
-    scores: [...live.scores],
+    submissions: liveSubmissions,
+    scores: live.scores.filter((sc) => keptSubmissionIds.has(sc.submissionId)),
     statsOnlyExamIds: new Set(),
     deletedExams: [],
     maxPointsByExam: new Map(),

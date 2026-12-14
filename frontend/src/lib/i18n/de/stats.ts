@@ -26,7 +26,7 @@ export const stats = {
         median: 'Median',
         info: {
             gradeAverage: 'Durchschnitt der Noten (nicht der Prozente). Je kleiner, desto besser.',
-            passRate: 'Anteil der Abgaben mit Note 4 oder besser.',
+            passRate: 'Anteil der Abgaben mit Note 4 oder besser (auf der Punkteskala 0–15: ab 5 Punkten).',
             avgPoints: 'Durchschnittlich erreichte Punkte, hinter dem Schrägstrich die Höchstpunktzahl der Klausur. Bei teilweise korrigierten Abgaben zählen nur die bisher korrigierten Aufgaben.',
             avgPercent: 'Durchschnitt der erreichten Prozentwerte (Mittelwert). Einzelne sehr gute oder sehr schwache Arbeiten ziehen ihn spürbar nach oben oder unten.',
             median: 'Der mittlere Wert: Die eine Hälfte der Klasse liegt darüber, die andere darunter. Anders als der Durchschnitt verschieben ihn einzelne Ausreißer kaum. Liegt er deutlich über dem Durchschnitt, ziehen wenige schwache Arbeiten den Durchschnitt nach unten.',
@@ -93,6 +93,8 @@ export const stats = {
         svg: 'Als SVG-Vektorgrafik herunterladen (transparenter Hintergrund)',
         pdf: 'Als PDF-Vektorgrafik herunterladen (transparenter Hintergrund)',
         png: 'Als PNG-Bild in 8K-Auflösung herunterladen (7680 × 4320, transparenter Hintergrund)',
+        png4k: 'Als PNG-Bild in 4K-Auflösung herunterladen (3840 × 2160, transparenter Hintergrund)',
+        failed: 'Download fehlgeschlagen: {message}',
     },
     submissionHistogram: {
         title: 'Prozentverteilung',
@@ -123,6 +125,10 @@ export const stats = {
         deletedExamsTitle: 'Statistiken gelöschter Prüfungen',
         deletedExamBadge: 'Prüfung gelöscht',
         deleteStatistics: 'Statistiken löschen',
+        topicQuestion: 'Aufgabe zu {topic}',
+        questionFallback: 'Aufgabe {id}',
+        defaultVariant: 'Standardvariante',
+        untitledExercise: 'Unbenannte Aufgabe',
     },
     keepOption: {
         label: 'In meinen persönlichen Statistiken behalten (nur für Sie sichtbar)',
@@ -138,8 +144,7 @@ export const stats = {
         totalExams: 'Analysierte Prüfungen',
         submissionsProcessed: 'Verarbeitete Abgaben',
         gradedSuffix: '({count} bewertet)',
-        avgScore: 'Ø Punktzahl',
-        avgScoreValue: '{score} Pkt.',
+        avgScore: 'Ø Ergebnis (%)',
         avgScoreNA: 'k. A.',
         avgScoreAcrossGraded: 'Über bewertete Prüfungen',
         avgScoreNoRecords: 'Keine Punktzahlen erfasst',

@@ -251,14 +251,35 @@ export function calculateClassGradeAverage(
   );
 }
 
-/** Share (0–1) of results graded 4 or better; null when the key has no numeric grades. */
+/** Pass test for the key's scale: German 1–6 grades (best lowest) pass at 4, Oberstufe 0–15 points (best highest) at 5; null for any other scale. */
+function passTest(
+  keyConfig?: GradingKeyConfig,
+): ((grade: number) => boolean) | null {
+  const grades = sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs)
+    .map((c) => Number.parseFloat(c.grade))
+    .filter((g) => !Number.isNaN(g));
+  if (grades.length === 0) return null;
+  const ascending = grades.every((g, i) => i === 0 || g >= grades[i - 1]);
+  const descending = grades.every((g, i) => i === 0 || g <= grades[i - 1]);
+  const min = Math.min(...grades);
+  const max = Math.max(...grades);
+  if (ascending && min >= 1 && max <= 6) return (g) => g <= 4;
+  if (descending && !ascending && min >= 0 && max <= 15) return (g) => g >= 5;
+  return null;
+}
+
+/** Share (0–1) of numerically graded results that pass (`passTest`); null when the key's scale has no known pass line or no result has a numeric grade. */
 export function calculatePassRate(
   percentages: number[],
   keyConfig?: GradingKeyConfig,
 ): number | null {
-  const grades = numericGrades(percentages, keyConfig);
-  if (grades.every(Number.isNaN)) return null;
-  return grades.filter((g) => g <= 4).length / grades.length;
+  const passes = passTest(keyConfig);
+  if (!passes) return null;
+  const grades = numericGrades(percentages, keyConfig).filter(
+    (g) => !Number.isNaN(g),
+  );
+  if (grades.length === 0) return null;
+  return grades.filter(passes).length / grades.length;
 }
 
 /** Borderline windows in points: `'+'` at most `plus` short of the next grade, `'-'` at most `minus` above its own lower boundary (inclusive). */

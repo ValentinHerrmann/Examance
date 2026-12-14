@@ -8,6 +8,9 @@ import type { ExamResult } from './stats';
 /** A gap of this many percentage points between versions is flagged, as between exercise variants on the analytics page. */
 export const FAIRNESS_GAP_PERCENT = 15;
 
+/** An exercise or variant averaging below this percentage is flagged as problematic on the analytics page. */
+export const PROBLEM_PERCENT = 60;
+
 export interface VersionAverage {
   version: ExamVersion;
   /** Graded submissions of this version. */

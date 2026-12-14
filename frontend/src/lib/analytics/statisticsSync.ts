@@ -28,6 +28,8 @@ let cancelBackfill: (() => void) | null = null;
 let knownExams: { workspaceId: string; ids: string[] } | null = null;
 // Exams this browser held local results for when a write marked them (hybrid): only then may an empty rebuild clear the record.
 const hadLocalRows = new Set<string>();
+// Rebuilds a lock held back, by exam id, with the workspace they belong to; they run when that workspace opens again.
+const deferred = new Map<string, string>();
 
 /** Only a teaching session with an open workspace writes statistics (never admins, never locked tabs). */
 function activeKey(): CryptoKey | null {
@@ -35,11 +37,16 @@ function activeKey(): CryptoKey | null {
   return get(sessionStore).sessionKey ?? null;
 }
 
-/** Rebuilds the exam's record from its results wherever the mode keeps them, unless this view is partial (see `rebuildAction`); `clearWhenEmpty` marks a rebuild after the teacher's own write. Resolves false when unreadable rows held the rebuild back. */
+/** Rebuilds the exam's record from its results wherever the mode keeps them, unless this view is partial (see `rebuildAction`); `clearWhenEmpty` marks a rebuild after the teacher's own write. Resolves false when a lock or unreadable rows held the rebuild back. */
 export async function refreshStatistics(examId: string, { clearWhenEmpty = false } = {}): Promise<boolean> {
   const key = activeKey();
+  if (!key) {
+    // Keep the "had rows" mark: the rebuild runs again once the workspace is unlocked.
+    const workspaceId = get(workspaceIdStore);
+    if (clearWhenEmpty && workspaceId) deferred.set(examId, workspaceId);
+    return false;
+  }
   const hadRows = hadLocalRows.delete(examId);
-  if (!key) return true;
   const exam = await loadExamEncrypted(examId, key);
   if (!exam) return true;
   const local = resultsAreLocal();
@@ -93,6 +100,14 @@ function flushPending(): void {
   timers.clear();
 }
 
+/** Runs the rebuilds a lock held back, for the workspace now open only. */
+function runDeferred(): void {
+  const workspaceId = get(workspaceIdStore);
+  const due = [...deferred].filter(([, ws]) => ws === workspaceId).map(([examId]) => examId);
+  deferred.clear();
+  for (const examId of due) run(examId);
+}
+
 /** Writes a record for every exam whose results are readable here and that has none yet; marked done per workspace once it ran through. */
 async function backfill(): Promise<void> {
   const key = activeKey();
@@ -136,6 +151,7 @@ export function startStatisticsSync(): () => void {
     cancelBackfill?.();
     cancelBackfill = null;
     if (status.state !== 'ok') return;
+    runDeferred();
     cancelBackfill = whenIdle(() => {
       cancelBackfill = null;
       if (backfillRunning) return;
@@ -154,5 +170,6 @@ export function startStatisticsSync(): () => void {
     window.removeEventListener('pagehide', flushPending);
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
+    deferred.clear();
   };
 }

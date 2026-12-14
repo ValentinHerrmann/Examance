@@ -28,7 +28,7 @@ export const stats: Translations['stats'] = {
         median: 'Median',
         info: {
             gradeAverage: 'Average of the grades (not the percentages). The lower, the better.',
-            passRate: 'Share of submissions graded 4 or better.',
+            passRate: 'Share of submissions graded 4 or better (on the 0–15 point scale: 5 points or more).',
             avgPoints: 'Average points achieved; after the slash, the exam’s maximum. For partially graded submissions only the exercises graded so far count.',
             avgPercent: 'Average of the percentages achieved (the mean). A few very strong or very weak papers pull it noticeably up or down.',
             median: 'The middle value: half the class scored above it, half below. Unlike the average, single outliers barely move it. If it is clearly above the average, a few weak papers are pulling the average down.',
@@ -95,6 +95,8 @@ export const stats: Translations['stats'] = {
         svg: 'Download as SVG vector graphic (transparent background)',
         pdf: 'Download as PDF vector graphic (transparent background)',
         png: 'Download as PNG image at 8K resolution (7680 × 4320, transparent background)',
+        png4k: 'Download as PNG image at 4K resolution (3840 × 2160, transparent background)',
+        failed: 'Download failed: {message}',
     },
     submissionHistogram: {
         title: 'Percentage Distribution',
@@ -125,6 +127,10 @@ export const stats: Translations['stats'] = {
         deletedExamsTitle: 'Statistics of deleted exams',
         deletedExamBadge: 'Exam deleted',
         deleteStatistics: 'Delete statistics',
+        topicQuestion: '{topic} question',
+        questionFallback: 'Question {id}',
+        defaultVariant: 'Default variant',
+        untitledExercise: 'Untitled exercise',
     },
     keepOption: {
         label: 'Keep in my personal statistics (visible only to you)',
@@ -140,8 +146,7 @@ export const stats: Translations['stats'] = {
         totalExams: 'Total Analyzed Exams',
         submissionsProcessed: 'Submissions Processed',
         gradedSuffix: '({count} graded)',
-        avgScore: 'Avg. Score (pts)',
-        avgScoreValue: '{score} pts',
+        avgScore: 'Avg. Score (%)',
         avgScoreNA: 'N/A',
         avgScoreAcrossGraded: 'Across graded exams',
         avgScoreNoRecords: 'No scores recorded',

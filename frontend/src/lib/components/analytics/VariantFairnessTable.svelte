@@ -5,6 +5,7 @@
   import { fmt } from '#lib/utils/format';
   import { exerciseGroupHref } from '#lib/utils/links';
   import type { VariantGroupComparison } from '#lib/analytics/analyticsTypes';
+  import { PROBLEM_PERCENT } from '#lib/analytics/versionFairness';
 
   interface Props {
     variantGroups: VariantGroupComparison[];
@@ -94,7 +95,7 @@
                       {#if v.avgScorePercent !== null}
                         <div class="flex w-40 items-center gap-3">
                           <div
-                            class="h-2 rounded-md {v.avgScorePercent < 60 ? 'bg-danger' : 'bg-success'}"
+                            class="h-2 rounded-md {v.avgScorePercent < PROBLEM_PERCENT ? 'bg-danger' : 'bg-success'}"
                             style="width: {v.avgScorePercent}%"
                           ></div>
                           <span class="font-semibold">{$fmt.percent(v.avgScorePercent / 100, 0)}</span>
@@ -106,7 +107,7 @@
                     <td>
                       {#if v.avgScorePercent === null}
                         <Badge size="xs">{$t('stats.shared.noGradedData')}</Badge>
-                      {:else if v.avgScorePercent < 60}
+                      {:else if v.avgScorePercent < PROBLEM_PERCENT}
                         <Badge severity="danger" size="xs">{$t('stats.variantFairness.harderVariant')}</Badge>
                       {:else}
                         <Badge severity="success" size="xs">{$t('stats.variantFairness.normalRange')}</Badge>

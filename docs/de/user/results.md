@@ -33,7 +33,7 @@ Feste Beschriftungen (Noten, Notenbezeichnungen, Bereiche) sind grau; Werte, die
 
 ### Kennzahlen {#figures}
 
-Die Kacheln über den Diagrammen zeigen den **Notendurchschnitt** der Klasse, die **Bestehensquote**, die **durchschnittliche Punktzahl** sowie **Mittelwert**, **Median** und **Standardabweichung** der Prozentwerte. Das **ⓘ** an jeder Kachel erklärt die Kennzahl. Notendurchschnitt, Ø Punkte, Ø Prozent und Median sind in der Farbe der Note eingefärbt, der sie entsprechen.
+Die Kacheln über den Diagrammen zeigen den **Notendurchschnitt** der Klasse, die **Bestehensquote** (Note 4 oder besser; bei einem Schlüssel mit 0–15 Punkten ab 5 Punkten; leer bei anderen Schlüsseln), die **durchschnittliche Punktzahl** sowie **Mittelwert**, **Median** und **Standardabweichung** der Prozentwerte. Das **ⓘ** an jeder Kachel erklärt die Kennzahl. Notendurchschnitt, Ø Punkte, Ø Prozent und Median sind in der Farbe der Note eingefärbt, der sie entsprechen.
 
 ### Grenzfälle {#borderline}
 
@@ -52,7 +52,7 @@ Abgaben, bei denen noch nicht alle Aufgaben korrigiert sind, fließen mit einem 
 
 ### Diagramme herunterladen {#charts-download}
 
-Die Schaltflächen **SVG**, **PDF** und **PNG** laden jedes Diagramm mit transparentem Hintergrund und dunkler Schrift herunter, bereit für eine helle Seite oder eine Folie. SVG und PDF sind Vektorgrafiken; PNG wird in 8K (7680 × 4320) erzeugt.
+Die Schaltflächen **SVG**, **PDF** und **PNG** laden jedes Diagramm mit transparentem Hintergrund und dunkler Schrift herunter, bereit für eine helle Seite oder eine Folie. SVG und PDF sind Vektorgrafiken; PNG wird in 8K (7680 × 4320) erzeugt, auf iPads und anderen Geräten mit wenig Speicher in 4K (3840 × 2160).
 
 ## Ergebnisse exportieren {#export}
 

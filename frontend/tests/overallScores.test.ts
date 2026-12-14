@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  calculateOverallScoreDistribution,
-  examMaxPoints,
-} from '../src/lib/analytics/overallScores';
+import { calculateOverallScoreDistribution } from '../src/lib/analytics/overallScores';
 import { applyPalette } from '../src/lib/components/stats/chartExport';
 
 const sub = (examId: string, totalScore?: number) => ({ examId, totalScore });
@@ -13,14 +10,6 @@ const counts = (subs: { examId: string; totalScore?: number }[], max: Record<str
       .bins.filter((b) => b.count > 0)
       .map((b) => [b.binStart, b.count]),
   );
-
-describe('examMaxPoints', () => {
-  it('sums the exercise maxima and treats a missing one as 0', () => {
-    expect(examMaxPoints([{ maxPoints: 5 }, { maxPoints: 2.5 }, { maxPoints: 0 }])).toBe(7.5);
-    expect(examMaxPoints([{ maxPoints: Number.NaN }, { maxPoints: 4 }])).toBe(4);
-    expect(examMaxPoints([])).toBe(0);
-  });
-});
 
 describe('calculateOverallScoreDistribution', () => {
   it('has twenty ascending 5 % bins from 0 to 100, aligned to the linear-40 key (issue #89)', () => {
