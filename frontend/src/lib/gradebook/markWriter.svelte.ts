@@ -114,9 +114,11 @@ export class MarkWriter {
       if (!this.stored.has(item.id)) await gradeItemRepository.save(item, this.#key());
       const written = teamEntries(team, item.id, mark, this.entries, undefined, memberIds);
       const before = written.map((e) => ({ studentId: e.studentId, entry: this.entryOf(item.id, e.studentId) }));
-      for (const entry of written) await gradeEntryRepository.save(entry, this.#key()); // NOSONAR: one grade at a time, in team order
-      const ids = new Set(written.map((e) => e.id));
-      this.#remember(item, [...this.entries.filter((e) => !ids.has(e.id)), ...written]);
+      for (const entry of written) {
+        await gradeEntryRepository.save(entry, this.#key()); // NOSONAR: one grade at a time, in team order
+        // Each copy at once: after a failure, a retry must update the copies already stored instead of creating them again.
+        this.#remember(item, [...this.entries.filter((e) => e.id !== entry.id), entry]);
+      }
       return this.#undo(item, before);
     });
   }

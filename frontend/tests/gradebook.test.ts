@@ -5,7 +5,7 @@ import type { GradeRow } from '../src/lib/analytics/examResults';
 import { countingItems, itemAverage, studentAverages } from '../src/lib/gradebook/averages';
 import { examGradeValues, keyScale } from '../src/lib/gradebook/examGrades';
 import { convertMark, entryValue, formatEntry, formatGrade, gradeToPoints, itemScale, parseGradeInput, pickerModel, pointsToGrade, tendencyAllowed } from '../src/lib/gradebook/scales';
-import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
+import { applyTemplate, courseStartYear, courseYears, defaultCategory, examCategory, itemCategory, itemTerm, newCategoryId, newTermId, schemeFromTemplate, orderedTerms, schemeInvalid, symbolRenames, termOf, termRange, withScale } from '../src/lib/gradebook/schemes';
 import { teamEntries, teamTargets } from '../src/lib/gradebook/teams';
 
 const label = (k: string) => k;
@@ -147,6 +147,15 @@ describe('schemes', () => {
     expect(itemCategory(item({ type: 'exam' }), sek1)).toBe('large');
     expect(defaultCategory('exam', sek1)).toBe('large');
     expect(itemTerm(item({ termId: 'gone', date: '2027-03-01' }), sek1)).toBe('h2');
+  });
+
+  it('never gives a new category or term the id of a deleted one (#467)', () => {
+    // Regression: ids were `c<count+1>`, so items of a deleted category moved into the next new one.
+    // A scheme of c1 after deleting c2: the next category must not be c2 again.
+    expect(newCategoryId()).not.toBe('c2');
+    expect(newTermId()).not.toBe('t2');
+    expect(newCategoryId()).not.toBe(newCategoryId());
+    expect(newTermId()).not.toBe(newTermId());
   });
 });
 

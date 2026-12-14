@@ -148,7 +148,7 @@ export interface RowMatch {
 /** A hand pick per line: a student id, or null to skip the row. */
 export type Picks = ReadonlyMap<number, string | null>;
 
-/** Pairs rows with members: a hand pick first, then the order-free name (with a number, the class-list number must agree too); a student two rows claim stays open for both. */
+/** Pairs rows with members: a hand pick first, then the order-free name (with a number, the class-list number must agree too); a student two rows claim stays open for both, a pick of a student another row holds is dropped. */
 export function matchRows(rows: readonly ImportRow[], members: readonly CourseMember[], picks: Picks = new Map()): RowMatch[] {
   const auto = rows.map((row): RowMatch => {
     if (picks.has(row.line)) return { row, studentId: picks.get(row.line) ?? null, candidates: [], picked: true };
@@ -160,7 +160,15 @@ export function matchRows(rows: readonly ImportRow[], members: readonly CourseMe
   });
   const claims = new Map<string, number>();
   for (const m of auto) if (m.studentId && !m.picked) claims.set(m.studentId, (claims.get(m.studentId) ?? 0) + 1);
-  return auto.map((m) => (m.studentId && !m.picked && (claims.get(m.studentId) ?? 0) > 1 ? { ...m, studentId: null } : m));
+  const matched = auto.map((m) => (m.studentId && !m.picked && (claims.get(m.studentId) ?? 0) > 1 ? { ...m, studentId: null } : m));
+  // A hand pick of a student another row already holds would overwrite that row's grade (#467): it is dropped.
+  const held = new Set(matched.flatMap((m) => (m.studentId && !m.picked ? [m.studentId] : [])));
+  return matched.map((m) => {
+    if (!m.picked || !m.studentId) return m;
+    if (held.has(m.studentId)) return { ...m, studentId: null };
+    held.add(m.studentId);
+    return m;
+  });
 }
 
 export type CellStatus = 'new' | 'same' | 'conflict' | 'invalid' | 'empty';

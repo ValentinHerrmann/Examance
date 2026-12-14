@@ -54,6 +54,22 @@ describe('gradebook writes in hybrid mode', () => {
     expect((await stored()).map((e) => e.studentId)).toEqual(['a']);
   });
 
+  it('retries a team grade that failed halfway without refusing the copies already stored (#467)', async () => {
+    // Regression: copies were remembered only after the loop, so a retry recreated them and hit ERR_GRADE_ENTRY_EXISTS.
+    const team: GradeItemRecord = { ...item, teams: [{ id: 't', name: 'A', memberIds: ['a', 'b'] }] };
+    const w = await writer();
+    w.reset([], new Set());
+    const real = gradeEntryRepository.save.bind(gradeEntryRepository);
+    const save = vi.spyOn(gradeEntryRepository, 'save').mockImplementationOnce(real).mockRejectedValueOnce(new Error('offline'));
+    expect(await w.markTeam(team, 't', { value: 2 }, ['a', 'b'])).toBeNull();
+    save.mockRestore();
+    expect(await w.markTeam(team, 't', { value: 2 }, ['a', 'b'])).not.toBeNull();
+    expect((await stored()).map((e) => [e.studentId, e.value, e.fromTeam]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))).toEqual([
+      ['a', 2, 't'],
+      ['b', 2, 't'],
+    ]);
+  });
+
   it('removes the team copies on "✕" instead of storing empty grades (A17)', async () => {
     const w = await writer();
     w.reset([], new Set());

@@ -219,19 +219,11 @@ export function examCategory(testart: string | undefined, scheme: Pick<GradingSc
   return testart?.trim().toLowerCase() === 'schulaufgabe' ? defaultCategory('exam', scheme) : defaultCategory('other', scheme);
 }
 
-/** A new category id that the scheme does not use yet. */
-export function newCategoryId(scheme: Pick<GradingScheme, 'categories'>): string {
-  let n = scheme.categories.length + 1;
-  while (scheme.categories.some((c) => c.id === `c${n}`)) n++;
-  return `c${n}`;
-}
+/** A new category id, never one used before: items keep the id of a deleted category and must not land in a new one (#467). */
+export const newCategoryId = (): string => `c-${crypto.randomUUID()}`;
 
-/** A new term id that the scheme does not use yet. */
-export function newTermId(scheme: Pick<GradingScheme, 'terms'>): string {
-  let n = scheme.terms.length + 1;
-  while (scheme.terms.some((t) => t.id === `t${n}`)) n++;
-  return `t${n}`;
-}
+/** A new term id, never one used before (as `newCategoryId`). */
+export const newTermId = (): string => `t-${crypto.randomUUID()}`;
 
 /** Whether a scheme draft cannot be saved: symbols always (both focuses show them); `participation` skips the hidden categories and terms. */
 export function schemeInvalid(draft: Pick<GradingScheme, 'categories' | 'terms' | 'symbols'>, focus?: 'participation'): boolean {

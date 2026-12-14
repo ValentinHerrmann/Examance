@@ -102,7 +102,7 @@
                     <details class="text-sm">
                       <summary class="cursor-pointer text-accent"><Icon icon={faClockRotateLeft} class="me-1" />{$t("participation.log.versions", { count: note.history.length })}</summary>
                       <ol class="m-0 mt-1 flex list-none flex-col gap-2 border-s-2 border-line ps-3">
-                        {#each [...note.history].reverse() as v (v.at)}
+                        {#each [...note.history].reverse() as v, i (i)}
                           <li class="flex flex-col gap-0.5">
                             <NoteVersion version={v} {scheme} struck={!!v.deletedAt} />
                             <span class="text-xs text-muted">{$t("participation.log.replacedAt", { at: $fmt.dateTime(v.at) })}</span>

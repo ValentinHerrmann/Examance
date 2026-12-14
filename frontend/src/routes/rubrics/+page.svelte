@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): the account's library for presentations and projects, and the sheets other accounts share (copy and resync). */
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { faClipboardList, faCodeBranch } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, Menu, MenuItem, PageHeader, PageShell, Spinner, Tabs, actionIcons } from "#lib/components/ui";
@@ -45,6 +45,8 @@
   let busy = $state(false);
   /** Open courses for "Use in course…" (issue #219); empty without the courses module. */
   let courses = $state.raw<CourseRecord[]>([]);
+  /** Whether the shared list was read with sharing on: capabilities may arrive after the first load (#467). */
+  let sharedRead = false;
 
   let sharingOn = $derived(!!$capabilitiesStore?.features.exercise_sharing);
   let sorted = $derived(own ? [...own].sort((a, b) => compareText(a.name, b.name)) : []);
@@ -55,6 +57,7 @@
     loadError = "";
     try {
       own = await listCriterionSheets();
+      sharedRead = sharingOn;
       shared = sharingOn ? await listSharedCriterionSheets() : [];
     } catch (err) {
       loadError = message(err);
@@ -141,6 +144,13 @@
 
   const summary = (content: RubricContent) =>
     `${content.mode === "points" ? $t("rubrics.modePoints") : $t("rubrics.modeGrades")} · ${$t("rubrics.summary", { grades: content.grades.length, rows: content.grades.reduce((n, g) => n + rowsOf(g).length, 0) })}`;
+
+  $effect.pre(() => {
+    const on = sharingOn;
+    untrack(() => {
+      if (on && own !== null && !sharedRead) void refresh();
+    });
+  });
 </script>
 
 <svelte:head>

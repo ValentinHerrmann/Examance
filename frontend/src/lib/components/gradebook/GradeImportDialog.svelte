@@ -118,6 +118,9 @@
     return same > 1 ? `${label(i)} ${same}` : label(i);
   }
 
+  /** Students another row holds: never offered again, so two rows cannot write to one student. */
+  const heldElsewhere = (line: number) => new Set(matches.flatMap((x) => (x.row.line !== line && x.studentId ? [x.studentId] : [])));
+
   function pick(line: number, value: string) {
     picks = new Map([...picks, [line, value === "" ? null : value]]);
   }
@@ -201,7 +204,7 @@
                   <span class="min-w-0 truncate">{m.row.number ? `${m.row.number}. ` : ""}{m.row.name}</span>
                   <Select size="sm" aria-label={m.row.name} value={picks.get(m.row.line) ?? ""} onchange={(e: Event) => pick(m.row.line, (e.currentTarget as HTMLSelectElement).value)}>
                     <option value="">{$t("gradebook.import.skip")}</option>
-                    {#each members as member (member.student.id)}<option value={member.student.id}>{member.student.studentName}</option>{/each}
+                    {#each members.filter((member) => !heldElsewhere(m.row.line).has(member.student.id)) as member (member.student.id)}<option value={member.student.id}>{member.student.studentName}</option>{/each}
                   </Select>
                 </li>
               {/each}

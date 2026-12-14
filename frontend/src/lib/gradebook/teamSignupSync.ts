@@ -147,9 +147,13 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
     const handleOf = await handles(o.link.shareId, use);
     const studentOf = new Map([...handleOf].map(([id, h]) => [h, id]));
     const teams: SignupTeam[] = [];
+    // Only submissions read here are deleted: one this tab cannot open stays for a later sync instead of being lost.
+    const read: string[] = [];
     for (const sub of o.info.submissions) {
       const team = sanitizeTeam(await openSignup(o.info.id, o.contentKey, sub.id, sub.sealed).catch(() => null)); // NOSONAR: in order
-      if (team) teams.push(team);
+      if (!team) continue;
+      teams.push(team);
+      read.push(sub.id);
     }
     let items = [...use.items];
     const applied = applyTeams(planOf(items), idsOf(use), teams, studentOf, (n) => translate('gradebook.teams.name', { n }), use.gradedIds);
@@ -158,7 +162,7 @@ export function syncSignup(use: SignupUse): Promise<SignupSync | null> {
       items = await saveSheetPlan(items, normal, use.key);
     }
     // Only after the plan is stored: a failed save leaves the teams waiting for the next open.
-    for (const sub of o.info.submissions) await deleteSignupSubmission(use.courseId, o.scopeKey, sub.id); // NOSONAR: in order
+    for (const id of read) await deleteSignupSubmission(use.courseId, o.scopeKey, id); // NOSONAR: in order
     const state = await publish({ ...use, items }, o, settingsOf(o));
     return { items, added: applied.added, skipped: applied.skipped, graded: applied.graded, state };
   });

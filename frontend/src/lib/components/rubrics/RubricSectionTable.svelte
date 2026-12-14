@@ -125,7 +125,7 @@
   <table class="w-full min-w-[44rem] table-fixed border-collapse text-sm @3xl:min-w-0">
     <colgroup>
       <col class={points ? "w-[22%]" : "w-[28%]"} />
-      {#if points}{#each levels as level (level)}<col />{/each}{:else}<col />{/if}
+      {#if points}{#each levels as level, li (li)}<col />{/each}{:else}<col />{/if}
       <col class="w-20" />
       <col class="w-11" />
       <col class="w-11" />
@@ -158,7 +158,7 @@
       <tr class="text-xs text-muted">
         <th class="border border-line px-2 py-1 text-start font-semibold">{$t("rubrics.pdf.criterion")}</th>
         {#if points}
-          {#each levels as level (level)}<th class="border border-line px-2 py-1 text-center font-semibold">{$t("rubrics.pdf.level", { level })}</th>{/each}
+          {#each levels as level, li (li)}<th class="border border-line px-2 py-1 text-center font-semibold">{$t("rubrics.pdf.level", { level })}</th>{/each}
         {:else}
           <th class="border border-line px-2 py-1 text-start font-semibold">{$t("rubrics.pdf.description")}</th>
         {/if}
@@ -186,7 +186,7 @@
             {/if}
           </td>
           {#if points && !isComment}
-            {#each levels as level, i (level)}
+            {#each levels as level, i (i)}
               <td class="border border-line p-0.5 {level > fullMarks && !row.levelTexts?.[i]?.trim() ? 'bg-surface-inset' : ''}">
                 {#if level > fullMarks}<span class="block px-1.5 text-xs text-muted italic">{$t("rubrics.pdf.bonus")}</span>{/if}
                 {#if readonly}
@@ -236,7 +236,7 @@
                 <MenuItem icon={faRightLeft} onSelect={() => { close(); toggleKind(row); }}>{isComment ? $t("rubrics.editor.toCriterion") : $t("rubrics.editor.toComment")}</MenuItem>
                 {#if points && !isComment}
                   <MenuItem icon={faTrophy} checked={row.maxLevel === undefined} onSelect={() => { close(); setMaxLevel(row, undefined); }}>{$t("rubrics.editor.fullMarksAuto", { level: rowMaxLevel({ levels: [...levels] }, { ...row, maxLevel: undefined }) })}</MenuItem>
-                  {#each levels as level (level)}
+                  {#each levels as level, li (li)}
                     <MenuItem checked={row.maxLevel === level} onSelect={() => { close(); setMaxLevel(row, level); }}>{$t("rubrics.editor.fullMarksAt", { level })}</MenuItem>
                   {/each}
                 {/if}

@@ -65,7 +65,7 @@
   function setTwoYears(on: boolean) {
     if (!on || twoYears || !draft.terms.length) return;
     const last = draft.terms[draft.terms.length - 1];
-    if (draft.terms.length === 1) draft.terms = [...draft.terms, { id: newTermId(draft), name: label("term2"), start: last.start, yearOffset: 1 }];
+    if (draft.terms.length === 1) draft.terms = [...draft.terms, { id: newTermId(), name: label("term2"), start: last.start, yearOffset: 1 }];
     else last.yearOffset = 1;
     // The year average would span both school years under a "whole school year" label.
     draft.yearAverage = false;
@@ -237,7 +237,7 @@
             </li>
           {/each}
         </ul>
-        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.categories = [...draft.categories, { id: newCategoryId(draft), name: "", weight: 1 }]), (draft.templateId = "custom"))}>
+        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.categories = [...draft.categories, { id: newCategoryId(), name: "", weight: 1 }]), (draft.templateId = "custom"))}>
           {$t("gradebook.scheme.addCategory")}
         </Button>
       </section>
@@ -281,7 +281,7 @@
             </li>
           {/each}
         </ul>
-        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(draft), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
+        <Button size="sm" variant="text" icon={faPlus} class="mt-2" onClick={() => ((draft.terms = [...draft.terms, { id: newTermId(), name: "", start: "08-01" }]), (draft.templateId = "custom"))}>
           {$t("gradebook.scheme.addTerm")}
         </Button>
         <div class="mt-3">

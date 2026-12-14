@@ -5,7 +5,8 @@
   import type { CourseMember } from "#lib/courses/courseRoster";
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
-  import { studentAverages, type ValueOf } from "#lib/gradebook/averages";
+  import { studentAverages, type StudentAverages, type ValueOf } from "#lib/gradebook/averages";
+  import { headlineAverage } from "#lib/gradebook/gradebookView";
   import { atRisk, quartileOf, riskThresholdOf, termStarts, timeline } from "#lib/gradebook/insights";
   import { formatAverage, formatGrade } from "#lib/gradebook/scales";
   import GradeLineChart from "./GradeLineChart.svelte";
@@ -54,16 +55,24 @@
       const all = ids.map((id) => studentAverages(scheme, items, id, valueOf, scope.id, startYear));
       return {
         ...scope,
+        ownAverages: own,
+        allAverages: all,
         own: own.overall,
         cls: mean(all.map((a) => a.overall)),
-        all: all.map((a) => a.overall).filter((v): v is number => v !== null),
         categories: scheme.categories.map((cat) => ({ name: cat.name, own: own.categories.get(cat.id) ?? null, cls: mean(all.map((a) => a.categories.get(cat.id) ?? null)) })),
       };
     });
   });
-  let year = $derived(averages?.at(-1));
-  let quartile = $derived(year && year.own !== null ? quartileOf(year.own, year.all, scheme.scale) : null);
-  let risky = $derived(atRisk(year?.own ?? null, scheme));
+  /** The table's headline (year average, else latest term), so the panel flags the same students as the table (#467). */
+  let headline = $derived.by(() => {
+    const year = averages?.at(-1);
+    if (!averages || !year) return null;
+    const terms = averages.slice(0, -1);
+    const of = (pick: (scope: NonNullable<typeof year>) => StudentAverages) => headlineAverage(scheme, new Map(terms.map((scope) => [scope.id, pick(scope)])), pick(year).overall).value;
+    return { own: of((scope) => scope.ownAverages), all: ids.map((_, i) => of((scope) => scope.allAverages[i])).filter((v): v is number => v !== null) };
+  });
+  let quartile = $derived(headline && headline.own !== null ? quartileOf(headline.own, headline.all, scheme.scale) : null);
+  let risky = $derived(atRisk(headline?.own ?? null, scheme));
   const QUARTILE_SEVERITY = { 1: "success", 2: "secondary", 3: "secondary", 4: "warning" } as const;
   const cell = (v: number | null) => (v === null ? "–" : formatAverage(v));
 </script>
@@ -75,8 +84,8 @@
         {#if quartile}<Badge severity={QUARTILE_SEVERITY[quartile]} title={$t("gradebook.insight.quartileHint")}>{$t("gradebook.insight.quartile", { quartile })}</Badge>{/if}
         <span class="text-sm text-muted">{$t("gradebook.insight.legend")}</span>
       </div>
-      {#if risky && year?.own !== null && year?.own !== undefined}
-        <Alert severity="warning">{$t("gradebook.insight.atRisk", { value: formatAverage(year.own), threshold: formatValue(riskThresholdOf(scheme)) })}</Alert>
+      {#if risky && headline?.own !== null && headline?.own !== undefined}
+        <Alert severity="warning">{$t("gradebook.insight.atRisk", { value: formatAverage(headline.own), threshold: formatValue(riskThresholdOf(scheme)) })}</Alert>
       {/if}
       {#if chartRows.some((r) => r.value !== null)}
         <GradeLineChart rows={chartRows} scale={scheme.scale} {boundaries} format={formatValue} refLabel={$t("gradebook.insight.classShort")} ariaLabel={$t("gradebook.insight.chartLabel", { student: student.student.studentName ?? "" })} />

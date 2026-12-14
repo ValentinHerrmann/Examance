@@ -32,6 +32,7 @@ export const rubrics = {
     resyncConfirm: 'Überschreiben',
     editor: {
         title: 'Bewertungsbogen bearbeiten',
+        closeInvalid: 'Der Bogen hat einen Fehler und kann so nicht gespeichert werden. Schließen und die Änderungen seit dem letzten gültigen Stand verwerfen?',
         name: 'Name',
         mode: 'Bewertung',
         modePointsText: 'Stufen wie 0–3 BE, mal Faktor; negative Faktoren ziehen ab. Die Summe ergibt über den Notenschlüssel die Note.',
