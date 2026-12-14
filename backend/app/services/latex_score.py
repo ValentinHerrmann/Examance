@@ -7,7 +7,7 @@ _DECIMAL = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)", re.ASCII)
 _LINE_END = frozenset("\n\r\u2028\u2029")
 _PART_BEGIN = re.compile(r"\\begin\{Teilaufgabe\}")
 _PART_END = r"\end{Teilaufgabe}"
-_AUFGABE_OPTION = re.compile(r"\\begin\{Aufgabe\}\[([^\]]*)\]")
+_AUFGABE_OPEN = "\\begin{Aufgabe}["
 _FULL = re.compile(r"\\BE\b", re.ASCII)
 _HALF = re.compile(r"\\hBE\b", re.ASCII)
 _QUARTER = re.compile(r"\\qBE\b", re.ASCII)
@@ -110,14 +110,23 @@ def _part_scores(masked: str) -> tuple[list[float], str]:
     return scores, top
 
 
+def _aufgabe_option(text: str) -> str | None:
+    """The `[...]` option of the first `\\begin{Aufgabe}`; a plain scan, as a regex search here is quadratic."""
+    start = text.find(_AUFGABE_OPEN)
+    if start < 0:
+        return None
+    start += len(_AUFGABE_OPEN)
+    end = text.find("]", start)
+    return text[start:end] if end >= 0 else None
+
+
 def parse_exercise_score(latex_content: str) -> float:
     """Max points: a fixed score (`\\begin{Aufgabe}[N]`, `\\FestePunkte{N}`) wins, else units plus each part's score."""
     if not latex_content:
         return 0.0
     masked = _mask_comments(latex_content)
     part_scores, top = _part_scores(masked)
-    option = _AUFGABE_OPTION.search(masked)
-    fixed = _fixed(option.group(1) if option else None, top)
+    fixed = _fixed(_aufgabe_option(masked), top)
     if fixed is not None:
         return fixed
     return _unit_score(top) + sum(part_scores)

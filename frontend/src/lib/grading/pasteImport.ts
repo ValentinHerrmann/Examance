@@ -29,7 +29,7 @@ export function detectColumns(firstRow: readonly string[]): PastedColumns {
   const number = tokens.findIndex((w) => w.some((x) => ID_WORDS.has(x)));
   const nameLike = (w: string[], i: number) => i !== number && w.some((x) => NAME_WORDS.has(x) || FIRST_NAME_WORDS.has(x));
   const full = tokens.findIndex((w, i) => nameLike(w, i) && !w.some((x) => FIRST_NAME_WORDS.has(x)));
-  const name = full >= 0 ? full : tokens.findIndex(nameLike);
+  const name = full >= 0 ? full : tokens.findIndex((w, i) => nameLike(w, i));
   // A row holding a number is data, even when a student is called "Student".
   const header = (name >= 0 || number >= 0) && !firstRow.some((cell) => parseDecimal(cell) !== null);
   return { name: name >= 0 ? name : Number(number === 0), number, header };
