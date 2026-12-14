@@ -6,7 +6,8 @@ import { enqueueOrThrow } from "#lib/services/offlineQueue";
 import type { OmrPinSource, OmrTemplateCandidate } from "./omrTemplateChoice";
 import { boundVersion, findVersion, omrTemplateKey, pageCodeLabel } from "#lib/exam/versions";
 import type { ExamVersion } from "#lib/db/schema";
-import { computeOmrTemplateHash, loadExamCompileContext, prepareOmrTemplate } from "./omrTemplatePrep";
+import { computeOmrTemplateHash, loadExamCompileContext, omrTemplateProblem, prepareOmrTemplate } from "./omrTemplatePrep";
+import { resolveMcExercises } from "./mcExerciseHash";
 import { bindContext, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
 
 interface PinRow {
@@ -43,11 +44,13 @@ export async function listOmrTemplatePins(examId: string, key: CryptoKey | null)
   return pins.sort((a, b) => (b.pinnedAt ?? "").localeCompare(a.pinnedAt ?? ""));
 }
 
-/** The current layout's template: the stored one while its hash matches, else a fresh capture. Throws with the reason when none can be made. */
+/** The current layout's template: the stored one while its hash matches and it can read scans, else a fresh capture. Throws with the reason when none can be made. */
 export async function loadCurrentOmrTemplate(examId: string, key: CryptoKey | null, ctx: LayoutContext, onProgress?: (msg: string) => void): Promise<OmrTemplateCandidate> {
   const existing = await loadOmrTemplateEncrypted(examId, key, omrTemplateKey(examId, boundVersion(ctx.exam)));
   const hash = await computeOmrTemplateHash(ctx);
-  if (existing?.payload && existing.record.exercisesHash === hash) return { hash, payload: existing.payload };
+  const mcCount = resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).length;
+  // A broken capture stored before #456 is captured again, never reused or pinned.
+  if (existing?.payload && existing.record.exercisesHash === hash && !omrTemplateProblem(existing.payload.pages, mcCount)) return { hash, payload: existing.payload };
   const res = await prepareOmrTemplate({ ...ctx, examId, key, onProgress });
   if (res.status === "stale") throw new Error(res.message);
   return { hash: res.exercisesHash, payload: res.payload };
