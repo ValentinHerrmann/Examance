@@ -7,6 +7,7 @@ import { isTransientError } from '#lib/services/offlineQueue';
 import { frontendVersion } from '#lib/stores/versionStore';
 import { SHARE_PATH } from './shareCrypto';
 import { SIGNUP_PATH } from './signupCrypto';
+import { sleep } from '#lib/utils/sleep';
 
 export type StudentPageKind = 'result' | 'teams';
 export type ReportStage = 'boot' | 'open' | 'decrypt' | 'viewer' | 'submit';
@@ -42,7 +43,7 @@ export function withRetry<T>(fn: () => Promise<T>, onWait?: (notice: string) => 
       const waitMs = Math.min(Math.max(retryAfter, RETRY_DELAYS_MS[index]), MAX_WAIT_MS);
       const seconds = Math.ceil(waitMs / 1000);
       onWait?.(translate(failureKind(err) === 'busy' ? 'sharing.studentPage.busyRetry' : 'sharing.studentPage.networkRetry', { seconds }));
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      await sleep(waitMs);
       return attempt(index + 1);
     }
   };

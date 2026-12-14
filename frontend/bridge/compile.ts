@@ -11,6 +11,7 @@ import type { Api } from './api';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
 import { writeLocalFile } from './files';
+import { sleep } from '#lib/utils/sleep';
 
 const LOG_TAIL = 4000;
 const LOGO_NAMES: Record<string, string> = { 'image/png': 'examance-logo.png', 'image/jpeg': 'examance-logo.jpg' };
@@ -65,7 +66,7 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
   });
   const deadline = Date.now() + 11 * 60_000;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
     const res = await api.bytes(`/compile/latex/jobs/${encodeURIComponent(jobId)}`); // NOSONAR: polled in turn
     if (res.status !== 202) return res.bytes;
   }

@@ -1,6 +1,6 @@
 /** Rendering and QR decoding of one uploaded scan page for `ingest.ts`; a page the QR reader failed on is told apart from a page without a code. */
 import { errorText } from "#lib/utils/errorText";
-import { releaseCanvas } from "#lib/utils/canvas";
+import { releaseCanvas, renderPageToCanvas } from "#lib/utils/canvas";
 import type { PageViewport, PDFPageProxy } from "pdfjs-dist";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 
@@ -19,13 +19,9 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 }
 
 export async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<ImageData> {
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
+  const canvas = await renderPageToCanvas(page, viewport);
   try {
-    const ctx = context2d(canvas);
-    await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return context2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
   } finally {
     releaseCanvas(canvas);
   }

@@ -12,6 +12,7 @@ import { LatexCompileError, withSourceLocations } from './compileError';
 import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
 import { engineFallbackStore, latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
 import { lowMemoryDevice } from '#lib/hardware/detect';
+import { sleep } from '#lib/utils/sleep';
 
 /** "Exercise “X”, line n" or "generated document, line n". */
 function describeLocation(loc: SourceLocation): string {
@@ -378,7 +379,7 @@ async function pollCompileJob(jobId: string): Promise<ArrayBuffer> {
   const deadline = started + POLL_DEADLINE_MS;
   while (Date.now() < deadline) {
     const interval = Date.now() - started < FAST_POLL_WINDOW_MS ? FAST_POLL_MS : POLL_INTERVAL_MS;
-    await new Promise((resolve) => setTimeout(resolve, interval));
+    await sleep(interval);
     const pdf = await api.pollBinary(`/compile/latex/jobs/${encodeURIComponent(jobId)}`, { silentError: true });
     if (pdf) return pdf;
   }

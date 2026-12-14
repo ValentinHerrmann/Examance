@@ -1,5 +1,5 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
-import { releaseCanvas } from "#lib/utils/canvas";
+import { releaseCanvas, renderPageToCanvas } from "#lib/utils/canvas";
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
 import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
@@ -97,17 +97,12 @@ const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =
     return p && (p.bubbles.length > 0 || p.fiducials.length > 0);
   });
 
-/** One stored scan page rendered at *scanScale* (as the upload read it); null without a 2D context. */
-export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
+/** One stored scan page rendered at *scanScale* (as the upload read it). */
+export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData> {
   const pdfPage = await pdfDoc.getPage(pageNum);
   const viewport = scanViewport(pdfPage, scanScale);
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const canvas = await renderPageToCanvas(pdfPage, viewport);
+  const imageData = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
   releaseCanvas(canvas);
   pdfPage.cleanup();
   return imageData;
@@ -171,7 +166,6 @@ export async function rereadSubmission(sub: SubmissionRecord, deps: RereadDeps, 
         continue;
       }
       const imageData = await renderScanPage(pdfDoc, pageNum, scanScale); // NOSONAR: one page at a time keeps memory bounded
-      if (!imageData) continue;
       const read = await readWithTemplates(templates, preferred, pageNum, async (pageTemplate) => {
         const res = await runOmr({ type: "OMR_PROCESS", imageData, pageTemplate, scanScale, answerKeys, params: omrRun.params });
         if (res.type === "OMR_RESULT") return res;

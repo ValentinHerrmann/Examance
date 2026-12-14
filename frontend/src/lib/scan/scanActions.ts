@@ -290,7 +290,7 @@ async function tiltedPagesOf(bytes: Uint8Array, skip: ReadonlySet<number>): Prom
     for (let i = 0; i < pdf.numPages; i++) {
       if (skip.has(i)) continue;
       const image = await renderScanPage(pdf, i + 1, scanScale); // NOSONAR: one page at a time keeps memory bounded
-      const deg = image ? await runner.measureTilt(image, scanScale) : null; // NOSONAR: one page at a time keeps memory bounded
+      const deg = await runner.measureTilt(image, scanScale); // NOSONAR: one page at a time keeps memory bounded
       if (shouldStraighten(deg)) tilted.push({ index: i, deg });
     }
   } finally {

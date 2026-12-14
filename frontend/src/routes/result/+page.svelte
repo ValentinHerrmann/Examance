@@ -2,6 +2,7 @@
   // A student's shared result (issue #207, docs/dev/result_sharing.md): public, no session. The link fragment never reaches the server; the PDFs are decrypted only here and shown view-only (no download button; a determined student can still capture the screen).
   import { onDestroy, onMount, untrack } from "svelte";
   import { faLock, faRotateRight } from "@fortawesome/free-solid-svg-icons";
+  import { pdfBytesToUrl as pdfUrl } from "#lib/latex/pdfPreview";
   import { openResultShare, type SealedReview } from "#lib/api/resultShares";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, Field, PageShell, Spinner, TextInput } from "#lib/components/ui";
@@ -56,9 +57,7 @@
   let review = $state.raw<SealedReview | null>(null);
   let link = $state.raw<ShareLink | null>(null);
   let sealed: SealedShare | null = null;
-
-  const pdfUrl = (bytes: Uint8Array) => URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
-
+  
   async function decryptWith(input: string | null): Promise<Opened> {
     if (!link || !sealed) return "broken";
     try {

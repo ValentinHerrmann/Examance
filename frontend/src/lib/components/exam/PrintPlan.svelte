@@ -18,6 +18,7 @@
   import type { OmrPinSource } from "#lib/grading/omrTemplateChoice";
   import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
+  import { pdfBytesToUrl } from "#lib/latex/pdfPreview";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
   import { t, translate } from "#lib/i18n";
@@ -237,7 +238,7 @@
     const key = extraKey;
     const { pdfBytes } = await compileExtraSheet(print.paperStyle);
     if (extraSheet) URL.revokeObjectURL(extraSheet.url);
-    extraSheet = { url: URL.createObjectURL(new Blob([pdfBytes as BlobPart], { type: "application/pdf" })), bytes: pdfBytes, key };
+    extraSheet = { url: pdfBytesToUrl(pdfBytes), bytes: pdfBytes, key };
   }
 
   const extraFileName = () => examFileName(exam, [FILE_KIND.extraSheet, print.paperStyle], "pdf");
@@ -283,7 +284,7 @@
   function keep(job: FileJob, pdf: Uint8Array, fileName: string, download?: SavedFile, key = fileKey(job)) {
     const old = jobPdf[job];
     if (old) URL.revokeObjectURL(old.url);
-    const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
+    const url = pdfBytesToUrl(pdf);
     jobPdf = { ...jobPdf, [job]: { url, bytes: pdf, fileName, key, download } };
   }
 

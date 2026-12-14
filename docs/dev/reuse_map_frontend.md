@@ -216,6 +216,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
 - Rounding to two decimals and printed points (decimal comma: scans, stamps, PDFs) → `utils/decimals.ts` `round2` / `formatPoints` (#485; pure, so LaTeX builders and the bridge use it; never `Math.round(x * 100) / 100` inline).
+- Small pure helpers (#485, #486, #487; frontend part of #490), one keeper each, never re-typed inline: an error's message → `utils/errorText.ts` `errorText(err)` (an API error's server text stays `apiErrorMessage`); one decimal → `utils/decimals.ts` `round1`; byte equality → `utils/bytes.ts` `bytesEqual`; mean of the present values → `utils/mean.ts` `meanOf`; JSON deep copy that also takes Svelte proxies → `utils/plainCopy.ts`; local `YYYY-MM-DD` of a `Date` → `utils/isoDay.ts` `isoDay` (UTC-based `toISOString()` stays only where the day is meant in UTC); a pause → `utils/sleep.ts` `sleep`; the school year's August start → `utils/listSections.ts` `SCHOOL_YEAR_START_MONTH`; HTTP errors a batch collected as report lines → `stores/httpErrorStore.ts` `describeHttpErrors`; a scan-list row → `scan/scanActions.ts` `ScannedSubmissionItem` (table, preview, merge and straighten dialogs and the scan page); a PDF's bytes as an object URL → `latex/pdfPreview.ts` `pdfBytesToUrl`.
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
 - Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).
@@ -223,4 +224,4 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - API response and request shapes → the generated OpenAPI types: `api/schemas.ts` re-exports the ones in use (`ExamApi`, `ExamSummaryApi`, ...; add an alias there, or index `ApiSchemas`), never `any`. `api/schema.d.ts` is generated, never hand-edited: after an endpoint schema changes, run `npm run api:types` in `frontend/` (reads `docs/openapi.json`) and commit the result (#499).
 - When the session needs a refresh → `api/accessExpiry.ts` (`accessRefreshDue`, `refreshDue`).
 - Work deferred until the page has loaded and is idle → `latex/preload.ts` `whenIdleAfterLoad` (load event, then `utils/idle.ts` `whenIdle`; returns a cancel).
-- Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.
+- Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`. One pdf.js page onto a fresh canvas → `utils/canvas.ts` `renderPageToCanvas(page, viewport)` (scan upload, MC re-read, MC crops, `pdf/renderPages`; #487).
