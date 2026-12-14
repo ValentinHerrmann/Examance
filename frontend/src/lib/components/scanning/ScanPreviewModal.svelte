@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ScannedSubmissionItem } from "#lib/scan/scanActions";
   import ZoomableImage from "#lib/components/ZoomableImage.svelte";
   import PdfEmbedViewer from "#lib/components/PdfEmbedViewer.svelte";
   import { t } from "#lib/i18n";
@@ -6,19 +7,6 @@
   import { faDownload } from "@fortawesome/free-solid-svg-icons";
   import { Button, Modal } from "#lib/components/ui";
 
-  interface ScannedSubmissionItem {
-    id: string;
-    pseudonymHmac: string;
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-    createdAt: string;
-    scanCt?: Uint8Array;
-    scanIv?: Uint8Array;
-    totalScore?: number;
-    annotationCt?: Uint8Array;
-    annotationIv?: Uint8Array;
-  }
 
   interface Props {
     open?: boolean;

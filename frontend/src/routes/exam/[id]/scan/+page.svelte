@@ -44,7 +44,7 @@
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
   import { ingestScans, IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
+  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused, type ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -85,24 +85,6 @@
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
 
-  interface ScannedSubmissionItem {
-    id: string;
-    pseudonymHmac: string;
-    pseudonymVersion?: PseudonymVersion;
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-    createdAt: string;
-    scanCt?: Uint8Array;
-    scanIv?: Uint8Array;
-    totalScore?: number;
-    annotationCt?: Uint8Array;
-    annotationIv?: Uint8Array;
-    hasAnnotations?: boolean;
-    tiltedPages?: number | null;
-    /** The student came from the Students page: deleting the scan keeps them. */
-    fromList?: boolean;
-  }
 
   // Raw: records go back to repositories.
   let scannedSubmissions: ScannedSubmissionItem[] = $state.raw([]);

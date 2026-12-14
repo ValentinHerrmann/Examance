@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { errorText } from "#lib/utils/errorText";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -9,19 +10,6 @@
   import type { ExamFileFields } from "#lib/export/fileName";
   import { translate } from "#lib/i18n";
 
-  interface PreviewItem {
-    id: string;
-    pseudonymHmac: string;
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-    createdAt: string;
-    scanCt?: Uint8Array;
-    scanIv?: Uint8Array;
-    totalScore?: number;
-    annotationCt?: Uint8Array;
-    annotationIv?: Uint8Array;
-  }
 
   interface Props {
     examId: string;
@@ -33,7 +21,7 @@
 
   let modalOpen = $state(false);
   // Raw: the record came from a repository.
-  let item: PreviewItem | null = $state.raw(null);
+  let item: ScannedSubmissionItem | null = $state.raw(null);
   let objectUrl: string | null = $state(null);
   let isPdf = $state(false);
   let loading = $state(false);
@@ -47,7 +35,7 @@
   });
 
   /** The sealed scan bytes of `target`, read from the repository when the list row has none; null when superseded or failed. */
-  async function sealedScanOf(target: PreviewItem, mySeq: number) {
+  async function sealedScanOf(target: ScannedSubmissionItem, mySeq: number) {
     if (target.scanCt && target.scanIv) return { scanCt: target.scanCt, scanIv: target.scanIv };
     try {
       const scan = await submissionRepository.getScan(examId, target.id);
@@ -61,7 +49,7 @@
   }
 
   /** Decrypts the scan of `target` and shows it. */
-  export async function open(target: PreviewItem) {
+  export async function open(target: ScannedSubmissionItem) {
     close();
     const mySeq = seq;
     item = target;

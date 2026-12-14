@@ -9,17 +9,10 @@
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import type { StudentRecord } from "#lib/db/schema";
-  import { assignScan, mergeScans, previewMerge, SplitRefused, type ScanRef } from "#lib/scan/scanActions";
+  import { assignScan, mergeScans, previewMerge, SplitRefused, type ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { idOfFallbackCode, stickerIdOf } from "#lib/scan/pageGrouping";
   import type { MergePlan } from "#lib/scan/pageArrangement";
   import { fmt } from "#lib/utils/format";
-
-  /** A row of the scan list. */
-  export interface MergeItem extends ScanRef {
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-  }
 
   interface Props {
     examId: string;
@@ -29,8 +22,8 @@
 
   let { examId, onDone }: Props = $props();
 
-  let source = $state.raw<MergeItem | null>(null);
-  let scans = $state.raw<MergeItem[]>([]);
+  let source = $state.raw<ScannedSubmissionItem | null>(null);
+  let scans = $state.raw<ScannedSubmissionItem[]>([]);
   let students = $state.raw<StudentRecord[]>([]);
   let choice = $state("");
   let plan = $state.raw<MergePlan | null>(null);
@@ -41,7 +34,7 @@
   let suggested = $state("");
   let seq = 0;
 
-  const labelOf = (item: MergeItem) => item.studentName || item.fallbackCode;
+  const labelOf = (item: ScannedSubmissionItem) => item.studentName || item.fallbackCode;
   const keys = () => {
     const session = get(sessionStore);
     return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey, exam: get(examNavContext)?.exam ?? undefined };
@@ -49,7 +42,7 @@
   const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.merge.error", { message: errorText(err) }));
 
   /** Opens the dialog for scan *item*; *all* is the exam's scan list. */
-  export async function open(item: MergeItem, all: readonly MergeItem[]): Promise<void> {
+  export async function open(item: ScannedSubmissionItem, all: readonly ScannedSubmissionItem[]): Promise<void> {
     const mine = ++seq;
     source = item;
     scans = all.filter((s) => s.id !== item.id);
@@ -78,7 +71,7 @@
   }
 
   /** The scan or student with the `ID-x` scan's sticker ID x (or the same student number). */
-  function suggestionFor(item: MergeItem): string {
+  function suggestionFor(item: ScannedSubmissionItem): string {
     const id = idOfFallbackCode(item.fallbackCode) ?? item.studentNumber;
     if (!id) return "";
     const scan = scans.find((s) => s.studentNumber === id);

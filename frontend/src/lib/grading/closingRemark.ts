@@ -5,6 +5,7 @@ import { isAgentStroke, isUnconfirmedAgentStroke } from './agentSuggestions';
 import type { VectorStroke } from './gradingStore';
 import { bubbleBBoxInImage, type Homography } from './omrRegistration';
 import { HAND_ADVANCE, REMARK_MAX, TEXT_MARK_SIZES } from './strokeGeometry';
+import { round1 } from '#lib/utils/decimals';
 
 export { REMARK_MAX };
 
@@ -17,7 +18,6 @@ export interface RemarkAnchor {
 
 /** Strip along the page edges a remark keeps clear of (page fractions). */
 const EDGE = 0.04;
-const round1 = (v: number) => Math.round(v * 10) / 10;
 const TABLE_BOXES = new Set(['cell', 'sum', 'grade']);
 /** Raster scale of stroke pixels (pdf.js scale 2), the scale the score boxes are aligned at. */
 const SCAN_SCALE = 2;

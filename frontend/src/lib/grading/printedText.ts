@@ -1,5 +1,6 @@
 /** Printed lines of a blank exam sheet (issue #361), from pdf.js text content: where exercise text and code listings sit, so AI marks keep off them. Pure. */
 import type { OmrPrintedLine } from '#lib/db/schema';
+import { round1 } from '#lib/utils/decimals';
 
 /** The fields of a pdf.js `TextItem` used here. */
 export interface PrintedTextItem {
@@ -41,6 +42,5 @@ export function printedLines(items: readonly PrintedTextItem[], styles: Record<s
     last.rect = [Math.min(last.rect[0], box.rect[0]), Math.min(last.rect[1], box.rect[1]), Math.max(last.rect[2], box.rect[2]), Math.max(last.rect[3], box.rect[3])];
     last.size = Math.max(last.size, box.size);
   }
-  const round = (v: number) => Math.round(v * 10) / 10;
-  return lines.map((l) => ({ kind: l.kind, rect: l.rect.map(round) as Rect }));
+  return lines.map((l) => ({ kind: l.kind, rect: l.rect.map(round1) as Rect }));
 }

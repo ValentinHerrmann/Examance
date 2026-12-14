@@ -34,6 +34,22 @@ export interface ScanRef {
   fromList?: boolean;
 }
 
+/** A row of the scan list: what the table, preview, merge and straighten dialogs need of one submission. */
+export interface ScannedSubmissionItem extends ScanRef {
+  fallbackCode: string;
+  studentName?: string;
+  studentNumber?: string;
+  scanCt?: Uint8Array;
+  scanIv?: Uint8Array;
+  totalScore?: number;
+  annotationCt?: Uint8Array;
+  annotationIv?: Uint8Array;
+  /** Server mode lists only this flag, never the marks layer itself. */
+  hasAnnotations?: boolean;
+  /** Pages tilted by 1° or more; null when not measured yet (docs/dev/omr.md "Tilted pages"). */
+  tiltedPages?: number | null;
+}
+
 /** A split the page must explain instead of attempting: `key` is an i18n key, `params` its values. */
 export class SplitRefused extends Error {
   constructor(
