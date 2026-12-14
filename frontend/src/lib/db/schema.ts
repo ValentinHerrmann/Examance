@@ -484,7 +484,6 @@ export interface SubmissionRecord extends MaybeUndecryptable {
   versionId?: string;
   /** Pages tilted by `TILT_NOTICE_DEG` or more, for the scan list's marker (docs/dev/omr.md "Tilted pages"): null = not measured, 0 = none or reviewed; written only through `submissionRepository.save`'s `tilt` option. */
   tiltedPages?: number | null;
-  isPreliminary?: boolean;
   /** AES-256-GCM ciphertext of scan PDF bytes (native PDF with preserved page structure). */
   scanCt?: Uint8Array;
   /** AES-256-GCM IV for scanCt. */

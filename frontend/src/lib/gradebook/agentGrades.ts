@@ -7,10 +7,6 @@ export const isUnconfirmedAgentEntry = (entry: Pick<GradeEntryRecord, 'agent'> |
 /** The grades that count: every one but open AI suggestions. */
 export const countedEntries = <T extends Pick<GradeEntryRecord, 'agent'>>(entries: readonly T[]): T[] => entries.filter((e) => !isUnconfirmedAgentEntry(e));
 
-/** Whether any grade of *itemIds* is an open AI suggestion. */
-export const hasUnconfirmedAgentEntries = (entries: readonly Pick<GradeEntryRecord, 'agent' | 'itemId'>[], itemIds: ReadonlySet<string>): boolean =>
-  entries.some((e) => itemIds.has(e.itemId) && isUnconfirmedAgentEntry(e));
-
 /** The suggestion as confirmed now. */
 export const confirmedAgent = (agent: GradeEntryAgent, now: string = new Date().toISOString()): GradeEntryAgent => ({ ...agent, confirmedAt: now });
 

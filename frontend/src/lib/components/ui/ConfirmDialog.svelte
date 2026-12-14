@@ -15,7 +15,7 @@
     busy?: boolean;
     error?: string;
     confirmDisabled?: boolean;
-    /** `alertdialog` for destructive confirms; the legacy shim passes `dialog`. */
+    /** `alertdialog` for destructive confirms; `dialog` for a plain choice. */
     role?: "dialog" | "alertdialog";
     onConfirm?: (() => void) | undefined;
     onCancel?: (() => void) | undefined;

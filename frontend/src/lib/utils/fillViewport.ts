@@ -6,13 +6,7 @@ function bottomChrome(node: HTMLElement, main: HTMLElement): number {
   return footer + pad;
 }
 
-/**
- * Svelte action: sizes an element to the height left in `.app-main` below its top edge, minus the siblings that follow it,
- * the page's bottom padding and the footer (issue #212). Notices that appear above or below then shrink the element instead
- * of making the page scroll. Re-measures on resize and whenever the parent's or the main area's size changes.
- * With `cap`, it sets only the max-height, so short content stays short and long content scrolls inside the element.
- * With `sticky`, it instead sets a sticky element's height to the space between its on-screen top and the bottom of `.app-main` (re-measured on scroll), so its bottom edge sits at the screen bottom before and after it sticks, however little it holds (capped by the start view and the tallest sibling).
- */
+/** Svelte action: sizes an element to the height left in `.app-main` below its top edge (minus following siblings, bottom padding, footer; issue #212), re-measured on resize; `cap` sets only max-height, `sticky` fills a sticky element down to the bottom of `.app-main`, re-measured on scroll. */
 export function fillViewport(node: HTMLElement, options: { min?: number; sticky?: boolean; cap?: boolean } = {}) {
   let min = options.min ?? 352;
   let sticky = options.sticky ?? false;

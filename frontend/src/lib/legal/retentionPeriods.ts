@@ -1,5 +1,5 @@
-
 import { apiUrl } from '#lib/api/origin';
+
 /** Retention periods the configured backend enforces (`GET /privacy/retention`), shown in the privacy statement. */
 export interface RetentionPeriods {
   graceDays: number;

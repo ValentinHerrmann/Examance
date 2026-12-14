@@ -1,14 +1,12 @@
 <script lang="ts">
-  import { get } from "svelte/store";
   import { api } from "#lib/api/client";
-  import { loadExercisesEncrypted, type McGroup } from "#lib/db/dbEncryption";
+  import type { McGroup } from "#lib/db/dbEncryption";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { groupExercises } from "#lib/exercise-library/groupExercises";
   import type { ExamItemRef } from "#lib/exam/examContext";
   import { t } from "#lib/i18n";
   import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
-  import { isAuthenticated, sessionStore } from "#lib/stores/session";
-  import {
+    import {
     buildMcGroupMembership,
     commitStagedGroup,
     DEFAULT_MC_GROUP_SCORING_TEXT,
@@ -114,14 +112,9 @@
   /** Loads the library and opens the dialog with the exam's standalone exercises ticked. */
   export async function open() {
     if (!editingMcGroupId) resetMcDraft(null);
-    const key = get(sessionStore).sessionKey;
     try {
-      if ($isAuthenticated) {
-        const remoteExs = (await api.get("/exercises")) as any[];
-        libraryExercises = remoteExs.map(mapApiToExerciseRecord);
-      } else {
-        libraryExercises = await loadExercisesEncrypted(key);
-      }
+      const remoteExs = (await api.get("/exercises")) as any[];
+      libraryExercises = remoteExs.map(mapApiToExerciseRecord);
       // The library selection holds standalone exercises only; group members are managed through their group (MC tab), never ticked as standalone too.
       const groupedIds = new Set(mcGroups.flatMap((g) => g.memberIds));
       selectedLibraryIds = exercises.filter((e) => !groupedIds.has(e.id)).map((e) => e.id);

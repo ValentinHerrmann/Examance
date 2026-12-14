@@ -39,7 +39,7 @@ function fromDto(dto: KeyEnvelopeDto): KeyEnvelope {
   };
 }
 
-export function toDto(envelope: KeyEnvelope): Record<string, unknown> {
+function toDto(envelope: KeyEnvelope): Record<string, unknown> {
   return {
     kind: envelope.kind,
     credential_id_b64: envelope.credentialIdB64,

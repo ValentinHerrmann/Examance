@@ -5,7 +5,6 @@ import {
   getCached,
   getLatestForSlot,
   setCached,
-  invalidateSlot,
   invalidateOwner,
   clearCompileCache,
   getCompileCacheStats,
@@ -209,19 +208,6 @@ describe('compileCache', () => {
   });
 
   describe('invalidation and clearing', () => {
-    it('invalidateSlot removes only the targeted variant', () => {
-      const angabeKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'angabe' };
-      const loesungKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'loesung' };
-
-      setCached(angabeKey, 'hash-a', { pdfBytes: new Uint8Array([1]), usedFallback: false, engineUsed: 'local' });
-      setCached(loesungKey, 'hash-l', { pdfBytes: new Uint8Array([2]), usedFallback: false, engineUsed: 'local' });
-
-      invalidateSlot(angabeKey);
-
-      expect(getCached(angabeKey, 'hash-a')).toBeUndefined();
-      expect(getCached(loesungKey, 'hash-l')).toBeDefined();
-    });
-
     it('invalidateOwner removes all variants for the given owner', () => {
       const angabeKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'angabe' };
       const loesungKey: CompileCacheKey = { kind: 'exam', id: 'exam-1', variant: 'loesung' };

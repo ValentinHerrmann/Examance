@@ -547,8 +547,7 @@ export class TexEngine {
     return normalize(`${CWD}/${p}`);
   }
 
-  /** Inputs are the editable files under /work; outputs shadow them once written in this run. */
-  /** A tree hit carries only its size; `open` unpacks it (kpathsea stats far more files than it reads). */
+  /** Inputs are the editable files under /work, outputs shadow them once written in this run; a tree hit carries only its size (`open` unpacks it, kpathsea stats far more files than it reads). */
   private lookup(path: string): { kind: Fd['kind']; data: Uint8Array | null; out: OutFile | null; size: number } | null {
     const out = this.outputs.get(path);
     if (out) return { kind: 'output', data: null, out, size: out.len };
