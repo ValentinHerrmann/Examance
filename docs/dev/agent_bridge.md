@@ -28,7 +28,7 @@ Security, privacy and authentication come first. Every feature is off until it i
 - **Hybrid mode:** students, submissions and scores live only in the browser's IndexedDB. No out-of-browser client can reach them.
 - **Auth before this work:**
   - Cookie-only JWTs: access 15 min, refresh 7 days, rotating and single-use, where reuse revokes the whole family.
-  - Multi-factor login through an `auth_pending` cookie (`routers/auth/session.py`).
+  - Multi-factor login through an `auth_pending` cookie (`services/auth_session.py`).
   - `_decode_session` in `backend/app/dependencies.py` reads the cookie, never an Authorization header.
   - There were no API tokens.
   - `middleware/origin_guard.py` lets requests without an `Origin` through, so a CLI is not blocked.

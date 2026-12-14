@@ -18,7 +18,6 @@ from app.models.exercise import Exercise
 from app.models.key_envelope import KeyEnvelope
 from app.models.password_reset_token import PasswordResetToken
 from app.models.teacher import Teacher
-from app.routers.auth.session import auth_response, clear_auth_cookies, issue_pending
 from app.schemas.auth import (
     AuthResponse,
     ForgotPasswordRequest,
@@ -27,6 +26,7 @@ from app.schemas.auth import (
 )
 from app.services import account_mail, auth_policy, pending_token
 from app.services import audit as audit_svc
+from app.services.auth_session import auth_response, clear_auth_cookies, issue_pending
 from app.services.key_envelope import replace_envelope_set
 from app.services.password_reset import (
     complete_password_reset,

@@ -15,7 +15,6 @@ from app.middleware.rate_limit import limiter
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
-from app.routers.latex_packages import account_latex_packages
 from app.schemas.agent_tokens import (
     AgentEnvelopeIn,
     AgentEnvelopeOut,
@@ -30,6 +29,7 @@ from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, enco
 from app.schemas.key_envelope import KEY_ID_BYTES
 from app.services import agent_tokens
 from app.services import audit as audit_svc
+from app.services.account_latex_packages import account_latex_packages
 from app.services.agent_scopes import (
     ALL_SCOPES,
     EXAMS_READ,

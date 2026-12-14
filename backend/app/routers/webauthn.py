@@ -20,7 +20,6 @@ from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
-from app.routers.auth import advance_sign_in, reissue_pending_headers, restart_as_only_session
 from app.schemas.auth import AuthResponse
 from app.schemas.binary import decode_credential_id
 from app.schemas.webauthn import (
@@ -34,6 +33,11 @@ from app.schemas.webauthn import (
 from app.services import audit as audit_svc
 from app.services import auth_policy, maintenance, pending_token
 from app.services import webauthn as webauthn_svc
+from app.services.auth_session import (
+    advance_sign_in,
+    reissue_pending_headers,
+    restart_as_only_session,
+)
 from app.services.jwt import decode_token
 
 _NOT_AUTHENTICATED = "Not authenticated."

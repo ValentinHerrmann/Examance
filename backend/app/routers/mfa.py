@@ -13,7 +13,6 @@ from app.dependencies import (
 from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.key_envelope import KeyEnvelope
-from app.routers.auth import restart_as_only_session
 from app.schemas.mfa import (
     MfaBackupCodesResponse,
     MfaEnrollResponse,
@@ -23,6 +22,7 @@ from app.schemas.mfa import (
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
+from app.services.auth_session import restart_as_only_session
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
 
