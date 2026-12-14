@@ -11,11 +11,7 @@ from fastapi import Response
 
 from app.services.blob_validation import check_upload
 from app.services.logo import LOGO_FILENAMES
-
-# Resolved the same way as ``app.services.latex.ASSETS_DIR``; kept independent so this module stays importable from the compile service without a cycle.
-ASSETS_DIR = Path(__file__).resolve().parents[2] / "latex-assets"
-if not ASSETS_DIR.exists():
-    ASSETS_DIR = Path("latex-assets")
+from app.services.texrunner import ASSETS_DIR
 
 #: Hard cap for a single file (bytes).
 MAX_RESOURCE_BYTES = 5 * 1024 * 1024

@@ -21,7 +21,7 @@ from app.models.teacher import Teacher
 from app.services import ephemeral_store
 from app.services.capabilities import agent_scope_allowed
 from app.services.key_envelope import AGENT_KIND
-from app.services.tokens import aware, hash_token
+from app.services.tokens import aware, sha256_hex
 
 TOKEN_PREFIX = "exa_"  # noqa: S105  # a public prefix, not a secret
 LIFETIME_DAYS = (1, 7, 30, 90)
@@ -62,7 +62,7 @@ def mint() -> tuple[uuid.UUID, str, str]:
     """A fresh token as (id, `exa_<id>.<secret>`, stored hash of the secret)."""
     token_id = uuid.uuid4()
     secret = base64.urlsafe_b64encode(secrets.token_bytes(SECRET_BYTES)).rstrip(b"=").decode()
-    return token_id, f"{TOKEN_PREFIX}{token_id.hex}.{secret}", hash_token(secret)
+    return token_id, f"{TOKEN_PREFIX}{token_id.hex}.{secret}", sha256_hex(secret)
 
 
 def parse(raw: str) -> tuple[uuid.UUID, str] | None:
@@ -151,7 +151,7 @@ async def authenticate(request: Request, db: AsyncSession, raw: str) -> AgentCon
     token = await db.get(AgentToken, token_id)
     # Compared even without a row, so an unknown id costs the same as a wrong secret.
     stored = token.secret_hash if token is not None else "0" * 64
-    if not hmac.compare_digest(stored, hash_token(secret)) or token is None:
+    if not hmac.compare_digest(stored, sha256_hex(secret)) or token is None:
         raise _invalid()
     if aware(token.expires_at) <= datetime.now(tz=UTC):
         raise _invalid("This agent token has expired.", "ERR_AGENT_TOKEN_EXPIRED")

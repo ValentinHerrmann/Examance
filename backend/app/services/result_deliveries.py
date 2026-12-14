@@ -14,6 +14,7 @@ from app.models.result_delivery import ResultDelivery
 from app.schemas.result_share import ResultDeliveryOut
 from app.services.exam_queries import find_own_course, find_own_exam
 from app.services.share_owner import ShareOwner
+from app.services.tokens import aware
 
 # How long the share dialog waits for bounces after an e-mail run; later bounces are forwarded to the teacher.
 BOUNCE_WATCH_SECONDS = 30
@@ -109,10 +110,7 @@ async def by_token(db: AsyncSession, token: str) -> ResultDelivery | None:
 
 def window_open(row: ResultDelivery) -> bool:
     """Whether the teacher's dialog still waits for this row; SQLite returns naive datetimes, which are UTC."""
-    until = row.watch_until
-    if until.tzinfo is None:
-        until = until.replace(tzinfo=UTC)
-    return until > datetime.now(UTC)
+    return aware(row.watch_until) > datetime.now(UTC)
 
 
 def apply_bounce(row: ResultDelivery, action: str, smtp_status: str | None) -> None:

@@ -20,7 +20,6 @@ from app.schemas.resource import (
     ExerciseResourceRename,
     ExerciseResourceResponse,
 )
-from app.services import exercise_sharing as sharing
 from app.services import trash
 from app.services.blob_validation import (
     UploadRejected,
@@ -33,6 +32,7 @@ from app.services.latex_resources import (
     MAX_RESOURCE_BYTES,
     resource_response,
 )
+from app.services.tokens import sha256_hex
 
 router = APIRouter()
 
@@ -109,7 +109,7 @@ async def create_exercise_resource(
         replaced.mime_type = body.mime_type
         replaced.byte_size = len(content)
         replaced.content = content
-        replaced.content_sha256 = sharing.sha256_hex(content)
+        replaced.content_sha256 = sha256_hex(content)
         await db.flush()
         updated: ExerciseResourceResponse = ExerciseResourceResponse.model_validate(replaced)
         return updated
@@ -120,7 +120,7 @@ async def create_exercise_resource(
         mime_type=body.mime_type,
         byte_size=len(content),
         content=content,
-        content_sha256=sharing.sha256_hex(content),
+        content_sha256=sha256_hex(content),
     )
     db.add(row)
     try:

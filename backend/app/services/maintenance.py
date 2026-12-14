@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.maintenance_window import MaintenanceWindow
 from app.services import ephemeral_store
+from app.services.tokens import aware
 
 Phase = Literal["none", "scheduled", "warning", "final", "down"]
 Kind = Literal["manual", "deployment"]
@@ -71,28 +72,21 @@ class WindowState:
         return "scheduled"
 
 
-def _aware(value: datetime | None) -> datetime | None:
-    # SQLite (tests) hands back naive datetimes; everything stored is UTC.
-    if value is None or value.tzinfo is not None:
-        return value
-    return value.replace(tzinfo=UTC)
-
-
 def _state(row: MaintenanceWindow) -> WindowState:
     return WindowState(
         revision=row.revision,
         kind=row.kind,
         downtime_class=row.downtime_class,
-        first_warning_at=_aware(row.first_warning_at) or row.first_warning_at,
-        second_warning_at=_aware(row.second_warning_at) or row.second_warning_at,
-        starts_at=_aware(row.starts_at) or row.starts_at,
-        frozen_at=_aware(row.frozen_at),
-        auto_end_at=_aware(row.auto_end_at),
-        ended_at=_aware(row.ended_at),
+        first_warning_at=aware(row.first_warning_at) or row.first_warning_at,
+        second_warning_at=aware(row.second_warning_at) or row.second_warning_at,
+        starts_at=aware(row.starts_at) or row.starts_at,
+        frozen_at=aware(row.frozen_at),
+        auto_end_at=aware(row.auto_end_at),
+        ended_at=aware(row.ended_at),
         backup_wanted=row.backup_wanted,
         backup_state=row.backup_state,
         backup_file=row.backup_file,
-        backup_finished_at=_aware(row.backup_finished_at),
+        backup_finished_at=aware(row.backup_finished_at),
         offsite_state=row.offsite_state,
     )
 
@@ -225,8 +219,8 @@ async def start_now(db: AsyncSession, revision: int) -> WindowState | None:
     if _state(row).phase(now) in ("none", "down"):
         return None
     row.starts_at = now
-    row.first_warning_at = min(_aware(row.first_warning_at) or now, now)
-    row.second_warning_at = min(_aware(row.second_warning_at) or now, now)
+    row.first_warning_at = min(aware(row.first_warning_at) or now, now)
+    row.second_warning_at = min(aware(row.second_warning_at) or now, now)
     await db.flush()
     invalidate()
     return _state(row)

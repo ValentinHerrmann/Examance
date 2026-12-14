@@ -1,22 +1,18 @@
 """Move scans between the DB and the file partition, verified and resumable (issue #114). Runs on an AUTOCOMMIT sync connection (Alembic `autocommit_block` or the CLI): every row commits on its own, so an abort keeps all finished rows and a rerun only picks up what is left."""
 from __future__ import annotations
 
-import hashlib
 import logging
 from typing import Literal
 
 from sqlalchemy import Connection, text
 
 from app.services import blob_store
+from app.services.tokens import sha256_hex
 
 logger = logging.getLogger(__name__)
 
 KIND = "scans"
 BATCH = 50
-
-
-def _digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _to_fs(conn: Connection) -> int:
@@ -34,7 +30,7 @@ def _to_fs(conn: Connection) -> int:
         for sub_id, exam_id, data in rows:
             data = bytes(data)
             ref = blob_store.put_sync(KIND, str(exam_id), str(sub_id), data)
-            if _digest(blob_store.get_sync(ref)) != _digest(data):
+            if sha256_hex(blob_store.get_sync(ref)) != sha256_hex(data):
                 blob_store.delete_sync(ref)
                 raise RuntimeError(f"verification failed for submission {sub_id}; nothing changed")
             # Conditional on the bytes we copied: a concurrent rewrite keeps its own copy.

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Literal, cast
 
 from fastapi import HTTPException, status
@@ -13,7 +13,7 @@ from app.models.layout_report import LayoutReport
 from app.models.teacher import Teacher
 from app.services import account_mail
 from app.services.account_mail import Mail
-from app.services.registration import ADMIN_NOTICE_QUIET_MINUTES
+from app.services.notice_throttle import admin_addresses, announced_recently
 from app.services.tokens import rowcount
 
 
@@ -27,19 +27,10 @@ async def open_count(db: AsyncSession) -> int:
 
 async def admin_notices(db: AsyncSession, new_report: LayoutReport) -> list[Mail]:
     """Mails to every approved admin; throttled like registration notices (a report from the quiet period already announced this one)."""
-    since = datetime.now(UTC) - timedelta(minutes=ADMIN_NOTICE_QUIET_MINUTES)
-    recent_others = await db.scalar(
-        select(func.count())
-        .select_from(LayoutReport)
-        .where(LayoutReport.id != new_report.id, LayoutReport.created_at >= since)
-    )
-    if recent_others:
+    if await announced_recently(db, LayoutReport.created_at, LayoutReport.id != new_report.id):
         return []
     pending = await open_count(db)
-    admins = await db.scalars(
-        select(Teacher.email).where(Teacher.role == "admin", Teacher.approved_at.isnot(None))
-    )
-    return [account_mail.layout_report_notice_mail(address, pending) for address in admins]
+    return [account_mail.layout_report_notice_mail(address, pending) for address in await admin_addresses(db)]
 
 
 async def resolve(db: AsyncSession, report_id: uuid.UUID, note: str | None) -> Mail | None:

@@ -14,6 +14,7 @@ from app.schemas.gradebook import ParticipationNoteIn, ParticipationNoteResponse
 from app.services import audit as audit_svc
 from app.services import sealed_rows
 from app.services.capabilities import require_module, require_server_results_writable
+from app.services.tokens import aware
 
 router = APIRouter(
     prefix="/participation",
@@ -103,7 +104,7 @@ async def delete_participation_note(
     )
     if row is None:
         raise sealed_rows.not_found(*_NOTE_MISSING)
-    created = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=UTC)
+    created = aware(row.created_at)
     if datetime.now(UTC) - created > FRESH_WINDOW:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

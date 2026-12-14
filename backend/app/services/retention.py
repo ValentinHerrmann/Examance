@@ -1,7 +1,6 @@
 """Retention service — enforce GDPR Art. 5(1)(e) storage limitation."""
 from __future__ import annotations
 
-import hashlib
 import logging
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -41,6 +40,7 @@ from app.services import (
     team_signups,
     trash,
 )
+from app.services.tokens import sha256_hex
 
 logger = logging.getLogger(__name__)
 
@@ -350,7 +350,7 @@ async def run(*, dry_run: bool = False) -> int:
                     teacher_id=None,  # System actor
                     teacher_email="system:retention-cron",
                     action="DELETE",
-                    target_hash=hashlib.sha256(str(exam.id).encode()).hexdigest(),
+                    target_hash=sha256_hex(str(exam.id)),
                     ip_hash=None,
                 )
                 for exam in expired_exams
@@ -361,7 +361,7 @@ async def run(*, dry_run: bool = False) -> int:
                     teacher_id=None,
                     teacher_email="system:retention-cron",
                     action="USER_REJECTED",
-                    target_hash=hashlib.sha256(str(account.id).encode()).hexdigest(),
+                    target_hash=sha256_hex(str(account.id)),
                     ip_hash=None,
                 )
                 for account in stale_pending

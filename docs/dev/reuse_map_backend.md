@@ -7,7 +7,9 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
 - Sessions (issue a session after a completed sign-in) → `routers/auth/session.py` `_issue_session`.
 - Counters, daily quotas, single-use markers → `services/ephemeral_store.py` (`incr`, `reserve_daily_quota`, `take`); never get-then-delete for a single-use marker.
-- Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`).
+- Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`); a sealed `payload_ciphertext_b64`/`payload_iv_b64` pair with its 422/413 size rules → `decode_sealed_payload`.
+- SHA-256 hex of a token, key or content (`sha256_hex`), naive SQLite timestamps as UTC (`aware`, None stays None), affected rows of a DML result (`rowcount`) → `services/tokens.py` (issue #489); never `hashlib.sha256(...).hexdigest()` or `getattr(res, "rowcount", 0)` inline.
+- Notice mails without extra state (registrations, layout reports, proposals): the quiet-period throttle `announced_recently` and the approved admins' `admin_addresses` → `services/notice_throttle.py`.
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
 - Uploads → `services/blob_validation.check_upload`.
 - Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
@@ -30,11 +32,12 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Sealed rows keyed by client ids (roster, gradebook) → upsert only through `services/sealed_rows.py` (`upsert_sealed`, 409s through `flush_or_conflict`, `own_course`, `own_student`); pass a `clash` wherever two first writes of one id can race (grade items), or the insert clash is a 500. Rows keyed by a natural pair whose racing first write should update the winner (scores, grading reviews, student identities) insert through `insert_or_winner`.
 - Gradebook (issue #375) → `routers/gradebook.py` (`grade_items`, `grade_entries`); `docs/dev/gradebook.md`.
 - Criterion sheets (issue #387, plaintext library) → `routers/criterion_sheets.py`, `services/criterion_sheets.py` (`own_sheet`, `shared_with_clause`, `copy_of`, `resync`); `docs/dev/criterion_sheets.md`.
+- Whether a shared row's owner may share (approved, switch on, not paused; exercises, exams, criterion sheets) → `exercise_sharing.owner_may_share(<Model>.teacher_id)`; never a second subquery.
 - Fork networks of shared items (issue #251) → `services/fork_network.py` (`Columns`, `load_nodes`, `effective_root`, `group_networks`, `placements`; computed in memory, never written to foreign rows); the shared views of groups and sheets → `services/shared_networks.py` (`exercise_group_view`, `criterion_sheet_view`); `docs/dev/exam_sharing.md`.
 - Copying an exam's structure (versions, MC groups, links, page breaks, logo) → `services/exam_copy.py` `clone_exam_structure` (duplicate, shared-exam copy), built through `structure_of` + `apply_structure` over an id-free `ExamStructure` (also stored by exam proposals); a row an exam may link → `own_row_for` (copies a legacy exam-embedded row with its files); graded links a rebuild dropped → `relink_kept`; header fields `EXAM_HEADER_FIELDS`. Which versions hold results (never dropped) → `services/exam_versions.py` `versions_with_results`.
 - Rebuilding an exam from a structure without touching results (graded links kept, versions with submissions kept) → `exam_sharing.rebuild_exam` (resync and accepted exam proposals); taking content fields → `exam_sharing.take_header`.
 - Merging two exam structures or content fields part by part (order, versions, MC blocks, page breaks, additions, removals) → `services/exam_merge.py` (`merge_structure`, `merge_fields`, `rekey`, `without`, `structure_differs`); the merged result as a printable exam for a compiled preview, writing nothing → `services/exam_merge_preview.py` (`build_preview`, `resync_preview`).
-- Exam proposals (issue #251) → `services/exam_contributions.py` (`proposable`, `submit`, `accept`, `decide_without_merge`), router `routers/exam_contributions.py`; proposal read models (summaries, part detail) → `services/contribution_views.py`.
+- Exam proposals (issue #251) → `services/exam_contributions.py` (`proposable`, `submit`, `accept`, `decide_without_merge`), router `routers/exam_contributions.py`; proposal read models (summaries, part detail) → `services/contribution_views.py`. Shared by both proposal kinds in `services/exercise_contributions.py`: `ContributionError`, `not_found`, `decided`, `Staleness`.
 - Exam sharing (issue #251) → `services/exam_sharing.py` (`shared_with_clause`, `exam_fingerprint`, `fork_exam`, `ExerciseForker`, `plan_resync`/`apply_resync`), router `routers/exam_sharing.py` (registered before `exams`); sharing one exercise group → `exercise_sharing.share_group`.
 - Room layouts of seating plans → `routers/rooms.py` (`/rooms`, plaintext list in `teachers.room_layouts`, per-room upsert under `with_for_update`); account-level JSON settings follow `routers/layout_templates.py`.
 - Participation notes (issue #389) → `routers/participation.py` (`participation_notes`, permanent delete only); 412 `ERR_SEALED_ROW_STALE` compare-and-set through `upsert_sealed(expected_updated_at=)`, a racing first write answers 412 too through `stale_clash=True`; `docs/dev/participation.md`.
@@ -44,9 +47,10 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Team sign-up links (issue #434) → `services/team_signups.py`, the only reader/writer of `team_signup_*`.
 - Students' result links → `services/result_shares.py`, the only reader/writer of `result_shares` and the `shares` blob kind (issue #207); unanswered objections per exam → `open_objection_counts` (the client sidebar's rule); live replies without `reply_complete` → `unflagged_reply_counts`.
 - Anonymous error reports of the public student pages → `routers/client_reports.py` (log line only, nothing stored; `docs/dev/result_sharing.md` "Student page").
-- Whose link or delivery (an exam, or a criterion-sheet use of a course, #427) → `services/share_owner.py` `ShareOwner` (`where`, `columns`, `audit_target`); never filter `exam_id` alone in those services.
+- Whose link or delivery (an exam, or a criterion-sheet use of a course, #427) → `services/share_owner.py` `ShareOwner` (`where`, `columns`, `audit_target`); never filter `exam_id` alone in those services. The teacher's sheet use from the path → `routers/sheet_shares.SheetOwner` (also team sign-ups).
+- A public link's lookup secret (result shares, sign-up links) → `result_shares.by_lookup` (None for every miss; the caller answers its uniform 404).
 - Delivery statuses → `services/result_deliveries.py`; result mailbox sending identity `email.result_sender()`, bounces `services/bounces.py` (issue #221). Never store or log an address or bounce text.
 
 ## LaTeX
 
-- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`.
+- LaTeX compile and wrapper → `services/latex.py`, `services/compile_jobs.py`; the `latex-assets` directory → `texrunner.ASSETS_DIR`.

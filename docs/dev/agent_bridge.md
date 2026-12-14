@@ -88,7 +88,7 @@ The bridge also has a local flag, `--allow-student-data`, that defaults to off. 
 ### Backend
 - **Model:** `agent_tokens` table (`models/agent_token.py`, migration `0080_agent_tokens.py`) with columns:
   - `id` (uuid, the public `<id>`), `teacher_id` (cascade), `name`
-  - `secret_hash` (SHA-256 via `services/tokens.hash_token`; the secret is high-entropy, so no Argon2)
+  - `secret_hash` (SHA-256 via `services/tokens.sha256_hex`; the secret is high-entropy, so no Argon2)
   - `scopes` (JSON), `has_key_envelope`
   - `created_at`, `expires_at`, `revoked_at`
   - `last_used_at`, `last_bridge_version`

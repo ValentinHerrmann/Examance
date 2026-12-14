@@ -15,10 +15,8 @@ from app.models.teacher import Teacher
 from app.services import account_mail
 from app.services.account_mail import Mail
 from app.services.crypto import hash_password_async
-from app.services.tokens import aware, hash_token, rowcount
-
-# A quiet period between admin notices: a burst of registrations produces one mail.
-ADMIN_NOTICE_QUIET_MINUTES = 15
+from app.services.notice_throttle import admin_addresses, announced_recently
+from app.services.tokens import aware, rowcount, sha256_hex
 
 # Hostname labels: letters, digits, hyphens; at least two labels; no wildcards.
 _DOMAIN_RE = re.compile(
@@ -76,14 +74,14 @@ async def request_registration(db: AsyncSession, email: str) -> Mail | None:
         db.add(
             RegistrationRequest(
                 email=email,
-                token_hash=hash_token(raw_token),
+                token_hash=sha256_hex(raw_token),
                 expires_at=expires_at,
                 last_sent_at=now,
             )
         )
     else:
         # A fresh token replaces the old one, so only the newest link works.
-        request.token_hash = hash_token(raw_token)
+        request.token_hash = sha256_hex(raw_token)
         request.expires_at = expires_at
         request.last_sent_at = now
 
@@ -96,7 +94,7 @@ async def complete_registration(
 ) -> Teacher:
     """Claim the token and create the account; raises `RegistrationTokenError`. Claiming deletes the token row and checks this call deleted it, so concurrent completions cannot both create an account. The caller commits; a unique-email violation then is the same error."""
     request = await db.scalar(
-        select(RegistrationRequest).where(RegistrationRequest.token_hash == hash_token(raw_token))
+        select(RegistrationRequest).where(RegistrationRequest.token_hash == sha256_hex(raw_token))
     )
     now = datetime.now(UTC)
     if request is None or aware(request.expires_at) <= now:
@@ -140,24 +138,13 @@ async def complete_registration(
 
 async def admin_notices(db: AsyncSession, new_account: Teacher) -> list[Mail]:
     """Mails telling every approved admin that registrations are waiting. Throttled without extra state: nothing goes out when another pending account arrived during the quiet period, since its notice already covers this one."""
-    since = datetime.now(UTC) - timedelta(minutes=ADMIN_NOTICE_QUIET_MINUTES)
-    recent_others = await db.scalar(
-        select(func.count())
-        .select_from(Teacher)
-        .where(
-            Teacher.approved_at.is_(None),
-            Teacher.id != new_account.id,
-            Teacher.created_at >= since,
-        )
-    )
-    if recent_others:
+    if await announced_recently(
+        db, Teacher.created_at, Teacher.approved_at.is_(None), Teacher.id != new_account.id
+    ):
         return []
     pending = (
         await db.scalar(
             select(func.count()).select_from(Teacher).where(Teacher.approved_at.is_(None))
         )
     ) or 0
-    admins = await db.scalars(
-        select(Teacher.email).where(Teacher.role == "admin", Teacher.approved_at.isnot(None))
-    )
-    return [account_mail.admin_notice_mail(address, pending) for address in admins]
+    return [account_mail.admin_notice_mail(address, pending) for address in await admin_addresses(db)]

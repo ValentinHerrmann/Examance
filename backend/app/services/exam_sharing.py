@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
@@ -45,6 +44,7 @@ from app.services.exam_queries import (
     fetch_mc_groups_for_exams,
 )
 from app.services.exam_versions import fetch_versions_for_exams, versions_with_results
+from app.services.tokens import sha256_hex
 
 # What a fork carries and the fingerprint covers besides the structure; every other `Exam` column is identity, results, share state, provenance or the owner's organisation (a test classifies each).
 EXAM_CONTENT_FIELDS = ("title", *EXAM_HEADER_FIELDS, "extra_notes")
@@ -52,21 +52,6 @@ EXAM_CONTENT_FIELDS = ("title", *EXAM_HEADER_FIELDS, "extra_notes")
 EXAM_NETWORK = fork_network.Columns(
     id=Exam.id, teacher_id=Exam.teacher_id, parent=Exam.copied_from_exam_id, root=Exam.network_root_id
 )
-
-
-def owner_may_share() -> ColumnElement[bool]:
-    """The exam's owner is approved, may share and has not paused. Correlated on exams only."""
-    return (
-        select(Teacher.id)
-        .where(
-            Teacher.id == Exam.teacher_id,
-            Teacher.allow_exercise_sharing.is_(True),
-            Teacher.sharing_paused.is_(False),
-            Teacher.approved_at.is_not(None),
-        )
-        .correlate(Exam)
-        .exists()
-    )
 
 
 def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
@@ -77,7 +62,7 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
         Exam.is_public.is_(True),
         Exam.deleted_at.is_(None),
         Exam.teacher_id != viewer.id,
-        owner_may_share(),
+        ex_sharing.owner_may_share(Exam.teacher_id),
     )
 
 
@@ -172,10 +157,10 @@ def exam_fingerprint(parts: ExamParts) -> str:
             ]
             for ex, order, gid, sidx, vid in parts.rows
         ),
-        "logo": [parts.logo.mode, ex_sharing.sha256_hex(parts.logo.content or b"")] if parts.logo else None,
+        "logo": [parts.logo.mode, sha256_hex(parts.logo.content or b"")] if parts.logo else None,
     }
     data = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+    return sha256_hex(data)
 
 
 async def fingerprints_of(exams: Sequence[Exam], db: AsyncSession) -> dict[uuid.UUID, str]:
@@ -395,7 +380,7 @@ class ExamPlan:
 
 
 def _logo_key(logo: ExamLogo | None) -> tuple[str, str] | None:
-    return (logo.mode, ex_sharing.sha256_hex(logo.content or b"")) if logo else None
+    return (logo.mode, sha256_hex(logo.content or b"")) if logo else None
 
 
 async def graded_exercise_ids(exam_id: uuid.UUID, db: AsyncSession) -> set[uuid.UUID]:

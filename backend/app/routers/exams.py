@@ -36,7 +36,7 @@ from app.schemas.exam import (
     PseudonymRekeyResult,
 )
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, trash
+from app.services import result_deliveries, result_shares, sealed_rows, trash
 from app.services.capabilities import require_server_results_writable
 from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure, own_row_for
 from app.services.exam_queries import (
@@ -45,7 +45,6 @@ from app.services.exam_queries import (
     exercise_response,
     fetch_exam_exercises,
     fetch_exam_mc_groups,
-    find_own_course,
     find_own_exercise,
     load_exam_response,
     load_exam_responses,
@@ -87,12 +86,7 @@ async def _resolve_linkable_exercise(
 
 async def _linkable_course(course_id: uuid.UUID, teacher: Teacher, db: AsyncSession) -> uuid.UUID:
     """Only the teacher's own course may be linked (issue #374); anything else is 404."""
-    if await find_own_course(db, teacher.id, course_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Course not found.",
-            headers={"code": "ERR_COURSE_NOT_FOUND"},
-        )
+    await sealed_rows.own_course(db, teacher, course_id)
     return course_id
 
 

@@ -1,7 +1,6 @@
 """Team sign-up links (issue #434, docs/dev/team_signup.md): the only code that reads or writes the `team_signup_*` tables."""
 from __future__ import annotations
 
-import hashlib
 import hmac
 import re
 import uuid
@@ -29,9 +28,10 @@ from app.schemas.team_signup import (
     SignupSubmissionOut,
     SignupSubmit,
 )
+from app.services.result_shares import by_lookup
 from app.services.share_owner import ShareOwner
+from app.services.tokens import aware, rowcount, sha256_hex
 
-LOOKUP_BYTES = 32
 WRAPPED_KEY_MAX_BYTES = 256
 # Base64 of this stays under BODY_LIMIT_DEFAULT (256 KB).
 HEADER_MAX_BYTES = 150_000
@@ -56,11 +56,6 @@ def _error(code: int, detail: str, err: str) -> HTTPException:
     return HTTPException(status_code=code, detail=detail, headers={"code": err})
 
 
-def _aware(moment: datetime) -> datetime:
-    """SQLite hands timestamps back naive; they are UTC."""
-    return moment.replace(tzinfo=moment.tzinfo or UTC)
-
-
 def _sealed(sealed: SignupSealed, max_bytes: int) -> tuple[bytes, bytes]:
     iv = decode_b64(sealed.iv_b64, "iv_b64", expected_len=GCM_IV_BYTES)
     data = decode_b64(sealed.ciphertext_b64, "ciphertext_b64")
@@ -78,7 +73,7 @@ def _handles(values: list[str]) -> set[str]:
 def code_hash(link_id: uuid.UUID, code: str) -> str:
     """SHA-256 of link id and the code as `normalizeCode` (shareCrypto.ts) writes it, as the teacher's browser computes it."""
     normalised = re.sub(r"[^A-Z0-9]", "", code.upper())
-    return hashlib.sha256(f"{link_id}:{normalised}".encode()).hexdigest()
+    return sha256_hex(f"{link_id}:{normalised}")
 
 
 async def _link_of(db: AsyncSession, owner: ShareOwner) -> TeamSignupLink | None:
@@ -111,7 +106,7 @@ async def put_link(
     """Create the use's link, or update the settings of the live one; a new id closes the old link first."""
     if body.min_size > body.max_size:
         raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Minimum above maximum.", "ERR_SIGNUP_SIZE")
-    expires = _aware(body.expires_at)
+    expires = aware(body.expires_at)
     now = datetime.now(UTC)
     if expires <= now or expires > now + timedelta(days=MAX_EXPIRY_DAYS):
         raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid deadline.", "ERR_VALIDATION")
@@ -189,7 +184,7 @@ async def get_link(db: AsyncSession, owner: ShareOwner) -> SignupLinkOut | None:
     link = await _link_of(db, owner)
     if link is None:
         return None
-    if _aware(link.expires_at) <= datetime.now(UTC):
+    if aware(link.expires_at) <= datetime.now(UTC):
         await _drop(db, [link.id])
         return None
     return await link_out(db, link)
@@ -260,15 +255,8 @@ async def purge_expired(db: AsyncSession, now: datetime, *, dry_run: bool = Fals
 
 async def _by_lookup(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> TeamSignupLink:
     """The live link whose lookup secret matches and whose owner may use the feature; otherwise `not_found`."""
-    try:
-        lookup = decode_b64(lookup_b64, "lookup_b64", expected_len=LOOKUP_BYTES)
-    except HTTPException:
-        raise not_found() from None
-    link = await db.get(TeamSignupLink, link_id)
-    presented = hashlib.sha256(lookup).hexdigest()
-    if link is None or not hmac.compare_digest(presented, link.lookup_hash):
-        raise not_found()
-    if _aware(link.expires_at) <= datetime.now(UTC):
+    link = await by_lookup(db, TeamSignupLink, link_id, lookup_b64)
+    if link is None:
         raise not_found()
     teacher = await db.get(Teacher, link.teacher_id)
     if teacher is None or not teacher.allow_student_signup:
@@ -313,7 +301,7 @@ async def _spend_code(db: AsyncSession, link: TeamSignupLink, code: str | None) 
             TeamSignupCode.link_id == link.id, TeamSignupCode.code_hash == code_hash(link.id, code)
         )
     )
-    if getattr(spent, "rowcount", 0) != 1:
+    if rowcount(spent) != 1:
         raise wrong
 
 

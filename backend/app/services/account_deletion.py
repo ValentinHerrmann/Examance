@@ -23,7 +23,7 @@ from app.models.trash_item import TrashItem
 from app.services import account_mail, result_shares, scan_storage, trash
 from app.services import audit as audit_svc
 from app.services.account_mail import Mail
-from app.services.tokens import aware, hash_token, rowcount
+from app.services.tokens import aware, rowcount, sha256_hex
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ async def create_deletion_request(
     db.add(
         AccountDeletionRequest(
             teacher_id=teacher.id,
-            token_hash=hash_token(raw_token),
+            token_hash=sha256_hex(raw_token),
             keep_exercises=keep_exercises,
             expires_at=datetime.now(UTC)
             + timedelta(minutes=settings.ACCOUNT_DELETION_TOKEN_TTL_MINUTES),
@@ -68,7 +68,7 @@ async def find_deletion_request(
     """The open request behind *raw_token* and its account. @raises 400 when unknown or expired."""
     request = await db.scalar(
         select(AccountDeletionRequest).where(
-            AccountDeletionRequest.token_hash == hash_token(raw_token)
+            AccountDeletionRequest.token_hash == sha256_hex(raw_token)
         )
     )
     if request is None or aware(request.expires_at) <= datetime.now(UTC):

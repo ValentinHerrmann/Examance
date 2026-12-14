@@ -45,6 +45,7 @@ from app.services import contribution_views as views
 from app.services import exam_contributions as contrib
 from app.services.capabilities import require_exercise_sharing
 from app.services.exam_merge import LOGO_FIELD
+from app.services.exercise_contributions import Staleness
 from app.services.latex_resources import resource_response
 
 router = APIRouter(tags=["exam-contributions"], dependencies=[Depends(get_teaching_teacher)])
@@ -62,11 +63,11 @@ async def _pairs(db: AsyncSession, stmt: Any) -> dict[Any, Any]:
     return dict((await db.execute(stmt)).tuples().all())
 
 
-async def _staleness(row: ExamContribution, incoming: bool, db: AsyncSession) -> contrib.Staleness:
+async def _staleness(row: ExamContribution, incoming: bool, db: AsyncSession) -> Staleness:
     """Derived from the author's current exam, so only the author gets it."""
     if incoming and row.status == "pending":
         return await contrib.staleness(row, db)
-    return contrib.Staleness(False, False)
+    return Staleness(False, False)
 
 
 async def _summaries(
