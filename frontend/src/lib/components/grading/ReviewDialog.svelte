@@ -14,6 +14,11 @@
   import ReviewThread from "./ReviewThread.svelte";
   import ScoreRow from "./ScoreRow.svelte";
 
+  function readonlyReason(ex: ExerciseRecord, locked: boolean): string | undefined {
+    if (locked) return $t("grading.scoreEntry.mcReadonly");
+    return exerciseParts(ex).length > 0 ? $t("grading.scoreEntry.sumOfParts") : undefined;
+  }
+
   interface Props {
     examId: string;
     sub: SubmissionRecord;
@@ -59,7 +64,7 @@
             max={ex.maxPoints}
             active={false}
             manual={!!$gradingStore.manualOverride[ex.id] && !hasPartValues(parts)}
-            readonlyReason={locked ? $t("grading.scoreEntry.mcReadonly") : exerciseParts(ex).length > 0 ? $t("grading.scoreEntry.sumOfParts") : undefined}
+            readonlyReason={readonlyReason(ex, locked)}
             resettable={!locked}
             inputId={`review-score-${ex.id}`}
             onSelect={() => {}}

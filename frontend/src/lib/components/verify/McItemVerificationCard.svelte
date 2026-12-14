@@ -92,10 +92,9 @@
   let cropError = $state("");
   let isSaving = $state(false);
   /** The last correction's save failed: shown above the options (they show the stored values again); another item clears it. */
-  let saveError = $derived.by(() => {
-    void [scoreRecord, exercise.id];
-    return "";
-  });
+  // Reading both inputs makes a new item or a reloaded score clear the error.
+  const resetOn = (..._inputs: unknown[]): string => "";
+  let saveError = $derived(resetOn(scoreRecord, exercise.id));
   let cropRequestId = 0;
   let justRestored = $state(false);
 

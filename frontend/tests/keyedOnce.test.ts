@@ -34,8 +34,8 @@ describe("createKeyedQueue (#461)", () => {
     const order: string[] = [];
     let failFirst!: (err: Error) => void;
     const first = queue.run("s", () => new Promise<void>((_r, reject) => (failFirst = reject)).finally(() => order.push("a")));
-    const second = queue.run("s", async () => void order.push("b"));
-    const other = queue.run("t", async () => void order.push("t"));
+    const second = queue.run("s", async () => { order.push("b"); });
+    const other = queue.run("t", async () => { order.push("t"); });
     await other;
     expect(order).toEqual(["t"]);
     failFirst(new Error("slow"));
