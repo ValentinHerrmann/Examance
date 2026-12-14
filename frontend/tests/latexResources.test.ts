@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Resources sync with the server in every mode now; the staging rules under test are local.
 vi.mock('../src/lib/api/client', () => ({
-  api: { get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({ id: 'remote-1' }), delete: vi.fn().mockResolvedValue(undefined) },
+  api: { get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({ id: 'remote-1' }), delete: vi.fn().mockResolvedValue(undefined), getBinary: vi.fn() },
 }));
 
+import { api } from '../src/lib/api/client';
 import { db } from '../src/lib/db/db';
 import { exerciseResourceRepository } from '../src/lib/repositories/exerciseResourceRepository';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
@@ -163,6 +164,60 @@ describe('exercise resource staging', () => {
     );
     expect(collected.inline.map((f) => f.filename)).toEqual(['fig.png']);
     expect(collected.exerciseIds).toEqual([]);
+  });
+
+  describe('renaming a server-only file (#454)', () => {
+    const serverRow = { id: 'old-remote', exercise_id: 'exercise-r', filename: 'old.png', mime_type: 'image/png', byte_size: 3 };
+    const calls: string[] = [];
+
+    async function seedAndRename(): Promise<void> {
+      vi.mocked(api.get).mockResolvedValueOnce([serverRow]);
+      await exerciseResourceRepository.seedStaging('exercise-r', 'staging-r', key);
+      const [row] = await exerciseResourceRepository.listLocal('staging-r');
+      await exerciseResourceRepository.rename(row, 'new.png');
+      vi.mocked(api.get).mockResolvedValueOnce([serverRow]);
+    }
+
+    beforeEach(() => {
+      calls.length = 0;
+      vi.mocked(api.delete).mockClear();
+      vi.mocked(api.delete).mockImplementation(async (path: string) => {
+        calls.push(`DELETE ${path}`);
+        return undefined as never;
+      });
+    });
+
+    it('uploads the renamed file before it deletes the old one', async () => {
+      await seedAndRename();
+      vi.mocked(api.getBinary).mockImplementationOnce(async (path: string) => {
+        calls.push(`GET ${path}`);
+        return bytes('img').buffer as ArrayBuffer;
+      });
+      vi.mocked(api.post).mockImplementationOnce(async (path: string) => {
+        calls.push(`POST ${path}`);
+        return { id: 'new-remote' } as never;
+      });
+
+      const result = await exerciseResourceRepository.commit('staging-r', 'exercise-r', key, { keepStaging: true });
+
+      expect(result.errors).toEqual([]);
+      expect(calls).toEqual([
+        'GET /exercises/exercise-r/resources/old-remote',
+        'POST /exercises/exercise-r/resources',
+        'DELETE /exercises/exercise-r/resources/old-remote',
+      ]);
+    });
+
+    it('keeps the old file on the server when the upload fails', async () => {
+      await seedAndRename();
+      vi.mocked(api.getBinary).mockResolvedValueOnce(bytes('img').buffer as ArrayBuffer);
+      vi.mocked(api.post).mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }));
+
+      const result = await exerciseResourceRepository.commit('staging-r', 'exercise-r', key, { keepStaging: true });
+
+      expect(result.errors).toHaveLength(1);
+      expect(api.delete).not.toHaveBeenCalled();
+    });
   });
 });
 
