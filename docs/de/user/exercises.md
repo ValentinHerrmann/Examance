@@ -123,7 +123,7 @@ Umbrochen wird zwischen den Teilaufgaben. Wo das nicht passt, erzwingt `\Seitenu
 
 ## Multiple Choice {#multiple-choice}
 
-Eine Aufgabe kann **Freitext**, **Single Choice** oder **Multiple Choice** sein. Ankreuzaufgaben speichern ihre Optionen, die richtigen Antworten und einen optionalen **Punktabzug** je falsch angekreuzter Option (0 bedeutet keine Minuspunkte; eine Aufgabe fällt nie unter null Punkte).
+Eine Aufgabe kann **Freitext**, **Single Choice** oder **Multiple Choice** sein. Ankreuzaufgaben speichern ihre Optionen, die richtigen Antworten und einen optionalen **Punktabzug** je falsch angekreuzter Option (0 bedeutet keine Minuspunkte). Der Punktabzug gilt nur für Multiple Choice: Jedes falsche Kreuz kostet ihn, aber jede Frage bekommt mindestens 0 Punkte, nie weniger, egal wie viele falsche Kreuze sie hat. Eine falsche Single-Choice-Antwort ergibt 0 Punkte.
 
 - Bis zu 26 Optionen pro Frage. Optionen sind LaTeX wie die Frage: `$x^2$` druckt eine Formel, `\&` oder `\_` das Zeichen (ein einfaches `%` wird als Prozentzeichen gedruckt).
 - **Spalten der Antwortoptionen** legt fest, in wie vielen Spalten (1–10) die Optionen gedruckt werden.
