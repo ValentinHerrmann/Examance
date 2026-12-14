@@ -250,9 +250,10 @@ def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"])
 async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, teacher: CurrentTeacher) -> Response:
     """The proposed custom logo, for the owner and the contributor only."""
     row = await contrib.load_for(teacher, contribution_id, db)
-    if row.logo_mode != "custom" or row.logo_content is None:
+    content = await contrib.logo_content(row, db) if row.logo_mode == "custom" else None
+    if content is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo not found")
-    return Response(content=row.logo_content, media_type=row.logo_mime_type or "application/octet-stream")
+    return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
 
 
 @router.get("/exam-contributions/{contribution_id}/parts/{part_id}/resources/{resource_id}")

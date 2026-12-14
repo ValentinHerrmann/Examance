@@ -526,6 +526,12 @@ def _with_added_parts(structure: ExamStructure, added: Iterable[uuid.UUID]) -> E
     return structure
 
 
+async def logo_content(row: ExamContribution, db: AsyncSession) -> bytes | None:
+    """The proposed logo bytes; the column is deferred and an async session cannot lazy-load it."""
+    await db.refresh(row, ["logo_content"])
+    return row.logo_content
+
+
 async def _set_logo(target: Exam, row: ExamContribution, db: AsyncSession) -> None:
     """The proposed logo choice replaces *target*'s; None returns it to the account logo."""
     current = await get_exam_logo(target.id, db)
@@ -539,7 +545,7 @@ async def _set_logo(target: Exam, row: ExamContribution, db: AsyncSession) -> No
                 mode=row.logo_mode,
                 mime_type=row.logo_mime_type,
                 byte_size=row.logo_byte_size or 0,
-                content=row.logo_content,
+                content=await logo_content(row, db),
             )
         )
 
