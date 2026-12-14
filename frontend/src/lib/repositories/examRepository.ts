@@ -15,7 +15,8 @@ import { newTrashGroup, trashHeaders, type DeleteOptions } from '#lib/trash/grou
 import { captureLocal, storedExamRows } from '#lib/trash/localTrash';
 import type { StepChecks } from '#lib/exam/examChecks';
 import { emitExamChanged } from '#lib/stores/examChanges';
-import { defaultRetentionUntil } from '#lib/exam/retention';
+import { defaultRetentionUntil, retentionError } from '#lib/exam/retention';
+import { retentionWindow } from '#lib/stores/capabilities';
 
 export interface ExamStructure {
   links: ExamExerciseRecord[];
@@ -140,8 +141,10 @@ export const examRepository = {
     if (!db.exams) return;
     const payload = mapExamRecordToApi(exam);
     if (exam.id) {
+      // An expired (or out-of-window) date is left out of the update: the server keeps its own and would refuse it with 422 (#466).
+      const patch = exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) ? { ...payload, retention_until: undefined } : payload;
       try {
-        await api.patch(`/exams/${exam.id}`, payload, { silentError: true });
+        await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err) {
         if (statusOf(err) === 404) {
           const created = { ...payload, ...NEW_EXAM };
@@ -151,7 +154,7 @@ export const examRepository = {
             enqueueOrThrow(postErr, '/exams', 'POST', created);
           }
         } else {
-          enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', payload);
+          enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
         }
       }
     } else {
@@ -180,7 +183,7 @@ export const examRepository = {
   async duplicate(id: string): Promise<ExamRecord> {
     const raw = await api.post<ExamApi>(
       `/exams/${id}/duplicate`,
-      { retention_until: defaultRetentionUntil(), ...NEW_EXAM },
+      { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM },
       { silentError: true }
     );
     return mapApiToExamRecord(raw);

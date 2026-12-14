@@ -174,9 +174,9 @@ async def test_racing_first_put_updates_the_winner(
     real = exercise_scores._stored
 
     async def blind(
-        session: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID]
+        session: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID], lock: bool
     ) -> dict[uuid.UUID, ExerciseScore]:
-        await real(session, submission_id, set())
+        await real(session, submission_id, set(), lock)
         return {}
 
     # The pre-read misses the row a concurrent first PUT has just inserted.
@@ -378,3 +378,69 @@ async def test_another_teacher_cannot_reach_the_scores(
     assert (
         await client.put(url, json={"scores": [{"exercise_id": exercise_id}]})
     ).status_code == 404
+
+
+OTHER_IV_B64 = base64.b64encode(b"abcdefghijkl").decode()
+
+
+def _row(exercise_id: str, sealed: bytes, iv_b64: str, **extra: object) -> dict[str, object]:
+    return {
+        "exercise_id": exercise_id,
+        "payload_ciphertext_b64": base64.b64encode(sealed).decode(),
+        "payload_iv_b64": iv_b64,
+        **extra,
+    }
+
+
+async def test_put_with_the_read_iv_writes_the_row(client: AsyncClient, db: AsyncSession) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-precondition-match@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    # Nothing stored yet: null is the version the writer read.
+    first = await client.put(
+        url, json={"scores": [_row(exercise_id, b"agent-1", IV_B64, if_payload_iv_b64=None)]}
+    )
+    assert first.status_code == 200, first.text
+
+    second = await client.put(
+        url,
+        json={"scores": [_row(exercise_id, b"agent-2", OTHER_IV_B64, if_payload_iv_b64=IV_B64)]},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()[0]["payload_iv_b64"] == OTHER_IV_B64
+
+
+async def test_put_with_a_stale_iv_writes_nothing(client: AsyncClient, db: AsyncSession) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-precondition-stale@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    teacher = await client.put(url, json={"scores": [_row(exercise_id, b"teacher", IV_B64)]})
+    assert teacher.status_code == 200, teacher.text
+
+    # The agent read the row before the teacher saved (no row then, or another IV).
+    for expected in (None, OTHER_IV_B64):
+        row = _row(exercise_id, b"agent", OTHER_IV_B64, if_payload_iv_b64=expected)
+        stale = await client.put(url, json={"scores": [row]})
+        assert stale.status_code == 412, stale.text
+        assert stale.headers["code"] == "ERR_SCORES_CHANGED"
+        assert stale.json()["detail"]["exercise_ids"] == [exercise_id]
+
+    stored = (await client.get(url)).json()
+    assert stored[0]["payload_ciphertext_b64"] == base64.b64encode(b"teacher").decode()
+
+
+async def test_put_without_an_iv_overwrites_as_before(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    exam_id, exercise_id, sub_id = await _exam_with_submission(
+        client, db, "scores-precondition-absent@example.com"
+    )
+    url = f"/api/v1/exams/{exam_id}/submissions/{sub_id}/scores"
+    first = await client.put(url, json={"scores": [_row(exercise_id, b"one", IV_B64)]})
+    assert first.status_code == 200, first.text
+
+    second = await client.put(url, json={"scores": [_row(exercise_id, b"two", OTHER_IV_B64)]})
+    assert second.status_code == 200, second.text
+    assert second.json()[0]["payload_iv_b64"] == OTHER_IV_B64

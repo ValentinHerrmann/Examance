@@ -2412,7 +2412,7 @@ export interface paths {
         get: operations["list_scores_api_v1_exams__exam_id__submissions__submission_id__scores_get"];
         /**
          * Put Scores
-         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409.
+         * @description Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.
          */
         put: operations["put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put"];
         post?: never;
@@ -5034,6 +5034,16 @@ export interface components {
              * @default false
              */
             modules_question: boolean;
+            /**
+             * Retention Min Days
+             * @default 0
+             */
+            retention_min_days: number;
+            /**
+             * Retention Max Days
+             * @default 3650
+             */
+            retention_max_days: number;
         };
         /** CeremonyOptionsResponse */
         CeremonyOptionsResponse: {
@@ -7178,7 +7188,10 @@ export interface components {
             /** Archived At */
             archived_at?: string | null;
         };
-        /** ExerciseGroupUpdate */
+        /**
+         * ExerciseGroupUpdate
+         * @description Absent or null fields keep the stored value; an empty string clears topic, grade or subject of the group and every variant.
+         */
         ExerciseGroupUpdate: {
             /** Name */
             name?: string | null;
@@ -7372,6 +7385,8 @@ export interface components {
             payload_ciphertext_b64?: string | null;
             /** Payload Iv B64 */
             payload_iv_b64?: string | null;
+            /** If Payload Iv B64 */
+            if_payload_iv_b64?: string | null;
         };
         /** ExerciseScoreResponse */
         ExerciseScoreResponse: {
@@ -7405,7 +7420,10 @@ export interface components {
             /** Shared */
             shared: boolean;
         };
-        /** ExerciseUpdate */
+        /**
+         * ExerciseUpdate
+         * @description In PATCH, absent or null fields keep the stored value, an empty string clears topic, grade, subject or variant key, and correct_answers replaces the answer key as sent.
+         */
         ExerciseUpdate: {
             /** Name */
             name?: string | null;

@@ -28,7 +28,7 @@ const TEX_ESCAPE_MAP: Record<string, string> = {
   "^": String.raw`\textasciicircum{}`
 };
 
-/** Escapes LaTeX special characters in plain user text (e.g. titles) before interpolating it into a command argument. Do NOT use on fields that are raw LaTeX by design (latexBody). */
+/** Escapes LaTeX special characters in generated or non-print text before interpolating it into a command argument; teacher-typed print text is LaTeX and goes through `latexArgument` instead. */
 export function escapeLatex(text: string | undefined | null): string {
   if (!text) return "";
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);
@@ -54,7 +54,7 @@ function scanLatexArgument(text: string): string | null {
   return depth === 0 ? lines.join("\n") : null;
 }
 
-/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
+/** Teacher LaTeX (every teacher-typed print text: header fields, titles, notes, MC options, scoring text; #417, #470) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
 export function latexArgument(text: string | undefined | null): string {
   if (!text) return "";
   return scanLatexArgument(text) ?? escapeLatex(text);
@@ -99,7 +99,7 @@ export function formatExerciseLatex(
   let suffix = "";
 
   if (!raw.includes(String.raw`\begin{Aufgabe}`)) {
-    prefix = `\\begin{Aufgabe}{${escapeLatex(title)}}\n`;
+    prefix = `\\begin{Aufgabe}{${latexArgument(title)}}\n`;
   }
   if (!raw.includes(String.raw`\end{Aufgabe}`)) {
     if (plain.length > 0 && !plain.endsWith("\n")) {
@@ -130,7 +130,7 @@ export function formatMcGroupLatex(
     .map((m) => `\\item \\OmrExercise{${m.id}}\n${m.sourceLabel === undefined ? m.latexBody : markSource(m.latexBody, m.sourceLabel, m.id)}`)
     .join("\n");
   return (
-    String.raw`\begin{Aufgabe}{${escapeLatex(groupTitle)}}` +
+    String.raw`\begin{Aufgabe}{${latexArgument(groupTitle)}}` +
     ` Kreuze jeweils die korrekten Lösungen an. Mehrere können, mind. eine ist jeweils richtig.` +
     ` Für falsch gesetzte Kreuze werden Punkte abgezogen (pro Teilaufgabe immer $\\geq 0$ Punkte)\n\n` +
     (correctionHint ? MC_CORRECTION_HINT : "") +
