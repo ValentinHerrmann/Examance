@@ -131,7 +131,7 @@ export const gradeEntryRepository = {
   },
 };
 
-/** Server-side writers used only by `services/resultsMover.ts` and the archive import (sealed rows as stored, nothing re-encrypted). */
+/** Server-side writers for sealed rows as stored (nothing re-encrypted): the repository itself, `services/resultsMover.ts`, the archive import and erasure flows. */
 export const gradebookServerWriters = {
   async item(row: GradeItemRecord): Promise<void> {
     await api.put(itemPath(row.id), itemBody(row), { silentError: true });
