@@ -111,6 +111,8 @@ describe('keepConfirmedParts', () => {
 
 // Issue #459: every agent row carries the IV it was read at; a row the teacher saved meanwhile is skipped, never written over.
 describe('writeAgentRows precondition', () => {
+  const EXAM = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const SUB = 'bbbbbbbb-0000-4000-8000-000000000002';
   const readIv = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   const read: ExerciseScoreRecord[] = [{ id: 'r1', submissionId: 's', exerciseId: 'e1', payloadCt: new Uint8Array(20), payloadIv: readIv }];
   const rows: ExerciseScoreRecord[] = [
@@ -127,25 +129,25 @@ describe('writeAgentRows precondition', () => {
 
   it('sends the IV each row was read at, null for a row that was not there', async () => {
     const put = vi.fn().mockResolvedValue([]);
-    expect(await writeAgentRows(await ctxWith(put), 'x', 's', rows, read)).toEqual([]);
+    expect(await writeAgentRows(await ctxWith(put), EXAM, SUB, rows, read)).toEqual([]);
     expect(sent(put, 0).map((r) => [r.exercise_id, r.if_payload_iv_b64])).toEqual([['e1', uint8ArrayToBase64(readIv)], ['e2', null]]);
   });
 
   it('skips the rows the server names and writes the rest once more', async () => {
     const put = vi.fn().mockRejectedValueOnce(changed(['e1'])).mockResolvedValue([]);
-    expect(await writeAgentRows(await ctxWith(put), 'x', 's', rows, read)).toEqual(['e1']);
+    expect(await writeAgentRows(await ctxWith(put), EXAM, SUB, rows, read)).toEqual(['e1']);
     expect(put).toHaveBeenCalledTimes(2);
     expect(sent(put, 1).map((r) => r.exercise_id)).toEqual(['e2']);
   });
 
   it('skips every row after a second refusal instead of looping', async () => {
     const put = vi.fn().mockRejectedValueOnce(changed(['e1'])).mockRejectedValue(changed(['e2']));
-    expect(await writeAgentRows(await ctxWith(put), 'x', 's', rows, read)).toEqual(['e1', 'e2']);
+    expect(await writeAgentRows(await ctxWith(put), EXAM, SUB, rows, read)).toEqual(['e1', 'e2']);
     expect(put).toHaveBeenCalledTimes(2);
   });
 
   it('passes any other error on', async () => {
     const put = vi.fn().mockRejectedValue(new ApiError(500, null, 'boom'));
-    await expect(writeAgentRows(await ctxWith(put), 'x', 's', rows, read)).rejects.toThrow('boom');
+    await expect(writeAgentRows(await ctxWith(put), EXAM, SUB, rows, read)).rejects.toThrow('boom');
   });
 });

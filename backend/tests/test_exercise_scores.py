@@ -174,9 +174,9 @@ async def test_racing_first_put_updates_the_winner(
     real = exercise_scores._stored
 
     async def blind(
-        session: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID]
+        session: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID], lock: bool
     ) -> dict[uuid.UUID, ExerciseScore]:
-        await real(session, submission_id, set())
+        await real(session, submission_id, set(), lock)
         return {}
 
     # The pre-read misses the row a concurrent first PUT has just inserted.
