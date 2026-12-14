@@ -1,5 +1,5 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
-import { releaseCanvas, renderPageToCanvas } from "#lib/utils/canvas";
+import { renderPageToImageData } from "#lib/utils/canvas";
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
 import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
@@ -101,9 +101,7 @@ const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =
 export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData> {
   const pdfPage = await pdfDoc.getPage(pageNum);
   const viewport = scanViewport(pdfPage, scanScale);
-  const canvas = await renderPageToCanvas(pdfPage, viewport);
-  const imageData = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
-  releaseCanvas(canvas);
+  const imageData = await renderPageToImageData(pdfPage, viewport);
   pdfPage.cleanup();
   return imageData;
 }
