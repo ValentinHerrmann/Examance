@@ -23,7 +23,7 @@ from app.schemas.criterion_sheets import (
 )
 from app.services import audit as audit_svc
 from app.services import criterion_sheets as sheets
-from app.services import fork_network, sealed_rows, shared_networks, trash
+from app.services import fork_network, sealed_rows, shared_networks, trash, trash_snapshots
 from app.services.capabilities import ensure_exercise_sharing, require_exercise_sharing
 
 router = APIRouter(
@@ -157,7 +157,7 @@ async def delete_criterion_sheet(
 ) -> None:
     """Delete a sheet into the trash; copies others made stay theirs."""
     row = await sheets.own_sheet(db, teacher, sheet_id)
-    snap = await trash.snapshot_criterion_sheet(db, row.id)
+    snap = await trash_snapshots.snapshot_criterion_sheet(db, row.id)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:

@@ -37,7 +37,7 @@ from app.schemas.exam import (
     PseudonymRekeyResult,
 )
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, sealed_rows, trash
+from app.services import result_deliveries, result_shares, sealed_rows, trash, trash_snapshots
 from app.services.capabilities import require_server_results_writable
 from app.services.exam_copy import EXAM_HEADER_FIELDS, clone_exam_structure, own_row_for
 from app.services.exam_queries import (
@@ -430,10 +430,10 @@ async def _trash_dropped_links(
         kept = None
     if kept is None and kept_groups is None and kept_versions is None:
         return
-    snap = await trash.snapshot_exam_links(
+    snap = await trash_snapshots.snapshot_exam_links(
         db, exam.id, kept_links=kept, kept_groups=kept_groups, kept_versions=kept_versions
     )
-    await trash_scope.capture(db, "exam_links", snap, label=trash.exam_label(exam), exam_id=exam.id)
+    await trash_scope.capture(db, "exam_links", snap, label=trash_snapshots.exam_label(exam), exam_id=exam.id)
 
 
 def _apply_exam_fields(body: ExamUpdate, exam: Exam) -> None:
@@ -547,8 +547,8 @@ async def delete_exam(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
 ) -> None:
     """Delete an exam with its links, logo and results; the trash keeps a copy for RETENTION_GRACE_DAYS (issue #125). Scan files stay until the trash entry is erased."""
-    snap = await trash.snapshot_exam(db, exam)
-    await trash_scope.capture(db, "exam", snap, label=trash.exam_label(exam), exam_id=exam.id)
+    snap = await trash_snapshots.snapshot_exam(db, exam)
+    await trash_scope.capture(db, "exam", snap, label=trash_snapshots.exam_label(exam), exam_id=exam.id)
     # Legacy exercises still name their exam (ON DELETE CASCADE) and may be linked elsewhere: detach them, they stay in the library.
     await db.execute(update(Exercise).where(Exercise.exam_id == exam.id).values(exam_id=None))
     # Students' result links are not captured: restoring the exam must not revive them (issue #207).

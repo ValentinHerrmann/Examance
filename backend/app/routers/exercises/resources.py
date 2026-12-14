@@ -21,7 +21,7 @@ from app.schemas.resource import (
     ExerciseResourceRename,
     ExerciseResourceResponse,
 )
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.blob_validation import (
     UploadRejected,
     check_upload,
@@ -189,7 +189,7 @@ async def delete_exercise_resource(
     )
     doomed: ExerciseResource | None = result.scalar_one_or_none()
     if doomed is not None:
-        snap = await trash.snapshot_resource(db, doomed.id)
-        label = {**trash.exercise_label(ex), "filename": doomed.filename}
+        snap = await trash_snapshots.snapshot_resource(db, doomed.id)
+        label = {**trash_snapshots.exercise_label(ex), "filename": doomed.filename}
         await trash_scope.capture(db, "resource", snap, label=label)
         await snap.delete(db)

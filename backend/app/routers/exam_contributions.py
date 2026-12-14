@@ -39,7 +39,7 @@ from app.schemas.exam_contributions import (
     ExamRemovedExercise,
 )
 from app.schemas.exam_sharing import ExamMergePreview
-from app.services import account_mail, trash
+from app.services import account_mail, trash, trash_snapshots
 from app.services import audit as audit_svc
 from app.services import contribution_views as views
 from app.services import exam_contributions as contrib
@@ -298,7 +298,7 @@ async def accept_exam_contribution(
 
 
 async def _trash_contribution(
-    trash_scope: trash.TrashScope, snap: trash.Snapshot, contribution_id: uuid.UUID, db: AsyncSession
+    trash_scope: trash.TrashScope, snap: trash_snapshots.Snapshot, contribution_id: uuid.UUID, db: AsyncSession
 ) -> None:
     """Stored only after the decision went through, i.e. for the owner or contributor who made it."""
     row = await db.get(ExamContribution, contribution_id)
@@ -318,7 +318,7 @@ async def reject_exam_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Decline a proposal (author); its content leaves for the trash. Never gated."""
-    snap = await trash.snapshot_exam_contribution(db, contribution_id, "rejected")
+    snap = await trash_snapshots.snapshot_exam_contribution(db, contribution_id, "rejected")
     await contrib.decide_without_merge(teacher, contribution_id, db, status="rejected", note=body.note)
     await _trash_contribution(trash_scope, snap, contribution_id, db)
     await audit_svc.log(db, request, teacher, "EXAM_CONTRIBUTION_REJECTED", contribution_id)
@@ -333,7 +333,7 @@ async def withdraw_exam_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Take back an own pending proposal; its content leaves for the trash. Never gated."""
-    snap = await trash.snapshot_exam_contribution(db, contribution_id, "withdrawn")
+    snap = await trash_snapshots.snapshot_exam_contribution(db, contribution_id, "withdrawn")
     await contrib.decide_without_merge(teacher, contribution_id, db, status="withdrawn")
     await _trash_contribution(trash_scope, snap, contribution_id, db)
     await audit_svc.log(db, request, teacher, "EXAM_CONTRIBUTION_WITHDRAWN", contribution_id)

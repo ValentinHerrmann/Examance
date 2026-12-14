@@ -24,7 +24,7 @@ from app.schemas.exercise_contributions import (
 from app.services import audit as audit_svc
 from app.services import contribution_views as views
 from app.services import exercise_contributions as contrib
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.capabilities import require_exercise_sharing
 from app.services.latex_resources import resource_response
 
@@ -149,7 +149,7 @@ async def accept_contribution(
 
 async def _trash_contribution(
     trash_scope: trash.TrashScope,
-    snap: trash.Snapshot,
+    snap: trash_snapshots.Snapshot,
     contribution_id: uuid.UUID,
     db: AsyncSession,
 ) -> None:
@@ -174,7 +174,7 @@ async def reject_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Decline a proposal (owner); its content leaves for the trash (issue #125). Never gated."""
-    snap = await trash.snapshot_contribution(db, contribution_id, "rejected")
+    snap = await trash_snapshots.snapshot_contribution(db, contribution_id, "rejected")
     await contrib.decide_without_merge(
         teacher, contribution_id, db, status="rejected", note=body.note
     )
@@ -191,7 +191,7 @@ async def withdraw_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Take back an own pending proposal; its content leaves for the trash (issue #125). Never gated."""
-    snap = await trash.snapshot_contribution(db, contribution_id, "withdrawn")
+    snap = await trash_snapshots.snapshot_contribution(db, contribution_id, "withdrawn")
     await contrib.decide_without_merge(teacher, contribution_id, db, status="withdrawn")
     await _trash_contribution(trash_scope, snap, contribution_id, db)
     await audit_svc.log(db, request, teacher, "CONTRIBUTION_WITHDRAWN", contribution_id)

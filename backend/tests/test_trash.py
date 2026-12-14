@@ -13,7 +13,7 @@ from app.config import settings
 from app.models.exercise import Exercise
 from app.models.scan_submission import ScanSubmission
 from app.models.trash_item import TrashItem
-from app.services import blob_store, trash
+from app.services import blob_store, trash, trash_snapshots
 
 from .factors import sign_in, unique_email
 from .test_exercise_resources import PNG_B64
@@ -225,9 +225,9 @@ async def test_deleted_resource_comes_back(client: AsyncClient, db: AsyncSession
 
 def test_table_order_puts_every_parent_first() -> None:
     """Regression for issue #451: a child table restored before its parent is skipped as `parent_missing`."""
-    position = {name: i for i, name in enumerate(trash.TABLE_ORDER)}
-    for name in trash.TABLE_ORDER:
-        for fk in trash._table(name).foreign_key_constraints:
+    position = {name: i for i, name in enumerate(trash_snapshots.TABLE_ORDER)}
+    for name in trash_snapshots.TABLE_ORDER:
+        for fk in trash_snapshots.table_of(name).foreign_key_constraints:
             parent = fk.referred_table.name
             if parent in position and parent != name:
                 assert position[parent] < position[name], f"{parent} must come before {name}"

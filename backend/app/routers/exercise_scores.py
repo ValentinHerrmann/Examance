@@ -22,7 +22,7 @@ from app.models.exercise_score import ExerciseScore
 from app.models.scan_submission import ScanSubmission
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64_or_none
 from app.schemas.exercise_score import ExerciseScoreBulkPut, ExerciseScoreResponse
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.capabilities import require_server_results_writable
 from app.services.sealed_rows import insert_or_winner
 
@@ -165,11 +165,11 @@ async def _delete_scores(
     permanent: bool,
 ) -> Response:
     """Idempotent: deleting what is not there is already the requested state. Unless *permanent*, the trash keeps a copy (issue #125)."""
-    snap = await trash.snapshot_scores(db, submission.id, exercise_id)
+    snap = await trash_snapshots.snapshot_scores(db, submission.id, exercise_id)
     if permanent:
         await trash.purge_submission(db, trash_scope.teacher, exam.id, submission.id, exercise_id)
     else:
-        label = await trash.result_label(db, exam, submission.pseudonym_hmac)
+        label = await trash_snapshots.result_label(db, exam, submission.pseudonym_hmac)
         label["submission_id"] = str(submission.id)
         label["exercise_id"] = str(exercise_id)
         await trash_scope.capture(db, "scores", snap, label=label, exam_id=exam.id)
