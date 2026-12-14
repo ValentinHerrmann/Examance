@@ -113,5 +113,6 @@
 
 <!-- Size container (columns follow `@3xl:` container variants, not the viewport). The grade page fills the space above the footer; other pages grow so the main area scrolls. -->
 <div class="@container flex w-full min-w-0 flex-col {isGradeActive ? 'min-h-0 flex-1' : 'grow'}">
-  {@render children?.()}
+  <!-- Keyed: SvelteKit reuses pages across ids, so another exam remounts them instead of keeping (and writing to) the old one's state (issue #464). -->
+  {#key examId}{@render children?.()}{/key}
 </div>

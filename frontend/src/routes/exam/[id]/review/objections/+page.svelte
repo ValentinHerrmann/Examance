@@ -13,7 +13,7 @@
 <PageShell width="fluid">
   <ExamPageHeader {examId} step="review" title={$t("review.overview.title")} hint={$t("review.overview.intro")} helpTopic="stats" />
   {#if examId}
-    {#key examId}<ObjectionPasses {examId} />{/key}
+    <ObjectionPasses {examId} />
     <ReviewOverview {examId} />
   {/if}
 </PageShell>

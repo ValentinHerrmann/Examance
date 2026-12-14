@@ -203,6 +203,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Small helpers (#299, `docs/dev/helper_consolidation.md`)
 
+- Pages under `/exam/[id]` and `/courses/[id]` → remounted per id by their `+layout.svelte` `{#key}` (#464): a page never needs its own `{#key examId}` or id-change reset; loads still guard awaits with `utils/loadGuard.ts`.
 - A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`.
 - Hex and SHA-256 hex → `crypto/hex.ts`.
 - Argon2id → `crypto/keyDerivation.ts` (`deriveArgon2Key`, worker per call; `prewarmArgon2()` on pages about to derive), one core `crypto/argon2Core.ts`.
