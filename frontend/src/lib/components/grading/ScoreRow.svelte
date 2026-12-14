@@ -6,6 +6,7 @@
   import AgentBadge from "./AgentBadge.svelte";
   import { Icon, controlClass, controlSmClass } from "#lib/components/ui";
   import { reviewStore } from "#lib/grading/reviewStore";
+  import { clampedScore } from "#lib/grading/scoreInput";
 
   interface Props {
     label: Snippet;
@@ -40,9 +41,11 @@
   let { label, value, max, maxLabel, active, manual, compact = false, nested = false, readonlyReason, resettable = true, warning, inputId, reviewKey, ariaLabel, onEnter, agent, onSelect, onValue, onReset }: Props = $props();
 
   function handleInput(e: Event) {
-    const raw = (e.currentTarget as HTMLInputElement).value.trim();
-    const parsed = parseFloat(raw);
-    onValue(raw === "" || isNaN(parsed) ? null : Math.max(0, Math.min(max, parsed)));
+    const input = e.currentTarget as HTMLInputElement;
+    // Half-typed text ("1." in Chrome) reads as "" with badInput: keep the stored score instead of clearing it.
+    if (input.validity.badInput) return;
+    const next = clampedScore(input.value, max);
+    if (next) onValue(next.write);
   }
 
   let objected = $derived(Boolean(reviewKey && $reviewStore.thread?.objections[reviewKey]?.trim()));
@@ -67,7 +70,7 @@
   tabindex="0"
   aria-pressed={active}
   title={active ? $t("grading.scoreEntry.stampTarget") : undefined}
-  onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") onSelect(); }}
+  onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) onSelect(); }}
 >
   {#if active}<span class="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true"></span>{/if}
   <div class="flex min-w-0 flex-1 items-center gap-1 leading-tight {compact ? 'overflow-hidden whitespace-nowrap' : 'flex-wrap'}">

@@ -452,7 +452,7 @@
     let clearAnnotations = false;
     let annotation: Pick<SubmissionRecord, "annotationCt" | "annotationIv" | "hasAnnotations"> | undefined;
     if (!$sessionStore.sessionKey) {
-      throw new Error("Cannot save grading without a session key — unlock the session and try again.");
+      throw new Error(translate("grading.page.saveLocked"));
     }
     // The new layer reaches `sub` only through a successful save: a failed one must leave the stored IV and "has marks" for the retry.
     if (ownsStrokes && strokes.length > 0) {

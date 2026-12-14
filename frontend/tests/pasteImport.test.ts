@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { StudentRecord } from "../src/lib/db/schema";
+import { detectColumns, duplicateRows, matchPastedStudent, pastedCells } from "../src/lib/grading/pasteImport";
+
+const student = (pseudonymHmac: string, studentName: string, studentNumber?: string) =>
+  ({ pseudonymHmac, studentName, studentNumber }) as StudentRecord;
+
+describe("pastedCells (issue #483)", () => {
+  it("keeps a quoted multi-line spreadsheet cell in one row", () => {
+    expect(pastedCells('Name\tNote\n"Muster, Max"\t"line one\nline two"\nMeier\t3')).toEqual([
+      ["Name", "Note"],
+      ["Muster, Max", "line one\nline two"],
+      ["Meier", "3"],
+    ]);
+  });
+});
+
+describe("detectColumns (issue #483)", () => {
+  // Regression: last match won, so "Vorname" became the name column.
+  it("prefers the last-name column over the first-name one", () => {
+    expect(detectColumns(["Nachname", "Vorname", "Matrikel-Nr.", "A1"])).toEqual({ name: 0, number: 2, header: true });
+  });
+
+  // Regression: substring matching read "Candidate" and "Valid" as ID columns.
+  it("matches whole words only", () => {
+    expect(detectColumns(["Candidate", "Valid", "A1"])).toEqual({ name: 0, number: -1, header: false });
+  });
+
+  it("never takes the ID column as the name", () => {
+    expect(detectColumns(["Schüler-ID", "Schüler"])).toEqual({ name: 1, number: 0, header: true });
+  });
+
+  it("treats a first row holding numbers as data", () => {
+    expect(detectColumns(["Student, Ida", "12345", "4"]).header).toBe(false);
+  });
+});
+
+describe("matchPastedStudent (issue #483)", () => {
+  const students = [student("a", "Muster, Max", "1"), student("b", "Muster, Max", "2"), student("c", "Müller, Eva")];
+
+  it("matches by ID before the name", () => {
+    expect(matchPastedStudent(students, "Muster, Max", "2").student?.pseudonymHmac).toBe("b");
+  });
+
+  // Regression: the first of two equal names got the scores silently.
+  it("matches no one when several students share the name", () => {
+    expect(matchPastedStudent(students, "Muster, Max")).toEqual({ ambiguous: true });
+  });
+
+  it("falls back to the normalised name", () => {
+    expect(matchPastedStudent(students, "muller eva").student?.pseudonymHmac).toBe("c");
+  });
+});
+
+describe("duplicateRows (issue #483)", () => {
+  it("flags every row naming a student another row names too", () => {
+    const a = student("a", "A");
+    expect([...duplicateRows([a, undefined, student("b", "B"), a])]).toEqual([0, 3]);
+  });
+});

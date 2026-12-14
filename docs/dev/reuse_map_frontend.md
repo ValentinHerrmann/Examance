@@ -150,7 +150,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Student merges, bulk edits, deletes → only `lib/students/classList.ts` (`mergeStudents`, `editWarnings`) and `students/StudentMergeDialog` (full preview, a choice for every field both entries fill, explicit "checked"), `StudentEditDialog` (the only student edit UI, one row or many; no inline row editing), `StudentDeleteDialog` (a delete that takes a scan along must say so).
 - Class lists (Mebis CSV, pasted, Artemis) → `lib/lms/contacts.ts` (`Contact`, `matchContacts`) and pickers `lms/ClassListFile` (`mode`: file, or `paste` for a text box; `onText` hands over raw text, `texts` overrides labels) and `lms/ArtemisConnect`.
 - Mebis and Artemis ids → only `mebisIdOf`/`artemisIdOf` (stored fields only, never the sticker's id, #284; matching a Mebis list also takes a DiRueLei sticker's prefixed id, `mebisStickerId`; never compare one kind with the other).
-- Pasted name lists → `utils/rosterLines.ts`.
+- Pasted name lists → `utils/rosterLines.ts`. Pasted score tables (tab cells, header columns, student matching, duplicate rows) → `grading/pasteImport.ts`; CSV/TSV cells → `lms/contacts.ts` `parseCsv(text, separator?)`.
 - Seat labels → `seatLabels` (longest first) / `seatLabel` (`utils/studentQr.ts`); the first label that fits an element → `utils/fitLabel.ts` (action).
 
 ## Gradebook, criterion sheets and participation

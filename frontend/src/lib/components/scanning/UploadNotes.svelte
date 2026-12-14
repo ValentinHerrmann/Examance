@@ -31,9 +31,10 @@
     const notes = warnings.flatMap((w) => {
       const text = pageNote(w);
       const arrange = w.kind === "missingPages" || w.kind === "inferredPages";
-      return text === null ? [] : [{ text, rearrange: arrange ? { id: w.submissionId, label: w.student } : undefined }];
+      return text === null ? [] : [{ key: `${text}\u0000${arrange ? w.submissionId : ""}`, text, rearrange: arrange ? { id: w.submissionId, label: w.student } : undefined }];
     });
-    return notes.filter((n, i) => notes.findIndex((m) => m.text === n.text) === i);
+    // Same text for two students (same name) keeps both, each with its own "Arrange pages" link.
+    return notes.filter((n, i) => notes.findIndex((m) => m.key === n.key) === i);
   });
   /** Files and pages the upload could not read (issue #462): never only in the console. */
   function failureNote(w: IngestWarning): string | null {
@@ -68,7 +69,7 @@
 {#if pageNotes.length}
   <Alert severity="warning" class="my-2 xl:my-4" title={$t("scanning.pageNotes.title")}>
     <ul class="m-0 ps-5">
-      {#each pageNotes as note (note.text)}
+      {#each pageNotes as note (note.key)}
         <li>
           {note.text}
           {#if note.rearrange}

@@ -122,7 +122,6 @@ export const ERASER_RADIUS = 25;
 export const GHOST_SIZE = 240;
 
 /** Strokes left after the eraser swept from `from` to `to` on `page`; null when nothing was hit. */
-
 export function eraseStrokesAt(strokes: VectorStroke[], page: number, from: Point, to: Point = from, radius = ERASER_RADIUS): VectorStroke[] | null {
   const remaining = strokes.filter((s) => (s.pageNumber ?? 1) !== page || !strokeHit(s.points, from, to, radius));
   return remaining.length === strokes.length ? null : remaining;
@@ -162,8 +161,14 @@ function strokeAxis(points: Point[]): Point {
 }
 
 function extentAlong(points: Point[], axis: Point): number {
-  const proj = points.map((p) => p.x * axis.x + p.y * axis.y);
-  return Math.max(...proj) - Math.min(...proj);
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of points) {
+    const v = p.x * axis.x + p.y * axis.y;
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  return max - min;
 }
 
 /** Times the stroke turns back along `axis`, counting only passes over at least a third of its extent. */
@@ -207,12 +212,15 @@ function netTurnRatio(points: Point[]): number {
 }
 
 function boundsOf(points: Point[]): { minX: number; minY: number; maxX: number; maxY: number } {
-  return {
-    minX: Math.min(...points.map((p) => p.x)),
-    minY: Math.min(...points.map((p) => p.y)),
-    maxX: Math.max(...points.map((p) => p.x)),
-    maxY: Math.max(...points.map((p) => p.y)),
-  };
+  // A loop, not spread arguments: a very long stroke would overflow the call stack.
+  const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const p of points) {
+    b.minX = Math.min(b.minX, p.x);
+    b.minY = Math.min(b.minY, p.y);
+    b.maxX = Math.max(b.maxX, p.x);
+    b.maxY = Math.max(b.maxY, p.y);
+  }
+  return b;
 }
 
 /** Whether a pen stroke is a back-and-forth scribble meant to erase what it covers (issue #330). */

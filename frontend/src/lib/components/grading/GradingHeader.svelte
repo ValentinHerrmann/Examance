@@ -124,7 +124,7 @@
       <span class="font-semibold text-content">{$t(unit ? "grading.pass.studentOf" : "grading.header.anonymousStudent", { index: currentIndex + 1, total: submissionsLength })}</span>
       <InfoTip text={$t("help.tips.blindGrading")} topic="grading" />
       <span class="rounded-sm bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-muted" title={displayId}>
-        {$t("grading.header.idPrefix")}{displayId.substring(0, 10)}...
+        {$t("grading.header.idPrefix")}{displayId.length > 10 ? `${displayId.substring(0, 10)}…` : displayId || "–"}
       </span>
       {#if versionLabel}
         <Badge severity="info" size="xs">{$t("versions.badge", { label: versionLabel })}</Badge>
