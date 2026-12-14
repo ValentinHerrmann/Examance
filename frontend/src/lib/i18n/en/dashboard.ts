@@ -47,7 +47,7 @@ export const dashboard: Translations['dashboard'] = {
         noResults: 'No exams match your search or filter criteria.',
         untitledExam: 'Untitled Exam',
         classLabel: 'Grade {course}',
-        averageScore: 'Ø {score} Pkt',
+        averageScore: 'Ø {score} pts',
         dateLabel: 'Date: {date}',
         retentionUntil: 'Retention until: {date}',
         openExam: 'Open Exam',

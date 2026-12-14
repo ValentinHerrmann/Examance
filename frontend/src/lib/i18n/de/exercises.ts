@@ -36,7 +36,7 @@ export const exercises = {
         variantKeyPlaceholderPlain: 'z. B. Moebel',
         exerciseTypeLabel: 'Aufgabentyp:',
         freeTextButton: 'Freitext',
-        mcButton: '️ Multiple Choice (MC)',
+        mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Klicken, um das LaTeX-Code-Panel einzuklappen',
         latexSourceCodeLabel: 'LaTeX-Quellcode',
         previewButtonTitle: 'PDF der Aufgabe kompilieren & anzeigen',

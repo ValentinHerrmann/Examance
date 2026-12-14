@@ -104,7 +104,7 @@ export const editor: Translations['editor'] = {
         storing: 'Storing files…',
         dropzone: 'Drop files here or click to choose — PNG, JPG, PDF and any other file the document needs.',
         hintLead: 'Reference a file by its name, e.g.',
-        hintTail: 'Files are stored when you save the exercise. Do not upload files containing personal data of pupils.',
+        hintTail: 'Files are stored when you save the exercise. Do not upload files containing personal data of students.',
         insert: 'Insert',
         insertTitle: 'Insert into the LaTeX source',
         rename: 'Rename',
