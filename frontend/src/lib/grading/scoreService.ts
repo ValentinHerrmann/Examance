@@ -24,6 +24,8 @@ type SaveOpts = {
   parts?: Readonly<Record<string, PartScores | undefined>>;
   /** IV of the annotation layer the grade page loaded (null = none): the save then never writes over AI marks added meanwhile (`AnnotationsChangedError`, issue #361). */
   ifAnnotationIv?: Uint8Array | null;
+  /** The grade page's new annotation layer; like the total it reaches `submission` only once the save succeeded, so a retry still sees the stored layer. */
+  annotation?: Pick<SubmissionRecord, 'annotationCt' | 'annotationIv' | 'hasAnnotations'>;
 };
 
 /** What a save does with one exercise: write `row`, delete the stored row, or keep it; `effective` is the score it ends up with. */
@@ -102,15 +104,16 @@ export async function saveSubmissionScores(
   const group = newTrashGroup();
   await Promise.all(toClear.map((exerciseId) => scoreRepository.deleteOne(examId, submission.id, exerciseId, { group })));
 
-  submission.totalScore = totalOf([...effective.values()]);
+  const saved: SubmissionRecord = { ...submission, ...opts.annotation, totalScore: totalOf([...effective.values()]) };
   // Grading never changes the scan: re-sending it would upload the whole PDF on every autosave, or write a stale copy over pages scanned since.
-  await submissionRepository.save(submission, key, {
+  await submissionRepository.save(saved, key, {
     clearAnnotations: opts.clearAnnotations,
     ifAnnotationIv: opts.ifAnnotationIv,
-    clearTotal: submission.totalScore === undefined,
+    clearTotal: saved.totalScore === undefined,
     group,
     omitScan: true,
   });
+  Object.assign(submission, saved);
   return effective;
 }
 

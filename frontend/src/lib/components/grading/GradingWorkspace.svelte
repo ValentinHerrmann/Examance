@@ -243,7 +243,8 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest("input, textarea, select, [contenteditable]")) return;
+    // An open dialog keeps every grading shortcut, undo too (#461).
+    if (target?.closest("input, textarea, select, [contenteditable]") || document.querySelector("[aria-modal='true']")) return;
     if (navKey(e)) {
       e.preventDefault();
       return;

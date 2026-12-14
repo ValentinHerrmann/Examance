@@ -14,6 +14,7 @@
   import { createAutosave } from "#lib/utils/autosave";
   import { gradeHref } from "#lib/utils/links";
   import { createSubmissionResolver } from "#lib/grading/submissionResolver";
+  import { createKeyedQueue } from "#lib/utils/keyedOnce";
   import ScoreInputCell from "./ScoreInputCell.svelte";
 
   interface Props {
@@ -120,7 +121,9 @@
 
   /** Writes `values` (exercise id -> score; a missing id stays as stored) and mirrors the result into `scoresMap`. */
   async function persist(sub: SubmissionRecord, values: Map<string, number | null>) {
-    const effective = await saveSubmissionScores(examId, sub, exercises.map((ex) => ex.id), values);
+    // One student's saves run in edit order: blur and change both save, and a slow older one must not revert a newer cell (#461).
+    const ids = exercises.map((ex) => ex.id);
+    const effective = await saveQueue.run(sub.id, () => saveSubmissionScores(examId, sub, ids, values));
     let subScores = scoresMap.get(sub.id);
     if (!subScores) {
       subScores = {};
@@ -130,6 +133,7 @@
     onScoresChanged();
   }
 
+  const saveQueue = createKeyedQueue();
   // Two quick saves share one creation, and a map rebuilt from an older list keeps what was created here (issue #298).
   const resolver = createSubmissionResolver((st: StudentRecord) => submissionForStudent(examId, st));
 

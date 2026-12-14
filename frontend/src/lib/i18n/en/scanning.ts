@@ -422,6 +422,7 @@ export const scanning: Translations['scanning'] = {
         templateMismatchWarning: 'Read with a layout that may not match the printed sheet – please check against the scan.',
         confirmAnswers: 'Confirm Answers',
         scoreLabel: 'Score: {score} / {maxPoints} Pkt',
+        saveFailed: 'The correction was not saved ({message}); the stored answer is shown again.',
         detectionFailed: 'Detection failed on this scan page. Please manually select the marked options.',
         ambiguousDetection: 'Ambiguous detection — verify that the checked options match the scan crop.',
         optionMismatch: 'The scan has {boxes} boxes for this question, but the exercise has {options} answer options – it was probably changed after the sheets were printed or the OMR template was prepared. Boxes and answers cannot be matched reliably, so nothing is scored here. Please award the points in the canvas workspace.',

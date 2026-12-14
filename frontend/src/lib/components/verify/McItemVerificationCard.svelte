@@ -8,6 +8,7 @@
     computeMcScore,
     restoreOriginalDetection,
     confirmDetection,
+    type McCorrectionResult,
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
@@ -90,6 +91,11 @@
   let loadingCrop = $state(false);
   let cropError = $state("");
   let isSaving = $state(false);
+  /** The last correction's save failed: shown above the options (they show the stored values again); another item clears it. */
+  let saveError = $derived.by(() => {
+    void [scoreRecord, exercise.id];
+    return "";
+  });
   let cropRequestId = 0;
   let justRestored = $state(false);
 
@@ -185,102 +191,54 @@
     }
   }
 
-  async function handleToggleOption(idx: number) {
-    if (mismatch) return;
-    const { nextSelectedOptions, nextScore, nextOmrMeta } = applyMcCorrection(
-      questionType,
-      selectedOptions,
-      idx,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      { omrMeta, storedScore: score }
-    );
-
-    selectedOptions = nextSelectedOptions;
-    omrMeta = nextOmrMeta;
-    score = nextScore;
-
+  /** Shows a correction at once and saves it; a failed save puts the shown values back and says so (#461). */
+  async function commit(next: McCorrectionResult): Promise<boolean> {
+    const prev = { selectedOptions, omrMeta, score };
+    selectedOptions = next.nextSelectedOptions;
+    omrMeta = next.nextOmrMeta;
+    score = next.nextScore;
     isSaving = true;
+    saveError = "";
     try {
-      await onSave(exercise.id, nextSelectedOptions, nextScore, nextOmrMeta);
+      await onSave(exercise.id, next.nextSelectedOptions, next.nextScore, next.nextOmrMeta);
+      return true;
     } catch (err) {
-      console.error("Failed to save correction:", err);
+      ({ selectedOptions, omrMeta, score } = prev);
+      saveError = translate("scanning.itemCard.saveFailed", { message: err instanceof Error ? err.message : String(err) });
+      return false;
     } finally {
       isSaving = false;
     }
+  }
+
+  async function handleToggleOption(idx: number) {
+    // One save at a time: rapid clicks must not land out of order.
+    if (mismatch || isSaving) return;
+    await commit(
+      applyMcCorrection(questionType, selectedOptions, idx, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, { omrMeta, storedScore: score })
+    );
   }
 
   async function handleRestoreOriginal() {
     if (!omrMeta?.original || isSaving) return;
-    const res = restoreOriginalDetection(
-      questionType,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      omrMeta
-    );
+    const res = restoreOriginalDetection(questionType, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, omrMeta);
     if (!res) return;
     // Back to the snapshot's stored score; if the answer key has changed since, the hint offers it.
-    selectedOptions = res.nextSelectedOptions;
-    omrMeta = res.nextOmrMeta;
-    score = res.nextScore;
     justRestored = true;
     setTimeout(() => {
       justRestored = false;
     }, 700);
-
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to restore original detection:", err);
-    } finally {
-      isSaving = false;
-    }
+    await commit(res);
   }
 
   async function handleConfirmAsCorrect() {
     if (isSaving || mismatch) return;
-    const res = confirmDetection(selectedOptions, score, omrMeta);
-
-    selectedOptions = res.nextSelectedOptions;
-    omrMeta = res.nextOmrMeta;
-
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-      (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
-    } catch (err) {
-      console.error("Failed to confirm detection:", err);
-    } finally {
-      isSaving = false;
-    }
+    if (await commit(confirmDetection(selectedOptions, score, omrMeta))) (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
   }
 
   async function handleApplyKeyScore() {
     if (isSaving || mismatch || !omrMeta || !keyScoreDiffers) return;
-    const res = applyAnswerKeyScore(
-      questionType,
-      selectedOptions,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      score,
-      omrMeta
-    );
-
-    omrMeta = res.nextOmrMeta;
-    score = res.nextScore;
-
-    isSaving = true;
-    try {
-      await onSave(exercise.id, res.nextSelectedOptions, res.nextScore, res.nextOmrMeta);
-    } catch (err) {
-      console.error("Failed to apply the answer-key score:", err);
-    } finally {
-      isSaving = false;
-    }
+    await commit(applyAnswerKeyScore(questionType, selectedOptions, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, score, omrMeta));
   }
 
   let originalOptions = $derived(omrMeta?.original?.selectedOptions ?? null);
@@ -545,6 +503,9 @@
           </div>
         {/if}
 
+        {#if saveError}
+          <Alert severity="danger" class="mb-3">{saveError}</Alert>
+        {/if}
         {#if mismatch}
           <Alert severity="danger" class="mb-3">
             {$t("scanning.itemCard.optionMismatch", { boxes: mismatch.boxes, options: mismatch.options })}

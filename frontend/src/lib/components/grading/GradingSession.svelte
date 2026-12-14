@@ -38,7 +38,7 @@
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
-  import { gradingStore, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
+  import { gradingStore, type GradingState, type McAnswerState, type VectorStroke } from "#lib/grading/gradingStore";
   import type { PartScores } from "#lib/grading/partScores";
   import { agentUnitPart, isAgentSuggestion, isUnconfirmedAgentUnit } from "#lib/grading/agentSuggestions";
   import { gradingTargets, selectTarget, skipMc, stepTargets, type TargetFilter } from "#lib/grading/gradingTargets";
@@ -152,7 +152,7 @@
 
   onMount(async () => {
     await awaitSessionReady();
-    if (!examId) return;
+    if (!examId || disposed) return;
     if (!get(isUnlocked)) {
       await goto("/unlock");
       return;
@@ -164,21 +164,26 @@
     // Handled where they are awaited; these keep a failed exam read from leaving them unhandled.
     subsRead.catch(() => undefined);
     scoresRead?.catch(() => undefined);
-    const [loadedExam, loadedExercises] = await Promise.all([loadExamEncrypted(examId, key), loadExamExercisesEncrypted(examId, key)]);
-    exam = loadedExam || null;
-    allExercises = loadedExercises;
-    reviewsReady = initReviews(examId);
     try {
+      // Inside the try: a failed exam read must not show "no submissions" (#461).
+      const [loadedExam, loadedExercises] = await Promise.all([loadExamEncrypted(examId, key), loadExamExercisesEncrypted(examId, key)]);
+      if (disposed) return;
+      exam = loadedExam || null;
+      allExercises = loadedExercises;
+      reviewsReady = initReviews(examId);
       const all = await subsRead;
       const byId = new Map(all.map((s) => [s.id, s]));
       // The full review walks the same exam-wide order as every pass.
       const walk = scope ? { order: scope.order, open: new Set(scope.open ?? []) } : await fullWalk(all, scoresRead);
+      // A page left meanwhile must not set the next grade page's store.
+      if (disposed) return;
       submissions = walk.order.map((id) => byId.get(id)).filter((s) => s !== undefined);
       openIds = walk.open;
       let first = scope?.startId ? submissions.findIndex((s) => s.id === scope.startId) : 0;
       if (!scope && ungraded) first = nextOpenIndex(submissions.map((s) => s.id), walk.open, -1);
       gradingStore.setCurrentIndex(Math.max(0, Math.min(first, submissions.length - 1)));
     } catch (err) {
+      if (disposed) return;
       // An empty list would read as "no submissions for this exam".
       submissionsLoadError = translate("grading.page.submissionsLoadFailed", {
         message: err instanceof Error ? err.message : String(err),
@@ -232,6 +237,8 @@
   let editRev = 0;
   /** Set once the page is gone: a queued re-run must not save the reset store over the last student. */
   let disposed = false;
+  /** The last student and their sheet as the page left them: a save re-run after destroy writes these, not the reset store (#461). */
+  let final: { sub: SubmissionRecord; state: GradingState } | null = null;
   let switching = false;
 
   const hasUnsaved = () => autosave.busy || get(gradingStore).isDirty;
@@ -278,9 +285,12 @@
 
   onDestroy(() => {
     stopEditWatch();
-    // The flush takes its snapshot synchronously, before the reset below.
-    if (hasUnsaved()) void autosave.flush();
+    // A running save re-runs after it ends, when the store below is already reset: it saves this snapshot instead.
+    if (hasUnsaved() && currentSub) final = { sub: currentSub, state: get(gradingStore) };
+    if (final) void autosave.flush();
     disposed = true;
+    // A score load still running must not fill the reset store.
+    loadSeq++;
     gradingStore.reset();
     resetReviews();
   });
@@ -383,8 +393,8 @@
 
   /** Saves the current student's annotations and scores; throws for the autosave's status line. An AI agent's marks written meanwhile are merged in and the save runs once more (issue #361). */
   async function saveCurrent() {
-    if (disposed || !currentSub) return;
-    const sub = currentSub;
+    const sub = disposed ? final?.sub : currentSub;
+    if (!sub) return;
     try {
       await saveOnce(sub);
     } catch (err) {
@@ -419,15 +429,16 @@
   async function saveOnce(sub: SubmissionRecord) {
     const rev = editRev;
     // Snapshot everything this save writes: Next/Prev during the awaits below must not send the rest of the save (deletes, annotations, total) to the next student.
-    const { currentStrokes: strokes, strokesSubmissionId } = get(gradingStore);
+    const state = final?.state ?? get(gradingStore);
+    const { currentStrokes: strokes, strokesSubmissionId } = state;
     // Strokes still from the previous student (scan not loaded yet) must neither be written here nor clear this student's own annotations: leave the annotation layer untouched.
     const ownsStrokes = strokesSubmissionId === sub.id;
     const subExercises = exercisesFor(sub);
-    const values = new Map(subExercises.map((ex) => [ex.id, scoreInputs[ex.id] ?? null]));
-    const mcState = get(gradingStore).mcState;
+    const values = new Map(subExercises.map((ex) => [ex.id, state.scoreInputs[ex.id] ?? null]));
+    const mcState = state.mcState;
     // AI suggestions travel with the MC state: their confirmation lives only there until saved.
     const mc = carriedMcState(subExercises, mcState);
-    const parts = get(gradingStore).partInputs;
+    const parts = state.partInputs;
 
     if (scoresLoadError) {
       throw new Error(translate("grading.page.scoresLoadFailed", { message: scoresLoadError }));
@@ -439,22 +450,18 @@
     const ifAnnotationIv = ownsStrokes ? (sub.annotationIv ?? null) : undefined;
     // Encrypt annotations. "No strokes" and "no key" differ: saving without a session key must refuse, not silently clear the teacher's corrections.
     let clearAnnotations = false;
+    let annotation: Pick<SubmissionRecord, "annotationCt" | "annotationIv" | "hasAnnotations"> | undefined;
     if (!$sessionStore.sessionKey) {
-      throw new Error(
-        "Cannot save grading without a session key — unlock the session and try again.",
-      );
+      throw new Error("Cannot save grading without a session key — unlock the session and try again.");
     }
+    // The new layer reaches `sub` only through a successful save: a failed one must leave the stored IV and "has marks" for the retry.
     if (ownsStrokes && strokes.length > 0) {
       const annJson = JSON.stringify(strokes);
       const encAnn = await sealAnnotation(sub.id, new TextEncoder().encode(annJson), $sessionStore.sessionKey);
-      sub.annotationCt = encAnn.ct;
-      sub.annotationIv = encAnn.iv;
-      sub.hasAnnotations = true;
+      annotation = { annotationCt: encAnn.ct, annotationIv: encAnn.iv, hasAnnotations: true };
     } else if (ownsStrokes && (sub.annotationCt || sub.hasAnnotations)) {
       // Only a stored layer is cleared: every autosave of a mark-free student would otherwise put an empty entry into the trash.
-      sub.annotationCt = undefined;
-      sub.annotationIv = undefined;
-      sub.hasAnnotations = false;
+      annotation = { annotationCt: undefined, annotationIv: undefined, hasAnnotations: false };
       clearAnnotations = true;
     }
 
@@ -464,7 +471,7 @@
       sub,
       subExercises.map((ex) => ex.id),
       values,
-      { mc, existing: loadedScores, clearAnnotations, parts, ifAnnotationIv },
+      { mc, existing: loadedScores, clearAnnotations, parts, ifAnnotationIv, annotation },
     );
     if (ownsStrokes) baseStrokes = strokes;
     if (scope?.open !== null) updateOpen(sub, subExercises, values, parts, mcState);

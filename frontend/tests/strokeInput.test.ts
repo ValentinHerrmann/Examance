@@ -36,6 +36,22 @@ function setup(initial: VectorStroke[], asks: (() => Promise<boolean> | null) | 
 beforeEach(() => {
   gradingStore.setDrawTool('check');
   gradingStore.setActivePart('', '');
+  gradingStore.setStrokesSubmissionId('sub-1');
+});
+
+describe('while a scan loads (#461)', () => {
+  it('places no mark: the store still holds the previous student\'s strokes', () => {
+    gradingStore.setStrokesSubmissionId(null);
+    const t = setup([mark()]);
+    t.input.down(t.ev('pointerdown', 300, 300));
+    t.input.end(t.ev('pointerup', 300, 300, 0));
+    expect(t.strokes()).toHaveLength(1);
+
+    gradingStore.setStrokesSubmissionId('sub-1');
+    t.input.down(t.ev('pointerdown', 300, 300));
+    t.input.end(t.ev('pointerup', 300, 300, 0));
+    expect(t.strokes()).toHaveLength(2);
+  });
 });
 
 describe('dragging a placed mark (release review D1-D4, D6)', () => {

@@ -49,6 +49,9 @@ const DRAG_SLOP = 6;
 
 type Drag = { origin: VectorStroke; page: number; start: Point; at: ClientPoint; moved: boolean };
 
+/** While a scan loads the store still holds the previous student's strokes: a mark then would land on (and score) the wrong student (#461). */
+const canEdit = () => get(gradingStore).strokesSubmissionId !== null;
+
 function sample(e: PointerEvent): PointerSample {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY, button: e.button };
 }
@@ -119,6 +122,10 @@ export class StrokeInput {
         return;
       case 'draw':
         if (action.endedPinch) this.view.zoom.pinchEnd();
+        if (!canEdit()) {
+          this.pointers.up(e.pointerId);
+          return;
+        }
         this.startDraw(e);
     }
   };
@@ -338,6 +345,8 @@ export class StrokeInput {
 
   /** A stamp is complete on touch. */
   private placeStamp(stroke: VectorStroke, page: number) {
+    // A text or target question may outlast a student switch.
+    if (!canEdit()) return;
     const strokes = this.view.strokes();
     this.stampIndex = strokes.length;
     this.view.persist([...strokes, stroke]);
@@ -456,7 +465,7 @@ export class StrokeInput {
       const strokes = this.view.strokes();
       // By identity: the mark may have moved in the list (or gone) while the input was open.
       const index = strokes.indexOf(origin);
-      if (!entry || index < 0 || (entry.text === origin.text && entry.fontPx === origin.fontPx)) return;
+      if (!entry || !canEdit() || index < 0 || (entry.text === origin.text && entry.fontPx === origin.fontPx)) return;
       this.before = strokes;
       this.view.persist(strokes.map((st, i) => (i === index ? adoptStroke({ ...st, ...entry }) : st)));
       gradingStore.markDirty();

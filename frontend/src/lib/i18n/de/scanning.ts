@@ -420,6 +420,7 @@ export const scanning = {
         templateMismatchWarning: 'Mit einem Layout gelesen, das möglicherweise nicht zum gedruckten Bogen passt – bitte am Scan prüfen.',
         confirmAnswers: 'Antworten bestätigen',
         scoreLabel: 'Punkte: {score} / {maxPoints} Pkt',
+        saveFailed: 'Die Korrektur wurde nicht gespeichert ({message}); angezeigt ist wieder der gespeicherte Stand.',
         detectionFailed: 'Erkennung auf dieser Scan-Seite fehlgeschlagen. Bitte wählen Sie die markierten Optionen manuell aus.',
         ambiguousDetection: 'Mehrdeutige Erkennung — prüfen Sie, ob die angehakten Optionen mit dem Scan-Ausschnitt übereinstimmen.',
         optionMismatch: 'Auf dem Scan wurden {boxes} Kästchen gelesen, die Aufgabe hat aber {options} Antwortoptionen – vermutlich wurde sie nach dem Druck oder der OMR-Vorbereitung geändert. Kästchen und Lösungen lassen sich nicht sicher zuordnen, daher wird hier nicht bewertet. Bitte vergeben Sie die Punkte im Arbeitsbereich.',
