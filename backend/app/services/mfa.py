@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from cryptography.exceptions import InvalidTag
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.mfa_credential import MfaBackupCode, MfaCredential
@@ -197,13 +197,13 @@ async def consume_backup_code(db: AsyncSession, teacher: Teacher, code: str) -> 
 
 
 async def remaining_backup_codes(db: AsyncSession, teacher_id: uuid.UUID) -> int:
-    result = await db.execute(
-        select(MfaBackupCode.id).where(
+    count = await db.scalar(
+        select(func.count()).select_from(MfaBackupCode).where(
             MfaBackupCode.teacher_id == teacher_id,
             MfaBackupCode.used_at.is_(None),
         )
     )
-    return len(result.all())
+    return count or 0
 
 
 async def disable(db: AsyncSession, teacher_id: uuid.UUID) -> None:

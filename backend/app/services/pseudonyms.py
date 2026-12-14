@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import String, bindparam, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exam import Exam
@@ -79,17 +79,25 @@ async def rekey(db: AsyncSession, exam_id: uuid.UUID, body: PseudonymRekey) -> P
     if len(targets) != len(renames) or targets & values:
         raise _invalid("The new pseudonyms collide.")
 
-    # Identities first: on PostgreSQL the FK cascades the rename to the submissions; SQLite needs the second update.
-    for old, new in renames.items():
+    # One executemany per table, not two round trips per pair, while the exam row lock is held. Identities first: on PostgreSQL the FK cascades the rename to the submissions; SQLite needs the second update.
+    params = [{"old_hmac": old, "new_hmac": new} for old, new in renames.items()]
+    old_hmac, new_hmac = bindparam("old_hmac", type_=String), bindparam("new_hmac", type_=String)
+    # core_only: with a parameter list the ORM would expect a bulk update by primary key.
+    core = {"dml_strategy": "core_only"}
+    if params:
         await db.execute(
             update(StudentIdentity)
-            .where(StudentIdentity.exam_id == exam_id, StudentIdentity.pseudonym_hmac == old)
-            .values(pseudonym_hmac=new)
+            .where(StudentIdentity.exam_id == exam_id, StudentIdentity.pseudonym_hmac == old_hmac)
+            .values(pseudonym_hmac=new_hmac),
+            params,
+            execution_options=core,
         )
         await db.execute(
             update(ScanSubmission)
-            .where(ScanSubmission.exam_id == exam_id, ScanSubmission.pseudonym_hmac == old)
-            .values(pseudonym_hmac=new)
+            .where(ScanSubmission.exam_id == exam_id, ScanSubmission.pseudonym_hmac == old_hmac)
+            .values(pseudonym_hmac=new_hmac),
+            params,
+            execution_options=core,
         )
     return PseudonymRekeyResult(
         changed=True, pseudonym_version=body.to_version, renamed=len(renames)

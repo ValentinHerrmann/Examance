@@ -14,7 +14,7 @@ from typing import Any
 import anyio
 from fastapi import HTTPException, status
 from sqlalchemy import event
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 from app.config import settings
 
@@ -26,6 +26,8 @@ SWEEP_MIN_AGE_SECONDS = 3600
 _TMP_SUFFIX = ".tmp"
 _PENDING_DELETES = "blob_pending_deletes"
 _WRITTEN = "blob_written"
+# Per open SAVEPOINT: how many written refs and pending deletes existed when it began.
+_SAVEPOINT_MARKS = "blob_savepoint_marks"
 
 
 class BlobStoreUnavailable(HTTPException):
@@ -154,11 +156,13 @@ def get_sync(ref: str) -> bytes:
         raise BlobStoreUnavailable(f"missing blob {ref}") from None
 
 
-def exists_sync(ref: str) -> bool:
-    """Whether the file behind *ref* is there; False also when the store is unreachable."""
+def exists_sync(ref: str, *, strict: bool = False) -> bool:
+    """Whether the file behind *ref* is there; an unreachable store reads as False, or raises `BlobStoreUnavailable` when *strict* (an audit must never read a dropped mount as "missing")."""
     try:
         return _resolve(ref).is_file()
     except BlobStoreUnavailable:
+        if strict:
+            raise
         return False
 
 
@@ -226,6 +230,20 @@ def _apply(ops: list[tuple[str, str]]) -> None:
             logger.warning("blob cleanup of %s failed; the retention sweep retries", target)
 
 
+@event.listens_for(Session, "after_transaction_create")
+def _after_transaction_create(session: Session, transaction: SessionTransaction) -> None:
+    if transaction.nested:
+        session.info.setdefault(_SAVEPOINT_MARKS, {})[transaction] = (
+            len(session.info.get(_WRITTEN, [])),
+            len(session.info.get(_PENDING_DELETES, [])),
+        )
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _after_transaction_end(session: Session, transaction: SessionTransaction) -> None:
+    session.info.get(_SAVEPOINT_MARKS, {}).pop(transaction, None)
+
+
 @event.listens_for(Session, "after_commit")
 def _after_commit(session: Session) -> None:
     session.info.pop(_WRITTEN, None)
@@ -235,7 +253,17 @@ def _after_commit(session: Session) -> None:
 
 @event.listens_for(Session, "after_rollback")
 def _after_rollback(session: Session) -> None:
-    session.info.pop(_PENDING_DELETES, None)
-    written = session.info.pop(_WRITTEN, [])
+    # A SAVEPOINT rollback fires this too: undo only what the savepoint did, the outer commit still names earlier files.
+    savepoint = session.get_nested_transaction()
+    mark = session.info.get(_SAVEPOINT_MARKS, {}).get(savepoint) if savepoint else None
+    if mark is None:
+        session.info.pop(_PENDING_DELETES, None)
+        written = session.info.pop(_WRITTEN, [])
+    else:
+        written_before, pending_before = mark
+        del session.info.get(_PENDING_DELETES, [])[pending_before:]
+        all_written = session.info.get(_WRITTEN, [])
+        written = all_written[written_before:]
+        del all_written[written_before:]
     if configured():
         _apply([("ref", ref) for ref in written])

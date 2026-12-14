@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import cache
 from pathlib import Path
 from urllib.parse import quote
 
@@ -51,7 +52,8 @@ class ResourceConflictError(ResourceError):
     """Raised when two exercises disagree about what a filename means."""
 
 
-def _bundled_asset_names() -> set[str]:
+@cache
+def _bundled_asset_names() -> frozenset[str]:
     """Names a user file must not take: bundled assets own them in the compile working directory. ``compile_latex`` copies every top-level ``latex-assets`` entry and the WASM worker flattens ``sty/x.sty`` and ``sty/x.tex`` (compiler.worker.ts); both are reserved, as are the logo names."""
     reserved = {"main.tex", "main.log", "main.aux", "main.pdf", "index.json", *LOGO_FILENAMES}
     if ASSETS_DIR.exists():
@@ -61,7 +63,7 @@ def _bundled_asset_names() -> set[str]:
                 for child in item.rglob("*"):
                     if child.is_file():
                         reserved.add(child.name)
-    return reserved
+    return frozenset(reserved)
 
 
 def sanitize_resource_name(raw_name: str) -> str:

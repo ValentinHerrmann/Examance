@@ -247,3 +247,63 @@ async def test_check_blobs_reports_and_forgets_only_missing_files(
     assert paths[uuid.UUID(healthy)] is not None
     assert paths[foreign.id] is not None
     assert not (await blob_audit.audit(db, exam_id=exam_uuid)).broken
+
+
+async def test_savepoint_rollback_drops_only_its_own_blob_work(
+    db: AsyncSession, store: Path
+) -> None:
+    """Regression (#479): a SAVEPOINT rollback deleted every file the session had written, though the outer commit still names them."""
+    before = blob_store.put_sync("scans", "e", "before", b"1")
+    blob_store.remember_written(db, before)
+    old = blob_store.put_sync("scans", "e", "old", b"2")
+    blob_store.delete_after_commit(db, old)
+    kept_old = blob_store.put_sync("scans", "e", "kept-old", b"3")
+
+    class Refused(Exception):
+        pass
+
+    written: list[str] = []
+
+    async def refused_savepoint() -> None:
+        async with db.begin_nested():
+            written.append(blob_store.put_sync("scans", "e", "inside", b"4"))
+            blob_store.remember_written(db, written[0])
+            blob_store.delete_after_commit(db, kept_old)
+            raise Refused
+
+    with pytest.raises(Refused):
+        await refused_savepoint()
+    inside = written[0]
+    assert (store / before).exists()
+    assert not (store / inside).exists()
+
+    await db.commit()
+    assert (store / before).exists()
+    assert not (store / old).exists()
+    assert (store / kept_old).exists()
+
+
+async def test_check_blobs_aborts_when_the_store_drops_mid_run(
+    client: AsyncClient, db: AsyncSession, store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (#479): a mount that dropped after the audit started read every later file as missing, and `--forget-missing` cleared intact rows."""
+    from app.services import blob_audit
+
+    await _create_teacher_and_login(client, db, f"drop-{uuid.uuid4().hex[:8]}@example.com")
+    exam = await client.post(
+        "/api/v1/exams", json={"title": "Drop exam", "retention_until": "2027-12-31"}
+    )
+    exam_id = exam.json()["id"]
+    await _upload(client, exam_id, "d")
+    report = await blob_audit.audit(db, exam_id=uuid.UUID(exam_id))
+    assert not report.broken
+
+    def unavailable(ref: str) -> Path:
+        raise blob_store.BlobStoreUnavailable("mount down")
+
+    monkeypatch.setattr(blob_store, "_resolve", unavailable)
+    with pytest.raises(blob_store.BlobStoreUnavailable):
+        await blob_audit.audit(db, exam_id=uuid.UUID(exam_id))
+    (store / blob_store.SENTINEL).unlink()
+    with pytest.raises(blob_store.BlobStoreUnavailable):
+        await blob_audit.forget_missing(db, report)

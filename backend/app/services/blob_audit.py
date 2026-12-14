@@ -72,7 +72,7 @@ async def audit(db: AsyncSession, exam_id: uuid.UUID | None = None) -> BlobAudit
         if path is not None:
             if store is None:
                 report.unchecked_paths += 1
-            elif not blob_store.exists_sync(path):
+            elif not blob_store.exists_sync(path, strict=True):
                 exam.missing.append(sub_id)
         elif not in_db:
             exam.no_scan += 1
@@ -85,6 +85,7 @@ async def forget_missing(db: AsyncSession, report: BlobAudit) -> int:
     """Clear `scan_path` on live rows whose file is confirmed missing, so they read as "no scan" instead of failing; rows, scores and files stay."""
     if report.store is None:
         raise blob_store.BlobStoreUnavailable("no file store configured; nothing is confirmed missing")
+    blob_store.root()  # The store must still validate now, not only when the audit started.
     ids = report.missing_ids
     if ids:
         await db.execute(
