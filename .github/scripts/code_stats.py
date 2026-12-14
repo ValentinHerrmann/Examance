@@ -18,7 +18,7 @@ PREVIOUS_HISTORY = OUT / "history.json"
 SKIP_LOCKS = re.compile(r"(?:^|/)(?:package-lock\.json|uv\.lock|openapi\.json)$")
 SKIP_BINARY = re.compile(r"\.(?:png|jpe?g|gif|svg|webp|ico|pdf|woff2?|ttf|wasm|zip|gz|data|map)$")
 SKIP_PREFIXES = ("frontend/static/core/", "frontend/static/example-data/", "latex-sample-project/", "docs/screenshots/",
-                 "docs/.vitepress/cache/", "docs/.vitepress/dist/")
+                 "docs/.vitepress/cache/", "docs/.vitepress/dist/", "frontend/src/lib/api/schema.d.ts")
 
 
 def skipped(path: str) -> bool:
@@ -44,7 +44,7 @@ AREAS = [
     ("backend", "Backend", lambda p: p.startswith("backend/") and re.search(BACKEND_EXT, p)),
 ]
 # Bump when AREAS, the skip rules or the counting change, so history.json is recounted from scratch.
-HISTORY_VERSION = 2
+HISTORY_VERSION = 3
 # Comments are their own series after the areas, never part of an area's lines.
 ORDER = [
   "comments",

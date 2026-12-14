@@ -220,6 +220,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Browser storage → `utils/storage.ts`.
 - Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).
 - Sharing identical concurrent GETs → nothing to add: `api/client.ts` already merges a GET with the same path, headers and options while it is in flight (every caller gets its own copy; never cached after it settles; never for other methods) (#414).
+- API response and request shapes → the generated OpenAPI types: `api/schemas.ts` re-exports the ones in use (`ExamApi`, `ExamSummaryApi`, ...; add an alias there, or index `ApiSchemas`), never `any`. `api/schema.d.ts` is generated, never hand-edited: after an endpoint schema changes, run `npm run api:types` in `frontend/` (reads `docs/openapi.json`) and commit the result (#499).
 - When the session needs a refresh → `api/accessExpiry.ts` (`accessRefreshDue`, `refreshDue`).
 - Work deferred until the page has loaded and is idle → `latex/preload.ts` `whenIdleAfterLoad` (load event, then `utils/idle.ts` `whenIdle`; returns a cancel).
 - Dropped canvases freed → `utils/canvas.ts` `releaseCanvas`.
