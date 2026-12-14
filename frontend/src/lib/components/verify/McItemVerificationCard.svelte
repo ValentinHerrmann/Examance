@@ -19,6 +19,7 @@
   import { faArrowUpRightFromSquare, faCheck, faCircle } from "@fortawesome/free-solid-svg-icons";
   import { ConfirmDialog, Alert, Badge, Button, Icon, LinkButton, Switch } from "#lib/components/ui";
   import { safeLocalStorage } from "#lib/utils/storage";
+  import { isPlainShortcut } from "#lib/utils/shortcuts";
 
   interface StudentQueueItem {
     exerciseId: string;
@@ -325,9 +326,7 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-    if (isSaving) return;
+    if (isSaving || !isPlainShortcut(e, { allowRepeat: e.key === "ArrowLeft" || e.key === "ArrowRight" })) return;
 
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;

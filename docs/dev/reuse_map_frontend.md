@@ -82,6 +82,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - A popover at a screen point → `ui/Popover` `anchorPoint`.
 - Element filling the rest of the screen without making `.app-main` scroll → `utils/fillViewport.ts` action (`sticky` sizes a sticky column to the visible area, its last child on the screen bottom; `cap` sets only the max-height and takes off any overflow left in `.app-main`, as `ui/TableScroller fill` uses it; no `calc(100dvh - …)` guesses).
 - Drag-to-resize edges → `utils/resizeDrag.ts`.
+- Single-key window shortcuts (no modifier, no field, no open dialog, held keys only where allowed) → `utils/shortcuts.ts` `isPlainShortcut`.
 - Setting choices as tiles (icon, title, short line; `onHighlight` stresses its part in the Layout preview; `dense` for title-only tiles) → `ui/OptionTile`.
 - Layout step's dense setting rows (label left, title-only tiles, one explanation line) → `exam/LayoutChoiceRow` (`menu` snippet for controls beside each tile): radio groups, and with `type="checkbox"` on/off settings (an on/off whose two cases need a word each is two radio tiles; confirmations, status ticks and list selections stay plain checkboxes).
 - Text fields → `ui/inputStyles.ts` `controlClass` (field background `--color-control`, darker `--color-control-line` border, so a field never looks like a tile; also the LaTeX editor, #272).

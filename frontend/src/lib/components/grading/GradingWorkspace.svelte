@@ -22,6 +22,7 @@
   import type { AutosaveStatus } from "#lib/utils/autosave";
   import { capabilitiesStore } from "#lib/stores/capabilities";
   import { safeLocalStorage } from "#lib/utils/storage";
+  import { isPlainShortcut } from "#lib/utils/shortcuts";
   import { SOLUTION_DEFAULT_SHARE, shareOf, solutionPanelWidth } from "#lib/grading/solutionLayout";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
@@ -230,9 +231,7 @@
 
   /** ← → switch the student and Enter confirms an open AI suggestion in a pass (like the MC check); outside fields and dialogs only. */
   function navKey(e: KeyboardEvent): boolean {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
-    // A held key never walks or confirms past students the teacher has not seen.
-    if (e.repeat) return e.key === "ArrowLeft" || e.key === "ArrowRight";
+    if (!isPlainShortcut(e, { allowRepeat: e.key === "ArrowLeft" || e.key === "ArrowRight" })) return false;
     if (e.key === "ArrowLeft") void onPrev();
     else if (e.key === "ArrowRight") void onNext();
     else if (e.key === "Enter" && onConfirm && !(e.target as HTMLElement | null)?.closest("button, a") && openSuggestion()) onConfirm();
@@ -245,7 +244,7 @@
     if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable]")) return;
-    if (!document.querySelector("[aria-modal='true']") && navKey(e)) {
+    if (navKey(e)) {
       e.preventDefault();
       return;
     }
