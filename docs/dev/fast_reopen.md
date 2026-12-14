@@ -40,7 +40,7 @@ Goal: open with one biometric tap, or with only the password while a session is 
    - `tick()` calls it with `signOut: false`: it drops keys, caches and the all-server wipe exactly as today, but skips `/auth/logout`.
    - Manual lock, the refused refresh, `WorkspaceBlocked`, `DomainMoveNotice` and the integrity alert keep `signOut: true`.
    - Update `tests/hygiene.test.ts`.
-3. **`/unlock` on mount** (`routes/unlock/+page.svelte`; the page is ~666 lines, so the new flow goes in its own component):
+3. **`/unlock` on mount** (`routes/unlock/+page.svelte` renders; the sign-in state and steps live in `SignInFlow`, `lib/auth/signInFlow.svelte.ts`; the new flow goes in its own component):
    - If not unlocked, call `refreshSession()` silently.
    - On `status: 'ok'`, show **`ResumeStep.svelte`** (`components/unlock/`, opened in place of the form). It shows "Welcome back" with the account's e-mail, a passkey button that starts automatically, the password field, a recovery-code link, and "Not you? Sign in again", which runs `/auth/logout` and shows the normal form.
    - On 401, show the normal form.

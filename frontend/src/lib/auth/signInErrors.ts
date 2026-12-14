@@ -1,0 +1,41 @@
+import { ApiError } from "#lib/api/client";
+import { httpErrorStore } from "#lib/stores/httpErrorStore";
+import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
+import { EnvelopeChangedError } from "#lib/services/keyEnvelopeService";
+import { translate } from "#lib/i18n";
+import type { AuthStep } from "#lib/api/mfa";
+
+/** Wrong email or password: the login calls stay `silentError` (other failures are reported inline), but rejected credentials also get the global 401 pop-up (issue #59 follow-up). */
+export function showInvalidCredentialsPopup(err: unknown) {
+  if (err instanceof ApiError && err.status === 401 && err.code === "ERR_INVALID_CREDENTIALS") {
+    httpErrorStore.showError(401, err.message, err.code);
+  }
+}
+
+export function passkeyFailureText(err: unknown, legacy: boolean): string {
+  // Without related-origin support (e.g. Firefox) the browser refuses the old address's passkey outright.
+  if (legacy && err instanceof DOMException && err.name === "SecurityError") return translate("domainMove.legacyUnsupported");
+  return (err instanceof ApiError ? err.message : "") || translate("security.passkey.failed");
+}
+
+/** Message for a failure *after* the server accepted the factor; null when the factor itself failed. Keeps key problems (e.g. Argon2 failing to load) from being reported as a wrong credential. */
+export function vaultFailureMessage(err: unknown): string | null {
+  if (err instanceof Argon2UnavailableError) {
+    return translate("security.vaultUnlock.kdfUnavailable");
+  }
+  if (err instanceof EnvelopeChangedError) {
+    return translate("security.envelope.changedBody");
+  }
+  // The factor was right; sign-in is paused for maintenance (issue #130).
+  if (err instanceof ApiError && err.code === "ERR_MAINTENANCE_LOGIN_BLOCKED") {
+    return translate("errors.code.ERR_MAINTENANCE_LOGIN_BLOCKED");
+  }
+  return null;
+}
+
+/** Passkey first, and only what this browser can actually present. */
+export function chooserFactors(step: AuthStep | null, canUsePasskeys: boolean): AuthStep["available"] {
+  return step
+    ? [...step.available].filter((f) => f !== "passkey" || canUsePasskeys).sort((a, b) => Number(b === "passkey") - Number(a === "passkey"))
+    : [];
+}
