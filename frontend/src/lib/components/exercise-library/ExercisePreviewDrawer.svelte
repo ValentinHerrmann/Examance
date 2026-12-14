@@ -42,7 +42,7 @@
         <Badge severity="primary">{$t("exercises.previewDrawer.pointsBadge", { score: modalScore })}</Badge>
         <Badge>{$t("exercises.previewDrawer.versionBadge", { version: previewModalEx.version })}</Badge>
         {#if previewModalEx.questionType}
-          <Badge severity="contrast">{previewModalEx.questionType}</Badge>
+          <Badge severity="contrast">{previewModalEx.questionType === "mc" ? $t("exercises.editor.mcButton") : $t("exercises.editor.freeTextButton")}</Badge>
         {/if}
         <ExerciseMetaBadges latex={previewModalEx.latexBody} />
       </div>

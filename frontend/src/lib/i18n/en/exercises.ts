@@ -2,7 +2,9 @@ import type { Translations } from '../types';
 
 export const exercises: Translations['exercises'] = {
     untitled: 'Untitled',
+    variantGeneral: 'General',
     page: {
+        diffSelectVariantSuffix: ', variant: {key}',
         title: 'Exercise Library',
         subtitle: 'Reusable LaTeX exercise collection, live-linked to your exams.',
         importButton: 'Import',
@@ -37,6 +39,7 @@ export const exercises: Translations['exercises'] = {
         variantKeyLabelPlain: 'Variant key',
         variantKeyPlaceholderPlain: 'e.g. Furniture',
         exerciseTypeLabel: 'Exercise type:',
+        topicPlaceholder: 'e.g. Inheritance',
         freeTextButton: 'Free text',
         mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Click to collapse the LaTeX code panel',
@@ -354,6 +357,7 @@ export const exercises: Translations['exercises'] = {
         },
     },
     libraryPicker: {
+        mcBadge: 'MC',
         searchPlaceholder: 'Search exercise library by name, topic, grade, subject, variant or LaTeX content...',
         groupsSummary: '{groups} exercise groups ({variants} variants)',
         gradeLabel: 'Grade:',

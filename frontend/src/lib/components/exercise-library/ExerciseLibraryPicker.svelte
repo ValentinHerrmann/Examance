@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { variantKeyLabel, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { variantPoints } from "#lib/latex/scoreParser";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { facetOptions } from "#lib/utils/listFilter";
@@ -201,7 +201,7 @@
             {/if}
 
             {#if isMc}
-              <Badge size="xs" severity="warning">MC</Badge>
+              <Badge size="xs" severity="warning">{$t("exercises.libraryPicker.mcBadge")}</Badge>
             {/if}
 
             <ExerciseMetaBadges latex={activeEx?.latexBody} size="xs" />
@@ -229,12 +229,12 @@
                   type="button"
                   class={variantPillClass(vKey === activeVKey, hasSelected)}
                   onclick={() => onSetGroupVariant(group.groupId, vKey)}
-                  title={$t("exercises.libraryPicker.switchVariantTitle", { key: vKey })}
+                  title={$t("exercises.libraryPicker.switchVariantTitle", { key: variantKeyLabel(vKey) })}
                 >
                   {#if hasSelected}
                     <Icon icon={faCheck} class="text-success-fg" />
                   {/if}
-                  <span>{vKey}</span>
+                  <span>{variantKeyLabel(vKey)}</span>
                   {#if members[0]}
                     <span class="font-normal opacity-80">· {$t("exercises.libraryPicker.pointsSingle", { score: variantPoints(members[0].ex) })}</span>
                   {/if}

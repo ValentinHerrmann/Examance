@@ -67,7 +67,7 @@
     </div>
     <div class={field}>
       <label for="editorTopic" class={label}>{$t("exercises.editor.topicLabel")}</label>
-      <SuggestInput id="editorTopic" storageKey="exercise.topic" bind:value={topicTag} maxlength={200} placeholder="_Vererbung" required class={suggestClass} />
+      <SuggestInput id="editorTopic" storageKey="exercise.topic" bind:value={topicTag} maxlength={200} placeholder={$t("exercises.editor.topicPlaceholder")} required class={suggestClass} />
     </div>
     <div class={field}>
       <label for="editorGrade" class={label}>{$t("exercises.editor.gradeLabel")}</label>

@@ -1,6 +1,8 @@
 export const exercises = {
     untitled: 'Unbenannt',
+    variantGeneral: 'Allgemein',
     page: {
+        diffSelectVariantSuffix: ', Variante: {key}',
         title: 'Aufgabenbibliothek',
         subtitle: 'Wiederverwendbare LaTeX-Aufgabensammlung, live verknüpft mit Ihren Prüfungen.',
         importButton: 'Importieren',
@@ -35,6 +37,7 @@ export const exercises = {
         variantKeyLabelPlain: 'Varianten-Schlüssel',
         variantKeyPlaceholderPlain: 'z. B. Moebel',
         exerciseTypeLabel: 'Aufgabentyp:',
+        topicPlaceholder: 'z. B. Vererbung',
         freeTextButton: 'Freitext',
         mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Klicken, um das LaTeX-Code-Panel einzuklappen',
@@ -352,6 +355,7 @@ export const exercises = {
         },
     },
     libraryPicker: {
+        mcBadge: 'MC',
         searchPlaceholder: 'Aufgabenbibliothek nach Name, Thema, Klasse, Fach, Variante oder LaTeX-Inhalt durchsuchen...',
         groupsSummary: '{groups} Aufgabengruppen ({variants} Varianten)',
         gradeLabel: 'Klasse:',

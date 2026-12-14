@@ -47,6 +47,11 @@ export function resyncVariantLabel(v: ResyncVariant, prefer: "own" | "source"): 
   return key ? translate("exercises.sharing.resyncModal.variant", { key }) : first?.name || second?.name || "";
 }
 
+/** The variant key as shown to teachers: the `_General` bucket reads as a plain word. */
+export function variantKeyLabel(key: string): string {
+  return key === "_General" ? translate("exercises.variantGeneral") : key;
+}
+
 /** The variant key `key` takes in `group`: unchanged when free, else the first free "key (n)"; a missing key counts as `_General`. */
 export function freeVariantKey(key: string | undefined, group: ExerciseGroup): string | undefined {
   const taken = new Set(group.allMembers.map((m) => m.ex.variantKey || "_General"));

@@ -2,7 +2,7 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { usageKey, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
-  import { getGroupRepresentative, groupExercises, groupFlags, groupIsShared, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { getGroupRepresentative, groupExercises, groupFlags, groupIsShared, variantKeyLabel, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { variantPoints } from "#lib/latex/scoreParser";
   import { sectionByFlags, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
@@ -364,7 +364,7 @@
             {@const vMembers = group.variants.get(vKey) || []}
             {@const latestVer = vMembers[0]?.version || 1}
             <span class={variantPillBase}>
-              {vKey} <strong>v{latestVer}</strong>
+              {variantKeyLabel(vKey)} <strong>v{latestVer}</strong>
               {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
             </span>
           {/each}
@@ -375,7 +375,7 @@
             <div class="{vIdx === group.variants.size - 1 ? '' : 'mb-2 border-b border-line pb-2'}">
               <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class={variantLabelBase}>
-                  {vKey}
+                  {variantKeyLabel(vKey)}
                 </span>
                 {#if vMembers[0]}
                   <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
