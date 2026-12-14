@@ -30,6 +30,8 @@
     statsOnly?: boolean;
     /** Why the grade export is greyed out (open AI suggestions, issue #361); shown under the header. */
     exportBlocked?: string;
+    /** Why the last grade export failed. */
+    exportError?: string;
     onDeleteStatistics?: () => void;
     /** Version tabs above the numbers (issues #339, #348); only passed while the exam has several versions. */
     versionFilter?: Snippet;
@@ -51,6 +53,7 @@
     gradingKeyPanel,
     statsOnly = false,
     exportBlocked = '',
+    exportError = '',
     onDeleteStatistics,
     versionFilter,
     versionFairness
@@ -98,6 +101,7 @@
   {#if versionFilter}<div class="mb-4 min-w-0">{@render versionFilter()}</div>{/if}
 
   {#if exportBlocked}<Alert severity="warning" class="mb-6">{exportBlocked}</Alert>{/if}
+  {#if exportError}<Alert severity="danger" class="mb-6">{exportError}</Alert>{/if}
   {#if statsOnly}
     <Alert severity="info" class="mb-6">{$t('stats.page.statsOnly')}</Alert>
   {:else if submissionCount > 0}

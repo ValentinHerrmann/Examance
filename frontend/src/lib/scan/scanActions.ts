@@ -43,10 +43,12 @@ export class SplitRefused extends Error {
   }
 }
 
-/** Deletes scans and the students only they used; a student still linked to another submission of the exam keeps their record (two scans of one student share it). */
+/** Deletes scans and the students only they used; a student still linked to another submission of the exam, or entered on the Students page, keeps their record. The one delete path for scans. */
 export async function deleteScans(examId: string, items: readonly ScanRef[], opts: { group: string; key: CryptoKey | null }): Promise<void> {
   // Read before any delete: a failed read must stop here, never delete a student still in use.
   const subs = await submissionRepository.getByExamId(examId, opts.key);
+  const students = await studentRepository.getByExamId(examId, opts.key);
+  const listed = new Set(await Promise.all(students.filter((st) => st.fromList && st.pseudonymHmac).map((st) => joinKey(st))));
   const uses = new Map<string, number>();
   for (const k of await Promise.all(subs.map((sub) => joinKey(sub)))) uses.set(k, (uses.get(k) ?? 0) + 1);
   const itemKeys = await Promise.all(items.map((item) => joinKey({ ...item, examId })));
@@ -55,7 +57,7 @@ export async function deleteScans(examId: string, items: readonly ScanRef[], opt
     await submissionRepository.delete(examId, item.id, { group: opts.group }); // NOSONAR: deletes run in order, so a failure leaves a clean prefix
     const left = (uses.get(itemKeys[i]) ?? 1) - 1;
     uses.set(itemKeys[i], left);
-    if (!item.fromList && left <= 0) orphans.push(item);
+    if (!item.fromList && !listed.has(itemKeys[i]) && left <= 0) orphans.push(item);
   }
   await Promise.all(
     orphans.map((item) =>

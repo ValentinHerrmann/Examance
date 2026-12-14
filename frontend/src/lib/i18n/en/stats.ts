@@ -11,6 +11,7 @@ export const stats: Translations['stats'] = {
         pendingIndicator: '({pending} not yet started)',
         emptyStats: 'No exercises graded yet. Statistics will appear here once you start grading.',
         loadFailed: 'The results of this exam could not be loaded: {message}',
+        exportFailed: 'The export failed: {message}',
         exportButton: 'Export Grades CSV (Excel Compatible)',
         statsOnly: 'The results of this exam are no longer here (deleted, or kept only in another browser). Shown are your personal statistics: anonymous, without names or scans, and visible only to you.',
         deleteStatistics: 'Delete my personal statistics',

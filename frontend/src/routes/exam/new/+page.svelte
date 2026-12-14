@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { defaultRetentionUntil } from "#lib/exam/retention";
+  import { defaultRetentionUntil, retentionError } from "#lib/exam/retention";
   // "New exam" (M1): the exam's details dialog in create mode. The exam is created empty and opens on the Exam page with the library, so exercises, MC groups, order, layout and preview live in one place.
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -55,7 +55,8 @@
   });
 
   async function handleCreate() {
-    if (!title.trim()) return;
+    // The field shows why an empty or out-of-window date cannot be saved.
+    if (!title.trim() || retentionError(retentionUntil)) return;
     busy = true;
     error = "";
     const exam: ExamRecord = {

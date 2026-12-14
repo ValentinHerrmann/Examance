@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { createAutosave } from '../src/lib/utils/autosave';
+import { createAutosave, hasUnsavedAutosave } from '../src/lib/utils/autosave';
 
 describe('createAutosave', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -106,5 +106,19 @@ describe('createAutosave', () => {
     save.dispose();
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // Regression (#466): closing the tab within the debounce lost the edit without asking.
+  it('reports an unsaved edit until its save finished', async () => {
+    let release!: () => void;
+    const save = createAutosave({ run: () => new Promise<void>((resolve) => (release = resolve)), delayMs: 100 });
+    expect(hasUnsavedAutosave()).toBe(false);
+    save.schedule();
+    expect(hasUnsavedAutosave()).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(hasUnsavedAutosave()).toBe(true);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hasUnsavedAutosave()).toBe(false);
   });
 });

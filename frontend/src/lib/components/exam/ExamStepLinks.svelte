@@ -83,7 +83,7 @@
     <li class="flex min-w-0 items-center gap-1">
       {@render arrow()}
       <div class="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed border-line-strong p-1.5">
-        <ol class="m-0 flex list-none flex-wrap items-center gap-1 p-0" aria-label="A">
+        <ol class="m-0 flex list-none flex-wrap items-center gap-1 p-0" aria-label={$t("exam.overview.workflowScans")}>
           {#each BRANCH_A as entry, index (entry.step)}
             <li class="flex min-w-0 items-center gap-1">
               {#if index > 0}{@render arrow()}{/if}

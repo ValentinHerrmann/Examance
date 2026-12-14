@@ -29,11 +29,9 @@
     copiesUnavailable: string | null;
     /** The saved exam: the page takes it over. */
     onSaved: (exam: ExamRecord) => void;
-    /** A change is waiting for or in its save, for the page's leave guard. */
-    dirty?: boolean;
   }
 
-  let { exam, copiesUnavailable, onSaved, dirty = $bindable(false) }: Props = $props();
+  let { exam, copiesUnavailable, onSaved }: Props = $props();
 
   let infoText = $state("");
   let nameLine = $state(false);
@@ -257,11 +255,7 @@
 
   $effect.pre(() => {
     const s = $autosave;
-    const p = pending;
-    untrack(() => {
-      dirty = p || autosave.busy;
-      status = s;
-    });
+    untrack(() => (status = s));
   });
 </script>
 

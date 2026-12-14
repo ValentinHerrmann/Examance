@@ -14,7 +14,7 @@
   import { continueStep } from "#lib/exam/examProgress";
   import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
-  import { studentRepository } from "#lib/repositories/studentRepository";
+  import { deleteScans } from "#lib/scan/scanActions";
   import { examRepository } from "#lib/repositories/examRepository";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -149,16 +149,13 @@
 
   async function deleteAllSubmissions() {
     if (!exam || submissionsLoadError) return;
+    const examId = exam.id;
+    const key = get(sessionStore).sessionKey;
     busy = true;
     actionError = "";
     try {
-      // One trash entry for the whole action (issue #125).
-      const group = newTrashGroup();
-      for (const sub of submissions) {
-        await submissionRepository.delete(exam.id, sub.id, { group });
-        await studentRepository.delete(sub, { group });
-      }
-      submissions = await submissionRepository.getByExamId(exam.id, get(sessionStore).sessionKey);
+      // One trash entry for the whole action (issue #125); students from the class list stay.
+      await deleteScans(examId, submissions, { group: newTrashGroup(), key });
       confirming = null;
       notice = translate("exam.page.submissions.allDeleted");
     } catch (err: any) {
@@ -166,6 +163,8 @@
     } finally {
       busy = false;
     }
+    // Also after a failure: the scans deleted before it are gone.
+    if (exam?.id === examId) submissions = await submissionRepository.getByExamId(examId, key).catch(() => submissions);
   }
 
   /** A copy with the same exercises and settings but no results (issue #121), opened right away. */

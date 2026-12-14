@@ -38,6 +38,7 @@
   let students: StudentRecord[] = [];
   let scores: ExerciseScoreRecord[] = [];
   let showConfirmModal = $state(false);
+  let exportError = $state("");
   // Open AI suggestions block the grade export (issue #361).
   let agentOpen = $state(0);
   let totalMaxPoints: number | null = $state(null);
@@ -182,10 +183,15 @@
     showConfirmModal = false;
     const key = get(sessionStore).sessionKey;
     if (!computedAll) return;
-    assertNoUnconfirmedAgentScores(scores);
-    // Every student, whatever the filter shows: the file has a version column instead.
-    const rows = buildGradeRows(exam, students, await buildSubmissionMap(submissions, students), computedAll);
-    await exportGradesToCsv(examId, exam ?? {}, rows, key);
+    exportError = "";
+    try {
+      assertNoUnconfirmedAgentScores(scores);
+      // Every student, whatever the filter shows: the file has a version column instead.
+      const rows = buildGradeRows(exam, students, await buildSubmissionMap(submissions, students), computedAll);
+      await exportGradesToCsv(examId, exam ?? {}, rows, key);
+    } catch (err) {
+      exportError = translate("stats.page.exportFailed", { message: err instanceof Error ? err.message : String(err) });
+    }
   }
 
   $effect.pre(() => {
@@ -215,6 +221,7 @@
   onCancelExport={() => (showConfirmModal = false)}
   statsOnly={storedStats !== null}
   exportBlocked={agentOpen > 0 ? $t('grading.agent.releaseBlocked', { count: agentOpen }) : ''}
+  {exportError}
   onDeleteStatistics={() => (confirmDeleteStats = true)}
   versionFilter={several && exam ? versionTabs : undefined}
   versionFairness={fairness ? fairnessCard : undefined}

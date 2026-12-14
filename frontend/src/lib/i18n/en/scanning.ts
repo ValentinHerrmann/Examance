@@ -277,6 +277,7 @@ export const scanning: Translations['scanning'] = {
         rerunPagesSkippedNoTemplate: '{count} page(s) were skipped because the current OMR template has no marking fields there — this exam\'s layout may differ from what was used when these were scanned.',
         rerunUnreadable: '{count} scan(s) could not be opened and were not read again.',
         rerunError: 'Failed to re-run MC detection.',
+        rerunLocked: 'The session is locked: unlock it and run the MC detection again.',
         rerunKeptReviewed: 'For {count} verified question(s) only the detection was refreshed for comparison; your verified answers stayed unchanged.',
         rerunDialog: {
             title: 'Re-run MC detection?',

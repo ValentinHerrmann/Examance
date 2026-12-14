@@ -11,6 +11,7 @@
   import { moduleOn } from '#lib/modules/modules';
   import { courseExamFields, courseKlasse } from '#lib/courses/courseExamFields';
   import type { CourseRecord } from '#lib/db/schema';
+  import { retentionError } from '#lib/exam/retention';
 
   interface Props {
     isOpen?: boolean;
@@ -86,6 +87,9 @@
   let lastSyncedReading = untrack(() => editReadingMinutes ?? null);
   let readingInvalid = $derived(readingText.trim() !== "" && parseMinutes(readingText, 0) === null);
   let lastSyncedEditDatum = "";
+  // An empty or out-of-window date is never saved; the stored one stays until a valid date replaces it.
+  let retentionInvalid = $derived(retentionError(editRetentionUntil));
+  const retentionMessage = { required: "exam.metadataEditor.retentionRequired", past: "exam.metadataEditor.retentionPast", tooFar: "exam.metadataEditor.retentionTooFar" } as const;
 
   const generateTitle = () =>
     generatedExamTitle(
@@ -305,9 +309,9 @@
         <input {id} type="text" inputmode="numeric" bind:value={readingText} oninput={handleReadingInput} aria-invalid={readingInvalid ? "true" : undefined} placeholder="0" class={input} />
       {/snippet}
     </Field>
-    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.retentionUntil")} info={$t("exam.metadataEditor.retentionHint")} forId="editRetention">
+    <Field compact class="{field} @lg:col-span-2 @2xl:col-span-3" label={$t("exam.metadataEditor.retentionUntil")} info={$t("exam.metadataEditor.retentionHint")} forId="editRetention" error={retentionInvalid ? $t(retentionMessage[retentionInvalid]) : undefined}>
       {#snippet children({ id })}
-        <input {id} type="date" bind:value={editRetentionUntil} class={input} />
+        <input {id} type="date" bind:value={editRetentionUntil} aria-invalid={retentionInvalid ? "true" : undefined} class={input} />
       {/snippet}
     </Field>
     <SuggestField

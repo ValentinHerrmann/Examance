@@ -275,6 +275,7 @@ export const scanning = {
         rerunUnreadable: '{count} Scan(s) ließen sich nicht öffnen und wurden nicht erneut gelesen.',
         rerunPagesSkippedNoTemplate: '{count} Seite(n) wurden übersprungen, da die aktuelle OMR-Vorlage an dieser Stelle keine Markierungsfelder enthält — möglicherweise weicht das Layout dieser Prüfung von dem zum Zeitpunkt des Scannens verwendeten Layout ab.',
         rerunError: 'MC-Erkennung konnte nicht erneut ausgeführt werden.',
+        rerunLocked: 'Die Sitzung ist gesperrt: Entsperren Sie sie und starten Sie die MC-Erkennung erneut.',
         rerunKeptReviewed: 'Bei {count} geprüften Frage(n) wurde nur die Erkennung zum Vergleich aktualisiert; Ihre geprüften Antworten blieben unverändert.',
         rerunDialog: {
             title: 'MC-Erkennung erneut ausführen?',

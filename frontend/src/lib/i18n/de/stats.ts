@@ -9,6 +9,7 @@ export const stats = {
         pendingIndicator: '({pending} noch nicht begonnen)',
         emptyStats: 'Noch keine Aufgaben korrigiert. Die Statistiken erscheinen hier, sobald Sie mit der Korrektur beginnen.',
         loadFailed: 'Die Ergebnisse dieser Prüfung konnten nicht geladen werden: {message}',
+        exportFailed: 'Der Export ist fehlgeschlagen: {message}',
         exportButton: 'Noten als CSV exportieren (Excel-kompatibel)',
         statsOnly: 'Die Ergebnisse dieser Prüfung sind hier nicht mehr vorhanden (gelöscht oder nur in einem anderen Browser gespeichert). Angezeigt werden Ihre persönlichen Statistiken: anonym, ohne Namen und Scans, und nur für Sie sichtbar.',
         deleteStatistics: 'Meine persönlichen Statistiken löschen',

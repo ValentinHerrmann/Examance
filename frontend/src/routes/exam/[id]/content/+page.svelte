@@ -97,12 +97,17 @@
       if (!isStale()) loaded = true;
     } catch (err) {
       console.error("Failed to load exam from DB:", err);
+      // Without a message the preview would spin forever.
+      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: err instanceof Error ? err.message : String(err) });
     }
   }
 
   /** Reloads exercises and MC groups: they may have been edited elsewhere (another tab, the library) since this page loaded, and compiling the old copies would just hit the compile cache again (issue #135). */
   async function refreshExamSources() {
     if (!exam) return;
+    // A link edit that is waiting or failed to save would be replaced by the server's older links: save first, and keep them on a failure.
+    await linksSave.flush();
+    if (get(linksSave).state === "error") return;
     const ctx = await loadExamCompileContext(exam.id, get(sessionStore).sessionKey);
     if (!ctx) return;
     exam = ctx.exam;

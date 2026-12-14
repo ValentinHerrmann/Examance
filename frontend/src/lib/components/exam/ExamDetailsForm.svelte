@@ -6,7 +6,9 @@
   import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import type { ExamRecord, ExerciseRecord } from "#lib/db/schema";
   import { translate } from "#lib/i18n";
-  import { isAuthenticated, sessionStore } from "#lib/stores/session";
+  import { sessionStore } from "#lib/stores/session";
+  import { mapApiToExamRecord } from "#lib/exam/examMapping";
+  import { retentionError } from "#lib/exam/retention";
   import { exerciseTopicSuggestions } from "#lib/utils/examLabel";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
 
@@ -17,13 +19,11 @@
     exercises: ExerciseRecord[];
     /** The saved exam, for the page to show. */
     onSaved: (exam: ExamRecord) => void;
-    /** A change is waiting for or in its save, for the page's leave guard. */
-    dirty?: boolean;
     /** Out: the autosave status, for the card header's `SaveStatus`. */
     status?: AutosaveStatus;
   }
 
-  let { exam, exercises, onSaved, dirty = $bindable(false), status = $bindable(IDLE_SAVE) }: Props = $props();
+  let { exam, exercises, onSaved, status = $bindable(IDLE_SAVE) }: Props = $props();
 
   type Fields = {
     title: string;
@@ -79,31 +79,32 @@
   async function save() {
     // Taken at the start: edits typed during the request stay unsaved and schedule the next save.
     const values = sent($state.snapshot(edit));
+    // The field shows why; the stored date stays until a valid one replaces it.
+    if (retentionError(values.retentionUntil)) values.retentionUntil = saved.retentionUntil;
     if (JSON.stringify(values) === JSON.stringify(saved)) return;
-    if (get(isAuthenticated)) {
-      // Sent even when empty: "" is how the server learns the topic was cleared.
-      await api.patch(
-        `/exams/${exam.id}`,
-        {
-          title: values.title,
-          testart: values.testart,
-          grade: values.grade,
-          klasse: values.klasse,
-          course: values.course,
-          course_id: values.courseId || null,
-          datum: values.datum,
-          duration_minutes: values.durationMinutes,
-          reading_minutes: values.readingMinutes,
-          nr: values.nr,
-          fach: values.fach,
-          topic: values.topic,
-          lehrernachname: values.lehrernachname,
-          retention_until: values.retentionUntil,
-        },
-        { silentError: true },
-      );
-    }
-    const updated: ExamRecord = { ...exam, ...values, courseId: values.courseId || null };
+    // Sent even when empty: "" is how the server learns the topic was cleared.
+    const raw = await api.patch<unknown>(
+      `/exams/${exam.id}`,
+      {
+        title: values.title,
+        testart: values.testart,
+        grade: values.grade,
+        klasse: values.klasse,
+        course: values.course,
+        course_id: values.courseId || null,
+        datum: values.datum,
+        duration_minutes: values.durationMinutes,
+        reading_minutes: values.readingMinutes,
+        nr: values.nr,
+        fach: values.fach,
+        topic: values.topic,
+        lehrernachname: values.lehrernachname,
+        retention_until: values.retentionUntil,
+      },
+      { silentError: true },
+    );
+    // The server's record, so its normalisation shows; local-only fields of the copy are kept.
+    const updated: ExamRecord = { ...exam, ...mapApiToExamRecord(raw) };
     await saveExamEncrypted(updated, get(sessionStore).sessionKey);
     saved = values;
     editor?.remember();
@@ -135,11 +136,7 @@
 
   $effect.pre(() => {
     const s = $autosave;
-    const d = isDirty;
-    untrack(() => {
-      dirty = d || autosave.busy;
-      status = s;
-    });
+    untrack(() => (status = s));
   });
 </script>
 
