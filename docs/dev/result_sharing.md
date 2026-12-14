@@ -107,7 +107,9 @@ Nothing is sent before the teacher confirms.
   - `course/courses/{id}/students`, falling back to the older `core/courses/{id}/students` on a 404: Artemis moved it to its `course` module in 2026, and other instances update later;
   - `communication/courses/{id}/one-to-one-chats`;
   - `core/files/courses/{id}/conversations/{conv}`;
-  - `communication/courses/{id}/messages`.
+  - `communication/courses/{id}/messages`;
+  - `quiz/courses/{id}/quiz-exercises` and `assessment/exercises/{id}/results-with-points-per-criterion` (quiz results for [collected grades](collected_grades.md), issue #443).
+- **Reading needs no admin switch, sending does.** `read_router` (`/artemis/students`, `/artemis/quizzes`, `/artemis/scores`) depends only on `get_teaching_teacher`; `router` (messages, files, result mails) also on `require_result_delivery`.
 - The teacher's token (the `jwt` cookie, pasted per run; host and course id are remembered in the browser) is sent as a bearer. It is never stored or logged.
 - An upstream 401/403 or redirect becomes `400 ERR_ARTEMIS_AUTH`. A 401 from our API would read as an expired session. The send stops at the first one (`stopsRun` in `delivery.ts`, `forEachGradedPdf`'s `stopOn`) instead of sealing and sending every remaining student (issue #484).
 - Every other failure becomes `424 ERR_ARTEMIS_UPSTREAM`, or `ERR_ARTEMIS_TIMEOUT` after the 20 s deadline per operation. It is never a 502 or 504: a proxy in front (Cloudflare, Caddy) may swap those for its own page without CORS headers, and the browser then reports a CORS error instead of the cause.
@@ -148,7 +150,7 @@ Issue #427: the sheet use's **Send** tab (`components/sheetUse/SendTab`) sends e
 - **Selection.** Fully graded students (`rubricProgress` `done`) are preselected; partly graded ones carry a half-circle icon (`ShareStudents partialHint`). An unconfirmed agent grade blocks the send, like printing.
 - **Messages.** `POST /integrations/result-mails` with `kind: "sheet"` and `sheet_course_id`/`sheet_scope_key` uses the sheet wording; Artemis messages take the same pair (`sheetMessage`/`sheetPdfMessage`). Bounce forwards link to `/courses/{id}/sheets?sheet=<scope_key>`; the grades page finds the use whose `sheetScopeKey` matches and opens its Send tab.
 - **Endpoints.** `/courses/{id}/sheet-shares/{scope_key}`: shares `POST/GET/DELETE` (`?student_key=`), `DELETE /{share_id}`, `GET /deliveries`, `POST /deliveries/check`, `POST /deliveries/close`. `DELETE /sheet-shares/students/{student_key}` revokes a roster student's links in all of the teacher's courses.
-- **Lifetime.** Deleting a course drops its sheet links (`drop_courses`, never captured into the trash). Deleting a sheet use revokes its links first (`SettingsTab`, `revokeSheetUse`); a failed revoke stops the delete. Deleting a roster student (`rosterStudentRepository.delete`) revokes from the client in every mode, best effort.
+- **Lifetime.** Deleting a course drops its sheet links (`drop_courses`, never captured into the trash). Deleting a sheet use revokes its links first (`gradebook/ItemSettingsTab`, `revokeSheetUse`); a failed revoke stops the delete. Deleting a roster student (`rosterStudentRepository.delete`) revokes from the client in every mode, best effort.
 
 ## Server
 

@@ -75,6 +75,7 @@ Open an item to see the crop of the question on the scan, the answer options as 
 
 - Confirming keeps the stored score, including one you entered by hand; only toggling a box recomputes it. If the stored score differs from the answer key, the card offers **Apply answer-key score**.
 - The view scores with the exercise's **current** answer key. If the number of boxes on the scan no longer matches the exercise (because it was changed after printing), the view says so and does not score the question; type the points in the grading view instead (its score field stays editable in that case).
+- Tap the scan crop to enlarge it and zoom or pan. On a phone the crop scrolls sideways, and a bar at the bottom keeps the answer boxes (A, B, C …), **Confirm as correct** and Previous/Next within reach.
 - **Spot-check** opens a random confident detection that nobody verified yet, so you can check unremarkable questions too.
 
 ![MC verification](../screenshots/pitch/07-mc-review.jpg)

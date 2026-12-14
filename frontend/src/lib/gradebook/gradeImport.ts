@@ -1,4 +1,4 @@
-/** Grades from a list (issue #375, docs/dev/gradebook.md): free text, a CSV or tab/`;` table, or a Mebis grading worksheet, read into columns of cells and matched to a course's students. Pure: the dialog passes in the scheme, members and grades. */
+/** Grades from a list (issue #375, docs/dev/gradebook.md): free text, a CSV or tab/`;` table, a Mebis grading worksheet or an Artemis score export (issue #443), read into columns of cells and matched to a course's students. Pure: the dialog passes in the scheme, members and grades. */
 
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme } from '#lib/db/schema';
 import type { CourseMember } from '#lib/courses/courseRoster';
@@ -12,6 +12,8 @@ export interface ImportRow {
   line: number;
   name: string;
   number?: number;
+  /** An LMS login (Artemis `Username`), matched before the name. */
+  login?: string;
   /** One cell per column, `''` when the row has none. */
   cells: string[];
   notes: string[];
@@ -21,6 +23,10 @@ export interface GradeTable {
   /** The header's title of each grade column; `''` for a list without a header. */
   columns: string[];
   rows: ImportRow[];
+  /** Per column, the maximum a `Max` row below the students names (Artemis); undefined without one. */
+  max?: (number | undefined)[];
+  /** Per column, whether cells are percent of the maximum rather than points (Artemis API). */
+  percent?: boolean[];
 }
 
 const NUMBER_HEAD = /^(nr\.?|#|no\.?|number|nummer)$/i;
@@ -28,8 +34,16 @@ const NAME_HEAD = /^(name|schüler(in)?|schüler\/in|student|vollständiger name
 const LAST_HEAD = /^(nachname|last ?name|surname)$/i;
 const FIRST_HEAD = /^(vorname|first ?name)$/i;
 const NOTE_HEAD = /^(notiz|bemerkung|kommentar|note text|comment|feedback( als kommentar)?)$/i;
-/** Mebis columns that look like grades but are not one (the maximum, an id). */
+const LOGIN_HEAD = /^(username|user ?name|benutzername|login)$/i;
+/** Columns that look like grades but are not one: Mebis' maximum and ids. */
 const SKIP_HEAD = /bestmögliche|maximum|max\.?$|^id$|teilnehmer|identifier|kennung/i;
+/** Artemis' sums (`Quiz Points`, `Overall Course Score`), skipped only in an Artemis export (a `Username` column), so a teacher's "Lab points" column stays. */
+const ARTEMIS_SUM_HEAD = /\b(points|score)$|^overall /i;
+/** A cell for "took no part" (Artemis writes `-`): read as empty. */
+const NO_SCORE = /^[-–—]$/;
+/** Rows under the students in an Artemis export; `Max` holds each column's maximum. */
+const MAX_ROW = /^(max|maximum)$/i;
+const SUMMARY_ROW = /^(average|durchschnitt|mittelwert|number of .*|anzahl .*)$/i;
 const NUMBER_CELL = /^\d{1,3}\.?$/;
 const GRADE_CELL = /^[1-6]\s*[+\-−–]?$/;
 
@@ -43,14 +57,20 @@ const DEFAULT_SHAPE: GradeShape = { symbols: [], maxNumber: 15 };
 
 /** Whether a cell reads as a grade on some scale: 1–6 with a tendency, a number up to the shape's maximum, or one of the scheme's symbols. */
 export function looksLikeGrade(cell: string, shape: GradeShape = DEFAULT_SHAPE): boolean {
-  const text = cell.trim();
+  const text = scoreCell(cell);
   if (!text) return false;
   if (GRADE_CELL.test(text) || shape.symbols.includes(text)) return true;
   const n = parseDecimal(text);
   return n !== null && n >= 0 && n <= shape.maxNumber;
 }
 
-type Roles = { number?: number; name?: number; last?: number; first?: number; grades: number[]; notes: Map<number, number> };
+/** A cell as read: trimmed, and empty for "took no part". */
+const scoreCell = (cell: string | undefined): string => {
+  const text = (cell ?? '').trim();
+  return NO_SCORE.test(text) ? '' : text;
+};
+
+type Roles = { number?: number; name?: number; last?: number; first?: number; login?: number; grades: number[]; notes: Map<number, number> };
 
 /** Column roles from a header row; null when the row names no name column, so it is no header. */
 function headerRoles(header: string[], body: string[][], shape: GradeShape): Roles | null {
@@ -64,7 +84,9 @@ function headerRoles(header: string[], body: string[][], shape: GradeShape): Rol
   else return null;
   const number = find(NUMBER_HEAD);
   if (number >= 0) roles.number = number;
-  const taken = new Set([roles.name, roles.last, roles.first, roles.number].filter((i): i is number => i !== undefined));
+  const login = find(LOGIN_HEAD);
+  if (login >= 0) roles.login = login;
+  const taken = new Set([roles.name, roles.last, roles.first, roles.number, roles.login].filter((i): i is number => i !== undefined));
   header.forEach((title, i) => {
     if (taken.has(i)) return;
     if (NOTE_HEAD.test(title.trim())) {
@@ -72,20 +94,31 @@ function headerRoles(header: string[], body: string[][], shape: GradeShape): Rol
       if (owner !== undefined && !roles.notes.has(owner)) roles.notes.set(owner, i);
       return;
     }
-    const cells = body.map((row) => row[i] ?? '').filter((c) => c.trim());
-    if (!SKIP_HEAD.test(title) && cells.length > 0 && cells.every((c) => looksLikeGrade(c, shape))) roles.grades.push(i);
+    const cells = body.filter((row) => !isSummaryRow(row, roles)).map((row) => scoreCell(row[i])).filter(Boolean);
+    const skip = SKIP_HEAD.test(title) || (roles.login !== undefined && ARTEMIS_SUM_HEAD.test(title));
+    if (!skip && cells.length > 0 && cells.every((c) => looksLikeGrade(c, shape))) roles.grades.push(i);
   });
   return roles;
 }
 
+function isSummaryRow(row: readonly string[], roles: Pick<Roles, 'name' | 'last'>): boolean {
+  const first = (row[roles.name ?? roles.last ?? 0] ?? '').trim();
+  return MAX_ROW.test(first) || SUMMARY_ROW.test(first);
+}
+
 function tableFromRoles(header: string[], body: string[][], roles: Roles, firstLine: number): GradeTable {
+  const maxRow = body.find((row) => MAX_ROW.test((row[roles.name ?? roles.last!] ?? '').trim()));
   const rows = body.flatMap((row, i): ImportRow[] => {
+    if (isSummaryRow(row, roles)) return [];
     const name = roles.name === undefined ? `${row[roles.last!] ?? ''}, ${row[roles.first!] ?? ''}`.replace(/^,\s*|,\s*$/g, '').trim() : (row[roles.name] ?? '').trim();
     if (!name) return [];
     const number = roles.number === undefined ? undefined : Number.parseInt(row[roles.number] ?? '', 10);
-    return [{ line: firstLine + i, name, number: Number.isFinite(number) ? number : undefined, cells: roles.grades.map((g) => (row[g] ?? '').trim()), notes: roles.grades.map((g) => (roles.notes.has(g) ? (row[roles.notes.get(g)!] ?? '').trim() : '')) }];
+    const login = roles.login === undefined ? '' : (row[roles.login] ?? '').trim();
+    return [{ line: firstLine + i, name, number: Number.isFinite(number) ? number : undefined, ...(login ? { login } : {}), cells: roles.grades.map((g) => scoreCell(row[g])), notes: roles.grades.map((g) => (roles.notes.has(g) ? (row[roles.notes.get(g)!] ?? '').trim() : '')) }];
   });
-  return { columns: roles.grades.map((g) => header[g].trim()), rows };
+  const table: GradeTable = { columns: roles.grades.map((g) => header[g].trim()), rows };
+  if (maxRow) table.max = roles.grades.map((g) => parseDecimal(maxRow[g]) ?? undefined);
+  return table;
 }
 
 /** A headerless table: an optional number column, the name, then grade cells. */
@@ -148,10 +181,13 @@ export interface RowMatch {
 /** A hand pick per line: a student id, or null to skip the row. */
 export type Picks = ReadonlyMap<number, string | null>;
 
-/** Pairs rows with members: a hand pick first, then the order-free name (with a number, the class-list number must agree too); a student two rows claim stays open for both, a pick of a student another row holds is dropped. */
+/** Pairs rows with members: a hand pick first, then the LMS login, then the order-free name (with a number, the class-list number must agree too); a student two rows claim stays open for both, a pick of a student another row holds is dropped. */
 export function matchRows(rows: readonly ImportRow[], members: readonly CourseMember[], picks: Picks = new Map()): RowMatch[] {
   const auto = rows.map((row): RowMatch => {
     if (picks.has(row.line)) return { row, studentId: picks.get(row.line) ?? null, candidates: [], picked: true };
+    const login = row.login?.toLowerCase();
+    const byLogin = login ? members.filter((m) => m.student.artemisLogin?.toLowerCase() === login) : [];
+    if (byLogin.length === 1) return { row, studentId: byLogin[0].student.id, candidates: [byLogin[0].student.id], picked: false };
     const key = nameKey(row.name);
     const byName = members.filter((m) => nameKey(m.student.studentName) === key);
     // A number only counts when the name agrees: a shifted class list must not hand a grade to the wrong student.

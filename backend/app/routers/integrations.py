@@ -1,4 +1,4 @@
-"""Delivery of graded results to students (issue #209): an Artemis relay and result-link e-mail. The Artemis token, files and addresses live only in the request and are never logged or stored; only each student's delivery status is kept, under their pseudonym (issue #221)."""
+"""Artemis relay and result-link e-mail. Sending (issue #209) needs the `result_delivery` switch; reading (class lists, quiz scores, issue #443) does not. The Artemis token, files and addresses live only in the request and are never logged or stored; only each student's delivery status is kept, under their pseudonym (issue #221)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, EmailStr, Field
 
-from app.dependencies import DB, TeachingTeacher
+from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
 from app.middleware.rate_limit import limiter
 from app.services import account_mail, artemis, bounces, result_deliveries
 from app.services import email as email_svc
@@ -23,6 +23,12 @@ router = APIRouter(
     prefix="/integrations",
     tags=["integrations"],
     dependencies=[Depends(require_result_delivery)],
+)
+# Reads from Artemis need no admin switch (issue #443): only sending is gated.
+read_router = APIRouter(
+    prefix="/integrations",
+    tags=["integrations"],
+    dependencies=[Depends(get_teaching_teacher)],
 )
 
 _MAX_PDF_BYTES = 10 * 1024 * 1024
@@ -93,12 +99,55 @@ class ResultMailsSent(BaseModel):
     failed: list[int]
 
 
-@router.post("/artemis/students")
+@read_router.post("/artemis/students")
 @limiter.limit("60/hour")
 async def artemis_students(request: Request, body: ArtemisCourse) -> ArtemisStudents:
-    """The students of an Artemis course, for matching them to exam students."""
+    """The students of an Artemis course, for matching them to exam or course students."""
     students = await artemis.list_students(body.host, body.course_id, body.jwt)
     return ArtemisStudents(students=[ArtemisStudent(**s) for s in students])
+
+
+class ArtemisQuiz(BaseModel):
+    id: int
+    title: str
+    max_points: float | None
+    release_date: str | None
+    start_date: str | None
+    due_date: str | None
+
+
+class ArtemisQuizzes(BaseModel):
+    quizzes: list[ArtemisQuiz]
+
+
+class ArtemisExercise(ArtemisCourse):
+    exercise_id: Annotated[int, Field(gt=0)]
+
+
+class ArtemisScore(BaseModel):
+    login: str
+    name: str
+    score: float  # percent of the exercise's maximum
+
+
+class ArtemisScores(BaseModel):
+    scores: list[ArtemisScore]
+
+
+@read_router.post("/artemis/quizzes")
+@limiter.limit("60/hour")
+async def artemis_quizzes(request: Request, body: ArtemisCourse) -> ArtemisQuizzes:
+    """The quiz exercises of an Artemis course, for a collected grade (issue #443)."""
+    quizzes = await artemis.list_quizzes(body.host, body.course_id, body.jwt)
+    return ArtemisQuizzes(quizzes=[ArtemisQuiz(**q) for q in quizzes])
+
+
+@read_router.post("/artemis/scores")
+@limiter.limit("120/hour")
+async def artemis_scores(request: Request, body: ArtemisExercise) -> ArtemisScores:
+    """Each participant's score in percent on one Artemis exercise, for a collected grade (issue #443)."""
+    scores = await artemis.exercise_scores(body.host, body.exercise_id, body.jwt)
+    return ArtemisScores(scores=[ArtemisScore(**s) for s in scores])
 
 
 @router.post("/artemis/messages")

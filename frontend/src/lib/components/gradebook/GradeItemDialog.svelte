@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. `inline` renders the form without a dialog (the settings tab of a presentation's page, issue #387). */
+  /** Create or edit one graded item of a course (issue #375): title, type, category, date and term, how it is marked, its weight and groups. An exam's item only takes the gradebook settings; its title and grades come from the exam. `inline` renders the form without a dialog (the settings tab of a presentation's or collected grade's page, issues #387, #443). */
   import { untrack } from "svelte";
   import { t } from "#lib/i18n";
   import { Button, Checkbox, ConfirmDialog, Field, Modal, Select, Switch, TextInput, actionIcons } from "#lib/components/ui";
@@ -14,6 +14,7 @@
   import { parseDecimal } from "#lib/utils/parseDecimal";
   import { today } from "#lib/courses/courseRoster";
   import { moduleOn } from "#lib/modules/modules";
+  import GradingKeyEditor from "#lib/components/GradingKeyEditor.svelte";
   import InlineFrame from "./InlineFrame.svelte";
   import PlanBoard from "./PlanBoard.svelte";
 
@@ -39,8 +40,6 @@
 
   let { courseId, courseTitle, scheme, startYear = null, item = undefined, members, key, entries, onSaved, onDeleted = undefined, onClose = undefined, inline = false }: Props = $props();
 
-  type KeyPreset = Exclude<GradingKeyConfig["preset"], "custom">;
-  const KEY_PRESETS: KeyPreset[] = ["linear_50", "linear_40", "even_split"];
 
   // Local edit buffer, snapshotted on save; a snapshot, since structuredClone (and IndexedDB) refuse Svelte proxies.
   const start: GradeItemRecord = untrack(() => $state.snapshot(item) ?? { id: crypto.randomUUID(), courseId, type: "oral", date: today() });
@@ -55,7 +54,8 @@
     termId: itemTerm(start, initialScheme, initialStartYear) ?? "",
     scale: start.scale ?? "course",
     maxPoints: start.maxPoints ? String(start.maxPoints) : "",
-    keyPreset: (start.gradingKey?.preset && start.gradingKey.preset !== "custom" ? start.gradingKey.preset : "linear_50") as KeyPreset,
+    // Deep edit buffer: GradingKeyEditor mutates it (presets and custom thresholds).
+    gradingKey: (start.gradingKey ?? { preset: "linear_50", cutoffs: getPresetCutoffs("linear_50") }) as GradingKeyConfig,
     weight: String(start.weight ?? 1),
     excluded: !!start.excluded,
     collect: !!start.participation,
@@ -74,11 +74,15 @@
   let isExam = $derived(start.type === "exam");
   /** A column made from a criterion sheet: scale and maximum come from the sheet. */
   let fromSheet = $derived(!!start.rubric);
+  /** A collected grade (issue #443): its type and scale are fixed, its key turns the percentage into a grade. */
+  let isCollected = $derived(!!start.collected);
   let modalTitle = $derived.by(() => {
     if (!item) return $t("gradebook.item.newTitle");
     return isExam ? $t("gradebook.item.examTitle", { title: start.title ?? "" }) : $t("gradebook.item.editTitle");
   });
   let resolvedScale = $derived(draft.scale === "course" ? scheme.scale : draft.scale);
+  /** Raw points and collected grades read a percentage through the item's own key. */
+  let keyed = $derived(!isExam && (resolvedScale === "raw" || isCollected));
   let weight = $derived(parseDecimal(draft.weight));
   let maxPoints = $derived(parseDecimal(draft.maxPoints));
   let scaleBlocked = $derived(!!item && !isExam && !scaleChangeAllowed(item, { scale: draft.scale }, scheme, entries));
@@ -135,7 +139,7 @@
         participation: range,
         scale: isExam ? undefined : d.scale,
         maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
-        gradingKey: d.scale === "raw" && scheme.scale === "grades" ? { preset: d.keyPreset, cutoffs: getPresetCutoffs(d.keyPreset) } : undefined,
+        gradingKey: (d.scale === "raw" || isCollected) && scheme.scale === "grades" ? d.gradingKey : undefined,
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
         // A sheet use's groups belong to its plan, written by `saveSheetPlan`.
@@ -180,13 +184,15 @@
       <Field label={$t("gradebook.item.title")} required class="@md:col-span-2">
         {#snippet children({ id })}<TextInput {id} bind:value={draft.title} placeholder={$t("gradebook.item.titlePlaceholder")} />{/snippet}
       </Field>
-      <Field label={$t("gradebook.item.type")}>
-        {#snippet children({ id })}
-          <Select {id} value={draft.type} onchange={(e: Event) => setType((e.currentTarget as HTMLSelectElement).value as GradeItemType)}>
-            {#each ITEM_TYPES as type (type)}<option value={type}>{$t(`gradebook.types.${type}`)}</option>{/each}
-          </Select>
-        {/snippet}
-      </Field>
+      {#if !isCollected}
+        <Field label={$t("gradebook.item.type")}>
+          {#snippet children({ id })}
+            <Select {id} value={draft.type} onchange={(e: Event) => setType((e.currentTarget as HTMLSelectElement).value as GradeItemType)}>
+              {#each ITEM_TYPES as type (type)}<option value={type}>{$t(`gradebook.types.${type}`)}</option>{/each}
+            </Select>
+          {/snippet}
+        </Field>
+      {/if}
       {#if draft.type === "other"}
         <Field label={$t("gradebook.item.customType")}>
           {#snippet children({ id })}<TextInput {id} bind:value={draft.customType} />{/snippet}
@@ -237,7 +243,7 @@
     {#if fromSheet}
       <p class="m-0 text-sm text-muted @md:col-span-2">{$t("gradebook.rubric.sheetNote", { name: start.rubric?.sheetName ?? "" })}</p>
     {/if}
-    {#if !isExam && !fromSheet}
+    {#if !isExam && !fromSheet && !isCollected}
       <Field label={$t("gradebook.item.scale")} info={$t("gradebook.item.scaleInfo")}>
         {#snippet children({ id })}
           <Select {id} bind:value={draft.scale}>
@@ -249,23 +255,17 @@
       </Field>
       {#if scaleBlocked}<p class="m-0 text-sm text-danger-fg" role="alert">{$t("gradebook.item.scaleBlocked")}</p>{/if}
     {/if}
-    {#if !isExam && resolvedScale === "raw"}
-      {#if !fromSheet}
-        <Field label={$t("gradebook.item.maxPoints")}>
-          {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
-        </Field>
-      {/if}
-      {#if scheme.scale === "grades"}
-        <Field label={$t("gradebook.item.gradingKey")} info={$t("gradebook.item.gradingKeyInfo")}>
-          {#snippet children({ id })}
-            <Select {id} bind:value={draft.keyPreset}>
-              {#each KEY_PRESETS as preset (preset)}<option value={preset}>{$t(`gradebook.keyPresets.${preset}`)}</option>{/each}
-            </Select>
-          {/snippet}
-        </Field>
-      {:else}
-        <p class="m-0 self-end text-sm text-muted">{$t("gradebook.item.pointsKey")}</p>
-      {/if}
+    {#if !isExam && resolvedScale === "raw" && !fromSheet && !isCollected}
+      <Field label={$t("gradebook.item.maxPoints")}>
+        {#snippet children({ id })}<TextInput {id} bind:value={draft.maxPoints} inputmode="decimal" invalid={!(maxPoints && maxPoints > 0)} />{/snippet}
+      </Field>
+    {/if}
+    {#if keyed && scheme.scale !== "grades"}
+      <p class="m-0 self-end text-sm text-muted">{$t("gradebook.item.pointsKey")}</p>
+    {/if}
+    {#if keyed && scheme.scale === "grades"}
+      <!-- The one grading key editor (exams use it too): presets and custom thresholds. -->
+      <div class="@md:col-span-2"><GradingKeyEditor bind:gradingKey={draft.gradingKey} /></div>
     {/if}
     <div class="@md:col-span-2">
       <Switch bind:checked={draft.excluded} label={$t("gradebook.item.excluded")} />

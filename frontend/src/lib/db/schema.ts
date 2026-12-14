@@ -542,7 +542,7 @@ export interface ParticipationRange {
 /** The visual tendency of a grade 1–6 (2+, 2-); averages ignore it. */
 export type GradeTendency = '+' | '-';
 
-export type GradeItemType = 'oral' | 'presentation' | 'project' | 'abfrage' | 'practical' | 'other' | 'exam' | 'final';
+export type GradeItemType = 'oral' | 'presentation' | 'project' | 'abfrage' | 'practical' | 'other' | 'collected' | 'exam' | 'final';
 
 /** A team of a presentation or project; a team grade is copied to its members, who can each be changed. */
 export interface GradeTeam {
@@ -632,6 +632,46 @@ export interface RubricCell {
   dormant?: true;
 }
 
+/** What a compensation rule of a collected grade does to one part (issue #443): the share of its maximum that still counts, whether its points count, and whether it counts only when it helps the student. */
+export interface CollectedAction {
+  /** 0..1: 1 counts the whole maximum, 0.5 half of it, 0 none. */
+  maxShare: number;
+  keepPoints: boolean;
+  /** Counts only when the part's percentage beats the student's percentage over the other parts; otherwise it drops out. */
+  onlyIfBetter: boolean;
+}
+
+/** One small scored piece of a collected grade, e.g. a quiz. */
+export interface CollectedPart {
+  id: string;
+  title: string;
+  /** ISO date the part was written. */
+  date: string;
+  maxPoints: number;
+  /** ISO date of the lesson before; absent = derived from the lesson times (`defaultPreviousLesson`). */
+  previousLesson?: string;
+  /** Where the scores came from, so a re-import updates this part. */
+  artemis?: { host: string; courseId: number; exerciseId: number };
+}
+
+/** A course's lessons on one ISO weekday (1 = Monday) and their periods. */
+export interface CollectedLessons {
+  weekday: number;
+  periods: number[];
+}
+
+/** A collected grade (Sammelnote, issue #443, docs/dev/collected_grades.md): many parts, absence rules, a grading key from percent. */
+export interface CollectedConfig {
+  parts: CollectedPart[];
+  lessons: CollectedLessons[];
+  rules: { quizDay: CollectedAction; lessonBefore: CollectedAction };
+}
+
+/** One student's points on one part of a collected grade. */
+export interface CollectedCell {
+  points?: number;
+}
+
 /** Something graded in a course (issue #375): everything but the ids is sealed. Exam items hold only the settings of a linked exam (grades come live from its results); final items hold manual term grades. */
 export interface GradeItemRecord extends MaybeUndecryptable {
   id: string;
@@ -665,6 +705,8 @@ export interface GradeItemRecord extends MaybeUndecryptable {
   rubricGroup?: string;
   /** The plan of a sheet use: every group and every student without one, in order; the same on every item of the use. */
   schedule?: SheetSlot[];
+  /** A collected grade (issue #443): graded on its own page (`routes/courses/[id]/collected/[item]`). */
+  collected?: CollectedConfig;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }
@@ -694,6 +736,12 @@ export interface GradeEntryRecord extends MaybeUndecryptable {
   takenFrom?: number;
   /** Written by an AI agent through the connector (issue #387, `lib/gradebook/agentGrades.ts`): counts nowhere until `confirmedAt`, and stays afterwards so the provenance shows. */
   agent?: GradeEntryAgent;
+  /** Collected grade (issue #443): points per part id. */
+  parts?: Record<string, CollectedCell>;
+  /** Collected grade: ISO dates the student was absent (only part dates and their previous lessons). */
+  absences?: string[];
+  /** Collected grade: the computed percentage, kept for display. */
+  percent?: number;
   payloadCt?: Uint8Array;
   payloadIv?: Uint8Array;
 }

@@ -10,6 +10,13 @@ export function courseSheetsHref(courseId: string, opts: { use?: string } = {}):
   const base = `/courses/${q(courseId)}/sheets`;
   return opts.use ? `${base}?use=${q(opts.use)}` : base;
 }
+/** Tabs of a collected grade's page (issue #443). */
+export type CollectedTab = 'scores' | 'settings';
+/** The page of one collected grade (Sammelnote, issue #443), optionally on a tab. */
+export function collectedHref(courseId: string, itemId: string, at: { tab?: CollectedTab } = {}): string {
+  const base = `/courses/${q(courseId)}/collected/${q(itemId)}`;
+  return at.tab ? `${base}?tab=${q(at.tab)}` : base;
+}
 /** A course's seating plans (issue #219). */
 export const courseSeatingHref = (courseId: string) => `/courses/${q(courseId)}/seating`;
 /** Course tabs a course can open on, in tab order (issue #219). */

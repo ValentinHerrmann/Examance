@@ -102,6 +102,7 @@ export function modulesForPath(pathname: string, search = ''): ModuleName[] {
   if (/^\/courses\/[^/]+\/(sheets|grades\/sheets)(\/|$)/.test(pathname)) return ['courses', 'criterion_sheets'];
   if (/^\/courses\/[^/]+\/grades(\/|$)/.test(pathname)) return ['courses', 'gradebook'];
   if (/^\/courses\/[^/]+\/participation(\/|$)/.test(pathname)) return ['courses', 'participation'];
+  if (/^\/courses\/[^/]+\/collected(\/|$)/.test(pathname)) return ['courses', 'gradebook', 'collected_grades'];
   if (/^\/courses\/[^/]+\/seating(\/|$)/.test(pathname)) return ['courses', 'seating_plans'];
   if (/^\/courses(\/|$)/.test(pathname)) return ['courses'];
   if (/^\/rubrics(\/|$)/.test(pathname)) return ['criterion_sheets'];

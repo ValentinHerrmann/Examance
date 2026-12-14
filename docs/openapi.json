@@ -15123,66 +15123,6 @@
         }
       }
     },
-    "/api/v1/integrations/artemis/students": {
-      "post": {
-        "tags": [
-          "integrations"
-        ],
-        "summary": "Artemis Students",
-        "description": "The students of an Artemis course, for matching them to exam students.",
-        "operationId": "artemis_students_api_v1_integrations_artemis_students_post",
-        "parameters": [
-          {
-            "name": "access_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Access Token"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArtemisCourse"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArtemisStudents"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/integrations/artemis/messages": {
       "post": {
         "tags": [
@@ -15346,6 +15286,186 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResultMailsSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/artemis/students": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Artemis Students",
+        "description": "The students of an Artemis course, for matching them to exam or course students.",
+        "operationId": "artemis_students_api_v1_integrations_artemis_students_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtemisCourse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtemisStudents"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/artemis/quizzes": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Artemis Quizzes",
+        "description": "The quiz exercises of an Artemis course, for a collected grade (issue #443).",
+        "operationId": "artemis_quizzes_api_v1_integrations_artemis_quizzes_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtemisCourse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtemisQuizzes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/artemis/scores": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Artemis Scores",
+        "description": "Each participant's score in percent on one Artemis exercise, for a collected grade (issue #443).",
+        "operationId": "artemis_scores_api_v1_integrations_artemis_scores_post",
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtemisExercise"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtemisScores"
                 }
               }
             }
@@ -16938,6 +17058,40 @@
         ],
         "title": "ArtemisCourse"
       },
+      "ArtemisExercise": {
+        "properties": {
+          "host": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host"
+          },
+          "course_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Course Id"
+          },
+          "jwt": {
+            "type": "string",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Jwt"
+          },
+          "exercise_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Exercise Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "host",
+          "course_id",
+          "jwt",
+          "exercise_id"
+        ],
+        "title": "ArtemisExercise"
+      },
       "ArtemisMessage": {
         "properties": {
           "host": {
@@ -17026,6 +17180,127 @@
           "content"
         ],
         "title": "ArtemisMessage"
+      },
+      "ArtemisQuiz": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "max_points": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Points"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "max_points",
+          "release_date",
+          "start_date",
+          "due_date"
+        ],
+        "title": "ArtemisQuiz"
+      },
+      "ArtemisQuizzes": {
+        "properties": {
+          "quizzes": {
+            "items": {
+              "$ref": "#/components/schemas/ArtemisQuiz"
+            },
+            "type": "array",
+            "title": "Quizzes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quizzes"
+        ],
+        "title": "ArtemisQuizzes"
+      },
+      "ArtemisScore": {
+        "properties": {
+          "login": {
+            "type": "string",
+            "title": "Login"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "login",
+          "name",
+          "score"
+        ],
+        "title": "ArtemisScore"
+      },
+      "ArtemisScores": {
+        "properties": {
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/ArtemisScore"
+            },
+            "type": "array",
+            "title": "Scores"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scores"
+        ],
+        "title": "ArtemisScores"
       },
       "ArtemisStudent": {
         "properties": {

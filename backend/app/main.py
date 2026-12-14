@@ -335,6 +335,7 @@ def create_app() -> FastAPI:
     app.include_router(sheet_shares.router, prefix=API_PREFIX)
     app.include_router(sheet_shares.students_router, prefix=API_PREFIX)
     app.include_router(integrations.router, prefix=API_PREFIX)
+    app.include_router(integrations.read_router, prefix=API_PREFIX)
     app.include_router(maintenance.router, prefix=API_PREFIX)
     app.include_router(layout_reports.router, prefix=API_PREFIX)
     app.include_router(layout_reports.admin_router, prefix=API_PREFIX)

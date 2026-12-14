@@ -42,7 +42,7 @@ export const admin: Translations['admin'] = {
         server_results: 'Student data and results on the server',
         server_latex: 'Compile LaTeX on the server',
         exercise_sharing: 'Share and copy exercises',
-        result_delivery: 'Send graded exams by e-mail and Artemis',
+        result_delivery: 'Send graded exams by e-mail and Artemis (reading from Artemis always works)',
         student_signup: 'Students form their own teams through a link',
         agent_access: 'Let AI agents (MCP) work with exams and exercises',
         agent_student_data: 'Let AI agents access student data (local AI only)',

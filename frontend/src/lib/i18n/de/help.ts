@@ -364,6 +364,26 @@ export const help = {
                 p1: 'Drucken Sie einen leeren Bogen; auf der Seite einer Präsentation enthält „Drucken / Exportieren“ den Bogen der gewählten Gruppe, alle ausgefüllten Bögen, den Plan als PDF und die Artemis-Teamdatei. Ist Teilen für Ihr Konto freigegeben, können Sie Bögen teilen und geteilte Bögen anderer übernehmen; eine Kopie zeigt an, wenn es eine neue Fassung gibt.',
             },
         },
+        collected: {
+            title: 'Sammelnoten',
+            summary: 'Viele kleine Leistungen wie Kurztests zu einer Note zusammenfassen, mit Regeln für Fehltage und Import aus Artemis oder Mebis.',
+            parts: {
+                h: 'Teile und Punkte',
+                p1: 'Im Notenbuch wählen Sie bei „Neue Note“ „Sammelnote“; sie bekommt eine eigene Seite. Unter „Punkte“ legen Sie Teile an (Titel, Datum, Höchstpunktzahl) und tragen die Punkte ein; Enter springt zum nächsten Schüler. Ein leeres Feld ohne Fehltag zählt als 0. Rot markiert und oben gezählt sind Einträge zum Prüfen: am Testtag gefehlt, aber mit Punkten, oder anwesend, aber ohne oder mit 0 Punkten. Rechts stehen Prozent und Note über den Notenschlüssel; ein Tipp darauf setzt die Note von Hand, ein leeres Feld rechnet wieder.',
+            },
+            rules: {
+                h: 'Regeln für Fehltage',
+                p1: 'Über das Menü in einer Zelle markieren Sie „Am Testtag gefehlt“ oder „In der Stunde davor gefehlt“. Unter „Einstellungen“ legen Sie für beide Fälle fest, wie der Teil zählt: normal, gar nicht, nicht mit Punkten als Bonus, halb mit Bonus, nur wenn besser oder eine eigene Regel. Die Stunde davor ergibt sich aus Ihren Unterrichtszeiten; Sie können sie je Teil ändern.',
+            },
+            import: {
+                h: 'Punkte importieren',
+                p1: '„Punkte importieren…“ liest einen Punkteexport aus Artemis oder Mebis, eine eingefügte Liste oder die Quizze eines Artemis-Kurses direkt. Jede Spalte wird ein neuer Teil oder füllt einen vorhandenen; für neue Teile tragen Sie das Datum ein. Die Vorschau zeigt Zuordnung und Abweichungen, bevor etwas gespeichert wird.',
+            },
+            absences: {
+                h: 'Fehltage importieren',
+                p1: '„Fehltage importieren…“ liest den Fehlzeitenbericht Ihrer Schule. Übernommen werden nur Tage, an denen ein Teil geschrieben wurde, und die Stunden davor, ohne Grund und ohne andere Schüler; ein Teil-Fehltag zählt nur, wenn er Ihre Stunden berührt.',
+            },
+        },
         participation: {
             title: 'Mitarbeit',
             summary: 'Mündliche Mitarbeit im Unterricht per Tipp festhalten, aus der Liste oder dem Sitzplan, mit vollständigem Protokoll und Notenvorschlag.',

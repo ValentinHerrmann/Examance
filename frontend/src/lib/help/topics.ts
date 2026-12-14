@@ -11,6 +11,7 @@ import {
   faGear,
   faHand,
   faKey,
+  faLayerGroup,
   faLock,
   faPenToSquare,
   faRobot,
@@ -34,6 +35,7 @@ export type HelpTopicId =
   | "courses"
   | "gradebook"
   | "rubrics"
+  | "collected"
   | "participation"
   | "trash"
   | "settings"
@@ -233,6 +235,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "collected",
+    icon: faLayerGroup,
+    titleKey: "help.topics.collected.title",
+    summaryKey: "help.topics.collected.summary",
+    docs: "collected-grades",
+    sections: [
+      { headingKey: "help.topics.collected.parts.h", bodyKeys: ["help.topics.collected.parts.p1"], docs: "collected-grades#parts" },
+      { headingKey: "help.topics.collected.rules.h", bodyKeys: ["help.topics.collected.rules.p1"], docs: "collected-grades#rules" },
+      { headingKey: "help.topics.collected.import.h", bodyKeys: ["help.topics.collected.import.p1"], docs: "collected-grades#import" },
+      { headingKey: "help.topics.collected.absences.h", bodyKeys: ["help.topics.collected.absences.p1"], docs: "collected-grades#absences" },
+    ],
+  },
+  {
     id: "participation",
     icon: faHand,
     titleKey: "help.topics.participation.title",
@@ -359,6 +374,7 @@ export function topicForPath(pathname: string): HelpTopicId {
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/trash")) return "trash";
   if (/^\/courses\/[^/]+\/participation(\/|$)/.test(pathname)) return "participation";
+  if (/^\/courses\/[^/]+\/collected(\/|$)/.test(pathname)) return "collected";
   if (pathname.startsWith("/courses")) return "courses";
   if (pathname.startsWith("/admin")) return "accounts";
   if (pathname.startsWith("/legal")) return "privacy";

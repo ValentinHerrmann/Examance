@@ -67,7 +67,8 @@
   const guard = createLoadGuard();
   const key = () => get(sessionStore).sessionKey;
   const writer = new NoteWriter(key);
-  const marks = new MarkWriter(key, entriesChanged);
+  // The scheme is read when a write runs, so the declaration order below does not matter.
+  const marks = new MarkWriter(key, entriesChanged, () => scheme ?? null);
 
   let course = $derived(data?.course);
   let scheme = $derived(course?.gradingScheme);
