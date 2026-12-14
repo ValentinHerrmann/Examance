@@ -11,7 +11,7 @@ import { isTransientError } from '#lib/services/offlineQueue';
 import { sessionStore } from '#lib/stores/session';
 import { mapExamRecordToApi, versionsToApi } from '#lib/exam/examMapping';
 import { mapExerciseRecordToApi } from '#lib/exercise-library/exerciseMapping';
-import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
+import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord, ExerciseResourceRecord } from '#lib/db/schema';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
 import { remapVersions } from '#lib/exam/versions';
 import { addMissing, bump, type ArchiveReport } from './report';
@@ -39,7 +39,17 @@ export interface ServerImportOptions {
   decided?: Map<string, 'copied' | 'replaced'>;
 }
 
-function describeError(err: any): string {
+/** A resource file as an archive carries it: the bytes inline as base64 (`dataB64`, empty in old archives). */
+type ArchivedResource = Pick<ExerciseResourceRecord, 'exerciseId' | 'filename'> & { mimeType?: string; dataB64?: string };
+
+/** The few fields of a created record the import reads back. */
+interface CreatedRecord {
+  id?: string;
+  exercise_group_id?: string | null;
+}
+
+function describeError(error: unknown): string {
+  const err = error as { status?: number; message?: unknown } | null | undefined;
   const status = err?.status ? `HTTP ${err.status}` : 'error';
   const detail = err?.message ? String(err.message) : 'Unknown server error';
   return `${status} — ${detail}`;
@@ -48,13 +58,13 @@ function describeError(err: any): string {
 /** POST `body` to `path`, retrying once under a fresh UUID if the id is taken. Returns the created record or null. */
 async function createWithIdFallback(
   path: string,
-  body: any
-): Promise<{ created: any; error?: string }> {
+  body: { id?: string }
+): Promise<{ created: CreatedRecord | null; error?: string }> {
   try {
-    const res = (await api.post<any>(path, body, { silentError: true })) as any;
+    const res = await api.post<CreatedRecord>(path, body, { silentError: true });
     return { created: res ?? { ...body } };
-  } catch (err: any) {
-    if (err?.status !== 409) {
+  } catch (err) {
+    if ((err as { status?: number } | null)?.status !== 409) {
       return { created: null, error: describeError(err) };
     }
   }
@@ -62,9 +72,9 @@ async function createWithIdFallback(
   // 409 — the archived id belongs to a record that already exists on this backend (typically the account the archive was exported from).
   const retryBody = { ...body, id: crypto.randomUUID() };
   try {
-    const res = (await api.post<any>(path, retryBody, { silentError: true })) as any;
+    const res = await api.post<CreatedRecord>(path, retryBody, { silentError: true });
     return { created: res ?? { ...retryBody } };
-  } catch (err: any) {
+  } catch (err) {
     return { created: null, error: describeError(err) };
   }
 }
@@ -72,7 +82,7 @@ async function createWithIdFallback(
 /** True when this account owns the exercise on the server and may link it. The server omits `teacher_id` on a shared row. A transient failure throws: read as "not owned" it would create a duplicate. */
 async function exerciseOwned(id: string): Promise<boolean> {
   try {
-    const res = await api.get<any>(`/exercises/${id}`, { silentError: true });
+    const res = await api.get<{ teacher_id?: string | null }>(`/exercises/${id}`, { silentError: true });
     const me = get(sessionStore).teacherId;
     return !!res?.teacher_id && (!me || res.teacher_id === me);
   } catch (err) {
@@ -152,7 +162,7 @@ async function importExercises(ctx: ImportContext, exercises: ExerciseRecord[]):
 }
 
 /** 1b. Resource files of those exercises. They follow the same id remapping; a rejection is reported but never aborts the rest of the import, since a missing figure is far less costly than a lost exercise. */
-async function importResources(ctx: ImportContext, resources: any[]): Promise<void> {
+async function importResources(ctx: ImportContext, resources: ArchivedResource[]): Promise<void> {
   const { report, idMap, errors, createdExerciseIds, exerciseName } = ctx;
   for (const res of resources) {
     if (!res?.exerciseId || !createdExerciseIds.has(res.exerciseId)) continue;
@@ -177,7 +187,7 @@ async function importResources(ctx: ImportContext, resources: any[]): Promise<vo
         { silentError: true }
       );
       bump(report, 'resources', 'created');
-    } catch (err: any) {
+    } catch (err) {
       errors.push(`Resource "${res.filename}": ${describeError(err)}`);
       bump(report, 'resources', 'failed');
     }
@@ -185,7 +195,7 @@ async function importResources(ctx: ImportContext, resources: any[]): Promise<vo
 }
 
 /** 1c. Links to exercises the archive does not carry: reuse them only when this account owns them on the server. Another teacher's exercise, shared or not, is never linked (copy it in the library). */
-async function linkOwnedExercises(ctx: ImportContext, exercises: ExerciseRecord[], junctions: any[]): Promise<void> {
+async function linkOwnedExercises(ctx: ImportContext, exercises: ExerciseRecord[], junctions: ExamExerciseRecord[]): Promise<void> {
   const archivedExerciseIds = new Set(exercises.map((ex) => ex.id));
   for (const id of new Set(junctions.map((j) => j.exerciseId as string))) {
     if (archivedExerciseIds.has(id) || ctx.reusedExerciseIds.has(id)) continue;
@@ -205,10 +215,10 @@ async function linkOwnedExercises(ctx: ImportContext, exercises: ExerciseRecord[
 function examBody(
   ctx: ImportContext,
   exam: ExamRecord,
-  links: any[],
-  groups: any[],
+  links: ExamExerciseRecord[],
+  groups: ExamMcGroupRecord[],
   mcGroupIdMap: Map<string, string>
-): Record<string, any> {
+): ReturnType<typeof mapExamRecordToApi> & Record<string, unknown> {
   const { idMap } = ctx;
   const { versionIdMap } = ctx;
   // Each version's breaks name exercises and MC groups, whose ids may have changed. An archive from before versions holds its breaks on the exam: they become version A.
@@ -236,7 +246,7 @@ function examBody(
   // An imported exam keys its pseudonyms from the start; the importer re-keys the archived ones into it (issue #177).
   // The ticks travel with the create (the mapper leaves them to their own write); the flags follow in `importExam`.
   const stepChecks = stepChecksField(exam.stepChecks);
-  const body: Record<string, any> = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), ...(stepChecks ? { step_checks: stepChecks } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
+  const body = { ...mapExamRecordToApi(exam), ...(versions?.length ? { versions: versionsToApi(versions) } : {}), ...(stepChecks ? { step_checks: stepChecks } : {}), exercise_links, mc_groups, pseudonym_version: 2 };
   // ZIP exports carry no retention date and an old archive's date may have passed (the server refuses it): both get a new exam's default.
   if (!body.retention_until || body.retention_until < today()) {
     body.retention_until = defaultRetentionUntil();
@@ -249,8 +259,8 @@ function examBody(
 async function importExam(
   ctx: ImportContext,
   exam: ExamRecord,
-  junctions: any[],
-  mcGroups: any[],
+  junctions: ExamExerciseRecord[],
+  mcGroups: ExamMcGroupRecord[],
   mcGroupIdMap: Map<string, string>
 ): Promise<void> {
   const { report, decided, idMap, errors, createdExamIds, createdExerciseIds, reusedExerciseIds, linkedExercisesByExam, exerciseName } = ctx;
@@ -294,8 +304,8 @@ async function restoreFlags(id: string, exam: ExamRecord, label: string, errors:
 async function importExams(
   ctx: ImportContext,
   exams: ExamRecord[],
-  junctions: any[],
-  mcGroups: any[],
+  junctions: ExamExerciseRecord[],
+  mcGroups: ExamMcGroupRecord[],
   mcGroupIdMap: Map<string, string>
 ): Promise<void> {
   for (const exam of exams) {
@@ -304,14 +314,14 @@ async function importExams(
 }
 
 export async function importPayloadToServer(
-  payload: any,
+  payload: Record<string, unknown>,
   { report, decided = new Map() }: ServerImportOptions
 ): Promise<ServerImportResult> {
   const exercises: ExerciseRecord[] = Array.isArray(payload.exercises) ? payload.exercises : [];
   const exams: ExamRecord[] = Array.isArray(payload.exams) ? payload.exams : [];
-  const junctions: any[] = Array.isArray(payload.exerciseExams) ? payload.exerciseExams : [];
-  const mcGroups: any[] = Array.isArray(payload.examMcGroups) ? payload.examMcGroups : [];
-  const resources: any[] = Array.isArray(payload.exerciseResources)
+  const junctions: ExamExerciseRecord[] = Array.isArray(payload.exerciseExams) ? payload.exerciseExams : [];
+  const mcGroups: ExamMcGroupRecord[] = Array.isArray(payload.examMcGroups) ? payload.examMcGroups : [];
+  const resources: ArchivedResource[] = Array.isArray(payload.exerciseResources)
     ? payload.exerciseResources
     : [];
 
