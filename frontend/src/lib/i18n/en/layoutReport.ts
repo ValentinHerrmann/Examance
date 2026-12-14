@@ -7,7 +7,7 @@ export const layoutReport: Translations['layoutReport'] = {
         title: 'Report a LaTeX layout problem',
         intro: 'Does the PDF look wrong or does it fail to compile? Briefly describe what is wrong. The administrators review the report and you get an e-mail once the problem is resolved.',
         problemLabel: 'What is wrong?',
-        problemPlaceholder: 'e.g. "The image in task 2 runs past the margin."',
+        problemPlaceholder: 'e.g. "The image in exercise 2 runs past the margin."',
         expectedLabel: 'What should it look like?',
         expectedPlaceholder: 'e.g. "The image should fit in the column next to the text."',
         attachmentsTitle: 'What is sent',

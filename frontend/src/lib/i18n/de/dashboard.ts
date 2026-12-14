@@ -3,7 +3,7 @@ export const dashboard = {
     statsLoadFailed: 'Die Abgaben konnten nicht vom Server geladen werden, daher fehlen die Kennzahlen (Abgaben, Durchschnitt) zu den Prüfungen. Laden Sie die Seite neu oder versuchen Sie es später noch einmal.',
     header: {
         title: 'Prüfungsübersicht',
-        subtitle: 'Verwalten, bewerten und analysieren Sie Ihre Schulaufgaben',
+        subtitle: 'Verwalten, bewerten und analysieren Sie Ihre Prüfungen',
         importing: 'Importiert…',
         importButton: 'Importieren (Archiv oder ZIP)',
         createButton: 'Neue Prüfung erstellen',

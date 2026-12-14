@@ -219,7 +219,7 @@ export const scanning = {
     errorDeleteAllScans: 'Nicht alle Scans konnten gelöscht werden: {message}',
     errorExportPdf: 'PDF-Export fehlgeschlagen: {message}',
     errorPreviewNoScan: 'Der Server hat zu dieser Abgabe keinen Scan gespeichert.',
-    errorNoSessionKey: 'Der Sitzungsschlüssel fehlt. Bitte melde dich neu an.',
+    errorNoSessionKey: 'Der Sitzungsschlüssel fehlt. Bitte melden Sie sich neu an.',
     errorPreviewDecrypt: 'Entschlüsselung der Scan-Daten fehlgeschlagen.',
     splitPrompt: 'Geben Sie die 1-basierte Seitenzahl ein, ab der die zweite Abgabe beginnt (z. B. 3 eingeben, um Seiten 1–2 in Abgabe 1 und Seiten 3+ in Abgabe 2 zu teilen):',
     splitInvalidPage: 'Ungültige Seitenzahl. Die Teilungsseite muss 2 oder größer sein.',

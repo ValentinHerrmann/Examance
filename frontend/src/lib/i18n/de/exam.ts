@@ -120,7 +120,7 @@ export const exam = {
         topic: 'Thema',
         topicPlaceholder: 'z. B. Rekursion',
         topicHint: 'Zur Organisation in der Übersicht (Filter und Suche). Wird nicht auf die Prüfung gedruckt.',
-        lehrernachname: 'Lehrernachname',
+        lehrernachname: 'Nachname der Lehrkraft',
         retentionUntil: 'Aufbewahren bis',
         retentionHint: 'Nach diesem Datum werden die Prüfung samt Schülerliste, Scans und Ergebnissen automatisch gelöscht (beim nächsten nächtlichen Lauf; nach weiteren 7 Tagen endgültig). Aufgaben in Ihrer Bibliothek bleiben erhalten.',
         retentionRequired: 'Wählen Sie, bis wann die Prüfung aufbewahrt wird.',

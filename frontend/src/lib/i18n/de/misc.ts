@@ -1,7 +1,7 @@
 export const misc = {
     compiler: {
         downloadTitle: 'LaTeX-Paket wird geladen',
-        downloadHint: 'Einmalig; danach liegt es im Browser-Cache und Klausuren lassen sich lokal kompilieren.',
+        downloadHint: 'Einmalig; danach liegt es im Browser-Cache und Prüfungen lassen sich lokal kompilieren.',
         downloadBytes: '{loaded} von {total}',
         prepare: 'Wird entpackt…',
         prepareStep: 'Paket {step} von {steps} wird entpackt…',

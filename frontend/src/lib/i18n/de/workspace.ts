@@ -54,7 +54,7 @@ export const workspace = {
             annotations: 'Korrekturanmerkungen',
             scores: 'Punktwerte',
             resources: 'Ressourcendateien',
-            logos: 'Klausur-Logos',
+            logos: 'Prüfungslogos',
             reviews: 'Einsichten',
             auditLogs: 'Protokolleinträge',
             courses: 'Kurse',
