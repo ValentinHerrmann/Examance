@@ -123,7 +123,7 @@
       editorQuestionType = source.questionType === "mc" ? "mc" : "free_text";
       editorPenalty = draftPenalty(source);
     } else {
-      editorName = "New_Exercise";
+      editorName = "New Exercise";
       editorTopicTag = "_General";
       editorGrade = "";
       editorSubject = "";

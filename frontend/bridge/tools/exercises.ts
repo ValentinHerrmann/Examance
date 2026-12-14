@@ -233,7 +233,7 @@ export function registerExerciseTools(ctx: ToolContext): void {
     'exercise_group_update',
     {
       title: 'Update an exercise group',
-      description: 'Changes name, topic, grade or subject of every variant of a group at once, or marks the group as favourite or archived (archived groups are hidden in the library, not deleted).',
+      description: 'Changes name, topic, grade or subject of every variant of a group at once (an empty string clears topic, grade or subject; omit a field to keep it), or marks the group as favourite or archived (archived groups are hidden in the library, not deleted).',
       inputSchema: { group_id: z.string(), name: content.name.optional(), topic_tag: content.topic_tag, grade: content.grade, subject: content.subject, favorite: z.boolean().optional(), archived: z.boolean().optional() },
     },
     ({ group_id, favorite, ...changes }) =>

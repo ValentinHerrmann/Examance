@@ -34,6 +34,9 @@ ACCOUNT_FEATURES = (
 class Capabilities:
     allowed_storage_modes: tuple[str, ...]
     features: dict[str, bool] = field(default_factory=dict)
+    # The window a retention date must fall in (days from today), so the client checks it like `schemas/exam.py` does.
+    retention_min_days: int = field(default_factory=lambda: settings.RETENTION_MIN_DAYS)
+    retention_max_days: int = field(default_factory=lambda: settings.RETENTION_MAX_DAYS)
 
 
 def mail_configured() -> bool:

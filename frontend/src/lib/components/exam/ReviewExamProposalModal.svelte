@@ -6,6 +6,7 @@
   import { changedMerges, initialMergeChoice, takesAnything, ticked, type ExamMergeChoice } from "#lib/exam/examMergeChoice";
   import type { ExamStructureView } from "#lib/exam/examStructure";
   import { defaultRetentionUntil } from "#lib/exam/retention";
+  import { retentionWindow } from "#lib/stores/capabilities";
   import type { LatexResourceFile } from "#lib/latex/resources";
   import { t } from "#lib/i18n";
   import { Alert, Button, Field, Modal, Radio, Spinner, Textarea, controlClass, controlCompactClass } from "#lib/components/ui";
@@ -47,7 +48,7 @@
 
   let choice: ExamMergeChoice = $state(initialMergeChoice({ fields: [], structure: false, parts: [], removed: [] }));
   let mode = $state<Choice["mode"]>("in_place");
-  let retentionUntil = $state(defaultRetentionUntil());
+  let retentionUntil = $state(defaultRetentionUntil(Date.now(), retentionWindow()));
   let note = $state("");
   let rejecting = $state(false);
   let examQueued = $state(false);
@@ -93,7 +94,7 @@
         merges: Object.fromEntries((d?.parts ?? []).map((p) => [p.id, p.latexBody ?? ""])),
       });
       mode = "in_place";
-      retentionUntil = defaultRetentionUntil();
+      retentionUntil = defaultRetentionUntil(Date.now(), retentionWindow());
     }
     examQueued = false;
     note = "";

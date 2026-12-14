@@ -20,10 +20,14 @@ from app.models.exercise import Exercise
 from app.models.exercise_score import ExerciseScore
 from app.models.scan_submission import ScanSubmission
 from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64_or_none
-from app.schemas.exercise_score import ExerciseScoreBulkPut, ExerciseScoreResponse
+from app.schemas.exercise_score import (
+    ExerciseScoreBulkPut,
+    ExerciseScoreIn,
+    ExerciseScoreResponse,
+)
 from app.services import trash
 from app.services.capabilities import require_server_results_writable
-from app.services.sealed_rows import insert_or_winner
+from app.services.sealed_rows import insert_or_winner, stale
 
 router = APIRouter(
     prefix="/exams/{exam_id}/submissions/{submission_id}/scores",
@@ -75,15 +79,36 @@ async def list_exam_scores(
 
 
 async def _stored(
-    db: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID]
+    db: AsyncSession, submission_id: uuid.UUID, exercise_ids: set[uuid.UUID], lock: bool
 ) -> dict[uuid.UUID, ExerciseScore]:
-    rows = await db.scalars(
-        select(ExerciseScore).where(
-            ExerciseScore.submission_id == submission_id,
-            ExerciseScore.exercise_id.in_(exercise_ids),
-        )
+    query = select(ExerciseScore).where(
+        ExerciseScore.submission_id == submission_id,
+        ExerciseScore.exercise_id.in_(exercise_ids),
     )
+    # Locked when a row carries a precondition, so a concurrent writer cannot slip between check and write.
+    rows = await db.scalars(query.with_for_update() if lock else query)
     return {row.exercise_id: row for row in rows}
+
+
+def _expected_iv(item: ExerciseScoreIn) -> bytes | None:
+    if item.if_payload_iv_b64 is None:
+        return None
+    return decode_b64(item.if_payload_iv_b64, "if_payload_iv_b64", expected_len=GCM_IV_BYTES)
+
+
+def _stored_iv(existing: dict[uuid.UUID, ExerciseScore], item: ExerciseScoreIn) -> bytes | None:
+    row = existing.get(item.exercise_id)
+    return row.payload_iv if row is not None else None
+
+
+def _scores_changed(exercise_ids: list[uuid.UUID]) -> HTTPException:
+    return stale(
+        {
+            "message": "Scores changed since they were read; nothing was written.",
+            "exercise_ids": sorted({str(e) for e in exercise_ids}),
+        },
+        "ERR_SCORES_CHANGED",
+    )
 
 
 async def _insert(
@@ -112,7 +137,7 @@ async def put_scores(
     exam: Annotated[Exam, Depends(get_exam_for_teacher)],
     submission: Annotated[ScanSubmission, Depends(get_submission_for_teacher)],
 ) -> list[ExerciseScoreResponse]:
-    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409."""
+    """Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises."""
     requested = {s.exercise_id for s in body.scores}
     if requested:
         linked = set(
@@ -129,7 +154,11 @@ async def put_scores(
                 detail="One or more exercises are not part of this exam.",
             )
 
-    existing = await _stored(db, submission.id, requested)
+    checked = [s for s in body.scores if "if_payload_iv_b64" in s.model_fields_set]
+    existing = await _stored(db, submission.id, requested, lock=bool(checked))
+    changed = [s.exercise_id for s in checked if _stored_iv(existing, s) != _expected_iv(s)]
+    if changed:
+        raise _scores_changed(changed)
 
     for item in body.scores:
         payload = (
@@ -145,6 +174,9 @@ async def put_scores(
         row = existing.get(item.exercise_id)
         if row is None:
             row = await _insert(db, submission.id, item.exercise_id, item.id)
+            if "if_payload_iv_b64" in item.model_fields_set and row.payload_iv is not None:
+                # A concurrent first write won the insert: its row is not the empty one this writer read.
+                raise _scores_changed([item.exercise_id])
             # A repeated exercise in one batch updates this row instead of inserting a duplicate.
             existing[item.exercise_id] = row
         row.payload_ciphertext = payload

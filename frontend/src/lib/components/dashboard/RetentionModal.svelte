@@ -4,6 +4,7 @@
   import type { RetentionCheckResult } from '#lib/gdpr/retention';
   import { saveExamEncrypted } from '#lib/db/dbEncryption';
   import { defaultRetentionUntil } from '#lib/exam/retention';
+  import { retentionWindow } from '#lib/stores/capabilities';
   import { sessionStore } from '#lib/stores/session';
   import { t, translate } from "#lib/i18n";
   import { Modal, Button } from "#lib/components/ui";
@@ -24,7 +25,7 @@
   async function extend() {
     busy = true;
     error = "";
-    const retentionUntil = defaultRetentionUntil();
+    const retentionUntil = defaultRetentionUntil(Date.now(), retentionWindow());
     try {
       // A copy: the list's record stays untouched if the save fails.
       await saveExamEncrypted({ ...expiredExam.exam, retentionUntil }, get(sessionStore).sessionKey);
