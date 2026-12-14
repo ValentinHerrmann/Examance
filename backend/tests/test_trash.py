@@ -223,7 +223,7 @@ async def test_deleted_resource_comes_back(client: AsyncClient, db: AsyncSession
     assert [r["filename"] for r in listed] == ["fig.png"]
 
 
-async def test_table_order_puts_every_parent_first() -> None:
+def test_table_order_puts_every_parent_first() -> None:
     """Regression for issue #451: a child table restored before its parent is skipped as `parent_missing`."""
     position = {name: i for i, name in enumerate(trash.TABLE_ORDER)}
     for name in trash.TABLE_ORDER:
