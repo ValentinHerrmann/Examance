@@ -920,6 +920,43 @@ async def test_new_version_takes_the_answer_key_from_the_body(
 
 
 @pytest.mark.asyncio
+async def test_new_variant_takes_its_own_answer_key(client: AsyncClient, db: AsyncSession) -> None:
+    await _create_teacher_and_login(client, db, f"variant-key-{uuid.uuid4().hex[:8]}@example.com")
+    created = await client.post(
+        "/api/v1/exercises",
+        json={
+            "name": "MC question",
+            "latex_body": "\\BE",
+            "question_type": "mc",
+            "correct_answers": {"options": ["a", "b"], "correct": [0]},
+            "penalty": 0.5,
+        },
+    )
+    assert created.status_code == 201, created.text
+    ex_id = created.json()["id"]
+
+    own = await client.post(
+        f"/api/v1/exercises/{ex_id}/new-variant",
+        json={
+            "variant_key": "B",
+            "latex_body": "\\BE",
+            "correct_answers": {"options": ["x", "y", "z"], "correct": [1]},
+        },
+    )
+    assert own.status_code == 201, own.text
+    assert own.json()["question_type"] == "mc"
+    assert own.json()["correct_answers"] == {"options": ["x", "y", "z"], "correct": [1]}
+    assert own.json()["penalty"] == 0.5
+
+    # Without a key in the body the variant keeps the base's.
+    copied = await client.post(
+        f"/api/v1/exercises/{ex_id}/new-variant", json={"variant_key": "C", "latex_body": "\\BE"}
+    )
+    assert copied.status_code == 201, copied.text
+    assert copied.json()["correct_answers"] == {"options": ["a", "b"], "correct": [0]}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "overrides",
     [

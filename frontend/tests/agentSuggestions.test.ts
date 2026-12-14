@@ -14,6 +14,7 @@ import {
   confirmAgentStrokes,
   isUnconfirmedAgentPart,
   isUnconfirmedAgentUnit,
+  lastScorePerExercise,
 } from '../src/lib/grading/agentSuggestions';
 import type { VectorStroke } from '../src/lib/grading/gradingStore';
 
@@ -142,5 +143,19 @@ describe('adoptStroke (issue #394)', () => {
     expect(own.text).toBe('x');
     const teacher = { tool: 'wf' as const, points: [{ x: 0, y: 0 }], color: '#ef4444' };
     expect(adoptStroke(teacher)).toBe(teacher);
+  });
+});
+
+describe('lastScorePerExercise', () => {
+  const row = (id: string, source: 'omr' | 'manual') => ({ id, exerciseId: 'e1', omrMeta: meta(source) });
+
+  it('keeps the last row, a manual correction over any later raw read', () => {
+    expect(lastScorePerExercise([row('a', 'omr'), row('b', 'omr')]).get('e1')?.id).toBe('b');
+    expect(lastScorePerExercise([row('a', 'manual'), row('b', 'omr')]).get('e1')?.id).toBe('a');
+    expect(lastScorePerExercise([row('a', 'omr'), row('b', 'manual'), row('c', 'omr')]).get('e1')?.id).toBe('b');
+  });
+
+  it('lets a later manual correction win over an earlier one', () => {
+    expect(lastScorePerExercise([row('a', 'manual'), row('b', 'manual')]).get('e1')?.id).toBe('b');
   });
 });

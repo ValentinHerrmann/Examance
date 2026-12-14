@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ExerciseRecord } from "#lib/db/schema";
   import { api } from "#lib/api/client";
+  import { serializeMcAnswers } from "#lib/grading/mcExerciseHash";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { translate } from "#lib/i18n";
   import VariantModal from "./VariantModal.svelte";
@@ -47,9 +48,12 @@
     }
 
     try {
+      // The variant's own answer key, read from its LaTeX; the server would otherwise copy the base's.
+      const answers = serializeMcAnswers({ ...baseEx, latexBody: variantLatexBody });
       await api.post(`/exercises/${baseEx.id}/new-variant`, {
         latex_body: variantLatexBody,
         variant_key: variantKey,
+        ...(answers ? { correct_answers: answers } : {}),
       });
 
       dirtyClose.force();

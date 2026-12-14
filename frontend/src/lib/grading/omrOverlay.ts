@@ -2,6 +2,7 @@
 
 import type { ExerciseRecord, OmrScoreMeta } from '#lib/db/schema';
 import { isScoreReviewed } from '#lib/grading/agentSuggestions';
+import { isMcQuestion, wrongTickDeduction, type McQuestionType } from '#lib/grading/mcScore';
 import type { StrokeContext } from '#lib/grading/strokeRenderer';
 
 export interface McOverlayState {
@@ -129,7 +130,7 @@ function drawMissingStamp(ctx: CanvasRenderingContext2D, w: number, g: BoxGeomet
 }
 
 /** Check mark for a ticked correct option, the penalty for a ticked wrong one. */
-function drawMarkedStamp(ctx: CanvasRenderingContext2D, w: number, g: BoxGeometry, penalty: number) {
+function drawMarkedStamp(ctx: CanvasRenderingContext2D, w: number, g: BoxGeometry, deduction: number) {
   ctx.save();
   ctx.strokeStyle = '#ef4444';
   ctx.fillStyle = '#ef4444';
@@ -139,7 +140,7 @@ function drawMarkedStamp(ctx: CanvasRenderingContext2D, w: number, g: BoxGeometr
   } else {
     const textX = g.x1 * w + g.boxPx * 0.3;
     const fontSize = Math.max(10, g.boxPx * 0.7);
-    drawScoreText(ctx, textX, g.stampY, formatSignedScore(-Math.abs(penalty)), fontSize);
+    drawScoreText(ctx, textX, g.stampY, formatSignedScore(-deduction), fontSize);
   }
   ctx.restore();
 }
@@ -152,7 +153,8 @@ interface BubblePass {
   correctAnswers: Set<number>;
   reviewed: boolean;
   flagged: Set<number>;
-  penalty: number;
+  /** What one wrong tick costs (`wrongTickDeduction`), so the stamp never shows a deduction the score did not apply. */
+  deduction: number;
 }
 
 function drawBubble(pass: BubblePass, bubble: NonNullable<OmrScoreMeta['detections']>['bubbles'][number]) {
@@ -206,7 +208,7 @@ function drawBubble(pass: BubblePass, bubble: NonNullable<OmrScoreMeta['detectio
     return;
   }
 
-  drawMarkedStamp(ctx, w, g, pass.penalty);
+  drawMarkedStamp(ctx, w, g, pass.deduction);
 }
 
 /** Running total left of an MC group member's boxes, e.g. "b) 1,5/2". */
@@ -250,7 +252,7 @@ export function drawOmrOverlayForPage(
       // "Unsure" is the detector's verdict and lasts until a teacher verifies the question. It must not follow `bubble.state`: the review builders rewrite that to marked/blank on the first click.
       reviewed: isScoreReviewed(state.omrMeta),
       flagged: new Set(state.omrMeta?.flaggedOptions ?? []),
-      penalty: exercise?.penalty ?? 0,
+      deduction: exercise && isMcQuestion(exercise) ? wrongTickDeduction(exercise.questionType as McQuestionType, exercise.penalty ?? 0) : 0,
     };
 
     let bboxMinX = Infinity;

@@ -8,6 +8,7 @@
   import { encryptExercise, loadExercisesEncrypted } from "#lib/db/dbEncryption";
   import { api, apiErrorMessage } from "#lib/api/client";
   import { parseExerciseScore } from "#lib/latex/scoreParser";
+  import { normalizeMcExercise, serializeMcAnswers } from "#lib/grading/mcExerciseHash";
   import { isServerBacked } from "#lib/utils/serverBacked";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { translate } from "#lib/i18n";
@@ -136,16 +137,19 @@
       const updatedMaxPoints = parseExerciseScore(latex);
       const key = get(sessionStore).sessionKey;
 
-      if (isServerBacked()) {
-        await api.patch(`/exercises/${ex.id}`, { latex_body: latex, max_points: updatedMaxPoints });
-      }
-
-      const updatedRecord: ExerciseRecord = {
+      // The answer key follows the edited LaTeX, or the stored one would score the old options.
+      const updatedRecord: ExerciseRecord = normalizeMcExercise({
         ...ex,
         latexBody: latex,
         maxPoints: updatedMaxPoints,
         updatedAt: new Date().toISOString(),
-      };
+      });
+      const answers = serializeMcAnswers(updatedRecord);
+
+      if (isServerBacked()) {
+        await api.patch(`/exercises/${ex.id}`, { latex_body: latex, max_points: updatedMaxPoints, ...(answers ? { correct_answers: answers } : {}) });
+      }
+
       await db.exercises.put(await encryptExercise(updatedRecord, key));
       emitAllExamsChanged();
       await onSaved();

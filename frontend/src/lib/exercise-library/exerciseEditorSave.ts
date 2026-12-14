@@ -5,7 +5,7 @@ import { saveExerciseEncrypted, loadExercisesEncrypted } from '#lib/db/dbEncrypt
 import { api } from '#lib/api/client';
 import { sessionStore, isAuthenticated } from '#lib/stores/session';
 import { parseExerciseScore } from '#lib/latex/scoreParser';
-import { mcAnswerKey, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
+import { draftPenaltyToStore, mcAnswerKey, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
 import { translate } from '#lib/i18n';
 import { recordValue } from '#lib/utils/recentValues';
 
@@ -33,7 +33,7 @@ export async function writeExercise(
     questionType: draft.questionType,
     options: answers?.options,
     correctAnswers: answers?.correct,
-    penalty: isMc ? draft.penalty : base?.penalty || 0,
+    penalty: isMc ? draftPenaltyToStore(draft.penalty) : base?.penalty || 0,
     exerciseGroupId: base?.exerciseGroupId,
     variantKey: draft.variantKey.trim() || undefined,
     isCurrent: base?.isCurrent ?? true,
@@ -83,6 +83,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
   const grade = draft.grade.trim() || undefined;
   const subject = draft.subject.trim() || undefined;
   const variantKey = draft.variantKey.trim() || undefined;
+  const penalty = answers ? draftPenaltyToStore(draft.penalty) : base.penalty || 0;
   const nextVersion = (base.version || 1) + 1;
   if (get(isAuthenticated)) {
     const res = (await api.post(`/exercises/${base.id}/new-version`, {
@@ -93,6 +94,9 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
       latex_body: draft.latexBody,
       question_type: draft.questionType,
       correct_answers: answers,
+      penalty,
+      // Null keeps the old version's key: the server cannot clear it here.
+      variant_key: variantKey ?? null,
     })) as any;
     const saved: ExerciseRecord = {
       id: res.id || crypto.randomUUID(),
@@ -107,7 +111,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
       questionType: res.question_type || draft.questionType,
       options: answers?.options,
       correctAnswers: answers?.correct,
-      penalty: res.penalty ?? draft.penalty,
+      penalty: res.penalty ?? penalty,
       exerciseGroupId: res.exercise_group_id || base.exerciseGroupId,
       variantKey: res.variant_key || variantKey,
       isCurrent: res.is_current ?? true,
@@ -134,7 +138,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
     questionType: draft.questionType,
     options: answers?.options,
     correctAnswers: answers?.correct,
-    penalty: draft.penalty,
+    penalty,
     exerciseGroupId: groupId,
     variantKey,
     isCurrent: true,

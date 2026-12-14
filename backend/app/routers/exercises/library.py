@@ -319,7 +319,10 @@ async def create_new_variant(
         max_points=computed_score,
         variant_key=body.variant_key,
         question_type=base_ex.question_type,
-        correct_answers=base_ex.correct_answers,
+        # A sent key is the variant's own (its options may differ); otherwise the base's.
+        correct_answers=body.correct_answers
+        if body.correct_answers is not None
+        else base_ex.correct_answers,
         penalty=base_ex.penalty,
     )
     db.add(variant_ex)

@@ -33,6 +33,11 @@ export function draftPenalty(source: { questionType?: string; penalty?: number }
   return source && isMcQuestion(source) ? (source.penalty ?? MC_DEFAULT_PENALTY) : MC_DEFAULT_PENALTY;
 }
 
+/** The deduction an MC draft stores: the number input can give null, NaN or a negative value; MC scoring counts only the magnitude. */
+export function draftPenaltyToStore(penalty: number): number {
+  return Number.isFinite(penalty) ? Math.abs(penalty) : 0;
+}
+
 /** The `{ options, correct }` object the backend stores, or null for a free-text exercise. */
 export function mcAnswerKey(draft: Pick<ExerciseDraft, 'questionType' | 'latexBody'>): { options: string[]; correct: number[] } | null {
   if (draft.questionType !== 'mc') return null;
