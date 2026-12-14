@@ -2,7 +2,8 @@
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
 
-  type Item = { id: string; label: string; href?: string; icon?: IconDefinition; count?: number };
+  /** `panelId` is the id of the tab panel this item shows; `domId` is the tab's own element id, for the panel's `aria-labelledby`. */
+  type Item = { id: string; label: string; href?: string; icon?: IconDefinition; count?: number; panelId?: string; domId?: string };
 
   /** Tab strip. Items are buttons; an item with `href` renders a link (route-driven tabs) and `value` marks the selected one. */
   interface Props {
@@ -25,6 +26,8 @@
   }: Props = $props();
 
   let list: HTMLElement | undefined = $state();
+  const group = `tabs-${Math.random().toString(36).slice(2, 8)}`;
+  const tabId = (id: string) => `${group}-${id}`;
 
   function select(id: string) {
     value = id;
@@ -68,6 +71,8 @@
       <a
         href={item.href}
         role="tab"
+        id={item.domId ?? tabId(item.id)}
+        aria-controls={item.panelId}
         aria-selected={selected ? "true" : "false"}
         tabindex={selected ? 0 : -1}
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"
@@ -81,6 +86,8 @@
       <button
         type="button"
         role="tab"
+        id={item.domId ?? tabId(item.id)}
+        aria-controls={item.panelId}
         aria-selected={selected ? "true" : "false"}
         tabindex={selected ? 0 : -1}
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"

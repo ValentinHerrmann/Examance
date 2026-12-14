@@ -10,6 +10,7 @@
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { lockScroll } from "#lib/utils/scrollLock";
+  import { trapTab } from "#lib/utils/focusTrap";
   import Alert from "./Alert.svelte";
   import Button from "./Button.svelte";
 
@@ -139,29 +140,7 @@
       requestClose();
       return;
     }
-    if (event.key !== "Tab" || !panel) {
-      return;
-    }
-
-    // Keep focus inside the dialog.
-    const focusable = Array.from(
-      panel.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-    if (focusable.length === 0) {
-      event.preventDefault();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    if (panel) trapTab(event, panel);
   }
   let isSheet = $derived(size !== "small");
   // One height class only: with both, Tailwind lets sm:h-auto beat sm:h-[90dvh] and the panel's h-full children collapse (blank PDF viewers, issue #93). `full` fills the overlay up to its 1rem padding, so the backdrop stays visible as a thin frame.

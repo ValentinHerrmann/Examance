@@ -23,13 +23,14 @@
 </script>
 
 <div class={layout === "wrap" ? "flex w-full flex-row flex-wrap gap-1.5" : "flex w-full flex-row flex-wrap gap-1.5 lg:flex-col lg:flex-nowrap"}>
-  <button type="button" class={selected === "ALL" ? pillActive : pillBase} onclick={() => onSelect("ALL")}>
+  <button type="button" class={selected === "ALL" ? pillActive : pillBase} aria-pressed={selected === "ALL"} onclick={() => onSelect("ALL")}>
     {allLabel}
   </button>
   {#each options as option (option.value)}
     <button
       type="button"
       class={selected === option.value ? pillActive : pillBase}
+      aria-pressed={selected === option.value}
       onclick={() => onSelect(option.value)}
     >
       {option.label} ({option.count})

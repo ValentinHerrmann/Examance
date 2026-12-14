@@ -14,7 +14,8 @@
     /** Dense forms: small label, tighter gap (pair with `controlCompactClass`). */
     compact?: boolean;
     class?: string;
-    children?: Snippet<[{ id: string }]>;
+    /** `describedBy` (hint or error id) and `invalid` go on the control; a control that does not set them itself gets them from the field. */
+    children?: Snippet<[{ id: string; describedBy: string | undefined; invalid: boolean }]>;
   }
 
   let {
@@ -31,9 +32,32 @@
 
   const generated = `field-${Math.random().toString(36).slice(2, 10)}`;
   let id = $derived(forId ?? generated);
+  let root: HTMLElement | undefined = $state();
+  let describedBy = $derived.by(() => {
+    if (error) return `${id}-error`;
+    return hint ? `${id}-hint` : undefined;
+  });
+  let invalid = $derived(!!error);
+
+  // Controls built from a bare `{id}` still get the hint, error and required state read out.
+  $effect(() => {
+    const control = Array.from(root?.querySelectorAll<HTMLElement>("[id]") ?? []).find((el) => el.id === id);
+    if (!control) return;
+    const set = (name: string, value: string | undefined) => {
+      if (value === undefined) {
+        if (control.dataset[`field${name}`]) control.removeAttribute(`aria-${name}`);
+      } else if (!control.hasAttribute(`aria-${name}`) || control.dataset[`field${name}`]) {
+        control.setAttribute(`aria-${name}`, value);
+        control.dataset[`field${name}`] = "1";
+      }
+    };
+    set("describedby", describedBy);
+    set("invalid", invalid ? "true" : undefined);
+    if (control.matches("input, select, textarea")) set("required", required ? "true" : undefined);
+  });
 </script>
 
-<div class="flex min-w-0 flex-col {compact ? 'gap-1' : 'gap-1.5'} {className}">
+<div bind:this={root} class="flex min-w-0 flex-col {compact ? 'gap-1' : 'gap-1.5'} {className}">
   {#if label}
     <div class="flex min-w-0 items-center gap-1">
       <label class="{compact ? 'text-xs' : 'text-sm'} font-medium text-content" for={id}
@@ -43,10 +67,10 @@
       {#if info}<InfoTip text={info} class={compact ? "-my-1 pointer-coarse:-my-3.5" : "-my-0.5 pointer-coarse:-my-3"} />{/if}
     </div>
   {/if}
-  {@render children?.({ id })}
+  {@render children?.({ id, describedBy, invalid })}
   {#if error}
-    <p class="m-0 text-sm text-danger-fg" role="alert">{error}</p>
+    <p id="{id}-error" class="m-0 text-sm text-danger-fg" role="alert">{error}</p>
   {:else if hint}
-    <p class="m-0 text-sm text-muted">{hint}</p>
+    <p id="{id}-hint" class="m-0 text-sm text-muted">{hint}</p>
   {/if}
 </div>

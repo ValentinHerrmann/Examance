@@ -24,6 +24,24 @@
   let tip: HTMLElement | undefined = $state();
   let visible = $state(false);
   let style = $state("");
+  const tipId = `tip-${Math.random().toString(36).slice(2, 9)}`;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // The trigger (the wrapper's first element) is described by the tip while it shows, unless it names its own description.
+  $effect(() => {
+    const trigger = anchor?.firstElementChild;
+    if (!trigger || !visible || trigger.hasAttribute("aria-describedby")) return;
+    trigger.setAttribute("aria-describedby", tipId);
+    return () => trigger.removeAttribute("aria-describedby");
+  });
+
+  // Touch has no hover or focus first: a touch shows the tip for a moment.
+  function onPointerDown(event: PointerEvent) {
+    if (event.pointerType !== "touch") return;
+    void show();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, 2500);
+  }
 
   async function show() {
     if (disabled || !text) return;
@@ -67,6 +85,7 @@
 <span
   bind:this={anchor}
   class={wrapperClass}
+  onpointerdown={onPointerDown}
   onmouseenter={show}
   onmouseleave={hide}
   onfocusin={show}
@@ -80,6 +99,7 @@
   <span
     bind:this={tip}
     role="tooltip"
+    id={tipId}
     class="pointer-events-none fixed max-w-[12.5rem] rounded-md bg-tooltip px-3 py-2 text-sm text-white shadow-md"
     {style}
   >
