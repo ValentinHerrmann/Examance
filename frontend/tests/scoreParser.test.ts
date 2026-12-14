@@ -75,6 +75,11 @@ describe('formatExerciseLatex', () => {
     expect(result).toContain('\\end{Aufgabe}');
   });
 
+  it('writes the title as LaTeX (#470)', () => {
+    expect(formatExerciseLatex('x', 'Die Zahl $\\pi$ \\& mehr')).toContain('\\begin{Aufgabe}{Die Zahl $\\pi$ \\& mehr}');
+    expect(formatMcGroupLatex([{ id: 'a', latexBody: 'x' }], '$\\sqrt{2}$', '')).toContain('\\begin{Aufgabe}{$\\sqrt{2}$}');
+  });
+
   it('injects \\OmrExercise when exerciseId is provided', () => {
     const result = formatExerciseLatex('Berechne 2+2.', 'Test', 'ex-123');
     expect(result).toContain('\\OmrExercise{ex-123}');

@@ -6,6 +6,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | null,
     message: string,
+    /** The server's `detail` as sent, for callers that read structured errors. */
+    readonly detail?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -65,14 +67,15 @@ export class Api {
     if (res.ok) return res;
     const code = res.headers.get('code');
     let detail = `HTTP ${res.status}`;
+    let raw: unknown;
     try {
-      const body = (await res.json()) as { detail?: unknown };
-      if (typeof body.detail === 'string') detail = body.detail;
-      else if (body.detail) detail = JSON.stringify(body.detail);
+      raw = ((await res.json()) as { detail?: unknown }).detail;
+      if (typeof raw === 'string') detail = raw;
+      else if (raw) detail = JSON.stringify(raw);
     } catch {
       // Not JSON: keep the status.
     }
-    throw new ApiError(res.status, code, [detail, advice(res.status, code)].filter(Boolean).join(' '));
+    throw new ApiError(res.status, code, [detail, advice(res.status, code)].filter(Boolean).join(' '), raw);
   }
 
   async get<T>(path: string, query?: Query): Promise<T> {

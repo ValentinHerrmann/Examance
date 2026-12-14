@@ -1009,3 +1009,48 @@ async def test_exercise_writes_reject_values_the_columns_cannot_hold(
         f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"name": "x" * 201}
     )
     assert group.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_exercise_patch_empty_string_clears_and_null_keeps(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await _create_teacher_and_login(client, db, f"ex-clear-{uuid.uuid4().hex[:8]}@example.com")
+    created = await client.post(
+        "/api/v1/exercises",
+        json={"name": "Clear me", "topic_tag": "Optik", "grade": "7", "subject": "Physik", "variant_key": "A"},
+    )
+    assert created.status_code == 201, created.text
+    ex = created.json()
+    sister = await client.post(
+        f"/api/v1/exercises/{ex['id']}/new-variant", json={"latex_body": "\\BE b", "variant_key": "B"}
+    )
+    assert sister.status_code == 201, sister.text
+
+    # Null keeps every field (issue #469: only "" clears).
+    kept = await client.patch(
+        f"/api/v1/exercises/{ex['id']}",
+        json={"grade": None, "subject": None, "variant_key": None, "topic_tag": None},
+    )
+    assert kept.status_code == 200, kept.text
+    body = kept.json()
+    assert (body["grade"], body["subject"], body["variant_key"], body["topic_tag"]) == ("7", "Physik", "A", "Optik")
+
+    resp = await client.patch(
+        f"/api/v1/exercises/{ex['id']}",
+        json={"grade": "", "subject": " ", "variant_key": "", "name": "Clear me"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["grade"], body["subject"], body["variant_key"]) == (None, None, None)
+    assert (body["name"], body["topic_tag"]) == ("Clear me", "Optik")
+
+    # The clear cascades onto the group and its other variant, which keeps its own key.
+    other = (await client.get(f"/api/v1/exercises/{sister.json()['id']}")).json()
+    assert (other["grade"], other["subject"], other["variant_key"]) == (None, None, "B")
+    group = await client.patch(
+        f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"topic_tag": ""}
+    )
+    assert group.status_code == 200, group.text
+    assert (group.json()["grade"], group.json()["subject"], group.json()["topic_tag"]) == (None, None, None)
+    assert (await client.get(f"/api/v1/exercises/{ex['id']}")).json()["topic_tag"] is None

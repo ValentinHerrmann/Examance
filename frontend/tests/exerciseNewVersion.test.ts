@@ -45,14 +45,21 @@ describe("writeNewVersion (issue #463)", () => {
 });
 
 describe("editor saves write once (issue #469)", () => {
-  it("autosaves an existing exercise with exactly one PATCH that carries the cleared fields", async () => {
+  it("autosaves an existing exercise with exactly one PATCH that clears emptied fields with an empty string", async () => {
     update.mockClear();
     saveExerciseEncrypted.mockClear();
     await writeExercise({ ...base, grade: "9", subject: "Physik" }, draft({ variantKey: "" }), { key: null });
     expect(saveExerciseEncrypted).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0][0]).toBe("v1");
-    expect(update.mock.calls[0][1]).toMatchObject({ grade: null, subject: null, variant_key: null });
+    // The server keeps a field on null, so only "" clears it; a field empty before and after stays null.
+    expect(update.mock.calls[0][1]).toMatchObject({ grade: "", subject: "", variant_key: "", topic_tag: null });
+  });
+
+  it("sends trimmed values for filled fields", async () => {
+    update.mockClear();
+    await writeExercise(base, draft({ grade: " 8 ", subject: "Mathe", topicTag: "Brüche" }), { key: null });
+    expect(update.mock.calls[0][1]).toMatchObject({ grade: "8", subject: "Mathe", topic_tag: "Brüche", variant_key: "A" });
   });
 
   it("stores a new version only through the server's new-version call", async () => {

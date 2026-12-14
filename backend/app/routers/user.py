@@ -62,6 +62,8 @@ def _capabilities_out(teacher: Teacher) -> CapabilitiesOut:
         roster_reminder_months=teacher.roster_reminder_months,
         modules=[ModuleState.model_validate(state) for state in app_modules.module_states(teacher)],
         modules_question=app_modules.question_due(teacher),
+        retention_min_days=caps.retention_min_days,
+        retention_max_days=caps.retention_max_days,
     )
 
 

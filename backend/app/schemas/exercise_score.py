@@ -15,6 +15,8 @@ class ExerciseScoreIn(BaseModel):
     exercise_id: uuid.UUID
     payload_ciphertext_b64: str | None = None
     payload_iv_b64: str | None = None
+    #: The row's payload IV the writer read (null = no row or an empty one); when sent, a differing stored row answers 412 `ERR_SCORES_CHANGED` (issue #459).
+    if_payload_iv_b64: str | None = None
 
 
 class ExerciseScoreBulkPut(BaseModel):
