@@ -1,7 +1,7 @@
 /** Rendering and QR decoding of one uploaded scan page for `ingest.ts`; a page the QR reader failed on is told apart from a page without a code. */
 import { errorText } from "#lib/utils/errorText";
-import { releaseCanvas, renderPageToCanvas } from "#lib/utils/canvas";
-import type { PageViewport, PDFPageProxy } from "pdfjs-dist";
+import { releaseCanvas, renderPageToImageData } from "#lib/utils/canvas";
+import type { PDFPageProxy } from "pdfjs-dist";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 
 /** The QR reader itself failed (worker crash, WASM not loaded): the page's student is unknown, never "no code on this page". */
@@ -18,14 +18,7 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-export async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<ImageData> {
-  const canvas = await renderPageToCanvas(page, viewport);
-  try {
-    return context2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
-  } finally {
-    releaseCanvas(canvas);
-  }
-}
+export const renderPage = renderPageToImageData;
 
 /** Where a page code can sit, as fractions of an A4 page with a margin for skewed scans: 75.5-89.5 mm from the cut side (77-91 mm on sheets printed before issue #227), 6-20 mm from the top (Schulaufgabe.sty section 11, lib/qr/cutCorner.ts PAGE_CODE). */
 const CODE_SPOT = { from: 67 / 210, to: 99 / 210, top: 0, bottom: 28 / 297 };
