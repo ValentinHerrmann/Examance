@@ -104,8 +104,8 @@ export function registerResultTools(ctx: StudentContext): void {
     'results_get',
     {
       title: 'Get one submission\'s points',
-      description: `Per exercise of the submission's version: maximum, parts with their maxima, points, where the points came from (teacher, scan, ai-suggestion, ai-confirmed), the AI note, confirmed (the points are settled) and locked_for_ai (annotations_set and scores_suggest refuse it; MC questions are always locked). Check both before grading. ${LOCAL_ONLY}`,
-      inputSchema: { exam_id: z.string(), submission_id: z.string() },
+      description: `Per exercise of the submission's version: maximum, parts with their maxima, points, where the points came from (teacher, scan, ai-suggestion, ai-confirmed), the AI note, confirmed (the points are settled) and locked_for_ai (annotations_set and scores_suggest refuse it; MC questions are always locked). Check both before grading. With latex: true also each exercise's LaTeX, whose \\Loesung… parts are the rubric. ${LOCAL_ONLY}`,
+      inputSchema: { exam_id: z.string(), submission_id: z.string(), latex: z.boolean().optional().describe("Also return each exercise's LaTeX (task and sample solution with the BE per part).") },
       ...READ_TOOL,
     },
     (args) =>
@@ -121,7 +121,8 @@ export function registerResultTools(ctx: StudentContext): void {
           student: studentName(who.get(sub.id)) ?? submissionLabel(sub.id),
           version: hasSeveralVersions(exam) ? findVersion(exam, versionIdOf(sub, exam)).label : undefined,
           has_scan: sub.hasScan,
-          exercises: exercisesOfRecord(exam, exercises, sub).map((ex) => exerciseView(ex, byExercise.get(ex.id))),
+          // The rubric for a results:read token, which may read exam LaTeX but may lack exams:read and exercises:read.
+          exercises: exercisesOfRecord(exam, exercises, sub).map((ex) => ({ ...exerciseView(ex, byExercise.get(ex.id)), latex_body: args.latex ? ex.latexBody : undefined })),
         };
       }),
   );

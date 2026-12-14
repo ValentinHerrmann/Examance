@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
 import { buildExamItems, mapRemoteMcGroups, type ExamItemRef } from '#lib/exam/examContext';
 import { buildExamLinkPayload, deriveVersion, splitByVersion } from '#lib/exam/versionContent';
-import { findVersion, newVersion, structureIssues, versionShape, versionsOf, type VersionContent } from '#lib/exam/versions';
+import { findVersion, newVersion, structureIssues, versionIdOf, versionShape, versionsOf, type VersionContent } from '#lib/exam/versions';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
@@ -152,6 +152,16 @@ async function save(ctx: ToolContext, exam: ExamRecord, contents: ReadonlyMap<st
   return examView(await ctx.api.patch(`/exams/${idPart(exam.id)}`, { ...payload.body, ...extra }));
 }
 
+const UNCHECKED = "Whether students have points on the removed exercises was not checked (the token cannot read results, or they live in the teacher's browser). Points stay stored but count again only when the exercise is back in this version.";
+
+/** Exercises of *removed* that a submission of *versionId* has a score row for; such rows would drop out of the results. */
+async function gradedRemovals(ctx: ToolContext, exam: ExamRecord, versionId: string, removed: readonly string[]): Promise<string[]> {
+  const [rows, subs] = await Promise.all([ctx.api.get<{ submission_id: string; exercise_id: string }[]>(`/exams/${idPart(exam.id)}/scores`), ctx.api.get<any[]>(`/exams/${idPart(exam.id)}/submissions`)]);
+  const inVersion = new Set(subs.filter((s) => versionIdOf({ versionId: s.version_id }, exam) === versionId).map((s) => s.id));
+  const gone = new Set(removed);
+  return [...new Set(rows.filter((r) => gone.has(r.exercise_id) && inVersion.has(r.submission_id)).map((r) => r.exercise_id))];
+}
+
 /** The one edit path of a version's items: *edit* turns the current list into the new one, which is then saved. */
 async function editItems(ctx: ToolContext, examId: string, version: string | undefined, edit: (current: Item[]) => Item[]) {
   const { exam, exercises: all, groups, contents } = await fetchExam(ctx, examId);
@@ -178,6 +188,12 @@ async function editItems(ctx: ToolContext, examId: string, version: string | und
     for (const memberId of group.memberIds) exercises.push({ ...byId.get(memberId)!, versionId: target, mcGroupId: group.id });
     refs.push({ type: 'mc_group', id: group.id });
   }
+  const kept = new Set(exercises.map((e) => e.id));
+  const removed = [...new Set((contents.get(target)?.exercises ?? []).map((e) => e.id))].filter((id) => !kept.has(id));
+  if (removed.length && has(ctx, 'results:read')) {
+    const graded = await gradedRemovals(ctx, exam, target, removed);
+    if (graded.length) throw new Error(`${graded.map((id) => byId.get(id)?.name ?? id).join(', ')} already has points of students in this version; removing it would drop them from the results, so nothing was saved. The teacher can remove it in the app.`);
+  } else if (removed.length) warnings.push(UNCHECKED);
   contents.set(target, { exercises, mcGroups, items: refs.length ? refs : buildExamItems(exercises, mcGroups) });
   const view = await save(ctx, exam, contents);
   return warnings.length ? { warnings, ...view } : view;
@@ -271,7 +287,7 @@ function registerItemTools(ctx: ToolContext): void {
     'exam_set_exercises',
     {
       title: 'Set the exercises of an exam',
-      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises; list an existing block as {mc_group: {id}} to keep it (exam_get gives the ids), since a block left out is removed. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items.',
+      description: 'Replaces the exercises of one exam version with the given list, in print order. An item is an exercise or an MC block of several multiple-choice exercises; list an existing block as {mc_group: {id}} to keep it (exam_get gives the ids), since a block left out is removed. Other versions stay as they are. To add or remove a few, use exam_add_items / exam_remove_items. Refused when students already have points on an exercise it would remove.',
       inputSchema: { exam_id: z.string(), version: versionArg, items: z.array(itemSchema) },
     },
     ({ exam_id, version, items }) => answer(ctx, 'exam_set_exercises', () => editItems(ctx, exam_id, version, () => items)),
@@ -294,7 +310,7 @@ function registerItemTools(ctx: ToolContext): void {
   );
   server.registerTool(
     'exam_remove_items',
-    { title: 'Remove exercises from an exam', description: 'Removes exercises (also from inside MC blocks) or whole MC blocks (by their id from exam_get) from one exam version. The exercises stay in the library.', inputSchema: { exam_id: z.string(), version: versionArg, ids: z.array(z.string()).min(1) } },
+    { title: 'Remove exercises from an exam', description: 'Removes exercises (also from inside MC blocks) or whole MC blocks (by their id from exam_get) from one exam version. The exercises stay in the library. Refused when students already have points on one of them.', inputSchema: { exam_id: z.string(), version: versionArg, ids: z.array(z.string()).min(1) } },
     ({ exam_id, version, ids }) => answer(ctx, 'exam_remove_items', () => editItems(ctx, exam_id, version, without(new Set(ids)))),
   );
   server.registerTool(

@@ -21,6 +21,9 @@ function advice(status: number, code: string | null): string {
   return '';
 }
 
+/** One request (body included, so a large scan still fits) may take this long; a hung connection otherwise blocks the tool forever. */
+const REQUEST_TIMEOUT_MS = 300_000;
+
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 export class Api {
@@ -28,7 +31,10 @@ export class Api {
   /** Requests sent so far; the tool wrapper logs the difference per call. */
   requests = 0;
 
-  constructor(private readonly config: BridgeConfig) {
+  constructor(
+    private readonly config: BridgeConfig,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
+  ) {
     this.base = `${config.apiUrl}/api/v1`;
   }
 
@@ -51,8 +57,9 @@ export class Api {
     let res: Response;
     this.requests++;
     try {
-      res = await fetch(this.url(path, opts.query), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
-    } catch {
+      res = await fetch(this.url(path, opts.query), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'TimeoutError') throw new ApiError(0, 'ERR_TIMEOUT', `The Examance API did not answer within ${Math.round(this.timeoutMs / 1000)} s; try again.`);
       throw new ApiError(0, 'ERR_NETWORK', `Cannot reach the Examance API at ${this.config.apiUrl}. Check EXAMANCE_URL / EXAMANCE_API_URL and the network.`);
     }
     if (res.ok) return res;

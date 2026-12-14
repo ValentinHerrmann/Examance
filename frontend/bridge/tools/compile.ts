@@ -22,7 +22,8 @@ export function registerCompileTools(ctx: ToolContext, deps: CompileDeps): void 
       (args) => answer(ctx, 'compile_exercise', () => compileExercise(deps, { exerciseId: args.exercise_id, latexBody: args.latex_body, name: args.name, solution: args.solution, savePdf: args.save_pdf, pdfPath: args.pdf_path })),
     );
   }
-  if (has(ctx, 'exams:read')) {
+  // An exam compiles its exercises' resources and library MC members, which are read with exercises:read.
+  if (has(ctx, 'exams:read') && has(ctx, 'exercises:read')) {
     ctx.server.registerTool(
       'compile_exam',
       {

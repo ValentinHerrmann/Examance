@@ -11,7 +11,7 @@ import { sealRecord, SCORE_CODEC } from '#lib/crypto/recordCodec';
 import { scoreToApi } from '#lib/repositories/resultMapping';
 import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import { loadExam, loadScores, loadSubmissions } from '../results';
-import { openScan } from '../scanAccess';
+import { readStrokes } from '../scanAccess';
 import { answer, idPart, studentScopeBlocked } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -122,12 +122,12 @@ export async function writeAgentRows(ctx: StudentContext, examId: string, submis
   await ctx.api.put(`/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores`, { scores: sealed.map(scoreToApi) });
 }
 
-/** Exercises whose stamps on the scan add up to other points than the suggestion; empty without the scans:read permission or a scan. */
+/** Exercises whose stamps on the scan add up to other points than the suggestion (the mark layer only, never the scan); empty without the scans:read permission. */
 async function stampDisagreements(ctx: StudentContext, examId: string, subId: string, own: ExerciseRecord[], records: ExerciseScoreRecord[]) {
   if (!ctx.requested.has('scans:read') || studentScopeBlocked(ctx, 'scans:read')) return [];
   let strokes: VectorStroke[];
   try {
-    strokes = (await openScan(ctx, examId, subId)).strokes;
+    strokes = await readStrokes(ctx, examId, subId);
   } catch {
     return [];
   }

@@ -116,7 +116,7 @@ export function registerRubricTools(ctx: ToolContext): void {
         return brief(await api.post('/criterion-sheets', { name: name ?? `${sheet.name} (copy)`.slice(0, 200), content: sheet.content }));
       }),
     );
-    server.registerTool('rubric_delete', { title: 'Delete a criterion sheet', description: 'Moves a sheet to the trash (restorable there).', inputSchema: { sheet_id: z.string() } }, ({ sheet_id }) =>
+    server.registerTool('rubric_delete', { title: 'Delete a criterion sheet', description: 'Moves a sheet to the trash (restorable there).', inputSchema: { sheet_id: z.string() }, annotations: { destructiveHint: true } }, ({ sheet_id }) =>
       answer(ctx, 'rubric_delete', async () => {
         await api.delete(`/criterion-sheets/${idPart(sheet_id)}`, trashHeaders({ group: newTrashGroup() }));
         return { deleted: sheet_id };

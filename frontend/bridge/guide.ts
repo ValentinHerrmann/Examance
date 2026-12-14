@@ -17,7 +17,7 @@ const TOOL_RULES = String.raw`# Working with Examance
 - exercise_delete moves an exercise to the trash (restorable for 7 days). Exams cannot be deleted from here.
 - exam_add_items and exam_remove_items change single positions of one exam version; exam_set_exercises replaces the whole list. Read the exam with exam_get first.
 - exam_add_version adds group B–D or a retake, filled with equal-points variants; check its structure warnings.
-- Files: exercise_resource_add uploads PNG/JPG/PDF and compile/pdf_path writes PDFs, both only under the working directory.
+- Files: exercise_resource_add uploads PNG/JPG/PDF and compile/pdf_path writes PDFs, both only under the working directory or the connector's cache folder.
 - Shared exercises are read-only: copy one with shared_copy before adding it to an exam.
 - Use exercises_get for several exercises at once instead of many exercise_get calls.
 - Print layout, students, scanning and grading happen in the app.`;
@@ -68,7 +68,7 @@ Points are BE (Bewertungseinheiten). Place marks with annotations_set, by tool i
 - MC questions are read from the scan and locked for you (locked_for_ai); never mark them.
 
 ## 3. Grading principles
-- Rubric: the exercise's solution in its LaTeX (the \\Loesung… parts, the BE per part) is the Erwartungshorizont. Read it with exercise_get or exam_get (these need the "Read exercises" and "Read exams" permissions; ask the teacher for them when they are missing). The maximum points per exercise and part come from results_get.
+- Rubric: the exercise's solution in its LaTeX (the \\Loesung… parts, the BE per part) is the Erwartungshorizont. Read it with results_get and latex: true (or exercise_get). The maximum points per exercise and part come from results_get too.
 - No double penalty: an error costs points once. Mark a repetition wf and a consequence ff, and give the points for correct work built on the wrong value.
 - Grade strictly against the sample solution. It is the measure, not your own impression of the answer. Before marking an exercise, list what the solution requires for each BE: results, but also every intermediate step, calculation, explanation or representation it shows, and what the exercise text demands ("Rechenweg", "begründe", "stelle dar, wie der Wert zustande kommt", "gib an"). Then check the answer against that list, element by element.
 - A correct result without a required step earns only the BE for the result, never the BE for the step. Example: the solution expects "42 * 1 + 42 = 84" and the exercise asks to show how the value came about; the student wrote only "84": the BE for the result, not the one for the way, and a missing stamp with "Rechenweg?" beside it. Full points only when every element of the list is there.
@@ -113,7 +113,7 @@ The connector renders the scan and checks every new mark against the student's w
 - Graded PDFs of the student stay blocked until the teacher confirms or changes it.
 
 ## 7. Workflow
-1. Check your tools: without exercise_get or exam_get (the "Read exercises" and "Read exams" permissions), ask the teacher for them, or grade from the scan only and say so in note.
+1. Read the rubric with results_get and latex: true once per version. When an exercise comes back without latex_body (an exam imported without its LaTeX), ask the teacher for the sample solution, or grade from the scan only and say so in note.
 2. Call results_get: skip every exercise with locked_for_ai: true (the teacher graded or confirmed it, or it is an MC question). A part can be locked on its own (parts[].locked_for_ai) when the teacher confirmed only that part: leave it alone. Your writes to it fail with already_confirmed.
 3. Read the exercises' LaTeX (rubric, BE per part) and build the element list for each exercise and part (section 3) before you look at the first answer.
 4. Read the teacher's style: annotations_get on submissions the teacher already graded (by: teacher) shows where they put stamps and how they word comments. Match it.

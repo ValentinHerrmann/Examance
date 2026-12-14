@@ -9,7 +9,7 @@ import { addGroup, makeGroups, moveSlot, moveStudent, removeGroup, setSlot, shuf
 import { newRubricItems, rubricEntryValue, withPlan } from '#lib/gradebook/sheetUse';
 import { RUBRIC_TYPES, activeIds, entryOf, isMember, loadCourseBook, loadCourses, loadMembers, planOf, putEntry, putItem, schemeOf, useItems, useRows, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
-import { registerSheetUseTools } from './sheetUses';
+import { registerSheetUseTools, saveColumns } from './sheetUses';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 const nameOf = (book: CourseBook, sid: string) => book.members.find((m) => m.student.id === sid)?.student.studentName ?? `Student ${sid.slice(0, 8)}`;
@@ -322,9 +322,10 @@ function registerWriteTools(ctx: StudentContext): void {
             throw new Error(`change ${i + 1} (${op.op}): ${err instanceof Error ? err.message : String(err)}; nothing was saved`);
           }
         });
-        const next = items.map((item) => ({ item, next: withPlan(item, plan) }));
-        for (const { item, next: changed } of next) if (changed) await putItem(ctx, ctx.keys, changed, item.updatedAt); // NOSONAR: one column at a time
-        const saved = items.map((item, i) => next[i].next ?? item);
+        const next = items.map((item) => withPlan(item, plan));
+        // The keeper re-checks the columns first and names what was saved when a later column fails.
+        await saveColumns(ctx, items, next.filter((n): n is GradeItemRecord => n !== null), [], false);
+        const saved = items.map((item, i) => next[i] ?? item);
         return { plan: useRows({ ...book, items: saved }, saved).map((r) => slotOut(book, r)) };
       }),
   );

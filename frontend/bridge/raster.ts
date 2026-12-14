@@ -50,6 +50,7 @@ export async function renderPages(config: BridgeConfig, pdf: Uint8Array, pages: 
   const m = await pdfium(config);
   const heap = m.pdfium as unknown as { HEAPU8: Uint8Array; wasmExports: { malloc(n: number): number; free(p: number): void } };
   const ptr = heap.wasmExports.malloc(pdf.length);
+  if (!ptr) throw new Error('PDF renderer: out of memory for the scan');
   heap.HEAPU8.set(pdf, ptr);
   const doc = m.FPDF_LoadMemDocument(ptr, pdf.length, '');
   const out = new Map<number, Raster>();
@@ -61,6 +62,10 @@ export async function renderPages(config: BridgeConfig, pdf: Uint8Array, pages: 
       const width = Math.max(1, Math.round(size.width));
       const height = Math.max(1, Math.round(size.height));
       const bitmap = m.FPDFBitmap_CreateEx(width, height, BGRA, 0, 0);
+      if (!bitmap) {
+        m.FPDF_ClosePage(page);
+        throw new Error(`PDF renderer: out of memory for page ${number}`);
+      }
       try {
         m.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xffffffff);
         m.FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, REVERSE_BYTE_ORDER);
