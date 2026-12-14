@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -14,8 +14,9 @@ from app.database import Base
 
 class MaintenanceWindow(Base):
     __tablename__ = "maintenance_window"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_maintenance_window_singleton"),)
 
-    # Always 1: there is at most one window, a new start replaces it.
+    # Always 1 (checked): there is at most one window, a new start replaces it.
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)  # manual | deployment

@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, func
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -17,6 +17,15 @@ def _now() -> datetime:
 
 class CriterionSheet(Base):
     __tablename__ = "criterion_sheets"
+    # Partial index on shared sheets (migration 0095); declared so autogenerate keeps it.
+    __table_args__ = (
+        Index(
+            "ix_criterion_sheets_shared",
+            "is_public",
+            postgresql_where=text("is_public"),
+            sqlite_where=text("is_public"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     teacher_id: Mapped[uuid.UUID] = mapped_column(
@@ -28,7 +37,7 @@ class CriterionSheet(Base):
         Boolean, nullable=False, default=False, server_default="false"
     )
     # Fork provenance: the direct parent, no FK on purpose (the source may go); a fork may be shared (#251).
-    copied_from_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    copied_from_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
     synced_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # The network root at fork time (no FK); used only when the parent chain is cut (services/fork_network.py).
     network_root_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

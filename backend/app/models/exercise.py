@@ -50,7 +50,7 @@ class Exercise(Base):
     is_public: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
     shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Copy provenance for resync. No FK on purpose: the source's deletion never reaches a copy. `synced_fingerprint` is the content at the last sync, when source and copy were identical.
-    copied_from_exercise_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    copied_from_exercise_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
     synced_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # The code was withheld: imported from another teacher's results-only archive. Name, points and answer key are present so scans and scores grade as usual; there is nothing to compile.
     code_withheld: Mapped[bool] = mapped_column(
