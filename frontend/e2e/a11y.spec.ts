@@ -16,6 +16,8 @@ for (const theme of THEMES) {
     const failures: string[] = [];
     for (const route of mainRoutes(examId)) {
       await visit(page, route.path);
+      // EmbedPDF's loading message pulses its opacity, so a scan while a PDF still loads measured a random animation frame.
+      await expect(page.locator('embedpdf-container .animate-pulse')).toHaveCount(0, { timeout: 30_000 });
       let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
       for (const selector of THIRD_PARTY) builder = builder.exclude(selector);
       const { violations } = await builder.analyze();

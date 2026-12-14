@@ -109,6 +109,8 @@ class ExerciseCreate(BaseModel):
 
 
 class ExerciseUpdate(BaseModel):
+    """In PATCH, absent or null fields keep the stored value, an empty string clears topic, grade, subject or variant key, and correct_answers replaces the answer key as sent."""
+
     name: str | None = Field(default=None, max_length=200)
     topic_tag: str | None = Field(default=None, max_length=200)
     grade: str | None = Field(default=None, max_length=50)
@@ -123,6 +125,8 @@ class ExerciseUpdate(BaseModel):
 
 
 class ExerciseGroupUpdate(BaseModel):
+    """Absent or null fields keep the stored value; an empty string clears topic, grade or subject of the group and every variant."""
+
     name: str | None = Field(default=None, max_length=200)
     topic_tag: str | None = Field(default=None, max_length=200)
     grade: str | None = Field(default=None, max_length=50)

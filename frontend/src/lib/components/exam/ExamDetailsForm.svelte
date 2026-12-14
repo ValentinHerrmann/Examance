@@ -10,6 +10,7 @@
   import { sessionStore } from "#lib/stores/session";
   import { mapApiToExamRecord } from "#lib/exam/examMapping";
   import { retentionError } from "#lib/exam/retention";
+  import { retentionWindow } from "#lib/stores/capabilities";
   import { exerciseTopicSuggestions } from "#lib/utils/examLabel";
   import ExamMetadataEditor from "#lib/components/exam/ExamMetadataEditor.svelte";
 
@@ -81,7 +82,7 @@
     // Taken at the start: edits typed during the request stay unsaved and schedule the next save.
     const values = sent($state.snapshot(edit));
     // The field shows why; the stored date stays until a valid one replaces it.
-    if (retentionError(values.retentionUntil)) values.retentionUntil = saved.retentionUntil;
+    if (retentionError(values.retentionUntil, retentionWindow())) values.retentionUntil = saved.retentionUntil;
     if (JSON.stringify(values) === JSON.stringify(saved)) return;
     // Sent even when empty: "" is how the server learns the topic was cleared.
     const raw = await api.patch<ExamApi>(
