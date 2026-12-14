@@ -40,6 +40,13 @@ export function effectiveGradingKey(
   return keyConfig;
 }
 
+/** Whether hand-edited cutoffs make a usable key: each between 0 and 100, best grade first, falling strictly. */
+export function cutoffsValid(cutoffs: readonly GradeCutoff[]): boolean {
+  return cutoffs.every(
+    (c, i) => Number.isFinite(c.minPercentage) && c.minPercentage >= 0 && c.minPercentage <= 100 && (i === 0 || c.minPercentage < cutoffs[i - 1].minPercentage)
+  );
+}
+
 /** Best grade first. */
 function sortedCutoffs(cutoffs: GradeCutoff[]): GradeCutoff[] {
   return [...cutoffs].sort((a, b) => b.minPercentage - a.minPercentage);

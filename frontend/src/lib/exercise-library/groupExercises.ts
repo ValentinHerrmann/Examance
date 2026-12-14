@@ -53,6 +53,16 @@ export function variantPoints(source: VariantMember | ExerciseRecord): number {
   return parseExerciseScore(ex.latexBody || "") || ex.maxPoints || 0;
 }
 
+/** The variant key `key` takes in `group`: unchanged when free, else the first free "key (n)"; a missing key counts as `_General`. */
+export function freeVariantKey(key: string | undefined, group: ExerciseGroup): string | undefined {
+  const taken = new Set(group.allMembers.map((m) => m.ex.variantKey || "_General"));
+  const base = key || "_General";
+  if (!taken.has(base)) return key;
+  let n = 2;
+  while (taken.has(`${base} (${n})`)) n++;
+  return `${base} (${n})`;
+}
+
 /** Current members bucketed by variant key, `_General` first, newest version first inside each variant. */
 function sortedVariantsOf(currentMembers: ExerciseRecord[]): Map<string, VariantMember[]> {
   const variants = new Map<string, VariantMember[]>();

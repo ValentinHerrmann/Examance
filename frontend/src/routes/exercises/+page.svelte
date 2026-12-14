@@ -97,9 +97,8 @@
   let isLoading = $state(false);
   let loadAgain = false;
   let errorMsg = $state("");
-  let isLocalFallback = $state(false);
-  /** Sharing UI (tabs, menu, sync status) needs the capability and a live server. */
-  let sharingAvailable = $derived(sharingEnabled && !isLocalFallback);
+  /** Sharing UI (tabs, menu, sync status) needs the capability. */
+  let sharingAvailable = $derived(sharingEnabled);
   /** A deep link (`?view=proposals`) must not strand the user on a view without its tab bar. */
   let activeView = $derived(sharingAvailable ? view : "own");
 
@@ -218,7 +217,7 @@
     await awaitSessionReady();
     errorMsg = "";
     try {
-      ({ exercises, localFallback: isLocalFallback } = await loadLibraryExercises(get(sessionStore).sessionKey));
+      exercises = await loadLibraryExercises(get(sessionStore).sessionKey);
     } catch (err: any) {
       errorMsg = failText(err, "exercises.page.loadFailed");
     }
@@ -380,9 +379,6 @@
     {/snippet}
   </PageHeader>
 
-  {#if isLocalFallback}
-    <Alert severity="danger" class="mb-3 xl:mb-6">{$t("exercises.page.localFallback")}</Alert>
-  {/if}
   {#if errorMsg}
     <Alert severity="danger" class="mb-3 xl:mb-6">{errorMsg}</Alert>
   {/if}

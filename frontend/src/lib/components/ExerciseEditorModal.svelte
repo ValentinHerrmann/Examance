@@ -274,8 +274,8 @@
   }
 
   async function handleSaveExercise() {
-    // Imported without code: there is nothing to edit, and a save would turn the exercise into an empty one.
-    if (editingExercise?.codeWithheld) {
+    // Imported without code (edited or as a version base): there is nothing to edit, and a save would store an empty exercise.
+    if (baseRecord?.codeWithheld) {
       errorMsg = translate("exam.resultsOnly.noEdit");
       return;
     }
@@ -554,7 +554,7 @@
 
 {#snippet saveFooter()}
   <Button variant="outlined" severity="secondary" onClick={dirtyClose.request}>{$t("common.cancel")}</Button>
-  <Button onClick={handleSaveExercise} disabled={isSaving || !!editingExercise?.codeWithheld}>
+  <Button onClick={handleSaveExercise} disabled={isSaving || !!baseRecord?.codeWithheld}>
     {saveLabel}
   </Button>
 {/snippet}

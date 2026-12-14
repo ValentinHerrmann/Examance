@@ -559,6 +559,7 @@ export const exam = {
         gradeLabel: 'Note {grade}',
         from: 'Ab',
         cutoffLabel: 'Mindestprozentsatz für Note {grade}',
+        invalidCutoffs: 'Jede Note braucht einen niedrigeren Prozentsatz als die Note darüber, zwischen 0 und 100 %. Der Schlüssel wird gespeichert, sobald das stimmt.',
     },
     resultsOnly: {
         badge: 'Nur Ergebnisse',

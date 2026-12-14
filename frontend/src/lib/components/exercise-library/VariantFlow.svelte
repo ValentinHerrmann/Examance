@@ -15,6 +15,7 @@
 
   let isOpen = $state(false);
   let error = $state("");
+  let saving = $state(false);
   let baseEx: ExerciseRecord | null = $state.raw(null);
   let variantKey = $state("");
   let variantLatexBody = $state("");
@@ -40,13 +41,14 @@
   }
 
   async function save() {
+    if (!baseEx || saving) return;
     error = "";
-    if (!baseEx) return;
     if (!variantKey.trim()) {
       error = translate("exercises.page.variantKeyRequired");
       return;
     }
 
+    saving = true;
     try {
       // The variant's own answer key, read from its LaTeX; the server would otherwise copy the base's.
       const answers = serializeMcAnswers({ ...baseEx, latexBody: variantLatexBody });
@@ -60,6 +62,8 @@
       await onSaved();
     } catch (err: any) {
       error = translate("exercises.page.variantCreateFailed", { message: err.message });
+    } finally {
+      saving = false;
     }
   }
 </script>
@@ -71,6 +75,7 @@
   bind:variantKey
   bind:variantLatexBody
   showConfirmClose={dirtyClose.confirming}
+  {saving}
   onRequestClose={dirtyClose.request}
   onSave={save}
   onForceCloseConfirm={dirtyClose.force}

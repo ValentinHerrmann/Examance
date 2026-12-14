@@ -1,18 +1,14 @@
 <script lang="ts">
   import { compareText } from "#lib/utils/listSort";
   import { untrack } from "svelte";
-  import { get } from "svelte/store";
-  import { db } from "#lib/db/db";
-  import { sessionStore } from "#lib/stores/session";
   import type { ExerciseRecord } from "#lib/db/schema";
-  import { encryptExercise, loadExercisesEncrypted } from "#lib/db/dbEncryption";
+  import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
+  import { exerciseRepository } from "#lib/repositories/exerciseRepository";
   import { api, apiErrorMessage } from "#lib/api/client";
   import { parseExerciseScore } from "#lib/latex/scoreParser";
   import { normalizeMcExercise, serializeMcAnswers } from "#lib/grading/mcExerciseHash";
-  import { isServerBacked } from "#lib/utils/serverBacked";
   import { createDirtyClose } from "#lib/utils/dirtyClose.svelte";
   import { translate } from "#lib/i18n";
-  import { emitAllExamsChanged } from "#lib/stores/examChanges";
   import ExerciseDiffModal from "./ExerciseDiffModal.svelte";
 
   interface Props {
@@ -60,46 +56,16 @@
   export async function open(ex: ExerciseRecord) {
     error = "";
     let groupExs: ExerciseRecord[] = [];
-    const key = get(sessionStore).sessionKey;
 
-    if (isServerBacked()) {
+    if (ex.exerciseGroupId) {
       try {
-        if (ex.exerciseGroupId) {
-          const remoteExs = (await api.get(`/exercises?group_id=${ex.exerciseGroupId}&current_only=false`)) as any[];
-          groupExs = remoteExs.map((e: any) => ({
-            id: e.id,
-            teacherId: e.teacher_id,
-            name: e.name,
-            topicTag: e.topic_tag,
-            grade: e.grade || undefined,
-            subject: e.subject || undefined,
-            latexBody: e.latex_body,
-            maxPoints: e.max_points,
-            version: e.version || 1,
-            questionType: e.question_type || "free_text",
-            penalty: e.penalty || 0,
-            exerciseGroupId: e.exercise_group_id || undefined,
-            variantKey: e.variant_key || undefined,
-            isCurrent: e.is_current,
-          }));
-        }
+        const remoteExs = await api.get<any[]>(`/exercises?group_id=${encodeURIComponent(ex.exerciseGroupId)}&current_only=false`, { silentError: true });
+        groupExs = remoteExs.map(mapApiToExerciseRecord);
       } catch (err) {
         console.warn("Failed to fetch group exercises for diff:", err);
-      }
-    }
-
-    if (groupExs.length === 0) {
-      try {
-        const allLocal = await loadExercisesEncrypted(key);
-        if (ex.exerciseGroupId) {
-          groupExs = allLocal.filter((e) => e.exerciseGroupId === ex.exerciseGroupId);
-        }
-        if (groupExs.length === 0) {
-          groupExs = allLocal.filter((e) => (e.name && ex.name && e.name === ex.name) || e.id === ex.id);
-        }
-      } catch (err) {
-        console.warn("Failed to load local exercises for diff:", err);
         error = apiErrorMessage(err, translate("exercises.page.loadFailed"));
+        // Older versions need the server; the library's current variants still diff.
+        groupExs = exercises.filter((e) => e.exerciseGroupId === ex.exerciseGroupId);
       }
     }
 
@@ -135,8 +101,6 @@
     error = "";
     try {
       const updatedMaxPoints = parseExerciseScore(latex);
-      const key = get(sessionStore).sessionKey;
-
       // The answer key follows the edited LaTeX, or the stored one would score the old options.
       const updatedRecord: ExerciseRecord = normalizeMcExercise({
         ...ex,
@@ -146,12 +110,7 @@
       });
       const answers = serializeMcAnswers(updatedRecord);
 
-      if (isServerBacked()) {
-        await api.patch(`/exercises/${ex.id}`, { latex_body: latex, max_points: updatedMaxPoints, ...(answers ? { correct_answers: answers } : {}) });
-      }
-
-      await db.exercises.put(await encryptExercise(updatedRecord, key));
-      emitAllExamsChanged();
+      await exerciseRepository.update(ex.id, { latex_body: latex, max_points: updatedMaxPoints, ...(answers ? { correct_answers: answers } : {}) });
       await onSaved();
     } catch (err: any) {
       error = translate(

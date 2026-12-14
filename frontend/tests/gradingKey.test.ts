@@ -5,6 +5,7 @@ import {
   gradeColorForPercentage,
   cutoffThreshold,
   calculatePassRate,
+  cutoffsValid,
   DEFAULT_CUTOFFS_LINEAR_50,
 } from '../src/lib/analytics/gradingKey';
 import type { GradingKeyConfig } from '../src/lib/db/schema';
@@ -124,5 +125,21 @@ describe('calculatePassRate', () => {
       ],
     };
     expect(calculatePassRate([90, 10], letters)).toBeNull();
+  });
+});
+
+describe('cutoffsValid (issue #469)', () => {
+  const key = (...p: number[]) => p.map((minPercentage, i) => ({ grade: String(i + 1), label: '', minPercentage }));
+
+  it('accepts the presets', () => {
+    expect(cutoffsValid(DEFAULT_CUTOFFS_LINEAR_50)).toBe(true);
+  });
+
+  it('rejects cutoffs out of order, equal, out of range or not a number', () => {
+    expect(cutoffsValid(key(80, 90, 0))).toBe(false);
+    expect(cutoffsValid(key(80, 80, 0))).toBe(false);
+    expect(cutoffsValid(key(120, 50, 0))).toBe(false);
+    expect(cutoffsValid(key(80, 50, -5))).toBe(false);
+    expect(cutoffsValid(key(80, Number.NaN, 0))).toBe(false);
   });
 });

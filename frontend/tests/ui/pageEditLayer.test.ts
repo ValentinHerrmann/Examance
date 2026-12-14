@@ -39,3 +39,16 @@ describe('PageEditLayer drags (issue #356)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('PageEditLayer cursor (issue #469)', () => {
+  it('clears the text cursor on the host when it is destroyed', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const locate = async () => null;
+    const { unmount } = render(PageEditLayer, { host, locate, scroller: () => null, version: 0, edit: { onDrag: () => {}, onText: () => {} } });
+    await tick();
+    expect(host.style.cursor).toBe('text');
+    unmount();
+    expect(host.style.cursor).toBe('');
+  });
+});

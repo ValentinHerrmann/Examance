@@ -100,7 +100,7 @@ export class EditorSession {
   /** The explicit save (a new exercise, or a new version of `versionBase`): writes it, copies group metadata to the sisters, then moves the staged set onto it, which for a new version is the base version's files plus anything added here. */
   async save(draft: ExerciseDraft, versionBase: ExerciseRecord | null, key: CryptoKey | null): Promise<{ exercise: ExerciseRecord; isNewVersion: boolean }> {
     if (versionBase) {
-      const exercise = await writeNewVersion(versionBase, draft, key);
+      const exercise = await writeNewVersion(versionBase, draft);
       await this.commitAfterSave(exercise.id, key);
       return { exercise, isNewVersion: true };
     }

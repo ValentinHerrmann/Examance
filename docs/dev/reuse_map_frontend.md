@@ -91,6 +91,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Default `Badge` size for one region → `ui/BadgeScope` (the card's chip row).
 - Text order in lists people read → `compareText` (`utils/listSort.ts`, natural, case-insensitive); byte-stable order (hashes, fingerprints, cache keys) → `compareCodeUnits` (`utils/compare.ts`); a bare `sort()` is a Sonar bug (S2871).
 - Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
+- Writing an existing library exercise → `exerciseRepository.update(id, patch)` (one PATCH, queued offline; never `save()`, whose create POST answers 409 first); a free variant key in a target group (moves) → `exercise-library/groupExercises.ts` `freeVariantKey` (#469).
 - Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
 - Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.
 - A deadline on a request that must not hold a page on a spinner → `utils/withinTime.ts`.

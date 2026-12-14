@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 const get = vi.fn();
 vi.mock("../src/lib/api/client", () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
-vi.mock("../src/lib/utils/serverBacked", () => ({ isServerBacked: () => true }));
 
 const { loadExamUsage } = await import("../src/lib/exercise-library/examUsage");
 

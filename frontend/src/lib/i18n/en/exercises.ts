@@ -11,7 +11,6 @@ export const exercises: Translations['exercises'] = {
         filtersTitle: 'Filters',
         showFilters: 'Show filters',
         loadFailed: 'Failed to load exercise library.',
-        localFallback: 'Your exercises could not be loaded from the server. Showing what is stored locally — this may not be everything. Sign in again or try later.',
         groupNameRequired: 'Group name is required.',
         groupSaveFailed: 'Failed to save group metadata: {message}',
         regroupFailed: 'Regrouping failed: {message}',

@@ -561,6 +561,7 @@ export const exam: Translations['exam'] = {
         gradeLabel: 'Grade {grade}',
         from: 'From',
         cutoffLabel: 'Minimum percentage for grade {grade}',
+        invalidCutoffs: 'Each grade needs a lower percentage than the grade above it, between 0 and 100 %. The key is saved once that holds.',
     },
     resultsOnly: {
         badge: 'Results only',

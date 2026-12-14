@@ -9,7 +9,6 @@ export const exercises = {
         filtersTitle: 'Filter',
         showFilters: 'Filter anzeigen',
         loadFailed: 'Aufgabenbibliothek konnte nicht geladen werden.',
-        localFallback: 'Ihre Aufgaben konnten nicht vom Server geladen werden. Es wird angezeigt, was lokal vorliegt — das ist möglicherweise nicht alles. Melden Sie sich erneut an oder versuchen Sie es später noch einmal.',
         groupNameRequired: 'Gruppenname ist erforderlich.',
         groupSaveFailed: 'Gruppenmetadaten konnten nicht gespeichert werden: {message}',
         regroupFailed: 'Umgruppierung fehlgeschlagen: {message}',

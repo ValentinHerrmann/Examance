@@ -13,6 +13,8 @@
     variantKey?: string;
     variantLatexBody?: string;
     showConfirmClose?: boolean;
+    /** The variant is being created: the button waits, so a second click cannot create a second one. */
+    saving?: boolean;
     onRequestClose: () => void;
     onSave: () => void;
     onForceCloseConfirm: () => void;
@@ -26,6 +28,7 @@
     variantKey = $bindable(""),
     variantLatexBody = $bindable(""),
     showConfirmClose = false,
+    saving = false,
     onRequestClose,
     onSave,
     onForceCloseConfirm,
@@ -61,7 +64,7 @@
 
   {#snippet footer()}
     <Button variant="outlined" severity="secondary" onClick={onRequestClose}>{$t("common.cancel")}</Button>
-    <Button onClick={onSave}>{$t("exercises.variantModal.saveButton")}</Button>
+    <Button onClick={onSave} loading={saving}>{$t("exercises.variantModal.saveButton")}</Button>
   {/snippet}
 </Modal>
 
