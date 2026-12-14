@@ -453,7 +453,8 @@
       uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
-      const message = err instanceof IngestStopped ? translate(`scanning.status.stopped.${err.reason}`) : err instanceof Error ? err.message : String(err);
+      let message = err instanceof Error ? err.message : String(err);
+      if (err instanceof IngestStopped) message = translate(`scanning.status.stopped.${err.reason}`);
       statusText = translate("scanning.status.failed", { message });
     } finally {
       // Always, so a failed upload never leaves the panel disabled (F9).

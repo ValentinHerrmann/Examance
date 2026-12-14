@@ -40,7 +40,7 @@ describe('scan PDFs (issue #220)', () => {
     scan.addPage();
     await attachOriginals(lib, scan, [{ doc: original, index: 0 }], stored);
     const files = readAttachments(lib, await lib.PDFDocument.load(await scan.save()));
-    expect(files.map((f) => f.name).sort()).toEqual([ORIGINAL_SCAN_NAME, 'notes.pdf'].sort());
+    expect(files.map((f) => f.name).sort((a, b) => a.localeCompare(b))).toEqual([ORIGINAL_SCAN_NAME, 'notes.pdf'].sort((a, b) => a.localeCompare(b)));
     expect((await lib.PDFDocument.load(files.find((f) => f.name === ORIGINAL_SCAN_NAME)!.bytes)).getPageCount()).toBe(2);
   });
 

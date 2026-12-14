@@ -39,7 +39,8 @@
       onChanged();
     } catch (err) {
       console.error("Changing the submission's version failed:", err);
-      const message = err instanceof VersionRereadFailed ? translate("versions.scan.rereadFailed") : err instanceof Error ? err.message : String(err);
+      let message = err instanceof Error ? err.message : String(err);
+      if (err instanceof VersionRereadFailed) message = translate("versions.scan.rereadFailed");
       error = translate("versions.scan.changeFailed", { message });
       e.currentTarget.value = current;
     } finally {
