@@ -61,7 +61,7 @@ describe('annotations_set while the teacher grades', () => {
     io.loadScores.mockResolvedValue([]);
     io.writeLayer.mockResolvedValueOnce(false).mockResolvedValue(true);
     const res = await annotationsSet();
-    expect(res.isError).toBe(false);
+    expect(res.isError).toBeUndefined();
     expect(io.writeAgentRows).toHaveBeenCalledTimes(1);
     expect(io.writeAgentRows.mock.calls[0][3]).toMatchObject([{ exerciseId: EX.id, score: 1, omrMeta: { source: 'agent' } }]);
   });

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const linkDelete = vi.fn().mockResolvedValue(0);
-const linkPut = vi.fn().mockResolvedValue(undefined);
+const { linkDelete, linkPut } = vi.hoisted(() => ({
+  linkDelete: vi.fn().mockResolvedValue(0),
+  linkPut: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('../src/lib/api/client', () => ({ api: { get: vi.fn() } }));
