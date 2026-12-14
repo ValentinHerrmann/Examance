@@ -21,36 +21,27 @@ export interface ExamStructure {
 }
 
 export const examRepository = {
-    /** An exam's exercise links and MC groups from whichever store owns them. `mapApiToExamRecord` drops `exercises`/`mc_groups` and the local tables can be empty (e.g. after a lock), so this fetches from the server and only falls back to the local mirror when that fails. */
+  /** An exam's exercise links and MC groups from the server; a failed read throws, since archive and export must never pack a stale or empty local mirror. */
   async getStructure(examId: string): Promise<ExamStructure> {
-    const local = async () => ({
-      links: await db.examExercises.where('examId').equals(examId).toArray(),
-      mcGroups: await db.examMcGroups.where('examId').equals(examId).toArray(),
-    });
-    try {
-      const remote = (await api.get<any>(`/exams/${examId}`, { silentError: true })) as any;
-      return {
-        links: (remote.exercises ?? []).map((e: any, idx: number) => ({
-          examId,
-          versionId: e.version_id,
-          exerciseId: e.id,
-          orderIndex: e.order_index ?? idx + 1,
-          mcGroupId: e.mc_group_id ?? undefined,
-          subIndex: e.sub_index ?? undefined,
-        })),
-        mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
-          id: g.id,
-          examId,
-          versionId: g.version_id,
-          title: g.title,
-          scoringText: g.scoring_text,
-          orderIndex: g.order_index ?? idx + 1,
-        })),
-      };
-    } catch {
-      // Hybrid keeps a usable local mirror; all-server has nothing better.
-      return local();
-    }
+    const remote = (await api.get<any>(`/exams/${examId}`, { silentError: true })) as any;
+    return {
+      links: (remote.exercises ?? []).map((e: any, idx: number) => ({
+        examId,
+        versionId: e.version_id,
+        exerciseId: e.id,
+        orderIndex: e.order_index ?? idx + 1,
+        mcGroupId: e.mc_group_id ?? undefined,
+        subIndex: e.sub_index ?? undefined,
+      })),
+      mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
+        id: g.id,
+        examId,
+        versionId: g.version_id,
+        title: g.title,
+        scoringText: g.scoring_text,
+        orderIndex: g.order_index ?? idx + 1,
+      })),
+    };
   },
 
   async getAll(key: CryptoKey | null): Promise<ExamRecord[]> {

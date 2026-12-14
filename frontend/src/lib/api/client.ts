@@ -193,6 +193,26 @@ function encodeBody(body: unknown, headers: Record<string, string>): BodyInit | 
   return JSON.stringify(body);
 }
 
+/** A request that got no usable response (unreachable, blocked by CORS, or timed out). */
+function networkError(silentError: boolean | undefined): ApiError {
+  const netErr = new ApiError(
+    0,
+    'ERR_NETWORK',
+    'No response from the server. It may be unreachable, or it rejected the request before answering.'
+  );
+  if (!silentError) {
+    httpErrorStore.showError(netErr.status, netErr.message, netErr.code);
+  }
+  return netErr;
+}
+
+/** A response whose timer still runs: the caller cancels it once the body is read, so a stalled body times out too. */
+interface SentRequest {
+  response: Response;
+  signal: AbortSignal;
+  cancel: () => void;
+}
+
 /** One fetch attempt, used for the first try and the retry after a refresh alike, so both fail as ERR_NETWORK. */
 async function sendOnce(
   method: string,
@@ -201,7 +221,7 @@ async function sendOnce(
   bodyInit: BodyInit | undefined,
   timeoutMs: number,
   silentError: boolean | undefined
-): Promise<Response> {
+): Promise<SentRequest> {
   const { signal, cancel } = withTimeoutSignal(timeoutMs);
   try {
     const response = await fetch(`${getBaseUrl()}${path}`, {
@@ -212,20 +232,11 @@ async function sendOnce(
       signal,
     });
     noteMaintenanceRevision(response.headers.get('maintenance-revision'));
-    return response;
+    return { response, signal, cancel };
   } catch {
     // fetch rejects when no usable response arrived: server unreachable, a response without the CORS headers, or a timeout (AbortError, indistinguishable from a never-resolving stall).
-    const netErr = new ApiError(
-      0,
-      'ERR_NETWORK',
-      'No response from the server. It may be unreachable, or it rejected the request before answering.'
-    );
-    if (!silentError) {
-      httpErrorStore.showError(netErr.status, netErr.message, netErr.code);
-    }
-    throw netErr;
-  } finally {
     cancel();
+    throw networkError(silentError);
   }
 }
 
@@ -326,34 +337,42 @@ async function send<T>(
     return data as T;
   };
 
-  const resp = await attempt();
+  // Reads the answer under the request's own timer, which ends only here.
+  const finish = async (sent: SentRequest): Promise<T> => {
+    try {
+      if (!sent.response.ok) {
+        await handleNonOkResponse(sent.response, options.silentError);
+      }
+      noteAuthSuccess(path);
+      return await parseBody(sent.response);
+    } catch (err) {
+      if (sent.signal.aborted && !(err instanceof ApiError)) throw networkError(options.silentError);
+      throw err;
+    } finally {
+      sent.cancel();
+    }
+  };
+
+  const first = await attempt();
+  const resp = first.response;
 
   // Must come before the 401 branch (a refresh would rotate a valid token for nothing).
   if (resp.status === 403 && resp.headers.get('code') === 'ERR_MFA_ENROLLMENT_REQUIRED') {
-    await handleMfaEnrollmentRequired(resp);
+    await handleMfaEnrollmentRequired(resp).finally(first.cancel);
   }
 
   if (resp.status === 409 && resp.headers.get('code') === 'ERR_ACCOUNT_MISMATCH') {
-    await handleAccountMismatch(resp);
+    await handleAccountMismatch(resp).finally(first.cancel);
   }
 
   if (resp.status === 401 && !path.startsWith('/auth/')) {
+    first.cancel();
     await awaitSessionRefresh(options.silentError);
     // Retry original request after refresh
-    const retryResp = await attempt();
-    if (!retryResp.ok) {
-      await handleNonOkResponse(retryResp, options.silentError);
-    }
-    noteAuthSuccess(path);
-    return parseBody(retryResp);
+    return finish(await attempt());
   }
 
-  if (!resp.ok) {
-    await handleNonOkResponse(resp, options.silentError);
-  }
-
-  noteAuthSuccess(path);
-  return parseBody(resp);
+  return finish(first);
 }
 
 /** Per-call options; `headers` carries e.g. the trash group of one UI action (`X-Trash-Group`). */

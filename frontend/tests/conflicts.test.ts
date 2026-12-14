@@ -114,6 +114,20 @@ describe('applyResolutions', () => {
     expect(next.gradingReviews[0].id).not.toBe('rev-1');
   });
 
+  it("points a copied exam's gradebook settings at the copy, not the original", () => {
+    const decisions: DecisionMap = new Map([
+      ['exam-1', { id: 'exam-1', kind: 'exam', choice: 'import-as-copy' }],
+    ]);
+    const gradeItems = [
+      { id: 'item-exam', type: 'exam', courseId: 'c-1', examId: 'exam-1' },
+      { id: 'item-oral', type: 'manual', courseId: 'c-1' },
+    ];
+    const { payload: next, idMap } = applyResolutions({ ...payload(), gradeItems }, decisions);
+
+    expect(next.gradeItems[0].examId).toBe(idMap.get('exam-1'));
+    expect(next.gradeItems[1]).toEqual(gradeItems[1]);
+  });
+
   it('keeps a kept submission from dragging the archive scores in with it', () => {
     const decisions: DecisionMap = new Map([
       ['sub-1', { id: 'sub-1', kind: 'submission', choice: 'keep-existing' }],

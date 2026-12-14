@@ -44,7 +44,13 @@ async function importCourses(payload: Record<string, any>, key: CryptoKey, repor
         continue;
       }
       const fresh = { ...record, id: crypto.randomUUID() };
-      await courseRepository.save(fresh, key, { isNew: true }); // NOSONAR: as above
+      try {
+        await courseRepository.save(fresh, key, { isNew: true }); // NOSONAR: as above
+      } catch (retryErr) {
+        errors.push(`Course ${course.title}: ${(retryErr as Error).message}`);
+        bump(report, 'courses', 'failed');
+        continue;
+      }
       map.set(course.id, fresh.id);
       created.push(fresh);
       bump(report, 'courses', 'newId');
@@ -132,7 +138,13 @@ async function importStudents(payload: Record<string, any>, key: CryptoKey, repo
         continue;
       }
       const fresh = { ...record, id: crypto.randomUUID() };
-      await rosterStudentRepository.save(fresh, key); // NOSONAR: as above
+      try {
+        await rosterStudentRepository.save(fresh, key); // NOSONAR: as above
+      } catch (retryErr) {
+        errors.push(`Course student: ${(retryErr as Error).message}`);
+        bump(report, 'rosterStudents', 'failed');
+        continue;
+      }
       map.set(student.id, fresh.id);
       bump(report, 'rosterStudents', 'newId');
     }
@@ -140,7 +152,7 @@ async function importStudents(payload: Record<string, any>, key: CryptoKey, repo
   return map;
 }
 
-async function importEnrolments(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, errors: string[]): Promise<void> {
+async function importEnrolments(payload: Record<string, any>, key: CryptoKey, courses: Map<string, string>, students: Map<string, string>, report: ArchiveReport, errors: string[]): Promise<void> {
   const archived = asList<EnrolmentRecord>(payload.courseEnrolments).filter((e) => e.id && !e.decryptFailed);
   if (!archived.length) return;
   const existing = await enrolmentRepository.getAll(key);
@@ -155,8 +167,10 @@ async function importEnrolments(payload: Record<string, any>, key: CryptoKey, co
     try {
       await enrolmentRepository.save(record, key); // NOSONAR: one at a time, in archive order
       pairs.add(`${courseId}|${studentId}`);
+      bump(report, 'enrolments', moved ? 'newId' : 'created');
     } catch (err) {
       errors.push(`Course membership: ${(err as Error).message}`);
+      bump(report, 'enrolments', 'failed');
     }
   }
 }
@@ -268,7 +282,7 @@ export async function importRoster(payload: Record<string, any>, key: CryptoKey,
   const { map: courses, created } = await importCourses(payload, key, report, errors);
   const students = await importStudents(payload, key, report, errors);
   await remapCourseSeats(created, students, key, errors);
-  await importEnrolments(payload, key, courses, students, errors);
+  await importEnrolments(payload, key, courses, students, report, errors);
   const pendingExamItems = await importGradebook(payload, key, courses, students, report, errors);
   await importParticipationNotes(payload, key, courses, students, report, errors);
   for (const exam of asList<Record<string, any>>(payload.exams)) {

@@ -346,6 +346,11 @@ export function applyResolutions(
     .filter((sc) => importedSubmissions.has(sc.submissionId))
     .map((sc) => ({ ...followSubmission(sc), exerciseId: remap(sc.exerciseId) }));
 
+  // A copied exam's gradebook settings follow the copy; the original keeps its own.
+  if (Array.isArray(payload.gradeItems)) {
+    next.gradeItems = (payload.gradeItems as Row[]).map((i) => (i.examId ? { ...i, examId: remap(i.examId) } : i));
+  }
+
   next.gradingReviews = ((payload.gradingReviews ?? []) as Row[]).filter((r) => importedSubmissions.has(r.submissionId)).map(followSubmission);
 
   return { payload: next, idMap, skipped };

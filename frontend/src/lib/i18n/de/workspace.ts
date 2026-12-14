@@ -59,6 +59,7 @@ export const workspace = {
             auditLogs: 'Protokolleinträge',
             courses: 'Kurse',
             rosterStudents: 'Schüler in Kursen',
+            enrolments: 'Kursmitgliedschaften',
             grades: 'Noten',
             participationNotes: 'Mitarbeit-Einträge',
             criterionSheets: 'Bewertungsbögen',

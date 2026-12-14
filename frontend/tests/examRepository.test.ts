@@ -138,6 +138,13 @@ describe('examRepository mapping & saving', () => {
     expect(await examRepository.getAll(null)).toEqual([]);
   });
 
+  it('getStructure throws on a failed server read in hybrid mode too (archive and export never pack a stale mirror)', async () => {
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'server' });
+    (api.get as any).mockRejectedValue(new Error('rate limited'));
+
+    await expect(examRepository.getStructure('exam-1')).rejects.toThrow('rate limited');
+  });
+
   it('getById maps grading_key from server response (guards against the [id] page reload bug)', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'server' });
     (api.get as any).mockResolvedValue({

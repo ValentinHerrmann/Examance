@@ -3,6 +3,7 @@
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
+import { emitExamChanged } from '#lib/stores/examChanges';
 import { encryptReview, decryptReview } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
@@ -66,9 +67,10 @@ export const reviewRepository = {
       } catch (err) {
         enqueueOrThrow(err, path, 'PUT', toApi(sealed));
       }
-      return;
+    } else {
+      const existing = await db.gradingReviews.where('submissionId').equals(review.submissionId).first();
+      await db.gradingReviews.put({ ...sealed, id: existing?.id ?? sealed.id });
     }
-    const existing = await db.gradingReviews.where('submissionId').equals(review.submissionId).first();
-    await db.gradingReviews.put({ ...sealed, id: existing?.id ?? sealed.id });
+    emitExamChanged(examId);
   },
 };

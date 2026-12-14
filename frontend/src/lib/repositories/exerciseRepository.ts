@@ -90,12 +90,12 @@ export const exerciseRepository = {
     try {
       await api.delete(`/exercises/${id}`, { silentError: true, headers });
     } catch (err: any) {
+      // A refused delete throws here, so the exercise stays on both sides.
       enqueueOrThrow(err, `/exercises/${id}`, 'DELETE', undefined, headers);
-    } finally {
-      // The server cascades its own rows; drop the local mirror either way, or an IndexedDB fallback would bring the exercise back.
-      await db.exercises.delete(id);
-      await db.exerciseResources.where('exerciseId').equals(id).delete();
     }
+    // The server cascades its own rows; drop the local mirror after a done or queued delete, or an IndexedDB fallback would bring the exercise back.
+    await db.exercises.delete(id);
+    await db.exerciseResources.where('exerciseId').equals(id).delete();
     emitAllExamsChanged();
   },
 };

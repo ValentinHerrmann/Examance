@@ -246,13 +246,12 @@ export const exerciseResourceRepository = {
     return rows.map((r) => `${r.id}:${r.filename}:${r.byteSize}:${r.pendingUpload ? 1 : 0}`).sort(compareCodeUnits).join('|');
   },
 
-    /** Resource files for a compilation. `inline` = bytes the server can't look up (staged files); `exerciseIds` = saved exercises whose files the server loads itself (smaller request). `needBytes` forces everything inline: the WASM engine runs in the browser with no database. */
-  /** The files to export for a saved exercise: local rows when the cache has them, else the server's list. */
+  /** The files to export for a saved exercise, from the server's list: a local cache can miss files added in another browser. A failed read throws. */
   async listForExport(exerciseId: string): Promise<ExerciseResourceRecord[]> {
-    const local = await this.listLocal(exerciseId);
-    return local.length > 0 ? local : sortByName(await listOnServer(exerciseId));
+    return sortByName(await listOnServer(exerciseId));
   },
 
+  /** Resource files for a compilation. `inline` = bytes the server can't look up (staged files); `exerciseIds` = saved exercises whose files the server loads itself (smaller request). `needBytes` forces everything inline: the WASM engine runs in the browser with no database. */
   async collectForCompile(
     owners: { id: string; label?: string; staged?: boolean }[],
     key: CryptoKey | null,
