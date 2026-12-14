@@ -86,7 +86,15 @@ export class LocalEngineUnavailableError extends LocalEngineFailedError {
 /** One compiler worker, created on first use and kept for the session. Compiles are serialised via `compileQueue`; the worker keeps a few engine sessions with their checkpoints, so a second worker would only double them. */
 let worker: Worker | null = null;
 let msgIdCounter = 0;
-let compileQueue: Promise<any> = Promise.resolve();
+let compileQueue: Promise<unknown> = Promise.resolve();
+
+/** What a failed server compile throws: an `ApiError` (status, code, body with the TeX log) or a plain Error. */
+interface ServerCompileFailure {
+  status?: number;
+  code?: string;
+  message?: string;
+  body?: { log?: unknown } | null;
+}
 
 /** How long a single compile may run before we stop waiting for the worker. */
 const COMPILE_TIMEOUT_MS = 5 * 60 * 1000;
@@ -434,7 +442,8 @@ async function compileOnServer(
     const { pdfBytes, aux, synctexGz, synctexLineShift } = parseServerCompile(new Uint8Array(await pollCompileJob(jobId)));
     const synctexBytes = synctexGz ? await gunzip(synctexGz) : undefined;
     return { pdfBytes, aux, synctex: synctexBytes, synctexLineShift, usedFallback: false, engineUsed: 'server' };
-  } catch (err: any) {
+  } catch (error) {
+    const err = error as ServerCompileFailure;
     // Status 0 means the browser never got a usable response: the request was blocked, the server crashed before CORS headers were written, or the API is a different version than this build. Saying so beats "unknown error".
     if (err?.status === 0 || err?.code === 'ERR_NETWORK') {
       throw new Error(

@@ -38,6 +38,7 @@ import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
 import { mapApiToExamRecord } from "#lib/exam/examMapping";
 import { bindContext, buildExamItems, mapRemoteMcGroups, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
 import { api } from "#lib/api/client";
+import type { ExamApi } from "#lib/api/schemas";
 import { examRepository } from "#lib/repositories/examRepository";
 import { isAuthenticated } from "#lib/stores/session";
 import { effectiveLatexCompilation } from "#lib/stores/capabilities";
@@ -55,7 +56,7 @@ export async function loadExamCompileContext(examId: string, key: CryptoKey | nu
   if (get(isAuthenticated)) {
     try {
       // Silent: the local copy below is the fallback, and score boxes load this in the background (issue #187).
-      const remoteExam = (await api.get(`/exams/${examId}`, { silentError: true })) as any;
+      const remoteExam = await api.get<ExamApi>(`/exams/${examId}`, { silentError: true });
       exam = mapApiToExamRecord(remoteExam);
       exercises = remoteExam.exercises.map(mapApiToExerciseRecord);
       if (remoteExam.mc_groups && Array.isArray(remoteExam.mc_groups)) {
@@ -238,7 +239,7 @@ interface PageLinks {
 }
 
 /** Sorts one link annotation into the page's fiducials, bubbles, redo zones or score boxes; other annotations are ignored. */
-function collectOmrLink(links: PageLinks, ann: any): void {
+function collectOmrLink(links: PageLinks, ann: { subtype?: string; unsafeUrl?: string; url?: string; rect?: unknown }): void {
   if (ann.subtype !== "Link") return;
   const parsed = parseOmrUri(ann.unsafeUrl ?? ann.url ?? "");
   if (!parsed) return;

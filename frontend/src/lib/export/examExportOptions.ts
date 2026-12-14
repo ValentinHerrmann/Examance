@@ -1,5 +1,6 @@
 import type { ExportOption } from '#lib/components/export/ExportOptionsModal.svelte';
 import type { ExamVersion } from '#lib/db/schema';
+import type { TranslationKey, TranslationVars } from '#lib/i18n';
 
 /** Option keys of the per-version tiles: with several versions, the LaTeX and PDF parts cover only the ticked ones (none ticked: all, #405). */
 export const EXPORT_VERSION_PREFIX = 'version:';
@@ -14,7 +15,7 @@ export function pickVersions<T extends { id: string }>(all: readonly T[], select
 }
 
 /** The parts of an exam's raw export (modal and Archive tab); `tr` is the reactive `$t` of the caller, so a language switch updates the labels. Without `scans` (app module, issue #219) there are no graded papers to export. */
-export function examExportOptions(withheld: boolean, tr: (key: any, params?: any) => string, versions: readonly ExamVersion[] = [], scans = true): ExportOption[] {
+export function examExportOptions(withheld: boolean, tr: (key: TranslationKey, params?: TranslationVars) => string, versions: readonly ExamVersion[] = [], scans = true): ExportOption[] {
     const versionTiles: ExportOption[] =
         versions.length > 1
             ? versions.map((v) => ({
