@@ -299,7 +299,7 @@ async def test_resource_upload_size_rules_keep_their_codes(
 
     empty = await client.post(url, json={"filename": "e.png", "content_b64": ""})
     assert empty.status_code == 400
-    assert "code" not in empty.headers
+    assert empty.headers["code"] == "ERR_BAD_REQUEST"  # header only; detail text unchanged
 
     too_big = base64.b64encode(b"x" * (MAX_RESOURCE_BYTES + 1)).decode()
     big = await client.post(url, json={"filename": "big.png", "content_b64": too_big})
