@@ -3,12 +3,14 @@ import type { CourseRecord, EnrolmentRecord, RosterStudentRecord, StudentRecord 
 
 vi.mock('#lib/repositories/rosterRepository', () => ({ courseRepository: {}, enrolmentRepository: {}, rosterStudentRepository: {} }));
 vi.mock('#lib/repositories/studentRepository', () => ({ studentRepository: {} }));
+vi.mock('#lib/gdpr/rosterSubject', () => ({ eraseRosterStudent: vi.fn(async () => undefined) }));
 
 const { courseSectionYear, courseSpan, courseYearsText, nextSchoolYear, nextTitle, schoolYearText } = await import('#lib/courses/rollover');
 const { schemeFromTemplate } = await import('#lib/gradebook/schemes');
 const { formerStudents } = await import('#lib/courses/retentionReminder');
 const { planExamSync, resetOverrides } = await import('#lib/courses/examSync');
-const { asListRow, deleteStudents, isActive } = await import('#lib/courses/courseRoster');
+const { asListRow, deleteStudents, isActive, runRosterAction } = await import('#lib/courses/courseRoster');
+const { eraseRosterStudent } = await import('#lib/gdpr/rosterSubject');
 const { courseExamFields, courseKlasse, courseLinkFields } = await import('#lib/courses/courseExamFields');
 const rosterRepos = (await import('#lib/repositories/rosterRepository')) as unknown as Record<string, Record<string, unknown>>;
 
@@ -162,6 +164,43 @@ describe('deleteStudents', () => {
     rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => undefined);
     await expect(deleteStudents([student('c')], null)).resolves.toBe(true);
     warn.mockRestore();
+  });
+});
+
+describe('runRosterAction (#448)', () => {
+  const members = [{ student: student('a'), enrolment: enrolment('a') }, { student: student('b'), enrolment: enrolment('b') }];
+
+  it('trashes on delete and never erases', async () => {
+    vi.mocked(eraseRosterStudent).mockClear();
+    const trashed: string[] = [];
+    rosterRepos.rosterStudentRepository.delete = vi.fn(async (id: string) => {
+      trashed.push(id);
+    });
+    rosterRepos.courseRepository.dropFromSeats = vi.fn(async () => undefined);
+    await expect(runRosterAction('delete', members, null)).resolves.toBe(true);
+    expect(trashed).toEqual(['a', 'b']);
+    expect(eraseRosterStudent).not.toHaveBeenCalled();
+  });
+
+  it('removes from the course without deleting or erasing', async () => {
+    vi.mocked(eraseRosterStudent).mockClear();
+    const removed: string[] = [];
+    rosterRepos.enrolmentRepository.delete = vi.fn(async (id: string) => {
+      removed.push(id);
+    });
+    rosterRepos.rosterStudentRepository.delete = vi.fn(async () => undefined);
+    await expect(runRosterAction('remove', members, null)).resolves.toBe(true);
+    expect(removed).toEqual(['e-a', 'e-b']);
+    expect(rosterRepos.rosterStudentRepository.delete).not.toHaveBeenCalled();
+    expect(eraseRosterStudent).not.toHaveBeenCalled();
+  });
+
+  it('erases only on erase', async () => {
+    vi.mocked(eraseRosterStudent).mockClear();
+    rosterRepos.rosterStudentRepository.delete = vi.fn(async () => undefined);
+    await expect(runRosterAction('erase', members.slice(0, 1), null)).resolves.toBe(true);
+    expect(eraseRosterStudent).toHaveBeenCalledWith('a');
+    expect(rosterRepos.rosterStudentRepository.delete).not.toHaveBeenCalled();
   });
 });
 

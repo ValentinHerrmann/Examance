@@ -8,6 +8,7 @@ import { EDITABLE_FIELDS, nextClassPosition, type ImportPlan } from '#lib/studen
 import { compareText } from '#lib/utils/listSort';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 import { newTrashGroup } from '#lib/trash/group';
+import { eraseRosterStudent } from '#lib/gdpr/rosterSubject';
 
 export interface CourseMember {
   enrolment: EnrolmentRecord;
@@ -180,4 +181,14 @@ export async function deleteStudents(students: readonly RosterStudentRecord[], k
     console.warn('Students deleted, seats not freed', err);
     return false;
   }
+}
+
+export type RosterAction = 'remove' | 'delete' | 'erase';
+
+/** Runs a confirmed roster selection action; only `erase` deletes permanently (#448). Resolves false when a delete went through but left seats behind. */
+export async function runRosterAction(kind: RosterAction, members: readonly CourseMember[], key: CryptoKey | null): Promise<boolean> {
+  if (kind === 'remove') await removeFromCourse(members);
+  else if (kind === 'delete') return deleteStudents(members.map((m) => m.student), key);
+  else for (const m of members) await eraseRosterStudent(m.student.id); // NOSONAR: one student at a time, each audited
+  return true;
 }
