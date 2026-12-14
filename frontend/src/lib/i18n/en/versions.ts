@@ -61,6 +61,7 @@ export const versions: Translations['versions'] = {
         changeConfirm: 'Move this submission to version {label}? The MC answers are read again with the layout of version {label}; unchecked detected answers to questions version {label} does not have go to the trash. Checked answers are kept and count again if you move the submission back.',
         changing: 'Reading again …',
         changeFailed: 'The version could not be changed: {message}',
+        rereadFailed: 'the MC answers could not be read with this version\'s layout (no MC template, or the scan could not be opened); the submission was left as it was',
     },
     // Grading, results and statistics.
     results: {

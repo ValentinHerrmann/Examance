@@ -60,12 +60,14 @@ export function drawStrokes(ctx: StrokeContext, strokes: VectorStroke[], page: n
 }
 
 function drawStroke(ctx: StrokeContext, stroke: VectorStroke): void {
-  const pts = stroke.points;
+  // A stroke without points (a damaged or agent-written layer) draws nothing instead of breaking the whole page.
+  const pts = Array.isArray(stroke.points) ? stroke.points : [];
   const p = pts[0];
+  if (!p) return;
   switch (stroke.tool) {
     case 'pen':
       ctx.beginPath();
-      if (p) ctx.moveTo(p.x, p.y);
+      ctx.moveTo(p.x, p.y);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.stroke();
       break;

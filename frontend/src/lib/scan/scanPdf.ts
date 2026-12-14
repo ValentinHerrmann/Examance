@@ -114,7 +114,10 @@ async function joinPdfs(lib: PdfLib, pdfs: readonly Uint8Array[]): Promise<PDFDo
 /** Attaches the original A3 pages *refs* (each once, in scan order) as `ORIGINAL_SCAN_NAME`, merged with any original the scan already carries. */
 export async function attachOriginals(lib: PdfLib, doc: PDFDocument, refs: readonly { doc: PDFDocument; index: number }[], earlier: PDFDocument | null = null): Promise<void> {
   if (!refs.length) return;
-  const priors = earlier ? readAttachments(lib, earlier).filter((f) => f.name === ORIGINAL_SCAN_NAME) : [];
+  const carried = earlier ? readAttachments(lib, earlier) : [];
+  const priors = carried.filter((f) => f.name === ORIGINAL_SCAN_NAME);
+  // The earlier scan's other files stay too, as `carryAttachments` keeps them.
+  for (const file of carried) if (file.name !== ORIGINAL_SCAN_NAME) await doc.attach(file.bytes, file.name, { mimeType: 'application/pdf' }); // NOSONAR: attachments keep their order
   // Earlier originals first, in order.
   const original = await joinPdfs(lib, priors.map((f) => f.bytes));
   const seen = new Set<string>();

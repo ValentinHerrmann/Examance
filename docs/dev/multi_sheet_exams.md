@@ -106,7 +106,8 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
 
 ## Scanning (`lib/scan/ingest.ts`, `pageGrouping.ts`, `bookletAssembly.ts`, `scanPdf.ts`)
 
-- **Decoding**: the QR worker returns every code on a page.
+- **Decoding**: the QR worker returns every code on a page (`QR_CODES`, empty for a page without one); `ERROR` means the reader failed, and `scan/pageRead.ts` `decodeQr` throws `QrDecodeFailed` for it, so a failure never reads as "no code" (issue #462).
+- **A page that fails** (render, decode, a page only pdf.js sees) never stops the upload or joins the previous student: `ScanPass.keepUnread` puts each of its refs not yet in a booklet into an unmatched booklet of its own (`BookletCollector.addPage(…, { alone })`), notes `pageUnread` (`kept: false` when pdf-lib lacks the page) and the report says `unread`. A file pdf-lib cannot load is skipped with `pdfUnreadable`. The QR reader failing on `QR_FAILURES_TO_STOP` pages in a row, or no session key at save time (`saveBooklet`), throws `IngestStopped` before the step saves anything; scans are never stored unsealed. `UploadNotes` lists these failures in a red note.
   - When a page-coded exam's page shows no page code, `decodeCodeSpots` renders both possible spots at about 430 dpi and decodes again.
   - `classifyCodes` turns the codes into:
     - the student: a sticker, or the page code's ID through `stickerIds` (the exam's students, read once before scanning; shared IDs map to nobody and are listed as `shared`);

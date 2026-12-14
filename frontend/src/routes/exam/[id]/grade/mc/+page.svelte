@@ -119,7 +119,7 @@
       } finally {
         runner.terminate();
       }
-      const { updated, redetectedVerified, alignmentFailures, pagesSkippedNoTemplate } = counts;
+      const { updated, redetectedVerified, alignmentFailures, pagesSkippedNoTemplate, unreadable } = counts;
 
       rerunMcMessage =
         translate("scanning.verify.rerunComplete", { updated, processed }) +
@@ -131,7 +131,8 @@
           : "") +
         (pagesSkippedNoTemplate > 0
           ? translate("scanning.verify.rerunPagesSkippedNoTemplate", { count: pagesSkippedNoTemplate })
-          : "");
+          : "") +
+        (unreadable > 0 ? translate("scanning.verify.rerunUnreadable", { count: unreadable }) : "");
       await refresh();
     } catch (err: any) {
       rerunMcError = err.message || translate("scanning.verify.rerunError");

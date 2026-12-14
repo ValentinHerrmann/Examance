@@ -244,10 +244,13 @@ describe('MC re-run fetches scans one by one (issue #414)', () => {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const subs = ['a', 'b', 'c'].map((id) => ({ id, examId: EXAM, pseudonymHmac: HMAC, hasScan: true, createdAt: '' }) as SubmissionRecord);
     const progress: number[] = [];
-    await rereadEach(subs, { examId: EXAM, key, templatesOf: async () => [], answerKeys: [], omrRun: { params: {} } as never, runOmr: vi.fn() }, emptyRereadCounts(), (current) => progress.push(current));
+    const counts = emptyRereadCounts();
+    await rereadEach(subs, { examId: EXAM, key, templatesOf: async () => [], answerKeys: [], omrRun: { params: {} } as never, runOmr: vi.fn() }, counts, (current) => progress.push(current));
     expect(fetched).toEqual(['a', 'b', 'c']);
     expect(peak).toBe(1);
     expect(progress).toEqual([1, 2, 3]);
+    // Regression (#462): an unopenable scan was skipped without a trace in the summary.
+    expect(counts.unreadable).toBe(3);
     spy.mockRestore();
   });
 
@@ -255,8 +258,10 @@ describe('MC re-run fetches scans one by one (issue #414)', () => {
     const spy = vi.spyOn(submissionRepository, 'getScan').mockResolvedValue(null);
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const subs = [{ id: 'none', examId: EXAM, pseudonymHmac: HMAC, hasScan: false, createdAt: '' } as SubmissionRecord];
-    await rereadEach(subs, { examId: EXAM, key, templatesOf: async () => [], answerKeys: [], omrRun: { params: {} } as never, runOmr: vi.fn() }, emptyRereadCounts(), () => {});
+    const counts = emptyRereadCounts();
+    await rereadEach(subs, { examId: EXAM, key, templatesOf: async () => [], answerKeys: [], omrRun: { params: {} } as never, runOmr: vi.fn() }, counts, () => {});
     expect(spy).not.toHaveBeenCalled();
+    expect(counts.unreadable).toBe(0);
     spy.mockRestore();
   });
 });

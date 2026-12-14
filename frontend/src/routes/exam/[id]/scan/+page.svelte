@@ -42,7 +42,7 @@
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
-  import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
+  import { ingestScans, IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
   import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
@@ -453,7 +453,8 @@
       uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
-      statusText = translate("scanning.status.failed", { message: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof IngestStopped ? translate(`scanning.status.stopped.${err.reason}`) : err instanceof Error ? err.message : String(err);
+      statusText = translate("scanning.status.failed", { message });
     } finally {
       // Always, so a failed upload never leaves the panel disabled (F9).
       isProcessing = false;

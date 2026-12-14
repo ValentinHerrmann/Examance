@@ -1,6 +1,5 @@
 /** Scan ingest: uploaded PDFs -> QR decode (+ OMR) per page -> one encrypted booklet per student. No UI here (no dialogs, no component state): the scan page renders `onProgress` and the result. Multi-sheet exams (issue #220, docs/dev/multi_sheet_exams.md): page codes order each booklet, A3 booklet sheets are split, missing pages get placeholders; no scanned page is ever dropped. */
-import { releaseCanvas } from "#lib/utils/canvas";
-import type { PageViewport, PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { PDFDocument } from "pdf-lib";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
 import { saveStudentEncrypted, saveSubmissionEncrypted, sealScan } from "#lib/db/dbEncryption";
@@ -18,6 +17,7 @@ import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { versionIdOf } from "#lib/exam/versions";
 import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
+import { decodeQr, QrDecodeFailed, renderCodeSpot, renderPage } from "#lib/scan/pageRead";
 import { halfImage, isA3Landscape, isLandscape, splitA3 } from "#lib/scan/scanPdf";
 import {
   BookletCollector,
@@ -60,6 +60,8 @@ export type IngestWarning =
   | { kind: "pdfUnreadable"; fileName: string; error: unknown }
   | { kind: "unsupportedFile"; fileName: string }
   | { kind: "omrFailed"; fileName: string; error: unknown }
+  /** A page that could not be rendered or decoded: *kept* as its own unmatched scan (never glued to the previous student), or not storable at all. */
+  | { kind: "pageUnread"; fileName: string; page: number; kept: boolean; error: unknown }
   /** A page code of another exam: the page went to its own unmatched booklet. */
   | { kind: "foreignPage"; fileName: string }
   /** A personalised page code whose sticker ID no student of the exam has, nor any sticker of this upload: the page went to an unmatched scan named by the ID. */
@@ -221,49 +223,6 @@ async function openSource(file: File): Promise<{ source?: ScanSource; warning?: 
   }
 }
 
-async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<ImageData> {
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d")!;
-  await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  releaseCanvas(canvas);
-  return image;
-}
-
-
-/** Where a page code can sit, as fractions of an A4 page with a margin for skewed scans: 75.5-89.5 mm from the cut side (77-91 mm on sheets printed before issue #227), 6-20 mm from the top (Schulaufgabe.sty section 11, lib/qr/cutCorner.ts PAGE_CODE). */
-const CODE_SPOT = { from: 67 / 210, to: 99 / 210, top: 0, bottom: 28 / 297 };
-/** Render scale of the closer look: about 430 dpi. */
-const CODE_SPOT_SCALE = 6;
-
-async function renderCodeSpot(page: PDFPageProxy, side: "left" | "right"): Promise<ImageData> {
-  const base = page.getViewport({ scale: CODE_SPOT_SCALE });
-  const x0 = Math.round(base.width * (side === "left" ? CODE_SPOT.from : 1 - CODE_SPOT.to));
-  const w = Math.round(base.width * (CODE_SPOT.to - CODE_SPOT.from));
-  const h = Math.round(base.height * CODE_SPOT.bottom);
-  const viewport = page.getViewport({ scale: CODE_SPOT_SCALE, offsetX: -x0, offsetY: 0 });
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-  const image = ctx.getImageData(0, 0, w, h);
-  releaseCanvas(canvas);
-  return image;
-}
-
-async function decodeQr(pool: IngestDeps["qrPool"], imageData: ImageData): Promise<string[]> {
-  if (!pool) return [];
-  try {
-    const res = await pool.dispatch({ type: "QR_DECODE", imageData });
-    return res.type === "QR_CODES" ? res.texts : [];
-  } catch {
-    return []; // No QR on this page
-  }
-}
-
 /** Where a scanned page sits in the upload: its file, 1-based page and, for an A3 sheet, the half. */
 type PageWhere = Pick<ScanReportRow, "file" | "filePage" | "half">;
 
@@ -280,6 +239,17 @@ function templatePagesOf(templates: readonly OmrTemplateCandidate[], fitted: str
   return (templates.find((t) => t.hash === fitted) ?? templates[0])?.payload.pages.length ?? 0;
 }
 
+/** Stops an upload before anything of the failing step is saved: *locked* (no session key to seal with), *qrFailed* (the QR reader failed on consecutive pages). */
+export class IngestStopped extends Error {
+  constructor(readonly reason: "locked" | "qrFailed") {
+    super(`Scan upload stopped: ${reason}`);
+    this.name = "IngestStopped";
+  }
+}
+
+/** Consecutive pages the QR reader may fail on before the upload stops: a broken reader would make every page its own unmatched scan. */
+const QR_FAILURES_TO_STOP = 2;
+
 /** PASS 2 state: pages are scanned and grouped one at a time so only one page's pixels are alive. */
 class ScanPass {
   readonly collector: BookletCollector;
@@ -291,6 +261,7 @@ class ScanPass {
   readonly idFiles = new Map<string, string>();
   processedPages = 0;
   private seq = 0;
+  private qrFailuresInRow = 0;
 
   constructor(
     private readonly deps: IngestDeps,
@@ -315,16 +286,28 @@ class ScanPass {
       return;
     }
 
-    // Load the same file with pdf-lib for page copying
-    const fileBytes = await source.file.arrayBuffer();
-    const { PDFDocument: PDFDocClass } = await import("pdf-lib");
-    const pdfLibDoc = await PDFDocClass.load(fileBytes, { ignoreEncryption: true });
+    // Load the same file with pdf-lib for page copying; a file pdf.js opened but pdf-lib rejects skips only this file.
+    let pdfLibDoc: PDFDocument;
+    let PDFDocClass: typeof PDFDocument;
+    try {
+      ({ PDFDocument: PDFDocClass } = await import("pdf-lib"));
+      pdfLibDoc = await PDFDocClass.load(await source.file.arrayBuffer(), { ignoreEncryption: true });
+    } catch (error) {
+      console.error("Failed to load PDF for page copying:", error);
+      this.warnings.push({ kind: "pdfUnreadable", fileName, error });
+      return;
+    }
     // A4 halves of unfolded A3 booklet sheets, created on first need.
     let halves: PDFDocument | null = null;
 
     for (let pIdx = 1; pIdx <= source.pdf.numPages; pIdx++) {
-      const page = await source.pdf.getPage(pIdx); // NOSONAR: one page at a time keeps only one page's pixels alive
+      const counted = this.processedPages;
+      // The refs this page made so far: a failure keeps whichever did not reach a booklet.
+      const pending: [PageWhere, PdfPageRef][] = [];
+      let page: PDFPageProxy | null = null;
       try {
+        page = await source.pdf.getPage(pIdx); // NOSONAR: one page at a time keeps only one page's pixels alive
+        const pdfPage = page;
         // ~200 DPI; must equal the scanScale the OMR worker is told, or bubble geometry breaks.
         const viewport = scanViewport(page, this.omrRun.params.scanScale);
         const imageData = await renderPage(page, viewport); // NOSONAR: one page at a time keeps only one page's pixels alive
@@ -341,18 +324,44 @@ class ScanPass {
           halves ??= await PDFDocClass.create(); // NOSONAR: one shared document for every split half
           const [left, right] = await splitA3(halves, libPage); // NOSONAR: sequential on purpose
           const original = { doc: pdfLibDoc, index: pIdx - 1 };
-          await this.readPage({ file: fileName, filePage: pIdx, half: "right" }, rightImage, { doc: halves, index: right, original }); // NOSONAR: one page at a time
-          await this.readPage({ file: fileName, filePage: pIdx, half: "left" }, leftImage, { doc: halves, index: left, original }, false); // NOSONAR: one page at a time
+          const rightRef: PdfPageRef = { doc: halves, index: right, original };
+          const leftRef: PdfPageRef = { doc: halves, index: left, original };
+          pending.push([{ file: fileName, filePage: pIdx, half: "right" }, rightRef], [{ file: fileName, filePage: pIdx, half: "left" }, leftRef]);
+          await this.readPage(pending[0][0], rightImage, rightRef); // NOSONAR: one page at a time
+          await this.readPage(pending[1][0], leftImage, leftRef, false); // NOSONAR: one page at a time
         } else {
           // Scan and group immediately, dropping imageData after use
-          await this.readPage({ file: fileName, filePage: pIdx }, imageData, { doc: pdfLibDoc, index: pIdx - 1 }, true, () => this.decodeCodeSpots(page)); // NOSONAR: one page at a time keeps only one page's pixels alive
+          const ref: PdfPageRef = { doc: pdfLibDoc, index: pIdx - 1 };
+          pending.push([{ file: fileName, filePage: pIdx }, ref]);
+          await this.readPage(pending[0][0], imageData, ref, true, () => this.decodeCodeSpots(pdfPage)); // NOSONAR: one page at a time keeps only one page's pixels alive
         }
+        this.qrFailuresInRow = 0;
+      } catch (error) {
+        if (error instanceof IngestStopped) throw error;
+        this.keepUnread(fileName, pIdx, pdfLibDoc, pending, error);
+        if (this.processedPages === counted) this.processedPages++;
       } finally {
-        page.cleanup();
+        page?.cleanup();
       }
     }
 
     await source.loadingTask.destroy();
+  }
+
+  /** A page that failed to render or decode: every ref of it not yet in a booklet goes to its own unmatched scan (the teacher assigns it), never dropped and never glued to the previous student. */
+  private keepUnread(fileName: string, pIdx: number, pdfLibDoc: PDFDocument, pending: [PageWhere, PdfPageRef][], error: unknown): void {
+    console.warn(`Page ${pIdx} of ${fileName} could not be read:`, error);
+    if (error instanceof QrDecodeFailed && ++this.qrFailuresInRow >= QR_FAILURES_TO_STOP) throw new IngestStopped("qrFailed");
+    // Before the page was split: the whole page, if pdf-lib has it (a page only pdf.js sees cannot be stored).
+    if (!pending.length && pIdx - 1 < pdfLibDoc.getPageCount()) pending.push([{ file: fileName, filePage: pIdx }, { doc: pdfLibDoc, index: pIdx - 1 }]);
+    const kept = pending.filter(([, ref]) => !this.report.has(ref));
+    for (const [where, ref] of kept) {
+      delete ref.measureTilt;
+      ref.seq ??= this.seq++;
+      this.collector.addPage(null, ref, { alone: true });
+      this.report.set(ref, { ...where, codes: { sticker: false, extra: false, foreign: false }, student: "unread" });
+    }
+    this.warnings.push({ kind: "pageUnread", fileName, page: pIdx, kept: pending.length > 0, error });
   }
 
   /** Reads one A4 page (a whole scan page or an A3 half) and its tilt: OMR usually measures it with its reading, pages it skips (extra sheets, no template) are measured here. */
@@ -526,6 +535,8 @@ export async function saveBooklet(
   const { examId } = deps;
   const lib = await import("pdf-lib");
   const key = deps.getSessionKey();
+  // Never stored unsealed or under a zero IV: the upload stops and its files can be uploaded again after unlocking.
+  if (!key) throw new IngestStopped("locked");
   // The raw QR value never becomes a key or a plain column: it is keyed per exam and sealed into the identity (issue #177).
   const pseudonym = await pseudonymFor(examId, booklet.pseudonymId);
   const coded = booklet.pageRefs.some((r) => r.page !== undefined);
@@ -547,9 +558,7 @@ export async function saveBooklet(
   const joined = earlier && { ...earlier, graded: earlier.graded || stored.some((row) => !row.omrMeta) };
   const { scanBuffer, placed, positions, repeated, tiltedPages } = await assembleBooklet(lib, booklet, joined, templatePages, label, warnings, subId);
 
-  let scanCt: Uint8Array | undefined;
-  let scanIv: Uint8Array | undefined;
-  if (key) ({ ct: scanCt, iv: scanIv } = await sealScan(subId, scanBuffer, key));
+  const { ct: scanCt, iv: scanIv } = await sealScan(subId, scanBuffer, key);
 
   const scanned: StudentRecord = {
     ...pseudonym,
@@ -584,7 +593,7 @@ export async function saveBooklet(
       pseudonymVersion: pseudonym.pseudonymVersion,
       ...(versionId ? { versionId } : {}),
       scanCt,
-      scanIv: scanIv || new Uint8Array(12),
+      scanIv,
       createdAt: earlier?.createdAt ?? new Date().toISOString(),
     },
     key,
