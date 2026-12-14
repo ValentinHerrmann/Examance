@@ -16,7 +16,7 @@ import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMa
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
-import { blockedBy, blockedPart, writeAgentRows } from './scores';
+import { blockedBy, blockedPart, keepConfirmedParts, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
@@ -52,14 +52,15 @@ export function rowFromMarks(ex: ExerciseRecord, layer: readonly VectorStroke[],
   const auto = recalculateAutoScores([ex], own, {}, {}, {});
   const parts = auto.partInputs[ex.id];
   const stamped = auto.scoreInputs[ex.id] != null || hasPartValues(parts);
+  const next = stamped ? { score: auto.scoreInputs[ex.id] ?? undefined, partScores: hasPartValues(parts) ? parts : undefined } : { score: existing?.score, partScores: existing?.partScores };
+  // Parts the teacher confirmed alone keep their points and confirmation (issue #460).
+  const { partsReviewedAt, ...score } = keepConfirmedParts(ex, existing, next);
   return {
     id: existing?.id ?? randomUUID(),
     submissionId,
     exerciseId: ex.id,
-    ...(stamped
-      ? { score: auto.scoreInputs[ex.id] ?? undefined, partScores: hasPartValues(parts) ? parts : undefined }
-      : { score: existing?.score, partScores: existing?.partScores }),
-    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note },
+    ...score,
+    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
   };
 }
 
