@@ -35,6 +35,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Lossy for whitespace: "10 b" comes back as "10b".
     bind = op.get_bind()
     rows = bind.execute(sa.text("SELECT id, grade, klasse FROM exams")).fetchall()
     for row_id, grade_val, klasse_val in rows:

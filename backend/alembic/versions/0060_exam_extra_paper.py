@@ -29,6 +29,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Lossy: the old schema has no paper style or extra pages; exams fall back to the old layout.
     op.add_column("exams", sa.Column("padding_pages", sa.String(length=10), nullable=False, server_default="none"))
     op.drop_column("exams", "extra_pages")
     op.drop_column("exams", "paper_style")
