@@ -19,7 +19,7 @@ import { openWorkspace } from "#lib/db/workspace";
 import { runPseudonymRekey } from "#lib/services/pseudonymRekey";
 import { workspaceStatusStore } from "#lib/stores/workspaceState";
 import { ADMIN_HOME } from "#lib/stores/navigationStore";
-import { passkeyFailureText, showInvalidCredentialsPopup, vaultFailureMessage } from "#lib/auth/signInErrors";
+import { passkeyFailureText, passwordFactorFailureText, showInvalidCredentialsPopup, vaultFailureMessage } from "#lib/auth/signInErrors";
 
 /** Past this the form shows: a slow or stuck check must never leave the page on a spinner. */
 const RESUME_CHECK_MS = 8_000;
@@ -392,14 +392,7 @@ export class SignInFlow {
       await this.handleAuthStep(step);
     } catch (err: any) {
       showInvalidCredentialsPopup(err);
-      const code = err instanceof ApiError ? err.code : "";
-      this.factorErrorMsg =
-        vaultFailureMessage(err) ??
-        (code === "ERR_ACCOUNT_LOCKED"
-          ? translate("errors.code.ERR_ACCOUNT_LOCKED")
-          : code === "ERR_STEP_EXPIRED"
-            ? translate("security.factors.expired")
-            : translate("security.factors.wrongPassword"));
+      this.factorErrorMsg = vaultFailureMessage(err) ?? passwordFactorFailureText(err instanceof ApiError ? err.code : "");
     }
   };
 

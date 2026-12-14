@@ -39,3 +39,10 @@ export function chooserFactors(step: AuthStep | null, canUsePasskeys: boolean): 
     ? [...step.available].filter((f) => f !== "passkey" || canUsePasskeys).sort((a, b) => Number(b === "passkey") - Number(a === "passkey"))
     : [];
 }
+
+/** Why the password as a second factor failed, by the server's error code. */
+export function passwordFactorFailureText(code: string): string {
+  if (code === "ERR_ACCOUNT_LOCKED") return translate("errors.code.ERR_ACCOUNT_LOCKED");
+  if (code === "ERR_STEP_EXPIRED") return translate("security.factors.expired");
+  return translate("security.factors.wrongPassword");
+}
