@@ -116,6 +116,17 @@ export const editor: Translations['editor'] = {
         loadFailed: 'Could not load resource files.',
         uploadFailed: 'Upload failed.',
         renameFailed: 'Rename failed.',
+        error: {
+            emptyName: 'The file name is empty after sanitising.',
+            svg: 'SVG is not supported because it renders unreliably in LaTeX. Convert it to PDF first, it stays a vector graphic (Inkscape: File → Save As → PDF, or `rsvg-convert -f pdf in.svg > out.pdf`).',
+            reserved: '"{name}" is reserved by a bundled LaTeX asset. Please rename the file.',
+            empty: '"{name}" is empty.',
+            tooBig: '"{name}" is {size}; the limit is {limit} per file.',
+            exerciseTooBig: 'This exercise\'s files would exceed the {limit} limit.',
+            conflict: 'Two exercises use different files named "{name}" ({owners}). Rename one of them.',
+            totalTooBig: 'The resource files total {size}; the limit is {limit} per compilation.',
+            tooMany: 'At most {count} resource files per compilation.',
+        },
     },
     search: {
         find: 'Find',

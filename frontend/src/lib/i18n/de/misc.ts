@@ -15,6 +15,16 @@ export const misc = {
         logCopied: 'Kopiert',
         logDownload: 'Als .log herunterladen',
         causesTitle: 'Wahrscheinliche Ursache',
+        failure: {
+            engineUnavailable: 'Die LaTeX-Engine im Browser kann hier nicht laufen.',
+            engineFailed: 'Die LaTeX-Engine im Browser ist fehlgeschlagen.',
+            localFailed: 'Lokales Kompilieren ist fehlgeschlagen.',
+            workerCrashed: 'Der lokale Kompilierprozess ist abgestürzt.',
+            timedOut: 'Lokales Kompilieren hat zu lange gedauert. Das Dokument ist vielleicht zu groß.',
+            noServerResponse: 'LaTeX-Kompilierung fehlgeschlagen: keine Antwort vom Server. Er ist vielleicht nicht erreichbar oder läuft mit einer anderen API-Version als diese App.',
+            serverFailed: 'LaTeX-Kompilierung fehlgeschlagen: {message}',
+            unknownError: 'Unbekannter Fehler',
+        },
         cause: {
             undefinedControl: String.raw`Ein Befehl ist unbekannt{detail}: Tippfehler im Befehlsnamen, oder das Paket, das ihn definiert, ist nicht geladen (eine eigene Zeile \usepackage{…} in der Aufgabe oder die LaTeX-Paket-Einstellungen).`,
             missingDollar: String.raw`Mathe-Zeichen (^, _, \alpha …) stehen außerhalb einer Formel: in $…$ einschließen, oder ein $ ist nicht geschlossen.`,

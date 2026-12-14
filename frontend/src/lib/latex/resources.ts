@@ -2,6 +2,7 @@
 import { LOGO_FILENAMES } from './logo';
 import { fetchAssetIndex } from './assets';
 import { formatBytes } from '#lib/utils/format';
+import { translate } from '#lib/i18n';
 
 /** Hard cap for a single file. */
 export const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
@@ -14,11 +15,7 @@ export const MAX_COMPILE_RESOURCE_COUNT = 30;
 
 const MAX_FILENAME_CHARS = 100;
 
-/** SVG is refused on purpose: LaTeX cannot include it directly, and the usual workarounds (dvisvgm/inkscape shell-escape) do not exist in either of our sandboxed engines. Converting to PDF keeps the graphic vector. */
-export const SVG_REJECTION_MESSAGE =
-  'SVG is not supported because it renders unreliably in LaTeX. ' +
-  'Convert it to PDF first — it stays a vector graphic ' +
-  '(Inkscape: File → Save As → PDF, or `rsvg-convert -f pdf in.svg > out.pdf`).';
+/** SVG is refused on purpose (`editor.resources.error.svg`): LaTeX cannot include it directly, and the usual workarounds (dvisvgm/inkscape shell-escape) do not exist in either of our sandboxed engines. */
 
 export interface LatexResourceFile {
   /** Flat, sanitized name — how the LaTeX source refers to the file. */
@@ -66,7 +63,7 @@ export function sanitizeResourceName(rawName: string): string {
   let name = rawName.trim().replaceAll('\\', '/').split('/').pop() ?? '';
   name = trimSeparators(name.replaceAll(/[^A-Za-z0-9._-]/g, '_').replaceAll(/\.{2,}/g, '.'));
 
-  if (!name) throw new ResourceError('File name is empty after sanitising.');
+  if (!name) throw new ResourceError(translate('editor.resources.error.emptyName'));
 
   if (name.length > MAX_FILENAME_CHARS) {
     const dot = name.lastIndexOf('.');
@@ -83,11 +80,11 @@ export function sanitizeResourceName(rawName: string): string {
 export async function validateResourceName(rawName: string): Promise<string> {
   const name = sanitizeResourceName(rawName);
 
-  if (name.toLowerCase().endsWith('.svg')) throw new ResourceError(SVG_REJECTION_MESSAGE);
+  if (name.toLowerCase().endsWith('.svg')) throw new ResourceError(translate('editor.resources.error.svg'));
 
   const reserved = await getReservedNames();
   if (reserved.has(name)) {
-    throw new ResourceError(`"${name}" is reserved by a bundled LaTeX asset. Please rename the file.`);
+    throw new ResourceError(translate('editor.resources.error.reserved', { name }));
   }
   return name;
 }
@@ -100,15 +97,15 @@ export async function validateResourceName(rawName: string): Promise<string> {
 export async function validateResource(file: File, usedBytes = 0): Promise<string> {
   const name = await validateResourceName(file.name);
 
-  if (file.size === 0) throw new ResourceError(`"${name}" is empty.`);
+  if (file.size === 0) throw new ResourceError(translate('editor.resources.error.empty', { name }));
   if (file.size > MAX_RESOURCE_BYTES) {
     throw new ResourceError(
-      `"${name}" is ${formatBytes(file.size)}; the limit is ${formatBytes(MAX_RESOURCE_BYTES)} per file.`
+      translate('editor.resources.error.tooBig', { name, size: formatBytes(file.size), limit: formatBytes(MAX_RESOURCE_BYTES) })
     );
   }
   if (usedBytes + file.size > MAX_EXERCISE_RESOURCE_BYTES) {
     throw new ResourceError(
-      `This exercise's files would exceed the ${formatBytes(MAX_EXERCISE_RESOURCE_BYTES)} limit.`
+      translate('editor.resources.error.exerciseTooBig', { limit: formatBytes(MAX_EXERCISE_RESOURCE_BYTES) })
     );
   }
   return name;
@@ -124,8 +121,7 @@ export function mergeResources(files: LatexResourceFile[]): LatexResourceFile[] 
       merged.set(file.filename, file);
     } else if (!bytesEqual(existing.content, file.content)) {
       throw new ResourceError(
-        `Two exercises use different files named "${file.filename}" ` +
-          `(${existing.owner ?? '?'} and ${file.owner ?? '?'}). Rename one of them.`
+        translate('editor.resources.error.conflict', { name: file.filename, owners: `${existing.owner ?? '?'} / ${file.owner ?? '?'}` })
       );
     }
   }
@@ -134,12 +130,11 @@ export function mergeResources(files: LatexResourceFile[]): LatexResourceFile[] 
   const total = result.reduce((sum, f) => sum + f.content.length, 0);
   if (total > MAX_COMPILE_RESOURCE_BYTES) {
     throw new ResourceError(
-      `The resource files total ${formatBytes(total)}; the limit is ` +
-        `${formatBytes(MAX_COMPILE_RESOURCE_BYTES)} per compilation.`
+      translate('editor.resources.error.totalTooBig', { size: formatBytes(total), limit: formatBytes(MAX_COMPILE_RESOURCE_BYTES) })
     );
   }
   if (result.length > MAX_COMPILE_RESOURCE_COUNT) {
-    throw new ResourceError(`At most ${MAX_COMPILE_RESOURCE_COUNT} resource files per compilation.`);
+    throw new ResourceError(translate('editor.resources.error.tooMany', { count: MAX_COMPILE_RESOURCE_COUNT }));
   }
   return result;
 }
