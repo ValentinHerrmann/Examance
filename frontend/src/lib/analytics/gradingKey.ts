@@ -1,4 +1,5 @@
 import type { GradeCutoff, GradingKeyConfig } from "#lib/db/schema";
+import { round2 } from "#lib/utils/decimals";
 
 export const DEFAULT_CUTOFFS_LINEAR_50: GradeCutoff[] = [
   { grade: "1", label: "Sehr gut", minPercentage: 87.5 },
@@ -54,7 +55,7 @@ function sortedCutoffs(cutoffs: GradeCutoff[]): GradeCutoff[] {
 
 /** Cutoff index a percentage reaches; rounded to 2 decimals first (35/40 is 87.4999… in floats). */
 function cutoffIndex(sorted: GradeCutoff[], percentage: number): number {
-  const value = Math.round(percentage * 100) / 100;
+  const value = round2(percentage);
   const idx = sorted.findIndex((cutoff) => value >= cutoff.minPercentage);
   return idx === -1 ? sorted.length - 1 : idx;
 }
@@ -167,7 +168,7 @@ export function calculateGradeDetail(
     const higherMinPoints = (higherCutoff.minPercentage / 100) * maxPoints;
     const pointsNeeded = Math.max(
       0,
-      Math.round((higherMinPoints - score) * 100) / 100,
+      round2(higherMinPoints - score),
     );
     nextHigher = {
       grade: higherCutoff.grade,
@@ -181,7 +182,7 @@ export function calculateGradeDetail(
     const lowerCutoff = sorted[currIdx + 1];
     const pointsBuffer = Math.max(
       0,
-      Math.round((score - currentMinPoints) * 100) / 100,
+      round2(score - currentMinPoints),
     );
     nextLower = {
       grade: lowerCutoff.grade,
@@ -331,7 +332,6 @@ export function borderlineCases(
   const sorted = sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs);
   const boundary = (idx: number, max: number) =>
     (cutoffThreshold(sorted[idx].minPercentage) / 100) * max;
-  const round = (v: number) => Math.round(v * 100) / 100;
   const cases: BorderlineCase[] = [];
   for (const r of results) {
     if (!(r.gradedMaxPoints > 0)) continue; // NOSONAR: negation also skips NaN
@@ -343,20 +343,20 @@ export function borderlineCases(
       gradeIndex: idx,
       gradeCount: sorted.length,
       percentage: r.percentage,
-      points: round(r.gradedPoints),
+      points: round2(r.gradedPoints),
       maxPoints: r.gradedMaxPoints,
       isComplete: r.isComplete,
     };
     if (idx > 0) {
-      const at = round(boundary(idx - 1, r.gradedMaxPoints));
-      const missing = round(at - r.gradedPoints);
+      const at = round2(boundary(idx - 1, r.gradedMaxPoints));
+      const missing = round2(at - r.gradedPoints);
       if (missing > 0 && missing <= margins.plus) {
         cases.push({ ...base, side: "+", distance: missing, boundaryPoints: at, boundaryGrade: sorted[idx - 1].grade });
       }
     }
     if (idx < sorted.length - 1) {
-      const at = round(boundary(idx, r.gradedMaxPoints));
-      const spare = round(r.gradedPoints - at);
+      const at = round2(boundary(idx, r.gradedMaxPoints));
+      const spare = round2(r.gradedPoints - at);
       if (spare >= 0 && spare <= margins.minus) {
         cases.push({ ...base, side: "-", distance: spare, boundaryPoints: at, boundaryGrade: sorted[idx].grade });
       }

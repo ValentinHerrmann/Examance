@@ -1,5 +1,6 @@
 import { mapComments } from '#lib/latex/mcOptions';
 import { parseDecimal } from '#lib/utils/parseDecimal';
+import { round2 } from '#lib/utils/decimals';
 /** Reads and edits an exercise's structure from its LaTeX (issues #77-#79): score units, fixed scores, part exercises (`Teilaufgabe`), Anforderungsbereich (`\AFB`) and competencies (`\Kompetenz`). The LaTeX stays the single source of truth; macros live in Schulaufgabe.sty. */
 
 export const REQUIREMENT_LEVELS = ["I", "II", "III"] as const;
@@ -290,7 +291,7 @@ export function setCompetencies(latex: string, competencies: string[], partIndex
 }
 
 function formatNumber(n: number): string {
-  return String(Math.round(n * 100) / 100);
+  return String(round2(n));
 }
 
 /** Sets (or with null removes) a fixed score for the exercise or one part. An existing `[N]` environment option is updated in place (or dropped) so the source never carries two fixed scores. */

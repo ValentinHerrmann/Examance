@@ -2,6 +2,7 @@
 
 import { parseExerciseStructure } from "#lib/latex/exerciseStructure";
 import { isMcQuestion } from "./mcScore";
+import { round2 } from "#lib/utils/decimals";
 
 export type PartScores = Record<string, number | null>;
 
@@ -37,10 +38,9 @@ export function exerciseParts(ex: { latexBody?: string; questionType?: string })
 
 /** Points of the exercise outside its parts (0 when the parts cover its maximum). */
 export function restMax(ex: PartExercise): number {
-  return Math.max(0, round(ex.maxPoints - exerciseParts(ex).reduce((s, p) => s + p.max, 0)));
+  return Math.max(0, round2(ex.maxPoints - exerciseParts(ex).reduce((s, p) => s + p.max, 0)));
 }
 
-const round = (v: number) => Math.round(v * 100) / 100;
 const isNum = (v: unknown): v is number => typeof v === "number" && !Number.isNaN(v);
 
 /** True when at least one part letter (not the rest) has a value: the exercise is then graded part by part. */
@@ -59,7 +59,7 @@ export function partTotal(ex: PartExercise, parts: PartScores | undefined): numb
   const letters = exerciseParts(ex);
   if (letters.length === 0 || !letters.every((p) => isNum(parts?.[p.label]))) return null;
   const sum = letters.reduce((s, p) => s + (parts![p.label] as number), 0) + (isNum(parts?.[REST_KEY]) ? parts![REST_KEY]! : 0);
-  return round(Math.min(ex.maxPoints, sum));
+  return round2(Math.min(ex.maxPoints, sum));
 }
 
 /** Key of a part in `manualOverride`. */

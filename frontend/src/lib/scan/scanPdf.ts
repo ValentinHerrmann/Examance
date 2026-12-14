@@ -1,6 +1,7 @@
 /** Stored scan PDFs (issue #220, docs/dev/multi_sheet_exams.md): placeholders for pages not scanned yet, the original A3 scan kept as an attachment, A3 booklet sheets split into A4 halves and tilted pages turned straight. Nothing here ever drops a scanned page. */
 
 import type { PDFDocument, PDFPage, PDFRawStream } from 'pdf-lib';
+import { round2 } from '#lib/utils/decimals';
 
 type PdfLib = typeof import('pdf-lib');
 
@@ -45,7 +46,7 @@ export async function straightenPage(lib: PdfLib, into: PDFDocument, page: PDFPa
   out.drawPage(embedded, { ...anchor, width, height, rotate: lib.degrees(tiltDeg) });
   const angle = page.getRotation().angle;
   if (angle) out.setRotation(lib.degrees(angle));
-  out.node.set(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber.of(Math.round(tiltDeg * 100) / 100));
+  out.node.set(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber.of(round2(tiltDeg)));
   return into.getPageCount() - 1;
 }
 

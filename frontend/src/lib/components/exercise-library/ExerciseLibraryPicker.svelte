@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { variantPoints, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { variantPoints } from "#lib/latex/scoreParser";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { facetOptions } from "#lib/utils/listFilter";
   import { GROUP_SORT_KEYS, SORT_STORAGE, loadSort, saveSort, sortGroups } from "#lib/utils/listSort";
@@ -235,7 +236,7 @@
                   {/if}
                   <span>{vKey}</span>
                   {#if members[0]}
-                    <span class="font-normal opacity-80">· {$t("exercises.libraryPicker.pointsSingle", { score: variantPoints(members[0]) })}</span>
+                    <span class="font-normal opacity-80">· {$t("exercises.libraryPicker.pointsSingle", { score: variantPoints(members[0].ex) })}</span>
                   {/if}
                 </button>
               {/each}

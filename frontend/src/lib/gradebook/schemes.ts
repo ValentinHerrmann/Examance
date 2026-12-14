@@ -2,6 +2,7 @@
 import { convert } from './scales';
 import { parseSchoolYear, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
 import type { CourseRecord, CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
+import { round2 } from '#lib/utils/decimals';
 
 export type SchemeTemplateId = 'bavaria_sek1' | 'bavaria_oberstufe' | 'written_oral' | 'simple';
 
@@ -83,7 +84,7 @@ export function schemeFromTemplate(id: SchemeTemplateId, label: SchemeLabel): Gr
 /** A scheme value (symbol, participation threshold) on the other scale by the official table: whole points, grades with two decimals. */
 function onScale(value: number, from: CourseScale, to: CourseScale): number {
   const converted = convert(value, from, to);
-  return to === 'points15' ? Math.round(converted) : Math.round(converted * 100) / 100;
+  return to === 'points15' ? Math.round(converted) : round2(converted);
 }
 
 /** A scheme on a new scale: the template symbols when the old ones were the old scale's, else the own symbols, the participation thresholds and the risk threshold converted, so they keep counting the same. */

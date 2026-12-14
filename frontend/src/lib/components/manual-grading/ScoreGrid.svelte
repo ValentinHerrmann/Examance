@@ -6,7 +6,8 @@
   import { untrack } from "svelte";
   import { faArrowLeft, faArrowRight, faUsers } from "@fortawesome/free-solid-svg-icons";
   import { Badge, SaveStatus, Button, CrossLink, EmptyState, LinkButton, TableScroller, controlClass, controlSmClass } from "#lib/components/ui";
-  import { calculateGradeDetail } from "#lib/analytics/gradingKey";
+  import { examTotals } from "#lib/grading/examTotals";
+  import { round2 } from "#lib/utils/decimals";
   import { saveSubmissionScores, submissionForStudent } from "#lib/grading/scoreService";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
   import type { ExamRecord, ExerciseRecord, StudentRecord, SubmissionRecord } from "#lib/db/schema";
@@ -93,15 +94,10 @@
   });
 
   // Students orientation: live total and grade of the typed values.
-  let totalMaxPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0));
-  let parsedScores = $derived(exercises.map((_, idx) => parseScore(rawInputs[idx])));
-  let isFullyGraded = $derived(exercises.length > 0 && parsedScores.every((s) => s !== null));
-  let sumGradedScores = $derived(
-    Math.round(parsedScores.reduce((sum: number, s: number | null) => sum + (s ?? 0), 0) * 100) / 100,
-  );
-  let gradeDetail = $derived(
-    isFullyGraded ? calculateGradeDetail(sumGradedScores, totalMaxPoints, exam?.gradingKey) : null,
-  );
+  let totals = $derived(examTotals(exercises, exercises.map((_, idx) => parseScore(rawInputs[idx])), exam?.gradingKey));
+  let totalMaxPoints = $derived(totals.maxPoints);
+  let sumGradedScores = $derived(totals.score);
+  let gradeDetail = $derived(totals.grade);
 
   // Exercises orientation: statistics of the active exercise.
   let activeScores = $derived(
@@ -116,7 +112,7 @@
   );
   let gradedCount = $derived(activeScores.length);
   let avgScore = $derived(
-    gradedCount > 0 ? Math.round((activeScores.reduce((a, b) => a + b, 0) / gradedCount) * 100) / 100 : 0,
+    gradedCount > 0 ? round2(activeScores.reduce((a, b) => a + b, 0) / gradedCount) : 0,
   );
 
   /** Writes `values` (exercise id -> score; a missing id stays as stored) and mirrors the result into `scoresMap`. */
@@ -325,10 +321,10 @@
           </div>
 
           <div class="flex flex-col items-end gap-0.5">
-            {#if isFullyGraded && gradeDetail}
+            {#if gradeDetail}
               <div class="text-2xl font-bold text-accent">{gradeDetail.grade}</div>
               <div class="text-sm text-content">{$t("grading.manual.studentFirst.gradeLabelPoints", { label: gradeDetail.label, score: sumGradedScores, max: totalMaxPoints })}</div>
-            {:else if parsedScores.some((s) => s !== null)}
+            {:else if totals.gradedCount > 0}
               <div class="text-xl font-bold text-warning-fg">
                 {$t("grading.manual.studentFirst.pointsFraction", { score: sumGradedScores, max: totalMaxPoints })}
               </div>

@@ -3,7 +3,7 @@
 import type { ExamRecord, ExamVersion, ExamVersionKind, ExerciseRecord } from '#lib/db/schema';
 import type { McGroup } from '#lib/db/dbEncryption';
 import type { ExamItemRef } from '#lib/exam/examContext';
-import { variantPoints } from '#lib/exercise-library/groupExercises';
+import { variantPoints } from '#lib/latex/scoreParser';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
 
 export const GROUP_LABELS = ['A', 'B', 'C', 'D'] as const;

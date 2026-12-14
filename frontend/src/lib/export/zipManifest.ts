@@ -1,6 +1,6 @@
 /** `manifest.json` of the plaintext ZIP exports, read back by `archive/zipImport.ts` (issue #145). Version 1 added ids, group ids and variant keys; older library ZIPs (no `kind`) still import. */
 import type { ExamRecord, ExerciseRecord, GradingKeyConfig } from '#lib/db/schema';
-import { parseExerciseScore } from '#lib/latex/scoreParser';
+import { variantPoints } from '#lib/latex/scoreParser';
 
 export const ZIP_MANIFEST = 'manifest.json';
 export const ZIP_FORMAT_VERSION = 1;
@@ -84,7 +84,6 @@ export function manifestHeader() {
 }
 
 export function exerciseEntry(ex: ExerciseRecord, name: string, dir: string, resources: string[], pdfs: string[]): ZipExerciseEntry {
-  const body = ex.latexBody ?? '';
   return {
     id: ex.id,
     exerciseGroupId: ex.exerciseGroupId ?? null,
@@ -97,7 +96,7 @@ export function exerciseEntry(ex: ExerciseRecord, name: string, dir: string, res
     options: ex.options ?? [],
     correctAnswers: ex.correctAnswers ?? [],
     penalty: ex.penalty,
-    maxPoints: parseExerciseScore(body) ?? ex.maxPoints ?? 0,
+    maxPoints: variantPoints(ex),
     version: ex.version,
     path: dir,
     texFile: `${dir}/exercise.tex`,

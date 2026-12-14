@@ -5,6 +5,7 @@ import { A4, CM, embedLabelFonts } from '#lib/pdf/labelKit';
 import { drawLines, layoutBlocks, shiftLines, type RichFonts, type RichLine, type RichStyle } from '#lib/pdf/richText';
 import { countsRow, DEFAULT_TEAM_MODE, effectiveTeamMode, levelsOf, liveValue, rowMax, rowMaxLevel, rubricMax } from './rubrics';
 import { parseInline, parseSheetMarkdown, type MdBlock } from './sheetMarkdown';
+import { round2 } from '#lib/utils/decimals';
 
 export interface RubricPdfLabels {
   criterion: string;
@@ -114,7 +115,7 @@ interface Scale {
 const scaleOf = (size: number): Scale => ({ size, small: size - 1.3, tag: Math.max(5, size - 2) });
 
 const fmt = (n: number): string => {
-  const r = Math.round(n * 100) / 100;
+  const r = round2(n);
   return r < 0 ? `−${-r}` : String(r);
 };
 

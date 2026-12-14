@@ -1,6 +1,5 @@
 /** Fills the printed score boxes on the scan (issue #187): exercise and part boxes, the bottom table's cells, Σ and grade. A non-persisted overlay like omrOverlay.ts, shared by the grading viewer and the graded-PDF export. */
 
-import { calculateGradeDetail } from "#lib/analytics/gradingKey";
 import { loadOmrTemplateEncrypted } from "#lib/db/dbEncryption";
 import type { GradingKeyConfig, OmrPageTemplate, OmrScoreBoxRect, OmrTemplatePayload } from "#lib/db/schema";
 import { get } from "svelte/store";
@@ -8,7 +7,8 @@ import { omrSettingsStore } from "#lib/stores/omrSettings";
 import type { OmrDetectionParams } from "./omrSettings";
 import { pdfRectToNormalized, registerPage, type Homography } from "./omrRegistration";
 import { computeOmrTemplateHash, loadExamCompileContext, OMR_TEMPLATE_VERSION } from "./omrTemplatePrep";
-import { formatPoints } from "./omrOverlay";
+import { formatPoints } from "#lib/utils/decimals";
+import { completeTotal, examTotals, isScore } from "./examTotals";
 import { listOmrTemplatePins, pinsOfVersion } from "./omrTemplatePins";
 import { boundVersion, omrTemplateKey } from "#lib/exam/versions";
 import { scoreBoxKey } from "./omrUri";
@@ -60,32 +60,28 @@ export interface ScoreBoxInput {
   only?: string;
 }
 
-const isNum = (v: unknown): v is number => typeof v === "number" && !Number.isNaN(v);
-const round = (v: number) => Math.round(v * 100) / 100;
-
 /** The exercise box, table cell and part boxes of one exam position. */
 function addPositionValues(values: Map<string, string>, position: number, ids: string[], input: ScoreBoxInput) {
   const scores = ids.map((id) => input.scoreInputs[id]);
-  if (ids.length > 0 && scores.every(isNum)) {
-    const text = formatPoints(round(scores.reduce((s, v) => s + v, 0)));
+  const sum = completeTotal(scores);
+  if (sum !== undefined) {
+    const text = formatPoints(sum);
     values.set(scoreBoxKey({ box: "task", position }), text);
     values.set(scoreBoxKey({ box: "cell", position }), text);
   }
   for (const id of ids) {
     for (const [part, v] of Object.entries(input.partInputs[id] ?? {})) {
-      if (part !== REST_KEY && isNum(v)) values.set(scoreBoxKey({ box: "part", position, part }), formatPoints(v));
+      if (part !== REST_KEY && isScore(v)) values.set(scoreBoxKey({ box: "part", position, part }), formatPoints(v));
     }
   }
 }
 
 /** Σ and grade, once every exercise of the exam is graded. */
 function addTotalValues(values: Map<string, string>, { exercises, scoreInputs, gradingKey }: ScoreBoxInput) {
-  const all = exercises.map((ex) => scoreInputs[ex.id]);
-  if (exercises.length === 0 || !all.every(isNum)) return;
-  const total = round(all.reduce((s, v) => s + v, 0));
-  values.set("sum", formatPoints(total));
-  const max = exercises.reduce((s, ex) => s + (ex.maxPoints || 0), 0);
-  const grade = calculateGradeDetail(total, max, gradingKey)?.grade;
+  const totals = examTotals(exercises, exercises.map((ex) => scoreInputs[ex.id]), gradingKey);
+  if (!totals.isComplete) return;
+  values.set("sum", formatPoints(totals.score));
+  const grade = totals.grade?.grade;
   if (grade) values.set("grade", grade);
 }
 

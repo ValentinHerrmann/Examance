@@ -4,7 +4,7 @@ import type { PDFDocument, PDFFont, PDFPage } from 'pdf-lib';
 import type { GradingReviewItem } from '#lib/db/schema';
 import { findScoreBox, SCORE_BOX_SCAN_SCALE, type ScoreBoxContext } from '#lib/grading/scoreBoxes';
 import { pdfRectToNormalized, type Homography } from '#lib/grading/omrRegistration';
-import { formatPoints } from '#lib/grading/omrOverlay';
+import { formatPoints } from '#lib/utils/decimals';
 import { translate } from '#lib/i18n';
 import { drawScissorLine, fitText, wrapText, type PdfLib } from '#lib/pdf/labelKit';
 import { makeSafeText } from '#lib/components/stats/chartExport';

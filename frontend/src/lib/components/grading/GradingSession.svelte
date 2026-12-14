@@ -34,7 +34,7 @@
     openAnnotation,
     sealAnnotation,
   } from "#lib/db/dbEncryption";
-  import { calculateGradeDetail } from "#lib/analytics/gradingKey";
+  import { examTotals } from "#lib/grading/examTotals";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { get } from "svelte/store";
@@ -127,23 +127,15 @@
   });
   let scoreInputs = $derived($gradingStore.scoreInputs);
 
-  let gradedCount = $derived(
-    exercises.filter((ex) => scoreInputs[ex.id] !== null && scoreInputs[ex.id] !== undefined).length
-  );
-  let isFullyGraded = $derived(exercises.length > 0 && gradedCount === exercises.length);
-  let sumGradedScores = $derived(
-    Math.round(exercises.reduce((sum, ex) => sum + (scoreInputs[ex.id] ?? 0), 0) * 100) / 100
-  );
-
-  let totalMaxPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0));
-  let gradedMaxPoints = $derived(
-    exercises.reduce((sum, ex) => sum + (scoreInputs[ex.id] == null ? 0 : ex.maxPoints || 0), 0)
-  );
   // Projected from the exercises scored so far: preliminary in the score card until every exercise is scored, then the final grade in the header too (issue #330).
-  let gradeDetailSoFar = $derived(
-    gradedCount > 0 && gradedMaxPoints > 0 ? calculateGradeDetail(sumGradedScores, gradedMaxPoints, exam?.gradingKey) : null
-  );
-  let calculatedGradeDetail = $derived(isFullyGraded ? gradeDetailSoFar : null);
+  let totals = $derived(examTotals(exercises, exercises.map((ex) => scoreInputs[ex.id]), exam?.gradingKey));
+  let gradedCount = $derived(totals.gradedCount);
+  let isFullyGraded = $derived(totals.isComplete);
+  let sumGradedScores = $derived(totals.score);
+  let totalMaxPoints = $derived(totals.maxPoints);
+  let gradedMaxPoints = $derived(totals.gradedMaxPoints);
+  let gradeDetailSoFar = $derived(totals.gradeSoFar);
+  let calculatedGradeDetail = $derived(totals.grade);
   let calculatedGrade = $derived(
     calculatedGradeDetail
       ? { grade: calculatedGradeDetail.grade, label: calculatedGradeDetail.label }

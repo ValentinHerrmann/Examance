@@ -1,4 +1,5 @@
 import { parseDecimal } from '#lib/utils/parseDecimal';
+import { formatPoints } from '#lib/utils/decimals';
 /** Extra working time of one student (issue #265, docs/dev/time_extensions.md): absolute minutes or a share of the exam's working time plus reading time. The only place that converts, rounds and prints it. */
 
 export type ExtensionUnit = 'min' | '%';
@@ -31,16 +32,14 @@ export function extensionMinutes(ext: TimeExtension, baseMinutes?: number | null
   return Math.ceil((baseMinutes * ext.value) / 50 - 1e-9) / 2;
 }
 
-/** Printed number: German decimal comma, as exam output is German. */
-const printedNumber = (value: number): string => String(Math.round(value * 100) / 100).replace('.', ',');
 
 /** As entered: "+10 Min" or "+25 %". */
 export function extensionLabel(ext: TimeExtension): string {
-  return ext.unit === 'min' ? `+${printedNumber(ext.value)} Min` : `+${printedNumber(ext.value)} %`;
+  return ext.unit === 'min' ? `+${formatPoints(ext.value)} Min` : `+${formatPoints(ext.value)} %`;
 }
 
 /** As printed next to the name: "+10 Min", "+25 % (+7,5 Min)", or "+25 %" while the exam has no working time. */
 export function printedExtension(ext: TimeExtension, baseMinutes?: number | null): string {
   const minutes = extensionMinutes(ext, baseMinutes);
-  return ext.unit === 'min' || minutes === null ? extensionLabel(ext) : `${extensionLabel(ext)} (+${printedNumber(minutes)} Min)`;
+  return ext.unit === 'min' || minutes === null ? extensionLabel(ext) : `${extensionLabel(ext)} (+${formatPoints(minutes)} Min)`;
 }

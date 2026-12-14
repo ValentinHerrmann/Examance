@@ -4,6 +4,7 @@ import { examBaseMinutes, extensionLabel, extensionMinutes } from '#lib/students
 import { examCourse } from '#lib/utils/examLabel';
 import { safeLocalStorage } from '#lib/utils/storage';
 import { givenName } from '#lib/utils/studentQr';
+import { round2 } from '#lib/utils/decimals';
 
 export const TIMER_FORMAT = 'examtimer-import';
 export const TIMER_FORMAT_VERSION = 1;
@@ -82,7 +83,7 @@ export function timerFile(data: TimerData): Blob {
 /** A value as Examtimer's link format v1 encodes it: `encodeURIComponent`, a space as `+`, `:` literal. */
 const encodeValue = (value: string): string => encodeURIComponent(value).replaceAll('%20', '+').replace(/%3A/gi, ':');
 /** At most two decimals, with a point. */
-const linkNumber = (value: number): string => String(Math.round(value * 100) / 100);
+const linkNumber = (value: number): string => String(round2(value));
 
 /** Examtimer's control page with the settings in the fragment, link format v1: `<base>control#v=1&course=10a&exam=…&subject=…&duration=45&readingTime=5&ext=10min&ext=7.5min:Lena`. An empty `ext=` clears the timer's extensions; the hosted page has no .html. */
 export function timerLink(base: string, data: TimerData): string {

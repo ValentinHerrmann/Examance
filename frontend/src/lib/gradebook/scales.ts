@@ -2,6 +2,7 @@
 import { calculateGradeFromPercentage, getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { parseDecimal } from '#lib/utils/parseDecimal';
 import type { CourseScale, GradeCutoff, GradeEntryRecord, GradeItemRecord, GradeItemScale, GradeTendency, GradingKeyConfig, GradingScheme } from '#lib/db/schema';
+import { round2 } from '#lib/utils/decimals';
 
 /** The usual Oberstufe key from percent to points (15 from 95 %, 0 below 20 %). */
 export const POINTS15_CUTOFFS: GradeCutoff[] = [95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 33, 27, 20, 0].map((min, i) => ({
@@ -97,12 +98,12 @@ export function entryValue(entry: Mark, item: GradeItemRecord, scheme: GradingSc
 
 /** A grade as typed: "2", "2+" with its tendency, "2.5" with up to two decimals. */
 export function formatGrade(value: number, tendency?: GradeTendency): string {
-  const rounded = Math.round(value * 100) / 100;
+  const rounded = round2(value);
   return Number.isInteger(rounded) && tendency ? `${rounded}${tendency}` : String(rounded);
 }
 
 /** An average with two decimals (never rounded to a final grade). */
-export const formatAverage = (value: number): string => (Math.round(value * 100) / 100).toFixed(2);
+export const formatAverage = (value: number): string => round2(value).toFixed(2);
 
 /** How an entry reads in its own scale: "2-", "11", "++", "17/20". */
 export function formatEntry(entry: Mark, item: GradeItemRecord, scheme: GradingScheme): string {

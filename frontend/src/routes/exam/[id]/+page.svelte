@@ -39,6 +39,7 @@
   import KeepStatisticsOption from "#lib/components/stats/KeepStatisticsOption.svelte";
   import { deleteKeepingStatistics } from "#lib/analytics/deleteKeepingStatistics";
   import { IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
+  import { sumMaxPoints } from "#lib/grading/examTotals";
 
   let examId = $derived(page.params.id || "");
 
@@ -104,7 +105,7 @@
     }
   }
 
-  let totalPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints ?? 0), 0));
+  let totalPoints = $derived(sumMaxPoints(exercises));
   let stats = $derived(computeExamStats(submissions).get(examId));
   let progress = $derived($examNavContext?.examId === examId ? $examNavContext.progress : {});
   let next = $derived(continueStep(progress, exam?.digitalGrading, $moduleOn));

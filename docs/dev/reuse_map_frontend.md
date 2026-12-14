@@ -116,6 +116,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Which exercise owns which area of the scan → `grading/exerciseRegions.ts` (from the printed score boxes); the question before a mark lands elsewhere → `grading/exerciseGuard.ts` + `grading/ExerciseSwitchDialog`; dimming → `grading/focusLayer.ts`; both driven by `components/grading/exerciseFocus.ts` (#234/#235).
 - Grading review threads (objections, replies, in-place republish) → only `lib/sharing/reviewService.ts`; held replies → `reviewService.holdDraft` (`GradingReviewRecord.drafts`); fully answered review (#280) → `lib/sharing/reviewStatus.ts`.
 - Review UI → `grading/ReviewThread` (only inside the dialog), `grading/ReviewDialog` (every width, opened from the score row's badge; also the send step), one-row `grading/ReviewReplyBar`, read-only Results tab `sharing/ReviewOverview` (`lib/sharing/reviewOverview.ts`, never locks; `loadReviewOverview(examId, records?)` takes records already read, `keptRecordOpen` judges one kept record, `openRowCount` counts open rows, as the home task does).
+- One student's exam total, maximum and grade (grading session, score grid, printed Σ/grade boxes, results) → `grading/examTotals.ts` (`examTotals`, `sumMaxPoints`, `sumScores`, `completeTotal`; #485). An exercise's points (LaTeX score, else stored maximum) → `latex/scoreParser.ts` `variantPoints`.
 - Grading key rows (rounded threshold, points for a maximum) → `analytics/gradingKey.ts` `gradingKeyRows` (summary PDF, student result page); what a student may see of the class → `sharing/classInfo.ts` `shareClassInfo` (fully graded papers only, `classStatsAvailable`), shown by `sharing/ResultClassInfo` (#413).
 - Delivery badges of the Share table → `lib/sharing/deliveryBadge.ts` (a delivery without a live share is `revoked`).
 - Bulk MC review marks → `grading/mcBulkReview.ts`.
@@ -213,6 +214,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
+- Rounding to two decimals and printed points (decimal comma: scans, stamps, PDFs) → `utils/decimals.ts` `round2` / `formatPoints` (#485; pure, so LaTeX builders and the bridge use it; never `Math.round(x * 100) / 100` inline).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
 - Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).

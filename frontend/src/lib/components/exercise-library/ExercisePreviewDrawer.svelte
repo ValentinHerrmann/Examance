@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ExerciseRecord } from "#lib/db/schema";
-  import { parseExerciseScore } from "#lib/latex/scoreParser";
+  import { variantPoints } from "#lib/latex/scoreParser";
   import LatexViewer from "#lib/components/LatexViewer.svelte";
   import ExerciseMetaBadges from "#lib/components/exercise/ExerciseMetaBadges.svelte";
   import { t } from "#lib/i18n";
@@ -23,7 +23,7 @@
     onQuickEdit
   }: Props = $props();
 
-  let modalScore = $derived(parseExerciseScore(previewModalEx.latexBody) ?? previewModalEx.maxPoints ?? 0);
+  let modalScore = $derived(variantPoints(previewModalEx));
 </script>
 
 <Modal open={true} size="large" onClose={onClose}>

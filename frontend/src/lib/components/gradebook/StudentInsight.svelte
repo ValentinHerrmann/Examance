@@ -10,6 +10,7 @@
   import { atRisk, quartileOf, riskThresholdOf, termStarts, timeline } from "#lib/gradebook/insights";
   import { formatAverage, formatGrade } from "#lib/gradebook/scales";
   import GradeLineChart from "./GradeLineChart.svelte";
+  import { round2 } from "#lib/utils/decimals";
 
   interface Props {
     scheme: GradingScheme;
@@ -29,7 +30,7 @@
     studentId = id;
   }
 
-  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(Math.round(v * 100) / 100));
+  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(round2(v)));
   const mean = (values: (number | null)[]) => {
     const present = values.filter((v): v is number => v !== null);
     return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;

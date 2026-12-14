@@ -2,6 +2,7 @@
  * Statistics calculations (mean, std dev, median, histogram).
  */
 import type { GradingKeyConfig } from "#lib/db/schema";
+import { round2 } from "#lib/utils/decimals";
 import {
   borderlineCases,
   calculateClassGradeAverage,
@@ -108,9 +109,9 @@ export function calculateSummaryStats(scores: number[]): SummaryStats | null {
 
   return {
     count,
-    mean: Math.round(mean * 100) / 100,
-    stdDev: Math.round(stdDev * 100) / 100,
-    median: Math.round(median * 100) / 100,
+    mean: round2(mean),
+    stdDev: round2(stdDev),
+    median: round2(median),
     min,
     max,
     histogram,
@@ -220,7 +221,7 @@ export function calculatePercentageHistogram(
 
   percentages.forEach((p, i) => {
     // Rounded like `cutoffIndex`, so 35/40 = 87.4999… lands in the 87.5 bin it is graded by.
-    const value = Math.round(clampPercentage(p) * 100) / 100;
+    const value = round2(clampPercentage(p));
     let binIdx = bins.length - 1;
     while (binIdx > 0 && value < bins[binIdx].binStart) binIdx--;
     bins[binIdx].count++;

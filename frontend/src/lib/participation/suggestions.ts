@@ -2,6 +2,7 @@
 import type { GradeEntryRecord, GradeItemRecord, GradeTendency, GradingScheme, ParticipationNoteRecord } from '#lib/db/schema';
 import { convert, convertMark, formatGrade, gradeToPoints, itemScale } from '#lib/gradebook/scales';
 import { notesByStudent, suggestion, type Suggestion } from './notes';
+import { round2 } from '#lib/utils/decimals';
 
 /** Suggestions of every participation item for each of *studentIds*: item id, then student id. Items without a range are left out. */
 export function suggestionsFor(
@@ -22,7 +23,7 @@ export function suggestionsFor(
 
 /** The suggestion as shown: a grade with up to two decimals, or points on the 0–15 scale. */
 export function formatSuggestion(value: number, scheme: Pick<GradingScheme, 'scale'>): string {
-  return scheme.scale === 'grades' ? formatGrade(value) : String(Math.round(value * 100) / 100);
+  return scheme.scale === 'grades' ? formatGrade(value) : String(round2(value));
 }
 
 /** A participation grade as one of the scale's whole grades, never a decimal: through the 15-point table with a tendency ("2,33" is 2-), else rounded. */

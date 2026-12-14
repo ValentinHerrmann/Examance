@@ -7,7 +7,8 @@
 
 <script lang="ts">
   import type { ExerciseRecord } from '#lib/db/schema';
-  import { parseExerciseScore } from '#lib/latex/scoreParser';
+  import { variantPoints } from '#lib/latex/scoreParser';
+  import { sumMaxPoints } from '#lib/grading/examTotals';
   import { mcSubLabel } from '#lib/grading/mcGroupLabels';
   import { variantOf, versionOf } from '#lib/components/exam/ExerciseLabel.svelte';
   import PageBreakDivider from '#lib/components/exam/PageBreakDivider.svelte';
@@ -72,13 +73,13 @@
 
   /** Points of the whole exam as the list shows them, for the summary line. */
   let totalPoints = $derived(
-    exercises.filter((ex) => !mcGroups.some((g) => g.memberIds.includes(ex.id))).reduce((sum, ex) => sum + (ex.maxPoints || 0), 0) +
+    sumMaxPoints(exercises.filter((ex) => !mcGroups.some((g) => g.memberIds.includes(ex.id)))) +
       mcGroups.reduce((sum, g) => sum + groupPoints(g), 0),
   );
 
   function groupPoints(group: McGroup): number {
     return memberExercises(group).reduce(
-      (sum, ex) => sum + (parseExerciseScore(ex.latexBody) ?? ex.maxPoints ?? 0),
+      (sum, ex) => sum + variantPoints(ex),
       0,
     );
   }

@@ -10,6 +10,7 @@ import { entryValue, formatEntry, formatGrade, gradeStep, itemScale } from './sc
 import { itemCategory, itemTerm, orderedTerms } from './schemes';
 import { planRows, slotOf, type PlanRow } from './sheetPlan';
 import { compareText } from '#lib/utils/listSort';
+import { round2 } from '#lib/utils/decimals';
 
 export interface YearColumn {
   item: GradeItemRecord;
@@ -157,7 +158,7 @@ export interface CellContext {
 }
 
 /** Points on the 15-point scale to two decimals, grades as grades. */
-export const valueFormatter = (scheme: Pick<GradingScheme, 'scale'>) => (v: number) => (scheme.scale === 'grades' ? formatGrade(v) : String(Math.round(v * 100) / 100));
+export const valueFormatter = (scheme: Pick<GradingScheme, 'scale'>) => (v: number) => (scheme.scale === 'grades' ? formatGrade(v) : String(round2(v)));
 
 /** A points column shows its grade, the points go beneath; without a grade (no maximum) only the points. */
 export function markText(entry: GradeEntryRecord, item: GradeItemRecord, scheme: GradingScheme): { text: string; sub?: string } {

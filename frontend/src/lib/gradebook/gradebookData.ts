@@ -18,6 +18,7 @@ import type { ValueOf } from './averages';
 import type { SheetPlan } from './sheetPlan';
 import { rubricEntryValue, withPlan } from './sheetUse';
 import { countedEntries, teacherTouched } from './agentGrades';
+import { round2 } from '#lib/utils/decimals';
 
 export interface GradebookData {
   course: CourseRecord;
@@ -166,7 +167,7 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
 export function convertEntry(entry: GradeEntryRecord, item: GradeItemRecord, from: CourseScale, to: CourseScale, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency' | 'criteria'> {
   if (!entry.criteria || !item.rubric) return { ...convertMark(entry, from, to, tendencies), criteria: entry.criteria };
   const criteria = Object.fromEntries(
-    Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: Math.round(convert(cell.value, from, to) * 100) / 100 } : cell])
+    Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: round2(convert(cell.value, from, to)) } : cell])
   );
   if (entry.override) return { ...convertMark(entry, from, to, tendencies), criteria };
   return { value: rubricEntryValue(item, criteria, undefined), tendency: undefined, criteria };

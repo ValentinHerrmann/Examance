@@ -10,6 +10,11 @@ export function parseExerciseScore(latex: string | null | undefined): number | n
   return parseExerciseStructure(latex).score;
 }
 
+/** Points of one exercise: the LaTeX score wins, the stored maximum is the fallback. */
+export function variantPoints(ex: { latexBody?: string | null; maxPoints?: number | null }): number {
+  return parseExerciseScore(ex.latexBody) ?? ex.maxPoints ?? 0;
+}
+
 const TEX_ESCAPE_MAP: Record<string, string> = {
   "\\": String.raw`\textbackslash{}`,
   "&": String.raw`\&`,

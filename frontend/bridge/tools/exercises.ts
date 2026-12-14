@@ -5,7 +5,7 @@ import { draftPenalty, MC_DEFAULT_PENALTY, mcAnswerKey, mcBodyError, withoutMeta
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { mapComments, MC_MAX_OPTIONS, parseMcOptions, printedMcOptions } from '#lib/latex/mcOptions';
 import { loadLocale, translateIn } from '#lib/i18n';
-import { variantPoints } from '#lib/exercise-library/groupExercises';
+import { variantPoints } from '#lib/latex/scoreParser';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
 

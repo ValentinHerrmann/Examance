@@ -4,6 +4,7 @@ import type { ExerciseRecord, OmrScoreMeta } from '#lib/db/schema';
 import { isScoreReviewed } from '#lib/grading/agentSuggestions';
 import { isMcQuestion, wrongTickDeduction, type McQuestionType } from '#lib/grading/mcScore';
 import type { StrokeContext } from '#lib/grading/strokeRenderer';
+import { formatPoints } from '#lib/utils/decimals';
 
 export interface McOverlayState {
   omrMeta?: OmrScoreMeta;
@@ -68,17 +69,10 @@ export function drawScoreText(
   ctx.fillText(text, x, y);
 }
 
-/** Unsigned point formatting matching the comma-decimal convention of `formatSignedScore`. */
-export function formatPoints(value: number): string {
-  return Number.isInteger(value) ? String(value) : String(value).replace('.', ',');
-}
-
 /** Formats a penalty magnitude like the manual `minus_full`/`minus_half`/`minus_quarter` stamps ("-1", "-0,5", "-0,25") so OMR-derived stamps read consistently with them. */
 export function formatSignedScore(value: number): string {
   const sign = value >= 0 ? '+' : '-';
-  const magnitude = Math.abs(value);
-  const text = Number.isInteger(magnitude) ? String(magnitude) : String(magnitude).replace('.', ',');
-  return `${sign}${text}`;
+  return `${sign}${formatPoints(Math.abs(value))}`;
 }
 
 /** What `drawOmrOverlayForPage` stamps next to the boxes: the sub-exercise letters of MC groups and the scores they show. */
