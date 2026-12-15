@@ -762,6 +762,20 @@ def _waits_for_parent(report: RestoreReport, seen: int) -> bool:
     return any(s["reason"] in _WAITS_FOR_PARENT for s in report.skipped[seen:])
 
 
+def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> None:
+    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again."""
+    rows: dict[str, list[dict[str, Any]]] = left["rows"]
+    fills: list[dict[str, Any]] = left["fills"]
+    item.payload = zlib.compress(
+        json.dumps({"rows": rows, "fills": fills, "meta": doc.get("meta", {})}, separators=(",", ":")).encode()
+    )
+    counts = {name: len(kept) for name, kept in rows.items()}
+    for fill in fills:
+        counts[fill["table"]] = counts.get(fill["table"], 0) + 1
+    item.label = {**(item.label or {}), "counts": counts}
+    item.blob_refs = sorted({r["scan_path"] for r in rows.get("scan_submissions", []) if r.get("scan_path")})
+
+
 def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
     """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
     return any(
@@ -784,26 +798,30 @@ async def restore(
         await require_server_results_writable(teacher)
     report = RestoreReport()
     versions: dict[uuid.UUID, int | None] = {}
-    waiting: set[int] = set()
+    # Per entry, only what still waits for a parent: the rest is back or never can be.
+    waiting: dict[int, dict[str, Any]] = {}
     for name in TABLE_ORDER:
         table = _table(name)
         for index, doc in enumerate(docs):
             meta = doc.get("meta", {})
-            seen = len(report.skipped)
             for raw in doc.get("rows", {}).get(name, []):
+                seen = len(report.skipped)
                 row = _decode(table, raw)
                 await _restore_row(db, table, row, meta, report, versions)
                 _warn_missing_scan(name, row)
-            if _waits_for_parent(report, seen):
-                waiting.add(index)
+                if _waits_for_parent(report, seen):
+                    left = waiting.setdefault(index, {"rows": {}, "fills": []})
+                    left["rows"].setdefault(name, []).append(raw)
     for index, doc in enumerate(docs):
-        seen = len(report.skipped)
         for fill in doc.get("fills", []):
+            seen = len(report.skipped)
             await _apply_fill(db, fill, report)
-        if _waits_for_parent(report, seen):
-            waiting.add(index)
+            if _waits_for_parent(report, seen):
+                waiting.setdefault(index, {"rows": {}, "fills": []})["fills"].append(fill)
     await db.flush()
-    # An entry with rows still waiting for their parent stays until purge_after (issue #475): restoring that parent later brings them back.
+    # An entry with rows still waiting for their parent stays until purge_after, holding only those rows (issue #475).
+    for index, left in waiting.items():
+        _keep_waiting(items[index], docs[index], left)
     await purge(db, [item for index, item in enumerate(items) if index not in waiting], restored=True)
     await audit_svc.log(db, request, teacher, "TRASH_RESTORED", group_id)
     return report
@@ -836,9 +854,11 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
         for ref in refs - await _still_referenced(db, refs, ids):
             blob_store.delete_after_commit(db, ref)
     if not restored:
-        await exam_statistics.forget_exams(
-            db, {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
-        )
+        gone = {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
+        # An exam that is live again (a kept entry after a partial restore) keeps its statistics.
+        if gone:
+            gone -= set(await db.scalars(select(Exam.id).where(Exam.id.in_(gone))))
+        await exam_statistics.forget_exams(db, gone)
     id_list = list(ids)
     for start in range(0, len(id_list), _CHUNK):
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + _CHUNK])))
