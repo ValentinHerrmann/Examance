@@ -20,9 +20,9 @@ describe('layout templates (issues #272, #279)', () => {
     for (const p of LAYOUT_PRESETS) expect(matchPreset(p.fields)).toBe(p.id);
   });
 
-  it('every built-in sets every Layout choice and leaves the free text alone', () => {
+  it('every built-in sets every Layout choice and leaves the free text and per-exam switches alone', () => {
     for (const p of LAYOUT_PRESETS) {
-      for (const key of LAYOUT_FIELDS) expect(key in p.fields).toBe(![...LAYOUT_TEXT_FIELDS, 'fontSize'].includes(key as never));
+      for (const key of LAYOUT_FIELDS) expect(key in p.fields).toBe(![...LAYOUT_TEXT_FIELDS, 'fontSize', 'latexTitles'].includes(key as never));
     }
   });
 

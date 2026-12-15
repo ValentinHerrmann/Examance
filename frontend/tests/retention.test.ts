@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RETENTION_WINDOW, defaultRetentionUntil, retentionError } from '../src/lib/exam/retention';
+import { DEFAULT_RETENTION_WINDOW, defaultRetentionUntil, retentionBounds, retentionError } from '../src/lib/exam/retention';
 import { checkRetention } from '../src/lib/gdpr/retention';
 
 // Regression (#466): a cleared date was sent as "" (refused on every autosave retry) and out-of-window dates showed raw server text.
 describe('retentionError', () => {
-  const now = new Date(2026, 11, 14, 12);
+  const now = new Date(Date.UTC(2026, 11, 14, 12));
 
   it('refuses an empty field', () => {
     expect(retentionError('', DEFAULT_RETENTION_WINDOW, now)).toBe('required');
@@ -31,12 +31,23 @@ describe('retentionError', () => {
 });
 
 describe('defaultRetentionUntil', () => {
-  const now = new Date(2026, 11, 14, 12).getTime();
+  const now = Date.UTC(2026, 11, 14, 12);
 
-  it('is one year ahead as a local calendar day, moved into the server window', () => {
+  it('is one year ahead as a UTC day, kept a day inside the server window', () => {
     expect(defaultRetentionUntil(now)).toBe('2027-12-14');
-    expect(defaultRetentionUntil(now, { minDays: 0, maxDays: 30 })).toBe('2027-01-13');
-    expect(defaultRetentionUntil(now, { minDays: 400, maxDays: 3650 })).toBe('2028-01-18');
+    expect(defaultRetentionUntil(now, { minDays: 0, maxDays: 30 })).toBe('2027-01-12');
+    expect(defaultRetentionUntil(now, { minDays: 400, maxDays: 3650 })).toBe('2028-01-19');
+    expect(defaultRetentionUntil(now, { minDays: 5, maxDays: 5 })).toBe('2026-12-19');
+  });
+});
+
+// Regression (#466): the window was judged on the browser's local day while the server checks its UTC day.
+describe('retention window on the UTC day', () => {
+  it('judges a date by the UTC day, also late in the local evening', () => {
+    const utcNextDay = new Date(Date.UTC(2026, 11, 15, 0, 30));
+    expect(retentionError('2026-12-14', DEFAULT_RETENTION_WINDOW, utcNextDay)).toBe('past');
+    expect(retentionError('2026-12-15', DEFAULT_RETENTION_WINDOW, utcNextDay)).toBeNull();
+    expect(retentionBounds({ minDays: 1, maxDays: 2 }, utcNextDay)).toEqual({ earliest: '2026-12-16', latest: '2026-12-17' });
   });
 });
 
