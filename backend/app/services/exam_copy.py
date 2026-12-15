@@ -52,6 +52,7 @@ EXAM_HEADER_FIELDS = (
     "fold_strip",
     "dotted_fields",
     "font_size",
+    "latex_titles",
 )
 
 # Maps a source exercise to the row the target links (the same own row, a fresh own row or a fork); None leaves it out.

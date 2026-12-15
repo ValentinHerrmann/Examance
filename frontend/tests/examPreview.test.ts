@@ -29,32 +29,68 @@ describe('buildExamLatex font size (issue #402)', () => {
 });
 
 describe('buildExamLatex header fields (#470)', () => {
-  it('writes every teacher-typed header field as LaTeX', () => {
-    const exam = { ...base, fach: 'Wirtschaft \\& Recht', lehrernachname: 'M\\"uller', testart: '$\\frac12$-Test', nr: '\\textbf{2}', course: 'Q\\textsubscript{11}', datum: '05.11.', infoText: '\\item $x^2$' };
+  it('prints header fields exactly as typed by default and keeps the info text raw', () => {
+    const exam = { ...base, fach: 'Wirtschaft & Recht', lehrernachname: 'Müller_Söhne', testart: '100% Test', nr: '#2', course: 'Q{11}', datum: '05.11.', infoText: '\\item $x^2$' };
+    const tex = buildExamLatex(exam, '', 'sans,punkte', []);
+    expect(tex).toContain('\\Fach{Wirtschaft \\& Recht}');
+    expect(tex).toContain('\\Lehrernachname{Müller\\_Söhne}');
+    expect(tex).toContain('\\Testart{100\\% Test}');
+    expect(tex).toContain('\\Nr{\\#2}');
+    expect(tex).toContain('\\Klasse{Q\\{11\\}}');
+    expect(tex).toContain('\\Info{\\item $x^2$}');
+  });
+
+  it('writes header fields as LaTeX when the exam opts in', () => {
+    const exam = { ...base, latexTitles: true, fach: 'Wirtschaft \\& Recht', lehrernachname: 'M\\"uller', testart: '$\\frac12$-Test', nr: '\\textbf{2}', course: 'Q\\textsubscript{11}', datum: '05.11.' };
     const tex = buildExamLatex(exam, '', 'sans,punkte', []);
     expect(tex).toContain('\\Fach{Wirtschaft \\& Recht}');
     expect(tex).toContain('\\Lehrernachname{M\\"uller}');
     expect(tex).toContain('\\Testart{$\\frac12$-Test}');
     expect(tex).toContain('\\Nr{\\textbf{2}}');
     expect(tex).toContain('\\Klasse{Q\\textsubscript{11}}');
-    expect(tex).toContain('\\Info{\\item $x^2$}');
   });
 
-  it('keeps a header field from breaking the document (stray %, unbalanced brace)', () => {
-    const tex = buildExamLatex({ ...base, testart: '100% Test', fach: 'Info}' }, '', 'sans,punkte', []);
+  it('keeps an opted-in header field from breaking the document (stray %, unbalanced brace)', () => {
+    const tex = buildExamLatex({ ...base, latexTitles: true, testart: '100% Test', fach: 'Info}' }, '', 'sans,punkte', []);
     expect(tex).toContain('\\Testart{100\\% Test}');
     expect(tex).toContain('\\Fach{Info\\}}');
   });
 });
 
+describe('buildExerciseBlocks titles (#470)', () => {
+  const ex = (id: string, name: string, latexTitle = false) => ({ id, name, latexTitle, latexBody: 'x', maxPoints: 1, questionType: 'free_text', penalty: 0 }) as any;
+  const group = { id: 'g', title: 'MC_1 & $x$', scoringText: '', memberIds: ['m'] } as any;
+  const items = [{ type: 'exercise', id: 'a' }, { type: 'exercise', id: 'b' }, { type: 'mcGroup', id: 'g' }] as any;
+  const exercises = [ex('a', 'Teil_1 & $x$'), ex('b', 'Die Zahl $\\pi$', true), ex('m', 'M')];
+
+  it('prints titles as typed, except an exercise with its own switch on', () => {
+    const [a, b, g] = buildExerciseBlocks(items, exercises, [], [group]).map((block) => block.latex);
+    expect(a).toContain('\\begin{Aufgabe}{Teil\\_1 \\& \\$x\\$}');
+    expect(b).toContain('\\begin{Aufgabe}{Die Zahl $\\pi$}');
+    expect(g).toContain('\\begin{Aufgabe}{MC\\_1 \\& \\$x\\$}');
+  });
+
+  it('prints every exercise and group title as LaTeX when the exam opts in', () => {
+    const [a, b, g] = buildExerciseBlocks(items, exercises, [], [group], false, true).map((block) => block.latex);
+    expect(a).toContain('\\begin{Aufgabe}{Teil_1 & $x$}');
+    expect(b).toContain('\\begin{Aufgabe}{Die Zahl $\\pi$}');
+    expect(g).toContain('\\begin{Aufgabe}{MC_1 & $x$}');
+  });
+});
+
 describe('buildExamLatex extra notes', () => {
   it('ends the body with \\ExamNotes, after the exercises', () => {
-    const exam = { ...base, extraNotes: { title: 'Platz $\\geq$ mehr', description: '\\emph{Hinweis}', minHeightCm: 4, maxHeightCm: 12 } };
+    const exam = { ...base, extraNotes: { title: 'Platz & mehr_', description: 'Hinweis', minHeightCm: 4, maxHeightCm: 12 } };
     const tex = buildExamLatex(exam, '\\Aufgabe{X}', 'sans,punkte', []);
-    const macro = '\\ExamNotes{Platz $\\geq$ mehr}{\\emph{Hinweis}}{4}{12}';
+    const macro = '\\ExamNotes{Platz \\& mehr\\_}{Hinweis}{4}{12}';
     expect(tex).toContain(macro);
     expect(tex.indexOf(macro)).toBeGreaterThan(tex.indexOf('\\Aufgabe{X}'));
     expect(tex.slice(tex.indexOf(macro) + macro.length).trim()).toBe('\\end{document}');
+  });
+
+  it('writes heading and note as LaTeX when the exam opts in (#470)', () => {
+    const exam = { ...base, latexTitles: true, extraNotes: { title: 'Platz $\\geq$ mehr', description: '\\emph{Hinweis}', minHeightCm: 4, maxHeightCm: 12 } };
+    expect(buildExamLatex(exam, '', 'sans,punkte', [])).toContain('\\ExamNotes{Platz $\\geq$ mehr}{\\emph{Hinweis}}{4}{12}');
   });
 
   it('omits it when off', () => {
@@ -63,7 +99,7 @@ describe('buildExamLatex extra notes', () => {
   });
 
   it('gives extra pages the writing space heading, also with the rest-of-page area off (issue #228)', () => {
-    const notes = { title: 'Platz \\& mehr', description: '', minHeightCm: 4, maxHeightCm: 12, fill: false };
+    const notes = { title: 'Platz & mehr', description: '', minHeightCm: 4, maxHeightCm: 12, fill: false };
     const tex = buildExamLatex({ ...base, extraPages: 2, extraNotes: notes }, '', 'sans,punkte', []);
     expect(tex).not.toContain('\\ExamNotes');
     expect(tex).toContain('\\Zusatzseiten{2}{Platz \\& mehr}{}');

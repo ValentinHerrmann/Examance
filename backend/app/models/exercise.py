@@ -64,6 +64,8 @@ class Exercise(Base):
     )
     correct_answers: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     penalty: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    # The title is printed as LaTeX (#470); off prints it exactly as typed.
+    latex_title: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
     def __repr__(self) -> str:
         return f"Exercise(id={self.id!r}, name={self.name!r}, topic={self.topic_tag!r})"

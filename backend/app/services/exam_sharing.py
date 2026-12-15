@@ -134,7 +134,12 @@ def exam_fingerprint(parts: ExamParts) -> str:
     for ex, *_ in parts.rows:
         item_key[str(ex.id)] = f"x:{parts.fingerprints.get(ex.id, '')}"
     payload = {
-        "fields": {name: _jsonable(getattr(exam, name)) for name in EXAM_CONTENT_FIELDS},
+        # latex_titles only when on, so fingerprints from before the switch (#470) stay valid.
+        "fields": {
+            name: _jsonable(getattr(exam, name))
+            for name in EXAM_CONTENT_FIELDS
+            if name != "latex_titles" or exam.latex_titles
+        },
         "versions": sorted(
             [
                 [v.kind, v.label, v.order_index, v.datum or "",

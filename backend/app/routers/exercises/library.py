@@ -60,6 +60,7 @@ _PLAIN_UPDATE_FIELDS = {
     "question_type",
     "correct_answers",
     "penalty",
+    "latex_title",
 }
 
 
@@ -190,6 +191,7 @@ async def create_exercise(
         "question_type": body.question_type,
         "correct_answers": body.correct_answers,
         "penalty": body.penalty,
+        "latex_title": body.latex_title,
     }
     if body.id:
         kwargs["id"] = body.id
@@ -281,6 +283,8 @@ async def create_new_version(
         answer_fields["correct_answers"] = body.correct_answers
     if body.penalty is not None:
         answer_fields["penalty"] = body.penalty
+    if body.latex_title is not None:
+        answer_fields["latex_title"] = body.latex_title
 
     # One versioning path (shared with resync): share state and copy provenance carry over.
     new_ex = sharing.next_version(
@@ -327,6 +331,7 @@ async def create_new_variant(
         if body.correct_answers is not None
         else base_ex.correct_answers,
         penalty=base_ex.penalty,
+        latex_title=base_ex.latex_title,
     )
     db.add(variant_ex)
     await db.flush()

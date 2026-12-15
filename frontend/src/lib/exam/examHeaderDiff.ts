@@ -55,6 +55,7 @@ export const EXAM_FIELDS: readonly ExamFieldDef[] = [
   own('fold_strip', 'foldStrip', 'bool'),
   own('dotted_fields', 'dottedFields', 'bool'),
   own('font_size', 'fontSize', 'number', { unit: 'pt' }),
+  own('latex_titles', 'latexTitles', 'bool'),
   own('extra_notes', 'extraNotes', 'extraNotes'),
 ];
 

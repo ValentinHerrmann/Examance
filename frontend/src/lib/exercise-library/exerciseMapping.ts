@@ -30,6 +30,7 @@ export function mapApiToExerciseRecord(raw: any): ExerciseRecord {
     options: raw.options || [],
     correctAnswers: raw.correct_answers || raw.correctAnswers || [],
     penalty: raw.penalty || 0,
+    latexTitle: (raw.latex_title ?? raw.latexTitle) === true,
     isShared: raw.is_shared ?? raw.isShared ?? false,
     groupCopied: raw.group_copied ?? raw.groupCopied ?? false,
     groupFavorite: raw.group_favorite ?? raw.groupFavorite ?? false,
@@ -55,6 +56,7 @@ export function mapExerciseRecordToApi(ex: ExerciseRecord): any {
     // The backend stores the answer key as a JSON object; sending the raw `correctAnswers` array is rejected with a 422. `options` is not a field on ExerciseCreate at all — it travels inside correct_answers.
     correct_answers: serializeMcAnswers(ex),
     penalty: ex.penalty || 0,
+    latex_title: ex.latexTitle === true,
     exercise_group_id: ex.exerciseGroupId,
     variant_key: ex.variantKey,
   };

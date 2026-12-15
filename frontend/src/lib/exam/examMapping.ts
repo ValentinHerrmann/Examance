@@ -111,6 +111,7 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     ...(raw.versions ? {} : { pageBreaks: pageBreaksField(raw.page_breaks ?? raw.pageBreaks) }),
     nameLine: (raw.name_line ?? raw.nameLine) === true,
     mcCorrectionHint: (raw.mc_correction_hint ?? raw.mcCorrectionHint) === true,
+    latexTitles: (raw.latex_titles ?? raw.latexTitles) === true,
     ...printFieldsOf(raw),
     pseudonymVersion: raw.pseudonymVersion === 2 ? 2 : serverVersion(raw),
     extraNotes: extraNotesField(raw.extra_notes !== undefined ? raw.extra_notes : raw.extraNotes),
@@ -213,6 +214,7 @@ export function mapExamRecordToApi(exam: ExamRecord): any {
     fold_strip: exam.foldStrip,
     dotted_fields: exam.dottedFields,
     font_size: exam.fontSize,
+    latex_titles: exam.latexTitles,
     // null switches the block off, undefined leaves it alone.
     extra_notes: exam.extraNotes === undefined ? undefined : extraNotesToApi(exam.extraNotes),
     latex_preamble: exam.latexPreamble,

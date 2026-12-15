@@ -51,7 +51,7 @@ Wer LaTeX kennt, schreibt wie gewohnt: Aufgabe und Lösung stehen in einer Quell
 
 ## Der Editor {#editor}
 
-Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quelltext. Name, Thema, Jahrgang und Fach stehen oben im Kopf des Editors.
+Jede Aufgabe ist ein LaTeX-Fragment mit einer PDF-Live-Vorschau neben dem Quelltext. Name, Thema, Jahrgang und Fach stehen oben im Kopf des Editors. Der Name wird genau so als Aufgabentitel gedruckt, wie Sie ihn eingeben; mit **LaTeX im Titel verwenden** wirken LaTeX-Befehle darin (dann müssen Sonderzeichen wie `_ & # %` maskiert werden). Eine Prüfung kann das für alle ihre Titel einschalten ([Prüfungen](./exams)).
 
 - **Strg + F** öffnet die Suche, **Strg + H** Suchen und Ersetzen (auf dem Mac **⌘**).
 - **Live-Vorschau PDF** kompiliert die Aufgabe und zeigt Angabe und Lösung. Das erste Ergebnis klappt die Vorschau auf; haben Sie sie danach zugeklappt, bleibt sie beim Neukompilieren während des Tippens zu, bis Sie sie öffnen oder wieder auf **Live-Vorschau PDF** tippen. Mit der lokalen Engine setzt ein Kompilieren nach einer Änderung nur den Teil nach Ihrer Änderung neu, die Vorschau ist daher meist nach etwa einer Sekunde aktuell. Nach dem ersten Kompilieren kompiliert die lokale Engine auch von selbst neu, während Sie tippen, sodass die Seite Ihrem Tippen folgt; bei einem Fehler bleibt das letzte gelungene PDF stehen.
