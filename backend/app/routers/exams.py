@@ -292,6 +292,7 @@ async def _create_inline_exercises(
             question_type=ex_data.question_type,
             correct_answers=ex_data.correct_answers,
             penalty=ex_data.penalty,
+            latex_title=ex_data.latex_title,
         )
         db.add(ex)
         await db.flush()

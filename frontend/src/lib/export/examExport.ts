@@ -216,6 +216,7 @@ async function addReimportData(zip: ZipBuilder, input: CompileInput): Promise<st
       bookletOffsetMm: exam.bookletOffsetMm ?? 0,
       digitalGrading: exam.digitalGrading !== false,
       resultsQrBox: exam.resultsQrBox ?? false,
+      latexTitles: exam.latexTitles === true,
       ...scanAidsOf(exam),
       extraNotes: exam.extraNotes ?? null,
     },

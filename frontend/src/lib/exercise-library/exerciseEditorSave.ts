@@ -40,6 +40,7 @@ export async function writeExercise(
     options: answers?.options,
     correctAnswers: answers?.correct,
     penalty: isMc ? draftPenaltyToStore(draft.penalty) : base?.penalty || 0,
+    latexTitle: draft.latexTitle ?? base?.latexTitle ?? false,
     exerciseGroupId: base?.exerciseGroupId,
     variantKey: draft.variantKey.trim() || undefined,
     isCurrent: base?.isCurrent ?? true,
@@ -62,6 +63,7 @@ export async function writeExercise(
     question_type: record.questionType || 'free_text',
     correct_answers: answers,
     penalty: record.penalty || 0,
+    latex_title: record.latexTitle,
   });
   return record;
 }
@@ -87,6 +89,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
   const subject = draft.subject.trim() || undefined;
   const variantKey = draft.variantKey.trim() || undefined;
   const penalty = answers ? draftPenaltyToStore(draft.penalty) : base.penalty || 0;
+  const latexTitle = draft.latexTitle ?? base.latexTitle ?? false;
   const nextVersion = (base.version || 1) + 1;
   const res = (await api.post(`/exercises/${base.id}/new-version`, {
     name: draft.name,
@@ -97,6 +100,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
     question_type: draft.questionType,
     correct_answers: answers,
     penalty,
+    latex_title: latexTitle,
     // Null keeps the old version's key: the server cannot clear it here.
     variant_key: variantKey ?? null,
   })) as any;
@@ -114,6 +118,7 @@ export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft
     options: answers?.options,
     correctAnswers: answers?.correct,
     penalty: res.penalty ?? penalty,
+    latexTitle: res.latex_title ?? latexTitle,
     exerciseGroupId: res.exercise_group_id || base.exerciseGroupId,
     variantKey: res.variant_key || variantKey,
     isCurrent: res.is_current ?? true,

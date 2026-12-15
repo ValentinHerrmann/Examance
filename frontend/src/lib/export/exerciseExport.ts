@@ -50,6 +50,7 @@ interface DocumentPart {
   body: string;
   name: string;
   dir: string;
+  latexTitle: boolean;
 }
 
 /** Variant folder below the group; single-variant groups stay flat. */
@@ -67,6 +68,7 @@ async function compileExercisePdfs(ctx: ExportContext, ex: ExerciseRecord, name:
       cacheId: ex.id,
       name,
       latexBody: body,
+      latexTitle: ex.latexTitle === true,
       resourceOwnerId: ex.id,
       staged: false,
       useLocal,
@@ -109,14 +111,14 @@ async function exportExercise(ctx: ExportContext, { ex, version }: GroupMember, 
   const pdfFiles = ctx.pdfs ? await compileExercisePdfs(ctx, ex, name, body, dir) : [];
 
   ctx.done++;
-  return { part: { body, name, dir } satisfies DocumentPart, entry: { ...exerciseEntry(ex, name, dir, resources, pdfFiles), version } };
+  return { part: { body, name, dir, latexTitle: ex.latexTitle === true } satisfies DocumentPart, entry: { ...exerciseEntry(ex, name, dir, resources, pdfFiles), version } };
 }
 
 /** Writes `<group>.tex`, which inputs every exercise of the group; returns its path. */
 function addGroupDocument(ctx: ExportContext, groupDir: string, parts: DocumentPart[]): string {
   const texFile = `${groupDir}.tex`;
   const content = parts
-    .map((part) => wrapExerciseReference(part.body, part.name, String.raw`\input{${part.dir}/exercise.tex}`))
+    .map((part) => wrapExerciseReference(part.body, part.name, String.raw`\input{${part.dir}/exercise.tex}`, part.latexTitle))
     .join('\n\n');
   const dirs = parts.map((part) => `{${part.dir}/}`).join('');
   const packageSource = parts.map((part) => part.body).join('\n');
