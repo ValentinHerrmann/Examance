@@ -45,6 +45,7 @@ def _exercise(row: PreviewRow) -> dict[str, Any]:
         "question_type": src.question_type or "free_text",
         "correct_answers": src.correct_answers,
         "penalty": float(src.penalty or 0),
+        "latex_title": bool(src.latex_title),
         "shared_by_email": "",
         "contribution_part_id": row.part_id,
     }

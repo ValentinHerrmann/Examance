@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import uuid
 from datetime import date, timedelta
 from typing import Any
@@ -426,16 +428,37 @@ def test_every_content_field_is_copied_and_fingerprinted() -> None:
         "question_type": "mc",
         "correct_answers": {"a": [1]},
         "penalty": 0.5,
+        "latex_title": True,
     }
     assert set(changed) == set(EXERCISE_CONTENT_FIELDS)
     base = Exercise(
-        latex_body="x", max_points=1.0, question_type="free_text", correct_answers=None, penalty=0.0
+        latex_body="x",
+        max_points=1.0,
+        question_type="free_text",
+        correct_answers=None,
+        penalty=0.0,
+        latex_title=False,
     )
     reference = content_fingerprint(base, [])
     for name, value in changed.items():
         other = Exercise(**{**content_of(base), name: value})
         assert content_of(other)[name] == value
         assert content_fingerprint(other, []) != reference, name
+
+
+def test_plain_title_keeps_the_fingerprint_from_before_the_latex_switch() -> None:
+    # Issue #470: forks synced before the column existed must not show as changed.
+    fields: dict[str, Any] = {
+        "latex_body": "x",
+        "max_points": 1.0,
+        "question_type": "free_text",
+        "correct_answers": None,
+        "penalty": 0.0,
+    }
+    legacy = {**fields, "resources": []}
+    data = json.dumps(legacy, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    plain = Exercise(**fields, latex_title=False)
+    assert content_fingerprint(plain, []) == hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
 def test_content_projection_copies_the_answer_key() -> None:

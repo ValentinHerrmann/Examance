@@ -131,6 +131,7 @@ EXERCISE_CONTENT_FIELDS = (
     "question_type",
     "correct_answers",
     "penalty",
+    "latex_title",
 )
 
 
@@ -186,6 +187,9 @@ def content_fingerprint(ex: Exercise, resources: Sequence[ResourceDigest]) -> st
         "max_points": float(ex.max_points or 0.0),
         "resources": sorted([list(r) for r in resources]),
     }
+    # Only when on, so fingerprints from before the switch (#470) stay valid.
+    if ex.latex_title:
+        payload["latex_title"] = True
     data = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return sha256_hex(data.encode("utf-8"))
 
