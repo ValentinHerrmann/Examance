@@ -4765,6 +4765,16 @@ export interface components {
             /** Min Bridge Version */
             min_bridge_version: string;
             latex_packages?: components["schemas"]["AccountLatexPackages"] | null;
+            /**
+             * Retention Min Days
+             * @default 0
+             */
+            retention_min_days: number;
+            /**
+             * Retention Max Days
+             * @default 3650
+             */
+            retention_max_days: number;
         };
         /** AllowedDomainRequest */
         AllowedDomainRequest: {
