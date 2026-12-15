@@ -354,6 +354,12 @@ export const exam: Translations['exam'] = {
             foldStripDuplex: 'Booklets only (print form A3 booklet).',
             off: 'Grading in Examance is off for this exam (Layout step).',
         },
+        latexTitles: {
+            legend: 'Text format',
+            title: 'Use LaTeX in titles and header',
+            text: 'Off: printed exactly as typed. On: LaTeX commands work; special characters like _ & # % must be escaped.',
+            info: 'Covers subject, teacher, exam type, class, date and number, the writing space heading and note, and the titles of the exercises and MC groups printed in this exam. The info text is always LaTeX.',
+        },
         font: {
             legend: 'Font size',
             info: 'Base font size of every exercise and the solution of this exam; headings and smaller text grow with it. Applies to the exam sheets only, not to the preview of single exercises.',

@@ -65,6 +65,7 @@
   const mc = new McDraft();
   /** Points deducted per wrongly-crossed MC option (right-minus-wrong scoring). Matches the printed scoring text convention. */
   let editorPenalty = $state(draftPenalty(null));
+  let editorLatexTitle = $state(false);
 
   // The form as opened, for dirty tracking.
   let initial: ExerciseDraft = $state.raw(currentDraft());
@@ -112,25 +113,16 @@
     const source = baseRecord;
     aiPromptTask = "";
     aiPromptOpen = false;
-    if (source) {
-      editorName = source.name || translate("exercises.untitled");
-      editorTopicTag = source.topicTag || "_General";
-      editorGrade = source.grade || "";
-      editorSubject = source.subject || "";
-      editorVariantKey = source.variantKey || "";
-      editorLatexBody = source.latexBody || "";
-      editorQuestionType = source.questionType === "mc" ? "mc" : "free_text";
-      editorPenalty = draftPenalty(source);
-    } else {
-      editorName = "New Exercise";
-      editorTopicTag = "_General";
-      editorGrade = "";
-      editorSubject = "";
-      editorVariantKey = "";
-      editorLatexBody = "Frage hier eingeben...";
-      editorQuestionType = "free_text";
-      editorPenalty = draftPenalty(null);
-    }
+    // A new exercise starts from the defaults.
+    editorName = source ? source.name || translate("exercises.untitled") : "New Exercise";
+    editorTopicTag = source?.topicTag || "_General";
+    editorGrade = source?.grade || "";
+    editorSubject = source?.subject || "";
+    editorVariantKey = source?.variantKey || "";
+    editorLatexBody = source ? source.latexBody || "" : "Frage hier eingeben...";
+    editorQuestionType = source?.questionType === "mc" ? "mc" : "free_text";
+    editorPenalty = draftPenalty(source);
+    editorLatexTitle = source?.latexTitle === true;
 
     initial = currentDraft();
     filesRev = 0;
@@ -182,6 +174,7 @@
     editorVariantKey !== initial.variantKey ||
     editorLatexBody !== initial.latexBody ||
     editorQuestionType !== initial.questionType ||
+    editorLatexTitle !== initial.latexTitle ||
     (isMc && editorPenalty !== initial.penalty)
   );
 
@@ -205,6 +198,7 @@
       cacheId: editingExercise?.id || session.stagingId,
       name: editorName,
       latexBody: editorLatexBody,
+      latexTitle: editorLatexTitle,
       resourceOwnerId: session.stagingId,
       staged: true,
       useLocal: $effectiveLatexStore === "local",
@@ -224,6 +218,7 @@
       latexBody: editorLatexBody,
       questionType: editorQuestionType,
       penalty: editorPenalty,
+      latexTitle: editorLatexTitle,
     };
   }
 
@@ -231,7 +226,7 @@
   let autosaving = $derived(!!editingExercise && !isCreatingVersion && !editingExercise.codeWithheld);
   // Bumped by the file panel, so a file change alone schedules a save.
   let filesRev = $state(0);
-  let editKey = $derived(JSON.stringify([editorName, editorTopicTag, editorGrade, editorSubject, editorVariantKey, editorLatexBody, editorQuestionType, isMc ? editorPenalty : null, filesRev]));
+  let editKey = $derived(JSON.stringify([editorName, editorTopicTag, editorGrade, editorSubject, editorVariantKey, editorLatexBody, editorQuestionType, isMc ? editorPenalty : null, editorLatexTitle, filesRev]));
   let closing = $state(false);
   const session = new EditorSession({
     isOpen: () => isOpen,
@@ -338,7 +333,7 @@
 
   // Live preview (browser engine only; a server compile is a background job): text and file edits recompile once this session compiled or shows a PDF.
   $effect.pre(() => {
-    const key = JSON.stringify([editorName, editorLatexBody, filesRev]);
+    const key = JSON.stringify([editorName, editorLatexTitle, editorLatexBody, filesRev]);
     const on = isOpen && $effectiveLatexStore === "local" && (preview.compiled || !!preview.pdfUrl);
     untrack(() => preview.live(key, on, () => void runPreview(true)));
   });
@@ -371,6 +366,7 @@
         {
           name: editorName,
           latexBody: editorLatexBody,
+          latexTitle: editorLatexTitle,
           resourceOwnerId: session.stagingId,
           staged: true,
           key: get(sessionStore).sessionKey,
@@ -412,6 +408,7 @@
             bind:grade={editorGrade}
             bind:subject={editorSubject}
             bind:variantKey={editorVariantKey}
+            bind:latexTitle={editorLatexTitle}
             questionType={editorQuestionType}
             existing={!!(editingExercise || isCreatingVersion)}
             onQuestionTypeChange={handleQuestionTypeChange}

@@ -18171,6 +18171,11 @@
             "title": "Penalty",
             "default": 0.0
           },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
+          },
           "base": {
             "anyOf": [
               {
@@ -19982,6 +19987,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -20526,6 +20536,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -20961,6 +20976,11 @@
             ],
             "title": "Font Size",
             "default": 10
+          },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
           },
           "extra_notes": {
             "anyOf": [
@@ -21794,6 +21814,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -22451,6 +22476,17 @@
             ],
             "title": "Font Size"
           },
+          "latex_titles": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Titles"
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -22815,6 +22851,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "exercise_group_id": {
             "anyOf": [
@@ -23320,6 +23361,11 @@
             "title": "Penalty",
             "default": 0.0
           },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
+          },
           "mc_group_id": {
             "anyOf": [
               {
@@ -23694,6 +23740,17 @@
               }
             ],
             "title": "Penalty"
+          },
+          "latex_title": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Title"
           }
         },
         "type": "object",
@@ -25233,6 +25290,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "shared_at": {
             "anyOf": [
@@ -28299,6 +28361,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -28491,6 +28558,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "shared_at": {
             "anyOf": [
@@ -28826,6 +28898,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -29005,6 +29082,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "shared_at": {
             "anyOf": [

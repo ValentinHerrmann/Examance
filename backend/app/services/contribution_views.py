@@ -136,6 +136,7 @@ async def detail(row: ExerciseContribution, teacher: Teacher, db: AsyncSession) 
         correct_answers=row.correct_answers,
         max_points=row.max_points,
         penalty=row.penalty,
+        latex_title=row.latex_title,
         base=ExerciseResponse.from_exercise(base) if base is not None else None,
         files=out,
     )

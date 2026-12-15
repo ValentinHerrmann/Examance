@@ -66,11 +66,11 @@ export async function examReportFiles(
 }
 
 export async function exerciseReportFiles(
-  input: { name: string; latexBody: string; resourceOwnerId: string; staged: boolean; key: CryptoKey | null },
+  input: { name: string; latexBody: string; latexTitle?: boolean; resourceOwnerId: string; staged: boolean; key: CryptoKey | null },
   angabePdfUrl: string | null,
   loesungPdfUrl: string | null
 ): Promise<LayoutReportFileData[]> {
-  const src = await prepareExerciseSources(input.name, input.latexBody);
+  const src = await prepareExerciseSources(input.name, input.latexBody, input.latexTitle);
   const collected = await exerciseResourceRepository.collectForCompile(
     [{ id: input.resourceOwnerId, label: src.name, staged: input.staged }],
     input.key,
