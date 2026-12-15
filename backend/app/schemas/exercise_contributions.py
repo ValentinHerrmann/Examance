@@ -67,6 +67,7 @@ class ContributionDetail(ContributionSummary):
     correct_answers: dict[str, Any] | None = None
     max_points: float = 0.0
     penalty: float = 0.0
+    latex_title: bool = False
     # Owner only: the current row the proposal applies to (null for a new variant).
     base: ExerciseResponse | None = None
     files: list[ContributionFile] = []

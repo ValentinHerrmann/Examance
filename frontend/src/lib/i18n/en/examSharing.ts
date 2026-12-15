@@ -121,6 +121,7 @@ export const examSharing: Translations['examSharing'] = {
         foldStrip: 'Fold strip',
         dottedFields: 'Dotted answer fields',
         fontSize: 'Font size',
+        latexTitles: 'LaTeX in titles and header',
         extraNotes: 'Space for further answers',
         on: 'on',
         off: 'off',

@@ -196,6 +196,7 @@ async def build_export(teacher: Teacher, db: AsyncSession) -> dict[str, Any]:
                 "fold_strip": exam.fold_strip,
                 "dotted_fields": exam.dotted_fields,
                 "font_size": exam.font_size,
+                "latex_titles": exam.latex_titles,
                 "extra_notes": exam.extra_notes,
                 "step_checks": exam.step_checks,
             }

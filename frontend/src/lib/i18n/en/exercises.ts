@@ -38,6 +38,8 @@ export const exercises: Translations['exercises'] = {
         subjectPlaceholder: 'e.g. Computer Science',
         variantKeyLabelPlain: 'Variant key',
         variantKeyPlaceholderPlain: 'e.g. Furniture',
+        latexTitleLabel: 'Use LaTeX in the title',
+        latexTitleHint: 'Off: printed exactly as typed. On: LaTeX commands work; special characters like _ & # % must be escaped.',
         exerciseTypeLabel: 'Exercise type:',
         topicPlaceholder: 'e.g. Inheritance',
         freeTextButton: 'Free text',
