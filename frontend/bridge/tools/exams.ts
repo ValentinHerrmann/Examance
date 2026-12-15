@@ -242,14 +242,14 @@ export function registerExamTools(ctx: ToolContext): void {
   server.registerTool(
     'exam_create',
     { title: 'Create an exam', description: 'A new, empty exam; add exercises with exam_set_exercises or exam_add_items. Print layout and students are set in the app.', inputSchema: { ...metadata, title: z.string().min(1).max(500) } },
-    (args) => answer(ctx, 'exam_create', async () => examView(await api.post('/exams', { ...NEW_EXAM, ...args, id: crypto.randomUUID(), retention_until: defaultRetentionUntil() }))),
+    (args) => answer(ctx, 'exam_create', async () => examView(await api.post('/exams', { ...NEW_EXAM, ...args, id: crypto.randomUUID(), retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow) }))),
   );
   server.registerTool(
     'exam_duplicate',
     { title: 'Duplicate an exam', description: 'Copies an exam with its header, settings, versions and exercises into a new exam (never students or results), e.g. for another class.', inputSchema: { exam_id: z.string(), ...metadata } },
     ({ exam_id, ...changes }) =>
       answer(ctx, 'exam_duplicate', async () => {
-        const copy = await api.post<any>(`/exams/${idPart(exam_id)}/duplicate`, { retention_until: defaultRetentionUntil(), ...NEW_EXAM });
+        const copy = await api.post<any>(`/exams/${idPart(exam_id)}/duplicate`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
         const body = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
         return examView(Object.keys(body).length ? await api.patch(`/exams/${idPart(copy.id)}`, body) : copy);
       }),

@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Api } from '../api';
 import type { BridgeConfig } from '../config';
 import { log } from '../log';
+import type { RetentionWindow } from '#lib/exam/retention';
 
 export interface ToolContext {
   server: McpServer;
@@ -12,6 +13,8 @@ export interface ToolContext {
   scopes: ReadonlySet<string>;
   /** The account's results mode from `/agent/whoami` (`all-server`, `hybrid` or null before the first choice). */
   storageMode: string | null;
+  /** The server's retention window from `/agent/whoami`, read once per session (`/user/capabilities` is closed to tokens); the built-in one when absent. */
+  retentionWindow?: RetentionWindow;
   /** The line put in front of every answer (outdated, or a newer connector to restart into); empty when none. */
   notice: () => string;
 }
