@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.exam import Exam
+from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
 from app.models.scan_submission import ScanSubmission
 from app.models.trash_item import TrashItem
@@ -173,6 +176,50 @@ async def test_rows_waiting_for_their_parent_stay_in_the_trash(
     assert late["restored"]["scan_submissions"] == 1
     assert (await client.get(f"/api/v1/exams/{exam_id}/submissions/{sub_id}")).status_code == 200
     assert await _groups(client) == []
+
+
+async def test_kept_entry_holds_only_waiting_rows_and_spares_live_statistics(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #475: erasing an entry kept after a partial restore erased the statistics of the exam that was back."""
+    exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-475-stats"))
+    await _score(client, exam_id, sub_id, exercise_id)
+    exam = await db.scalar(select(Exam).where(Exam.id == uuid.UUID(exam_id)))
+    assert exam is not None
+    stats = ExamStatistics(
+        teacher_id=exam.teacher_id,
+        exam_id=exam.id,
+        keep_after_exam_delete=False,
+        payload_ciphertext=b"sealed-statistics",
+        payload_iv=b"\x00" * 12,
+        byte_size=17,
+        computed_at=datetime.now(UTC),
+    )
+    db.add(stats)
+    await db.commit()
+    stats_id = stats.id
+    assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
+    # The linked exercise goes for good meanwhile: its link and scores now wait for a parent.
+    await db.execute(delete(Exercise).where(Exercise.id == uuid.UUID(exercise_id)))
+    await db.commit()
+
+    (group,) = await _groups(client)
+    body = (await client.post(f"/api/v1/trash/{group['group_id']}/restore")).json()
+    assert body["restored"]["exams"] == 1
+    assert "parent_missing" in {s["reason"] for s in body["skipped"]}
+
+    (kept,) = await _groups(client)
+    entries = kept["entries"]
+    assert isinstance(entries, list)
+    counts = entries[0]["label"]["counts"]
+    assert "exams" not in counts
+    assert "scan_submissions" not in counts
+    assert counts.get("exercise_scores") == 1
+
+    assert (await client.delete(f"/api/v1/trash/{kept['group_id']}")).status_code == 204
+    db.expire_all()
+    assert await db.scalar(select(ExamStatistics.id).where(ExamStatistics.id == stats_id)) is not None
+    assert (await client.get(f"/api/v1/exams/{exam_id}")).status_code == 200
 
 
 async def test_deleted_current_version_takes_back_its_place(

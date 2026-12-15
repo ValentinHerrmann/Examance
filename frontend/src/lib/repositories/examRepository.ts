@@ -22,6 +22,21 @@ export interface ExamStructure {
   mcGroups: ExamMcGroupRecord[];
 }
 
+/** One create-only POST of an exam, queued on a transient failure. */
+async function postExam(created: Record<string, unknown>): Promise<void> {
+  try {
+    await api.post('/exams', created, { silentError: true });
+  } catch (err: any) {
+    enqueueOrThrow(err, '/exams', 'POST', created);
+  }
+}
+
+/** The create that replaces an exam the server no longer has: it needs a date inside today's window, so an expired one becomes the default (#466). */
+function recreated(exam: ExamRecord, payload: Record<string, unknown>): Record<string, unknown> {
+  const expired = !!exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) !== null;
+  return { ...payload, ...(expired ? { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()) } : {}), ...NEW_EXAM };
+}
+
 export const examRepository = {
   /** An exam's exercise links and MC groups from the server; a failed read throws, since archive and export must never pack a stale or empty local mirror. */
   async getStructure(examId: string): Promise<ExamStructure> {
@@ -133,33 +148,27 @@ export const examRepository = {
     emitExamChanged(examId);
   },
 
-  async save(exam: ExamRecord, _key: CryptoKey | null): Promise<void> {
+  /** Whether *exam* still carries its stored, now expired retention date (this browser's mirror of the server row), which an update leaves out (#466). */
+  async keepsExpiredDate(exam: ExamRecord, key: CryptoKey | null): Promise<boolean> {
+    if (!exam.retentionUntil || !retentionError(exam.retentionUntil, retentionWindow())) return false;
+    const stored = await this.getLocalById(exam.id, key).catch(() => undefined);
+    return stored?.retentionUntil === exam.retentionUntil;
+  },
+
+  async save(exam: ExamRecord, key: CryptoKey | null): Promise<void> {
     if (!db.exams) return;
     const payload = mapExamRecordToApi(exam);
     if (exam.id) {
-      // An expired (or out-of-window) date is left out of the update: the server keeps its own and would refuse it with 422 (#466).
-      const patch = exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) ? { ...payload, retention_until: undefined } : payload;
+      // Only the stored expired date is left out (the server keeps it and would answer 422); a newly typed date goes, so its error shows (#466).
+      const patch = (await this.keepsExpiredDate(exam, key)) ? { ...payload, retention_until: undefined } : payload;
       try {
         await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err: any) {
-        if (err?.status === 404) {
-          const created = { ...payload, ...NEW_EXAM };
-          try {
-            await api.post('/exams', created, { silentError: true });
-          } catch (postErr: any) {
-            enqueueOrThrow(postErr, '/exams', 'POST', created);
-          }
-        } else {
-          enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
-        }
+        if (err?.status !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
+        else await postExam(recreated(exam, payload));
       }
     } else {
-      const created = { ...payload, ...NEW_EXAM };
-      try {
-        await api.post('/exams', created, { silentError: true });
-      } catch (err: any) {
-        enqueueOrThrow(err, '/exams', 'POST', created);
-      }
+      await postExam({ ...payload, ...NEW_EXAM });
     }
     emitExamChanged(exam.id);
   },
