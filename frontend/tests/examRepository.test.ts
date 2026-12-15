@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { examRepository } from '../src/lib/repositories/examRepository';
 import { mapApiToExamRecord, mapExamRecordToApi } from '../src/lib/exam/examMapping';
 import { api } from '../src/lib/api/client';
+import { db } from '../src/lib/db/db';
+import { defaultRetentionUntil } from '../src/lib/exam/retention';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import type { ExamRecord } from '../src/lib/db/schema';
 
@@ -14,6 +16,10 @@ vi.mock('../src/lib/db/db', () => ({
       delete: vi.fn().mockResolvedValue(null),
     },
   },
+}));
+
+vi.mock('../src/lib/db/dbEncryption', () => ({
+  decryptExam: vi.fn(async (raw: unknown) => raw),
 }));
 
 vi.mock('../src/lib/api/client', () => ({
@@ -220,20 +226,40 @@ describe('examRepository mapping & saving', () => {
   });
 
   // Regression (#466): an expired exam's past date made every save of it answer 422.
-  it('leaves an expired retention date out of the PATCH, and keeps a valid one', async () => {
+  it('leaves the stored expired retention date out of the PATCH, and keeps a valid one', async () => {
     (api.patch as any).mockResolvedValue({ status: 'ok' });
     const exam: ExamRecord = { id: 'exam-old', teacherId: 't-1', title: 'Old', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+    (db.exams.get as any).mockResolvedValueOnce(exam);
 
     await examRepository.save(exam, null);
     const sent = (api.patch as any).mock.calls[0][1];
     expect(sent.title).toBe('Old');
     expect(sent.retention_until).toBeUndefined();
 
-    const future = new Date();
-    future.setDate(future.getDate() + 30);
-    const valid = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+    const valid = defaultRetentionUntil(Date.now(), { minDays: 30, maxDays: 30 });
     await examRepository.save({ ...exam, retentionUntil: valid }, null);
     expect((api.patch as any).mock.calls[1][1].retention_until).toBe(valid);
+  });
+
+  // Regression (#466): a newly typed out-of-window date was dropped silently instead of letting the server refuse it.
+  it('sends an out-of-window date the exam did not have before', async () => {
+    (api.patch as any).mockResolvedValue({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-new-date', teacherId: 't-1', title: 'Typed', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+    (db.exams.get as any).mockResolvedValueOnce({ ...exam, retentionUntil: '2099-01-01' });
+
+    await examRepository.save(exam, null);
+    expect((api.patch as any).mock.calls[0][1].retention_until).toBe('2020-01-01');
+  });
+
+  // Regression (#466): the create fallback after a 404 sent the expired date and was refused.
+  it('replaces an expired date with the default when the PATCH falls back to a create', async () => {
+    (api.patch as any).mockRejectedValueOnce({ status: 404 });
+    (api.post as any).mockResolvedValueOnce({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-gone', teacherId: 't-1', title: 'Gone', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+
+    await examRepository.save(exam, null);
+    const created = (api.post as any).mock.calls[0][1];
+    expect(created.retention_until).toBe(defaultRetentionUntil(Date.now()));
   });
 
   it('issues POST request for new exam (without ID) on save', async () => {
