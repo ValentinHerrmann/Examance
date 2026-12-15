@@ -128,6 +128,8 @@ export interface ExamRecord extends MaybeUndecryptable {
   dottedFields?: boolean;
   /** Base font size of the exam sheets in pt (issue #402); absent = 10. */
   fontSize?: 10 | 11 | 12;
+  /** Header fields, writing space texts and the printed titles of groups and exercises are LaTeX (#470); absent = printed as typed. */
+  latexTitles?: boolean;
   /** Karo block for extra solutions at the end of the exam (issue #156); null/absent = off; layout only. */
   extraNotes?: ExtraNotes | null;
   /** Ticks the teacher set by hand on the Print and MC steps (issue #212); written only through `examRepository.saveStepChecks`, never with the rest of the record. */
@@ -182,6 +184,8 @@ export interface ExerciseRecord extends MaybeUndecryptable {
   options?: string[];
   correctAnswers?: number[];
   penalty: number;
+  /** The title is printed as LaTeX (#470); absent = printed as typed. */
+  latexTitle?: boolean;
   /** The exercise's code was withheld: it came from a results-only archive of another teacher. Name, points and answer key are there, so its scans and scores grade and count as usual, but there is no LaTeX to compile or edit. */
   codeWithheld?: boolean;
   /** Shared with every account of the installation (issue #65); own rows only. */

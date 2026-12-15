@@ -352,6 +352,12 @@ export const exam = {
             foldStripDuplex: 'Nur bei Broschüren (Druckart Broschüre A3).',
             off: 'Für diese Arbeit ist die Korrektur in Examance ausgeschaltet (Schritt Layout).',
         },
+        latexTitles: {
+            legend: 'Textformat',
+            title: 'LaTeX in Titeln und Kopfdaten verwenden',
+            text: 'Aus: Der Text wird genau so gedruckt, wie er eingegeben wurde. An: LaTeX-Befehle wirken; Sonderzeichen wie _ & # % müssen maskiert werden.',
+            info: 'Gilt für Fach, Lehrkraft, Testart, Klasse, Datum und Nummer, Überschrift und Hinweis des Schreibplatzes sowie die Titel der Aufgaben und MC-Gruppen in dieser Prüfung. Der Infotext ist immer LaTeX.',
+        },
         font: {
             legend: 'Schriftgröße',
             info: 'Grundschriftgröße aller Aufgaben und der Musterlösung dieser Arbeit; Überschriften und kleinere Texte wachsen mit. Gilt nur für die Bögen der Arbeit, nicht für die Vorschau einzelner Aufgaben.',

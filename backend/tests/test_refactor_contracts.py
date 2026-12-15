@@ -444,3 +444,14 @@ async def test_a_failed_commit_answers_an_error_not_success(
     ) as raw:
         resp = await raw.post(EXAMS, json={"title": "Lost", "retention_until": RETENTION})
     assert resp.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_exam_latex_titles_round_trip(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, "latextitles@example.com")
+    exam = await _exam(client)
+    # Issue #470: printed titles and header fields are plain text unless the teacher opts in.
+    assert exam["latex_titles"] is False
+    url = f"{EXAMS}/{exam['id']}"
+    assert (await client.patch(url, json={"latex_titles": True})).json()["latex_titles"] is True
+    assert (await client.patch(url, json={"nr": "2"})).json()["latex_titles"] is True
