@@ -33,6 +33,7 @@ export class SolutionPreview {
         cacheId: exercise.id,
         name: exercise.name || exercise.title || '',
         latexBody: exercise.latexBody ?? '',
+        latexTitle: exercise.latexTitle === true,
         resourceOwnerId: exercise.id,
         staged: false,
         useLocal: effectiveLatexCompilation() === 'local',

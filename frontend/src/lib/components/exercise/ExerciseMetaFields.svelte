@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from "#lib/i18n";
   import SuggestInput from "#lib/components/common/SuggestInput.svelte";
-  import { Badge, Button, TextInput, controlClass, controlSmClass } from "#lib/components/ui";
+  import { Badge, Button, Checkbox, TextInput, controlClass, controlSmClass } from "#lib/components/ui";
   import { faBook, faTag } from "@fortawesome/free-solid-svg-icons";
 
   /** Metadata row of the exercise editor's header. Group fields are read-only once the exercise exists. */
@@ -11,6 +11,8 @@
     grade: string;
     subject: string;
     variantKey: string;
+    /** The title prints as LaTeX (#470); off prints it as typed. */
+    latexTitle: boolean;
     questionType: "free_text" | "mc";
     /** Editing or versioning an existing exercise: name, topic, grade and subject belong to the group. */
     existing: boolean;
@@ -23,6 +25,7 @@
     grade = $bindable(),
     subject = $bindable(),
     variantKey = $bindable(),
+    latexTitle = $bindable(),
     questionType,
     existing,
     onQuestionTypeChange
@@ -92,3 +95,8 @@
     </div>
   </div>
 {/if}
+<!-- Titles print as typed unless switched on (#470). -->
+<div class="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs">
+  <Checkbox id="editorLatexTitle" bind:checked={latexTitle} label={$t("exercises.editor.latexTitleLabel")} class="text-xs" />
+  <span class="text-muted">{$t("exercises.editor.latexTitleHint")}</span>
+</div>

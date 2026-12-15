@@ -8,7 +8,7 @@ const SERVER_FIELDS = [
   'title', 'latex_template', 'testart', 'grade', 'klasse', 'course', 'datum', 'duration_minutes', 'reading_minutes', 'nr', 'fach', 'topic',
   'lehrernachname', 'info_text', 'grading_key', 'name_line', 'mc_correction_hint', 'page_codes', 'print_layout', 'sticker_spots', 'print_mode',
   'paper_style', 'extra_pages', 'booklet_offset_mm', 'digital_grading', 'results_qr_box', 'cut_corner', 'fold_strip', 'dotted_fields', 'font_size',
-  'extra_notes', 'logo',
+  'latex_titles', 'extra_notes', 'logo',
 ];
 
 /** The catalog string at a dotted key, or undefined. */

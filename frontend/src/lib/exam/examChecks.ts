@@ -102,10 +102,12 @@ export function contentStamp(exam: ExamRecord, exercises: ExerciseRecord[]): str
         ...(e.course ? [e.course] : []),
         // Only when they differ from the old layout, so stamps of older exams stay as they were.
         ...(JSON.stringify(print) === LEGACY_PRINT ? [] : [print]),
+        // Only when on (#470), so older stamps stay as they were.
+        ...(e.latexTitles ? ['latexTitles'] : []),
     ];
     // The version only with several versions, so single-version stamps stay as they were.
     const several = hasSeveralVersions(e);
-    const body = exercises.map((x) => [x.id, x.version, x.orderIndex, x.mcGroupId, x.subIndex, x.maxPoints, x.latexBody, ...(several ? [x.versionId ?? null] : [])]);
+    const body = exercises.map((x) => [x.id, x.version, x.orderIndex, x.mcGroupId, x.subIndex, x.maxPoints, x.latexBody, ...(several ? [x.versionId ?? null] : []), ...(x.latexTitle ? ['latexTitle'] : [])]);
     return fingerprint(JSON.stringify([head, body]));
 }
 

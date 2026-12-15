@@ -16,6 +16,8 @@ export interface ExerciseDraft {
   latexBody: string;
   questionType: 'free_text' | 'mc';
   penalty: number;
+  /** The title prints as LaTeX (#470); absent keeps the stored choice. */
+  latexTitle?: boolean;
 }
 
 /** MC LaTeX without the AFB/competency tags, which travel separately. */

@@ -120,6 +120,7 @@ export const examSharing = {
         foldStrip: 'Faltstreifen',
         dottedFields: 'Gepunktete Antwortfelder',
         fontSize: 'Schriftgröße',
+        latexTitles: 'LaTeX in Titeln und Kopfdaten',
         extraNotes: 'Platz für weitere Lösungen',
         on: 'an',
         off: 'aus',

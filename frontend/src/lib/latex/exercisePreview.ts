@@ -10,6 +10,8 @@ export interface ExercisePreviewInput {
   cacheId: string;
   name: string;
   latexBody: string;
+  /** The exercise's own switch: its title prints as LaTeX (#470). */
+  latexTitle?: boolean;
   /** Whose resource files to attach; `staged` ones are inlined. */
   resourceOwnerId: string;
   staged: boolean;
@@ -44,9 +46,10 @@ export interface SolutionOnlyResult {
 /** Both standalone documents of one exercise (preview compile, layout reports). */
 export async function prepareExerciseSources(
   rawName: string,
-  latexBody: string
+  latexBody: string,
+  latexTitle = false
 ): Promise<{ name: string; angabeTex: string; loesungTex: string; bareLoesungTex: string }> {
-  return exerciseSources(rawName, latexBody, await getAccountPackages());
+  return exerciseSources(rawName, latexBody, await getAccountPackages(), latexTitle);
 }
 
 /** Compiles the Angabe and (unless `solution` is false) the Lösung PDFs of a single exercise into the compile cache; `angabe: false` compiles only the Lösung without scan aids into its own slot (the grading view's sample solution, issue #237). */
@@ -54,7 +57,7 @@ export function compileExercisePreview(input: ExercisePreviewInput & { angabe: f
 export function compileExercisePreview(input: ExercisePreviewInput & { solution?: true }): Promise<ExercisePreviewResult & { loesung: CompileResult }>;
 export function compileExercisePreview(input: ExercisePreviewInput): Promise<ExercisePreviewResult>;
 export async function compileExercisePreview(input: ExercisePreviewInput & { angabe?: boolean }): Promise<ExercisePreviewResult | SolutionOnlyResult> {
-  const { name, angabeTex, loesungTex, bareLoesungTex } = await prepareExerciseSources(input.name, input.latexBody);
+  const { name, angabeTex, loesungTex, bareLoesungTex } = await prepareExerciseSources(input.name, input.latexBody, input.latexTitle);
 
   // Staged files are inlined: they may not exist on the server yet.
   const collected = input.files
