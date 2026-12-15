@@ -7,13 +7,7 @@
   import { PageShell } from "#lib/components/ui";
   import ManualGradingContainer from "#lib/components/manual-grading/ManualGradingContainer.svelte";
 
-  interface Props {
-    params?: Record<string, string>;
-  }
-
-  let { params = {} }: Props = $props();
-
-  let examId = $derived(page.params.id || params.id || "");
+  let examId = $derived(page.params.id || "");
 
   let initialized = $state(false);
 

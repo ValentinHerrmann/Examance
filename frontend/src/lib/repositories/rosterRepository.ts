@@ -97,14 +97,16 @@ export const courseRepository = {
     const local = resultsAreLocal();
     const plain = { title: course.title.trim(), archived: !!course.archivedAt };
     const details = local ? undefined : sealedApi(sealed);
-    // Create-only on the server (409 for a known id), so it is never queued: a new course needs the connection.
-    if (opts.isNew) await api.post('/courses', { id: course.id, ...plain, ...(details ? { details } : {}) });
+    // Create-only on the server (409 for a known id), so it is never queued: a new course needs the connection. Every caller reports the failure itself (form, rollover, import's 409 retry).
+    if (opts.isNew) await api.post('/courses', { id: course.id, ...plain, ...(details ? { details } : {}) }, { silentError: true });
     else await serverWrite('PATCH', `/courses/${course.id}`, { ...plain, ...(details ? { details } : {}) });
     if (local) await db.courseDetails.put({ id: course.id, title: '', payloadCt: sealed.payloadCt, payloadIv: sealed.payloadIv });
   },
 
   /** Deletes a course with its enrolments, gradebook and participation notes (trash unless permanent); students and exams stay. */
   async delete(courseId: string, opts: DeleteOptions = {}): Promise<void> {
+    // Server first, as examRepository: a refused delete throws before anything is gone locally.
+    await serverDelete(`/courses/${courseId}`, opts);
     if (resultsAreLocal()) {
       const details = await db.courseDetails.where('id').equals(courseId).toArray();
       const enrolments = await db.courseEnrolments.where('courseId').equals(courseId).toArray();
@@ -122,7 +124,6 @@ export const courseRepository = {
         await db.participationNotes.bulkDelete(participationNotes.map((n) => n.id));
       });
     }
-    await serverDelete(`/courses/${courseId}`, opts);
   },
 };
 

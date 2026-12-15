@@ -293,7 +293,7 @@ export const gradebook = {
         sizeRange: 'Gruppengrößen von 1 bis {max}.',
         sizeOrder: 'Das Minimum ist größer als das Maximum.',
         deadline: 'Offen bis',
-        deadlineRange: 'Ein Tag ab morgen, höchstens 90 Tage.',
+        deadlineRange: 'Ab heute, höchstens 90 Tage im Voraus.',
         askTopic: 'Nach einem Thema fragen',
         question: 'Eigene Frage (optional)',
         questionHint: 'Zum Beispiel „Link zum Repository“. Die Antwort steht auf der Gruppenkarte.',
@@ -322,6 +322,7 @@ export const gradebook = {
         slipHint: 'Du brauchst den Code von deinem Code-Zettel. Er gilt für eine Gruppe.',
         slipCode: 'Code für die Gruppenanmeldung:',
         slipFile: 'Gruppen-Codes',
+        slipsFailed: 'Die Code-Zettel konnten nicht erstellt werden. Notiere diese Codes, sie werden nicht noch einmal angezeigt: {codes}',
     },
     regrade: {
         title: 'Bewertungen werden gelöscht',

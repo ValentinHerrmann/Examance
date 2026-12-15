@@ -60,6 +60,7 @@ export const versions = {
         changeConfirm: 'Diese Abgabe zu Version {label} verschieben? Die MC-Antworten werden mit dem Layout von Version {label} neu gelesen; ungeprüfte erkannte Antworten zu Aufgaben, die Version {label} nicht hat, kommen in den Papierkorb. Geprüfte Antworten bleiben erhalten und zählen wieder, wenn Sie die Abgabe zurückverschieben.',
         changing: 'Wird neu gelesen …',
         changeFailed: 'Die Version konnte nicht geändert werden: {message}',
+        rereadFailed: 'Die MC-Antworten ließen sich mit dem Layout dieser Version nicht lesen (keine MC-Vorlage, oder der Scan ließ sich nicht öffnen); die Abgabe blieb unverändert',
     },
     // Grading, results and statistics.
     results: {

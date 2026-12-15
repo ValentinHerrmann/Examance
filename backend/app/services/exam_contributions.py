@@ -5,7 +5,7 @@ import copy
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from sqlalchemy import ColumnElement, func, select, update
@@ -50,19 +50,13 @@ from app.services.exercise_sharing import (
     next_version,
 )
 from app.services.logo import get_exam_logo
+from app.services.notice_throttle import announced_recently
+from app.services.tokens import rowcount
 
 ContributionError = ex_contrib.ContributionError
 AcceptMode = Literal["in_place", "new_exam"]
 # Key of the offered fields, structure flag and removals in a proposal's stored structure.
 PROPOSED = "proposed"
-
-
-def _not_found() -> ContributionError:
-    return ContributionError(404, "Proposal not found")
-
-
-def _decided() -> ContributionError:
-    return ContributionError(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
 
 
 def _nothing() -> ContributionError:
@@ -326,17 +320,9 @@ async def submit_preview(contributor: Teacher, fork: Exam, pick: Pick, db: Async
 
 async def notice_mails(db: AsyncSession, owner_id: uuid.UUID, new_id: uuid.UUID) -> list[account_mail.Mail]:
     """The owner's notice, throttled like exercise proposals: none when another exam proposal arrived during the quiet period."""
-    since = datetime.now(UTC) - timedelta(minutes=ex_contrib.NOTICE_QUIET_MINUTES)
-    recent = await db.scalar(
-        select(func.count())
-        .select_from(ExamContribution)
-        .where(
-            ExamContribution.owner_id == owner_id,
-            ExamContribution.id != new_id,
-            ExamContribution.created_at >= since,
-        )
-    )
-    if recent:
+    if await announced_recently(
+        db, ExamContribution.created_at, ExamContribution.owner_id == owner_id, ExamContribution.id != new_id
+    ):
         return []
     owner = await db.get(Teacher, owner_id)
     if owner is None:
@@ -358,7 +344,7 @@ async def load_for(
     """The proposal, if *viewer* is its owner or contributor; 404 otherwise."""
     row = await db.get(ExamContribution, contribution_id, populate_existing=refresh)
     if row is None or viewer.id not in (row.owner_id, row.contributor_id):
-        raise _not_found()
+        raise ex_contrib.not_found()
     return row
 
 
@@ -372,19 +358,13 @@ async def parts_of(row: ExamContribution, db: AsyncSession) -> list[ExerciseCont
     )
 
 
-@dataclass
-class Staleness:
-    stale: bool
-    target_gone: bool
-
-
-async def staleness(row: ExamContribution, db: AsyncSession) -> Staleness:
+async def staleness(row: ExamContribution, db: AsyncSession) -> ex_contrib.Staleness:
     """Whether the original moved on since the contributor's last sync; gone when deleted or trashed."""
     original = await db.get(Exam, row.source_exam_id)
     if original is None or original.deleted_at is not None or original.teacher_id != row.owner_id:
-        return Staleness(True, True)
+        return ex_contrib.Staleness(True, True)
     fps = await sharing.fingerprints_of([original], db)
-    return Staleness(fps.get(original.id) != row.base_fingerprint, False)
+    return ex_contrib.Staleness(fps.get(original.id) != row.base_fingerprint, False)
 
 
 # --- Deciding -------------------------------------------------------------
@@ -418,7 +398,7 @@ async def _close(
         .execution_options(synchronize_session=False)
     )
     await ex_contrib.close_parts(db, ids, part_status or status)
-    return int(getattr(res, "rowcount", 0) or 0)
+    return rowcount(res)
 
 
 async def decide_without_merge(
@@ -427,10 +407,10 @@ async def decide_without_merge(
     """Reject (owner) or withdraw (contributor) a pending proposal; never gated."""
     row = await db.get(ExamContribution, contribution_id)
     if row is None or viewer.id != (row.owner_id if status == "rejected" else row.contributor_id):
-        raise _not_found()
+        raise ex_contrib.not_found()
     note = ((note or "").strip() or None) if status == "rejected" else None
     if not await _close(db, (ExamContribution.id == row.id,), status, decision_note=note):
-        raise _decided()
+        raise ex_contrib.decided()
 
 
 @dataclass
@@ -493,12 +473,29 @@ async def _part_files(part: ExerciseContribution, db: AsyncSession) -> list[dict
     return [file_fields(f) for f in rows]
 
 
+async def _lock_base_groups(part: ExerciseContribution, db: AsyncSession) -> None:
+    """The group lock the editor, resync and exercise accepts take, so a concurrent save never leaves two current rows."""
+    target_group = (
+        await db.scalar(select(Exercise.exercise_group_id).where(Exercise.id == part.target_exercise_id))
+        if part.target_exercise_id
+        else None
+    )
+    ids = {gid for gid in (part.source_group_id, target_group) if gid is not None}
+    if ids:
+        await db.execute(
+            select(ExerciseGroup.id).where(ExerciseGroup.id.in_(ids)).order_by(ExerciseGroup.id).with_for_update()
+        )
+
+
 async def _accept_part(
     owner: Teacher, original: Exam, part: ExerciseContribution, latex: str | None, db: AsyncSession
 ) -> Exercise:
     """The owner's new row for one taken part: a new version of the row it changes, else (added, or that row is gone) version 1 in a new own group."""
     content = edited_content({**content_of(part), "question_type": part.question_type or "free_text"}, latex)
-    base = await ex_contrib.resolve_base(part, db) if part.kind == "version" else None
+    base = None
+    if part.kind == "version":
+        await _lock_base_groups(part, db)
+        base = await ex_contrib.resolve_base(part, db)
     if base is not None:
         result = next_version(base, **content)
     else:
@@ -526,6 +523,12 @@ def _with_added_parts(structure: ExamStructure, added: Iterable[uuid.UUID]) -> E
     return structure
 
 
+async def logo_content(row: ExamContribution, db: AsyncSession) -> bytes | None:
+    """The proposed logo bytes; the column is deferred and an async session cannot lazy-load it."""
+    await db.refresh(row, ["logo_content"])
+    return row.logo_content
+
+
 async def _set_logo(target: Exam, row: ExamContribution, db: AsyncSession) -> None:
     """The proposed logo choice replaces *target*'s; None returns it to the account logo."""
     current = await get_exam_logo(target.id, db)
@@ -539,7 +542,7 @@ async def _set_logo(target: Exam, row: ExamContribution, db: AsyncSession) -> No
                 mode=row.logo_mode,
                 mime_type=row.logo_mime_type,
                 byte_size=row.logo_byte_size or 0,
-                content=row.logo_content,
+                content=await logo_content(row, db),
             )
         )
 
@@ -550,9 +553,9 @@ async def _load_for_accept(
     """The pending proposal, its original (locked: accepts into one original run one at a time) and its parts, once *choice* fits them."""
     row = await db.get(ExamContribution, contribution_id)
     if row is None or row.owner_id != owner.id:
-        raise _not_found()
+        raise ex_contrib.not_found()
     if row.status != "pending":
-        raise _decided()
+        raise ex_contrib.decided()
     original = await db.get(Exam, row.source_exam_id, with_for_update=lock)
     if original is None or original.teacher_id != owner.id or original.deleted_at is not None:
         raise ContributionError(409, "The original exam no longer exists.", "ERR_CONTRIBUTION_TARGET_GONE")
@@ -617,7 +620,7 @@ async def accept(owner: Teacher, contribution_id: uuid.UUID, choice: AcceptChoic
         await apply_structure(structure, target, db, exercise_for)
     # The claim: of two concurrent decisions only one sees the proposal still pending; the loser's rows roll back with its request.
     if not await _claim_accepted(db, row, target, results):
-        raise _decided()
+        raise ex_contrib.decided()
     await db.flush()
     return target
 

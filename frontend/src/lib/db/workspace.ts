@@ -83,7 +83,7 @@ export async function localResultCount(): Promise<number> {
 }
 
 /** Rows that exist nowhere but here: local results plus browser-trash entries still in their grace period (still restorable). Never discard a workspace holding any without asking. */
-async function localOnlyCount(): Promise<number> {
+export async function localOnlyCount(): Promise<number> {
   const live = db.trash ? await db.trash.where('purgeAfter').aboveOrEqual(new Date().toISOString()).count() : 0;
   return (await localResultCount()) + live;
 }

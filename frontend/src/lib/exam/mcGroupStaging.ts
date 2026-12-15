@@ -85,3 +85,12 @@ export function commitStagedGroup<G extends McGroupDraft>(
 export function idsChanged(a: readonly string[], b: readonly string[]): boolean {
   return a.length !== b.length || a.some((id, i) => id !== b[i]);
 }
+
+/** The ticked standalone exercises in order, numbered from 1: the library's copy, else the exam's own link (trashed, hidden or withheld exercises are missing from the library list and must never be unlinked by Apply). */
+export function standaloneSelection<E extends { id: string; orderIndex?: number }>(selectedIds: readonly string[], groupedIds: ReadonlySet<string>, library: readonly E[], linked: readonly E[]): E[] {
+  return selectedIds
+    .filter((id) => !groupedIds.has(id))
+    .map((id) => library.find((ex) => ex.id === id) ?? linked.find((ex) => ex.id === id))
+    .filter((ex): ex is E => Boolean(ex))
+    .map((ex, idx) => ({ ...ex, orderIndex: idx + 1 }));
+}

@@ -4,9 +4,15 @@ import { usesAlphaLabels } from "#lib/grading/mcGroupLabels";
 import { parseExerciseStructure } from "#lib/latex/exerciseStructure";
 import { markSource } from "#lib/latex/sourceMap";
 
-export function parseExerciseScore(latex: string): number {
-  if (!latex) return 0;
+/** The LaTeX's score; null without LaTeX, so callers fall back to the stored maximum with `??` and a fixed 0 stays 0. */
+export function parseExerciseScore(latex: string | null | undefined): number | null {
+  if (!latex) return null;
   return parseExerciseStructure(latex).score;
+}
+
+/** Points of one exercise: the LaTeX score wins, the stored maximum is the fallback. */
+export function variantPoints(ex: { latexBody?: string | null; maxPoints?: number | null }): number {
+  return parseExerciseScore(ex.latexBody) ?? ex.maxPoints ?? 0;
 }
 
 const TEX_ESCAPE_MAP: Record<string, string> = {
@@ -22,7 +28,7 @@ const TEX_ESCAPE_MAP: Record<string, string> = {
   "^": String.raw`\textasciicircum{}`
 };
 
-/** Escapes LaTeX special characters in plain user text (e.g. titles) before interpolating it into a command argument. Mirrors `escape_tex` in backend/app/services/latex.py. Do NOT use on fields that are raw LaTeX by design (latexBody). */
+/** Escapes LaTeX special characters in plain text (generated labels, and titles and header fields unless the teacher opted into LaTeX, #470) before interpolating it into a command argument. Do NOT use on fields that are raw LaTeX by design (latexBody, MC options, scoring text). */
 export function escapeLatex(text: string | undefined | null): string {
   if (!text) return "";
   return text.replace(/[\\&%$#_{}~^]/g, (ch) => TEX_ESCAPE_MAP[ch] ?? ch);
@@ -48,7 +54,7 @@ function scanLatexArgument(text: string): string | null {
   return depth === 0 ? lines.join("\n") : null;
 }
 
-/** Teacher LaTeX (MC options, scoring text, #417) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
+/** Teacher LaTeX (MC options, scoring text, #417; titles and header fields when opted in, #470) as one macro argument: written as is, but a `%` on the last line is escaped (that comment would swallow the closing brace), and unbalanced braces or a trailing backslash fall back to escaping everything, so the block the OMR capture reads stays intact. */
 export function latexArgument(text: string | undefined | null): string {
   if (!text) return "";
   return scanLatexArgument(text) ?? escapeLatex(text);
@@ -75,13 +81,14 @@ export function unescapeLatex(text: string | undefined | null): string {
 /** The compact correction legend of `Loesung.sty` (issue #192), printed at the start of an MC task. */
 export const MC_CORRECTION_HINT = "\\McKorrekturHinweis\n";
 
-/** Ensures LaTeX content is wrapped in \begin{Aufgabe}{<title>} ... \end{Aufgabe}, adding whichever is missing. With `exerciseId`, an inert `\OmrExercise{<id>}` call (see Loesung.sty) is injected before the body so OMR template capture can map bubbles back to exerciseId without changing the stored latexBody (see mcOptions.ts). With `sourceLabel`, the body is wrapped in source markers so compile errors name it (sourceMap.ts). `correctionHint` prints the MC correction legend after the title (issue #192); skipped when the body opens its own `Aufgabe`. */
+/** Ensures LaTeX content is wrapped in \begin{Aufgabe}{<title>} ... \end{Aufgabe}, adding whichever is missing. With `exerciseId`, an inert `\OmrExercise{<id>}` call (see Loesung.sty) is injected before the body so OMR template capture can map bubbles back to exerciseId without changing the stored latexBody (see mcOptions.ts). With `sourceLabel`, the body is wrapped in source markers so compile errors name it (sourceMap.ts). `correctionHint` prints the MC correction legend after the title (issue #192); skipped when the body opens its own `Aufgabe`. `latexTitle` prints the title as LaTeX, else as typed (#470). */
 export function formatExerciseLatex(
   latexBody: string | undefined | null,
   title: string,
   exerciseId?: string,
   sourceLabel?: string,
-  correctionHint = false
+  correctionHint = false,
+  latexTitle = false
 ): string {
   const raw = latexBody || "";
   const hint = correctionHint && !raw.includes(String.raw`\begin{Aufgabe}`) ? MC_CORRECTION_HINT : "";
@@ -93,7 +100,7 @@ export function formatExerciseLatex(
   let suffix = "";
 
   if (!raw.includes(String.raw`\begin{Aufgabe}`)) {
-    prefix = `\\begin{Aufgabe}{${escapeLatex(title)}}\n`;
+    prefix = `\\begin{Aufgabe}{${(latexTitle ? latexArgument : escapeLatex)(title)}}\n`;
   }
   if (!raw.includes(String.raw`\end{Aufgabe}`)) {
     if (plain.length > 0 && !plain.endsWith("\n")) {
@@ -113,18 +120,19 @@ export interface McGroupMember {
   sourceLabel?: string;
 }
 
-/** Formats MC sub-exercise bodies into one \begin{Aufgabe} block with enumerate[label=\alph*)], or \arabic*) past 26 members (mirrors mcSubLabel in #lib/grading/mcGroupLabels). Each member gets `\OmrExercise{<id>}` (see formatExerciseLatex); grading/statistics still key on exerciseId, the group is layout-only. `correctionHint` adds the MC correction legend under the instruction (issue #192). */
+/** Formats MC sub-exercise bodies into one \begin{Aufgabe} block with enumerate[label=\alph*)], or \arabic*) past 26 members (mirrors mcSubLabel in #lib/grading/mcGroupLabels). Each member gets `\OmrExercise{<id>}` (see formatExerciseLatex); grading/statistics still key on exerciseId, the group is layout-only. `correctionHint` adds the MC correction legend under the instruction (issue #192); `latexTitle` prints the group title as LaTeX, else as typed (#470). */
 export function formatMcGroupLatex(
   members: McGroupMember[],
   groupTitle: string,
   scoringText: string,
-  correctionHint = false
+  correctionHint = false,
+  latexTitle = false
 ): string {
   const items = members
     .map((m) => `\\item \\OmrExercise{${m.id}}\n${m.sourceLabel === undefined ? m.latexBody : markSource(m.latexBody, m.sourceLabel, m.id)}`)
     .join("\n");
   return (
-    String.raw`\begin{Aufgabe}{${escapeLatex(groupTitle)}}` +
+    String.raw`\begin{Aufgabe}{${(latexTitle ? latexArgument : escapeLatex)(groupTitle)}}` +
     ` Kreuze jeweils die korrekten Lösungen an. Mehrere können, mind. eine ist jeweils richtig.` +
     ` Für falsch gesetzte Kreuze werden Punkte abgezogen (pro Teilaufgabe immer $\\geq 0$ Punkte)\n\n` +
     (correctionHint ? MC_CORRECTION_HINT : "") +

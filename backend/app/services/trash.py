@@ -59,22 +59,24 @@ from app.services import blob_store, exam_statistics
 from app.services.capabilities import require_server_results_writable
 from app.services.tokens import rowcount
 
-# Parents before children: restore inserts in this order, delete runs it backwards.
+# Parents before children (exercises before their exam links): restore inserts in this order, delete runs it backwards.
 TABLE_ORDER: tuple[str, ...] = (
     "courses",
     "exams",
+    "exercises",
+    "exercise_resources",
     "exam_versions",
     "exam_mc_groups",
     "exam_exercises",
     "exam_logos",
     "omr_template_pins",
-    "exercises",
-    "exercise_resources",
     "student_identities",
     "scan_submissions",
     "exercise_scores",
     "grading_reviews",
     "teacher_logos",
+    "exam_contributions",
+    "exercise_contributions",
     "exercise_contribution_resources",
     "roster_students",
     "course_enrolments",
@@ -251,7 +253,7 @@ async def _scores_of(snap: Snapshot, db: AsyncSession, sub_ids: Iterable[uuid.UU
 
 
 async def snapshot_exam(db: AsyncSession, exam: Exam) -> Snapshot:
-    """The exam and everything its delete cascades to (links, MC groups, logo, OMR pins, results)."""
+    """The exam and everything its delete cascades to (links, MC groups, logo, OMR pins, proposals sent to it, results)."""
     await db.flush()
     snap = Snapshot(meta={"pseudonym_versions": {str(exam.id): exam.pseudonym_version}})
     await snap.add(db, Exam, Exam.id == exam.id)
@@ -260,6 +262,14 @@ async def snapshot_exam(db: AsyncSession, exam: Exam) -> Snapshot:
     await snap.add(db, ExamExercise, ExamExercise.exam_id == exam.id)
     await snap.add(db, ExamLogo, ExamLogo.exam_id == exam.id)
     await snap.add(db, OmrTemplatePin, OmrTemplatePin.exam_id == exam.id)
+    # Proposals sent to this exam (other teachers' work) cascade with it: keep them so a restore reopens them.
+    proposals = select(ExamContribution.id).where(ExamContribution.source_exam_id == exam.id)
+    parts = select(ExerciseContribution.id).where(ExerciseContribution.exam_contribution_id.in_(proposals))
+    await snap.add(db, ExamContribution, ExamContribution.source_exam_id == exam.id)
+    await snap.add(db, ExerciseContribution, ExerciseContribution.exam_contribution_id.in_(proposals))
+    await snap.add(
+        db, ExerciseContributionResource, ExerciseContributionResource.contribution_id.in_(parts)
+    )
     await snap.add(db, StudentIdentity, StudentIdentity.exam_id == exam.id)
     subs = await snap.add(db, ScanSubmission, ScanSubmission.exam_id == exam.id)
     await _scores_of(snap, db, [s["id"] for s in subs])
@@ -744,6 +754,28 @@ async def _apply_fill(db: AsyncSession, fill: dict[str, Any], report: RestoreRep
         report.skip(table.name, ref, "changed_since")
 
 
+# Skips a later restore of another group can still resolve.
+_WAITS_FOR_PARENT = frozenset({"parent_missing", "gone"})
+
+
+def _waits_for_parent(report: RestoreReport, seen: int) -> bool:
+    return any(s["reason"] in _WAITS_FOR_PARENT for s in report.skipped[seen:])
+
+
+def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> None:
+    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again."""
+    rows: dict[str, list[dict[str, Any]]] = left["rows"]
+    fills: list[dict[str, Any]] = left["fills"]
+    item.payload = zlib.compress(
+        json.dumps({"rows": rows, "fills": fills, "meta": doc.get("meta", {})}, separators=(",", ":")).encode()
+    )
+    counts = {name: len(kept) for name, kept in rows.items()}
+    for fill in fills:
+        counts[fill["table"]] = counts.get(fill["table"], 0) + 1
+    item.label = {**(item.label or {}), "counts": counts}
+    item.blob_refs = sorted({r["scan_path"] for r in rows.get("scan_submissions", []) if r.get("scan_path")})
+
+
 def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
     """True when a course row brings sealed details back (pupil data, gated like `PATCH /courses`)."""
     return any(
@@ -766,19 +798,31 @@ async def restore(
         await require_server_results_writable(teacher)
     report = RestoreReport()
     versions: dict[uuid.UUID, int | None] = {}
+    # Per entry, only what still waits for a parent: the rest is back or never can be.
+    waiting: dict[int, dict[str, Any]] = {}
     for name in TABLE_ORDER:
         table = _table(name)
-        for doc in docs:
+        for index, doc in enumerate(docs):
             meta = doc.get("meta", {})
             for raw in doc.get("rows", {}).get(name, []):
+                seen = len(report.skipped)
                 row = _decode(table, raw)
                 await _restore_row(db, table, row, meta, report, versions)
                 _warn_missing_scan(name, row)
-    for doc in docs:
+                if _waits_for_parent(report, seen):
+                    left = waiting.setdefault(index, {"rows": {}, "fills": []})
+                    left["rows"].setdefault(name, []).append(raw)
+    for index, doc in enumerate(docs):
         for fill in doc.get("fills", []):
+            seen = len(report.skipped)
             await _apply_fill(db, fill, report)
+            if _waits_for_parent(report, seen):
+                waiting.setdefault(index, {"rows": {}, "fills": []})["fills"].append(fill)
     await db.flush()
-    await purge(db, items, restored=True)
+    # An entry with rows still waiting for their parent stays until purge_after, holding only those rows (issue #475).
+    for index, left in waiting.items():
+        _keep_waiting(items[index], docs[index], left)
+    await purge(db, [item for index, item in enumerate(items) if index not in waiting], restored=True)
     await audit_svc.log(db, request, teacher, "TRASH_RESTORED", group_id)
     return report
 
@@ -810,9 +854,11 @@ async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool 
         for ref in refs - await _still_referenced(db, refs, ids):
             blob_store.delete_after_commit(db, ref)
     if not restored:
-        await exam_statistics.forget_exams(
-            db, {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
-        )
+        gone = {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
+        # An exam that is live again (a kept entry after a partial restore) keeps its statistics.
+        if gone:
+            gone -= set(await db.scalars(select(Exam.id).where(Exam.id.in_(gone))))
+        await exam_statistics.forget_exams(db, gone)
     id_list = list(ids)
     for start in range(0, len(id_list), _CHUNK):
         await db.execute(delete(TrashItem).where(TrashItem.id.in_(id_list[start : start + _CHUNK])))
@@ -984,3 +1030,16 @@ async def purge_submission(
 async def all_blob_refs(db: AsyncSession) -> set[str]:
     """Every scan file the trash still points at (the blob sweep keeps them)."""
     return {ref for refs in await db.scalars(select(TrashItem.blob_refs)) for ref in (refs or [])}
+
+
+async def trashed_submission_versions(db: AsyncSession, exam_id: uuid.UUID) -> set[uuid.UUID | None]:
+    """The version ids of this exam's submissions waiting in the trash (student and submission deletes); None for a paper without one."""
+    payloads = await db.scalars(
+        select(TrashItem.payload).where(TrashItem.exam_id == exam_id, TrashItem.kind.in_(("student", "submission")))
+    )
+    out: set[uuid.UUID | None] = set()
+    for payload in payloads:
+        for row in _decode_doc(payload).get("rows", {}).get("scan_submissions", []):
+            raw = row.get("version_id")
+            out.add(uuid.UUID(raw) if raw else None)
+    return out

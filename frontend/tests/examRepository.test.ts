@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { examRepository } from '../src/lib/repositories/examRepository';
 import { mapApiToExamRecord, mapExamRecordToApi } from '../src/lib/exam/examMapping';
 import { api } from '../src/lib/api/client';
+import { db } from '../src/lib/db/db';
+import { defaultRetentionUntil } from '../src/lib/exam/retention';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 import type { ExamRecord } from '../src/lib/db/schema';
 
@@ -14,6 +16,10 @@ vi.mock('../src/lib/db/db', () => ({
       delete: vi.fn().mockResolvedValue(null),
     },
   },
+}));
+
+vi.mock('../src/lib/db/dbEncryption', () => ({
+  decryptExam: vi.fn(async (raw: unknown) => raw),
 }));
 
 vi.mock('../src/lib/api/client', () => ({
@@ -124,6 +130,33 @@ describe('examRepository mapping & saving', () => {
     expect(mapped.retentionUntil).toBe('2027-08-14');
   });
 
+  // Regression (#476): the mapper invented a retention date (which a save then sent over the server's), lost a camelCase `resultsPurgedAt`, collapsed a cleared info text and re-split a cleared duration.
+  it('round-trips a record without inventing or losing fields', () => {
+    const partial = mapApiToExamRecord({ id: 'ex-p', title: 'Header only' });
+    expect(partial.retentionUntil).toBeUndefined();
+    expect(partial.createdAt).toBeUndefined();
+    expect(partial.compilationStatus).toBeUndefined();
+    expect('retention_until' in JSON.parse(JSON.stringify(mapExamRecordToApi(partial)))).toBe(false);
+
+    const stored = mapApiToExamRecord({ id: 'ex-s', title: 'Stored', resultsPurgedAt: '2026-01-01T00:00:00Z', infoText: '', datum: '20.05.2025 (30 Min)', durationMinutes: 30 });
+    expect(stored.resultsPurgedAt).toBe('2026-01-01T00:00:00Z');
+    expect(stored.infoText).toBe('');
+    expect(mapExamRecordToApi(stored).info_text).toBe('');
+
+    const cleared = mapExamRecordToApi({ ...stored, datum: '20.05.2025 (30 Min)', durationMinutes: null });
+    expect(cleared).toMatchObject({ datum: '20.05.2025 (30 Min)', duration_minutes: null });
+    // A pre-#265 archive record has no duration field: its bracket is still split.
+    const { durationMinutes: _d, ...legacy } = stored;
+    expect(mapExamRecordToApi({ ...legacy, datum: '20.05.2025 (30 Min)' })).toMatchObject({ datum: '20.05.2025', duration_minutes: 30 });
+  });
+
+  it('maps a malformed version label and writing space without "undefined" or NaN', () => {
+    const mapped = mapApiToExamRecord({ id: 'ex-v', title: 'V', versions: [{ id: 'v1' }], extra_notes: { title: 'Platz' } });
+    expect(mapped.versions?.[0].label).toBe('');
+    expect(Number.isNaN(mapped.extraNotes?.minHeightCm)).toBe(false);
+    expect(Number.isNaN(mapped.extraNotes?.maxHeightCm)).toBe(false);
+  });
+
   it('getAll throws on a failed server read in all-server mode (an empty list would feed export and erasure)', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'server' });
     (api.get as any).mockRejectedValue(new Error('offline'));
@@ -136,6 +169,13 @@ describe('examRepository mapping & saving', () => {
     (api.get as any).mockRejectedValue(new Error('offline'));
 
     expect(await examRepository.getAll(null)).toEqual([]);
+  });
+
+  it('getStructure throws on a failed server read in hybrid mode too (archive and export never pack a stale mirror)', async () => {
+    storagePolicyStore.setPolicy({ storageMode: 'hybrid', latexCompilation: 'server' });
+    (api.get as any).mockRejectedValue(new Error('rate limited'));
+
+    await expect(examRepository.getStructure('exam-1')).rejects.toThrow('rate limited');
   });
 
   it('getById maps grading_key from server response (guards against the [id] page reload bug)', async () => {
@@ -183,6 +223,43 @@ describe('examRepository mapping & saving', () => {
       { silentError: true },
     );
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  // Regression (#466): an expired exam's past date made every save of it answer 422.
+  it('leaves the stored expired retention date out of the PATCH, and keeps a valid one', async () => {
+    (api.patch as any).mockResolvedValue({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-old', teacherId: 't-1', title: 'Old', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+    (db.exams.get as any).mockResolvedValueOnce(exam);
+
+    await examRepository.save(exam, null);
+    const sent = (api.patch as any).mock.calls[0][1];
+    expect(sent.title).toBe('Old');
+    expect(sent.retention_until).toBeUndefined();
+
+    const valid = defaultRetentionUntil(Date.now(), { minDays: 30, maxDays: 30 });
+    await examRepository.save({ ...exam, retentionUntil: valid }, null);
+    expect((api.patch as any).mock.calls[1][1].retention_until).toBe(valid);
+  });
+
+  // Regression (#466): a newly typed out-of-window date was dropped silently instead of letting the server refuse it.
+  it('sends an out-of-window date the exam did not have before', async () => {
+    (api.patch as any).mockResolvedValue({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-new-date', teacherId: 't-1', title: 'Typed', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+    (db.exams.get as any).mockResolvedValueOnce({ ...exam, retentionUntil: '2099-01-01' });
+
+    await examRepository.save(exam, null);
+    expect((api.patch as any).mock.calls[0][1].retention_until).toBe('2020-01-01');
+  });
+
+  // Regression (#466): the create fallback after a 404 sent the expired date and was refused.
+  it('replaces an expired date with the default when the PATCH falls back to a create', async () => {
+    (api.patch as any).mockRejectedValueOnce({ status: 404 });
+    (api.post as any).mockResolvedValueOnce({ status: 'ok' });
+    const exam: ExamRecord = { id: 'exam-gone', teacherId: 't-1', title: 'Gone', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+
+    await examRepository.save(exam, null);
+    const created = (api.post as any).mock.calls[0][1];
+    expect(created.retention_until).toBe(defaultRetentionUntil(Date.now()));
   });
 
   it('issues POST request for new exam (without ID) on save', async () => {

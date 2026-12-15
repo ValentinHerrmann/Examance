@@ -102,6 +102,8 @@ class ExerciseCreate(BaseModel):
     question_type: QuestionType = "free_text"
     correct_answers: dict[str, Any] | None = None
     penalty: float = 0.0
+    # The title is printed as LaTeX (#470); off prints it as typed.
+    latex_title: bool = False
     exercise_group_id: uuid.UUID | None = None
     variant_key: str | None = Field(default=None, max_length=100)
     mc_group_id: uuid.UUID | None = None
@@ -109,6 +111,8 @@ class ExerciseCreate(BaseModel):
 
 
 class ExerciseUpdate(BaseModel):
+    """In PATCH, absent or null fields keep the stored value, an empty string clears topic, grade, subject or variant key, and correct_answers replaces the answer key as sent."""
+
     name: str | None = Field(default=None, max_length=200)
     topic_tag: str | None = Field(default=None, max_length=200)
     grade: str | None = Field(default=None, max_length=50)
@@ -120,9 +124,12 @@ class ExerciseUpdate(BaseModel):
     question_type: QuestionType | None = None
     correct_answers: dict[str, Any] | None = None
     penalty: float | None = None
+    latex_title: bool | None = None
 
 
 class ExerciseGroupUpdate(BaseModel):
+    """Absent or null fields keep the stored value; an empty string clears topic, grade or subject of the group and every variant."""
+
     name: str | None = Field(default=None, max_length=200)
     topic_tag: str | None = Field(default=None, max_length=200)
     grade: str | None = Field(default=None, max_length=50)
@@ -164,6 +171,7 @@ class ExerciseResponse(BaseModel):
     question_type: str = "free_text"
     correct_answers: dict[str, Any] | None = None
     penalty: float = 0.0
+    latex_title: bool = False
     mc_group_id: uuid.UUID | None = None
     sub_index: int | None = None
     # The exam version this link belongs to; only set inside an exam.
@@ -307,6 +315,8 @@ class ExamCreate(BaseModel):
     fold_strip: bool = True
     dotted_fields: bool = False
     font_size: FontSize = 10
+    # Header fields, writing space texts and printed titles are LaTeX (#470); off prints them as typed.
+    latex_titles: bool = False
     extra_notes: ExtraNotes | None = None
     step_checks: dict[str, Any] | None = None
     # 2 = keyed per-exam pseudonym HMAC (issue #177); older clients omit it and write SHA-256 values.
@@ -375,6 +385,7 @@ class ExamUpdate(BaseModel):
     fold_strip: bool | None = None
     dotted_fields: bool | None = None
     font_size: FontSize | None = None
+    latex_titles: bool | None = None
     # Absent keeps the stored block; null switches it off.
     extra_notes: ExtraNotes | None = None
     # Absent keeps the stored ticks; null or {} clears them.
@@ -426,6 +437,8 @@ class ExamContentFields(BaseModel):
     fold_strip: bool = True
     dotted_fields: bool = False
     font_size: FontSize = 10
+    # Header fields, writing space texts and printed titles are LaTeX (#470); off prints them as typed.
+    latex_titles: bool = False
     extra_notes: ExtraNotes | None = None
 
 

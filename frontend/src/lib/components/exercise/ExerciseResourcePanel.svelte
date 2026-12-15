@@ -64,6 +64,7 @@
       if (!res.dataCt && !res.data) continue;
       try {
         const bytes = await exerciseResourceRepository.getBytes(res, key);
+        if (destroyed) return;
         const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: res.mimeType }));
         thumbnails = { ...thumbnails, [res.id]: url };
       } catch {
@@ -77,10 +78,23 @@
     thumbnails = {};
   }
 
-  onDestroy(revokeThumbnails);
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+    revokeThumbnails();
+  });
 
-  async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+  // Drops run one after another, so each batch checks the size cap against what the one before stored.
+  let uploads: Promise<void> = Promise.resolve();
+  function handleFiles(files: FileList | null): Promise<void> {
+    if (!files || files.length === 0) return uploads;
+    const batch = Array.from(files);
+    // A failed batch must not stop the ones queued after it.
+    uploads = uploads.then(() => uploadBatch(batch)).catch((err) => console.warn("Resource upload failed:", err));
+    return uploads;
+  }
+
+  async function uploadBatch(files: File[]) {
     busy = true;
     errorMsg = "";
     const key = get(sessionStore).sessionKey;
@@ -89,10 +103,9 @@
     let pending = usedBytes;
 
     try {
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         try {
           const filename = await validateResource(file, pending);
-          pending += file.size;
           const bytes = new Uint8Array(await file.arrayBuffer());
           await exerciseResourceRepository.stage(
             exerciseId,
@@ -101,6 +114,7 @@
             bytes,
             key
           );
+          pending += file.size;
         } catch (err: any) {
           // Report the first rejection and keep the rest of the batch going.
           errorMsg = err instanceof ResourceError ? err.message : err?.message || translate("editor.resources.uploadFailed");

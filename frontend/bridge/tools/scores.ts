@@ -9,9 +9,11 @@ import type { VectorStroke } from '#lib/grading/gradingStore';
 import { exerciseParts, partTotal, REST_KEY, restMax, type PartInfo } from '#lib/grading/partScores';
 import { sealRecord, SCORE_CODEC } from '#lib/crypto/recordCodec';
 import { scoreToApi } from '#lib/repositories/resultMapping';
+import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
+import { ApiError } from '../api';
 import { loadExam, loadScores, loadSubmissions } from '../results';
-import { openScan } from '../scanAccess';
+import { readStrokes } from '../scanAccess';
 import { answer, idPart, studentScopeBlocked } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
@@ -114,20 +116,45 @@ function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>,
   return { records, skipped };
 }
 
-/** Seals and stores agent score rows through the idempotent `PUT …/scores`. */
-export async function writeAgentRows(ctx: StudentContext, examId: string, submissionId: string, records: ExerciseScoreRecord[]): Promise<void> {
-  if (records.length === 0) return;
-  const keys = await ctx.keys.get();
-  const sealed = await Promise.all(records.map((r) => sealRecord(r, keys.key, SCORE_CODEC)));
-  await ctx.api.put(`/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores`, { scores: sealed.map(scoreToApi) });
+/** Why a row was not written: the teacher (or the app) saved it after this tool read it (issue #459). */
+export const CHANGED_MEANWHILE = 'changed_meanwhile: the teacher changed this score while you worked; nothing was written here. Read results_get again before suggesting';
+
+/** Exercise ids a 412 `ERR_SCORES_CHANGED` names; null for any other error. */
+function changedExercises(err: unknown): string[] | null {
+  if (!(err instanceof ApiError) || err.status !== 412 || err.code !== 'ERR_SCORES_CHANGED') return null;
+  const ids = (err.detail as { exercise_ids?: unknown } | undefined)?.exercise_ids;
+  return Array.isArray(ids) ? ids.map(String) : [];
 }
 
-/** Exercises whose stamps on the scan add up to other points than the suggestion; empty without the scans:read permission or a scan. */
+/** Seals and stores agent score rows through `PUT …/scores`, each only if its stored row is still the one in *read*; returns the exercise ids skipped because it changed meanwhile (never retried over). */
+export async function writeAgentRows(ctx: StudentContext, examId: string, submissionId: string, records: ExerciseScoreRecord[], read: ExerciseScoreRecord[]): Promise<string[]> {
+  const readIv = new Map(read.map((r) => [r.exerciseId, r.payloadIv ? uint8ArrayToBase64(r.payloadIv) : null]));
+  const keys = await ctx.keys.get();
+  const sealed = await Promise.all(records.map((r) => sealRecord(r, keys.key, SCORE_CODEC)));
+  let pending = sealed.map((r) => ({ ...scoreToApi(r), if_payload_iv_b64: readIv.get(r.exerciseId) ?? null }));
+  const changed: string[] = [];
+  // The server writes all or nothing: drop the rows it named and send the rest once more; a second refusal skips them all.
+  for (let attempt = 0; pending.length > 0; attempt++) {
+    try {
+      await ctx.api.put(`/exams/${idPart(examId)}/submissions/${idPart(submissionId)}/scores`, { scores: pending }); // NOSONAR: at most two rounds
+      break;
+    } catch (err: unknown) {
+      const named = changedExercises(err);
+      if (named === null) throw err;
+      const drop = attempt > 0 || named.length === 0 ? new Set(pending.map((p) => p.exercise_id)) : new Set(named);
+      changed.push(...pending.filter((p) => drop.has(p.exercise_id)).map((p) => p.exercise_id));
+      pending = pending.filter((p) => !drop.has(p.exercise_id));
+    }
+  }
+  return changed;
+}
+
+/** Exercises whose stamps on the scan add up to other points than the suggestion (the mark layer only, never the scan); empty without the scans:read permission. */
 async function stampDisagreements(ctx: StudentContext, examId: string, subId: string, own: ExerciseRecord[], records: ExerciseScoreRecord[]) {
   if (!ctx.requested.has('scans:read') || studentScopeBlocked(ctx, 'scans:read')) return [];
   let strokes: VectorStroke[];
   try {
-    strokes = (await openScan(ctx, examId, subId)).strokes;
+    strokes = await readStrokes(ctx, examId, subId);
   } catch {
     return [];
   }
@@ -158,13 +185,15 @@ export function registerScoreTools(ctx: StudentContext): void {
         const sub = submissions.find((s) => s.id === args.submission_id);
         if (!sub) throw new Error(`No submission ${args.submission_id} in this exam.`);
         const { records, skipped } = planSuggestions(sub.id, new Map(exercisesOfRecord(exam, exercises, sub).map((ex) => [ex.id, ex])), rows, args.suggestions);
-        await writeAgentRows(ctx, exam.id, sub.id, records);
-        const differ = await stampDisagreements(ctx, exam.id, sub.id, exercisesOfRecord(exam, exercises, sub), records);
+        const changed = new Set(await writeAgentRows(ctx, exam.id, sub.id, records, rows));
+        for (const id of changed) skipped.push({ exercise_id: id, reason: CHANGED_MEANWHILE });
+        const written = records.filter((r) => !changed.has(r.exerciseId));
+        const differ = await stampDisagreements(ctx, exam.id, sub.id, exercisesOfRecord(exam, exercises, sub), written);
         return {
-          suggested: records.map((r) => ({ exercise_id: r.exerciseId, points: r.score })),
+          suggested: written.map((r) => ({ exercise_id: r.exerciseId, points: r.score })),
           skipped: skipped.length ? skipped : undefined,
           warnings: differ.length ? differ.map((d) => ({ ...d, message: 'the stamps on the scan give other points; the grade page counts the stamps, so mark with stamps only, or remove them with annotations_set marks: []' })) : undefined,
-          next: records.length ? 'The teacher confirms each suggestion in Examance (step "Check MC", AI point suggestions).' : undefined,
+          next: written.length ? 'The teacher confirms each suggestion in Examance (step "Check MC", AI point suggestions).' : undefined,
         };
       }),
   );

@@ -64,8 +64,13 @@ export class BookletCollector {
   /** *reuse* maps an `ID-x` fallback code to the raw of the exam's unmatched student that already has it, so a later scan joins that student instead of creating a second one. */
   constructor(private readonly reuse: ReadonlyMap<string, string> = new Map()) {}
 
-  /** A QR page joins the booklet of its pseudonym (current one first, then any earlier one) or opens a new one. A page without QR continues the current booklet, or opens an unmatched one if there is none yet. A page of another exam (`foreign`) opens its own unmatched booklet; a page code with an ID nobody has joins the unmatched booklet of that ID. */
-  addPage(qr: QrResult | null, pageRef: PdfPageRef, opts: { foreign?: boolean; unknownId?: string } = {}): StudentBooklet {
+  /** A QR page joins the booklet of its pseudonym (current one first, then any earlier one) or opens a new one. A page without QR continues the current booklet, or opens an unmatched one if there is none yet. A page of another exam (`foreign`) opens its own unmatched booklet; a page code with an ID nobody has joins the unmatched booklet of that ID. An unreadable page (`alone`) gets an unmatched booklet of its own and the current booklet goes on. */
+  addPage(qr: QrResult | null, pageRef: PdfPageRef, opts: { foreign?: boolean; unknownId?: string; alone?: boolean } = {}): StudentBooklet {
+    if (opts.alone) {
+      const own = this.openUnmatched();
+      own.pageRefs.push(pageRef);
+      return own;
+    }
     if (opts.foreign) {
       this.current = this.openUnmatched();
     } else if (opts.unknownId) {

@@ -57,11 +57,11 @@ function readCell(text: string, start: number, sep: string): { value: string; ne
   return { value: value.trim(), next, lineEnd };
 }
 
-/** The cells of a CSV text: quoted fields with doubled quotes, `,` or `;` as separator (whichever the header line uses more). */
-export function parseCsv(text: string): string[][] {
+/** The cells of a CSV text: quoted fields with doubled quotes, `,` or `;` as separator (whichever the header line uses more) unless *separator* is given (a tab for pasted spreadsheet cells). */
+export function parseCsv(text: string, separator?: string): string[][] {
   const clean = text.replace(/^\uFEFF/, '');
   const header = clean.split(/\r?\n/, 1)[0] ?? '';
-  const sep = (header.match(/;/g)?.length ?? 0) > (header.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const sep = separator ?? ((header.match(/;/g)?.length ?? 0) > (header.match(/,/g)?.length ?? 0) ? ';' : ',');
   const rows: string[][] = [];
   let row: string[] = [];
   let i = 0;

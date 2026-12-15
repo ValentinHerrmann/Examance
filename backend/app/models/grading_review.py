@@ -21,7 +21,7 @@ class GradingReview(Base):
         ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True
     )
     submission_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("scan_submissions.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("scan_submissions.id", ondelete="CASCADE"), nullable=False
     )
     payload_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     payload_iv: Mapped[bytes | None] = mapped_column(LargeBinary(12), nullable=True)

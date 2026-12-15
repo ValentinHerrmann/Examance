@@ -2,6 +2,8 @@
 import type { ExamRecord, ExerciseRecord, ExerciseScoreRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
 import { exercisesOfVersion, findVersion, hasSeveralVersions, uniqueExercises, versionIdOf, versionsOf } from '#lib/exam/versions';
+import { sumMaxPoints } from '#lib/grading/examTotals';
+import { round2 } from '#lib/utils/decimals';
 import type { CsvExportRow } from './csvExport';
 import { calculateGradeFromPercentage } from './gradingKey';
 import { calculateSubmissionPercentage, summarizeExam, type ExamResult, type ExamStats } from './stats';
@@ -14,8 +16,6 @@ export interface ComputedResults {
   maxPointsByVersion?: Map<string, number>;
 }
 
-const sumMax = (exercises: Pick<ExerciseRecord, 'maxPoints'>[]) => exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0);
-
 /** The exercises a submission or student was graded on: their version's; without an exam every exercise once. */
 export function exercisesOfRecord<T extends Pick<ExerciseRecord, 'id' | 'versionId'>>(exam: ExamRecord | null, exercises: T[], record: { versionId?: string | null }): T[] {
   return exam ? exercisesOfVersion(exercises, exam, versionIdOf(record, exam)) : uniqueExercises(exercises);
@@ -23,7 +23,7 @@ export function exercisesOfRecord<T extends Pick<ExerciseRecord, 'id' | 'version
 
 /** Maximum points per version id; one entry for an exam with a single version. */
 export function maxPointsByVersion(exam: ExamRecord, exercises: Pick<ExerciseRecord, 'id' | 'versionId' | 'maxPoints'>[]): Map<string, number> {
-  return new Map(versionsOf(exam).map((v) => [v.id, sumMax(exercisesOfVersion(exercises, exam, v.id))]));
+  return new Map(versionsOf(exam).map((v) => [v.id, sumMaxPoints(exercisesOfVersion(exercises, exam, v.id))]));
 }
 
 /** Submissions without any graded exercise get no result; each is scored against its own version's exercises and maximum, with the exam's shared grading key. */
@@ -46,7 +46,7 @@ export function computeExamResults(
   }
   return {
     stats: summarizeExam(results, exam?.gradingKey),
-    totalMaxPoints: sumMax(exercisesOfRecord(exam, exercises, {})) || null,
+    totalMaxPoints: sumMaxPoints(exercisesOfRecord(exam, exercises, {})) || null,
     ...(exam ? { maxPointsByVersion: maxPointsByVersion(exam, exercises) } : {}),
   };
 }
@@ -96,7 +96,7 @@ export function buildGradeRows(
       studentPseudonymId: st.pseudonymHmac,
       fallbackCode: st.fallbackCode || '',
       studentName: st.studentName || '',
-      totalScore: result ? Math.round(result.gradedPoints * 100) / 100 : ungraded,
+      totalScore: result ? round2(result.gradedPoints) : ungraded,
       maxPoints: maxPoints ?? '',
       percentage: result ? Math.round(result.percentage * 10) / 10 : ungraded,
       grade: grade?.grade ?? ungraded,

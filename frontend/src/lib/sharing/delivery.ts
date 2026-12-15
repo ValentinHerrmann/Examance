@@ -1,6 +1,7 @@
 /** The delivery step of each share channel (issue #209): what happens with a student's link, or with the PDF itself (Artemis PDF mode, Mebis), once it is ready. Slips need nothing here; e-mail collects the links and sends them in batches at the end; Mebis collects the PDFs into a ZIP to download. */
 
 import { artemisErrorText, sendArtemisFile, sendArtemisMessage, sendResultMails, type ArtemisCourse, type ResultMail } from '#lib/api/integrations';
+import { ApiError } from '#lib/api/client';
 import { checkResultDeliveries, examOwner, type ResultDeliveryInfo, type ShareOwner } from '#lib/api/resultShares';
 import { mebisFeedbackPath } from '#lib/export/examExport';
 import { ZipBuilder } from '#lib/export/zip';
@@ -43,9 +44,13 @@ const artemisUser = (student: Recipient): number => {
   return Number(id);
 };
 
-/** Per-student warnings carry Artemis's status and step, not only the generic message. */
+/** A token Artemis rejects fails every student alike, so the run stops at the first one instead of sealing and sending the rest. */
+export const stopsRun = (err: unknown): boolean => err instanceof ApiError && err.code === 'ERR_ARTEMIS_AUTH';
+
+/** Per-student warnings carry Artemis's status and step, not only the generic message; a run-stopping error passes through unchanged. */
 const withArtemisDetail = (sending: Promise<void>): Promise<void> =>
   sending.catch((err: unknown) => {
+    if (stopsRun(err)) throw err;
     throw new Error(artemisErrorText(err));
   });
 
@@ -165,15 +170,14 @@ export async function watchBounces(
     const left = end - Date.now();
     if (left <= 0) break;
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, Math.min(BOUNCE_POLL_MS, left));
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        { once: true }
-      );
+      // The listener goes with each wait, so polls do not pile up listeners on the signal.
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', done);
+        resolve();
+      };
+      const timer = setTimeout(done, Math.min(BOUNCE_POLL_MS, left));
+      signal.addEventListener('abort', done, { once: true });
     });
     if (signal.aborted) break;
     try {

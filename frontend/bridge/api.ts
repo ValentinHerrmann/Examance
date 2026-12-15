@@ -6,6 +6,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string | null,
     message: string,
+    /** The server's `detail` as sent, for callers that read structured errors. */
+    readonly detail?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -21,6 +23,9 @@ function advice(status: number, code: string | null): string {
   return '';
 }
 
+/** One request (body included, so a large scan still fits) may take this long; a hung connection otherwise blocks the tool forever. */
+const REQUEST_TIMEOUT_MS = 300_000;
+
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 export class Api {
@@ -28,7 +33,10 @@ export class Api {
   /** Requests sent so far; the tool wrapper logs the difference per call. */
   requests = 0;
 
-  constructor(private readonly config: BridgeConfig) {
+  constructor(
+    private readonly config: BridgeConfig,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
+  ) {
     this.base = `${config.apiUrl}/api/v1`;
   }
 
@@ -51,21 +59,23 @@ export class Api {
     let res: Response;
     this.requests++;
     try {
-      res = await fetch(this.url(path, opts.query), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
-    } catch {
+      res = await fetch(this.url(path, opts.query), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'TimeoutError') throw new ApiError(0, 'ERR_TIMEOUT', `The Examance API did not answer within ${Math.round(this.timeoutMs / 1000)} s; try again.`);
       throw new ApiError(0, 'ERR_NETWORK', `Cannot reach the Examance API at ${this.config.apiUrl}. Check EXAMANCE_URL / EXAMANCE_API_URL and the network.`);
     }
     if (res.ok) return res;
     const code = res.headers.get('code');
     let detail = `HTTP ${res.status}`;
+    let raw: unknown;
     try {
-      const body = (await res.json()) as { detail?: unknown };
-      if (typeof body.detail === 'string') detail = body.detail;
-      else if (body.detail) detail = JSON.stringify(body.detail);
+      raw = ((await res.json()) as { detail?: unknown }).detail;
+      if (typeof raw === 'string') detail = raw;
+      else if (raw) detail = JSON.stringify(raw);
     } catch {
       // Not JSON: keep the status.
     }
-    throw new ApiError(res.status, code, [detail, advice(res.status, code)].filter(Boolean).join(' '));
+    throw new ApiError(res.status, code, [detail, advice(res.status, code)].filter(Boolean).join(' '), raw);
   }
 
   async get<T>(path: string, query?: Query): Promise<T> {

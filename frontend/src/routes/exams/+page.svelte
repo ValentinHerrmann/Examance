@@ -1,7 +1,6 @@
 <script lang="ts">
   import { isUnlocked, sessionStore, awaitSessionReady } from '#lib/stores/session';
   import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
-  import { saveExamEncrypted } from '#lib/db/dbEncryption';
   import { importArchiveInteractively } from '#lib/services/archiveService';
   import { IMPORT_ACCEPT } from '#lib/archive/format';
   import { checkRetention, type RetentionCheckResult } from '#lib/gdpr/retention';
@@ -61,6 +60,8 @@
   let importStatus = $state('');
   let isInitializing = $state(true);
   let expiredExam: { exam: ExamRecord; check: RetentionCheckResult } | null = $state.raw(null);
+  // The retention warning's delete dialog is open; a cancel brings the warning back.
+  let retentionDeletePending = $state(false);
 
   let searchQuery = $state('');
   let selectedGradeFilter = $state('ALL');
@@ -212,6 +213,7 @@
     scheduleExamMirror(key);
     await Promise.all([loadSyncStatus(loaded), proposals?.refreshSummary()]);
 
+    expiredExam = null;
     for (const exam of exams) {
       if (exam.retentionUntil) {
         const check = checkRetention(exam.retentionUntil);
@@ -274,24 +276,10 @@
     }
   }
 
-  async function handleExtendRetention() {
-    if (!expiredExam) return;
-    const newDate = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
-    expiredExam.exam.retentionUntil = newDate;
-    const key = get(sessionStore).sessionKey;
-    await saveExamEncrypted(expiredExam.exam, key);
-    expiredExam = null;
-    await refreshExams();
-  }
-
-  async function handleDeleteExpiredExam() {
-    if (!expiredExam) return;
-    const examId = expiredExam.exam.id;
-
-    // Shared cascade so no owned table is missed. Expiry, not a teacher's delete: no trash entry.
-    await examRepository.deleteLocalCascade(examId, { permanent: true });
-    expiredExam = null;
-    await refreshExams();
+  /** "Delete data" goes through the list's delete dialog (confirm, server delete, trash); the warning hides meanwhile. */
+  function handleDeleteExpiredExam(exam: ExamRecord) {
+    retentionDeletePending = true;
+    bulkActions?.open('delete', [exam]);
   }
 
   const examPreview = createPreviewFlow<ExamRecord>({
@@ -444,8 +432,8 @@
       <Alert class="mb-6">{importStatus}</Alert>
     {/if}
 
-    {#if expiredExam}
-      <RetentionModal {expiredExam} onExtend={handleExtendRetention} onDelete={handleDeleteExpiredExam} />
+    {#if expiredExam && !retentionDeletePending}
+      <RetentionModal {expiredExam} onExtended={refreshExams} onDelete={handleDeleteExpiredExam} />
     {/if}
 
     {#if duplicateError}
@@ -566,4 +554,5 @@
     selection.clear();
     await refreshExams();
   }}
+  onClose={() => (retentionDeletePending = false)}
 />

@@ -14,43 +14,51 @@ import { newTrashGroup, trashHeaders, type DeleteOptions } from '#lib/trash/grou
 import { captureLocal, storedExamRows } from '#lib/trash/localTrash';
 import type { StepChecks } from '#lib/exam/examChecks';
 import { emitExamChanged } from '#lib/stores/examChanges';
+import { defaultRetentionUntil, retentionError } from '#lib/exam/retention';
+import { retentionWindow } from '#lib/stores/capabilities';
 
 export interface ExamStructure {
   links: ExamExerciseRecord[];
   mcGroups: ExamMcGroupRecord[];
 }
 
+/** One create-only POST of an exam, queued on a transient failure. */
+async function postExam(created: Record<string, unknown>): Promise<void> {
+  try {
+    await api.post('/exams', created, { silentError: true });
+  } catch (err: any) {
+    enqueueOrThrow(err, '/exams', 'POST', created);
+  }
+}
+
+/** The create that replaces an exam the server no longer has: it needs a date inside today's window, so an expired one becomes the default (#466). */
+function recreated(exam: ExamRecord, payload: Record<string, unknown>): Record<string, unknown> {
+  const expired = !!exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) !== null;
+  return { ...payload, ...(expired ? { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()) } : {}), ...NEW_EXAM };
+}
+
 export const examRepository = {
-    /** An exam's exercise links and MC groups from whichever store owns them. `mapApiToExamRecord` drops `exercises`/`mc_groups` and the local tables can be empty (e.g. after a lock), so this fetches from the server and only falls back to the local mirror when that fails. */
+  /** An exam's exercise links and MC groups from the server; a failed read throws, since archive and export must never pack a stale or empty local mirror. */
   async getStructure(examId: string): Promise<ExamStructure> {
-    const local = async () => ({
-      links: await db.examExercises.where('examId').equals(examId).toArray(),
-      mcGroups: await db.examMcGroups.where('examId').equals(examId).toArray(),
-    });
-    try {
-      const remote = (await api.get<any>(`/exams/${examId}`, { silentError: true })) as any;
-      return {
-        links: (remote.exercises ?? []).map((e: any, idx: number) => ({
-          examId,
-          versionId: e.version_id,
-          exerciseId: e.id,
-          orderIndex: e.order_index ?? idx + 1,
-          mcGroupId: e.mc_group_id ?? undefined,
-          subIndex: e.sub_index ?? undefined,
-        })),
-        mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
-          id: g.id,
-          examId,
-          versionId: g.version_id,
-          title: g.title,
-          scoringText: g.scoring_text,
-          orderIndex: g.order_index ?? idx + 1,
-        })),
-      };
-    } catch {
-      // Hybrid keeps a usable local mirror; all-server has nothing better.
-      return local();
-    }
+    const remote = (await api.get<any>(`/exams/${examId}`, { silentError: true })) as any;
+    return {
+      links: (remote.exercises ?? []).map((e: any, idx: number) => ({
+        examId,
+        versionId: e.version_id,
+        exerciseId: e.id,
+        orderIndex: e.order_index ?? idx + 1,
+        mcGroupId: e.mc_group_id ?? undefined,
+        subIndex: e.sub_index ?? undefined,
+      })),
+      mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
+        id: g.id,
+        examId,
+        versionId: g.version_id,
+        title: g.title,
+        scoringText: g.scoring_text,
+        orderIndex: g.order_index ?? idx + 1,
+      })),
+    };
   },
 
   async getAll(key: CryptoKey | null): Promise<ExamRecord[]> {
@@ -140,31 +148,27 @@ export const examRepository = {
     emitExamChanged(examId);
   },
 
-  async save(exam: ExamRecord, _key: CryptoKey | null): Promise<void> {
+  /** Whether *exam* still carries its stored, now expired retention date (this browser's mirror of the server row), which an update leaves out (#466). */
+  async keepsExpiredDate(exam: ExamRecord, key: CryptoKey | null): Promise<boolean> {
+    if (!exam.retentionUntil || !retentionError(exam.retentionUntil, retentionWindow())) return false;
+    const stored = await this.getLocalById(exam.id, key).catch(() => undefined);
+    return stored?.retentionUntil === exam.retentionUntil;
+  },
+
+  async save(exam: ExamRecord, key: CryptoKey | null): Promise<void> {
     if (!db.exams) return;
     const payload = mapExamRecordToApi(exam);
     if (exam.id) {
+      // Only the stored expired date is left out (the server keeps it and would answer 422); a newly typed date goes, so its error shows (#466).
+      const patch = (await this.keepsExpiredDate(exam, key)) ? { ...payload, retention_until: undefined } : payload;
       try {
-        await api.patch(`/exams/${exam.id}`, payload, { silentError: true });
+        await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err: any) {
-        if (err?.status === 404) {
-          const created = { ...payload, ...NEW_EXAM };
-          try {
-            await api.post('/exams', created, { silentError: true });
-          } catch (postErr: any) {
-            enqueueOrThrow(postErr, '/exams', 'POST', created);
-          }
-        } else {
-          enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', payload);
-        }
+        if (err?.status !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
+        else await postExam(recreated(exam, payload));
       }
     } else {
-      const created = { ...payload, ...NEW_EXAM };
-      try {
-        await api.post('/exams', created, { silentError: true });
-      } catch (err: any) {
-        enqueueOrThrow(err, '/exams', 'POST', created);
-      }
+      await postExam({ ...payload, ...NEW_EXAM });
     }
     emitExamChanged(exam.id);
   },
@@ -181,11 +185,10 @@ export const examRepository = {
   },
 
   /** Copies an exam's header, settings and exercise links (never its results) into a new exam. Online-only like the create flow's server round trip; returns the new exam. */
-  async duplicate(id: string, retentionDays = 365): Promise<ExamRecord> {
-    const retentionUntil = new Date(Date.now() + retentionDays * 86400000).toISOString().slice(0, 10);
+  async duplicate(id: string): Promise<ExamRecord> {
     const raw = await api.post<any>(
       `/exams/${id}/duplicate`,
-      { retention_until: retentionUntil, ...NEW_EXAM },
+      { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM },
       { silentError: true }
     );
     return mapApiToExamRecord(raw);

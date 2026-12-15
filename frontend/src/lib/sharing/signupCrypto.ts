@@ -1,8 +1,8 @@
 /** Team sign-up links (issue #434, docs/dev/team_signup.md): `/teams#<linkId>.<token>`; header and teams sealed under `HKDF(token, linkId, "examance-signup-key:v1")`, bound to link and part by AAD. Link, lookup and wrap reuse `shareCrypto.ts`. */
 
-import { decrypt, encrypt, toArrayBuffer, toBase64url } from '#lib/crypto/aesGcm';
+import { decrypt, encrypt, toBase64url } from '#lib/crypto/aesGcm';
 import { sha256Hex } from '#lib/crypto/hex';
-import { hkdf, normalizeCode, type ShareLink } from './shareCrypto';
+import { aesKey, hkdf, normalizeCode, type ShareLink } from './shareCrypto';
 
 /** The public page students open (a public path: `navigationStore.isPublicPath`). */
 export const SIGNUP_PATH = '/teams';
@@ -14,7 +14,6 @@ const encoder = new TextEncoder();
 /** The raw content key of a link; the teacher keeps it wrapped (`wrapShareKey`) next to the token. */
 export const signupContentKey = (link: ShareLink): Promise<Uint8Array> => hkdf(link.token, link.shareId, 'examance-signup-key:v1');
 
-const aesKey = (raw: Uint8Array) => crypto.subtle.importKey('raw', toArrayBuffer(raw), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 const aad = (linkId: string, part: string) => encoder.encode(`signup:v1:${linkId}:${part}`);
 
 export interface Sealed {

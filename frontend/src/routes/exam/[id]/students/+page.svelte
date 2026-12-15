@@ -6,7 +6,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
-  import { t } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
   import { Alert, Button, PageShell, Spinner } from "#lib/components/ui";
   import StudentEditDialog from "#lib/components/students/StudentEditDialog.svelte";
   import ExamTimerDialog from "#lib/components/exam/ExamTimerDialog.svelte";
@@ -40,6 +40,7 @@
   let error = $state("");
   let adding = $state(false);
   let resetError = $state("");
+  let examError = $state("");
   // The linked course's members, loaded on the first ↺ and kept until a sync or another course.
   let courseMembers: CourseMember[] | null = null;
   // The linked course's take-over or sync (issue #374); opens by itself on an empty list or with `?sync=1`.
@@ -55,9 +56,14 @@
       const [nextStudents, nextSubmissions, nextExam] = await Promise.all([
         studentRepository.getByExamId(examId, key),
         submissionRepository.getByExamId(examId, key),
-        examRepository.getById(examId, key).catch(() => null),
+        // The list still shows without the exam; its course and version actions then say why they are off.
+        examRepository.getById(examId, key).then(
+          (found) => ({ found, failure: "" }),
+          (err: unknown) => ({ found: undefined, failure: translate("exam.page.examLoadFailed", { message: err instanceof Error ? err.message : String(err) }) }),
+        ),
       ]);
-      exam = nextExam ?? null;
+      exam = nextExam.found ?? null;
+      examError = nextExam.failure;
       students = numberStudents(nextStudents).map((n) => n.student);
       submissions = nextSubmissions;
       error = "";
@@ -128,6 +134,7 @@
           <Button size="sm" variant="outlined" severity="secondary" icon={faRotate} disabled={!exam || !nextRetakeLabel(exam)} onClick={() => exam && retake?.open(exam, students)}>{$t("versions.print.retake.action")}</Button>
         </div>
       </div>
+      {#if examError}<Alert severity="warning">{examError}</Alert>{/if}
       {#if resetError}<Alert severity="danger" onDismiss={() => (resetError = "")}>{resetError}</Alert>{/if}
       {#if shareWithoutDuration}<Alert severity="warning">{$t("lms.students.extensionNoDuration")}</Alert>{/if}
       <RosterManager {examId} {students} {submissions} listMode {exam} onRosterChanged={load} onAdd={() => (adding = true)} onResetOverride={resetOverride} />

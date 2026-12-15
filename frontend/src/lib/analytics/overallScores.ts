@@ -1,5 +1,5 @@
 /** Overall-score distribution of the global analysis: every fully graded submission's total as a percentage of its own exam's maximum points (exams differ), summarized like one exam's results. */
-import type { ExerciseRecord, GradingKeyConfig, SubmissionRecord } from "#lib/db/schema";
+import type { GradingKeyConfig, SubmissionRecord } from "#lib/db/schema";
 import { DEFAULT_CUTOFFS_LINEAR_40 } from "./gradingKey";
 import { clampPercentage, summarizeExam, type ExamResult, type ExamStats, type PercentageHistogramBin } from "./stats";
 
@@ -20,11 +20,6 @@ export interface OverallScoreDistribution {
   ungraded: number;
   /** Graded, but the exam's maximum is unknown or zero, so there is no percentage. */
   withoutMaxPoints: number;
-}
-
-/** Sum of an exam's exercise maxima, like the exam statistics use; 0 when it has none. */
-export function examMaxPoints(exercises: Pick<ExerciseRecord, "maxPoints">[]): number {
-  return exercises.reduce((sum, ex) => sum + (ex.maxPoints || 0), 0);
 }
 
 /** `maxPointsByExam` maps an exam id to its maximum points, or gives each submission's own maximum (its exam version's, issues #339, #348). Pass only the submissions the page currently includes: whatever it filters on, the histogram follows. */

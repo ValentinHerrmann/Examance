@@ -109,6 +109,11 @@ def downgrade() -> None:
     op.drop_index("ix_scan_submissions_version_id", table_name="scan_submissions")
     op.drop_constraint("fk_scan_submissions_version_id", "scan_submissions", type_="foreignkey")
     op.drop_column("scan_submissions", "version_id")
+    # Only version A survives; scans of other versions keep their exam but lose the version link.
+    op.execute(
+        "DELETE FROM exam_mc_groups"
+        " WHERE version_id IN (SELECT id FROM exam_versions WHERE label <> 'A')"
+    )
     op.drop_index("ix_exam_mc_groups_version_id", table_name="exam_mc_groups")
     op.drop_constraint("fk_exam_mc_groups_version_id", "exam_mc_groups", type_="foreignkey")
     op.drop_column("exam_mc_groups", "version_id")

@@ -14,6 +14,8 @@ An exam is a selection of exercises from your library plus header data, a gradin
 
 **Subject**, **class**, **exam type**, **date** and **number** appear on the cover sheet. They are exam content and are therefore always printed in German, whatever language the interface is in.
 
+These fields, the teacher name, the printed class, the titles of exercises and MC groups and the writing space's heading and note are printed exactly as you type them: `_`, `&`, `#`, `%` or `$` appear as they are. To use LaTeX in them (a formula with `$x^2$`, bold text with `\textbf{…}`), switch on **Use LaTeX in titles and header** under **Text format** on the exam's **Layout** step. It covers this exam's header, writing space and every exercise and group title printed in it; a single exercise can also switch it on for its own title in the [editor](./exercises#editor). With the switch on, special characters must be escaped (`\&` prints &); a `%` on the last line still prints as a percent sign, and unbalanced braces or a trailing `\` print the text literally. The **info text** is always LaTeX. In Examance itself (title, lists, file names) the text shows as you typed it.
+
 The **title** is made from these details (for example "Kurzarbeit 1 · Informatik 10a · 05.11.2026") and follows them while you edit. It is shown in Examance only, not printed. Click the pen next to it to set your own title: it is then marked **custom title** and no longer changes with the details; ↺ makes it generated again.
 
 The **printed class** (`\Klasse` on the cover sheet) is made from grade and class (10 and a give "10a") and shows as a small line under the **Class** field ("Printed: 10a"). Click it to print something else instead, for example "Q11 Inf"; it is then marked as your own entry, and ↺ goes back to grade and class.
@@ -22,7 +24,7 @@ The **printed class** (`\Klasse` on the cover sheet) is made from grade and clas
 
 The optional **topic** (for example "Recursion") organises your exams in the overview, where you can filter and search by it. It is never printed. The overview can also be sorted by date, title, grade or subject. How the filter column folds into a rail of icons on narrower screens is described under [Exercise library](exercises.md#library).
 
-To change the header data later, edit them directly in the **Details** card on the **Overview** and choose **Save** (**Discard changes** goes back; leaving the page with unsaved changes asks first). The card holds only the exam's details: title, test type, grade/class, date, working time in minutes, number, subject, teacher, topic and the retention date. Layout settings are in the [Layout step](#layout), the grading key under [Results](./results#grading-key).
+To change the header data later, edit them directly in the **Details** card on the **Overview** and choose **Save** (**Discard changes** goes back; leaving the page with unsaved changes asks first). The card holds only the exam's details: title, test type, grade/class, date, working time in minutes, number, subject, teacher, topic and the retention date. The retention date lies between today and the latest date this server allows (10 years ahead unless the operator changed it); the field names the limit when a date is outside. Layout settings are in the [Layout step](#layout), the grading key under [Results](./results#grading-key).
 
 ## The exam's steps {#steps}
 

@@ -242,6 +242,29 @@ describe('saveSubmissionScores', () => {
     expect(await storedTotal()).toBeUndefined();
   });
 
+  // Regression (#461): a failed save had already cleared the row's layer, so the retry never sent the clear and erased marks came back.
+  it('changes the submission only once the save succeeded', async () => {
+    const storedIv = new Uint8Array(12).fill(1);
+    sub.annotationCt = new Uint8Array([1, 2, 3]);
+    sub.annotationIv = storedIv;
+    sub.hasAnnotations = true;
+    const save = vi.spyOn(submissionRepository, 'save').mockRejectedValueOnce(new Error('offline'));
+    const clear = { annotationCt: undefined, annotationIv: undefined, hasAnnotations: false };
+
+    await expect(
+      saveSubmissionScores(EXAM, sub, ['ex-1'], new Map([['ex-1', 2]]), { clearAnnotations: true, annotation: clear }),
+    ).rejects.toThrow('offline');
+    expect(sub.annotationIv).toBe(storedIv);
+    expect(sub.hasAnnotations).toBe(true);
+    expect(sub.totalScore).toBeUndefined();
+
+    save.mockRestore();
+    await saveSubmissionScores(EXAM, sub, ['ex-1'], new Map([['ex-1', 2]]), { clearAnnotations: true, annotation: clear });
+    expect(sub.annotationCt).toBeUndefined();
+    expect(sub.hasAnnotations).toBe(false);
+    expect(sub.totalScore).toBe(2);
+  });
+
   it('does not PATCH a total in hybrid mode', async () => {
     await saveSubmissionScores(EXAM, sub, ['ex-1', 'ex-2'], new Map([['ex-1', 2]]));
 

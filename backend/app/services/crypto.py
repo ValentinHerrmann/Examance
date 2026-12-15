@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+from app.services.tokens import sha256_hex
 
 # Argon2id parameters — OWASP recommended minimums for 2024
 _ph = PasswordHasher(
@@ -56,4 +57,4 @@ def hash_ip(ip: str) -> str | None:
     """Return hex-encoded SHA-256 of *ip* for privacy-safe audit logging."""
     if not ip:
         return None
-    return hashlib.sha256(ip.encode()).hexdigest()
+    return sha256_hex(ip)

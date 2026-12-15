@@ -1,4 +1,6 @@
+import { mapComments } from '#lib/latex/mcOptions';
 import { parseDecimal } from '#lib/utils/parseDecimal';
+import { round2 } from '#lib/utils/decimals';
 /** Reads and edits an exercise's structure from its LaTeX (issues #77-#79): score units, fixed scores, part exercises (`Teilaufgabe`), Anforderungsbereich (`\AFB`) and competencies (`\Kompetenz`). The LaTeX stays the single source of truth; macros live in Schulaufgabe.sty. */
 
 export const REQUIREMENT_LEVELS = ["I", "II", "III"] as const;
@@ -53,9 +55,9 @@ interface PartRange {
   end: number;
 }
 
-/** Replaces `%` comments (not `\%`) with spaces so offsets stay valid and commented macros don't count. */
+/** Replaces `%` comments (not `\%`, but after `\\`) with spaces so offsets stay valid and commented macros don't count. */
 function maskComments(latex: string): string {
-  return latex.replaceAll(/(^|[^\\])%[^\n]*/g, (m, pre: string) => pre + " ".repeat(m.length - pre.length));
+  return mapComments(latex, (comment) => " ".repeat(comment.length));
 }
 
 /** Index just past the brace group opening at `open` (which must be `{`), or -1 when unbalanced. */
@@ -128,6 +130,12 @@ function unitScore(u: ScoreUnits): number {
   return u.full + u.mc + u.half * 0.5 + u.quarter * 0.25;
 }
 
+/** A fixed score from the `[N]` option or else the last `\FestePunkte{N}`; negative values count as 0. */
+function fixedScore(option: string | null | undefined, festePunkte: string[]): number | null {
+  const value = parseDecimal(option) ?? parseDecimal(festePunkte.at(-1));
+  return value === null ? null : Math.max(0, value);
+}
+
 /** Brace arguments of every `\name{...}` in `text`. */
 function macroArgs(text: string, name: string): string[] {
   const out: string[] = [];
@@ -169,7 +177,7 @@ export function parseExerciseStructure(latex: string | null | undefined): Exerci
   const parts: ExercisePart[] = ranges.map((r, i) => {
     const inner = masked.slice(r.innerStart, r.innerEnd);
     const fixedArgs = macroArgs(inner, "FestePunkte");
-    const fixed = parseDecimal(r.option) ?? parseDecimal(fixedArgs.at(-1));
+    const fixed = fixedScore(r.option, fixedArgs);
     return {
       label: String.fromCodePoint(97 + (i % 26)),
       title: r.title,
@@ -189,7 +197,7 @@ export function parseExerciseStructure(latex: string | null | undefined): Exerci
   // A part's fixed score replaces its own units in the exercise total, as in Schulaufgabe.sty.
   const counted = unitScore(topUnits) + parts.reduce((s, p) => s + p.score, 0);
   const topFixedArgs = macroArgs(top, "FestePunkte");
-  const fixed = parseDecimal(aufgabeOption(masked)?.value) ?? parseDecimal(topFixedArgs.at(-1));
+  const fixed = fixedScore(aufgabeOption(masked)?.value, topFixedArgs);
   return {
     ...scored(units, fixed, macroArgs(top, "AFB"), macroArgs(top, "Kompetenz"), counted),
     parts
@@ -283,7 +291,7 @@ export function setCompetencies(latex: string, competencies: string[], partIndex
 }
 
 function formatNumber(n: number): string {
-  return String(Math.round(n * 100) / 100);
+  return String(round2(n));
 }
 
 /** Sets (or with null removes) a fixed score for the exercise or one part. An existing `[N]` environment option is updated in place (or dropped) so the source never carries two fixed scores. */

@@ -7,6 +7,14 @@ export function scoreToWrite(raw: string | undefined, max: number): { write: num
   return value !== null && value >= 0 && value <= max ? { write: value } : null;
 }
 
+/** A score typed in the grading panel, clamped into 0..max: like `scoreToWrite`, but out-of-range numbers are pulled to the nearest bound and a missing `max` never yields NaN (issue #483). */
+export function clampedScore(raw: string | undefined, max: number): { write: number | null } | null {
+  if ((raw ?? '').trim() === '') return { write: null };
+  const value = parseDecimal(raw);
+  if (value === null) return null;
+  return { write: Math.max(0, Number.isFinite(max) ? Math.min(max, value) : value) };
+}
+
 /** A pasted score cell: null when empty, NaN for text that is not a number (the preview marks it invalid and the import skips it), else the number. */
 export function pastedScore(cell: string): number | null {
   if (cell.trim() === '') return null;

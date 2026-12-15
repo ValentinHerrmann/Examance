@@ -1,6 +1,6 @@
 import type { ExerciseRecord } from "#lib/db/schema";
 import type { ResyncVariant } from "#lib/api/exerciseSharing";
-import { parseExerciseScore } from "#lib/latex/scoreParser";
+import { variantPoints } from "#lib/latex/scoreParser";
 import { translate } from "#lib/i18n";
 import { compareText } from '#lib/utils/listSort';
 
@@ -47,10 +47,14 @@ export function resyncVariantLabel(v: ResyncVariant, prefer: "own" | "source"): 
   return key ? translate("exercises.sharing.resyncModal.variant", { key }) : first?.name || second?.name || "";
 }
 
-/** Points of one exercise: the LaTeX score wins, the stored maximum is the fallback. */
-export function variantPoints(source: VariantMember | ExerciseRecord): number {
-  const ex = "ex" in source ? source.ex : source;
-  return parseExerciseScore(ex.latexBody || "") || ex.maxPoints || 0;
+/** The variant key `key` takes in `group`: unchanged when free, else the first free "key (n)"; a missing key counts as `_General`. */
+export function freeVariantKey(key: string | undefined, group: ExerciseGroup): string | undefined {
+  const taken = new Set(group.allMembers.map((m) => m.ex.variantKey || "_General"));
+  const base = key || "_General";
+  if (!taken.has(base)) return key;
+  let n = 2;
+  while (taken.has(`${base} (${n})`)) n++;
+  return `${base} (${n})`;
 }
 
 /** Current members bucketed by variant key, `_General` first, newest version first inside each variant. */
@@ -105,7 +109,7 @@ export function groupExercises(exs: ExerciseRecord[]): ExerciseGroup[] {
     const sortedVariants = sortedVariantsOf(currentMembers);
     const allMembers: VariantMember[] = [...sortedVariants.values()].flat();
 
-    const scores = allMembers.map(variantPoints);
+    const scores = allMembers.map((m) => variantPoints(m.ex));
     const maxPoints = scores.length > 0 ? Math.max(...scores) : 0;
     const minPoints = scores.length > 0 ? Math.min(...scores) : 0;
 

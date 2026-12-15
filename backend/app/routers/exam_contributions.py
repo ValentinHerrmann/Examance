@@ -45,6 +45,7 @@ from app.services import contribution_views as views
 from app.services import exam_contributions as contrib
 from app.services.capabilities import require_exercise_sharing
 from app.services.exam_merge import LOGO_FIELD
+from app.services.exercise_contributions import Staleness
 from app.services.latex_resources import resource_response
 
 router = APIRouter(tags=["exam-contributions"], dependencies=[Depends(get_teaching_teacher)])
@@ -62,11 +63,11 @@ async def _pairs(db: AsyncSession, stmt: Any) -> dict[Any, Any]:
     return dict((await db.execute(stmt)).tuples().all())
 
 
-async def _staleness(row: ExamContribution, incoming: bool, db: AsyncSession) -> contrib.Staleness:
+async def _staleness(row: ExamContribution, incoming: bool, db: AsyncSession) -> Staleness:
     """Derived from the author's current exam, so only the author gets it."""
     if incoming and row.status == "pending":
         return await contrib.staleness(row, db)
-    return contrib.Staleness(False, False)
+    return Staleness(False, False)
 
 
 async def _summaries(
@@ -250,9 +251,10 @@ def _choice(body: ExamContributionChoice, mode: Literal["in_place", "new_exam"])
 async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, teacher: CurrentTeacher) -> Response:
     """The proposed custom logo, for the owner and the contributor only."""
     row = await contrib.load_for(teacher, contribution_id, db)
-    if row.logo_mode != "custom" or row.logo_content is None:
+    content = await contrib.logo_content(row, db) if row.logo_mode == "custom" else None
+    if content is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo not found")
-    return Response(content=row.logo_content, media_type=row.logo_mime_type or "application/octet-stream")
+    return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
 
 
 @router.get("/exam-contributions/{contribution_id}/parts/{part_id}/resources/{resource_id}")

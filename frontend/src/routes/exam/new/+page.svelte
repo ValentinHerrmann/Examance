@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { defaultRetentionUntil } from "#lib/exam/retention";
+  import { defaultRetentionUntil, retentionError } from "#lib/exam/retention";
+  import { retentionWindow } from "#lib/stores/capabilities";
   // "New exam" (M1): the exam's details dialog in create mode. The exam is created empty and opens on the Exam page with the library, so exercises, MC groups, order, layout and preview live in one place.
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -38,7 +39,7 @@
   const infoText = INFO_TEXT;
   const nameLine = false;
   const mcCorrectionHint = false;
-  let retentionUntil = $state(defaultRetentionUntil());
+  let retentionUntil = $state(defaultRetentionUntil(Date.now(), retentionWindow()));
   // Layout and grading key start with these defaults; they are edited on the Exam and Statistics pages (issue #212).
   const gradingKey: GradingKeyConfig = { preset: "linear_50", cutoffs: getPresetCutoffs("linear_50") };
   let ready = $state(false);
@@ -55,7 +56,8 @@
   });
 
   async function handleCreate() {
-    if (!title.trim()) return;
+    // The field shows why an empty or out-of-window date cannot be saved.
+    if (!title.trim() || retentionError(retentionUntil, retentionWindow())) return;
     busy = true;
     error = "";
     const exam: ExamRecord = {

@@ -25,8 +25,9 @@
     onchange?: (event: Event) => void;
     /** The new state of a checkbox tile (or `true` when a radio tile is chosen). */
     onToggle?: (on: boolean) => void;
-    /** For gated choices: call `preventDefault()` to keep the selection until the change is committed. */
     onclick?: (event: MouseEvent) => void;
+    /** For choices saved asynchronously or behind a dialog: the click is cancelled and the tile follows `checked` once the caller commits, so a failed save shows the old choice (#472). Never for a state that changes inside the click: the browser restores the old input after a cancelled click, over Svelte's update. */
+    onRequest?: (on: boolean) => void;
     /** After the title, e.g. an `InfoTip`. */
     titleExtra?: Snippet;
     /** Pointer or keyboard focus entered (true) or left (false) the tile, e.g. to stress its part in the Layout step's preview. */
@@ -36,11 +37,18 @@
     class?: string;
   }
 
-  let { type = "radio", name, value, checked, title, text = undefined, icon = undefined, disabled = false, compact = false, dense = false, describedby = undefined, onchange, onToggle, onclick, titleExtra, onHighlight, onShow, class: className = "" }: Props = $props();
+  let { type = "radio", name, value, checked, title, text = undefined, icon = undefined, disabled = false, compact = false, dense = false, describedby = undefined, onchange, onToggle, onclick, onRequest, titleExtra, onHighlight, onShow, class: className = "" }: Props = $props();
 
   function focused() {
     onHighlight?.(true);
     onShow?.();
+  }
+
+  function clicked(event: MouseEvent) {
+    onclick?.(event);
+    if (!onRequest) return;
+    event.preventDefault();
+    if (type === "checkbox" || !checked) onRequest(type === "checkbox" ? !checked : true);
   }
 
   function changed(event: Event) {
@@ -62,7 +70,7 @@
   onfocusin={onHighlight || onShow ? focused : undefined}
   onfocusout={onHighlight && (() => onHighlight(false))}
 >
-  <input class="shrink-0 cursor-[inherit] accent-primary {dense ? '' : 'mt-0.5'} {compact || dense ? 'size-4' : 'size-5'}" {type} {name} {value} {checked} {disabled} aria-describedby={describedby} onchange={changed} {onclick} />
+  <input class="shrink-0 cursor-[inherit] accent-primary {dense ? '' : 'mt-0.5'} {compact || dense ? 'size-4' : 'size-5'}" {type} {name} {value} {checked} {disabled} aria-describedby={describedby} onchange={changed} onclick={clicked} />
   <span class="min-w-0 flex-1">
     <span class="flex flex-wrap items-center gap-x-1.5 font-medium break-words hyphens-auto text-content {compact || dense ? 'text-sm' : 'text-base'}">
       {#if icon}<Icon {icon} class="shrink-0 text-muted" />{/if}<span class="min-w-0">{title}</span>{@render titleExtra?.()}

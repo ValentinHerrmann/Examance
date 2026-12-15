@@ -4,8 +4,8 @@ import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { saveExamEncrypted } from '#lib/db/dbEncryption';
 import type { ExamRecord } from '#lib/db/schema';
-import { isAuthenticated, sessionStore } from '#lib/stores/session';
-import { extraNotesToApi } from '#lib/exam/examMapping';
+import { sessionStore } from '#lib/stores/session';
+import { extraNotesToApi, mapApiToExamRecord } from '#lib/exam/examMapping';
 
 const API_FIELDS = {
   infoText: 'info_text',
@@ -24,13 +24,14 @@ const API_FIELDS = {
   foldStrip: 'fold_strip',
   dottedFields: 'dotted_fields',
   fontSize: 'font_size',
+  latexTitles: 'latex_titles',
   extraNotes: 'extra_notes',
 } as const satisfies Partial<Record<keyof ExamRecord, string>>;
 
 export type ExamLayoutPatch = Partial<Pick<ExamRecord, keyof typeof API_FIELDS>>;
 
 /** Every setting of the Layout page, and so what a layout template keeps (issue #279); a new page setting joins here. Not the logo (own endpoint) nor the Print step's booklet offset. */
-export const LAYOUT_FIELDS = ['infoText', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'fontSize', 'printLayout', 'printMode', 'stickerSpots', 'paperStyle', 'extraPages', 'extraNotes'] as const satisfies readonly (keyof typeof API_FIELDS)[];
+export const LAYOUT_FIELDS = ['infoText', 'nameLine', 'mcCorrectionHint', 'pageCodes', 'digitalGrading', 'resultsQrBox', 'cutCorner', 'foldStrip', 'dottedFields', 'fontSize', 'latexTitles', 'printLayout', 'printMode', 'stickerSpots', 'paperStyle', 'extraPages', 'extraNotes'] as const satisfies readonly (keyof typeof API_FIELDS)[];
 export type LayoutField = (typeof LAYOUT_FIELDS)[number];
 /** The free-text settings: a template applies them only after asking when they would replace the exam's own text. */
 export const LAYOUT_TEXT_FIELDS = ['infoText', 'extraNotes'] as const satisfies readonly LayoutField[];
@@ -40,13 +41,13 @@ export type LayoutChoiceField = Exclude<LayoutField, LayoutTextField>;
 
 /** Returns the saved record; throws on a failed save (the caller shows it). */
 export async function saveExamLayout(exam: ExamRecord, patch: ExamLayoutPatch): Promise<ExamRecord> {
-  if (get(isAuthenticated)) {
-    const body: Record<string, unknown> = {};
-    for (const [field, value] of Object.entries(patch)) body[API_FIELDS[field as keyof typeof API_FIELDS]] = value;
-    if (patch.extraNotes !== undefined) body.extra_notes = extraNotesToApi(patch.extraNotes);
-    await api.patch(`/exams/${exam.id}`, body);
-  }
-  const updated: ExamRecord = { ...exam, ...patch };
+  const body: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(patch)) body[API_FIELDS[field as keyof typeof API_FIELDS]] = value;
+  if (patch.extraNotes !== undefined) body.extra_notes = extraNotesToApi(patch.extraNotes);
+  // silentError: the autosave status line and the Print step report the failure themselves.
+  const raw = await api.patch<unknown>(`/exams/${exam.id}`, body, { silentError: true });
+  // The server's whole record, so fields another page saved meanwhile are not overwritten with this page's stale copy.
+  const updated: ExamRecord = { ...exam, ...mapApiToExamRecord(raw) };
   await saveExamEncrypted(updated, get(sessionStore).sessionKey);
   return updated;
 }

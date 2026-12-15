@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { copyRuns, unplannedStudents } from '#lib/exam/versionPrint';
+import { describe, expect, it, vi } from 'vitest';
+import { copyRuns, singleSheetLoader, unplannedStudents } from '#lib/exam/versionPrint';
 import type { StickerEntry } from '#lib/qr/stickerSheet';
 
 const exam = {
@@ -22,5 +22,21 @@ describe('versionPrint', () => {
     const list = [entry('1', 'a'), entry('2', 'b'), entry('3', 'a')];
     expect(copyRuns(list, exam, 'roster')).toHaveLength(1);
     expect(copyRuns(list, exam, 'perVersion').map((r) => r.entries.map((e) => e.label))).toEqual([['1', '3'], ['2']]);
+  });
+});
+
+/** Regression (issue #484): personalised copies of a single-version exam with only a version plan ended with no file and no error. */
+describe('singleSheetLoader', () => {
+  it("falls back to the version plan's one version", async () => {
+    const loadPdf = vi.fn(async (_id: string) => new Uint8Array([1]));
+    const load = singleSheetLoader(undefined, { exam: { id: 'e1', versions: [{ id: 'only', kind: 'group' as const, label: 'A', orderIndex: 0 }] }, loadPdf });
+    expect(await load?.()).toEqual(new Uint8Array([1]));
+    expect(loadPdf).toHaveBeenCalledWith('only');
+  });
+
+  it("prefers the caller's own loader", () => {
+    const own = async () => new Uint8Array();
+    expect(singleSheetLoader(own, { exam, loadPdf: vi.fn() })).toBe(own);
+    expect(singleSheetLoader(undefined, undefined)).toBeNull();
   });
 });

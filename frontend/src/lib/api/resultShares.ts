@@ -1,6 +1,7 @@
 /** Result shares (issue #207; criterion sheets #427): the teacher's list/create/revoke calls and the student's session-less open. Online-only (never the offline queue): a link printed on a slip must exist when it is handed out. Every call is `silentError`; the dialog and the result page report inline. */
 
 import { uint8ArrayToBase64, base64ToUint8Array } from '#lib/crypto/aesGcm';
+import type { Locale } from '#lib/i18n/types';
 import type { SealedShare, ShareFactor } from '#lib/sharing/shareCrypto';
 import { api } from './client';
 import { emitExamChanged } from '#lib/stores/examChanges';
@@ -39,6 +40,8 @@ export interface ResultShareInfo {
   reviewRepliedAt: string | null;
   /** The last reply answered every objected exercise (issue #280); meaningful only with `reviewRepliedAt`. */
   reviewReplyComplete: boolean;
+  /** The language of the last e-mail or Artemis message with this link (issue #484); absent when none was sent. */
+  language?: Locale;
 }
 
 interface ResultShareOut {
@@ -56,6 +59,7 @@ interface ResultShareOut {
   review_opened_at?: string | null;
   review_replied_at?: string | null;
   review_reply_complete?: boolean | null;
+  language?: Locale | null;
 }
 
 interface ReviewOut {
@@ -124,6 +128,7 @@ const mapShare = (s: ResultShareOut): ResultShareInfo => ({
   reviewRepliedAt: s.review_replied_at ?? null,
   // A reply sent before the flag existed (null) counts as complete.
   reviewReplyComplete: s.review_reply_complete !== false,
+  ...(s.language ? { language: s.language } : {}),
 });
 
 export async function listResultShares(owner: ShareOwner): Promise<ResultShareInfo[]> {
@@ -159,6 +164,8 @@ export async function createResultShare(
     /** Keep the kept link's expiry instead of counting *expiryDays* from now. */
     keepExpiry?: boolean;
     review?: ResealedReview;
+    /** The language of the message that carries the link; absent keeps the stored one (slips send none). */
+    language?: Locale;
   }
 ): Promise<ResultShareInfo> {
   const created = await api.post<ResultShareOut>(
@@ -175,6 +182,7 @@ export async function createResultShare(
       ...(share.wrappedKey ? { wrapped_key_b64: uint8ArrayToBase64(share.wrappedKey) } : {}),
       ...(share.reviewUntil ? { review_until: share.reviewUntil.toISOString() } : {}),
       ...(share.keepExpiry ? { keep_expiry: true } : {}),
+      ...(share.language ? { language: share.language } : {}),
       ...(share.review
         ? { review: { ...partFields('objection', share.review.objection), ...partFields('reply', share.review.reply), submitted_at: share.review.submittedAt, replied_at: share.review.repliedAt } }
         : {}),

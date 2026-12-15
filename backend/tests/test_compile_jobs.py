@@ -84,7 +84,10 @@ async def test_jobs_are_private_and_capped(client: AsyncClient, db: AsyncSession
             (await client.post("/api/v1/compile/latex/jobs", json=DOC)).json()["job_id"]
             for _ in range(compile_jobs.MAX_PER_TEACHER)
         ]
-        busy = await client.post("/api/v1/compile/latex/jobs", json=DOC)
+        # A refused job never loads its resources from the database.
+        with patch("app.routers.compile._load_inputs") as load:
+            busy = await client.post("/api/v1/compile/latex/jobs", json=DOC)
+        load.assert_not_called()
         assert busy.status_code == 429
         assert busy.headers["code"] == "ERR_COMPILE_BUSY"
 

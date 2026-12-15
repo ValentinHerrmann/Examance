@@ -58,7 +58,8 @@ export function parseDurationMinutes(text?: string | null): number | null {
   const unit = match[2].toLowerCase();
   const factor = MINUTE_UNITS.has(unit) ? 1 : HOUR_UNITS.has(unit) ? 60 : null;
   if (factor === null) return null;
-  const minutes = (parseDecimal(match[1]) ?? Number.NaN) * factor;
+  // Rounded so float error (1.1 * 60 = 66.00000000000001) does not reject a whole number of minutes.
+  const minutes = Math.round((parseDecimal(match[1]) ?? Number.NaN) * factor * 1e6) / 1e6;
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : null;
 }
 

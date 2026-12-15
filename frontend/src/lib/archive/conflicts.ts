@@ -104,6 +104,7 @@ const SPECS: KindSpec[] = [
       // Layout switches travel with the exam; without them a layout-only change counted as "identical" and was dropped.
       nameLine: (r) => r.nameLine === true,
       mcCorrectionHint: (r) => r.mcCorrectionHint === true,
+      latexTitles: (r) => r.latexTitles === true,
       printLayout: (r) => JSON.stringify(printSettingsOf(r)),
       extraNotes: (r) => extraNotesSummary(r.extraNotes),
       // Labels, dates and page breaks of the groups and retakes (issues #339, #348).
@@ -120,10 +121,13 @@ const SPECS: KindSpec[] = [
     payloadKey: 'exercises',
     id: (r) => r.id,
     title: (r) => r.name || r.title || r.id,
-    fields: props(
-      'name', 'title', 'version', 'variantKey', 'maxPoints', 'questionType', 'penalty',
-      'options', 'correctAnswers'
-    ),
+    fields: {
+      ...props(
+        'name', 'title', 'version', 'variantKey', 'maxPoints', 'questionType', 'penalty',
+        'options', 'correctAnswers'
+      ),
+      latexTitle: (r) => r.latexTitle === true,
+    },
     text: (r) => r.latexBody ?? '',
     allowCopy: true,
     allowTake: false,
@@ -294,6 +298,12 @@ export function applyResolutions(
   }
 
   const remap = (id: string | undefined) => (id && idMap.get(id)) || id;
+  const submissionIdMap = new Map<string, string>();
+  const freshSubmissionId = (id: string) => {
+    const fresh = crypto.randomUUID();
+    submissionIdMap.set(id, fresh);
+    return fresh;
+  };
   const rewrite = (key: string, idOf: (r: Row) => string, patch: (r: Row) => Row) =>
     ((payload[key] ?? []) as Row[]).filter((r) => !skipped.has(idOf(r))).map((r) => ({ ...r, ...patch(r) }));
 
@@ -308,7 +318,9 @@ export function applyResolutions(
       examId: remap(r.examId),
       keyedExamId: r.keyedExamId ?? r.examId,
     })),
+    // A copied exam's submissions get fresh ids too: under their archived ids they would overwrite (or 409 on) the original exam's rows (issue #453).
     submissions: rewrite('submissions', (r) => r.id, (r) => ({
+      id: idMap.has(r.examId) ? freshSubmissionId(r.id) : r.id,
       examId: remap(r.examId),
       keyedExamId: r.keyedExamId ?? r.examId,
       annotationBytes: remapStrokeExercises(r.annotationBytes, idMap),
@@ -328,13 +340,22 @@ export function applyResolutions(
       })),
   };
 
-  // Scores follow their submission: a kept submission keeps its own scores.
-  const keptSubmissions = new Set((next.submissions as Row[]).map((s) => s.id));
+  // Scores follow their submission: a kept submission keeps its own scores. A re-id'd submission's scores and review get fresh row ids, which are global keys too.
+  const importedSubmissions = new Set(((payload.submissions ?? []) as Row[]).filter((s) => !skipped.has(s.id)).map((s) => s.id));
+  const followSubmission = (r: Row) => {
+    const fresh = submissionIdMap.get(r.submissionId);
+    return fresh ? { ...r, id: crypto.randomUUID(), submissionId: fresh } : r;
+  };
   next.exerciseScores = ((payload.exerciseScores ?? []) as Row[])
-    .filter((sc) => keptSubmissions.has(sc.submissionId))
-    .map((sc) => ({ ...sc, exerciseId: remap(sc.exerciseId) }));
+    .filter((sc) => importedSubmissions.has(sc.submissionId))
+    .map((sc) => ({ ...followSubmission(sc), exerciseId: remap(sc.exerciseId) }));
 
-  next.gradingReviews = ((payload.gradingReviews ?? []) as Row[]).filter((r) => keptSubmissions.has(r.submissionId));
+  // A copied exam's gradebook settings follow the copy; the original keeps its own.
+  if (Array.isArray(payload.gradeItems)) {
+    next.gradeItems = (payload.gradeItems as Row[]).map((i) => (i.examId ? { ...i, examId: remap(i.examId) } : i));
+  }
+
+  next.gradingReviews = ((payload.gradingReviews ?? []) as Row[]).filter((r) => importedSubmissions.has(r.submissionId)).map(followSubmission);
 
   return { payload: next, idMap, skipped };
 }

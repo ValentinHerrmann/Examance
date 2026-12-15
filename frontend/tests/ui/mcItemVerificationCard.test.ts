@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { tick } from "svelte";
 import type { ExerciseRecord, ExerciseScoreRecord } from "../../src/lib/db/schema";
 
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("../../src/lib/grading/mcCropRender", () => ({
   renderMcCrop: vi.fn(async () => ({ plain: "data:image/png;base64,AA==", marked: "data:image/png;base64,BB==" })),
 }));
@@ -130,5 +131,49 @@ describe("McItemVerificationCard (issue #444)", () => {
     await view.rerender({ busy: true, submissionId: "T" });
     await settle();
     expect(renderMcCrop).not.toHaveBeenCalled();
+  });
+});
+
+describe("McItemVerificationCard shortcuts (#457)", () => {
+  it("ignores modified keys and held-key repeats, but a held arrow still moves", async () => {
+    const { onSave, onNext } = setup({ scoreRecord: { ...scoreRecord, omrMeta: { ...scoreRecord.omrMeta!, reviewedAt: "2026-01-01T00:00:00Z" } } });
+    await settle();
+    await fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+    await fireEvent.keyDown(window, { key: "2", repeat: true });
+    expect(onSave).not.toHaveBeenCalled();
+    await fireEvent.keyDown(window, { key: "ArrowRight", repeat: true });
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("McItemVerificationCard failed saves (#461)", () => {
+  it("puts the stored answer back and says so when a correction does not save", async () => {
+    let fail: (err: Error) => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((_resolve, reject) => (fail = reject)));
+    const { view } = setup({ onSave });
+    await settle();
+    const boxes = () => view.getAllByRole("checkbox") as HTMLInputElement[];
+    await fireEvent.click(boxes()[1]);
+    await settle();
+    expect(boxes()[1].checked).toBe(true);
+    fail(new Error("offline"));
+    await settle();
+    expect(boxes().map((b) => b.checked)).toEqual([false, false, false]);
+    expect(view.getByText(/offline/)).toBeTruthy();
+  });
+
+  it("keeps a later queued tap when an earlier save fails", async () => {
+    const fails: Array<(err: Error) => void> = [];
+    const onSave = vi.fn(() => new Promise<void>((_resolve, reject) => fails.push(reject)));
+    const { view } = setup({ onSave });
+    await settle();
+    const boxes = () => view.getAllByRole("checkbox") as HTMLInputElement[];
+    await fireEvent.click(boxes()[0]);
+    await fireEvent.click(boxes()[1]);
+    expect(onSave).toHaveBeenCalledTimes(2);
+    fails[0](new Error("offline"));
+    await settle();
+    expect(boxes().map((b) => b.checked)).toEqual([true, true, false]);
+    expect(view.getByText(/offline/)).toBeTruthy();
   });
 });

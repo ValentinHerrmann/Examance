@@ -9,8 +9,6 @@ from __future__ import annotations
 from sqlalchemy import text
 
 from alembic import op
-from app.config import settings
-from app.services.blob_migration import move_scans
 
 # revision identifiers, used by Alembic.
 revision = "0038_scan_blob_storage"
@@ -20,6 +18,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Lazy: loading this file (`alembic heads`, `history`) must not need app settings.
+    from app.config import settings
+    from app.services.blob_migration import move_scans
+
     # Data only (scan_path exists since 0001). Each row commits on its own, so a failed run keeps
     # its progress and the next `alembic upgrade` resumes. Later switches: `cli.py move-blobs`.
     if settings.BLOB_STORAGE_BACKEND != "fs":
@@ -31,7 +33,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Older code reads only scan_ciphertext: every file comes back into the DB, or downgrade fails.
+    from app.services.blob_migration import move_scans
+
+    # Older code reads only scan_ciphertext: every file comes back into the DB (no size guard), or downgrade fails.
     if op.get_bind().execute(
         text("SELECT 1 FROM scan_submissions WHERE scan_path IS NOT NULL LIMIT 1")
     ).first() is None:

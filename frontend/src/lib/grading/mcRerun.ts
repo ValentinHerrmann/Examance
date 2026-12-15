@@ -39,7 +39,14 @@ export function spawnOmrRunner(): {
   terminate: () => void;
 } {
   const worker = spawnOmrWorker();
-  const send = <Res>(req: OmrWorkerRequest | OmrTiltRequest): Promise<Res> =>
+  // Replies carry no request id: requests run one after another, so a reply always answers the one in flight.
+  let queue: Promise<unknown> = Promise.resolve();
+  const send = <Res>(req: OmrWorkerRequest | OmrTiltRequest): Promise<Res> => {
+    const next = queue.then(() => post<Res>(req));
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  const post = <Res>(req: OmrWorkerRequest | OmrTiltRequest): Promise<Res> =>
     new Promise((resolve, reject) => {
       const onMessage = (event: MessageEvent<Res>) => {
         worker.removeEventListener("message", onMessage);
@@ -67,9 +74,11 @@ export interface RereadCounts {
   redetectedVerified: number;
   alignmentFailures: number;
   pagesSkippedNoTemplate: number;
+  /** Scans that could not be opened (e.g. undecryptable), so nothing of them was read again. */
+  unreadable: number;
 }
 
-export const emptyRereadCounts = (): RereadCounts => ({ updated: 0, redetectedVerified: 0, alignmentFailures: 0, pagesSkippedNoTemplate: 0 });
+export const emptyRereadCounts = (): RereadCounts => ({ updated: 0, redetectedVerified: 0, alignmentFailures: 0, pagesSkippedNoTemplate: 0, unreadable: 0 });
 
 export interface RereadDeps {
   examId: string;
@@ -198,7 +207,8 @@ export async function rereadEach(
     const held = sub.scanCt && sub.scanIv ? { ct: sub.scanCt, iv: sub.scanIv } : null;
     // A row flagged without a scan has nothing to fetch.
     const scan = held ?? (sub.hasScan === false ? null : await submissionRepository.getScan(deps.examId, sub.id)); // NOSONAR: one scan at a time keeps memory bounded
-    await rereadSubmission(scan ? { ...sub, scanCt: scan.ct, scanIv: scan.iv } : sub, { ...shared, templates }, counts); // NOSONAR: one booklet at a time keeps memory bounded
+    const read = await rereadSubmission(scan ? { ...sub, scanCt: scan.ct, scanIv: scan.iv } : sub, { ...shared, templates }, counts); // NOSONAR: one booklet at a time keeps memory bounded
+    if (!read && scan) counts.unreadable++;
   }
 }
 
@@ -215,11 +225,13 @@ export async function rereadWithVersionTemplates(examId: string, submission: Sub
   }
 }
 
-/** Moves a submission to another exam version (verify page): re-reads its scan with that version's templates, then saves `versionId`, so a failed re-read leaves the paper as it was. Unchecked detections of questions the version lacks go to the trash (one group); checked answers and hand-typed scores stay (totals count only the version's questions), so moving back restores them. False when the submission is gone. */
+/** Moves a submission to another exam version (verify page): re-reads its scan with that version's templates, then saves `versionId`, so a failed re-read leaves the paper as it was (throws `VersionRereadFailed`, nothing saved or trashed). Unchecked detections of questions the version lacks go to the trash (one group); checked answers and hand-typed scores stay (totals count only the version's questions), so moving back restores them. False when the submission is gone. */
 export async function changeSubmissionVersion(examId: string, submissionId: string, versionId: string, key: CryptoKey): Promise<boolean> {
   const submission = await submissionRepository.getById(examId, submissionId, key);
   if (!submission) return false;
-  const [ctx] = await Promise.all([loadExamCompileContext(examId, key, versionId), rereadWithVersionTemplates(examId, submission, versionId, key)]);
+  const [ctx, reread] = await Promise.all([loadExamCompileContext(examId, key, versionId), rereadWithVersionTemplates(examId, submission, versionId, key)]);
+  // Nothing was read with the new layout: saving the version and trashing the old detections would lose them for nothing.
+  if (!reread) throw new VersionRereadFailed();
   await submissionRepository.save({ ...submission, versionId }, key, { omitScan: true });
   if (!ctx) return true;
   const own = new Set(resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).map((e) => e.id));
@@ -227,6 +239,14 @@ export async function changeSubmissionVersion(examId: string, submissionId: stri
   const group = newTrashGroup();
   for (const row of stale) await scoreRepository.deleteOne(examId, submissionId, row.exerciseId, { group }); // NOSONAR: deletes run in order, so a failure leaves a clean prefix
   return true;
+}
+
+/** `changeSubmissionVersion` could not read the scan with the new version's templates; the submission is unchanged. */
+export class VersionRereadFailed extends Error {
+  constructor() {
+    super("The scan could not be read with the new version's templates");
+    this.name = "VersionRereadFailed";
+  }
 }
 
 /** A detection the new version has no question for, which nobody checked: re-reading the scan makes it again, so trashing it loses nothing. */

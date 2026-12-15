@@ -32,7 +32,7 @@ from app.services.password_reset import (
     create_reset_token,
     verify_reset_token,
 )
-from app.services.tokens import hash_token
+from app.services.tokens import sha256_hex
 
 # Two routers: docs/openapi.json (diffed in CI) lists /forgot-password ahead of the registration paths and the reset steps after them, and path order is registration order.
 forgot_router = APIRouter()
@@ -65,7 +65,7 @@ async def forgot_password(
         # A comparable query and commit, so an unknown address does not answer measurably faster.
         await db.execute(
             delete(PasswordResetToken).where(
-                PasswordResetToken.token_hash == hash_token(secrets.token_urlsafe(32))
+                PasswordResetToken.token_hash == sha256_hex(secrets.token_urlsafe(32))
             )
         )
         await db.commit()

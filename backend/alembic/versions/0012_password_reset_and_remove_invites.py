@@ -80,9 +80,25 @@ def downgrade() -> None:
     )
     op.drop_table("password_reset_tokens")
 
-    op.alter_column(
-        "teachers",
-        "password_hash",
-        existing_type=sa.String(length=255),
-        nullable=False,
+    # The legacy invites come back empty, as 0001 and b05e912c399b left the table.
+    op.create_table(
+        "invite_tokens",
+        sa.Column("id", sa.UUID(), primary_key=True),
+        sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
+        sa.Column("created_by", sa.UUID(), sa.ForeignKey("teachers.id", ondelete="SET NULL")),
+        sa.Column("used_by", sa.UUID(), sa.ForeignKey("teachers.id", ondelete="SET NULL")),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
     )
+
+    # Passwordless accounts (passkey-only, pending) keep it nullable rather than fail the rewind.
+    passwordless = sa.text("SELECT 1 FROM teachers WHERE password_hash IS NULL LIMIT 1")
+    if op.get_bind().execute(passwordless).first() is None:
+        op.alter_column(
+            "teachers",
+            "password_hash",
+            existing_type=sa.String(length=255),
+            nullable=False,
+        )

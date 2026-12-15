@@ -18,7 +18,7 @@
   import LayoutTemplateRow from "#lib/components/exam/LayoutTemplateRow.svelte";
   import { extraNotesKey, type ExtraNotes } from "#lib/db/schema";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
-  import { faBookOpen, faBraille, faCopy, faFile, faFileLines, faFont, faGripLines, faPenToSquare, faQrcode, faScissors, faSignature, faTableCells, faTag, faUser, faUserSecret, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
+  import { faBookOpen, faBraille, faCode, faCopy, faFile, faFileLines, faFont, faGripLines, faPenToSquare, faQrcode, faScissors, faSignature, faTableCells, faTag, faUser, faUserSecret, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
   import { Button, Card, CrossLink, Field, Icon, SaveStatus, TextInput } from "#lib/components/ui";
   import { hasSeveralVersions } from "#lib/exam/versions";
 
@@ -29,11 +29,9 @@
     copiesUnavailable: string | null;
     /** The saved exam: the page takes it over. */
     onSaved: (exam: ExamRecord) => void;
-    /** A change is waiting for or in its save, for the page's leave guard. */
-    dirty?: boolean;
   }
 
-  let { exam, copiesUnavailable, onSaved, dirty = $bindable(false) }: Props = $props();
+  let { exam, copiesUnavailable, onSaved }: Props = $props();
 
   let infoText = $state("");
   let nameLine = $state(false);
@@ -45,6 +43,7 @@
   let foldStrip = $state(true);
   let dottedFields = $state(false);
   let fontSize = $state<FontSize>(10);
+  let latexTitles = $state(false);
   let printLayout = $state<PrintLayout>("duplex");
   let printMode = $state<PrintMode>("stickers");
   let stickerSpots = $state<StickerSpots>("cover");
@@ -77,6 +76,7 @@
     foldStrip = print.foldStrip;
     dottedFields = print.dottedFields;
     fontSize = print.fontSize;
+    latexTitles = exam.latexTitles === true;
     printLayout = print.layout;
     printMode = exam.printMode === "copies" ? "copies" : "stickers";
     stickerSpots = print.stickerSpots;
@@ -102,6 +102,7 @@
       foldStrip: print.foldStrip,
       dottedFields: print.dottedFields,
       fontSize: print.fontSize,
+      latexTitles: rec?.latexTitles === true,
       printLayout: print.layout,
       printMode: rec?.printMode === "copies" ? "copies" : "stickers",
       stickerSpots: print.stickerSpots,
@@ -112,7 +113,7 @@
   }
 
   /** The current edits as record fields, for the sketch, the template match and the pictograms; `satisfies` makes a new Layout-page setting (`LAYOUT_FIELDS`) a type error until it is here, so templates keep it too. */
-  let current = $derived({ infoText, nameLine, mcCorrectionHint, pageCodes, digitalGrading, resultsQrBox, cutCorner, foldStrip, dottedFields, fontSize, printLayout, printMode, stickerSpots, paperStyle, extraPages } satisfies Record<Exclude<LayoutField, "extraNotes">, unknown>);
+  let current = $derived({ infoText, nameLine, mcCorrectionHint, pageCodes, digitalGrading, resultsQrBox, cutCorner, foldStrip, dottedFields, fontSize, latexTitles, printLayout, printMode, stickerSpots, paperStyle, extraPages } satisfies Record<Exclude<LayoutField, "extraNotes">, unknown>);
 
   /** The fields that differ from the last save. */
   function changes(): ExamLayoutPatch {
@@ -257,11 +258,7 @@
 
   $effect.pre(() => {
     const s = $autosave;
-    const p = pending;
-    untrack(() => {
-      dirty = p || autosave.busy;
-      status = s;
-    });
+    untrack(() => (status = s));
   });
 </script>
 
@@ -341,6 +338,16 @@
             <LatexEditor bind:value={infoText} rows={4} />
           </Field>
         </div>
+        <!-- Header fields and printed titles are plain text unless the teacher opts in (#470). -->
+        <LayoutChoiceRow
+          id="layout-latex-titles"
+          label={$t("exam.layout.latexTitles.legend")}
+          info={$t("exam.layout.latexTitles.info")}
+          type="checkbox"
+          columns={2}
+          fallback={$t("exam.layout.latexTitles.text")}
+          choices={[{ value: "latexTitles", checked: latexTitles, icon: faCode, title: $t("exam.layout.latexTitles.title"), text: $t("exam.layout.latexTitles.text"), onPick: (on) => (latexTitles = on) }]}
+        />
         <div {...stress("logo")} role="presentation">
           {#key resetSeq}
             <ExamLogoField examId={exam.id} bind:change={logoChange} bind:hasLogo />

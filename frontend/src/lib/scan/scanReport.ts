@@ -16,8 +16,8 @@ export interface CodesRead {
   unknownId?: string;
 }
 
-/** How the page's student was found: a sticker, the sticker ID of its page code (roster), an ID learned from a sticker of this upload, the page before it (no code of its own), or not at all. */
-export type StudentSource = "sticker" | "pageCode" | "learned" | "continued" | "unknownId" | "foreign";
+/** How the page's student was found: a sticker, the sticker ID of its page code (roster), an ID learned from a sticker of this upload, the page before it (no code of its own), or not at all; `unread`: the page could not be rendered or decoded (its own unmatched scan). */
+export type StudentSource = "sticker" | "pageCode" | "learned" | "continued" | "unknownId" | "foreign" | "unread";
 
 /** Where the page landed: its printed slot, the slot after its sheet's front (inferred), after the exam's pages (extra sheet, repeated page, other version, no code). */
 export type Placement = "slot" | "inferred" | "extra" | "repeated" | "otherVersion" | "loose";

@@ -3,14 +3,20 @@ import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { saveExerciseEncrypted, loadExercisesEncrypted } from '#lib/db/dbEncryption';
 import { api } from '#lib/api/client';
-import { sessionStore, isAuthenticated } from '#lib/stores/session';
+import { sessionStore } from '#lib/stores/session';
+import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 import { parseExerciseScore } from '#lib/latex/scoreParser';
-import { mcAnswerKey, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
+import { draftPenaltyToStore, mcAnswerKey, type ExerciseDraft } from '#lib/exercise-library/exerciseDraft';
 import { translate } from '#lib/i18n';
 import { recordValue } from '#lib/utils/recentValues';
 
 /** Typing LaTeX is bursty and each save encrypts and PATCHes the record: wait longer than the form default. */
 export const EDITOR_AUTOSAVE_MS = 2000;
+
+/** PATCH value of an optional text field: the trimmed text, "" to clear a stored value (the server keeps it on null, #469), null when both are empty. */
+function patchedText(draft: string, stored: string | undefined): string | null {
+  return draft.trim() || (stored?.trim() ? '' : null);
+}
 
 /** Writes *draft* onto *base* (or a new exercise when null) and returns the stored record. */
 export async function writeExercise(
@@ -28,38 +34,37 @@ export async function writeExercise(
     grade: draft.grade.trim() || undefined,
     subject: draft.subject.trim() || undefined,
     latexBody: draft.latexBody,
-    maxPoints: parseExerciseScore(draft.latexBody),
+    maxPoints: parseExerciseScore(draft.latexBody) ?? 0,
     version: base ? base.version : 1,
     questionType: draft.questionType,
     options: answers?.options,
     correctAnswers: answers?.correct,
-    penalty: isMc ? draft.penalty : base?.penalty || 0,
+    penalty: isMc ? draftPenaltyToStore(draft.penalty) : base?.penalty || 0,
+    latexTitle: draft.latexTitle ?? base?.latexTitle ?? false,
     exerciseGroupId: base?.exerciseGroupId,
     variantKey: draft.variantKey.trim() || undefined,
     isCurrent: base?.isCurrent ?? true,
     updatedAt: new Date().toISOString(),
   };
 
-  await saveExerciseEncrypted(record, key);
-
-  // saveExerciseEncrypted() already created a new exercise on the server; a second POST is a 409 (create-only). The PATCH sends explicit nulls so cleared fields stick.
-  if (get(isAuthenticated) && base) {
-    try {
-      await api.patch(`/exercises/${record.id}`, {
-        name: record.name,
-        topic_tag: record.topicTag,
-        grade: record.grade || null,
-        subject: record.subject || null,
-        latex_body: record.latexBody,
-        variant_key: record.variantKey || null,
-        question_type: record.questionType || 'free_text',
-        correct_answers: answers,
-        penalty: record.penalty || 0,
-      }, { silentError: true }); // the repository save already queued the write when offline
-    } catch (apiErr) {
-      console.warn('Failed to sync exercise to server:', apiErr);
-    }
+  if (!base) {
+    await saveExerciseEncrypted(record, key);
+    return record;
   }
+  // An existing exercise is one PATCH (never POST then PATCH), also through the offline queue.
+  await exerciseRepository.update(record.id, {
+    name: record.name,
+    topic_tag: patchedText(draft.topicTag, base.topicTag),
+    grade: patchedText(draft.grade, base.grade),
+    subject: patchedText(draft.subject, base.subject),
+    latex_body: record.latexBody,
+    max_points: record.maxPoints,
+    variant_key: patchedText(draft.variantKey, base.variantKey),
+    question_type: record.questionType || 'free_text',
+    correct_answers: answers,
+    penalty: record.penalty || 0,
+    latex_title: record.latexTitle,
+  });
   return record;
 }
 
@@ -77,72 +82,48 @@ export async function cascadeGroupMetadata(record: ExerciseRecord, key: CryptoKe
   );
 }
 
-/** Stores *draft* as the next version of *base*: a new exercise row in base's group, with base marked not current. */
-export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft, key: CryptoKey | null): Promise<ExerciseRecord> {
+/** Stores *draft* as the next version of *base*: a new exercise row in base's group, with base marked not current; the server's answer is the only write. */
+export async function writeNewVersion(base: ExerciseRecord, draft: ExerciseDraft): Promise<ExerciseRecord> {
   const answers = mcAnswerKey(draft);
   const grade = draft.grade.trim() || undefined;
   const subject = draft.subject.trim() || undefined;
   const variantKey = draft.variantKey.trim() || undefined;
+  const penalty = answers ? draftPenaltyToStore(draft.penalty) : base.penalty || 0;
+  const latexTitle = draft.latexTitle ?? base.latexTitle ?? false;
   const nextVersion = (base.version || 1) + 1;
-  if (get(isAuthenticated)) {
-    const res = (await api.post(`/exercises/${base.id}/new-version`, {
-      name: draft.name,
-      topic_tag: draft.topicTag,
-      grade: grade ?? null,
-      subject: subject ?? null,
-      latex_body: draft.latexBody,
-      question_type: draft.questionType,
-      correct_answers: answers,
-    })) as any;
-    const saved: ExerciseRecord = {
-      id: res.id || crypto.randomUUID(),
-      teacherId: res.teacher_id || get(sessionStore).email || 'local-teacher',
-      name: res.name || draft.name,
-      topicTag: res.topic_tag || draft.topicTag,
-      grade: res.grade || grade,
-      subject: res.subject || subject,
-      latexBody: res.latex_body || draft.latexBody,
-      maxPoints: res.max_points || parseExerciseScore(draft.latexBody),
-      version: res.version || nextVersion,
-      questionType: res.question_type || draft.questionType,
-      options: answers?.options,
-      correctAnswers: answers?.correct,
-      penalty: res.penalty ?? draft.penalty,
-      exerciseGroupId: res.exercise_group_id || base.exerciseGroupId,
-      variantKey: res.variant_key || variantKey,
-      isCurrent: res.is_current ?? true,
-      updatedAt: new Date().toISOString(),
-    };
-    await saveExerciseEncrypted(saved, key);
-    return saved;
-  }
-  const groupId = base.exerciseGroupId || crypto.randomUUID();
-  if (!base.exerciseGroupId) {
-    base.exerciseGroupId = groupId;
-    await saveExerciseEncrypted(base, key);
-  }
-  const saved: ExerciseRecord = {
-    ...base,
-    id: crypto.randomUUID(),
+  const res = (await api.post(`/exercises/${base.id}/new-version`, {
     name: draft.name,
-    topicTag: draft.topicTag,
-    grade,
-    subject,
-    latexBody: draft.latexBody,
-    maxPoints: parseExerciseScore(draft.latexBody),
-    version: nextVersion,
-    questionType: draft.questionType,
+    topic_tag: draft.topicTag,
+    grade: grade ?? null,
+    subject: subject ?? null,
+    latex_body: draft.latexBody,
+    question_type: draft.questionType,
+    correct_answers: answers,
+    penalty,
+    latex_title: latexTitle,
+    // Null keeps the old version's key: the server cannot clear it here.
+    variant_key: variantKey ?? null,
+  })) as any;
+  return {
+    id: res.id || crypto.randomUUID(),
+    teacherId: res.teacher_id || get(sessionStore).email || 'local-teacher',
+    name: res.name || draft.name,
+    topicTag: res.topic_tag || draft.topicTag,
+    grade: res.grade || grade,
+    subject: res.subject || subject,
+    latexBody: res.latex_body || draft.latexBody,
+    maxPoints: res.max_points ?? parseExerciseScore(draft.latexBody) ?? 0,
+    version: res.version || nextVersion,
+    questionType: res.question_type || draft.questionType,
     options: answers?.options,
     correctAnswers: answers?.correct,
-    penalty: draft.penalty,
-    exerciseGroupId: groupId,
-    variantKey,
-    isCurrent: true,
+    penalty: res.penalty ?? penalty,
+    latexTitle: res.latex_title ?? latexTitle,
+    exerciseGroupId: res.exercise_group_id || base.exerciseGroupId,
+    variantKey: res.variant_key || variantKey,
+    isCurrent: res.is_current ?? true,
     updatedAt: new Date().toISOString(),
   };
-  await saveExerciseEncrypted({ ...base, isCurrent: false }, key);
-  await saveExerciseEncrypted(saved, key);
-  return saved;
 }
 
 /** Files that did not reach the server although the exercise was saved (issue #298): they stay in this browser, flagged for upload, and go with the exercise's next save. */

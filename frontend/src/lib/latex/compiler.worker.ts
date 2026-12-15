@@ -116,6 +116,7 @@ function host() {
     source,
     loadEngineFile: fetchGz,
     formatCache,
+    engineBuild: ENGINE_SUMS.get('xetex.wasm') ?? '',
     memoryBudget: lowMemory ? 500 * 2 ** 20 : DEFAULT_MEMORY_BUDGET,
     maxSessions: lowMemory ? 1 : 2,
     canvas: lowMemory ? null : offscreen,
@@ -142,6 +143,11 @@ async function compile(req: CompileRequest): Promise<void> {
 
 let queue: Promise<void> = Promise.resolve();
 
+/** Runs `step` after the queued work; a failure is logged, never left in the chain, or every later compile would wait for the main thread's timeout (#470). */
+function enqueue(step: () => Promise<void>): void {
+  queue = queue.then(step).catch((err) => console.warn('[CompilerWorker] Queued step failed.', err));
+}
+
 async function preload(): Promise<void> {
   try {
     await host().boot();
@@ -164,16 +170,17 @@ self.onmessage = (e: MessageEvent) => {
     return;
   }
   if (data?.type === 'assets') {
-    queue = queue.then(() => host().setAssets(data.files));
+    enqueue(() => host().setAssets(data.files));
     return;
   }
   if (data?.type === 'preload') {
     // A failed boot only costs the head start; the first compile retries it.
-    queue = queue.then(preload);
+    enqueue(preload);
     return;
   }
+  if (!data || typeof data !== 'object') return;
   const req = data as CompileRequest;
-  queue = queue.then(async () => {
+  enqueue(async () => {
     try {
       await compile(req);
     } catch (err) {

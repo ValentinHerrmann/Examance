@@ -5,7 +5,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 ## Scores, saving and backup
 
 - Every score save → `grading/scoreService.ts` (`saveSubmissionScores`, `createStudentWithSubmission`).
-- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds).
+- A score save's find-or-create of a submission → `grading/submissionResolver.ts` (one creation per pseudonym via `utils/keyedOnce.ts`, kept across map rebuilds). Saves of one record that must land in edit order → `utils/keyedOnce.ts` `createKeyedQueue` (the score grid, per student).
 - Both manual-grading directions → `manual-grading/ScoreGrid` (`orientation`).
 - Grading score rows (exercise and part) → `grading/ScoreRow`.
 - Score edits → `grading/scoreEdits.ts`.
@@ -54,7 +54,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - An upload's notes (unplaced, inferred, tilted and extra pages, unknown or shared IDs, with their dialog links, and the scan report download) → `scanning/UploadNotes`.
 - Scan preview (decrypts and shows one stored scan, stale-open safe) → `scanning/ScanPreviewDialog` `open(item)`.
 - Split, delete, merge, assignment, page arrangement and straightening (`loadScanTilts`, `straightenScanPages`, undone by `restoreScanPages`, opened through `StraightenPagesDialog` `restore`), the orphaned unmatched-student cleanup (`removeOrphanedUnmatched`) and whether a submission has marks (`hasInk`, the server list's `hasAnnotations` included) of stored scans → `scan/scanActions.ts`; slots, placeholders and loose pages of a hand arrangement or a merge (`mergePlan`) only through the pure `scan/pageArrangement.ts`, its dialogs `scanning/RearrangePagesDialog` `open` (#381) and `scanning/MergeScansDialog` `open(item, all)` (merge or assign; the unmatched list `scanning/UnmatchedScans` opens it).
-- Scan ingest pieces: what a page's codes say, sticker IDs (`stickerIds`, `LearnedIds`), booklet grouping and resolution (`BookletCollector.resolveIds`), layout and back-page inference → pure `scan/pageGrouping.ts`; a booklet's PDF and joining an earlier scan → `scan/bookletAssembly.ts`; where every page went → `scan/scanReport.ts` (CSV download).
+- Scan ingest pieces: what a page's codes say, sticker IDs (`stickerIds`, `LearnedIds`), booklet grouping and resolution (`BookletCollector.resolveIds`), layout and back-page inference → pure `scan/pageGrouping.ts`; a booklet's PDF and joining an earlier scan → `scan/bookletAssembly.ts`; where every page went → `scan/scanReport.ts` (CSV download); rendering and QR decoding of an uploaded page (`QrDecodeFailed`) → `scan/pageRead.ts`.
 - A submission's MC re-read with its version's templates → `rereadWithVersionTemplates` (`grading/mcRerun.ts`).
 - A scanned page is never dropped (#220, `docs/dev/multi_sheet_exams.md`).
 - PDF page renders → `pdf/renderPages.ts` (`renderPdfPages`: thumbnails plus link rects; `renderPdfPage`: one page at its shown width; `renderPdfContent`: pages cut down to their content).
@@ -82,14 +82,16 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - A popover at a screen point → `ui/Popover` `anchorPoint`.
 - Element filling the rest of the screen without making `.app-main` scroll → `utils/fillViewport.ts` action (`sticky` sizes a sticky column to the visible area, its last child on the screen bottom; `cap` sets only the max-height and takes off any overflow left in `.app-main`, as `ui/TableScroller fill` uses it; no `calc(100dvh - …)` guesses).
 - Drag-to-resize edges → `utils/resizeDrag.ts`.
-- Setting choices as tiles (icon, title, short line; `onHighlight` stresses its part in the Layout preview; `dense` for title-only tiles) → `ui/OptionTile`.
+- Single-key window shortcuts (no modifier, no field, no open dialog, held keys only where allowed) → `utils/shortcuts.ts` `isPlainShortcut`.
+- Setting choices as tiles (icon, title, short line; `onHighlight` stresses its part in the Layout preview; `dense` for title-only tiles; `onRequest` for choices saved asynchronously, so a failed save keeps the old tile) → `ui/OptionTile`.
 - Layout step's dense setting rows (label left, title-only tiles, one explanation line) → `exam/LayoutChoiceRow` (`menu` snippet for controls beside each tile): radio groups, and with `type="checkbox"` on/off settings (an on/off whose two cases need a word each is two radio tiles; confirmations, status ticks and list selections stay plain checkboxes).
 - Text fields → `ui/inputStyles.ts` `controlClass` (field background `--color-control`, darker `--color-control-line` border, so a field never looks like a tile; also the LaTeX editor, #272).
-- Forms that save themselves (no Save/Discard: exam tabs, grading, score grid, OMR and LaTeX package settings, exercise editor for an existing exercise, #232; create forms, "Save as new version", multi-row dialogs and confirm steps keep a button) → `utils/autosave.ts` `createAutosave` (debounced `schedule`, `track` for immediate saves; compare edits in their stored form, e.g. `extraNotesKey`; invalid input is never written) with status icon `ui/SaveStatus` in the card or tab header (icon only, words in a tip through `help/InfoTip` `icon`; a failure also shows its text, #358).
+- Forms that save themselves (no Save/Discard: exam tabs, grading, score grid, OMR and LaTeX package settings, exercise editor for an existing exercise, #232; create forms, "Save as new version", multi-row dialogs and confirm steps keep a button) → `utils/autosave.ts` `createAutosave` (debounced `schedule`, `track` for immediate saves; compare edits in their stored form, e.g. `extraNotesKey`; invalid input is never written; a waiting or running save makes a tab close or reload ask first, `hasUnsavedAutosave`) with status icon `ui/SaveStatus` in the card or tab header (icon only, words in a tip through `help/InfoTip` `icon`; a failure also shows its text, #358).
 - Card title beside its pills (never squeezed) → `utils/titleRowLayout.ts` (`planTitleRow`, used by `ui/ExpandableCard`).
 - Default `Badge` size for one region → `ui/BadgeScope` (the card's chip row).
 - Text order in lists people read → `compareText` (`utils/listSort.ts`, natural, case-insensitive); byte-stable order (hashes, fingerprints, cache keys) → `compareCodeUnits` (`utils/compare.ts`); a bare `sort()` is a Sonar bug (S2871).
 - Selection toolbar → `ui/SelectionToolbar` (stays visible with greyed-out actions and their reason; select-all with the count, `bare` inside a card, `end` for order and add); selection state `utils/selection.svelte.ts` `Selection` (also exam list and library through `ExpandableCard` `onSelect`).
+- Writing an existing library exercise → `exerciseRepository.update(id, patch)` (one PATCH, queued offline; never `save()`, whose create POST answers 409 first); a free variant key in a target group (moves) → `exercise-library/groupExercises.ts` `freeVariantKey` (#469).
 - Multi-item field edits → `common/BulkEditDialog` + `lib/bulk/bulkEdit.ts` (exams: `dashboard/ExamBulkActions`, which also owns the exam list's single delete and export; exercise groups: `exercise-library/BulkGroupFlow`, group metadata only through `saveGroupMetadata`; #261).
 - Write queues → `utils/writeQueue.svelte.ts`; long-press → `utils/longPress.ts`.
 - A deadline on a request that must not hold a page on a spinner → `utils/withinTime.ts`.
@@ -114,6 +116,8 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Which exercise owns which area of the scan → `grading/exerciseRegions.ts` (from the printed score boxes); the question before a mark lands elsewhere → `grading/exerciseGuard.ts` + `grading/ExerciseSwitchDialog`; dimming → `grading/focusLayer.ts`; both driven by `components/grading/exerciseFocus.ts` (#234/#235).
 - Grading review threads (objections, replies, in-place republish) → only `lib/sharing/reviewService.ts`; held replies → `reviewService.holdDraft` (`GradingReviewRecord.drafts`); fully answered review (#280) → `lib/sharing/reviewStatus.ts`.
 - Review UI → `grading/ReviewThread` (only inside the dialog), `grading/ReviewDialog` (every width, opened from the score row's badge; also the send step), one-row `grading/ReviewReplyBar`, read-only Results tab `sharing/ReviewOverview` (`lib/sharing/reviewOverview.ts`, never locks; `loadReviewOverview(examId, records?)` takes records already read, `keptRecordOpen` judges one kept record, `openRowCount` counts open rows, as the home task does).
+- One student's exam total, maximum and grade (grading session, score grid, printed Σ/grade boxes, results) → `grading/examTotals.ts` (`examTotals`, `sumMaxPoints`, `sumScores`, `completeTotal`; #485). An exercise's points (LaTeX score, else stored maximum) → `latex/scoreParser.ts` `variantPoints`.
+- Teacher text in a LaTeX macro argument (`latex/scoreParser.ts`) → `escapeLatex` (plain text), `latexArgument` (teacher LaTeX with the brace/`%` guard); titles and header fields pick one of the two by the #470 switches (`formatExerciseLatex`/`formatMcGroupLatex` `latexTitle`, `exam/examDocument.ts` `printedText(exam)`).
 - Grading key rows (rounded threshold, points for a maximum) → `analytics/gradingKey.ts` `gradingKeyRows` (summary PDF, student result page); what a student may see of the class → `sharing/classInfo.ts` `shareClassInfo` (fully graded papers only, `classStatsAvailable`), shown by `sharing/ResultClassInfo` (#413).
 - Delivery badges of the Share table → `lib/sharing/deliveryBadge.ts` (a delivery without a live share is `revoked`).
 - Bulk MC review marks → `grading/mcBulkReview.ts`.
@@ -148,7 +152,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Student merges, bulk edits, deletes → only `lib/students/classList.ts` (`mergeStudents`, `editWarnings`) and `students/StudentMergeDialog` (full preview, a choice for every field both entries fill, explicit "checked"), `StudentEditDialog` (the only student edit UI, one row or many; no inline row editing), `StudentDeleteDialog` (a delete that takes a scan along must say so).
 - Class lists (Mebis CSV, pasted, Artemis) → `lib/lms/contacts.ts` (`Contact`, `matchContacts`) and pickers `lms/ClassListFile` (`mode`: file, or `paste` for a text box; `onText` hands over raw text, `texts` overrides labels) and `lms/ArtemisConnect`.
 - Mebis and Artemis ids → only `mebisIdOf`/`artemisIdOf` (stored fields only, never the sticker's id, #284; matching a Mebis list also takes a DiRueLei sticker's prefixed id, `mebisStickerId`; never compare one kind with the other).
-- Pasted name lists → `utils/rosterLines.ts`.
+- Pasted name lists → `utils/rosterLines.ts`. Pasted score tables (tab cells, header columns, student matching, duplicate rows) → `grading/pasteImport.ts`; CSV/TSV cells → `lms/contacts.ts` `parseCsv(text, separator?)`.
 - Seat labels → `seatLabels` (longest first) / `seatLabel` (`utils/studentQr.ts`); the first label that fits an element → `utils/fitLabel.ts` (action).
 
 ## Gradebook, criterion sheets and participation
@@ -203,13 +207,16 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 
 ## Small helpers (#299, `docs/dev/helper_consolidation.md`)
 
-- A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`.
+- Pages under `/exam/[id]` and `/courses/[id]` → remounted per id by their `+layout.svelte` `{#key}` (#464): a page never needs its own `{#key examId}` or id-change reset; loads still guard awaits with `utils/loadGuard.ts`.
+- A new exam's default retention → `exam/retention.ts` `defaultRetentionUntil`; whether a typed date fits the server's window → `retentionError` (pass `retentionWindow()` from `stores/capabilities.ts`, which carries the server's `RETENTION_MIN_DAYS`/`RETENTION_MAX_DAYS`, #466; `exam/retention.ts` stays store-free for the agent bridge).
+- Whether an exam is past its retention date → `gdpr/retention.ts` `checkRetention` (local calendar days; expired only after the day, like the server).
 - Hex and SHA-256 hex → `crypto/hex.ts`.
 - Argon2id → `crypto/keyDerivation.ts` (`deriveArgon2Key`, worker per call; `prewarmArgon2()` on pages about to derive), one core `crypto/argon2Core.ts`.
 - Downloads → `utils/download.ts` (`downloadBlob`).
 - File names → `export/zip.ts` `slug`; every exam download's name → `export/fileName.ts` `examFileName` (#337; never build one by hand).
 - Byte sizes → `utils/format.ts` `formatBytes`.
 - Typed decimals → `utils/parseDecimal.ts` (strict).
+- Rounding to two decimals and printed points (decimal comma: scans, stamps, PDFs) → `utils/decimals.ts` `round2` / `formatPoints` (#485; pure, so LaTeX builders and the bridge use it; never `Math.round(x * 100) / 100` inline).
 - Uploaded text files (UTF-8, else Windows-1252) → `utils/decodeText.ts`.
 - Browser storage → `utils/storage.ts`.
 - Many reads, a few at a time → `utils/batches.ts` `mapInBatches` (parallel within a batch, batches in turn, rejects on the first failure; `studentRepository.getAll`, #414).

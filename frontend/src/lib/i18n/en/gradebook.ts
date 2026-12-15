@@ -295,7 +295,7 @@ export const gradebook: Translations['gradebook'] = {
         sizeRange: 'Team sizes from 1 to {max}.',
         sizeOrder: 'The minimum is larger than the maximum.',
         deadline: 'Open until',
-        deadlineRange: 'A day from tomorrow, at most 90 days.',
+        deadlineRange: 'From today, at most 90 days ahead.',
         askTopic: 'Ask for a topic',
         question: 'Your own question (optional)',
         questionHint: 'For example "Link to the repository". The answer shows on the group card.',
@@ -324,6 +324,7 @@ export const gradebook: Translations['gradebook'] = {
         slipHint: 'You need the code from your code slip. It is good for one team.',
         slipCode: 'Code for the team sign-up:',
         slipFile: 'Team codes',
+        slipsFailed: 'The code slips could not be created. Write these codes down, they are not shown again: {codes}',
     },
     regrade: {
         title: 'Grades will be deleted',

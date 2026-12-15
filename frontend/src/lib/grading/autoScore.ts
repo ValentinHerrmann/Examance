@@ -3,6 +3,7 @@
 import type { VectorStroke } from './gradingStore';
 import { isMcQuestion } from './mcScore';
 import { exerciseParts, hasPartValues, partOverrideKey, partTotal, prunePartScores, REST_KEY, type PartExercise, type PartScores } from './partScores';
+import { round2 } from '#lib/utils/decimals';
 
 const STAMP_POINTS: Partial<Record<VectorStroke['tool'], number>> = {
   check_full: 1,
@@ -24,7 +25,7 @@ export function stampScore(strokes: VectorStroke[], max: number): number | null 
     total += points;
     count++;
   }
-  return count > 0 ? Math.max(0, Math.min(max, Math.round(total * 100) / 100)) : null;
+  return count > 0 ? Math.max(0, Math.min(max, round2(total))) : null;
 }
 
 type ScoredExercise = PartExercise;

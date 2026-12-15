@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GradingKeyConfig, GradeCutoff } from '#lib/db/schema';
-  import { getPresetCutoffs } from '#lib/analytics/gradingKey';
+  import { cutoffsValid, getPresetCutoffs } from '#lib/analytics/gradingKey';
   import { t } from '#lib/i18n';
 
   import InfoTip from "#lib/components/help/InfoTip.svelte";
@@ -23,9 +23,19 @@
     };
   }
 
-  function handleInputChange() {
-    gradingKey.preset = 'custom';
-    gradingKey = { ...gradingKey };
+  let valid = $derived(cutoffsValid(gradingKey.cutoffs));
+
+  /** A committed cutoff (on change, so typing "87." is not rewritten) becomes a new key object, never a mutation of the caller's; an emptied field shows the kept value again. */
+  function setCutoff(idx: number, input: HTMLInputElement) {
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value)) {
+      input.value = String(gradingKey.cutoffs[idx].minPercentage);
+      return;
+    }
+    gradingKey = {
+      preset: 'custom',
+      cutoffs: gradingKey.cutoffs.map((c: GradeCutoff, i: number) => (i === idx ? { ...c, minPercentage: value } : c)),
+    };
   }
 
   $effect.pre(() => {
@@ -87,8 +97,9 @@
             max="100"
             step="0.01"
             class="{controlClass} {controlSmClass} w-20 text-center font-semibold"
-            bind:value={cutoff.minPercentage}
-            oninput={handleInputChange}
+            value={cutoff.minPercentage}
+            aria-invalid={!valid}
+            onchange={(e) => setCutoff(idx, e.currentTarget)}
           />
           <span class="text-xs text-muted">%</span>
         </div>
@@ -103,4 +114,7 @@
       </div>
     {/each}
   </div>
+  {#if !valid}
+    <p class="m-0 text-xs text-danger-fg" role="alert">{$t("exam.gradingKeyEditor.invalidCutoffs")}</p>
+  {/if}
 </div>

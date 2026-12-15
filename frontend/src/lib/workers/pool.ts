@@ -16,7 +16,11 @@ export class WorkerPool<TReq, TRes> {
   /** Removed by a downgrade while busy; terminated once their task settles. */
   private readonly retiring: Set<Worker> = new Set();
   private queue: WorkerTask<TReq, TRes>[] = [];
+  /** Tasks posted to a worker, so `terminate()` can settle them. */
+  private readonly inFlight = new Map<Worker, WorkerTask<TReq, TRes>>();
   private poolSize: number;
+  private terminated = false;
+  private readonly onDowngrade = () => this.downgradePoolSize(1);
 
   constructor(
     private readonly workerFactory: () => Worker,
@@ -25,11 +29,7 @@ export class WorkerPool<TReq, TRes> {
     const hw = detectHardware();
     this.poolSize = hw.recommendedMode === 'constrained' ? 1 : Math.min(hw.logicalCores, 8);
 
-    if (this.monitor) {
-      this.monitor.on('downgrade', () => {
-        this.downgradePoolSize(1);
-      });
-    }
+    this.monitor?.on('downgrade', this.onDowngrade);
 
     this.initPool();
   }
@@ -54,6 +54,10 @@ export class WorkerPool<TReq, TRes> {
 
   public dispatch(request: TReq): Promise<TRes> {
     return new Promise((resolve, reject) => {
+      if (this.terminated) {
+        reject(new Error('Worker pool terminated'));
+        return;
+      }
       this.queue.push({ request, resolve, reject });
       this.processNext();
     });
@@ -67,6 +71,7 @@ export class WorkerPool<TReq, TRes> {
 
     const task = this.queue.shift()!;
     this.busyWorkers.add(availableWorker);
+    this.inFlight.set(availableWorker, task);
 
     const handleMessage = (evt: MessageEvent) => {
       cleanup();
@@ -80,22 +85,26 @@ export class WorkerPool<TReq, TRes> {
       this.processNext();
     };
 
-    const handleError = (err: ErrorEvent) => {
+    // A reply that cannot be deserialised (`messageerror`) fails the task like a crash, instead of leaving it pending.
+    const handleError = (err: Event) => {
       cleanup();
       this.release(availableWorker);
       // Replies are matched by order: a crashed worker could still answer late and hand this task's result to the next one, so it never gets another task.
       this.replace(availableWorker);
-      task.reject(new Error(err.message || 'Worker crash error'));
+      task.reject(new Error((err as ErrorEvent).message || 'Worker crash error'));
       this.processNext();
     };
 
     const cleanup = () => {
+      this.inFlight.delete(availableWorker);
       availableWorker.removeEventListener('message', handleMessage);
       availableWorker.removeEventListener('error', handleError);
+      availableWorker.removeEventListener('messageerror', handleError);
     };
 
     availableWorker.addEventListener('message', handleMessage);
     availableWorker.addEventListener('error', handleError);
+    availableWorker.addEventListener('messageerror', handleError);
 
     availableWorker.postMessage(task.request);
   }
@@ -111,14 +120,20 @@ export class WorkerPool<TReq, TRes> {
     if (idx >= 0) this.workers[idx] = this.workerFactory();
   }
 
+  /** Stops every worker and rejects every queued and in-flight task, so a caller awaiting one (a scan upload) never hangs. */
   public terminate() {
+    this.terminated = true;
+    this.monitor?.off('downgrade', this.onDowngrade);
     for (const w of this.workers) {
       w.terminate();
     }
     for (const w of this.retiring) w.terminate();
+    const pending = [...this.inFlight.values(), ...this.queue];
     this.workers = [];
     this.busyWorkers.clear();
     this.retiring.clear();
+    this.inFlight.clear();
     this.queue = [];
+    for (const task of pending) task.reject(new Error('Worker pool terminated'));
   }
 }

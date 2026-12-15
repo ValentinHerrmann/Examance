@@ -76,6 +76,12 @@
 
     try {
       const key = get(sessionStore).sessionKey;
+      // A locked session cannot open the scans: never report "complete" for nothing read.
+      if (!key) {
+        rerunMcMessage = "";
+        rerunMcError = translate("scanning.verify.rerunLocked");
+        return;
+      }
       // Pins first (issue #239), then the current layout; each submission is re-read with its own version's templates, the one it fit before first.
       const candidatesOf = versionCandidatesLoader(examId, key);
       const loaded = await candidatesOf(undefined, (msg) => {
@@ -111,15 +117,11 @@
       };
 
       try {
-        if (key) {
-          await rereadEach(submissions, { examId, key, templatesOf: async (versionId) => (await candidatesOf(versionId)).candidates, answerKeys, omrRun, runOmr: runner.run }, counts, progress);
-        } else {
-          progress(submissions.length, submissions.length);
-        }
+        await rereadEach(submissions, { examId, key, templatesOf: async (versionId) => (await candidatesOf(versionId)).candidates, answerKeys, omrRun, runOmr: runner.run }, counts, progress);
       } finally {
         runner.terminate();
       }
-      const { updated, redetectedVerified, alignmentFailures, pagesSkippedNoTemplate } = counts;
+      const { updated, redetectedVerified, alignmentFailures, pagesSkippedNoTemplate, unreadable } = counts;
 
       rerunMcMessage =
         translate("scanning.verify.rerunComplete", { updated, processed }) +
@@ -131,7 +133,8 @@
           : "") +
         (pagesSkippedNoTemplate > 0
           ? translate("scanning.verify.rerunPagesSkippedNoTemplate", { count: pagesSkippedNoTemplate })
-          : "");
+          : "") +
+        (unreadable > 0 ? translate("scanning.verify.rerunUnreadable", { count: unreadable }) : "");
       await refresh();
     } catch (err: any) {
       rerunMcError = err.message || translate("scanning.verify.rerunError");

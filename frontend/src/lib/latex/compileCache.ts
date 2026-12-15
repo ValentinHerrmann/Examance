@@ -9,6 +9,7 @@ import { clearLogoCache, type CompileLogo } from './logo';
 import { clearPackageSettingsCache } from './packageSettings';
 import { sha256Hex } from '#lib/crypto/hex';
 import { extractSourceMap } from './sourceMap';
+import { exerciseResourceRepository } from '#lib/repositories/exerciseResourceRepository';
 
 /** `extra-sheet` is the exam-independent extra sheet (issue #228), keyed by its paper style. */
 export type CompileKind = 'exam' | 'exercise' | 'extra-sheet' | 'layout-sample';
@@ -64,14 +65,15 @@ export async function computeCompileContentHash(
   resources: LatexResourceFile[] = [],
   resourceExerciseIds: string[] = [],
   engine: string = 'local',
-  logoFingerprint = ''
+  logoFingerprint = '',
+  resourceSignature = ''
 ): Promise<string> {
   const enc = new TextEncoder();
   const sortedResources = [...resources].sort((a, b) => compareCodeUnits(a.filename, b.filename));
   const sortedExIds = [...resourceExerciseIds].sort(compareCodeUnits);
 
   const parts: Uint8Array[] = [];
-  const metaHeader = `v:${frontendVersion || '0.0.0'}|engine:${engine}|latex:${latexSource}|exIds:${JSON.stringify(sortedExIds)}|logo:${logoFingerprint}|resCount:${sortedResources.length}`;
+  const metaHeader = `v:${frontendVersion || '0.0.0'}|engine:${engine}|latex:${latexSource}|exIds:${JSON.stringify(sortedExIds)}|logo:${logoFingerprint}|files:${resourceSignature}|resCount:${sortedResources.length}`;
   parts.push(enc.encode(metaHeader));
 
   for (const res of sortedResources) {
@@ -325,14 +327,25 @@ function sessionOf(key: CompileCacheKey): string | undefined {
   return key.kind === 'exercise' || key.kind === 'exam' ? makeSlotKey(key) : undefined;
 }
 
+/** The server loads saved files by exercise id, so their local rows stand in for the bytes: a replaced or removed file misses the cache (#470). */
+async function serverFileSignature(exerciseIds: string[]): Promise<string> {
+  const parts = await Promise.all(
+    exerciseIds.map(async (id) => `${id}=${await exerciseResourceRepository.stagedSignature(id).catch(() => '?')}`)
+  );
+  parts.sort(compareCodeUnits);
+  return parts.join(';');
+}
+
 /** The one hash recipe for a compile, shared by `compileWithCache` and `getCachedFor`. */
-function hashFor(latexSource: string, useLocal: boolean, opts: CompileOpts): Promise<string> {
+async function hashFor(latexSource: string, useLocal: boolean, opts: CompileOpts): Promise<string> {
+  const exerciseIds = opts.resourceExerciseIds ?? [];
   return computeCompileContentHash(
     latexSource,
     mergeResources(opts.resources ?? []),
-    opts.resourceExerciseIds ?? [],
+    exerciseIds,
     useLocal ? LOCAL_ENGINE_TAG : 'server',
-    opts.logo?.fingerprint
+    opts.logo?.fingerprint,
+    useLocal ? '' : await serverFileSignature(exerciseIds)
   );
 }
 

@@ -9211,7 +9211,7 @@
           "exercise-scores"
         ],
         "summary": "Put Scores",
-        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409.",
+        "description": "Upsert the listed scores; unlisted ones are left alone (clearing is a DELETE). Rows resolve by (submission_id, exercise_id), never by the client's id, so a replay updates in place instead of answering 409. A row with `if_payload_iv_b64` is written only if the stored row still has that IV; otherwise nothing is written and 412 `ERR_SCORES_CHANGED` names the changed exercises.",
         "operationId": "put_scores_api_v1_exams__exam_id__submissions__submission_id__scores_put",
         "parameters": [
           {
@@ -10943,6 +10943,7 @@
             "schema": {
               "type": "integer",
               "maximum": 100,
+              "minimum": 1,
               "default": 50,
               "title": "Limit"
             }
@@ -16965,6 +16966,16 @@
                 "type": "null"
               }
             ]
+          },
+          "retention_min_days": {
+            "type": "integer",
+            "title": "Retention Min Days",
+            "default": 0
+          },
+          "retention_max_days": {
+            "type": "integer",
+            "title": "Retention Max Days",
+            "default": 3650
           }
         },
         "type": "object",
@@ -17793,6 +17804,16 @@
             "type": "boolean",
             "title": "Modules Question",
             "default": false
+          },
+          "retention_min_days": {
+            "type": "integer",
+            "title": "Retention Min Days",
+            "default": 0
+          },
+          "retention_max_days": {
+            "type": "integer",
+            "title": "Retention Max Days",
+            "default": 3650
           }
         },
         "type": "object",
@@ -18159,6 +18180,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "base": {
             "anyOf": [
@@ -19971,6 +19997,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -20515,6 +20546,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -20950,6 +20986,11 @@
             ],
             "title": "Font Size",
             "default": 10
+          },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
           },
           "extra_notes": {
             "anyOf": [
@@ -21783,6 +21824,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -22440,6 +22486,17 @@
             ],
             "title": "Font Size"
           },
+          "latex_titles": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Titles"
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -22805,6 +22862,11 @@
             "title": "Penalty",
             "default": 0.0
           },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
+          },
           "exercise_group_id": {
             "anyOf": [
               {
@@ -23025,7 +23087,8 @@
           }
         },
         "type": "object",
-        "title": "ExerciseGroupUpdate"
+        "title": "ExerciseGroupUpdate",
+        "description": "Absent or null fields keep the stored value; an empty string clears topic, grade or subject of the group and every variant."
       },
       "ExerciseLinkCreate": {
         "properties": {
@@ -23308,6 +23371,11 @@
             "title": "Penalty",
             "default": 0.0
           },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
+          },
           "mc_group_id": {
             "anyOf": [
               {
@@ -23460,6 +23528,17 @@
               }
             ],
             "title": "Payload Iv B64"
+          },
+          "if_payload_iv_b64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Payload Iv B64"
           }
         },
         "type": "object",
@@ -23671,10 +23750,22 @@
               }
             ],
             "title": "Penalty"
+          },
+          "latex_title": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latex Title"
           }
         },
         "type": "object",
-        "title": "ExerciseUpdate"
+        "title": "ExerciseUpdate",
+        "description": "In PATCH, absent or null fields keep the stored value, an empty string clears topic, grade, subject or variant key, and correct_answers replaces the answer key as sent."
       },
       "ExerciseUsageResponse": {
         "properties": {
@@ -25210,6 +25301,11 @@
             "title": "Penalty",
             "default": 0.0
           },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
+          },
           "shared_at": {
             "anyOf": [
               {
@@ -26712,6 +26808,21 @@
                 "type": "null"
               }
             ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -26861,6 +26972,21 @@
               }
             ],
             "title": "Review Reply Complete"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "de",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
@@ -28245,6 +28371,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -28437,6 +28568,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "shared_at": {
             "anyOf": [
@@ -28772,6 +28908,11 @@
             "title": "Font Size",
             "default": 10
           },
+          "latex_titles": {
+            "type": "boolean",
+            "title": "Latex Titles",
+            "default": false
+          },
           "extra_notes": {
             "anyOf": [
               {
@@ -28951,6 +29092,11 @@
             "type": "number",
             "title": "Penalty",
             "default": 0.0
+          },
+          "latex_title": {
+            "type": "boolean",
+            "title": "Latex Title",
+            "default": false
           },
           "shared_at": {
             "anyOf": [

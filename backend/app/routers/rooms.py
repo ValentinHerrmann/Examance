@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_teaching_teacher
 from app.models.teacher import Teacher
@@ -20,7 +21,7 @@ def _stored(teacher: Teacher) -> list[Room]:
         return []
 
 
-async def _locked(db: DB, teacher: Teacher) -> Teacher:
+async def _locked(db: AsyncSession, teacher: Teacher) -> Teacher:
     """The teacher row under a lock, so two tabs editing different rooms never drop each other's change."""
     query = select(Teacher).where(Teacher.id == teacher.id).with_for_update()
     return (await db.execute(query.execution_options(populate_existing=True))).scalar_one()

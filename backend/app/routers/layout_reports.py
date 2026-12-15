@@ -44,6 +44,11 @@ async def create_layout_report(
     db: DB,
 ) -> Response:
     """Store a report and notify the admins (count and link only)."""
+    # Decoded before the reservation, so a malformed report (422) never spends quota.
+    files = [
+        (f, decode_b64(f.content_b64, f"files[{i}].content_b64"))
+        for i, f in enumerate(body.files)
+    ]
     now = datetime.now(tz=UTC)
     limit = settings.LAYOUT_REPORTS_PER_TEACHER_PER_DAY
     if await ephemeral_store.reserve_daily_quota(_QUOTA_PREFIX, teacher.id, limit, now=now) is None:
@@ -53,10 +58,6 @@ async def create_layout_report(
             headers={"code": "ERR_LAYOUT_REPORT_QUOTA"},
         )
 
-    files = [
-        (f, decode_b64(f.content_b64, f"files[{i}].content_b64"))
-        for i, f in enumerate(body.files)
-    ]
     report = LayoutReport(
         reporter_id=teacher.id,
         source_kind=body.source_kind,

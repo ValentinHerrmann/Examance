@@ -1,6 +1,6 @@
 <script lang="ts">
   import { compareStructures, type ExamStructureView, type OutlineEntry, type OutlineExercise, type OutlineMark } from "#lib/exam/examStructure";
-  import { formatPoints } from "#lib/grading/omrOverlay";
+  import { formatPoints } from "#lib/utils/decimals";
   import { t } from "#lib/i18n";
   import { Badge } from "#lib/components/ui";
 

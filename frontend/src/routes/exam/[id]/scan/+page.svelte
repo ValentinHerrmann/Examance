@@ -42,7 +42,7 @@
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
-  import { ingestScans, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
+  import { ingestScans, IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
   import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
@@ -62,15 +62,10 @@
   import { printableReviewOf } from "#lib/sharing/reviewService";
   import type { ReviewPrintOptions } from "#lib/export/reviewPrint";
   import { t, translate } from "#lib/i18n";
+  import { createLoadGuard } from "#lib/utils/loadGuard";
   import { renderGradedPdf } from "#lib/export/gradedPdf";
   import { assertNoUnconfirmedAgentScores } from "#lib/grading/agentSuggestions";
   import { downloadBlob } from "#lib/utils/download";
-
-  interface Props {
-    params?: Record<string, string>;
-  }
-
-  let { params }: Props = $props();
 
   const examId = page.params.id || "";
 
@@ -141,7 +136,8 @@
   async function loadOmrContext() {
     await awaitSessionReady();
     const key = get(sessionStore).sessionKey;
-    examRepository.getById(examId, key).then((exam) => { if (exam) fileExam = exam; }).catch(() => undefined);
+    // Only the download names need it: they fall back to generic ones, and the page says why.
+    examRepository.getById(examId, key).then((exam) => { if (exam) fileExam = exam; }).catch((err) => (readError = translate("exam.page.examLoadFailed", { message: errorText(err) })));
     const mcExercises = await loadExamMcExercises(examId, key).catch(() => []);
     // Without automatic MC detection (issue #219) the scans are read like an exam without MC: MC points are typed in grading.
     examHasMc = mcExercises.length > 0 && moduleEnabled("omr");
@@ -215,7 +211,11 @@
     };
   });
 
+  // Many actions reload the list at once: only the newest read may write it.
+  const listGuard = createLoadGuard();
+
   async function loadScannedSubmissions() {
+    const isStale = listGuard.begin();
     isLoadingSubmissions = true;
     try {
       await awaitSessionReady();
@@ -279,13 +279,14 @@
         });
       }
 
+      if (isStale()) return;
       scannedSubmissions = items;
       submissionsLoadError = "";
     } catch (err) {
       console.error("Failed to load scanned submissions:", err);
-      submissionsLoadError = translate("scanning.errorLoadSubmissions", { message: errorText(err) });
+      if (!isStale()) submissionsLoadError = translate("scanning.errorLoadSubmissions", { message: errorText(err) });
     } finally {
-      isLoadingSubmissions = false;
+      if (!isStale()) isLoadingSubmissions = false;
     }
   }
 
@@ -453,7 +454,9 @@
       uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
-      statusText = translate("scanning.status.failed", { message: err instanceof Error ? err.message : String(err) });
+      let message = err instanceof Error ? err.message : String(err);
+      if (err instanceof IngestStopped) message = translate(`scanning.status.stopped.${err.reason}`);
+      statusText = translate("scanning.status.failed", { message });
     } finally {
       // Always, so a failed upload never leaves the panel disabled (F9).
       isProcessing = false;

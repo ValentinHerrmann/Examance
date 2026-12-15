@@ -11,9 +11,8 @@
   import LeaveCourseDialog from "./LeaveCourseDialog.svelte";
   import StudentHistoryDialog from "./StudentHistoryDialog.svelte";
   import type { CourseRecord, EnrolmentRecord, StudentRecord } from "#lib/db/schema";
-  import { asListRow, deleteStudents, isActive, removeFromCourse, saveListRows, setLeft, type CourseMember } from "#lib/courses/courseRoster";
+  import { asListRow, isActive, runRosterAction, saveListRows, setLeft, type CourseMember, type RosterAction } from "#lib/courses/courseRoster";
   import { moveStudent, numberStudents } from "#lib/students/classList";
-  import { eraseRosterStudent } from "#lib/gdpr/rosterSubject";
   import { sessionStore } from "#lib/stores/session";
   import { Selection } from "#lib/utils/selection.svelte";
   import { fmt } from "#lib/utils/format";
@@ -43,7 +42,7 @@
   let editing = $state.raw<CourseMember[] | null>(null);
   let leaving = $state.raw<CourseMember[] | null>(null);
   let history = $state.raw<CourseMember | null>(null);
-  let confirm = $state.raw<{ kind: "remove" | "delete" | "erase"; members: CourseMember[] } | null>(null);
+  let confirm = $state.raw<{ kind: RosterAction; members: CourseMember[] } | null>(null);
   let busy = $state(false);
   let error = $state("");
 
@@ -70,9 +69,7 @@
     if (!confirm) return;
     const { kind, members: list } = confirm;
     await run(async () => {
-      if (kind === "remove") await removeFromCourse(list);
-      else if (kind === "delete" && !(await deleteStudents(list.map((m) => m.student), key()))) error = $t("courses.roster.seatsLeft");
-      else for (const m of list) await eraseRosterStudent(m.student.id); // NOSONAR: one student at a time, each audited
+      if (!(await runRosterAction(kind, list, key()))) error = $t("courses.roster.seatsLeft");
       selection.clear();
     });
     confirm = null;

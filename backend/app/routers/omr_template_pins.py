@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.dependencies import DB, get_exam_for_teacher, get_teaching_teacher
 from app.models.exam import Exam
 from app.models.omr_template_pin import OmrTemplatePin
-from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64
+from app.schemas.binary import decode_sealed_payload, encode_b64
 from app.schemas.omr_template_pin import OmrTemplatePinIn, OmrTemplatePinOut
 
 router = APIRouter(
@@ -21,7 +21,6 @@ router = APIRouter(
 )
 
 MAX_CIPHERTEXT_BYTES = 4 * 1024 * 1024
-MIN_CIPHERTEXT_BYTES = 16  # the GCM tag alone
 
 LayoutHash = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 
@@ -38,26 +37,13 @@ def _to_out(row: OmrTemplatePin) -> OmrTemplatePinOut:
 
 
 def _decode_payload(body: OmrTemplatePinIn) -> tuple[bytes, bytes]:
-    """Strict base64, then the size rules; 422 for a malformed payload, 413 over the cap."""
-    try:
-        ciphertext = decode_b64(body.payload_ciphertext_b64, "payload_ciphertext_b64")
-        iv = decode_b64(body.payload_iv_b64, "payload_iv_b64", expected_len=GCM_IV_BYTES)
-    except HTTPException as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.detail
-        ) from None
-    if len(ciphertext) > MAX_CIPHERTEXT_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="The pinned template is too large.",
-            headers={"code": "ERR_OMR_PIN_TOO_LARGE"},
-        )
-    if len(ciphertext) < MIN_CIPHERTEXT_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Field 'payload_ciphertext_b64' is too short.",
-        )
-    return ciphertext, iv
+    return decode_sealed_payload(
+        body.payload_ciphertext_b64,
+        body.payload_iv_b64,
+        max_bytes=MAX_CIPHERTEXT_BYTES,
+        too_large="The pinned template is too large.",
+        too_large_code="ERR_OMR_PIN_TOO_LARGE",
+    )
 
 
 async def _find(db: AsyncSession, exam: Exam, layout_hash: str) -> OmrTemplatePin | None:

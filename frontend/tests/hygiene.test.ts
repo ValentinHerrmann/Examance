@@ -5,6 +5,8 @@ const post = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('#lib/api/client', () => ({ api: { post } }));
 
 import { lockSession, remainingUntilLock } from '../src/lib/db/hygiene';
+import { db, vaultTables } from '../src/lib/db/db';
+import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -35,5 +37,34 @@ describe('lock vs sign-out', () => {
     await lockSession({ type: 'click' } as never);
     expect(post).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith('/auth/logout', undefined, { silentError: true });
+  });
+});
+
+describe('the all-server lock wipe (issue #450)', () => {
+  beforeEach(async () => {
+    if (!db.isOpen()) await db.open();
+    await Promise.all(vaultTables().map((t) => t.clear()));
+    storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'local' });
+  });
+
+  it('drops the server cache when nothing exists only here', async () => {
+    await db.exams.put({ id: 'e-1' } as never);
+
+    await lockSession({ signOut: false });
+
+    expect(await db.exams.count()).toBe(0);
+  });
+
+  it('keeps stray local results and browser trash, the only copy until the banner moves them', async () => {
+    await db.exams.put({ id: 'e-1' } as never);
+    await db.examStudents.put({ examId: 'e-1', pseudonymHmac: 'h-1' } as never);
+    const entry = { id: 'tr-1', groupId: 'g-1', kind: 'student', examId: 'e-1', deletedAt: '2026-01-01T00:00:00Z', purgeAfter: '2999-01-01T00:00:00Z', rows: {} };
+    await db.trash.put(entry as never);
+
+    await lockSession();
+
+    expect(await db.examStudents.count()).toBe(1);
+    expect(await db.trash.count()).toBe(1);
+    expect(await db.exams.count()).toBe(0);
   });
 });

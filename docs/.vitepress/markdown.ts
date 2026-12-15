@@ -9,9 +9,9 @@ export const REPO_URL = 'https://github.com/ValentinHerrmann/Examance';
 export const DOCS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = resolve(DOCS_ROOT, '..');
 
-// Marp slide sources and demo-instance tooling are not pages; developer pages link them on GitHub.
-export const SRC_EXCLUDE = ['demo-instance/**', 'pitches/**', 'posters/**', 'screenshots/**', 'node_modules/**', 'README.md'];
-const EXCLUDED_DIRS = ['demo-instance/', 'pitches/', 'posters/', 'screenshots/'];
+// Marp slide sources, demo-instance tooling and code-review reports (raw code in prose) are not pages; developer pages link them on GitHub.
+export const SRC_EXCLUDE = ['demo-instance/**', 'pitches/**', 'posters/**', 'screenshots/**', 'reviews/**', 'node_modules/**', 'README.md'];
+const EXCLUDED_DIRS = ['demo-instance/', 'pitches/', 'posters/', 'screenshots/', 'reviews/'];
 
 /** Files served by the site itself (opened in the browser, not GitHub's viewer), as paths relative to docs/. */
 export const SITE_FILES: string[] = [

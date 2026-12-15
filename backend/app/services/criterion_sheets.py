@@ -1,7 +1,6 @@
 """Criterion sheets (issue #387, docs/dev/criterion_sheets.md): visibility, fingerprints, copies and resync. The only place that decides who may read a foreign sheet; shared sheets are gated by the `exercise_sharing` switch on both sides."""
 from __future__ import annotations
 
-import hashlib
 import json
 import uuid
 from datetime import UTC, datetime
@@ -13,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.criterion_sheet import CriterionSheet
 from app.models.teacher import Teacher
+from app.services.exercise_sharing import owner_may_share
+from app.services.tokens import sha256_hex
 
 _MISSING = ("Criterion sheet not found.", "ERR_CRITERION_SHEET_NOT_FOUND")
 
@@ -34,28 +35,17 @@ def conflict() -> HTTPException:
 def fingerprint(content: dict[str, Any]) -> str:
     """SHA-256 of the canonical JSON, so key order and spacing never count as a change."""
     canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode()).hexdigest()
+    return sha256_hex(canonical)
 
 
 def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
-    """Sheets another account shared that *viewer* may see: owner approved, switch on, not paused, never a copy. Checked per query (fails closed)."""
+    """Sheets another account shared that *viewer* may see, copies included since #251, whose owner may share (`owner_may_share`). Checked per query (fails closed)."""
     if not viewer.allow_exercise_sharing:
         return false()
-    owner_may_share = (
-        select(Teacher.id)
-        .where(
-            Teacher.id == CriterionSheet.teacher_id,
-            Teacher.allow_exercise_sharing.is_(True),
-            Teacher.sharing_paused.is_(False),
-            Teacher.approved_at.is_not(None),
-        )
-        .correlate(CriterionSheet)
-        .exists()
-    )
     return and_(
         CriterionSheet.is_public.is_(True),
         CriterionSheet.teacher_id != viewer.id,
-        owner_may_share,
+        owner_may_share(CriterionSheet.teacher_id),
     )
 
 

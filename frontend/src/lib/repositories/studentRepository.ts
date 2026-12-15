@@ -1,8 +1,7 @@
-import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { examOwner, revokeStudentResultShare } from '#lib/api/resultShares';
 import { db } from '#lib/db/db';
-import { resultsAreLocal, storagePolicyStore } from '#lib/stores/storagePolicy';
+import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { encryptStudent, decryptStudent } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
 import { currentKeyId } from '#lib/services/keyEnvelopeService';
@@ -107,10 +106,8 @@ export const studentRepository = {
   },
 
   async save(student: StudentRecord, key: CryptoKey | null): Promise<void> {
-    const policy = get(storagePolicyStore);
-
     // In all-server mode nothing about a pupil is supposed to persist on this device. The local write used to happen before this check, so it did.
-    if (policy.storageMode !== 'all-server') {
+    if (resultsAreLocal()) {
       // This browser stores keyed rows only; a record read before the re-key replaces its old row instead of duplicating it.
       const keyed = await asKeyed(student);
       // `encrypted` deliberately carries no plaintext identity fields — see encryptStudent(). Anything that needs the name reads it back through decryptStudent().
@@ -164,8 +161,7 @@ export const studentRepository = {
       console.warn('Failed to clean up matching student records from IndexedDB:', err);
     }
 
-    const policy = get(storagePolicyStore);
-    if (policy.storageMode === 'all-server') {
+    if (!resultsAreLocal()) {
       const serverValue =
         (student.pseudonymVersion ?? 1) === 2 ? student.pseudonymHmac : await pseudonymBase(student.pseudonymHmac);
       const url = deleteUrl(`/exams/${examId}/students/${serverValue}`, opts);

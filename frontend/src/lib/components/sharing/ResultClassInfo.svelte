@@ -49,7 +49,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each gradingKey as row (row.grade)}
+          {#each gradingKey as row, i (i)}
             <tr>
               <td>{row.grade}</td>
               <td>{row.label}</td>

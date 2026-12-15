@@ -9,7 +9,8 @@ vi.mock('zxing-wasm/reader', () => ({
 }));
 vi.stubGlobal('self', { location: { href: 'https://app.example.test/_app/immutable/workers/qrWorker.js' } });
 
-await import('#lib/workers/qrWorker');
+const { decode } = await import('#lib/workers/qrWorker');
+const { readBarcodesFromImageData } = await import('zxing-wasm/reader');
 const { qrResultOf } = await import('#lib/scan/qrText');
 
 describe('qrWorker', () => {
@@ -24,5 +25,14 @@ describe('qrWorker', () => {
   it('splits BG codes and keeps sticker payloads whole', () => {
     expect(qrResultOf('BG:abc:2:F-1')).toMatchObject({ pseudonymId: 'abc', version: '2', fallbackCode: 'F-1' });
     expect(qrResultOf('Müller, Anna_123')).toMatchObject({ pseudonymId: 'Müller, Anna_123', version: 'A', rawText: 'Müller, Anna_123' });
+  });
+
+  // Regression (#462): a reader that failed answered "no code", so every following page was glued to the previous student.
+  it('throws when the reader fails and returns [] only for a page without a code', async () => {
+    const image = { width: 1, height: 1, data: new Uint8ClampedArray(4) } as ImageData;
+    vi.mocked(readBarcodesFromImageData).mockRejectedValueOnce(new Error('wasm blocked'));
+    await expect(decode(image)).rejects.toThrow('wasm blocked');
+    vi.mocked(readBarcodesFromImageData).mockResolvedValueOnce([]);
+    await expect(decode(image)).resolves.toEqual([]);
   });
 });

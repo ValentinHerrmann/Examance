@@ -7,6 +7,7 @@
   import { isMcQuestion } from "#lib/grading/mcScore";
   import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { t } from "#lib/i18n";
+  import { fmt } from "#lib/utils/format";
   import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
   import { Button } from "#lib/components/ui";
   import ScoreRow from "./ScoreRow.svelte";
@@ -92,7 +93,8 @@
         {#snippet label()}
           <span class="text-sm font-bold text-content">{tag(target!)}</span>
           {#if details && target!.partKey !== null && exerciseParts(target!.exercise).length > 0}
-            <span class="shrink-0 text-xs text-muted tabular-nums" title={$t("grading.stepper.exerciseTotal")}>Σ {$gradingStore.scoreInputs[target!.exercise.id] ?? "–"}/{target!.exercise.maxPoints}</span>
+            {@const sum = $gradingStore.scoreInputs[target!.exercise.id]}
+            <span class="shrink-0 text-xs text-muted tabular-nums" title={$t("grading.stepper.exerciseTotal")}>Σ {sum == null ? "–" : $fmt.number(sum)}/{$fmt.number(target!.exercise.maxPoints)}</span>
           {/if}
         {/snippet}
       </ScoreRow>

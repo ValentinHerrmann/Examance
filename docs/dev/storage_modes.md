@@ -55,16 +55,17 @@ Both modes now seal under the same account data key, and only the results move. 
    - **Browser → server:** students by `POST` (upsert on pseudonym), submissions by `POST` with id (upsert), scores by `PUT` (upsert on submission+exercise).
 
    A record that fails to decrypt aborts the move rather than being re-sealed as blanks.
-3. **Verify** the destination counts per exam (`MoveVerificationError`).
+3. **Verify** by identity, never by count (`MoveVerificationError`): every exam's records by id (students by join key); course rows towards the browser by id, towards the server by id and seal (IV), so an older server copy under the same id does not pass (#474).
 4. **Commit.** Write the account's mode with compare-and-set on `from`, publish it, remember it in the manifest, and announce it (`bg_mode_changed`) so other tabs reload.
 5. **Old copy, asked each time.** The user keeps it or deletes it:
    - **To the browser:** `POST /user/purge-server-student-data` soft-deletes, with a 7-day grace period.
-   - **To the server:** the local results of the exams that moved and verified (`movedExams`) are cleared in one Dexie transaction. A skipped exam keeps them, since they exist nowhere else (F11).
+   - **To the server:** the local results of the exams that moved and verified (`movedExams`) are cleared in one Dexie transaction. A skipped exam keeps them, since they exist nowhere else (F11). Course data likewise: only the course rows that verified (`movedCourseRows`) are deleted; rows of a course gone from the server stay, and so does a persistent student that a kept row still points at (#474). An older duplicate grade of a pair whose newest grade verified counts as moved, because the server keeps one grade per pair.
 6. **Reload** the page, because every list was loaded under the old mode.
 
 **Interruptions and leftovers:**
 - **Interrupted move:** every write is an idempotent upsert, so it is simply run again. The layout shows "run again" when a pending record exists that this tab does not own.
-- **Stray local results:** an `all-server` browser that still holds local results (for example a former hybrid browser after another browser switched the account) shows a banner. It runs the same mover towards the server.
+- **Stray local results:** an `all-server` browser that still holds local results (for example a former hybrid browser after another browser switched the account) shows a banner. It runs the same mover towards the server. Until then the all-server lock wipe (`lockSession()`) keeps the result tables and the browser trash (issue #450); it drops only the server cache.
+- **Clearing the workspace:** the settings "clear all session data" button and the workspace menu's "clear" share `confirmWorkspaceClear()` + `clearWorkspace()` (`services/archiveService.ts`); the confirm names how many rows exist only in this browser (`localOnlyCount()`).
 - **Hybrid browser without results:** shows a hint that results live only in the browser where they were recorded.
 
 **The first choice** runs through the same dialog with `from = null`. If neither side holds results, the choice is just the compare-and-set write.
@@ -121,7 +122,7 @@ Legacy local data is never opened. The blocked screen (`legacy-local`) offers on
   - Resource files are no conflicts of their own: they follow their exercise (kept or identical → dropped, copy → re-keyed). The importer uploads them to the server only and never mirrors them into Dexie, because resource reads are local-first and a local row hides the server's set.
   - A link that cannot be resolved is dropped and listed as missing; scores for that exercise are not sent (they would 404 per submission).
 - **Export collects what the exams link.** Linked exercises missing from `GET /exercises` (older versions) are fetched one by one. A results-only export holds only linked exercises, never the rest of the library. A scan that does not decrypt is skipped and reported instead of failing the export.
-- **Resource files come per exported exercise** through `exerciseResourceRepository.listForExport` + `getBytes` (cache first, else the server), never from a Dexie dump: the cache is empty in all-server mode or another browser, and held staging rows. An unreadable or empty file is reported (`resourceUnavailable`), never packed as 0 bytes.
+- **Resource files come per exported exercise** through `exerciseResourceRepository.listForExport` (the server's list; a failed read throws) + `getBytes`, never from a Dexie dump: the cache is empty in all-server mode, misses files added in another browser, and held staging rows. An unreadable or empty file is reported (`resourceUnavailable`), never packed as 0 bytes.
 - **Exam layout travels with the exam.** `nameLine`, `extraNotes` (issue #156) and the logo are part of the exam record; the conflict check compares `nameLine` and `extraNotes`, so a layout-only difference is asked about instead of skipped as identical. Page breaks are not compared yet.
 - **File extensions** (`archive/format.ts`): `.examance` for the whole workspace, `.examance-exam` for one exam; same format, so the importer accepts both plus legacy `.bgproj` (`IMPORT_ACCEPT`). The HKDF info `bgproj-link` and the header magic stay as they are.
 - **ZIP exports import again** (`archive/zipImport.ts`): `readZipExport` turns the `manifest.json` of an exam ZIP (written with the "LaTeX source" part) or a library ZIP into an archive payload, which then runs through `detectConflicts` → `applyResolutions` → `applyArchive` like an archive. Settings and exercises only, never results. Ids travel, so re-importing an unchanged ZIP is "identical"; the ZIP carries no retention date (`optional` field in the exam conflict spec), and `serverImport` gives such an exam a new exam's default. Library ZIPs from before ids were written get one fresh group per folder.

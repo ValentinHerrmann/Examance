@@ -12,6 +12,7 @@
   }
 
   let { isProcessing = false, disabledReason = "", onFiles }: Props = $props();
+  const inputId = $props.id();
 
   function onChange(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -23,9 +24,9 @@
 
 <div class="flex flex-wrap items-center gap-2">
   {#if disabledReason}<span class="text-sm text-muted">{disabledReason}</span>{/if}
-  <input type="file" id="scanFiles" multiple accept="application/pdf" onchange={onChange} disabled={isProcessing || !!disabledReason} class="peer sr-only" />
+  <input type="file" id={inputId} multiple accept="application/pdf" onchange={onChange} disabled={isProcessing || !!disabledReason} class="peer sr-only" />
   <label
-    for="scanFiles"
+    for={inputId}
     class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-transparent bg-primary px-4 py-2 font-normal text-primary-contrast peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:cursor-not-allowed peer-disabled:opacity-60 pointer-coarse:min-h-11"
   >
     <Icon icon={faFileArrowUp} />

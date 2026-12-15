@@ -21,7 +21,6 @@
   let examId = $derived(page.params.id || "");
   let ctx = $state.raw<ExamCompileContext | null>(null);
   let loadError = $state("");
-  let dirty = $state(false);
 
   // Personalised copies stamp page codes and QR codes, which an exam graded outside Examance does not print.
   let copiesBlocked = $derived(ctx ? copiesUnavailable(ctx.exercises) : null);
@@ -71,6 +70,6 @@
   {:else if !ctx}
     <div class="text-muted">{$t("exam.page.loading")}</div>
   {:else}
-    <ExamLayoutSettings exam={ctx.exam} copiesUnavailable={copiesBlocked} onSaved={saved} bind:dirty />
+    <ExamLayoutSettings exam={ctx.exam} copiesUnavailable={copiesBlocked} onSaved={saved} />
   {/if}
 </PageShell>

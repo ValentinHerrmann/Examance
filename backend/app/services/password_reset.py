@@ -17,13 +17,13 @@ from app.services import account_mail
 from app.services.account_mail import Mail
 from app.services.crypto import hash_password_async
 from app.services.key_envelope import invalidate_password_wrap
-from app.services.tokens import aware, hash_token
+from app.services.tokens import aware, sha256_hex
 
 
 async def create_reset_token(db: AsyncSession, teacher: Teacher) -> tuple[str, Mail]:
     """Generate a single-use reset token, persist its hash, invalidate prior unused tokens. Returns the raw token and the unsent mail carrying it. An account without a password (admin created, never signed in) gets the invitation wording."""
     raw_token = secrets.token_urlsafe(32)
-    token_hash = hash_token(raw_token)
+    token_hash = sha256_hex(raw_token)
     expires_at = datetime.now(UTC) + timedelta(hours=settings.PASSWORD_RESET_TOKEN_TTL_HOURS)
 
     # Invalidate prior unused reset tokens for this teacher
@@ -59,7 +59,7 @@ async def verify_reset_token(
     db: AsyncSession, raw_token: str
 ) -> tuple[PasswordResetToken | None, Teacher | None]:
     """Verify raw token matches an unused, unexpired reset token record."""
-    token_hash = hash_token(raw_token)
+    token_hash = sha256_hex(raw_token)
     stmt = (
         select(PasswordResetToken, Teacher)
         .join(Teacher, PasswordResetToken.teacher_id == Teacher.id)

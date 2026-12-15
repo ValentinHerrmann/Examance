@@ -69,4 +69,4 @@
     {/if}
   </Card>
 </div>
-<RoomEditor bind:this={editor} key={key()} onSaved={saved} onDeleted={(id) => (rooms = (rooms ?? []).filter((r) => r.id !== id))} />
+<RoomEditor bind:this={editor} key={$sessionStore.sessionKey} onSaved={saved} onDeleted={(id) => (rooms = (rooms ?? []).filter((r) => r.id !== id))} />

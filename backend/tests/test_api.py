@@ -528,6 +528,11 @@ async def test_exercise_and_exam_filtering(client: AsyncClient, db: AsyncSession
     assert res_search.status_code == 200
     assert len(res_search.json()) == 1
 
+    # "%" is a literal character, not a wildcard matching every exercise.
+    res_wild = await client.get("/api/v1/exercises", params={"search": "%"})
+    assert res_wild.status_code == 200
+    assert res_wild.json() == []
+
     # Create exams with grade and course (klasse) and subject (fach)
     retention_date = (date.today() + timedelta(days=365)).isoformat()
     await client.post(
@@ -920,6 +925,43 @@ async def test_new_version_takes_the_answer_key_from_the_body(
 
 
 @pytest.mark.asyncio
+async def test_new_variant_takes_its_own_answer_key(client: AsyncClient, db: AsyncSession) -> None:
+    await _create_teacher_and_login(client, db, f"variant-key-{uuid.uuid4().hex[:8]}@example.com")
+    created = await client.post(
+        "/api/v1/exercises",
+        json={
+            "name": "MC question",
+            "latex_body": "\\BE",
+            "question_type": "mc",
+            "correct_answers": {"options": ["a", "b"], "correct": [0]},
+            "penalty": 0.5,
+        },
+    )
+    assert created.status_code == 201, created.text
+    ex_id = created.json()["id"]
+
+    own = await client.post(
+        f"/api/v1/exercises/{ex_id}/new-variant",
+        json={
+            "variant_key": "B",
+            "latex_body": "\\BE",
+            "correct_answers": {"options": ["x", "y", "z"], "correct": [1]},
+        },
+    )
+    assert own.status_code == 201, own.text
+    assert own.json()["question_type"] == "mc"
+    assert own.json()["correct_answers"] == {"options": ["x", "y", "z"], "correct": [1]}
+    assert own.json()["penalty"] == 0.5
+
+    # Without a key in the body the variant keeps the base's.
+    copied = await client.post(
+        f"/api/v1/exercises/{ex_id}/new-variant", json={"variant_key": "C", "latex_body": "\\BE"}
+    )
+    assert copied.status_code == 201, copied.text
+    assert copied.json()["correct_answers"] == {"options": ["a", "b"], "correct": [0]}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -967,3 +1009,48 @@ async def test_exercise_writes_reject_values_the_columns_cannot_hold(
         f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"name": "x" * 201}
     )
     assert group.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_exercise_patch_empty_string_clears_and_null_keeps(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    await _create_teacher_and_login(client, db, f"ex-clear-{uuid.uuid4().hex[:8]}@example.com")
+    created = await client.post(
+        "/api/v1/exercises",
+        json={"name": "Clear me", "topic_tag": "Optik", "grade": "7", "subject": "Physik", "variant_key": "A"},
+    )
+    assert created.status_code == 201, created.text
+    ex = created.json()
+    sister = await client.post(
+        f"/api/v1/exercises/{ex['id']}/new-variant", json={"latex_body": "\\BE b", "variant_key": "B"}
+    )
+    assert sister.status_code == 201, sister.text
+
+    # Null keeps every field (issue #469: only "" clears).
+    kept = await client.patch(
+        f"/api/v1/exercises/{ex['id']}",
+        json={"grade": None, "subject": None, "variant_key": None, "topic_tag": None},
+    )
+    assert kept.status_code == 200, kept.text
+    body = kept.json()
+    assert (body["grade"], body["subject"], body["variant_key"], body["topic_tag"]) == ("7", "Physik", "A", "Optik")
+
+    resp = await client.patch(
+        f"/api/v1/exercises/{ex['id']}",
+        json={"grade": "", "subject": " ", "variant_key": "", "name": "Clear me"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["grade"], body["subject"], body["variant_key"]) == (None, None, None)
+    assert (body["name"], body["topic_tag"]) == ("Clear me", "Optik")
+
+    # The clear cascades onto the group and its other variant, which keeps its own key.
+    other = (await client.get(f"/api/v1/exercises/{sister.json()['id']}")).json()
+    assert (other["grade"], other["subject"], other["variant_key"]) == (None, None, "B")
+    group = await client.patch(
+        f"/api/v1/exercises/groups/{ex['exercise_group_id']}", json={"topic_tag": ""}
+    )
+    assert group.status_code == 200, group.text
+    assert (group.json()["grade"], group.json()["subject"], group.json()["topic_tag"]) == (None, None, None)
+    assert (await client.get(f"/api/v1/exercises/{ex['id']}")).json()["topic_tag"] is None

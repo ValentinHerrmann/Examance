@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audit_log import AuditLog
 from app.models.teacher import Teacher
 from app.services.crypto import hash_ip
+from app.services.tokens import sha256_hex
 
 
 # Async without await on purpose: part of the awaited audit API (audit.log and its callers).
@@ -22,11 +23,9 @@ async def write(  # NOSONAR(S7503)
     request_ip: str | None = None,
 ) -> AuditLog:
     """Append an immutable audit entry. *target_id* is SHA-256 hashed before storage. *request_ip* is SHA-256 hashed before storage."""
-    import hashlib
-
     target_hash: str | None = None
     if target_id is not None:
-        target_hash = hashlib.sha256(target_id.encode()).hexdigest()
+        target_hash = sha256_hex(target_id)
 
     entry = AuditLog(
         teacher_id=teacher_id,

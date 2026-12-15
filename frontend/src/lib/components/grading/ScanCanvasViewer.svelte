@@ -100,9 +100,9 @@
 
   let loadedSubId: string | null = null;
   let loadSeq = 0;
-  // Ciphertext only, at most one student ahead; dropped on a switch elsewhere, on unmount and when the session locks.
+  // Ciphertext only, at most one student ahead; dropped on a switch elsewhere, on unmount and when the session locks. Unmount also ends a running load, so it never fills the reset store.
   const prefetch = new ScanPrefetch((exam, id) => submissionRepository.getScan(exam, id));
-  onDestroy(() => prefetch.clear());
+  onDestroy(() => { prefetch.clear(); loadSeq++; });
   onDestroy(sessionStore.subscribe((s) => { if (!s.sessionKey) prefetch.clear(); }));
 
   /** Fetches the next student's scan ahead (server mode only: a hybrid read is local). */

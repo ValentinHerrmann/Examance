@@ -320,7 +320,7 @@ function classifyBubble(measured: MeasuredBubble[], i: number, scan: PageScan): 
 }
 
 /** One exercise's result from its box readings. */
-function exerciseResult(
+export function exerciseResult(
   exerciseId: string,
   pageIndex: number,
   bubbleReadings: OmrBubbleReading[],
@@ -339,7 +339,8 @@ function exerciseResult(
   const questionType = answerKey?.questionType ?? 'mc';
   const isSingleAnswerMultiMark = (questionType === 'sc' || questionType === 'tf') && selectedOptions.length > 1;
   const rawConfidence: 'high' | 'ambiguous' = flaggedOptions.length > 0 || isSingleAnswerMultiMark ? 'ambiguous' : 'high';
-  const confidence = alignmentUncertain ? 'ambiguous' : rawConfidence;
+  // Without an answer key the score 0 is a stand-in, never a confident reading.
+  const confidence = alignmentUncertain || !answerKey ? 'ambiguous' : rawConfidence;
 
   const score = answerKey
     ? computeMcScore(answerKey.questionType, selectedOptions, answerKey.correctAnswers, answerKey.penalty, answerKey.maxPoints)

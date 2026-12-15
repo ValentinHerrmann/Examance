@@ -40,6 +40,8 @@ class ResultShareCreate(BaseModel):
     keep_expiry: bool = False
     # Sending again to the student's own link with a new content key: its thread sealed under that key.
     review: ReviewReseal | None = None
+    # The language of the message that carries the link (e-mail, Artemis); null keeps the stored one (slips send no message).
+    language: Literal["de", "en"] | None = None
 
 
 class ResultShareOut(BaseModel):
@@ -59,6 +61,8 @@ class ResultShareOut(BaseModel):
     review_opened_at: datetime | None = None
     review_replied_at: datetime | None = None
     review_reply_complete: bool | None = None
+    # The language the student's last message came in; null = no message sent with this link.
+    language: Literal["de", "en"] | None = None
 
 
 class SealedPayload(BaseModel):

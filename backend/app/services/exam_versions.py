@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,20 +83,31 @@ def _row(exam_id: uuid.UUID, v: ExamVersionIn) -> ExamVersion:
     )
 
 
+async def versions_with_results(exam_id: uuid.UUID, versions: Sequence[ExamVersion], db: AsyncSession) -> set[uuid.UUID]:
+    """Versions that hold results: server submissions, soft-deleted and trashed ones included; a paper without a version belongs to the first."""
+    from app.services import (
+        trash,  # trash reaches the routers' dependencies; a top-level import would cycle
+    )
+
+    held: set[uuid.UUID | None] = set(
+        await db.scalars(select(ScanSubmission.version_id).where(ScanSubmission.exam_id == exam_id).distinct())
+    )
+    held |= await trash.trashed_submission_versions(db, exam_id)
+    if None in held and versions:
+        held.add(default_version_id(versions))
+    return {vid for vid in held if vid is not None}
+
+
 async def replace_versions(
     exam: Exam, wanted: list[ExamVersionIn], db: AsyncSession
 ) -> list[ExamVersion]:
-    """Updates, adds and drops versions to match *wanted*; dropping one that holds results is a 409."""
-    current = {v.id: v for v in await fetch_exam_versions(exam.id, db)}
+    """Updates, adds and drops versions to match *wanted* (labels unique, as the schema checks); dropping one that holds results is a 409."""
+    ordered = await fetch_exam_versions(exam.id, db)
+    current = {v.id: v for v in ordered}
     wanted_ids = {v.id for v in wanted}
     dropped = [vid for vid in current if vid not in wanted_ids]
     if dropped:
-        with_results = await db.scalar(
-            select(func.count()).select_from(ScanSubmission).where(
-                ScanSubmission.version_id.in_(dropped), ScanSubmission.deleted_at.is_(None)
-            )
-        )
-        if with_results:
+        if set(dropped) & await versions_with_results(exam.id, ordered, db):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A version that holds results cannot be removed.",
@@ -105,15 +116,15 @@ async def replace_versions(
         # Its links and MC groups go with it (ON DELETE CASCADE).
         await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(dropped)))
         await db.flush()
-    taken = {v.label for vid, v in current.items() if vid not in dropped}
+    # uq_exam_versions_label is checked per row, so relabelled rows step aside first (a swap A<->B would clash).
+    relabelled = [current[v.id] for v in wanted if v.id in current and current[v.id].label != v.label]
+    for i, parked in enumerate(relabelled):
+        parked.label = f"~{i}"
+    if relabelled:
+        await db.flush()
     for v in wanted:
         row = current.get(v.id)
         if row is None:
-            if v.label in taken:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="This exam already has a version with that label.",
-                )
             db.add(_row(exam.id, v))
             continue
         row.kind = v.kind

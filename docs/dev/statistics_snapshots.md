@@ -28,10 +28,10 @@ A row never carries a pseudonym, submission id, timestamp, scan, annotation or `
   - a hybrid browser that holds no rows of the exam, unless it held some when the teacher's write marked the exam;
   - a server-mode exam whose results retention erased (`results_purged_at` on the exam response).
   The server takes a sealed record of up to 4 MB ciphertext (`ERR_STATISTICS_TOO_LARGE`); the body limit for that path is `BODY_LIMIT_STATISTICS`.
-  A hybrid browser that holds some of the results still writes (last writer wins). Pending rebuilds run at once when the tab is hidden or closed, and the results page rebuilds once on load.
+  A hybrid browser that holds some of the results still writes (last writer wins). Pending rebuilds run at once when the tab is hidden or closed, and the results page rebuilds once on load. A rebuild that fires while the tab is locked keeps the exam's "had rows" mark and runs again when the same workspace reopens.
 - **Empty results**: when a dirty rebuild finds no submission left, the teacher's own delete emptied the exam (for example "delete all results" or erasing the last student), so the record is deleted. Ungraded rows (a fresh scan) never clear it, and an empty build never overwrites a record.
 - **Retention**: the server's results purge (`services/retention.py` steps 1–2) and the local `RetentionModal` delete only results, never the record.
-- **Deleting an exam**: the delete dialogs (`stats/KeepStatisticsOption`) send the teacher's choice with `PATCH /statistics/{id}` before the delete.
+- **Deleting an exam**: the delete dialogs (`stats/KeepStatisticsOption`) send the teacher's choice with `PATCH /statistics/{id}` after each exam's delete succeeded (`analytics/deleteKeepingStatistics.ts`), so an exam whose delete failed keeps its flag.
   - The exam row goes into the trash at once, so `exam_statistics.exam_id` has **no foreign key**.
   - When the exam is erased for good (trash purge, or retention step 11 for soft-deleted exams), `services/exam_statistics.forget_exams` drops the records not marked `keep_after_exam_delete`.
   - A trash restore never does (`trash.purge(..., restored=True)`).
@@ -42,7 +42,7 @@ A row never carries a pseudonym, submission id, timestamp, scan, annotation or `
 
 - `snapshotRecords()` turns a record into stand-in exam, exercise, submission and score records (ids `stats:<exam>:<n>`). Every existing statistics function therefore reads it unchanged. It reads v1 and v2 (`READABLE_SNAPSHOT_VERSIONS`, also checked by `statisticsRepository`): a v2 exercise comes back once per version that links it and a row's label becomes the stand-in submission's `versionId`, so each paper is scored against its own version's maximum.
 - **Results page**: falls back to the record when no results are left. It then hides the CSV export and the borderline links, and offers "Delete my personal statistics".
-- **Analytics** (`lib/analytics/keptStatistics.ts`): an exam without graded results here counts through its record. Records of deleted exams are listed with a delete action.
+- **Analytics** (`lib/analytics/keptStatistics.ts`): an exam without graded results here counts through its record, and that exam's ungraded live papers (a fresh scan) are left out so no paper counts twice. Records of deleted exams are listed with a delete action.
 - **ZIP export**: `summary.pdf` (`export/examExport.ts`) uses the record when no results are left.
 - **Password archive** (`.examance`): carries the decrypted records of the exams in scope as `examStatistics`. If the records cannot be read, the backup is still made and its report says they are missing. The importer rebuilds the record from imported results and otherwise re-seals the archived one, with its exam, exercise and version ids remapped (`remapSnapshot`).
 - **Storage-mode move**: needs nothing, because the record is on the server in both modes.

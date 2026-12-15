@@ -37,6 +37,25 @@ export const AUTOSAVE_DELAY_MS = 800;
 
 const defaultMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** Autosaves with an edit waiting or a save running: a tab close or reload asks first (onDestroy's flush never runs then). */
+const unsaved = new Set<Autosave>();
+let unloadGuard = false;
+
+/** Whether any autosave still holds an unsaved edit or runs a save. */
+export function hasUnsavedAutosave(): boolean {
+  return [...unsaved].some((save) => save.busy);
+}
+
+function guardUnload(save: Autosave) {
+  if (save.busy) unsaved.add(save);
+  else unsaved.delete(save);
+  if (unloadGuard || typeof window === 'undefined') return;
+  unloadGuard = true;
+  window.addEventListener('beforeunload', (event) => {
+    if (hasUnsavedAutosave()) event.preventDefault();
+  });
+}
+
 export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = defaultMessage }: AutosaveOptions): Autosave {
   const status = writable<AutosaveStatus>(IDLE_SAVE);
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -77,22 +96,26 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = def
         await runOnce(); // NOSONAR: one save at a time by design; an edit during it saves once more
       } while (again);
       running = null;
+      guardUnload(self);
     })();
+    guardUnload(self);
     return running;
   }
 
-  return {
+  const self: Autosave = {
     subscribe: status.subscribe,
     schedule(ms = delayMs) {
       if (timer) clearTimeout(timer);
       if (running) again = true;
       else set('pending');
       timer = setTimeout(() => void flush(), ms);
+      guardUnload(self);
     },
     flush,
     async track<T>(work: Promise<T>): Promise<T> {
       tracked++;
       set('saving');
+      guardUnload(self);
       try {
         const result = await work;
         tracked--;
@@ -102,6 +125,8 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = def
         tracked--;
         set('error', message(err));
         throw err;
+      } finally {
+        guardUnload(self);
       }
     },
     get busy() {
@@ -111,4 +136,5 @@ export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = def
       if (timer) void flush();
     },
   };
+  return self;
 }

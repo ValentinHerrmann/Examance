@@ -97,12 +97,17 @@
       if (!isStale()) loaded = true;
     } catch (err) {
       console.error("Failed to load exam from DB:", err);
+      // Without a message the preview would spin forever.
+      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: err instanceof Error ? err.message : String(err) });
     }
   }
 
   /** Reloads exercises and MC groups: they may have been edited elsewhere (another tab, the library) since this page loaded, and compiling the old copies would just hit the compile cache again (issue #135). */
   async function refreshExamSources() {
     if (!exam) return;
+    // A link edit that is waiting or failed to save would be replaced by the server's older links: save first, and keep them on a failure.
+    await linksSave.flush();
+    if (get(linksSave).state === "error") return;
     const ctx = await loadExamCompileContext(exam.id, get(sessionStore).sessionKey);
     if (!ctx) return;
     exam = ctx.exam;
@@ -154,10 +159,10 @@
     if (!exam) return;
     if (kind === "retake") {
       // The dialog reads the saved links: flush the open edits first, and never open it on a failed save (the reload would drop them).
-      try {
-        await linksSave.track(writeExerciseLinks());
-      } catch (err) {
-        versionError = err instanceof Error ? err.message : String(err);
+      await linksSave.flush();
+      const saved = get(linksSave);
+      if (saved.state !== "saved") {
+        versionError = saved.error || translate("exam.page.exerciseLinks.saveFailed");
         return;
       }
       await retakeDialog?.open(exam);
@@ -268,11 +273,11 @@
     return computeExamItems(examItems, exercises, mcGroups);
   }
 
-  /** The Exercises tab saves at once; its header shows the status (issue #228). */
-  const linksSave = createAutosave({ run: async () => {}, message: () => translate("exam.page.exerciseLinks.saveFailed") });
+  /** The Exercises tab saves at once; its header shows the status (issue #228). One save at a time, the next one with the newest links: overlapping PATCHes could land out of order and revert an edit (#458). */
+  const linksSave = createAutosave({ run: writeExerciseLinks, message: () => translate("exam.page.exerciseLinks.saveFailed") });
 
-  async function saveExerciseLinks() {
-    await linksSave.track(writeExerciseLinks()).catch((err) => console.error("Failed to save exercise links:", err));
+  function saveExerciseLinks(): Promise<void> {
+    return linksSave.flush();
   }
 
   async function writeExerciseLinks() {
@@ -284,21 +289,21 @@
     examItems = items.get(activeVersionId) ?? examItems;
 
     try {
-      // One transaction: this is a delete-then-reinsert of the exam's entire link set, and an interruption between the two would leave the exam with zero exercises and zero MC groups.
-      await db.transaction("rw", [db.examExercises, db.examMcGroups], async () => {
-        await db.examExercises.where("examId").equals(currentExamId).delete();
-        await db.examExercises.bulkPut(examExerciseRecords);
-        // Groups after the links: exam_exercises rows reference them.
-        await db.examMcGroups.where("examId").equals(currentExamId).delete();
-        if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
-      });
-    } catch (err) {
-      throw new Error("Failed to update local exercise links", { cause: err });
-    }
-
-    try {
       // silentError: the failure shows in the tab's save status, and the global HTTP error modal on top of an autosave is pure noise.
       await api.patch(`/exams/${currentExamId}`, body, { silentError: true });
+      // The local mirror follows the server only after it accepted the links, so a failed save leaves both on the old state (#458).
+      try {
+        // One transaction: this is a delete-then-reinsert of the exam's entire link set, and an interruption between the two would leave the exam with zero exercises and zero MC groups.
+        await db.transaction("rw", [db.examExercises, db.examMcGroups], async () => {
+          await db.examExercises.where("examId").equals(currentExamId).delete();
+          await db.examExercises.bulkPut(examExerciseRecords);
+          // Groups after the links: exam_exercises rows reference them.
+          await db.examMcGroups.where("examId").equals(currentExamId).delete();
+          if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
+        });
+      } catch (err) {
+        throw new Error("Failed to update local exercise links", { cause: err });
+      }
       const added = examExerciseRecords.map((r) => r.exerciseId).filter((id) => !linkedIds.has(id));
       linkedIds = new Set(examExerciseRecords.map((r) => r.exerciseId));
       void askToShareAdded(exam?.isShared, [...new Set(added)]);

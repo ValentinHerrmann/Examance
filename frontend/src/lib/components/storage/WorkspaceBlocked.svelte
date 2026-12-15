@@ -61,7 +61,12 @@
   let losesLocalResults = $derived((summary?.localResults ?? 0) > 0);
 
   onMount(async () => {
-    summary = await describeWorkspace();
+    try {
+      summary = await describeWorkspace();
+    } catch (err) {
+      // Without a summary the page names no owner, which still offers both ways out.
+      console.warn('Workspace could not be described:', err);
+    }
   });
 
   async function handleReset() {

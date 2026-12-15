@@ -52,6 +52,13 @@ describe('matchRows', () => {
     expect(picked.map((x) => x.studentId)).toEqual(['a', null, 'c', null]);
   });
 
+  it('drops a hand pick of a student another row already holds (#467)', () => {
+    // Regression: two rows could be picked for one student, and the later row overwrote the earlier one's grade.
+    const rows = parseGradeTable('Max Muster 2\nUnknown Person 3\nOther Person 4\nThird Person 5', symbols).rows;
+    const picked = matchRows(rows, members, new Map([[2, 'a'], [3, 'b'], [4, 'b']]));
+    expect(picked.map((x) => x.studentId)).toEqual(['a', null, 'b', null]);
+  });
+
   it('uses the number to tell same-named students apart, but never over a different name', () => {
     const rows = parseGradeTable('3 Kim Lee 2\n4 Kim Lee 3\n1 Berg Anna 1', symbols).rows;
     expect(matchRows(rows, members).map((x) => x.studentId)).toEqual(['c', 'd', null]);

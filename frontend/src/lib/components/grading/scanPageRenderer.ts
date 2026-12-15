@@ -11,11 +11,15 @@ export async function openScanPdf(bytes: Uint8Array, stale: () => boolean): Prom
   const pdfjsLib = await loadPdfjs();
   const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
   const sizes: { w: number; h: number }[] = [];
-  if (!stale()) {
-    for (let i = 1; i <= doc.numPages; i++) {
+  try {
+    for (let i = 1; i <= doc.numPages && !stale(); i++) {
       const viewport = scanViewport(await doc.getPage(i), PDF_RENDER_SCALE);
       sizes.push({ w: viewport.width, h: viewport.height });
     }
+  } catch (err) {
+    // A page that does not open must not leave the document (and its worker memory) behind (#461).
+    void doc.loadingTask.destroy();
+    throw err;
   }
   if (!stale()) return { doc, sizes };
   void doc.loadingTask.destroy();

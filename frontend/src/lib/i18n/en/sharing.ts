@@ -30,6 +30,7 @@ export const sharing: Translations['sharing'] = {
         copiesPrintHint: 'Print double-sided, flipping on the long edge, or as a booklet: every page shows the cut line at its outer corner (top right on odd pages, top left on even ones), so the whole stack can be cut at once with a guillotine. Every copy fills whole sheets (on older exams without page codes a copy with an odd page count gets a blank page), so every copy starts on a new sheet.',
         copiesBookletHint: 'Booklets: the copies are arranged the way you chose in the print plan. Cut the corner through the folded stack; the cut line sits at the outer top corner of every page. On A3 sheets arranged by Examance, marks at the top and bottom middle show the fold.',
         compiling: 'Compiling the exam …',
+        noExamPdf: 'The exam sheet could not be loaded, so no copies were made.',
         copiesTitle: 'Exam copies',
         idDuplicates: 'These students share an ID, so the page codes could not tell them apart: {names}. Give each their own ID.',
         idMissing: 'Without an ID only the cover pages of these students carry their code; their other pages are matched by order: {names}.',

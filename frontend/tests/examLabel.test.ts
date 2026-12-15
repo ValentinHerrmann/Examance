@@ -50,6 +50,9 @@ describe('date and working time', () => {
     expect(parseDurationMinutes('3 Tage')).toBeNull();
     expect(parseDurationMinutes('30 mins')).toBeNull();
     expect(parseDurationMinutes('37,5 Min')).toBeNull();
+    // Regression (#476): float error (1.1 * 60) rejected these.
+    expect(parseDurationMinutes('1,1 Std')).toBe(66);
+    expect(parseDurationMinutes('0,7 h')).toBe(42);
     expect(splitLegacyDatum('20.05.2025 (30 Min)')).toEqual({ datum: '20.05.2025', durationMinutes: 30 });
     expect(splitLegacyDatum('20.05.2025 (2 Schulstunden)')).toEqual({ datum: '20.05.2025 (2 Schulstunden)', durationMinutes: null });
     expect(splitLegacyDatum('20.05.2025')).toEqual({ datum: '20.05.2025', durationMinutes: null });

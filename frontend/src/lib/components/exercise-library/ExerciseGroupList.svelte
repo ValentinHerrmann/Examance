@@ -2,7 +2,8 @@
   import type { ExerciseRecord } from "#lib/db/schema";
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { usageKey, type ExamUsageEntry } from "#lib/exercise-library/examUsage";
-  import { getGroupRepresentative, groupExercises, groupFlags, groupIsShared, variantPoints, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { getGroupRepresentative, groupExercises, groupFlags, groupIsShared, type ExerciseGroup } from "#lib/exercise-library/groupExercises";
+  import { variantPoints } from "#lib/latex/scoreParser";
   import { sectionByFlags, type ListSection } from "#lib/utils/listSections";
   import { sectionOpenState, setSectionOpen } from "#lib/stores/listSections";
   import FavoriteToggle from "#lib/components/common/FavoriteToggle.svelte";
@@ -364,7 +365,7 @@
             {@const latestVer = vMembers[0]?.version || 1}
             <span class={variantPillBase}>
               {vKey} <strong>v{latestVer}</strong>
-              {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0]) })}{/if}
+              {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
             </span>
           {/each}
         {/snippet}
@@ -377,7 +378,7 @@
                   {vKey}
                 </span>
                 {#if vMembers[0]}
-                  <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0]) })}</Badge>
+                  <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
                 {/if}
                 {#if own}{@render usageLine(group, vKey, own)}{/if}
               </div>

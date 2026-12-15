@@ -8,9 +8,16 @@
   import { exerciseParts, hasPartValues, partOverrideKey } from "#lib/grading/partScores";
   import { exerciseTag, resetExercise, resetPart, setPart, setTotal } from "#lib/grading/scoreEdits";
   import { reviewStore } from "#lib/grading/reviewStore";
+  import { isMcQuestion } from "#lib/grading/mcScore";
+  import { mcCheckOwnsScore } from "#lib/grading/mcBoxOptions";
   import { sendReviewReply } from "#lib/sharing/reviewService";
   import ReviewThread from "./ReviewThread.svelte";
   import ScoreRow from "./ScoreRow.svelte";
+
+  function readonlyReason(ex: ExerciseRecord, locked: boolean): string | undefined {
+    if (locked) return $t("grading.scoreEntry.mcReadonly");
+    return exerciseParts(ex).length > 0 ? $t("grading.scoreEntry.sumOfParts") : undefined;
+  }
 
   interface Props {
     examId: string;
@@ -48,6 +55,8 @@
   <div class="flex flex-col gap-4">
     {#each exercises as ex (ex.id)}
       {@const parts = $gradingStore.partInputs[ex.id]}
+      <!-- As in ScoreEntry: an MC score the MC check owns changes only there (#461). -->
+      {@const locked = isMcQuestion(ex) && mcCheckOwnsScore(ex, $gradingStore.mcState[ex.id]?.omrMeta)}
       {#if objected(ex.id)}
         <div class="flex flex-col gap-2">
           <div class="overflow-hidden rounded-md border border-line"><ScoreRow
@@ -55,7 +64,8 @@
             max={ex.maxPoints}
             active={false}
             manual={!!$gradingStore.manualOverride[ex.id] && !hasPartValues(parts)}
-            readonlyReason={exerciseParts(ex).length > 0 ? $t("grading.scoreEntry.sumOfParts") : undefined}
+            readonlyReason={readonlyReason(ex, locked)}
+            resettable={!locked}
             inputId={`review-score-${ex.id}`}
             onSelect={() => {}}
             onValue={(v) => setTotal(ex, v)}

@@ -22,8 +22,8 @@ import { openReviewPart, sanitizeObjection, sanitizeReply, sealReviewPart, share
 import { allAnswered, threadAnswerItems } from './reviewStatus';
 import { republishShare, type Republished } from './shareService';
 
-/** Students are addressed in German unless the teacher says otherwise; the UI language does not decide it. */
-const MAIL_LANGUAGE: Locale = 'de';
+/** The reply mail's language when the link went out without a message (slips): German, as on the send form; never the UI language. */
+const DEFAULT_MAIL_LANGUAGE: Locale = 'de';
 
 interface ExamReviews {
   examId: string;
@@ -290,7 +290,7 @@ async function mailReply(pending: PendingMail): Promise<boolean> {
 }
 
 function pendingMailOf(share: ResultShareInfo, published: Republished, studentKey: string): PendingMail {
-  return { context: { examId: loaded?.examId ?? '', examTitle: published.examTitle, expiresAt: new Date(share.expiresAt), language: MAIL_LANGUAGE }, student: published.student, studentKey, url: shareUrl(location.origin, published.link) };
+  return { context: { examId: loaded?.examId ?? '', examTitle: published.examTitle, expiresAt: new Date(share.expiresAt), language: share.language ?? DEFAULT_MAIL_LANGUAGE }, student: published.student, studentKey, url: shareUrl(location.origin, published.link) };
 }
 
 /** The submission's gradable items (of its version) with their current points. */

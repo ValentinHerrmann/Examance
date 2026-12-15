@@ -438,7 +438,7 @@ async function importReviews(ctx: ApplyContext, remapSubmission: (id: string) =>
 /** Students, submissions and scores go where the account keeps them: this browser in hybrid mode (through the repositories), the server in all-server mode. Server writes are direct, so a rejection is reported here instead of disappearing into the offline queue. */
 async function importResults(ctx: ApplyContext): Promise<void> {
   const { payload } = ctx;
-  // Submissions of an exam that got a fresh id get fresh ids too: their archived ids may belong to another account's exam on this server (a 409 that used to vanish into the offline queue). Submissions of an exam that kept its id keep theirs, so re-importing one's own backup upserts.
+  // Copies chosen in the conflict dialog were re-id'd by `applyResolutions`; this covers ids the server substituted. Submissions of an exam that got a fresh id get fresh ids too: their archived ids may belong to another account's exam on this server (a 409 that used to vanish into the offline queue). Submissions of an exam that kept its id keep theirs, so re-importing one's own backup upserts.
   const submissionIdMap = new Map<string, string>();
   for (const sub of asList(payload.submissions)) {
     if (ctx.remap(sub.examId) !== sub.examId) submissionIdMap.set(sub.id, crypto.randomUUID());

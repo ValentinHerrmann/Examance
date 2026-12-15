@@ -71,4 +71,23 @@ describe('WorkerPool', () => {
     workers[0].reply('answer for a');
     await expect(Promise.all(tasks)).resolves.toEqual(['answer for a', 'answer for b']);
   });
+
+  // Regression (#462): terminate() left queued and in-flight tasks pending, so a scan upload hung after leaving the page.
+  it('rejects in-flight, queued and later tasks once terminated', async () => {
+    const { pool, workers } = makePool();
+    const tasks = ['a', 'b', 'c'].map((r) => pool.dispatch(r));
+    pool.terminate();
+    for (const task of tasks) await expect(task).rejects.toThrow('terminated');
+    expect(workers.every((w) => w.terminated)).toBe(true);
+    await expect(pool.dispatch('d')).rejects.toThrow('terminated');
+  });
+
+  it('fails a task whose reply cannot be deserialised', async () => {
+    const { pool, workers } = makePool();
+    pool.downgradePoolSize(1);
+    const task = pool.dispatch('a');
+    workers[0].dispatchEvent(new MessageEvent('messageerror'));
+    await expect(task).rejects.toThrow();
+  });
 });
+

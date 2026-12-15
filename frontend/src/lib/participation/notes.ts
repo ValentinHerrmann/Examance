@@ -3,6 +3,7 @@ import type { GradingScheme, ParticipationNoteRecord, ParticipationNoteVersion, 
 import { formatGrade } from '#lib/gradebook/scales';
 import { compareCodeUnits } from '#lib/utils/compare';
 import { compareText } from '#lib/utils/listSort';
+import { round2 } from '#lib/utils/decimals';
 
 /** The fields a teacher types; everything else of a note is bookkeeping. */
 export type NoteFields = Pick<ParticipationNoteRecord, 'date' | 'symbol' | 'value' | 'tendency' | 'comment'>;
@@ -84,7 +85,7 @@ export function suggestion(notes: readonly ParticipationNoteRecord[], scheme: Pi
     return { value: thresholdValue(sum, scheme), count, belowMin, points: sum };
   }
   const values = live.map((n) => noteValue(n, scheme)).filter((v): v is number => v !== null);
-  const value = values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100 : null;
+  const value = values.length ? round2(values.reduce((a, b) => a + b, 0) / values.length) : null;
   return { value, count, belowMin, points: null };
 }
 

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
 import time
 import uuid
@@ -11,6 +10,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from app.config import settings
+from app.services.tokens import sha256_hex
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
@@ -250,7 +250,7 @@ async def reserve_daily_quota(
 ) -> DailyReservation | None:
     """Reserve *amount* of the account's quota for the current UTC day, atomically, so parallel requests cannot all pass; None (nothing kept) when it would exceed *limit*. The key holds a SHA-256 of the account id, never the id itself. The one daily-quota helper (issue #299)."""
     day = (now or datetime.now(tz=UTC)).date().isoformat()
-    account_hash = hashlib.sha256(str(account_id).encode("ascii")).hexdigest()
+    account_hash = sha256_hex(str(account_id))
     reservation = DailyReservation(f"{prefix}{account_hash}:{day}", amount)
     if await incr(reservation.key, _DAY_SECONDS, amount) > limit:
         await reservation.release()

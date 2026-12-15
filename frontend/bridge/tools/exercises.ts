@@ -5,7 +5,7 @@ import { draftPenalty, MC_DEFAULT_PENALTY, mcAnswerKey, mcBodyError, withoutMeta
 import { isMcQuestion } from '#lib/grading/mcScore';
 import { mapComments, MC_MAX_OPTIONS, parseMcOptions, printedMcOptions } from '#lib/latex/mcOptions';
 import { loadLocale, translateIn } from '#lib/i18n';
-import { variantPoints } from '#lib/exercise-library/groupExercises';
+import { variantPoints } from '#lib/latex/scoreParser';
 import { newTrashGroup, trashHeaders } from '#lib/trash/group';
 import { answer, changesOf, has, idPart, READ_TOOL, type ToolContext } from './common';
 
@@ -233,7 +233,7 @@ export function registerExerciseTools(ctx: ToolContext): void {
     'exercise_group_update',
     {
       title: 'Update an exercise group',
-      description: 'Changes name, topic, grade or subject of every variant of a group at once, or marks the group as favourite or archived (archived groups are hidden in the library, not deleted).',
+      description: 'Changes name, topic, grade or subject of every variant of a group at once (an empty string clears topic, grade or subject; omit a field to keep it), or marks the group as favourite or archived (archived groups are hidden in the library, not deleted).',
       inputSchema: { group_id: z.string(), name: content.name.optional(), topic_tag: content.topic_tag, grade: content.grade, subject: content.subject, favorite: z.boolean().optional(), archived: z.boolean().optional() },
     },
     ({ group_id, favorite, ...changes }) =>

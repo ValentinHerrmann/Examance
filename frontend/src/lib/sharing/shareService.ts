@@ -17,6 +17,7 @@ import { translate } from '#lib/i18n';
 import { formatStudentName } from '#lib/utils/studentQr';
 import { buildReviewItems } from './reviewItems';
 import { classStatsAvailable, shareClassInfo } from './classInfo';
+import { stopsRun } from './delivery';
 import { keepObjection } from './reviewRecord';
 import { openRun, latestDeliveries, sessionKeys, type SendOptions, type ShareListing, type ShareOutcome, type ShareProgress } from './sendRun';
 import { lookupSecret, openWithKey, resealShare, unwrapShareKey, type ReviewItem, type ShareHeader, type ShareLink } from './shareCrypto';
@@ -190,7 +191,7 @@ export async function shareResults(request: ShareRequest, progress: ShareProgres
           beforeKeep: (old) => keptBeforeReplace(request.examId, old, row?.submissionId, key, recipient.name, warnings, [...threads.values()]),
         });
       },
-      { only: new Set(bySubmission.keys()), progress: (done, total) => progress(run.loopPhase, done, total), reviewPrint: shareReviewOptions(request.reviewPrint) }
+      { only: new Set(bySubmission.keys()), progress: (done, total) => progress(run.loopPhase, done, total), reviewPrint: shareReviewOptions(request.reviewPrint), stopOn: stopsRun }
     ))
   );
   progress(run.loopPhase, bySubmission.size, bySubmission.size);

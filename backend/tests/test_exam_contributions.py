@@ -1,6 +1,7 @@
 """Exam proposals (issue #251, docs/dev/exam_sharing.md): a fork's picked parts reach the parent's author only as an immutable snapshot; accepting writes only the author's rows, keeps graded links in place and leaves the contributor's rows alone."""
 from __future__ import annotations
 
+import base64
 import uuid
 from typing import Any
 
@@ -286,3 +287,40 @@ async def test_a_taken_removal_and_order_leave_the_original(setup) -> None:
     done = await a.post(f"{PROPOSALS}/{sent['id']}/accept", json={"mode": "in_place", "removed_ids": [ex["id"]]})
     assert done.status_code == 200, done.text
     assert [e["id"] for e in (await a.get(f"{EXAMS}/{exam['id']}")).json()["exercises"]] == [second["id"]]
+
+
+@pytest.mark.asyncio
+async def test_a_proposed_logo_can_be_viewed_and_accepted(setup) -> None:
+    # Regression (#452): the deferred logo bytes were lazy-loaded in an async session and failed with 500.
+    a, b, exam = setup["a"], setup["b"], setup["exam"]
+    fork = await _fork(b, exam["id"])
+    png = b"\x89PNG\r\n\x1a\n" + b"proposed-logo"
+    put = await b.put(f"{EXAMS}/{fork['id']}/logo", json={"mode": "custom", "content_b64": base64.b64encode(png).decode()})
+    assert put.status_code == 200, put.text
+    sent = await _propose(b, fork["id"])
+    logo = await a.get(f"{PROPOSALS}/{sent['id']}/logo")
+    assert logo.status_code == 200, logo.text
+    assert logo.content == png
+    done = await a.post(f"{PROPOSALS}/{sent['id']}/accept", json={"mode": "in_place", "fields": ["logo"]})
+    assert done.status_code == 200, done.text
+    assert (await a.get(f"{EXAMS}/{exam['id']}/logo/file")).content == png
+
+
+@pytest.mark.asyncio
+async def test_a_trashed_original_keeps_its_proposals_for_a_restore(setup) -> None:
+    """Regression for issue #475: deleting the original silently erased the pending proposals sent to it."""
+    a, b, exam = setup["a"], setup["b"], setup["exam"]
+    state = await _changed_fork(a, b, exam)
+    sent = await _propose(b, state["fork"]["id"])
+    assert (await a.delete(f"{EXAMS}/{exam['id']}")).status_code == 204
+    assert (await a.get(f"{PROPOSALS}/{sent['id']}")).status_code == 404
+
+    (group,) = (await a.get("/api/v1/trash")).json()["groups"]
+    restored = await a.post(f"/api/v1/trash/{group['group_id']}/restore")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["skipped"] == []
+    assert restored.json()["restored"]["exam_contributions"] == 1
+    detail = (await a.get(f"{PROPOSALS}/{sent['id']}")).json()
+    assert detail["status"] == "pending"
+    assert detail["header"]["topic"] == "Brüche besser"
+    assert sorted(p["latex_body"] for p in detail["parts"]) == ["\\BE Teil A besser", "\\BE Zusatz"]

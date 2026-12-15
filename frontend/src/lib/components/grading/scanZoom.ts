@@ -3,6 +3,7 @@
 import { tick } from "svelte";
 import { get } from "svelte/store";
 import { gradingStore } from "#lib/grading/gradingStore";
+import { round2 } from "#lib/utils/decimals";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 4.0;
@@ -22,7 +23,13 @@ export interface ZoomView {
   fitTarget?: () => { page: number; size: { w: number; h: number } } | null;
 }
 
-const clampZoom = (z: number, min = MIN_ZOOM) => Math.min(MAX_ZOOM, Math.max(min, Math.round(z * 100) / 100));
+const clampZoom = (z: number, min = MIN_ZOOM) => Math.min(MAX_ZOOM, Math.max(min, round2(z)));
+/** Zoom change of one ctrl+wheel event: a mouse notch is one step, a trackpad pinch (many tiny pixel deltas) zooms in proportion instead of a full step per event. */
+export function wheelZoomStep(e: Pick<WheelEvent, "deltaY" | "deltaMode">): number {
+  if (e.deltaY === 0) return 0;
+  const size = e.deltaMode === 0 ? Math.min(STEP, Math.max(0.01, Math.abs(e.deltaY) / 400)) : STEP;
+  return e.deltaY < 0 ? size : -size;
+}
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -64,7 +71,7 @@ export class ScanZoom {
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      gradingStore.setZoomScale(clampZoom(get(gradingStore).zoomScale + (e.deltaY < 0 ? STEP : -STEP)));
+      gradingStore.setZoomScale(clampZoom(get(gradingStore).zoomScale + wheelZoomStep(e)));
     };
     node.addEventListener("wheel", onWheel, { passive: false });
     return { destroy: () => node.removeEventListener("wheel", onWheel) };

@@ -1,0 +1,32 @@
+[
+  { "name": "empty", "latex": "", "score": 0 },
+  { "name": "units", "latex": "\\begin{Aufgabe}{T}\nA \\BE \\BE \\hBE \\qBE\n\\end{Aufgabe}", "score": 2.75 },
+  { "name": "lmulti counts one point", "latex": "\\LoesungMulti[2]{\n\\Lmulti{a}\n\\multi{b}\n\\Lmulti{c}\n}", "score": 2 },
+  { "name": "commented unit is ignored", "latex": "A \\BE % \\BE\n% \\BE", "score": 1 },
+  { "name": "escaped percent is not a comment", "latex": "50\\% \\BE", "score": 1 },
+  { "name": "line break before a comment", "latex": "a & b \\\\% \\BE\n\\BE", "score": 1 },
+  { "name": "aufgabe option wins", "latex": "\\begin{Aufgabe}[6]{T}\n\\BE\n\\end{Aufgabe}", "score": 6 },
+  { "name": "FestePunkte wins", "latex": "\\begin{Aufgabe}{T}\n\\FestePunkte{6}\n\\BE\n\\end{Aufgabe}", "score": 6 },
+  { "name": "decimal comma", "latex": "\\FestePunkte{2,5}\n\\BE", "score": 2.5 },
+  { "name": "last FestePunkte wins", "latex": "\\FestePunkte{3}\n\\FestePunkte{4}", "score": 4 },
+  { "name": "fixed zero", "latex": "\\FestePunkte{0}\n\\BE \\BE", "score": 0 },
+  { "name": "negative fixed is clamped", "latex": "\\FestePunkte{-3}\n\\BE", "score": 0 },
+  { "name": "not a number falls back to units", "latex": "\\FestePunkte{abc}\n\\BE", "score": 1 },
+  { "name": "commented FestePunkte is ignored", "latex": "% \\FestePunkte{9}\n\\BE", "score": 1 },
+  {
+    "name": "part fixed scores replace their units",
+    "latex": "\\begin{Aufgabe}{T}\nIntro \\BE\n\\begin{Teilaufgabe}[3]{a}\n\\BE\n\\end{Teilaufgabe}\n\\begin{Teilaufgabe}{b}\n\\FestePunkte{1,5}\n\\BE \\BE\n\\end{Teilaufgabe}\n\\begin{Teilaufgabe}{c}\n\\hBE\n\\end{Teilaufgabe}\n\\end{Aufgabe}",
+    "score": 6
+  },
+  {
+    "name": "part FestePunkte does not fix the exercise",
+    "latex": "\\begin{Teilaufgabe}{a}\n\\FestePunkte{2}\n\\end{Teilaufgabe}\n\\BE",
+    "score": 3
+  },
+  {
+    "name": "exercise fixed score beats parts",
+    "latex": "\\begin{Aufgabe}[10]{T}\n\\begin{Teilaufgabe}[3]{a}\n\\end{Teilaufgabe}\n\\end{Aufgabe}",
+    "score": 10
+  },
+  { "name": "word boundary", "latex": "\\BEx \\BE", "score": 1 }
+]

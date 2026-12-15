@@ -63,7 +63,7 @@ export async function loadExamData(id: string, ctx: ExamLoadContext, target: Exa
 
 /** The server copy, mirrored into Dexie. False when the run went stale; throws when the server cannot answer. */
 async function loadFromServer(id: string, ctx: ExamLoadContext, target: ExamLoadTarget): Promise<boolean> {
-  const { key, isStale } = ctx;
+  const { isStale } = ctx;
   const remoteExam = (await api.get(`/exams/${id}`)) as any;
   if (isStale()) return false;
   target.exam = mapApiToExamRecord(remoteExam);
@@ -79,13 +79,8 @@ async function loadFromServer(id: string, ctx: ExamLoadContext, target: ExamLoad
     target.allMcGroups = await loadLocalMcGroups(id);
     if (isStale()) return false;
   }
-  if (remoteExercises.length > 0) {
-    if (!(await mirrorExercises(id, remoteExercises, groupsAreAuthoritative, ctx))) return false;
-  } else {
-    const localExs = await loadExamExercisesEncrypted(id, key);
-    if (isStale()) return false;
-    if (localExs.length > 0) target.allExercises = localExs;
-  }
+  // An empty list is the server's answer too: stale local links would otherwise show and a later save could re-add them.
+  if (!(await mirrorExercises(id, remoteExercises, groupsAreAuthoritative, ctx))) return false;
   target.isLocalFallback = false;
   return true;
 }

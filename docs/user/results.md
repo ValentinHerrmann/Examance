@@ -33,7 +33,7 @@ Fixed labels (grades, grade names, ranges) are grey; values that change while yo
 
 ### Key figures {#figures}
 
-The tiles above the charts show the class **average grade**, the **pass rate**, the **average score** and the **mean**, **median** and **standard deviation** of the percentages. The **ⓘ** on each tile explains the figure. Average grade, average points, average percentage and median are tinted in the colour of the grade they correspond to.
+The tiles above the charts show the class **average grade**, the **pass rate** (grade 4 or better; on a 0–15 point key 5 points or more; empty for other keys), the **average score** and the **mean**, **median** and **standard deviation** of the percentages. The **ⓘ** on each tile explains the figure. Average grade, average points, average percentage and median are tinted in the colour of the grade they correspond to.
 
 ### Borderline cases {#borderline}
 
@@ -52,7 +52,7 @@ Submissions where not every exercise is graded yet are included with a **provisi
 
 ### Download charts {#charts-download}
 
-The **SVG**, **PDF** and **PNG** buttons download each chart with a transparent background and dark text, ready for a light page or a slide. SVG and PDF are vector graphics; PNG is rendered at 8K (7680 × 4320).
+The **SVG**, **PDF** and **PNG** buttons download each chart with a transparent background and dark text, ready for a light page or a slide. SVG and PDF are vector graphics; PNG is rendered at 8K (7680 × 4320), on iPads and other devices with little memory at 4K (3840 × 2160).
 
 ## Export results {#export}
 

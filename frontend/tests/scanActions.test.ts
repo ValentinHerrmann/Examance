@@ -105,6 +105,15 @@ describe('scan split and delete (issue #292)', () => {
     expect(await studentRepository.getByExamId(EXAM, key)).toHaveLength(0);
   });
 
+  // Regression (#466): the Overview's "delete all scans" deleted students entered on the Students page too.
+  it('keeps a student from the class list even when the caller does not say so', async () => {
+    const student = { examId: EXAM, pseudonymHmac: HMAC, pseudonymVersion: 2, fallbackCode: 'X', fromList: true, piiCt: new Uint8Array([0]), piiIv: new Uint8Array(12) } as StudentRecord;
+    await studentRepository.save(student, key);
+    await deleteScans(EXAM, [item], { group: 'g-1', key });
+    expect(await submissionRepository.getByExamId(EXAM, key)).toHaveLength(0);
+    expect(await studentRepository.getByExamId(EXAM, key)).toHaveLength(1);
+  });
+
   it('all-server: a failed second-part save is never queued and the original is not shrunk', async () => {
     storagePolicyStore.setPolicy({ storageMode: 'all-server', latexCompilation: 'server' });
     offlineQueue.set([]);

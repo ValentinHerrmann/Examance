@@ -179,7 +179,7 @@
 
         {#snippet preview()}
           {#if exam.datum || exam.createdAt}
-            <span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt)}</span>
+            <span class={previewPill}>{exam.datum || $fmt.date(exam.createdAt ?? "")}</span>
           {/if}
         {/snippet}
 

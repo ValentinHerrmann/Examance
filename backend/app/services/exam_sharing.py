@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
@@ -29,11 +28,13 @@ from app.services import fork_network
 from app.services.exam_copy import (
     EXAM_HEADER_FIELDS,
     ExamStructure,
+    KeptLink,
     KeyMapper,
     VersionSpec,
     apply_structure,
     clone_exam_structure,
     copy_logo_override,
+    relink_kept,
     structure_of,
 )
 from app.services.exam_merge import LOGO_FIELD, merge_structure, rekey
@@ -42,7 +43,8 @@ from app.services.exam_queries import (
     fetch_exercises_for_exams,
     fetch_mc_groups_for_exams,
 )
-from app.services.exam_versions import fetch_versions_for_exams
+from app.services.exam_versions import fetch_versions_for_exams, versions_with_results
+from app.services.tokens import sha256_hex
 
 # What a fork carries and the fingerprint covers besides the structure; every other `Exam` column is identity, results, share state, provenance or the owner's organisation (a test classifies each).
 EXAM_CONTENT_FIELDS = ("title", *EXAM_HEADER_FIELDS, "extra_notes")
@@ -50,21 +52,6 @@ EXAM_CONTENT_FIELDS = ("title", *EXAM_HEADER_FIELDS, "extra_notes")
 EXAM_NETWORK = fork_network.Columns(
     id=Exam.id, teacher_id=Exam.teacher_id, parent=Exam.copied_from_exam_id, root=Exam.network_root_id
 )
-
-
-def owner_may_share() -> ColumnElement[bool]:
-    """The exam's owner is approved, may share and has not paused. Correlated on exams only."""
-    return (
-        select(Teacher.id)
-        .where(
-            Teacher.id == Exam.teacher_id,
-            Teacher.allow_exercise_sharing.is_(True),
-            Teacher.sharing_paused.is_(False),
-            Teacher.approved_at.is_not(None),
-        )
-        .correlate(Exam)
-        .exists()
-    )
 
 
 def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
@@ -75,7 +62,7 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
         Exam.is_public.is_(True),
         Exam.deleted_at.is_(None),
         Exam.teacher_id != viewer.id,
-        owner_may_share(),
+        ex_sharing.owner_may_share(Exam.teacher_id),
     )
 
 
@@ -150,7 +137,12 @@ def exam_fingerprint(parts: ExamParts) -> str:
     for ex, *_ in parts.rows:
         item_key[str(ex.id)] = f"x:{parts.fingerprints.get(ex.id, '')}"
     payload = {
-        "fields": {name: _jsonable(getattr(exam, name)) for name in EXAM_CONTENT_FIELDS},
+        # latex_titles only when on, so fingerprints from before the switch (#470) stay valid.
+        "fields": {
+            name: _jsonable(getattr(exam, name))
+            for name in EXAM_CONTENT_FIELDS
+            if name != "latex_titles" or exam.latex_titles
+        },
         "versions": sorted(
             [
                 [v.kind, v.label, v.order_index, v.datum or "",
@@ -170,10 +162,10 @@ def exam_fingerprint(parts: ExamParts) -> str:
             ]
             for ex, order, gid, sidx, vid in parts.rows
         ),
-        "logo": [parts.logo.mode, ex_sharing.sha256_hex(parts.logo.content or b"")] if parts.logo else None,
+        "logo": [parts.logo.mode, sha256_hex(parts.logo.content or b"")] if parts.logo else None,
     }
     data = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+    return sha256_hex(data)
 
 
 async def fingerprints_of(exams: Sequence[Exam], db: AsyncSession) -> dict[uuid.UUID, str]:
@@ -393,7 +385,7 @@ class ExamPlan:
 
 
 def _logo_key(logo: ExamLogo | None) -> tuple[str, str] | None:
-    return (logo.mode, ex_sharing.sha256_hex(logo.content or b"")) if logo else None
+    return (logo.mode, sha256_hex(logo.content or b"")) if logo else None
 
 
 async def graded_exercise_ids(exam_id: uuid.UUID, db: AsyncSession) -> set[uuid.UUID]:
@@ -559,17 +551,11 @@ class VersionPlan:
 async def _pair_versions(
     target: ExamParts, specs: Sequence[VersionSpec], db: AsyncSession, with_submissions: set[uuid.UUID]
 ) -> VersionPlan:
-    """Kind and label pair the structure's versions with the target's. A version with submissions (server rows, or *with_submissions* from the browser in hybrid mode) is never dropped."""
+    """Kind and label pair the structure's versions with the target's. A version with submissions (server rows, trashed ones included, or *with_submissions* from the browser in hybrid mode) is never dropped."""
     by_key = {(v.kind, v.label): v for v in target.versions}
     paired = {v.key: by_key[(v.kind, v.label)].id for v in specs if (v.kind, v.label) in by_key}
     taken = set(paired.values())
-    with_results = with_submissions | set(
-        await db.scalars(
-            select(ScanSubmission.version_id)
-            .where(ScanSubmission.exam_id == target.exam.id)
-            .distinct()
-        )
-    )
+    with_results = with_submissions | await versions_with_results(target.exam.id, target.versions, db)
     unpaired = [v.id for v in target.versions if v.id not in taken]
     return VersionPlan(
         paired=paired,
@@ -587,12 +573,18 @@ async def rebuild_exam(
     keep: set[uuid.UUID],
     keep_versions: set[uuid.UUID],
 ) -> None:
-    """Rebuild *target*'s versions, MC groups and links from *structure*: the one keeper for exam resync and accepted exam proposals. Versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the structure no longer has stays untouched; links of *keep* (graded) exercises the structure no longer places come back where they were. Never touches results."""
+    """Rebuild *target*'s versions, MC groups and links from *structure*: the one keeper for exam resync and accepted exam proposals. Versions are matched by kind and label and updated in place; a version with submissions (client *keep_versions* plus server rows) is never deleted, and one the structure no longer has stays untouched; links of *keep* (graded) exercises the structure no longer places come back after their version's last item, still in their MC block. Never touches results."""
     exam = target.exam
     old_links = list(await db.scalars(select(ExamExercise).where(ExamExercise.exam_id == exam.id)))
-    restore = [
-        (link.version_id, link.exercise_id, link.order_index) for link in old_links if link.exercise_id in keep
-    ]
+    blocks = {g.id: g for g in target.groups}
+    restore: list[KeptLink] = []
+    for link in old_links:
+        block = blocks.get(link.mc_group_id) if link.mc_group_id else None
+        if link.exercise_id in keep:
+            restore.append(KeptLink(
+                link.version_id, link.exercise_id, link.order_index, link.sub_index,
+                block.id if block else None, block.title if block else "", block.scoring_text if block else "",
+            ))
     versions = await _pair_versions(target, structure.versions, db, keep_versions)
     # A kept version keeps its links and MC groups as students wrote them; the rest is rebuilt.
     rebuilt = [v.id for v in target.versions if v.id not in versions.kept]
@@ -608,15 +600,8 @@ async def rebuild_exam(
     await db.flush()
 
     version_map = await apply_structure(structure, exam, db, exercise_for, version_ids=versions.paired)
-    present = set(
-        (await db.execute(select(ExamExercise.version_id, ExamExercise.exercise_id).where(ExamExercise.exam_id == exam.id))).tuples().all()
-    )
     remaining = {v.id for v in target.versions if v.id not in versions.dropped} | set(version_map.values())
-    for vid, eid, order in restore:
-        if (vid, eid) not in present and vid in remaining:
-            db.add(ExamExercise(exam_id=exam.id, version_id=vid, exercise_id=eid, order_index=order))
-            present.add((vid, eid))
-    await db.flush()
+    await relink_kept(exam.id, [k for k in restore if k.version_id in remaining], db)
 
 
 def take_header(target: Exam, values: Mapping[str, Any]) -> None:

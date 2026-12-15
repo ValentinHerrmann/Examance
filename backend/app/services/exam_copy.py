@@ -1,12 +1,13 @@
 """Copying an exam's structure (versions, MC groups, exercise links, page breaks, logo override) onto another exam: the one keeper for Duplicate (#121), forking a shared exam and exam resync (#251). Never copies results."""
 from __future__ import annotations
 
-import copy
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections import defaultdict
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.exam import Exam
@@ -15,6 +16,7 @@ from app.models.exam_mc_group import ExamMcGroup
 from app.models.exam_version import ExamVersion
 from app.models.exercise import Exercise
 from app.models.logo import ExamLogo
+from app.services import exercise_sharing as ex_sharing
 from app.services.exam_queries import fetch_exam_exercises, fetch_exam_mc_groups
 from app.services.exam_versions import fetch_exam_versions
 from app.services.logo import get_exam_logo
@@ -50,6 +52,7 @@ EXAM_HEADER_FIELDS = (
     "fold_strip",
     "dotted_fields",
     "font_size",
+    "latex_titles",
 )
 
 # Maps a source exercise to the row the target links (the same own row, a fresh own row or a fork); None leaves it out.
@@ -261,6 +264,77 @@ async def _clone_links(
     return item_map
 
 
+@dataclass
+class KeptLink:
+    """A graded link a rebuild must keep, with the MC block it sat in."""
+
+    version_id: uuid.UUID
+    exercise_id: uuid.UUID
+    order_index: int
+    sub_index: int | None = None
+    group_id: uuid.UUID | None = None
+    group_title: str = ""
+    group_scoring: str = ""
+
+
+async def _layout(exam_id: uuid.UUID, db: AsyncSession) -> tuple[set[tuple[uuid.UUID, uuid.UUID]], dict[uuid.UUID, int]]:
+    """The exam's (version, exercise) links and, per version, its last item position."""
+    links = (
+        await db.execute(
+            select(ExamExercise.version_id, ExamExercise.exercise_id, ExamExercise.order_index).where(
+                ExamExercise.exam_id == exam_id
+            )
+        )
+    ).tuples().all()
+    groups = (
+        await db.execute(
+            select(ExamMcGroup.version_id, ExamMcGroup.order_index).where(ExamMcGroup.exam_id == exam_id)
+        )
+    ).tuples().all()
+    end: dict[uuid.UUID, int] = defaultdict(int)
+    for vid, order in [*((vid, order) for vid, _, order in links), *groups]:
+        end[vid] = max(end[vid], order)
+    return {(vid, eid) for vid, eid, _ in links}, end
+
+
+async def _block_for(
+    k: KeptLink, blocks: dict[uuid.UUID, ExamMcGroup], end: dict[uuid.UUID, int], exam_id: uuid.UUID, db: AsyncSession
+) -> ExamMcGroup | None:
+    """The re-created MC block of *k*'s old one (one per old block), after its version's last item."""
+    if k.group_id is None:
+        return None
+    if k.group_id not in blocks:
+        end[k.version_id] += 1
+        blocks[k.group_id] = ExamMcGroup(
+            exam_id=exam_id, version_id=k.version_id, title=k.group_title,
+            scoring_text=k.group_scoring, order_index=end[k.version_id],
+        )
+        db.add(blocks[k.group_id])
+        await db.flush()
+    return blocks[k.group_id]
+
+
+async def relink_kept(exam_id: uuid.UUID, kept: Sequence[KeptLink], db: AsyncSession) -> None:
+    """Re-add graded links a rebuild dropped, after the last item of their version; members of one old MC block share a re-created block, so the printed layout and OMR keep it."""
+    present, end = await _layout(exam_id, db)
+    blocks: dict[uuid.UUID, ExamMcGroup] = {}
+    for k in sorted(kept, key=lambda k: (k.order_index, k.sub_index or 0)):
+        if (k.version_id, k.exercise_id) in present:
+            continue
+        present.add((k.version_id, k.exercise_id))
+        block = await _block_for(k, blocks, end, exam_id, db)
+        if block is None:
+            end[k.version_id] += 1
+        db.add(
+            ExamExercise(
+                exam_id=exam_id, version_id=k.version_id, exercise_id=k.exercise_id,
+                order_index=block.order_index if block else end[k.version_id],
+                mc_group_id=block.id if block else None, sub_index=k.sub_index if block else None,
+            )
+        )
+    await db.flush()
+
+
 async def own_row_for(ex: Exercise, target: Exam, db: AsyncSession) -> Exercise:
     """The row *target* may link for *ex*: the library row itself, or a fresh own copy of a legacy row that belongs to another exam (it dies with that exam)."""
     if ex.exam_id is None or ex.exam_id == target.id:
@@ -269,16 +343,16 @@ async def own_row_for(ex: Exercise, target: Exam, db: AsyncSession) -> Exercise:
         teacher_id=target.teacher_id,
         name=ex.name,
         topic_tag=ex.topic_tag,
-        latex_body=ex.latex_body,
+        grade=ex.grade,
+        subject=ex.subject,
+        variant_key=ex.variant_key,
         code_withheld=ex.code_withheld,
-        max_points=ex.max_points,
         version=1,
-        question_type=ex.question_type,
-        correct_answers=copy.deepcopy(ex.correct_answers),
-        penalty=ex.penalty,
+        **ex_sharing.content_of(ex),
     )
     db.add(row)
     await db.flush()
+    await ex_sharing.copy_resources(ex.id, row.id, db)
     return row
 
 

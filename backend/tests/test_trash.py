@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.exam import Exam
+from app.models.exam_statistics import ExamStatistics
 from app.models.exercise import Exercise
 from app.models.scan_submission import ScanSubmission
 from app.models.trash_item import TrashItem
@@ -152,6 +155,73 @@ async def test_rows_whose_parent_is_gone_are_reported(
     assert body["skipped"][0]["reason"] == "parent_missing"
 
 
+async def test_rows_waiting_for_their_parent_stay_in_the_trash(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #475: restoring a student before its exam erased the student's entry and scan file."""
+    exam_id, _, sub_id = await _exam_with_submission(client, db, unique_email("trash-475"))
+    assert (await client.delete(f"/api/v1/exams/{exam_id}/students/{'a' * 64}")).status_code == 204
+    (student_group,) = await _groups(client)
+    assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
+    exam_group = next(g for g in await _groups(client) if g["group_id"] != student_group["group_id"])
+
+    early = (await client.post(f"/api/v1/trash/{student_group['group_id']}/restore")).json()
+    assert early["restored"] == {}
+    assert {s["reason"] for s in early["skipped"]} == {"parent_missing"}
+    assert student_group["group_id"] in {g["group_id"] for g in await _groups(client)}
+
+    assert (await client.post(f"/api/v1/trash/{exam_group['group_id']}/restore")).status_code == 200
+    late = (await client.post(f"/api/v1/trash/{student_group['group_id']}/restore")).json()
+    assert late["skipped"] == []
+    assert late["restored"]["scan_submissions"] == 1
+    assert (await client.get(f"/api/v1/exams/{exam_id}/submissions/{sub_id}")).status_code == 200
+    assert await _groups(client) == []
+
+
+async def test_kept_entry_holds_only_waiting_rows_and_spares_live_statistics(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #475: erasing an entry kept after a partial restore erased the statistics of the exam that was back."""
+    exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-475-stats"))
+    await _score(client, exam_id, sub_id, exercise_id)
+    exam = await db.scalar(select(Exam).where(Exam.id == uuid.UUID(exam_id)))
+    assert exam is not None
+    stats = ExamStatistics(
+        teacher_id=exam.teacher_id,
+        exam_id=exam.id,
+        keep_after_exam_delete=False,
+        payload_ciphertext=b"sealed-statistics",
+        payload_iv=b"\x00" * 12,
+        byte_size=17,
+        computed_at=datetime.now(UTC),
+    )
+    db.add(stats)
+    await db.commit()
+    stats_id = stats.id
+    assert (await client.delete(f"/api/v1/exams/{exam_id}")).status_code == 204
+    # The linked exercise goes for good meanwhile: its link and scores now wait for a parent.
+    await db.execute(delete(Exercise).where(Exercise.id == uuid.UUID(exercise_id)))
+    await db.commit()
+
+    (group,) = await _groups(client)
+    body = (await client.post(f"/api/v1/trash/{group['group_id']}/restore")).json()
+    assert body["restored"]["exams"] == 1
+    assert "parent_missing" in {s["reason"] for s in body["skipped"]}
+
+    (kept,) = await _groups(client)
+    entries = kept["entries"]
+    assert isinstance(entries, list)
+    counts = entries[0]["label"]["counts"]
+    assert "exams" not in counts
+    assert "scan_submissions" not in counts
+    assert counts.get("exercise_scores") == 1
+
+    assert (await client.delete(f"/api/v1/trash/{kept['group_id']}")).status_code == 204
+    db.expire_all()
+    assert await db.scalar(select(ExamStatistics.id).where(ExamStatistics.id == stats_id)) is not None
+    assert (await client.get(f"/api/v1/exams/{exam_id}")).status_code == 200
+
+
 async def test_deleted_current_version_takes_back_its_place(
     client: AsyncClient, db: AsyncSession
 ) -> None:
@@ -198,6 +268,47 @@ async def test_deleted_resource_comes_back(client: AsyncClient, db: AsyncSession
     assert restored.json()["restored"] == {"exercise_resources": 1}
     listed = (await client.get(f"/api/v1/exercises/{ex_id}/resources")).json()
     assert [r["filename"] for r in listed] == ["fig.png"]
+
+
+def test_table_order_puts_every_parent_first() -> None:
+    """Regression for issue #451: a child table restored before its parent is skipped as `parent_missing`."""
+    position = {name: i for i, name in enumerate(trash.TABLE_ORDER)}
+    for name in trash.TABLE_ORDER:
+        for fk in trash._table(name).foreign_key_constraints:
+            parent = fk.referred_table.name
+            if parent in position and parent != name:
+                assert position[parent] < position[name], f"{parent} must come before {name}"
+
+
+async def test_deleted_exercise_comes_back_into_its_exams(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Regression for issue #451: the exercise came back without its exam links."""
+    await sign_in(client, db, unique_email("trash-451"))
+    ex = await client.post(
+        "/api/v1/exercises", json={"name": "Aufgabe", "latex_body": "x", "max_points": 1}
+    )
+    assert ex.status_code == 201, ex.text
+    ex_id = ex.json()["id"]
+    exam = await client.post(
+        "/api/v1/exams",
+        json={
+            "title": "Schulaufgabe",
+            "retention_until": "2027-12-31",
+            "exercise_links": [{"exercise_id": ex_id, "order_index": 1}],
+        },
+    )
+    assert exam.status_code == 201, exam.text
+    linked_url = f"/api/v1/exams/{exam.json()['id']}/exercises"
+    assert (await client.delete(f"/api/v1/exercises/{ex_id}")).status_code == 204
+    assert (await client.get(linked_url)).json() == []
+
+    (group,) = await _groups(client)
+    restored = await client.post(f"/api/v1/trash/{group['group_id']}/restore")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["skipped"] == []
+    assert restored.json()["restored"] == {"exercises": 1, "exam_exercises": 1}
+    assert [e["id"] for e in (await client.get(linked_url)).json()] == [ex_id]
 
 
 async def test_foreign_and_unknown_groups_are_the_same_404(

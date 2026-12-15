@@ -5,6 +5,7 @@ export const exam: Translations['exam'] = {
         loading: 'Loading exam details…',
         untitledExam: 'Untitled Exam',
         examNotFoundOrDeleted: 'Exam not found or has been deleted from server.',
+        examLoadFailed: 'The exam could not be loaded: {message}. Reload the page.',
         localFallback: {
             banner: 'ℹ️ This exam is currently loaded from local browser storage.',
         },
@@ -128,6 +129,10 @@ export const exam: Translations['exam'] = {
         lehrernachname: "Teacher's last name",
         retentionUntil: 'Keep until',
         retentionHint: 'After this date the exam with its student list, scans and results is deleted automatically (at the next nightly run; permanently after another 7 days). Exercises in your library are kept.',
+        retentionRequired: 'Choose the date until which the exam is kept.',
+        retentionPast: 'The date cannot be in the past.',
+        retentionTooSoon: 'This server keeps exams at least until {earliest}.',
+        retentionTooFar: 'This server keeps exams at most until {latest}.',
         infoText: 'Info Text (LaTeX list)',
         cutCornerLayout: 'See the usable space in the user guide (true-scale sketch)',
         nameLineHint: 'Students write their name on the title page. The QR code box stays; its initials field is dropped.',
@@ -349,6 +354,12 @@ export const exam: Translations['exam'] = {
             foldStripDuplex: 'Booklets only (print form A3 booklet).',
             off: 'Grading in Examance is off for this exam (Layout step).',
         },
+        latexTitles: {
+            legend: 'Text format',
+            title: 'Use LaTeX in titles and header',
+            text: 'Off: printed exactly as typed. On: LaTeX commands work; special characters like _ & # % must be escaped.',
+            info: 'Covers subject, teacher, exam type, class, date and number, the writing space heading and note, and the titles of the exercises and MC groups printed in this exam. The info text is always LaTeX.',
+        },
         font: {
             legend: 'Font size',
             info: 'Base font size of every exercise and the solution of this exam; headings and smaller text grow with it. Applies to the exam sheets only, not to the preview of single exercises.',
@@ -385,6 +396,7 @@ export const exam: Translations['exam'] = {
         details: 'Details',
         keyFigures: 'Key figures',
         workflow: 'Workflow',
+        workflowScans: 'With scans (5A–6A)',
         backup: 'Back up / transfer',
         backupHint: 'Packs the exam as a ZIP or a password-protected backup that Examance can import again: for moving or sharing it. For your records, the “Export” step collects the results and can make the same backup too.',
         backupArchiveLink: 'Go to Archive',
@@ -561,6 +573,7 @@ export const exam: Translations['exam'] = {
         gradeLabel: 'Grade {grade}',
         from: 'From',
         cutoffLabel: 'Minimum percentage for grade {grade}',
+        invalidCutoffs: 'Each grade needs a lower percentage than the grade above it, between 0 and 100 %. The key is saved once that holds.',
     },
     resultsOnly: {
         badge: 'Results only',

@@ -8,7 +8,6 @@
 
   interface Props {
     users: AdminUser[];
-    /** The account an approve/reject is running for. */
     /** Accounts with a request in flight. */
     busy: ReadonlySet<string>;
     onApprove: (user: AdminUser, features: AccountFeatures) => void;

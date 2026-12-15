@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
@@ -28,11 +28,12 @@ from app.services.exercise_sharing import (
     plan_group,
     resource_digests,
 )
+from app.services.notice_throttle import announced_recently
+from app.services.tokens import rowcount
 
 MAX_PENDING_PER_CONTRIBUTOR = 20
 # Standalone exercise proposals; parts of an exam proposal (issue #251) are decided only with it.
 STANDALONE = ExerciseContribution.exam_contribution_id.is_(None)
-NOTICE_QUIET_MINUTES = 15
 
 
 class ContributionError(HTTPException):
@@ -40,11 +41,11 @@ class ContributionError(HTTPException):
         super().__init__(status, detail, headers={"code": code} if code else None)
 
 
-def _not_found() -> ContributionError:
+def not_found() -> ContributionError:
     return ContributionError(404, "Proposal not found")
 
 
-def _decided() -> ContributionError:
+def decided() -> ContributionError:
     return ContributionError(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
 
 
@@ -153,18 +154,13 @@ async def notice_mails(
     db: AsyncSession, owner_id: uuid.UUID, new_ids: Sequence[uuid.UUID]
 ) -> list[account_mail.Mail]:
     """The owner's notice, throttled without state: none when an earlier proposal to this owner arrived during the quiet period (its notice covers these)."""
-    since = datetime.now(UTC) - timedelta(minutes=NOTICE_QUIET_MINUTES)
-    recent_others = await db.scalar(
-        select(func.count())
-        .select_from(ExerciseContribution)
-        .where(
-            STANDALONE,
-            ExerciseContribution.owner_id == owner_id,
-            ExerciseContribution.id.not_in(list(new_ids)),
-            ExerciseContribution.created_at >= since,
-        )
-    )
-    if recent_others:
+    if await announced_recently(
+        db,
+        ExerciseContribution.created_at,
+        STANDALONE,
+        ExerciseContribution.owner_id == owner_id,
+        ExerciseContribution.id.not_in(list(new_ids)),
+    ):
         return []
     owner = await db.get(Teacher, owner_id)
     if owner is None:
@@ -209,7 +205,7 @@ async def _close(
             ExerciseContributionResource.contribution_id.in_(ids)
         )
     )
-    return int(getattr(res, "rowcount", 0) or 0)
+    return rowcount(res)
 
 
 async def close_parts(db: AsyncSession, exam_contribution_ids: Sequence[uuid.UUID], status: str) -> None:
@@ -226,7 +222,7 @@ async def load_for(
     """The proposal, if *viewer* is its owner or contributor; 404 otherwise. *refresh* re-reads it after a bulk UPDATE in this request."""
     row = await db.get(ExerciseContribution, contribution_id, populate_existing=refresh)
     if row is None or row.exam_contribution_id is not None or viewer.id not in (row.owner_id, row.contributor_id):
-        raise _not_found()
+        raise not_found()
     return row
 
 
@@ -311,13 +307,13 @@ async def accept(
     """Adopt a pending proposal as a new version (or new variant) in the owner's group."""
     row = await db.get(ExerciseContribution, contribution_id)
     if row is None or row.owner_id != owner.id or row.exam_contribution_id is not None:
-        raise _not_found()
+        raise not_found()
     if row.status != "pending":
-        raise _decided()
+        raise decided()
     # The group lock serializes accepts into one group: two proposals for one variant must not both version the same current row.
     group = await db.get(ExerciseGroup, row.source_group_id, with_for_update=True)
     if group is None or group.teacher_id != owner.id:
-        raise _not_found()
+        raise not_found()
 
     content = edited_content(
         {**content_of(row), "question_type": row.question_type or "free_text"}, latex_override
@@ -352,7 +348,7 @@ async def accept(
     if not await _close(
         db, (ExerciseContribution.id == row.id,), "accepted", result_exercise_id=result.id
     ):
-        raise _decided()
+        raise decided()
     await db.flush()
     return result
 
@@ -368,9 +364,9 @@ async def decide_without_merge(
     """Reject (owner) or withdraw (contributor) a pending proposal; never gated."""
     row = await db.get(ExerciseContribution, contribution_id)
     if row is None or row.exam_contribution_id is not None:
-        raise _not_found()
+        raise not_found()
     if viewer.id != (row.owner_id if status == "rejected" else row.contributor_id):
-        raise _not_found()
+        raise not_found()
     note = ((note or "").strip() or None) if status == "rejected" else None
     if not await _close(db, (ExerciseContribution.id == row.id,), status, decision_note=note):
-        raise _decided()
+        raise decided()

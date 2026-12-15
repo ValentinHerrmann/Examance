@@ -5,7 +5,7 @@
   import { t, translate } from "#lib/i18n";
   import { Select } from "#lib/components/ui";
   import { findVersion, hasSeveralVersions, versionIdOf, versionsOf } from "#lib/exam/versions";
-  import { changeSubmissionVersion } from "#lib/grading/mcRerun";
+  import { changeSubmissionVersion, VersionRereadFailed } from "#lib/grading/mcRerun";
   import type { ExamRecord } from "#lib/db/schema";
 
   interface Props {
@@ -39,7 +39,9 @@
       onChanged();
     } catch (err) {
       console.error("Changing the submission's version failed:", err);
-      error = translate("versions.scan.changeFailed", { message: err instanceof Error ? err.message : String(err) });
+      let message = err instanceof Error ? err.message : String(err);
+      if (err instanceof VersionRereadFailed) message = translate("versions.scan.rereadFailed");
+      error = translate("versions.scan.changeFailed", { message });
       e.currentTarget.value = current;
     } finally {
       busy = false;

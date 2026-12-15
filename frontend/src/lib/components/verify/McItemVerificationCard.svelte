@@ -8,6 +8,7 @@
     computeMcScore,
     restoreOriginalDetection,
     confirmDetection,
+    type McCorrectionResult,
     type McQuestionType,
   } from "#lib/grading/mcScore";
   import { matchBoxesToOptions } from "#lib/grading/mcBoxOptions";
@@ -22,6 +23,7 @@
   import McQuickBar from "#lib/components/verify/McQuickBar.svelte";
   import McOptionList from "#lib/components/verify/McOptionList.svelte";
   import { safeLocalStorage } from "#lib/utils/storage";
+  import { isPlainShortcut } from "#lib/utils/shortcuts";
 
   interface StudentQueueItem {
     exerciseId: string;
@@ -104,6 +106,11 @@
   // Taps never wait for a save: `onSave` queues them in request order (the view).
   let confirming = $state(false);
   let cropEnlarged = $state(false);
+  /** The last correction's save failed: shown above the options; another item clears it (#461). */
+  // Reading both inputs makes a new item or a reloaded score clear the error.
+  const resetOn = (..._inputs: unknown[]): string => "";
+  let saveError = $derived(resetOn(scoreRecord, exercise.id));
+  let editGeneration = 0;
   let cropRequestId = 0;
   let justRestored = $state(false);
 
@@ -189,73 +196,54 @@
     }
   }
 
-  /** Hands one save to `onSave` right away (it binds the item now and runs in order); a failure is logged. */
-  async function persist(nextSelected: number[], nextScore: number, nextMeta: OmrScoreMeta, what: string): Promise<boolean> {
+  /** Shows a correction at once and hands its save to `onSave` (it binds the item now and runs in order); a failed save puts the shown values back and says so (#461). */
+  async function commit(next: McCorrectionResult): Promise<boolean> {
+    const prev = { selectedOptions, omrMeta, score };
+    const startedOn = itemKey;
+    const generation = ++editGeneration;
+    selectedOptions = next.nextSelectedOptions;
+    omrMeta = next.nextOmrMeta;
+    score = next.nextScore;
+    saveError = "";
     try {
-      await onSave(exercise.id, nextSelected, nextScore, nextMeta);
+      await onSave(exercise.id, next.nextSelectedOptions, next.nextScore, next.nextOmrMeta);
       return true;
     } catch (err) {
-      console.error(`Failed to ${what}:`, err);
+      // Only on the same item; a later queued edit already shows newer values, so only the latest one rolls back.
+      if (startedOn !== itemKey) return false;
+      if (generation === editGeneration) ({ selectedOptions, omrMeta, score } = prev);
+      saveError = translate("scanning.itemCard.saveFailed", { message: err instanceof Error ? err.message : String(err) });
       return false;
     }
   }
 
   async function handleToggleOption(idx: number) {
     if (mismatch || confirming) return;
-    const { nextSelectedOptions, nextScore, nextOmrMeta } = applyMcCorrection(
-      questionType,
-      selectedOptions,
-      idx,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      { omrMeta, storedScore: score }
+    await commit(
+      applyMcCorrection(questionType, selectedOptions, idx, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, { omrMeta, storedScore: score })
     );
-
-    selectedOptions = nextSelectedOptions;
-    omrMeta = nextOmrMeta;
-    score = nextScore;
-
-    await persist(nextSelectedOptions, nextScore, nextOmrMeta, "save correction");
   }
 
   async function handleRestoreOriginal() {
     if (!omrMeta?.original || confirming) return;
-    const res = restoreOriginalDetection(
-      questionType,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      omrMeta
-    );
+    const res = restoreOriginalDetection(questionType, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, omrMeta);
     if (!res) return;
     // Back to the snapshot's stored score; if the answer key has changed since, the hint offers it.
-    selectedOptions = res.nextSelectedOptions;
-    omrMeta = res.nextOmrMeta;
-    score = res.nextScore;
     justRestored = true;
     setTimeout(() => {
       justRestored = false;
     }, 700);
-
-    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "restore original detection");
+    await commit(res);
   }
 
   async function handleConfirmAsCorrect() {
     if (confirming || mismatch) return;
-    const res = confirmDetection(selectedOptions, score, omrMeta);
-
-    selectedOptions = res.nextSelectedOptions;
-    omrMeta = res.nextOmrMeta;
-
     // The card stays frozen until it advances, so the confirmed record is the last one written for this item.
     confirming = true;
-    const startedOn = `${submissionId}:${exercise.id}`;
+    const startedOn = itemKey;
     try {
-      const saved = await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "confirm detection");
-      if (saved && startedOn === `${submissionId}:${exercise.id}`) {
-        (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
-      }
+      const saved = await commit(confirmDetection(selectedOptions, score, omrMeta));
+      if (saved && startedOn === itemKey) (currentIndex < totalItems - 1 ? onNext : onEndOfQueue)();
     } finally {
       confirming = false;
     }
@@ -263,20 +251,7 @@
 
   async function handleApplyKeyScore() {
     if (mismatch || confirming || !omrMeta || !keyScoreDiffers) return;
-    const res = applyAnswerKeyScore(
-      questionType,
-      selectedOptions,
-      correctAnswers,
-      exercise.penalty ?? 0,
-      exercise.maxPoints,
-      score,
-      omrMeta
-    );
-
-    omrMeta = res.nextOmrMeta;
-    score = res.nextScore;
-
-    await persist(res.nextSelectedOptions, res.nextScore, res.nextOmrMeta, "apply the answer-key score");
+    await commit(applyAnswerKeyScore(questionType, selectedOptions, correctAnswers, exercise.penalty ?? 0, exercise.maxPoints, score, omrMeta));
   }
 
   let originalOptions = $derived(omrMeta?.original?.selectedOptions ?? null);
@@ -322,10 +297,9 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
     // A dialog on top owns the keys; while the next item loads the props may already name it.
     if (busy || confirming || (cropEnlarged && cropDataUrl) || pendingAdvance !== null || editEx !== null) return;
+    if (!isPlainShortcut(e, { allowRepeat: e.key === "ArrowLeft" || e.key === "ArrowRight" })) return;
 
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
@@ -517,6 +491,9 @@
           </div>
         {/if}
 
+        {#if saveError}
+          <Alert severity="danger" class="mb-3">{saveError}</Alert>
+        {/if}
         {#if mismatch}
           <Alert severity="danger" class="mb-3">
             {$t("scanning.itemCard.optionMismatch", { boxes: mismatch.boxes, options: mismatch.options })}

@@ -13,13 +13,13 @@ from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teac
 from app.models.exam import Exam
 from app.models.exam_statistics import ExamStatistics
 from app.models.teacher import Teacher
-from app.schemas.binary import GCM_IV_BYTES, decode_b64, encode_b64
+from app.schemas.binary import decode_sealed_payload, encode_b64
 from app.schemas.exam_statistics import ExamStatisticsIn, ExamStatisticsKeepIn, ExamStatisticsOut
+from app.services.tokens import aware
 
 router = APIRouter(tags=["exam-statistics"], dependencies=[Depends(get_teaching_teacher)])
 
 MAX_CIPHERTEXT_BYTES = 4 * 1024 * 1024
-MIN_CIPHERTEXT_BYTES = 16  # the GCM tag alone
 # A queued write replayed this long after a newer record was stored is stale; client clocks within this skew still update.
 REPLAY_WINDOW = timedelta(days=1)
 
@@ -37,30 +37,13 @@ def _to_out(row: ExamStatistics) -> ExamStatisticsOut:
 
 
 def _decode_payload(body: ExamStatisticsIn) -> tuple[bytes, bytes]:
-    """Strict base64, then the size rules; 422 for a malformed payload, 413 over the cap."""
-    try:
-        ciphertext = decode_b64(body.payload_ciphertext_b64, "payload_ciphertext_b64")
-        iv = decode_b64(body.payload_iv_b64, "payload_iv_b64", expected_len=GCM_IV_BYTES)
-    except HTTPException as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.detail
-        ) from None
-    if len(ciphertext) > MAX_CIPHERTEXT_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="The statistics record is too large.",
-            headers={"code": "ERR_STATISTICS_TOO_LARGE"},
-        )
-    if len(ciphertext) < MIN_CIPHERTEXT_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Field 'payload_ciphertext_b64' is too short.",
-        )
-    return ciphertext, iv
-
-
-def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    return decode_sealed_payload(
+        body.payload_ciphertext_b64,
+        body.payload_iv_b64,
+        max_bytes=MAX_CIPHERTEXT_BYTES,
+        too_large="The statistics record is too large.",
+        too_large_code="ERR_STATISTICS_TOO_LARGE",
+    )
 
 
 async def _own(db: AsyncSession, teacher: Teacher, stats_id: uuid.UUID) -> ExamStatistics:
@@ -111,7 +94,7 @@ async def put_statistics(
 ) -> ExamStatisticsOut:
     """Create or replace the exam's record. `computed_at` is the server's clock; a write built before the stored record was accepted (a replayed queue entry) is ignored and the stored record returned."""
     ciphertext, iv = _decode_payload(body)
-    built_at = _aware(body.computed_at)
+    built_at = aware(body.computed_at)
     now = datetime.now(UTC)
     row = await db.scalar(select(ExamStatistics).where(ExamStatistics.exam_id == exam.id))
     if row is None:
@@ -127,7 +110,7 @@ async def put_statistics(
         db.add(row)
     else:
         # Compared with a client clock only against the same browser's earlier builds: a skewed clock elsewhere cannot freeze the record.
-        if built_at < _aware(row.computed_at) - REPLAY_WINDOW:
+        if built_at < aware(row.computed_at) - REPLAY_WINDOW:
             return _to_out(row)
         row.payload_ciphertext = ciphertext
         row.payload_iv = iv

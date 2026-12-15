@@ -49,37 +49,57 @@
   // Only the newest build may write, so a slower stale build cannot overwrite a newer map.
   let submissionMapSeq = 0;
 
-  async function handleAddSingle() {
-    if (!newName.trim()) return;
-    await createStudentWithSubmission(examId, {
-      studentName: newName.trim(),
-      studentNumber: newStudentNumber.trim() || undefined,
-      fallbackCode: newFallbackCode.trim() || undefined,
-    });
+  // One add at a time: a double click or a second Enter must not create the student twice (issue #483).
+  let adding = $state(false);
+  let addError = $state("");
+  const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-    newName = "";
-    newStudentNumber = "";
-    newFallbackCode = "";
-    onRosterChanged();
+  async function handleAddSingle() {
+    if (adding || !newName.trim()) return;
+    adding = true;
+    addError = "";
+    try {
+      await createStudentWithSubmission(examId, {
+        studentName: newName.trim(),
+        studentNumber: newStudentNumber.trim() || undefined,
+        fallbackCode: newFallbackCode.trim() || undefined,
+      });
+      newName = "";
+      newStudentNumber = "";
+      newFallbackCode = "";
+      onRosterChanged();
+    } catch (err) {
+      addError = $t("grading.manual.roster.addFailed", { message: messageOf(err) });
+    } finally {
+      adding = false;
+    }
   }
 
   async function handleAddBulk() {
-    if (!bulkText.trim()) return;
-    for (const parts of parseRosterLines(bulkText)) {
-      const studentName = parts[0];
-      if (!studentName) continue;
-      await createStudentWithSubmission(examId, {
-        studentName,
-        studentNumber: parts[1] || undefined,
-        fallbackCode: undefined,
-      });
+    if (adding || !bulkText.trim()) return;
+    adding = true;
+    addError = "";
+    const lines = bulkText.split("\n").filter((line) => line.trim());
+    let done = 0;
+    try {
+      for (const line of lines) {
+        const [parts] = parseRosterLines(line);
+        if (parts[0]) {
+          await createStudentWithSubmission(examId, { studentName: parts[0], studentNumber: parts[1] || undefined, fallbackCode: undefined });
+        }
+        done++;
+      }
+      bulkText = "";
+      showBulk = false;
+    } catch (err) {
+      // Keep only the lines not yet added, so a retry never duplicates a student.
+      bulkText = lines.slice(done).join("\n");
+      addError = $t("grading.manual.roster.bulkFailed", { count: done, message: messageOf(err) });
+    } finally {
+      adding = false;
+      if (done) onRosterChanged();
     }
-
-    bulkText = "";
-    showBulk = false;
-    onRosterChanged();
   }
-
 
   // Deleting, bulk edits and merges each open a dialog that says what they affect (issue #209).
   let deleting = $state.raw<StudentRecord[] | null>(null);
@@ -155,7 +175,7 @@
           <TextInput {id} bind:value={newFallbackCode} placeholder="ABC1" />
         {/snippet}
       </Field>
-      <Button type="submit" icon={faPlus}>{$t("grading.manual.roster.addButton")}</Button>
+      <Button type="submit" icon={faPlus} loading={adding}>{$t("grading.manual.roster.addButton")}</Button>
     </form>
 
     <Button
@@ -166,11 +186,12 @@
     >
       {showBulk ? $t("grading.manual.roster.hideBulk") : $t("grading.manual.roster.showBulk")}
     </Button>
+    {#if addError}<Alert severity="danger" class="mt-3">{addError}</Alert>{/if}
 
     {#if showBulk}
       <div class="mt-3 flex flex-col gap-2">
         <p class="m-0 text-sm text-muted">
-          {$t("grading.manual.roster.bulkHintPrefix")} <code>Name [Tab or Comma] StudentNumber</code>{$t("grading.manual.roster.bulkHintSuffix")}
+          {$t("grading.manual.roster.bulkHintPrefix")} <code>{$t("grading.manual.roster.bulkFormat")}</code>{$t("grading.manual.roster.bulkHintSuffix")}
         </p>
         <Textarea
           bind:value={bulkText}
@@ -179,7 +200,7 @@
         />
         <div class="flex justify-end gap-2">
           <Button variant="outlined" severity="secondary" onClick={() => (showBulk = false)}>{$t("common.cancel")}</Button>
-          <Button onClick={handleAddBulk}>{$t("grading.manual.roster.bulkImport")}</Button>
+          <Button onClick={handleAddBulk} loading={adding}>{$t("grading.manual.roster.bulkImport")}</Button>
         </div>
       </div>
     {/if}

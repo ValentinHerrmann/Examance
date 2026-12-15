@@ -27,6 +27,23 @@ describe('scan PDFs (issue #220)', () => {
     expect((await lib.PDFDocument.load(files[0].bytes)).getPageCount()).toBe(1);
   });
 
+  // Regression (#462): joining an earlier scan with new A3 sheets kept only its original and dropped its other files.
+  it('keeps the earlier scan\'s other attachments when adding A3 originals', async () => {
+    const original = await lib.PDFDocument.create();
+    original.addPage(A3);
+    const earlier = await lib.PDFDocument.create();
+    earlier.addPage();
+    await earlier.attach(new Uint8Array([1, 2, 3]), 'notes.pdf', { mimeType: 'application/pdf' });
+    await attachOriginals(lib, earlier, [{ doc: original, index: 0 }]);
+    const stored = await lib.PDFDocument.load(await earlier.save());
+    const scan = await lib.PDFDocument.create();
+    scan.addPage();
+    await attachOriginals(lib, scan, [{ doc: original, index: 0 }], stored);
+    const files = readAttachments(lib, await lib.PDFDocument.load(await scan.save()));
+    expect(files.map((f) => f.name).sort((a, b) => a.localeCompare(b))).toEqual([ORIGINAL_SCAN_NAME, 'notes.pdf'].sort((a, b) => a.localeCompare(b)));
+    expect((await lib.PDFDocument.load(files.find((f) => f.name === ORIGINAL_SCAN_NAME)!.bytes)).getPageCount()).toBe(2);
+  });
+
   it('tells A3 booklet sheets from A4 landscape and splits them into two A4 halves', async () => {
     const doc = await lib.PDFDocument.create();
     const a3 = doc.addPage(A3);

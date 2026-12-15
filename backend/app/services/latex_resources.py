@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import cache
 from pathlib import Path
 from urllib.parse import quote
 
@@ -10,11 +11,7 @@ from fastapi import Response
 
 from app.services.blob_validation import check_upload
 from app.services.logo import LOGO_FILENAMES
-
-# Resolved the same way as ``app.services.latex.ASSETS_DIR``; kept independent so this module stays importable from the compile service without a cycle.
-ASSETS_DIR = Path(__file__).resolve().parents[2] / "latex-assets"
-if not ASSETS_DIR.exists():
-    ASSETS_DIR = Path("latex-assets")
+from app.services.texrunner import ASSETS_DIR
 
 #: Hard cap for a single file (bytes).
 MAX_RESOURCE_BYTES = 5 * 1024 * 1024
@@ -51,7 +48,8 @@ class ResourceConflictError(ResourceError):
     """Raised when two exercises disagree about what a filename means."""
 
 
-def _bundled_asset_names() -> set[str]:
+@cache
+def _bundled_asset_names() -> frozenset[str]:
     """Names a user file must not take: bundled assets own them in the compile working directory. ``compile_latex`` copies every top-level ``latex-assets`` entry and the WASM worker flattens ``sty/x.sty`` and ``sty/x.tex`` (compiler.worker.ts); both are reserved, as are the logo names."""
     reserved = {"main.tex", "main.log", "main.aux", "main.pdf", "index.json", *LOGO_FILENAMES}
     if ASSETS_DIR.exists():
@@ -61,7 +59,7 @@ def _bundled_asset_names() -> set[str]:
                 for child in item.rglob("*"):
                     if child.is_file():
                         reserved.add(child.name)
-    return reserved
+    return frozenset(reserved)
 
 
 def sanitize_resource_name(raw_name: str) -> str:

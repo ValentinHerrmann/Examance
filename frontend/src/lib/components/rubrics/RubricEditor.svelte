@@ -1,7 +1,7 @@
 <script lang="ts">
   /** Edits one criterion sheet of the library (issue #387) on the whole screen, each section a table like the printed sheet (`RubricSectionTable`): name, marking mode, levels, grades, sections and rows. Saves itself (`createAutosave`); an invalid sheet is never written. Grade items keep their own snapshot, so edits never change grades given. */
   import { onDestroy, untrack } from "svelte";
-  import { t } from "#lib/i18n";
+  import { t, translate } from "#lib/i18n";
   import { Button, Checkbox, Field, Modal, OptionTile, SaveStatus, TextInput, Textarea, actionIcons } from "#lib/components/ui";
   import type { RubricContent, RubricRow } from "#lib/db/schema";
   import { updateCriterionSheet, type CriterionSheet } from "#lib/api/criterionSheets";
@@ -37,6 +37,8 @@
   const changed = () => autosave.schedule();
 
   async function close() {
+    // Autosave skips an invalid sheet, so closing would drop the edits since the last valid state (#467).
+    if ((problem || nameMissing) && !confirm(translate("rubrics.editor.closeInvalid"))) return;
     await autosave.flush();
     onClose();
   }

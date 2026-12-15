@@ -168,6 +168,16 @@ async def test_per_account_quota(client: AsyncClient, db: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
+async def test_malformed_batch_spends_no_quota(client: AsyncClient, db: AsyncSession) -> None:
+    await sign_in(client, db, _email())
+    bad = base64.b64encode(bytes(OMR_CROP_BYTES - 1)).decode("ascii")
+    with patch.object(settings, "TRAINING_SAMPLES_PER_TEACHER_PER_DAY", 1):
+        assert (await client.post(URL, json={"samples": [_sample(crop_b64=bad)]})).status_code == 400
+        res = await client.post(URL, json={"samples": [_sample()]})
+    assert res.status_code == 204, res.text
+
+
+@pytest.mark.asyncio
 async def test_global_daily_cap(client: AsyncClient, db: AsyncSession) -> None:
     await sign_in(client, db, _email())
     with patch.object(settings, "TRAINING_SAMPLES_PER_DAY_MAX", 0):

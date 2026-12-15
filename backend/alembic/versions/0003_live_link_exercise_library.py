@@ -36,6 +36,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("exam_exercises")
     op.drop_index("ix_exercises_teacher_id", table_name="exercises")
-    op.alter_column("exercises", "exam_id", nullable=False)
+    # Library exercises (exam_id NULL) keep it nullable rather than fail the rewind.
+    library = sa.text("SELECT 1 FROM exercises WHERE exam_id IS NULL LIMIT 1")
+    if op.get_bind().execute(library).first() is None:
+        op.alter_column("exercises", "exam_id", nullable=False)
     op.drop_column("exercises", "version")
     op.drop_column("exercises", "teacher_id")

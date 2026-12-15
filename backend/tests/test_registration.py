@@ -568,6 +568,11 @@ async def test_admin_actions_are_audited_with_the_hashed_client_ip(
     assert entry.ip_hash == hashlib.sha256(b"127.0.0.1").hexdigest()
 
 
+async def test_audit_list_rejects_a_negative_limit(client: AsyncClient, admin: Teacher) -> None:
+    # A negative LIMIT used to reach the database as a 500.
+    assert (await client.get("/api/v1/admin/audit", params={"limit": -1})).status_code == 422
+
+
 async def test_an_approved_account_cannot_be_rejected(
     client: AsyncClient, db: AsyncSession, admin: Teacher
 ) -> None:

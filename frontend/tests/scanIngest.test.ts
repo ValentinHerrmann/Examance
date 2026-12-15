@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { ingestScans, OmrAccumulator, studentToWrite, isPdfFile, type IngestDeps, type IngestProgress, type QrResult } from "../src/lib/scan/ingest";
+import { ingestScans, IngestStopped, OmrAccumulator, studentToWrite, isPdfFile, type IngestDeps, type IngestProgress, type QrResult } from "../src/lib/scan/ingest";
 import { BookletCollector, bookletLayout, classifyCodes, inferBackPage, onlyExtraPaper, stickerIds, type PdfPageRef } from "../src/lib/scan/pageGrouping";
 import { examTag } from "../src/lib/exam/pageCodes";
 import { tiltCountAfter } from "../src/lib/scan/bookletAssembly";
@@ -231,8 +231,7 @@ describe("ingestScans", () => {
       qrPool: {
         dispatch: vi.fn(async () => {
           const answer = qrAnswers[qrCall++];
-          if (!answer) throw new Error("no QR");
-          return { type: "QR_CODES" as const, texts: [answer.pseudonymId] };
+          return { type: "QR_CODES" as const, texts: answer ? [answer.pseudonymId] : [] };
         }),
       },
       omrPool: null,
@@ -287,11 +286,81 @@ describe("ingestScans", () => {
     expect(deps.monitor!.checkMemoryHealth).toHaveBeenCalledTimes(4);
   });
 
-  it("stores the scan unsealed (zero IV) when no session key is held", async () => {
+  // Regression (#462): without a key the scan was stored unsealed under a zero IV and the student saved with a null key.
+  it("stops before saving anything when no session key is held", async () => {
     const { deps } = makeDeps({ getSessionKey: () => null });
-    await ingestScans([await pdfFile("a.pdf", 1)], deps);
-    expect(saved.submissions[0].scanCt).toBeUndefined();
-    expect(saved.submissions[0].scanIv).toEqual(new Uint8Array(12));
+    const err = await ingestScans([await pdfFile("a.pdf", 1)], deps).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(IngestStopped);
+    expect((err as IngestStopped).reason).toBe("locked");
+    expect(calls).toEqual([]);
+  });
+
+  /** A QR pool answering per call: a string list is the page's codes, an Error is a failed reader. */
+  const qrPoolOf = (answers: (string[] | Error)[]) => {
+    let call = 0;
+    return {
+      dispatch: vi.fn(async () => {
+        const answer = answers[call++] ?? [];
+        if (answer instanceof Error) throw answer;
+        return { type: "QR_CODES" as const, texts: answer };
+      }),
+    };
+  };
+
+  // Regression (#462): one page that failed to render rejected the whole upload before any booklet was saved.
+  it("keeps a page that cannot be rendered as its own unmatched scan and saves the rest", async () => {
+    let canvases = 0;
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => (++canvases === 2 ? null : { getImageData: () => ({ width: 2, height: 2, data: new Uint8ClampedArray(16) }) }),
+      }),
+    });
+    const { deps } = makeDeps({ qrPool: qrPoolOf([["Muster, Anna_1"], []]) });
+    const result = await ingestScans([await pdfFile("a.pdf", 3)], deps);
+    expect(result.warnings).toMatchObject([{ kind: "pageUnread", fileName: "a.pdf", page: 2, kept: true }]);
+    expect(result.pageCount).toBe(3);
+    expect(result.bookletCount).toBe(2);
+    // Page 3 (no code) still follows Anna; page 2 is kept alone, never glued to her.
+    expect(result.report.map((r) => [r.filePage, r.student, r.scan])).toEqual([
+      [1, "sticker", "Muster, Anna"],
+      [2, "unread", expect.stringMatching(/^UNMATCHED-/)],
+      [3, "continued", "Muster, Anna"],
+    ]);
+  });
+
+  // Regression (#462): a failed QR reader read as "no code", so the page was glued to the previous student.
+  it("keeps a page whose QR decode failed apart from the previous student", async () => {
+    const { deps } = makeDeps({ qrPool: qrPoolOf([["Muster, Anna_1"], new Error("worker crashed"), []]) });
+    const result = await ingestScans([await pdfFile("a.pdf", 3)], deps);
+    expect(result.warnings).toMatchObject([{ kind: "pageUnread", page: 2, kept: true }]);
+    expect(result.report.map((r) => r.student)).toEqual(["sticker", "unread", "continued"]);
+    expect(saved.submissions).toHaveLength(2);
+  });
+
+  it("stops the upload when the QR reader fails on consecutive pages", async () => {
+    const { deps } = makeDeps({ qrPool: qrPoolOf([["Muster, Anna_1"], new Error("wasm"), new Error("wasm")]) });
+    const err = await ingestScans([await pdfFile("a.pdf", 3)], deps).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(IngestStopped);
+    expect((err as IngestStopped).reason).toBe("qrFailed");
+    expect(calls).toEqual([]);
+  });
+
+  // Regression (#462): a file pdf.js opened but pdf-lib rejected failed the whole upload.
+  it("skips a file pdf-lib cannot load with a warning and saves the other files", async () => {
+    const load = PDFDocument.load.bind(PDFDocument);
+    let rejected = false;
+    vi.spyOn(PDFDocument, "load").mockImplementation(async (bytes, opts) => {
+      if (opts?.ignoreEncryption && !rejected) {
+        rejected = true;
+        throw new Error("bad xref");
+      }
+      return load(bytes, opts);
+    });
+    const { deps } = makeDeps({ qrPool: qrPoolOf([["Muster, Anna_1"]]) });
+    const result = await ingestScans([await pdfFile("odd.pdf", 2), await pdfFile("ok.pdf", 1)], deps);
+    expect(result.warnings).toMatchObject([{ kind: "pdfUnreadable", fileName: "odd.pdf" }]);
+    expect(result.bookletCount).toBe(1);
+    expect(saved.submissions).toHaveLength(1);
   });
 
   it("runs OMR on pages whose template has content, with one run snapshot for the whole upload", async () => {
@@ -489,6 +558,12 @@ describe("studentToWrite (issue #298)", () => {
   it("merges onto a readable row and writes a new student as scanned", () => {
     expect(studentToWrite(row({ email: "a@example.org" }), row({ studentName: "Scan" }))?.email).toBe("a@example.org");
     expect(studentToWrite(undefined, row({ studentName: "Scan" }))?.studentName).toBe("Scan");
+  });
+
+  // Regression (issue #455): the merge listed fields by hand and dropped the course link and per-exam overrides.
+  it("keeps the course link and per-exam overrides of a course-synced student", () => {
+    const merged = studentToWrite(row({ rosterStudentId: "r1", examOverrides: ["email"], studentName: "" }), row({ studentName: "Scan", pseudonymHmac: "k" }));
+    expect(merged).toMatchObject({ rosterStudentId: "r1", examOverrides: ["email"], studentName: "Scan", pseudonymHmac: "k" });
   });
 });
 

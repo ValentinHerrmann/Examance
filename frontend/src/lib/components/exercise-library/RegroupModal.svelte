@@ -11,6 +11,8 @@
     regroupingExercise?: ExerciseRecord | null;
     regroupTargetGroupId?: string;
     groups?: ExerciseGroup[];
+    /** A move is running: the button waits, so a second click cannot save twice. */
+    saving?: boolean;
     onSave: () => void;
     onClose: () => void;
   }
@@ -21,6 +23,7 @@
     regroupingExercise = null,
     regroupTargetGroupId = $bindable(""),
     groups = [],
+    saving = false,
     onSave,
     onClose
   }: Props = $props();
@@ -47,6 +50,6 @@
 
   {#snippet footer()}
     <Button variant="outlined" severity="secondary" onClick={onClose}>{$t("common.cancel")}</Button>
-    <Button onClick={onSave}>{$t("exercises.regroupModal.moveButton")}</Button>
+    <Button onClick={onSave} loading={saving}>{$t("exercises.regroupModal.moveButton")}</Button>
   {/snippet}
 </Modal>

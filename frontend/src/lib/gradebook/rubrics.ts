@@ -1,5 +1,6 @@
 /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): structure, results and team copies. Pure: no stores, Dexie or API, so the agent connector imports it too. */
 import type { GradeEntryRecord, GradeTeam, RubricCell, RubricContent, RubricGrade, RubricRow, RubricSection, RubricTeamMode } from '#lib/db/schema';
+import { round2 } from '#lib/utils/decimals';
 
 /** The default first, as the editor lists them. */
 export const RUBRIC_TEAM_MODES: readonly RubricTeamMode[] = ['commonDeviation', 'common', 'individual'];
@@ -62,11 +63,11 @@ export function rubricValue(content: RubricContent, gradeId: string, cells: Read
   const valueOf = (row: RubricRow) => liveValue(cells?.[row.id]) as number;
   if (content.mode === 'points') {
     const total = scored.reduce((sum, row) => sum + valueOf(row) * factorOf(row), 0);
-    return Math.max(0, Math.round(total * 100) / 100);
+    return Math.max(0, round2(total));
   }
   const weights = scored.reduce((sum, row) => sum + (row.weight ?? 1), 0);
   if (weights <= 0) return null;
-  return Math.round((scored.reduce((sum, row) => sum + valueOf(row) * (row.weight ?? 1), 0) / weights) * 100) / 100;
+  return round2(scored.reduce((sum, row) => sum + valueOf(row) * (row.weight ?? 1), 0) / weights);
 }
 
 /** Whether any row holds a value or a text. */

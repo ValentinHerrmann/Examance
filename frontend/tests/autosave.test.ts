@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { createAutosave } from '../src/lib/utils/autosave';
+import { createAutosave, hasUnsavedAutosave } from '../src/lib/utils/autosave';
 
 describe('createAutosave', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -61,6 +61,36 @@ describe('createAutosave', () => {
     expect(get(save).state).toBe('saved');
   });
 
+  // Regression (issue #458): two quick exam link edits sent overlapping PATCHes; the older one could land last and the server kept the older order.
+  it('runs immediate saves one at a time and ends on the newest edit', async () => {
+    let local = 'A';
+    let server = 'A';
+    let inFlight = 0;
+    let release!: () => void;
+    const run = vi.fn(async () => {
+      const sent = local;
+      inFlight++;
+      expect(inFlight).toBe(1);
+      await new Promise<void>((resolve) => (release = resolve));
+      server = sent;
+      inFlight--;
+    });
+    const save = createAutosave({ run });
+    local = 'B';
+    const first = save.flush();
+    local = 'C';
+    const second = save.flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(2);
+    release();
+    await Promise.all([first, second]);
+    expect(server).toBe('C');
+    expect(get(save).state).toBe('saved');
+    expect(save.busy).toBe(false);
+  });
+
   it('shows immediate saves through track', async () => {
     const save = createAutosave({ run: async () => {} });
     const work = save.track(Promise.resolve(1));
@@ -76,5 +106,19 @@ describe('createAutosave', () => {
     save.dispose();
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  // Regression (#466): closing the tab within the debounce lost the edit without asking.
+  it('reports an unsaved edit until its save finished', async () => {
+    let release!: () => void;
+    const save = createAutosave({ run: () => new Promise<void>((resolve) => (release = resolve)), delayMs: 100 });
+    expect(hasUnsavedAutosave()).toBe(false);
+    save.schedule();
+    expect(hasUnsavedAutosave()).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(hasUnsavedAutosave()).toBe(true);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hasUnsavedAutosave()).toBe(false);
   });
 });

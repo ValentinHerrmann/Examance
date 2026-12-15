@@ -86,6 +86,10 @@ export const scanning = {
         savingBooklet: 'Speichere Schülerheft {current} von {total} ({pages} Seite(n))…',
         failed: 'Import abgebrochen: {message}. Prüfen Sie die Liste unten und laden Sie fehlende Dateien erneut hoch.',
         complete: 'Fertig! {fileCount} Datei(en) ({pageCount} Seite(n)) in {bookletCount} Schülerabgabe(n) eingelesen.',
+        stopped: {
+            locked: 'die Sitzung wurde während des Uploads gesperrt, daher konnten die Scans nicht verschlüsselt werden. Entsperren Sie und laden Sie die Dateien erneut hoch',
+            qrFailed: 'der QR-Code-Leser funktioniert nicht mehr, daher konnte keine Seite zugeordnet werden. Laden Sie die Seite neu und laden Sie die Dateien erneut hoch',
+        },
     },
     straighten: {
         title: 'Seiten gerade ausrichten — {label}',
@@ -152,6 +156,14 @@ export const scanning = {
         sharedId: '{fileName}: Seiten mit der Schüler-ID {id}, die zwei Schüler dieser Prüfung tragen. Sie stehen als Abgabe „ID-{id}“ in der Liste; ordnen Sie sie dort über „Schüler zuordnen“ dem richtigen Schüler zu.',
         inferred: '{student}: Seite(n) {pages} hatten keinen lesbaren Seitencode und wurden als Rückseite hinter ihre Vorderseite gelegt. Bitte prüfen.',
     },
+    readFailures: {
+        title: 'Manche Dateien oder Seiten konnten nicht gelesen werden.',
+        pdfUnreadable: '{fileName}: Die Datei ließ sich nicht öffnen, keine ihrer Seiten wurde gespeichert. Prüfen Sie die Datei und laden Sie sie erneut hoch.',
+        unsupportedFile: '{fileName}: Es können nur PDF-Dateien hochgeladen werden; die Datei wurde übersprungen.',
+        pageUnread: '{fileName}, Seite {page}: Die Seite konnte nicht gelesen werden. Sie wurde gespeichert; ist ihr Schüler unbekannt, steht sie als nicht zugeordnete Abgabe in der Liste, ordnen Sie sie dort zu.',
+        pageLost: '{fileName}, Seite {page}: Die Seite konnte weder gelesen noch gespeichert werden. Prüfen Sie die Datei und laden Sie sie erneut hoch.',
+        omrFailed: '{fileName}: Die MC-Antworten mancher Seiten konnten nicht gelesen werden. Starten Sie auf der MC-Seite „MC-Erkennung erneut ausführen“.',
+    },
     report: {
         download: 'Scanbericht (CSV)',
         hint: 'Zeigt für jede Seite dieses Uploads, was gelesen wurde und wohin sie kam. Enthält Namen; bleibt nur in diesem Browser.',
@@ -178,6 +190,7 @@ export const scanning = {
             continued: 'vorige Seite',
             unknownId: 'unbekannte ID',
             foreign: 'andere Prüfung',
+            unread: 'Seite nicht lesbar',
         },
         placement: {
             slot: 'an ihrer Stelle',
@@ -259,8 +272,10 @@ export const scanning = {
         processingSubmission: 'Verarbeite Abgabe {current}/{total}…',
         rerunComplete: 'MC-Erkennung erneut ausgeführt: {updated} Punktzahl(en) über {processed} Abgabe(n) aktualisiert.',
         rerunAlignmentFailures: '{count} Seite(n) sind bei der Ausrichtung fehlgeschlagen — diese Aufgaben benötigen manuelle Bewertung.',
+        rerunUnreadable: '{count} Scan(s) ließen sich nicht öffnen und wurden nicht erneut gelesen.',
         rerunPagesSkippedNoTemplate: '{count} Seite(n) wurden übersprungen, da die aktuelle OMR-Vorlage an dieser Stelle keine Markierungsfelder enthält — möglicherweise weicht das Layout dieser Prüfung von dem zum Zeitpunkt des Scannens verwendeten Layout ab.',
         rerunError: 'MC-Erkennung konnte nicht erneut ausgeführt werden.',
+        rerunLocked: 'Die Sitzung ist gesperrt: Entsperren Sie sie und starten Sie die MC-Erkennung erneut.',
         rerunKeptReviewed: 'Bei {count} geprüften Frage(n) wurde nur die Erkennung zum Vergleich aktualisiert; Ihre geprüften Antworten blieben unverändert.',
         rerunDialog: {
             title: 'MC-Erkennung erneut ausführen?',
@@ -421,6 +436,7 @@ export const scanning = {
         templateMismatchWarning: 'Mit einem Layout gelesen, das möglicherweise nicht zum gedruckten Bogen passt – bitte am Scan prüfen.',
         confirmAnswers: 'Antworten bestätigen',
         scoreLabel: 'Punkte: {score} / {maxPoints} Pkt',
+        saveFailed: 'Die Korrektur wurde nicht gespeichert ({message}); angezeigt ist wieder der gespeicherte Stand.',
         detectionFailed: 'Erkennung auf dieser Scan-Seite fehlgeschlagen. Bitte wählen Sie die markierten Optionen manuell aus.',
         ambiguousDetection: 'Mehrdeutige Erkennung — prüfen Sie, ob die angehakten Optionen mit dem Scan-Ausschnitt übereinstimmen.',
         optionMismatch: 'Auf dem Scan wurden {boxes} Kästchen gelesen, die Aufgabe hat aber {options} Antwortoptionen – vermutlich wurde sie nach dem Druck oder der OMR-Vorbereitung geändert. Kästchen und Lösungen lassen sich nicht sicher zuordnen, daher wird hier nicht bewertet. Bitte vergeben Sie die Punkte im Arbeitsbereich.',

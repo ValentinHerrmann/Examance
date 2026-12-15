@@ -31,7 +31,19 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.add_column("exams", sa.Column("sheet_stickers", sa.Boolean(), nullable=False, server_default=sa.false()))
+    # Lossy: later spots (a3, leaf) collapse to sheet_stickers=true.
     op.execute("UPDATE exams SET sheet_stickers = (sticker_spots <> 'cover')")
+    # The mode goes back into the client-owned print plan it came from.
+    op.execute(
+        "UPDATE exams SET step_checks = jsonb_set("
+        "CASE WHEN jsonb_typeof(step_checks::jsonb) = 'object'"
+        " THEN step_checks::jsonb ELSE '{}'::jsonb END,"
+        " '{printPlan}',"
+        " CASE WHEN jsonb_typeof(step_checks::jsonb -> 'printPlan') = 'object'"
+        " THEN step_checks::jsonb -> 'printPlan' ELSE '{}'::jsonb END"
+        " || '{\"mode\": \"copies\"}'::jsonb"
+        ")::json WHERE print_mode = 'copies'"
+    )
     op.execute("UPDATE exams SET padding_pages = 'blank' WHERE padding_pages = 'none'")
     op.alter_column("exams", "padding_pages", server_default="blank")
     op.drop_column("exams", "print_mode")

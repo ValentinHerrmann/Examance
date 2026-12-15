@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SignupLinkInfo } from '../src/lib/api/teamSignups';
+import type { CourseMember } from '../src/lib/courses/courseRoster';
+
+const { handle, sealed, info, deleteSignupSubmission } = vi.hoisted(() => {
+  const handle = 'a'.repeat(64);
+  const sealed = { ciphertext: new Uint8Array(), iv: new Uint8Array() };
+  const info: SignupLinkInfo = {
+    id: 'L',
+    wrappedKey: new Uint8Array(),
+    header: sealed,
+    minSize: 1,
+    maxSize: 4,
+    codesRequired: false,
+    codesLeft: 0,
+    createdAt: '2026-12-01T00:00:00Z',
+    expiresAt: '2026-12-31T00:00:00Z',
+    claims: [],
+    submissions: [
+      { id: 'ok', sealed, createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'broken', sealed, createdAt: '2026-12-01T00:00:00Z' },
+    ],
+  };
+  return { handle, sealed, info, deleteSignupSubmission: vi.fn(async (..._args: unknown[]) => undefined) };
+});
+
+vi.mock('#lib/api/teamSignups', () => ({
+  getSignupLink: vi.fn(async () => info),
+  deleteSignupSubmission,
+  changeSignupClaims: vi.fn(async () => undefined),
+  putSignupLink: vi.fn(async () => info),
+  addSignupCodes: vi.fn(),
+  closeSignupLink: vi.fn(),
+}));
+vi.mock('#lib/crypto/stickerKey', () => ({ sheetScopeKey: vi.fn(async () => 'scope'), signupHandle: vi.fn(async () => handle) }));
+vi.mock('#lib/sharing/shareCrypto', () => ({
+  unwrapShareKey: vi.fn(async () => ({ link: { shareId: 'L' }, contentKey: new Uint8Array() })),
+  lookupHash: vi.fn(async () => 'hash'),
+  lookupSecret: vi.fn(async () => 'secret'),
+  wrapShareKey: vi.fn(async () => new Uint8Array()),
+  newShareLink: vi.fn(),
+}));
+vi.mock('#lib/sharing/signupCrypto', () => ({
+  // Only the "ok" submission opens; the header and "broken" fail like a damaged ciphertext.
+  openSignup: vi.fn(async (_id: string, _key: Uint8Array, part: string) => {
+    if (part === 'ok') return { members: [handle] };
+    throw new Error('decrypt failed');
+  }),
+  sealSignup: vi.fn(async () => sealed),
+  signupCodeHash: vi.fn(),
+  signupContentKey: vi.fn(),
+  signupUrl: vi.fn(() => 'https://example.test/s'),
+}));
+vi.mock('#lib/gradebook/gradebookData', () => ({ saveSheetPlan: vi.fn(async (items: unknown[]) => items) }));
+
+const { syncSignup } = await import('../src/lib/gradebook/teamSignupSync');
+
+describe('team sign-up sync (#467)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('location', { origin: 'https://example.test' });
+    deleteSignupSubmission.mockClear();
+  });
+
+  it('deletes only the submissions it read and keeps one it could not open', async () => {
+    // Regression: every waiting submission was deleted, so a sign-up that failed to open was lost.
+    const members = [{ student: { id: 's1', studentName: 'Ada' } }] as unknown as CourseMember[];
+    const sync = await syncSignup({ courseId: 'c', courseTitle: 'C', group: 'g', title: 'T', items: [], members, gradedIds: new Set(), key: null });
+    expect(sync?.added).toBe(1);
+    expect(deleteSignupSubmission).toHaveBeenCalledTimes(1);
+    expect(deleteSignupSubmission).toHaveBeenCalledWith('c', 'scope', 'ok');
+  });
+});

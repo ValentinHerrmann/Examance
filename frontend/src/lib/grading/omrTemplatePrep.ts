@@ -133,7 +133,7 @@ type OmrLayoutInput = ExamCompileContext & { examItems?: ExamItemRef[] };
 export async function buildOmrBlankTex(ctx: OmrLayoutInput): Promise<string> {
   const { exam, exercises, libraryExercises, mcGroups } = ctx;
   const examItems = ctx.examItems ?? buildExamItems(exercises, mcGroups);
-  const exerciseInputs = buildExerciseInputs(examItems, exercises, libraryExercises, mcGroups, exam.pageBreaks, exam.mcCorrectionHint);
+  const exerciseInputs = buildExerciseInputs(examItems, exercises, libraryExercises, mcGroups, exam.pageBreaks, exam.mcCorrectionHint, exam.latexTitles === true);
   return buildExamLatex(exam, exerciseInputs, "sans,punkte", await getAccountPackages());
 }
 
@@ -158,7 +158,15 @@ export async function omrTemplateStatus(ctx: OmrLayoutInput, key: CryptoKey | nu
   if (resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).length === 0) return "none";
   const existing = await loadOmrTemplateEncrypted(ctx.exam.id, key, omrTemplateKey(ctx.exam.id, boundVersion(ctx.exam)));
   if (!existing?.payload) return "none";
+  if (omrTemplateProblem(existing.payload.pages, resolveMcExercises(ctx.exercises, ctx.libraryExercises, ctx.mcGroups).length)) return "stale";
   return existing.record.exercisesHash === (await computeOmrTemplateHash(ctx)) ? "ready" : "stale";
+}
+
+/** Why a captured template cannot read scans (no bubbles despite MC, a page short of 4 fiducials), or null; such a template is never saved, reused or pinned (#456). */
+export function omrTemplateProblem(pages: OmrPageTemplate[], mcExerciseCount: number): string | null {
+  if (mcExerciseCount > 0 && pages.every((p) => p.bubbles.length === 0)) return translate("exam.page.omr.noBubblesError");
+  const shortPages = pages.filter((p) => p.fiducials.length < 4).map((p) => p.pageIndex + 1);
+  return shortPages.length > 0 ? translate("exam.page.omr.shortFiducialsError", { pages: shortPages.join(", ") }) : null;
 }
 
 export interface PrepareOmrTemplateArgs {
@@ -346,35 +354,23 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
   const versionLabel = pageCodeLabel(boundVersion(exam));
   const payload: OmrTemplatePayload = { pages, version: OMR_TEMPLATE_VERSION, positions, ...(versionLabel ? { versionLabel } : {}) };
   const exercisesHash = await hashOmrTemplate(mcExercises, mcGroups, fullTex);
-  await saveOmrTemplateEncrypted(examId, exercisesHash, payload, key, omrTemplateKey(examId, boundVersion(exam)));
-  
   const totalBubbles = pages.reduce((sum, p) => sum + p.bubbles.length, 0);
   const totalScoreBoxes = pages.reduce((sum, p) => sum + (p.scoreBoxes?.length ?? 0), 0);
-  const shortPages = pages.filter((p) => p.fiducials.length < 4).map((p) => p.pageIndex + 1);
   const base = { pages, totalBubbles, totalScoreBoxes, exercisesHash, payload };
-  
-  if (mcExercises.length > 0 && totalBubbles === 0) {
-    console.warn(String.raw`[PrepareOMR] FAILED: totalBubbles is 0 despite ${mcExercises.length} MC exercise(s). Macro counts in fullTex were: \OmrExercise=${omrExCount}, \multi=${multiCount}, \Lmulti=${lmultiCount}`);
-    return {
-      status: 'stale',
-      message: translate("exam.page.omr.noBubblesError"),
-      ...base,
-    };
-  } else if (shortPages.length > 0) {
-    return {
-      status: 'stale',
-      message: translate("exam.page.omr.shortFiducialsError", { pages: shortPages.join(", ") }),
-      ...base,
-    };
-  } else {
-    return {
-      status: 'ready',
-      message: translate("exam.page.omr.templateSaved", {
-        pageCount: pages.length,
-        bubbleCount: totalBubbles,
-        boxCount: totalScoreBoxes,
-      }),
-      ...base,
-    };
+
+  const problem = omrTemplateProblem(pages, mcExercises.length);
+  if (problem) {
+    console.warn(String.raw`[PrepareOMR] FAILED, template not saved: ${problem} Macro counts in fullTex were: \OmrExercise=${omrExCount}, \multi=${multiCount}, \Lmulti=${lmultiCount}`);
+    return { status: 'stale', message: problem, ...base };
   }
+  await saveOmrTemplateEncrypted(examId, exercisesHash, payload, key, omrTemplateKey(examId, boundVersion(exam)));
+  return {
+    status: 'ready',
+    message: translate("exam.page.omr.templateSaved", {
+      pageCount: pages.length,
+      bubbleCount: totalBubbles,
+      boxCount: totalScoreBoxes,
+    }),
+    ...base,
+  };
 }

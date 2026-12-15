@@ -136,7 +136,7 @@ export const exerciseResourceRepository = {
     await db.exerciseResources.where('exerciseId').equals(ownerId).delete();
   },
 
-    /** Make the staged set the exercise's set. Local rows are re-keyed onto *exerciseId*; against a server the staged set is authoritative: new files upload and files removed while editing are deleted there. Called only after the exercise itself was saved, so the id exists. `keepStaging` (an autosaving editor, issue #232) leaves the staging area in place, so later edits can be committed again. */
+    /** Make the staged set the exercise's set. Local rows are re-keyed onto *exerciseId*; against a server the staged set is authoritative: new files upload and files removed while editing are deleted there, only once every upload succeeded. Called only after the exercise itself was saved, so the id exists. `keepStaging` (an autosaving editor, issue #232) leaves the staging area in place, so later edits can be committed again. */
   async commit(
     stagingId: string,
     exerciseId: string,
@@ -160,17 +160,6 @@ export const exerciseResourceRepository = {
       listFailed = true;
       console.warn('Could not read the exercise files from the server:', err?.message ?? err);
     }
-
-    const stagedNames = new Set(staged.map((r) => r.filename));
-    // Files removed while editing go to the trash as one action (issue #125).
-    const headers = trashHeaders({ group: newTrashGroup() });
-    const stale = remote.filter((row) => !stagedNames.has(row.filename) && row.remoteId);
-    await Promise.all(
-      stale.map((row) =>
-        // A failure means already gone, or gone by someone else's hand: nothing to undo.
-        api.delete(`/exercises/${exerciseId}/resources/${row.remoteId}`, { ...QUIET, headers }).catch(() => undefined)
-      )
-    );
 
     for (const row of staged) {
       const unchanged =
@@ -196,6 +185,20 @@ export const exerciseResourceRepository = {
       } catch (err: any) {
         fail(err, `${row.filename}: ${err?.message || 'upload failed'}`);
       }
+    }
+
+    // Deletes run only after every upload succeeded: a renamed server-only row reads its bytes from the old file (#454).
+    if (errors.length === 0) {
+      const stagedNames = new Set(staged.map((r) => r.filename));
+      // Files removed while editing go to the trash as one action (issue #125).
+      const headers = trashHeaders({ group: newTrashGroup() });
+      const stale = remote.filter((row) => !stagedNames.has(row.filename) && row.remoteId);
+      await Promise.all(
+        stale.map((row) =>
+          // A failure means already gone, or gone by someone else's hand: nothing to undo.
+          api.delete(`/exercises/${exerciseId}/resources/${row.remoteId}`, { ...QUIET, headers }).catch(() => undefined)
+        )
+      );
     }
 
     if (keepStaging) {
@@ -243,13 +246,12 @@ export const exerciseResourceRepository = {
     return rows.map((r) => `${r.id}:${r.filename}:${r.byteSize}:${r.pendingUpload ? 1 : 0}`).sort(compareCodeUnits).join('|');
   },
 
-    /** Resource files for a compilation. `inline` = bytes the server can't look up (staged files); `exerciseIds` = saved exercises whose files the server loads itself (smaller request). `needBytes` forces everything inline: the WASM engine runs in the browser with no database. */
-  /** The files to export for a saved exercise: local rows when the cache has them, else the server's list. */
+  /** The files to export for a saved exercise, from the server's list: a local cache can miss files added in another browser. A failed read throws. */
   async listForExport(exerciseId: string): Promise<ExerciseResourceRecord[]> {
-    const local = await this.listLocal(exerciseId);
-    return local.length > 0 ? local : sortByName(await listOnServer(exerciseId));
+    return sortByName(await listOnServer(exerciseId));
   },
 
+  /** Resource files for a compilation. `inline` = bytes the server can't look up (staged files); `exerciseIds` = saved exercises whose files the server loads itself (smaller request). `needBytes` forces everything inline: the WASM engine runs in the browser with no database. */
   async collectForCompile(
     owners: { id: string; label?: string; staged?: boolean }[],
     key: CryptoKey | null,

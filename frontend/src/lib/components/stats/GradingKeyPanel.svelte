@@ -3,7 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
   import { api } from "#lib/api/client";
-  import { getPresetCutoffs } from "#lib/analytics/gradingKey";
+  import { cutoffsValid, getPresetCutoffs } from "#lib/analytics/gradingKey";
   import { saveExamEncrypted } from "#lib/db/dbEncryption";
   import type { ExamRecord, GradingKeyConfig } from "#lib/db/schema";
   import { isAuthenticated, sessionStore } from "#lib/stores/session";
@@ -23,7 +23,7 @@
   let { exam, onPreview, onSaved }: Props = $props();
 
   const fallback = (): GradingKeyConfig => ({ preset: "linear_50", cutoffs: getPresetCutoffs("linear_50") });
-  // Deep edit buffer: GradingKeyEditor mutates it.
+  // Edit buffer: GradingKeyEditor replaces it on every edit.
   let edit: GradingKeyConfig = $state(fallback());
   let initial = $state("");
 
@@ -39,7 +39,8 @@
     // Taken at the start: an edit during the request schedules the next save.
     const gradingKey = $state.snapshot(edit) as GradingKeyConfig;
     const json = JSON.stringify(gradingKey);
-    if (json === initial) return;
+    // An unordered or out-of-range key would grade wrongly: it waits until the editor's hint is resolved.
+    if (json === initial || !cutoffsValid(gradingKey.cutoffs)) return;
     if (get(isAuthenticated)) await api.patch(`/exams/${exam.id}`, { grading_key: gradingKey }, { silentError: true });
     const updated: ExamRecord = { ...exam, gradingKey };
     await saveExamEncrypted(updated, get(sessionStore).sessionKey);

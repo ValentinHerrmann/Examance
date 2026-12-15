@@ -374,3 +374,23 @@ async def test_an_objection_sent_during_a_resend_refuses_it(client: AsyncClient,
 
 def _aware(moment: datetime) -> datetime:
     return moment.replace(tzinfo=moment.tzinfo or UTC)
+
+
+@pytest.mark.asyncio
+async def test_share_keeps_the_language_of_its_last_message(client: AsyncClient, db: AsyncSession) -> None:
+    """Issue #484: the objection reply mail follows the language the link was sent in; a send without a message (slips) keeps it."""
+    await sign_in(client, db, "share-language@example.com")
+    exam_id = await _create_exam(client)
+    body = _share(os.urandom(32), factor="code")
+    created = await client.post(f"/api/v1/exams/{exam_id}/shares", json={**body, "language": "en"})
+    assert created.status_code == 201, created.text
+    assert created.json()["language"] == "en"
+
+    assert (await client.post(f"/api/v1/exams/{exam_id}/shares", json=body)).status_code == 201
+    assert (await client.get(f"/api/v1/exams/{exam_id}/shares")).json()[0]["language"] == "en"
+
+    assert (await client.post(f"/api/v1/exams/{exam_id}/shares", json={**body, "language": "de"})).status_code == 201
+    assert (await client.get(f"/api/v1/exams/{exam_id}/shares")).json()[0]["language"] == "de"
+
+    other = await client.post(f"/api/v1/exams/{exam_id}/shares", json=_share(os.urandom(32), student="b" * 64))
+    assert other.json()["language"] is None

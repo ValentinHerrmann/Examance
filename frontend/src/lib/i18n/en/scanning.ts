@@ -88,6 +88,10 @@ export const scanning: Translations['scanning'] = {
         savingBooklet: 'Saving student booklet {current} of {total} ({pages} page(s))...',
         failed: 'Import stopped: {message}. Check the list below and upload the missing files again.',
         complete: 'Complete! Ingested {fileCount} file(s) ({pageCount} page(s)) into {bookletCount} student submission booklet(s).',
+        stopped: {
+            locked: 'the session was locked during the upload, so the scans could not be encrypted. Unlock and upload the files again',
+            qrFailed: 'the QR code reader stopped working, so no page could be assigned. Reload the page and upload the files again',
+        },
     },
     straighten: {
         title: 'Straighten pages — {label}',
@@ -154,6 +158,14 @@ export const scanning: Translations['scanning'] = {
         sharedId: '{fileName}: pages with student ID {id}, which two students of this exam share. They are listed as submission "ID-{id}"; assign them there to the right student with "Assign to student".',
         inferred: '{student}: page(s) {pages} had no readable page code and were placed behind their front page as its back. Please check.',
     },
+    readFailures: {
+        title: 'Some files or pages could not be read.',
+        pdfUnreadable: '{fileName}: the file could not be opened, so none of its pages was saved. Check the file and upload it again.',
+        unsupportedFile: '{fileName}: only PDF files can be uploaded; the file was skipped.',
+        pageUnread: '{fileName}, page {page}: the page could not be read. It was kept; if its student is unknown it is listed as an unmatched submission, assign it there.',
+        pageLost: '{fileName}, page {page}: the page could not be read or saved. Check the file and upload it again.',
+        omrFailed: '{fileName}: the MC answers of some pages could not be read. Use "Re-run MC detection" on the MC page.',
+    },
     report: {
         download: 'Scan report (CSV)',
         hint: 'Shows for every page of this upload what was read and where it went. Contains names; stays in this browser.',
@@ -180,6 +192,7 @@ export const scanning: Translations['scanning'] = {
             continued: 'previous page',
             unknownId: 'unknown ID',
             foreign: 'other exam',
+            unread: 'page could not be read',
         },
         placement: {
             slot: 'in its place',
@@ -262,7 +275,9 @@ export const scanning: Translations['scanning'] = {
         rerunComplete: 'MC detection re-run complete: {updated} score(s) updated across {processed} submission(s).',
         rerunAlignmentFailures: '{count} page(s) failed alignment — those exercises need manual grading.',
         rerunPagesSkippedNoTemplate: '{count} page(s) were skipped because the current OMR template has no marking fields there — this exam\'s layout may differ from what was used when these were scanned.',
+        rerunUnreadable: '{count} scan(s) could not be opened and were not read again.',
         rerunError: 'Failed to re-run MC detection.',
+        rerunLocked: 'The session is locked: unlock it and run the MC detection again.',
         rerunKeptReviewed: 'For {count} verified question(s) only the detection was refreshed for comparison; your verified answers stayed unchanged.',
         rerunDialog: {
             title: 'Re-run MC detection?',
@@ -423,6 +438,7 @@ export const scanning: Translations['scanning'] = {
         templateMismatchWarning: 'Read with a layout that may not match the printed sheet – please check against the scan.',
         confirmAnswers: 'Confirm Answers',
         scoreLabel: 'Score: {score} / {maxPoints} Pkt',
+        saveFailed: 'The correction was not saved ({message}); the stored answer is shown again.',
         detectionFailed: 'Detection failed on this scan page. Please manually select the marked options.',
         ambiguousDetection: 'Ambiguous detection — verify that the checked options match the scan crop.',
         optionMismatch: 'The scan has {boxes} boxes for this question, but the exercise has {options} answer options – it was probably changed after the sheets were printed or the OMR template was prepared. Boxes and answers cannot be matched reliably, so nothing is scored here. Please award the points in the canvas workspace.',

@@ -2,18 +2,18 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException
 from sqlalchemy import ColumnElement, and_, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
@@ -23,6 +23,7 @@ from app.models.exercise_resource import ExerciseResource
 from app.models.teacher import Teacher
 from app.services import fork_network
 from app.services.latex_score import parse_exercise_score
+from app.services.tokens import sha256_hex
 
 # A group's place among the forks of one original (issue #251): parent and stored root, no FKs.
 GROUP_NETWORK = fork_network.Columns(
@@ -33,22 +34,26 @@ GROUP_NETWORK = fork_network.Columns(
 )
 
 
-def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
-    """Rows another account shared and *viewer* may see: current library rows with code whose owner is approved, has the switch on and has not paused. Checked per query (fails closed)."""
-    if not viewer.allow_exercise_sharing:
-        return false()
-    # Correlate on exercises only: a caller that also joins teachers must not empty this subquery.
-    owner_may_share = (
+def owner_may_share(owner_id: InstrumentedAttribute[Any]) -> ColumnElement[bool]:
+    """The shared row's owner (*owner_id*, e.g. `Exercise.teacher_id`) is approved, has the sharing switch on and has not paused; the one owner gate of every shared kind."""
+    # Correlate on the shared row's table only: a caller that also joins teachers must not empty this subquery.
+    return (
         select(Teacher.id)
         .where(
-            Teacher.id == Exercise.teacher_id,
+            Teacher.id == owner_id,
             Teacher.allow_exercise_sharing.is_(True),
             Teacher.sharing_paused.is_(False),
             Teacher.approved_at.is_not(None),
         )
-        .correlate(Exercise)
+        .correlate(owner_id.class_)
         .exists()
     )
+
+
+def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
+    """Rows another account shared and *viewer* may see: current library rows with code whose owner may share (`owner_may_share`). Checked per query (fails closed)."""
+    if not viewer.allow_exercise_sharing:
+        return false()
     return and_(
         Exercise.is_public.is_(True),
         Exercise.is_current.is_(True),
@@ -57,7 +62,7 @@ def shared_with_clause(viewer: Teacher) -> ColumnElement[bool]:
         # Kept exercises of a deleted account are ownerless and visible to no one.
         Exercise.teacher_id.is_not(None),
         Exercise.teacher_id != viewer.id,
-        owner_may_share,
+        owner_may_share(Exercise.teacher_id),
     )
 
 
@@ -125,6 +130,7 @@ EXERCISE_CONTENT_FIELDS = (
     "question_type",
     "correct_answers",
     "penalty",
+    "latex_title",
 )
 
 
@@ -137,9 +143,6 @@ def content_of(src: Exercise | ExerciseContribution) -> dict[str, object]:
 
 ResourceDigest = tuple[str, str, str]  # (filename, mime_type, content sha256)
 
-
-def sha256_hex(content: bytes) -> str:
-    return hashlib.sha256(content).hexdigest()
 
 
 async def resource_digests(
@@ -183,6 +186,9 @@ def content_fingerprint(ex: Exercise, resources: Sequence[ResourceDigest]) -> st
         "max_points": float(ex.max_points or 0.0),
         "resources": sorted([list(r) for r in resources]),
     }
+    # Only when on, so fingerprints from before the switch (#470) stay valid.
+    if ex.latex_title:
+        payload["latex_title"] = True
     data = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return sha256_hex(data.encode("utf-8"))
 

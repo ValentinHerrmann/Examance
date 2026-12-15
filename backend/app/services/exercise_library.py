@@ -15,6 +15,15 @@ from app.schemas.exam import ExerciseGroupUpdate, ExerciseUpdate
 
 #: Organisation fields a group shares with every row in it.
 GROUP_METADATA_FIELDS = ("name", "topic_tag", "grade", "subject")
+#: Optional text columns an empty string clears (stored as NULL); null or an absent field keeps them (#469).
+CLEARABLE_TEXT_FIELDS = frozenset({"topic_tag", "grade", "subject", "variant_key"})
+
+
+def cleared(name: str, value: object) -> object:
+    """*value* as stored: a blank string in a clearable column becomes NULL."""
+    if name in CLEARABLE_TEXT_FIELDS and isinstance(value, str) and not value.strip():
+        return None
+    return value
 
 
 def filtered[*Ts](
@@ -31,15 +40,20 @@ def filtered[*Ts](
     if subject:
         query = query.where(Exercise.subject == subject)
     if search:
-        search_pattern = f"%{search}%"
+        # autoescape: a "%" or "_" in the search is a literal character, not a wildcard.
         query = query.where(
             or_(
-                Exercise.name.ilike(search_pattern),
-                Exercise.latex_body.ilike(search_pattern),
-                Exercise.topic_tag.ilike(search_pattern),
-                Exercise.grade.ilike(search_pattern),
-                Exercise.subject.ilike(search_pattern),
-                Exercise.variant_key.ilike(search_pattern),
+                *(
+                    column.icontains(search, autoescape=True)
+                    for column in (
+                        Exercise.name,
+                        Exercise.latex_body,
+                        Exercise.topic_tag,
+                        Exercise.grade,
+                        Exercise.subject,
+                        Exercise.variant_key,
+                    )
+                )
             )
         )
     return query
@@ -78,14 +92,14 @@ async def group_of(ex: Exercise, teacher: Teacher, db: AsyncSession) -> Exercise
     return group
 
 
-def metadata_changes(body: ExerciseGroupUpdate | ExerciseUpdate) -> dict[str, str]:
-    """The group metadata a request sets; null leaves a field alone."""
+def metadata_changes(body: ExerciseGroupUpdate | ExerciseUpdate) -> dict[str, object]:
+    """The group metadata a request sets; null leaves a field alone, an empty string clears topic, grade or subject."""
     values = {name: getattr(body, name) for name in GROUP_METADATA_FIELDS}
-    return {name: value for name, value in values.items() if value is not None}
+    return {name: cleared(name, value) for name, value in values.items() if value is not None}
 
 
 async def cascade_group_metadata(
-    group_id: uuid.UUID, teacher_id: uuid.UUID, changes: Mapping[str, str], db: AsyncSession
+    group_id: uuid.UUID, teacher_id: uuid.UUID, changes: Mapping[str, object], db: AsyncSession
 ) -> None:
     """Write *changes* onto the group and every row in it. Both are scoped to the owner, so a shared group id can never reach another account's rows."""
     group = await db.get(ExerciseGroup, group_id)

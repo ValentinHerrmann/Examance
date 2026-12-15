@@ -46,6 +46,7 @@ class ExerciseContribution(Base):
     question_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     correct_answers: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     penalty: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    latex_title: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
     max_points: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     message: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     base_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -57,9 +58,11 @@ class ExerciseContribution(Base):
     )
     decision_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC), index=True
     )
-    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     result_exercise_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 

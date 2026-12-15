@@ -1,6 +1,8 @@
 /** Chart export as SVG, PDF and PNG. `var(--color-*)` tokens mean nothing outside the app's stylesheet, so each is swapped for a literal light-palette colour. The PDF redraws only `line`, `rect`, `path` and `text` (`svgToPdf`): a new element type in `ColumnChart` must be added there too; unknown elements throw rather than silently vanishing. */
 
 import type { PDFDocument as PdfDoc, PDFFont } from 'pdf-lib';
+import { lowMemoryDevice } from '#lib/hardware/detect';
+import { releaseCanvas } from '#lib/utils/canvas';
 
 /** Token name (without `--color-`) → literal colour. */
 export type ChartPalette = Record<string, string>;
@@ -26,6 +28,11 @@ export const CHART_PALETTE: ChartPalette = {
 export const PNG_FIT = { width: 7680, height: 4320 };
 /** A 4K projector (UHD): exports that fill a screen rather than a print. */
 export const PNG_4K = { width: 3840, height: 2160 };
+
+/** Default PNG target: 8K is beyond the iPad canvas cap, so low-memory devices get 4K. */
+export function defaultPngFit(): { width: number; height: number } {
+  return lowMemoryDevice() ? PNG_4K : PNG_FIT;
+}
 
 const FONT_STACK = "Helvetica, Arial, 'Segoe UI', system-ui, sans-serif";
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -63,26 +70,29 @@ export function serializeChartSvg(svg: SVGSVGElement, title: string): string {
 }
 
 /** Rasterise a serialised chart to a PNG as large as fits *fit*, aspect kept (transparent unless the drawing paints a background). */
-export async function svgToPng(markup: string, fit: { width: number; height: number } = PNG_FIT): Promise<Blob> {
+export async function svgToPng(markup: string, fit: { width: number; height: number } = defaultPngFit()): Promise<Blob> {
   const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
   const { width, height } = viewBoxSize(doc.documentElement);
   const scale = Math.min(fit.width / width, fit.height / height);
   const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
+  let canvas: HTMLCanvasElement | null = null;
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('chartExport: no 2D canvas');
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const target = canvas;
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('chartExport: PNG encoding failed'))), 'image/png')
+      target.toBlob((b) => (b ? resolve(b) : reject(new Error('chartExport: PNG encoding failed'))), 'image/png')
     );
   } finally {
     URL.revokeObjectURL(url);
+    releaseCanvas(canvas);
   }
 }
 

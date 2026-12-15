@@ -2,7 +2,9 @@
 
 import { get, writable } from 'svelte/store';
 import { api, ApiError } from '#lib/api/client';
+import type { Table } from 'dexie';
 import { courseResultTables, db, examResultTables } from '#lib/db/db';
+import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { ALL_BLOB_PARTS, deleteSubmissionRows, getSubmissionRows, putSubmissionRows, submissionTables } from '#lib/db/submissionRows';
 import {
   decryptReview,
@@ -55,6 +57,26 @@ export interface MoveResult {
   skippedExams: string[];
   /** Exams whose results arrived and verified: the only ones `deleteOldCopy` may clear (F11). */
   movedExams: string[];
+  /** Course rows that reached the server as sent: the only ones `deleteOldCopy` may clear (#474). */
+  movedCourseRows: MovedCourseRows;
+}
+
+/** Ids per course table (`courseResultTables`) that arrived and verified. */
+export type MovedCourseRows = Partial<Record<'courseDetails' | 'rosterStudents' | 'courseEnrolments' | 'gradeItems' | 'gradeEntries' | 'participationNotes', string[]>>;
+
+type SealedRow = { id: string; payloadIv?: Uint8Array };
+const sealOf = (row: SealedRow) => (row.payloadIv ? uint8ArrayToBase64(row.payloadIv) : '');
+
+/** Throws unless the server holds every sent row as sent (same id and seal), so neither a missing row nor an older copy under its id passes. @returns the ids sent. */
+function arrivedOnServer(sent: SealedRow[], onServer: SealedRow[], what: string): string[] {
+  const held = new Map(onServer.map((r) => [r.id, sealOf(r)]));
+  if (sent.some((r) => held.get(r.id) !== sealOf(r))) throw new MoveVerificationError('roster', what);
+  return sent.map((r) => r.id);
+}
+
+/** True when any of *ids* is not in *table* here; by id, since a count lets rows already here stand in for missing ones. */
+export async function rowsMissingLocally(table: Table<{ id: string }>, ids: readonly string[]): Promise<boolean> {
+  return (await table.bulkGet([...ids])).some((r) => !r);
 }
 
 export class MoveVerificationError extends Error {
@@ -236,7 +258,7 @@ async function examIdsToMove(direction: MoveDirection): Promise<string[]> {
 }
 
 /** Courses' details, persistent students and enrolments (issue #374), moved before the exams as stored rows: same key and row-bound AAD, so nothing is re-sealed. Rows whose course is gone on the server are skipped. */
-async function moveRoster(direction: MoveDirection): Promise<number> {
+async function moveRoster(direction: MoveDirection): Promise<{ students: number; moved: MovedCourseRows }> {
   if (direction === 'to-browser') {
     const [courses, students, enrolments] = await Promise.all([rosterServerReads.courses(), rosterServerReads.students(), rosterServerReads.enrolments()]);
     const details = courses.filter((c) => c.payloadCt && c.payloadIv).map((c) => ({ id: c.id, title: '', payloadCt: c.payloadCt, payloadIv: c.payloadIv }));
@@ -245,45 +267,50 @@ async function moveRoster(direction: MoveDirection): Promise<number> {
       await db.rosterStudents.bulkPut(students);
       await db.courseEnrolments.bulkPut(enrolments);
     });
-    if ((await db.rosterStudents.count()) < students.length || (await db.courseEnrolments.count()) < enrolments.length) {
-      throw new MoveVerificationError('roster', 'students');
-    }
+    const missing = await Promise.all([
+      rowsMissingLocally(db.courseDetails, details.map((d) => d.id)),
+      rowsMissingLocally(db.rosterStudents, students.map((r) => r.id)),
+      rowsMissingLocally(db.courseEnrolments, enrolments.map((e) => e.id)),
+    ]);
+    if (missing.some(Boolean)) throw new MoveVerificationError('roster', 'students');
     await moveGradebook(direction);
     await moveParticipation(direction);
-    return students.length;
+    return { students: students.length, moved: {} };
   }
   const [details, students, enrolments] = await Promise.all([db.courseDetails.toArray(), db.rosterStudents.toArray(), db.courseEnrolments.toArray()]);
   const live = new Set((await rosterServerReads.courses()).map((c) => c.id));
-  for (const row of details.filter((d) => live.has(d.id))) await rosterServerWriters.courseDetails(row); // NOSONAR: one row at a time keeps the server load flat
+  const keptDetails = details.filter((d) => live.has(d.id));
+  for (const row of keptDetails) await rosterServerWriters.courseDetails(row); // NOSONAR: one row at a time keeps the server load flat
   for (const row of students) await rosterServerWriters.student(row); // NOSONAR: as above
   const kept = enrolments.filter((e) => live.has(e.courseId));
   for (const row of kept) await rosterServerWriters.enrolment(row); // NOSONAR: as above
-  const [onServer, enrolledOnServer] = await Promise.all([rosterServerReads.students(), rosterServerReads.enrolments()]);
-  const ids = new Set(onServer.map((s) => s.id));
-  const enrolled = new Set(enrolledOnServer.map((e) => e.id));
-  if (students.some((s) => !ids.has(s.id)) || kept.some((e) => !enrolled.has(e.id))) throw new MoveVerificationError('roster', 'students');
-  await moveGradebook(direction, live);
-  await moveParticipation(direction, live);
-  return students.length;
+  const [coursesOnServer, onServer, enrolledOnServer] = await Promise.all([rosterServerReads.courses(), rosterServerReads.students(), rosterServerReads.enrolments()]);
+  const moved: MovedCourseRows = {
+    courseDetails: arrivedOnServer(keptDetails, coursesOnServer, 'courses'),
+    rosterStudents: arrivedOnServer(students, onServer, 'students'),
+    courseEnrolments: arrivedOnServer(kept, enrolledOnServer, 'students'),
+  };
+  Object.assign(moved, await moveGradebook(direction, live), await moveParticipation(direction, live));
+  return { students: students.length, moved };
 }
 
 /** Grade items and grades (issue #375) as stored rows, after the students they point at; items of a course gone from the server stay behind. */
-async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>): Promise<void> {
+async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>): Promise<MovedCourseRows> {
   if (direction === 'to-browser') {
     const [items, entries] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
     await db.transaction('rw', [db.gradeItems, db.gradeEntries], async () => {
       await db.gradeItems.bulkPut(items);
       await db.gradeEntries.bulkPut(entries);
     });
-    const [itemCount, entryCount] = await Promise.all([db.gradeItems.count(), db.gradeEntries.count()]);
-    if (itemCount < items.length || entryCount < entries.length) throw new MoveVerificationError('roster', 'grades');
-    return;
+    const missing = await Promise.all([rowsMissingLocally(db.gradeItems, items.map((i) => i.id)), rowsMissingLocally(db.gradeEntries, entries.map((e) => e.id))]);
+    if (missing.some(Boolean)) throw new MoveVerificationError('roster', 'grades');
+    return {};
   }
   const [items, entries] = await Promise.all([db.gradeItems.toArray(), db.gradeEntries.toArray()]);
   const keptItems = items.filter((i) => liveCourses?.has(i.courseId));
   const itemIds = new Set(keptItems.map((i) => i.id));
   // The server takes one grade per (item, student): a browser that stored two sends the newest.
-  const keptEntries = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId))).kept;
+  const { kept: keptEntries, dropped: supersededEntries } = newestPerStudent(entries.filter((e) => itemIds.has(e.itemId)));
   for (const row of keptItems) await gradebookServerWriters.item(row); // NOSONAR: one row at a time keeps the server load flat
   // An older server copy of the pair under another id (kept after an earlier move) would refuse the moved grade.
   const pairs = new Map(keptEntries.map((e) => [`${e.itemId}|${e.studentId}`, e.id]));
@@ -295,40 +322,33 @@ async function moveGradebook(direction: MoveDirection, liveCourses?: Set<string>
   for (const row of replaced) await gradebookServerWriters.replacedEntry(row.id, group); // NOSONAR: as above
   for (const row of keptEntries) await gradebookServerWriters.entry(row); // NOSONAR: as above
   const [onServer, gradedOnServer] = await Promise.all([gradebookServerReads.items(), gradebookServerReads.entries()]);
-  const itemsOnServer = new Set(onServer.map((i) => i.id));
-  const graded = new Set(gradedOnServer.map((e) => e.id));
-  if (keptItems.some((i) => !itemsOnServer.has(i.id)) || keptEntries.some((e) => !graded.has(e.id))) throw new MoveVerificationError('roster', 'grades');
-}
-
-/** True when any of *ids* is not in this browser's notes; by id like the other steps, since a count lets notes already here stand in for missing ones. */
-export async function notesMissingLocally(ids: readonly string[]): Promise<boolean> {
-  return (await db.participationNotes.bulkGet([...ids])).some((n) => !n);
+  return {
+    gradeItems: arrivedOnServer(keptItems, onServer, 'grades'),
+    // An older grade of a pair whose newest one arrived is superseded there, as the server keeps one per pair.
+    gradeEntries: [...arrivedOnServer(keptEntries, gradedOnServer, 'grades'), ...supersededEntries.map((e) => e.id)],
+  };
 }
 
 /** Participation notes (issue #389) as stored rows, after the students they point at; notes of a course gone from the server stay behind. The server's `created_at` restarts with the move, so `recordedAt` stays the reference. */
-async function moveParticipation(direction: MoveDirection, liveCourses?: Set<string>): Promise<void> {
+async function moveParticipation(direction: MoveDirection, liveCourses?: Set<string>): Promise<MovedCourseRows> {
   if (direction === 'to-browser') {
     const notes = await participationServerReads.notes();
     await db.participationNotes.bulkPut(notes);
-    if (await notesMissingLocally(notes.map((n) => n.id))) throw new MoveVerificationError('roster', 'participation');
-    return;
+    if (await rowsMissingLocally(db.participationNotes, notes.map((n) => n.id))) throw new MoveVerificationError('roster', 'participation');
+    return {};
   }
   const kept = (await db.participationNotes.toArray()).filter((n) => liveCourses?.has(n.courseId));
   for (const row of kept) await participationServerWriters.note(row); // NOSONAR: one row at a time keeps the server load flat
-  const onServer = new Set((await participationServerReads.notes()).map((n) => n.id));
-  if (kept.some((n) => !onServer.has(n.id))) throw new MoveVerificationError('roster', 'participation');
+  return { participationNotes: arrivedOnServer(kept, await participationServerReads.notes(), 'participation') };
 }
 
 /** True when the move has anything to carry (decides whether the choice dialog must move at all). */
 export async function hasResultsToMove(direction: MoveDirection): Promise<boolean> {
   if (direction === 'to-server') return (await localResultCount()) > 0;
   if ((await rosterServerReads.students()).length > 0 || (await gradebookServerReads.items()).length > 0) return true;
-  const examIds = await examIdsToMove('to-browser');
-  for (const examId of examIds) {
-    const subs = await api.get<any[]>(`/exams/${examId}/submissions`, { silentError: true });
-    if (subs.length > 0) return true;
-  }
-  return false;
+  // One request for every exam's counts instead of one submission list per exam.
+  const exams = await api.get<{ student_count?: number; submission_count?: number }[]>('/exams/summaries', { silentError: true });
+  return exams.some((e) => (e.student_count ?? 0) > 0 || (e.submission_count ?? 0) > 0);
 }
 
 /**
@@ -373,9 +393,9 @@ async function moveUnderLock(from: StorageMode | null, to: StorageMode): Promise
   await flushOfflineQueue();
   beginModeSwitch(from, to);
   try {
-    const rosterStudents = await moveRoster(direction);
+    const roster = await moveRoster(direction);
     const examIds = await examIdsToMove(direction);
-    const result: MoveResult = { rosterStudents, students: 0, submissions: 0, scores: 0, skippedExams: [], movedExams: [] };
+    const result: MoveResult = { rosterStudents: roster.students, students: 0, submissions: 0, scores: 0, skippedExams: [], movedExams: [], movedCourseRows: roster.moved };
     moveProgressStore.set({ direction, examsDone: 0, examsTotal: examIds.length, students: 0, submissions: 0, scores: 0 });
 
     for (const examId of examIds) {
@@ -409,10 +429,11 @@ async function moveUnderLock(from: StorageMode | null, to: StorageMode): Promise
   }
 }
 
-/** Optional last step: removes the copy the move left behind. Towards the browser that is the server's student data (`POST /user/purge-server-student-data`, soft delete with a 7-day grace period); towards the server it is this browser's results of the exams that moved, in one transaction. */
+/** Optional last step: removes the copy the move left behind. Towards the browser that is the server's student data (`POST /user/purge-server-student-data`, soft delete with a 7-day grace period); towards the server it is this browser's results of the exams and course rows that moved and verified. */
 export async function deleteOldCopy(
   direction: MoveDirection,
   movedExams: string[],
+  movedCourseRows: MovedCourseRows = {},
 ): Promise<{ students: number; submissions: number }> {
   if (direction === 'to-browser') {
     const res = await api.post<{ purged_student_identities: number; purged_submissions: number }>(
@@ -422,10 +443,14 @@ export async function deleteOldCopy(
     );
     return { students: res.purged_student_identities, submissions: res.purged_submissions };
   }
-  // Only exams that moved: a skipped exam's results exist nowhere else.
-  const courseTables = courseResultTables();
-  await db.transaction('rw', courseTables, async () => {
-    await Promise.all(courseTables.map((t) => t.clear()));
+  // Only exams and course rows that moved: a skipped one (its course or exam gone from the server) exists nowhere else.
+  await db.transaction('rw', courseResultTables(), async () => {
+    const { rosterStudents = [], ...rest } = movedCourseRows;
+    await Promise.all(Object.entries(rest).map(([table, ids]) => db.table(table).bulkDelete(ids)));
+    // A student that a kept row still points at stays with it.
+    const kept = [...(await db.courseEnrolments.toArray()), ...(await db.gradeEntries.toArray()), ...(await db.participationNotes.toArray())];
+    const stillUsed = new Set(kept.map((r) => r.studentId));
+    await db.rosterStudents.bulkDelete(rosterStudents.filter((id) => !stillUsed.has(id)));
   });
   return db.transaction('rw', examResultTables(), async () => {
     const submissionIds = await db.submissions.where('examId').anyOf(movedExams).primaryKeys();

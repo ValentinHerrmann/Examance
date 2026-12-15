@@ -84,6 +84,8 @@
     // Several versions are told apart only by their page codes; the server forces them on too.
     const next: ExamRecord = { ...stored, versions: [...versionsOf(stored), version], pageCodes: true };
     const { body, mcGroupRecords, examExerciseRecords } = buildExamLinkPayload(next, contents);
+    // The local mirror follows only after the server took the links, so a failed PATCH leaves both as they were and a retry derives the same retake once (#458, #468).
+    await api.patch(`/exams/${next.id}`, { ...body, page_codes: true }, { silentError: true });
     // One transaction: the links are deleted and written again, and an interruption between would leave the exam empty.
     await db.transaction("rw", [db.examExercises, db.examMcGroups], async () => {
       await db.examExercises.where("examId").equals(next.id).delete();
@@ -91,7 +93,6 @@
       await db.examMcGroups.where("examId").equals(next.id).delete();
       if (mcGroupRecords.length > 0) await db.examMcGroups.bulkPut(mcGroupRecords);
     });
-    await api.patch(`/exams/${next.id}`, { ...body, page_codes: true }, { silentError: true });
     emitExamChanged(next.id);
     return { version, baseId: versionsOf(stored).length === 1 ? defaultVersion(stored).id : null };
   }

@@ -15,6 +15,7 @@ export type ReportKind =
   | 'auditLogs'
   | 'courses'
   | 'rosterStudents'
+  | 'enrolments'
   | 'grades'
   | 'participationNotes'
   | 'criterionSheets'
@@ -35,6 +36,7 @@ export const REPORT_KINDS: readonly ReportKind[] = [
   'auditLogs',
   'courses',
   'rosterStudents',
+  'enrolments',
   'grades',
   'participationNotes',
   'criterionSheets',

@@ -14,7 +14,7 @@
   import { continueStep } from "#lib/exam/examProgress";
   import { EXAM_STEPS, examStepHref } from "#lib/components/layout/examNavItems";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
-  import { studentRepository } from "#lib/repositories/studentRepository";
+  import { deleteScans } from "#lib/scan/scanActions";
   import { examRepository } from "#lib/repositories/examRepository";
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
@@ -37,8 +37,9 @@
   import { t, translate, type TranslationKey } from "#lib/i18n";
   import { Alert, Button, Card, ConfirmDialog, Menu, MenuItem, PageShell, SaveStatus, actionIcons } from "#lib/components/ui";
   import KeepStatisticsOption from "#lib/components/stats/KeepStatisticsOption.svelte";
-  import { statisticsRepository } from "#lib/repositories/statisticsRepository";
+  import { deleteKeepingStatistics } from "#lib/analytics/deleteKeepingStatistics";
   import { IDLE_SAVE, type AutosaveStatus } from "#lib/utils/autosave";
+  import { sumMaxPoints } from "#lib/grading/examTotals";
 
   let examId = $derived(page.params.id || "");
 
@@ -57,7 +58,7 @@
   let confirming: "exam" | "submissions" | null = $state(null);
   let busy = $state(false);
   let keepStatistics = $state(true);
-  let statisticsRecordIds: string[] = $state([]);
+  let statisticsRecords = $state.raw<Record<string, string>>({});
   let isDuplicating = $state(false);
   let shareFlow: ExamShareFlow | undefined = $state();
   // Sharing (issue #251): stopping is never gated; sharing waits while the teacher paused it.
@@ -104,7 +105,7 @@
     }
   }
 
-  let totalPoints = $derived(exercises.reduce((sum, ex) => sum + (ex.maxPoints ?? 0), 0));
+  let totalPoints = $derived(sumMaxPoints(exercises));
   let stats = $derived(computeExamStats(submissions).get(examId));
   let progress = $derived($examNavContext?.examId === examId ? $examNavContext.progress : {});
   let next = $derived(continueStep(progress, exam?.digitalGrading, $moduleOn));
@@ -135,11 +136,11 @@
     busy = true;
     actionError = "";
     try {
-      // The record outlives the exam unless the teacher unticks it (issue #238).
-      for (const id of statisticsRecordIds) await statisticsRepository.setKeep(id, keepStatistics);
-      // One cascade, shared with the dashboard and the repository, so no owned table is missed.
-      await examRepository.delete(exam.id);
-      window.location.href = "/exams";
+      // One cascade, shared with the dashboard and the repository, so no owned table is missed; the keep choice (#238) follows a successful delete.
+      const outcome = await deleteKeepingStatistics([exam.id], statisticsRecords, keepStatistics, (id) => examRepository.delete(id));
+      if (outcome.deleteFailed.length) throw outcome.deleteFailed[0].error;
+      if (outcome.keepFailed.length) actionError = translate("stats.keepOption.saveFailed", { items: exam.title ?? "" });
+      else window.location.href = "/exams";
     } catch (err: any) {
       actionError = translate("exam.page.delete.failed", { message: err.message });
     } finally {
@@ -149,16 +150,13 @@
 
   async function deleteAllSubmissions() {
     if (!exam || submissionsLoadError) return;
+    const examId = exam.id;
+    const key = get(sessionStore).sessionKey;
     busy = true;
     actionError = "";
     try {
-      // One trash entry for the whole action (issue #125).
-      const group = newTrashGroup();
-      for (const sub of submissions) {
-        await submissionRepository.delete(exam.id, sub.id, { group });
-        await studentRepository.delete(sub, { group });
-      }
-      submissions = await submissionRepository.getByExamId(exam.id, get(sessionStore).sessionKey);
+      // One trash entry for the whole action (issue #125); students from the class list stay.
+      await deleteScans(examId, submissions, { group: newTrashGroup(), key });
       confirming = null;
       notice = translate("exam.page.submissions.allDeleted");
     } catch (err: any) {
@@ -166,6 +164,8 @@
     } finally {
       busy = false;
     }
+    // Also after a failure: the scans deleted before it are gone.
+    if (exam?.id === examId) submissions = await submissionRepository.getByExamId(examId, key).catch(() => submissions);
   }
 
   /** A copy with the same exercises and settings but no results (issue #121), opened right away. */
@@ -306,7 +306,7 @@
   onConfirm={deleteExam}
   onCancel={() => (confirming = null)}
 >
-  <KeepStatisticsOption examIds={confirming === "exam" && exam?.id ? [exam.id] : []} bind:keep={keepStatistics} bind:recordIds={statisticsRecordIds} />
+  <KeepStatisticsOption examIds={confirming === "exam" && exam?.id ? [exam.id] : []} bind:keep={keepStatistics} bind:records={statisticsRecords} />
 </ConfirmDialog>
 
 <ConfirmDialog

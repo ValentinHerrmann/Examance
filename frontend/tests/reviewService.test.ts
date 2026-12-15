@@ -7,11 +7,12 @@ const mocks = vi.hoisted(() => ({
   factor: 'code',
   noShares: false,
   record: null as unknown,
+  language: undefined as string | undefined,
 }));
 
 vi.mock('#lib/api/resultShares', () => ({
   examOwner: (examId: string) => ({ kind: 'exam', examId }),
-  listResultShares: vi.fn(async () => (mocks.noShares ? [] : [{ id: 's1', studentKey: 'k1', factor: mocks.factor, wrappedKey: new Uint8Array(1), expiresAt: '2099-01-01T00:00:00Z', updatable: true }])),
+  listResultShares: vi.fn(async () => (mocks.noShares ? [] : [{ id: 's1', studentKey: 'k1', factor: mocks.factor, wrappedKey: new Uint8Array(1), expiresAt: '2099-01-01T00:00:00Z', updatable: true, ...(mocks.language ? { language: mocks.language } : {}) }])),
   listExamReviews: vi.fn(async () => mocks.rows),
   openShareReview: (...args: unknown[]) => mocks.openShareReview(...args),
   replyToShareReview: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
   mocks.factor = 'code';
   mocks.noShares = false;
   mocks.record = null;
+  mocks.language = undefined;
   vi.mocked(republishShare).mockReset();
   vi.mocked(mailReviewReply).mockReset();
   vi.stubGlobal('location', { origin: 'https://examance.test' });
@@ -108,6 +110,21 @@ describe('sendReviewReply (issue #291)', () => {
     await sendReviewReply('exam', sub, async () => undefined);
     expect(mailReviewReply).not.toHaveBeenCalled();
     expect(get(reviewStore).sentAt).not.toBeNull();
+  });
+
+  // Regression (issue #484): the reply mail was always German, though the result mail went out in English.
+  it.each([
+    ['en', 'en'],
+    [undefined, 'de'],
+  ])('mails the reply in the language the link went out with (%s)', async (stored, expected) => {
+    mocks.language = stored;
+    mocks.openShareReview.mockResolvedValue(undefined);
+    vi.mocked(republishShare).mockResolvedValue(published);
+    vi.mocked(mailReviewReply).mockResolvedValue(true);
+    await initReviews('exam');
+    await showReview('exam', sub);
+    await sendReviewReply('exam', sub, async () => undefined);
+    expect(vi.mocked(mailReviewReply).mock.calls[0][0].language).toBe(expected);
   });
 
   // Regression: the outcome of A's reply was patched onto student B shown meanwhile.

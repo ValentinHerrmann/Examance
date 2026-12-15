@@ -18,6 +18,7 @@ import type { ValueOf } from './averages';
 import type { SheetPlan } from './sheetPlan';
 import { rubricEntryValue, withPlan } from './sheetUse';
 import { countedEntries, teacherTouched } from './agentGrades';
+import { round2 } from '#lib/utils/decimals';
 
 export interface GradebookData {
   course: CourseRecord;
@@ -34,7 +35,12 @@ export interface GradebookData {
 /** "20.05.2026" (the printed date) as ISO; null when it is no such date. */
 export function isoFromDatum(datum: string | undefined): string | null {
   const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(datum ?? '');
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+  if (!m) return null;
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  // "31.02." would give an ISO string no date parser accepts; the round trip through Date rejects it.
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
 /** The item of a linked exam: its stored settings, else defaults; title and date always come from the exam, so moving the exam moves it between terms. */
@@ -161,7 +167,7 @@ async function finishScaleConversion(items: readonly GradeItemRecord[], entries:
 export function convertEntry(entry: GradeEntryRecord, item: GradeItemRecord, from: CourseScale, to: CourseScale, tendencies: boolean): Pick<GradeEntryRecord, 'value' | 'tendency' | 'criteria'> {
   if (!entry.criteria || !item.rubric) return { ...convertMark(entry, from, to, tendencies), criteria: entry.criteria };
   const criteria = Object.fromEntries(
-    Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: Math.round(convert(cell.value, from, to) * 100) / 100 } : cell])
+    Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: round2(convert(cell.value, from, to)) } : cell])
   );
   if (entry.override) return { ...convertMark(entry, from, to, tendencies), criteria };
   return { value: rubricEntryValue(item, criteria, undefined), tendency: undefined, criteria };

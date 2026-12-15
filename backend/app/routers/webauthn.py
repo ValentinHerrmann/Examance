@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import uuid
 from typing import Annotated
 
@@ -91,12 +92,7 @@ async def register_options(
             detail=str(exc),
             headers={"code": "ERR_PASSKEY_OLD_ADDRESS"},
         ) from None
-    import json
-
-    challenge = json.loads(options_json)["challenge"]
-    return CeremonyOptionsResponse(
-        handle=handle, challenge_b64=challenge, options_json=options_json
-    )
+    return _options_response(handle, options_json)
 
 
 @router.post(
@@ -154,12 +150,13 @@ async def login_options(
             )
         rp_id = legacy
     handle, options_json = await webauthn_svc.authentication_options(rp_id)
-    import json
+    return _options_response(handle, options_json)
 
+
+def _options_response(handle: str, options_json: str) -> CeremonyOptionsResponse:
+    """A ceremony's options with their challenge pulled out for the client."""
     challenge = json.loads(options_json)["challenge"]
-    return CeremonyOptionsResponse(
-        handle=handle, challenge_b64=challenge, options_json=options_json
-    )
+    return CeremonyOptionsResponse(handle=handle, challenge_b64=challenge, options_json=options_json)
 
 
 def _read_pending_cookie(

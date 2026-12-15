@@ -1,7 +1,6 @@
 """Per-account login throttling with an exponential, capped cooloff, complementing the per-IP slowapi limits. Failure count in Redis under a hashed email, lock mirrored in the database; the lock always expires and is never escalated while in force (backend/CLAUDE.md)."""
 from __future__ import annotations
 
-import hashlib
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models.teacher import Teacher
 from app.services import ephemeral_store
+from app.services.tokens import aware, sha256_hex
 
 _FAIL_PREFIX = "login:fail:"
 # Second-factor guesses count apart from password guesses: a known password must not reset them, or password + four wrong codes in a loop never locks. Only a full session clears them.
@@ -20,7 +20,7 @@ _LOCK_PREFIX = "login:lock:"
 
 def _account_key(email: str) -> str:
     """Hash the normalized email so stored keys are not an account listing."""
-    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+    return sha256_hex(email.strip().lower())
 
 
 def _enabled() -> bool:
@@ -51,9 +51,7 @@ async def assert_not_locked(email: str, teacher: Teacher | None = None) -> None:
 
     now = datetime.now(tz=UTC)
     if teacher is not None and teacher.locked_until is not None:
-        locked_until = teacher.locked_until
-        if locked_until.tzinfo is None:
-            locked_until = locked_until.replace(tzinfo=UTC)
+        locked_until = aware(teacher.locked_until)
         if locked_until > now:
             raise _locked_exc(int((locked_until - now).total_seconds()))
 

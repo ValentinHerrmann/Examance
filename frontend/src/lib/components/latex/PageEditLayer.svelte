@@ -252,6 +252,10 @@
   // The text cursor over editable pages; panning and Space switch it to the hand.
   $effect(() => {
     host.style.cursor = edit.onText ? "text" : "";
+    // The host outlives the layer: leave no text or hand cursor behind.
+    return () => {
+      host.style.cursor = "";
+    };
   });
 
   // Marks in host pixels; recomputed on new marks, a swap or zoom (`version`) and every scroll of the pages.

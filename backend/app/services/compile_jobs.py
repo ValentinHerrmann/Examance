@@ -43,24 +43,37 @@ def _sweep() -> None:
             del _jobs[job_id]
 
 
-def start(teacher_id: uuid.UUID, work: Coroutine[Any, Any, Response]) -> str:
-    """Run *work* in the background and return its job id; 429/503 when the caps are reached."""
+def _refusal(teacher_id: uuid.UUID) -> HTTPException | None:
     _sweep()
     running = [j for j in _jobs.values() if not j.task.done()]
     if sum(j.teacher_id == teacher_id for j in running) >= MAX_PER_TEACHER:
-        work.close()
-        raise HTTPException(
+        return HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many compilations are already running for this account.",
             headers={"code": "ERR_COMPILE_BUSY"},
         )
     if len(running) >= MAX_TOTAL:
-        work.close()
-        raise HTTPException(
+        return HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The LaTeX compilation service is busy.",
             headers={"code": "ERR_COMPILE_UNAVAILABLE"},
         )
+    return None
+
+
+def ensure_capacity(teacher_id: uuid.UUID) -> None:
+    """429/503 when the caps are reached, so a refused job never loads its inputs."""
+    refusal = _refusal(teacher_id)
+    if refusal is not None:
+        raise refusal
+
+
+def start(teacher_id: uuid.UUID, work: Coroutine[Any, Any, Response]) -> str:
+    """Run *work* in the background and return its job id; 429/503 when the caps are reached."""
+    refusal = _refusal(teacher_id)
+    if refusal is not None:
+        work.close()
+        raise refusal
     job_id = secrets.token_urlsafe(16)
     # The dict holds the task, so it cannot be garbage-collected mid-compile.
     _jobs[job_id] = _Job(teacher_id=teacher_id, task=asyncio.create_task(work))

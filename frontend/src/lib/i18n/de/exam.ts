@@ -3,6 +3,7 @@ export const exam = {
         loading: 'Prüfungsdetails werden geladen…',
         untitledExam: 'Unbenannte Prüfung',
         examNotFoundOrDeleted: 'Prüfung nicht gefunden oder wurde vom Server gelöscht.',
+        examLoadFailed: 'Die Prüfung konnte nicht geladen werden: {message}. Laden Sie die Seite neu.',
         localFallback: {
             banner: 'ℹ️ Diese Prüfung wird derzeit aus dem lokalen Browser-Speicher geladen.',
         },
@@ -126,6 +127,10 @@ export const exam = {
         lehrernachname: 'Lehrernachname',
         retentionUntil: 'Aufbewahren bis',
         retentionHint: 'Nach diesem Datum werden die Prüfung samt Schülerliste, Scans und Ergebnissen automatisch gelöscht (beim nächsten nächtlichen Lauf; nach weiteren 7 Tagen endgültig). Aufgaben in Ihrer Bibliothek bleiben erhalten.',
+        retentionRequired: 'Wählen Sie, bis wann die Prüfung aufbewahrt wird.',
+        retentionPast: 'Das Datum darf nicht in der Vergangenheit liegen.',
+        retentionTooSoon: 'Dieser Server bewahrt Prüfungen mindestens bis {earliest} auf.',
+        retentionTooFar: 'Dieser Server bewahrt Prüfungen höchstens bis {latest} auf.',
         infoText: 'Infotext (LaTeX-Liste)',
         cutCornerLayout: 'Nutzbaren Platz im Handbuch ansehen (Skizze in Originalgröße)',
         nameLineHint: 'Die Schüler:innen schreiben ihren Namen auf die Titelseite. Das QR-Code-Feld bleibt, das Initialenfeld darin entfällt.',
@@ -347,6 +352,12 @@ export const exam = {
             foldStripDuplex: 'Nur bei Broschüren (Druckart Broschüre A3).',
             off: 'Für diese Arbeit ist die Korrektur in Examance ausgeschaltet (Schritt Layout).',
         },
+        latexTitles: {
+            legend: 'Textformat',
+            title: 'LaTeX in Titeln und Kopfdaten verwenden',
+            text: 'Aus: Der Text wird genau so gedruckt, wie er eingegeben wurde. An: LaTeX-Befehle wirken; Sonderzeichen wie _ & # % müssen maskiert werden.',
+            info: 'Gilt für Fach, Lehrkraft, Testart, Klasse, Datum und Nummer, Überschrift und Hinweis des Schreibplatzes sowie die Titel der Aufgaben und MC-Gruppen in dieser Prüfung. Der Infotext ist immer LaTeX.',
+        },
         font: {
             legend: 'Schriftgröße',
             info: 'Grundschriftgröße aller Aufgaben und der Musterlösung dieser Arbeit; Überschriften und kleinere Texte wachsen mit. Gilt nur für die Bögen der Arbeit, nicht für die Vorschau einzelner Aufgaben.',
@@ -383,6 +394,7 @@ export const exam = {
         details: 'Angaben',
         keyFigures: 'Kennzahlen',
         workflow: 'Ablauf',
+        workflowScans: 'Mit Scans (5A–6A)',
         backup: 'Sichern / Weitergeben',
         backupHint: 'Packt die Prüfung als ZIP oder als passwortgeschützte Sicherung, die Examance wieder importieren kann: zum Umziehen oder Weitergeben. Für Ihre Unterlagen sammelt der Schritt „Export“ die Ergebnisse; dort lässt sich dieselbe Sicherung ebenfalls erstellen.',
         backupArchiveLink: 'Zum Archivieren',
@@ -559,6 +571,7 @@ export const exam = {
         gradeLabel: 'Note {grade}',
         from: 'Ab',
         cutoffLabel: 'Mindestprozentsatz für Note {grade}',
+        invalidCutoffs: 'Jede Note braucht einen niedrigeren Prozentsatz als die Note darüber, zwischen 0 und 100 %. Der Schlüssel wird gespeichert, sobald das stimmt.',
     },
     resultsOnly: {
         badge: 'Nur Ergebnisse',

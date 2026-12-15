@@ -26,6 +26,7 @@ export const signup = {
     back: 'Zurück',
     taken: 'Jemand aus deiner Gruppe wurde gerade von einer anderen Gruppe angemeldet. Die Liste ist jetzt aktuell; bitte wähle erneut.',
     size: 'Diese Gruppengröße ist nicht erlaubt.',
+    full: 'Über diesen Link sind gerade keine weiteren Anmeldungen möglich. Bitte sag deiner Lehrkraft Bescheid.',
     doneTitle: 'Gruppe angemeldet',
     done: 'Deine Lehrkraft sieht die Gruppe, sobald sie den Plan öffnet. Diese Mitglieder sind angemeldet:',
     expires: 'Anmeldung möglich bis {date}',

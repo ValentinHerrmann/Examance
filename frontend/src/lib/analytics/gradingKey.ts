@@ -1,4 +1,5 @@
 import type { GradeCutoff, GradingKeyConfig } from "#lib/db/schema";
+import { round2 } from "#lib/utils/decimals";
 
 export const DEFAULT_CUTOFFS_LINEAR_50: GradeCutoff[] = [
   { grade: "1", label: "Sehr gut", minPercentage: 87.5 },
@@ -40,6 +41,13 @@ export function effectiveGradingKey(
   return keyConfig;
 }
 
+/** Whether hand-edited cutoffs make a usable key: each between 0 and 100, best grade first, falling strictly. */
+export function cutoffsValid(cutoffs: readonly GradeCutoff[]): boolean {
+  return cutoffs.every(
+    (c, i) => Number.isFinite(c.minPercentage) && c.minPercentage >= 0 && c.minPercentage <= 100 && (i === 0 || c.minPercentage < cutoffs[i - 1].minPercentage)
+  );
+}
+
 /** Best grade first. */
 function sortedCutoffs(cutoffs: GradeCutoff[]): GradeCutoff[] {
   return [...cutoffs].sort((a, b) => b.minPercentage - a.minPercentage);
@@ -47,7 +55,7 @@ function sortedCutoffs(cutoffs: GradeCutoff[]): GradeCutoff[] {
 
 /** Cutoff index a percentage reaches; rounded to 2 decimals first (35/40 is 87.4999… in floats). */
 function cutoffIndex(sorted: GradeCutoff[], percentage: number): number {
-  const value = Math.round(percentage * 100) / 100;
+  const value = round2(percentage);
   const idx = sorted.findIndex((cutoff) => value >= cutoff.minPercentage);
   return idx === -1 ? sorted.length - 1 : idx;
 }
@@ -160,7 +168,7 @@ export function calculateGradeDetail(
     const higherMinPoints = (higherCutoff.minPercentage / 100) * maxPoints;
     const pointsNeeded = Math.max(
       0,
-      Math.round((higherMinPoints - score) * 100) / 100,
+      round2(higherMinPoints - score),
     );
     nextHigher = {
       grade: higherCutoff.grade,
@@ -174,7 +182,7 @@ export function calculateGradeDetail(
     const lowerCutoff = sorted[currIdx + 1];
     const pointsBuffer = Math.max(
       0,
-      Math.round((score - currentMinPoints) * 100) / 100,
+      round2(score - currentMinPoints),
     );
     nextLower = {
       grade: lowerCutoff.grade,
@@ -251,14 +259,35 @@ export function calculateClassGradeAverage(
   );
 }
 
-/** Share (0–1) of results graded 4 or better; null when the key has no numeric grades. */
+/** Pass test for the key's scale: German 1–6 grades (best lowest) pass at 4, Oberstufe 0–15 points (best highest) at 5; null for any other scale. */
+function passTest(
+  keyConfig?: GradingKeyConfig,
+): ((grade: number) => boolean) | null {
+  const grades = sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs)
+    .map((c) => Number.parseFloat(c.grade))
+    .filter((g) => !Number.isNaN(g));
+  if (grades.length === 0) return null;
+  const ascending = grades.every((g, i) => i === 0 || g >= grades[i - 1]);
+  const descending = grades.every((g, i) => i === 0 || g <= grades[i - 1]);
+  const min = Math.min(...grades);
+  const max = Math.max(...grades);
+  if (ascending && min >= 1 && max <= 6) return (g) => g <= 4;
+  if (descending && !ascending && min >= 0 && max <= 15) return (g) => g >= 5;
+  return null;
+}
+
+/** Share (0–1) of numerically graded results that pass (`passTest`); null when the key's scale has no known pass line or no result has a numeric grade. */
 export function calculatePassRate(
   percentages: number[],
   keyConfig?: GradingKeyConfig,
 ): number | null {
-  const grades = numericGrades(percentages, keyConfig);
-  if (grades.every(Number.isNaN)) return null;
-  return grades.filter((g) => g <= 4).length / grades.length;
+  const passes = passTest(keyConfig);
+  if (!passes) return null;
+  const grades = numericGrades(percentages, keyConfig).filter(
+    (g) => !Number.isNaN(g),
+  );
+  if (grades.length === 0) return null;
+  return grades.filter(passes).length / grades.length;
 }
 
 /** Borderline windows in points: `'+'` at most `plus` short of the next grade, `'-'` at most `minus` above its own lower boundary (inclusive). */
@@ -303,7 +332,6 @@ export function borderlineCases(
   const sorted = sortedCutoffs(effectiveGradingKey(keyConfig).cutoffs);
   const boundary = (idx: number, max: number) =>
     (cutoffThreshold(sorted[idx].minPercentage) / 100) * max;
-  const round = (v: number) => Math.round(v * 100) / 100;
   const cases: BorderlineCase[] = [];
   for (const r of results) {
     if (!(r.gradedMaxPoints > 0)) continue; // NOSONAR: negation also skips NaN
@@ -315,20 +343,20 @@ export function borderlineCases(
       gradeIndex: idx,
       gradeCount: sorted.length,
       percentage: r.percentage,
-      points: round(r.gradedPoints),
+      points: round2(r.gradedPoints),
       maxPoints: r.gradedMaxPoints,
       isComplete: r.isComplete,
     };
     if (idx > 0) {
-      const at = round(boundary(idx - 1, r.gradedMaxPoints));
-      const missing = round(at - r.gradedPoints);
+      const at = round2(boundary(idx - 1, r.gradedMaxPoints));
+      const missing = round2(at - r.gradedPoints);
       if (missing > 0 && missing <= margins.plus) {
         cases.push({ ...base, side: "+", distance: missing, boundaryPoints: at, boundaryGrade: sorted[idx - 1].grade });
       }
     }
     if (idx < sorted.length - 1) {
-      const at = round(boundary(idx, r.gradedMaxPoints));
-      const spare = round(r.gradedPoints - at);
+      const at = round2(boundary(idx, r.gradedMaxPoints));
+      const spare = round2(r.gradedPoints - at);
       if (spare >= 0 && spare <= margins.minus) {
         cases.push({ ...base, side: "-", distance: spare, boundaryPoints: at, boundaryGrade: sorted[idx].grade });
       }

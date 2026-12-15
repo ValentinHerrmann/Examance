@@ -3,7 +3,7 @@
 import { DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord, type ExerciseRecord, type ExtraNotes } from "#lib/db/schema";
 import type { McGroup } from "#lib/db/dbEncryption";
 import type { ExamItemRef } from "#lib/exam/examContext";
-import { escapeLatex, formatExerciseLatex, formatMcGroupLatex } from "#lib/latex/scoreParser";
+import { escapeLatex, formatExerciseLatex, formatMcGroupLatex, latexArgument } from "#lib/latex/scoreParser";
 import { printedMcOptions } from "#lib/latex/mcOptions";
 import { examCourse, printedDatum } from "#lib/utils/examLabel";
 import { documentLayers, withPackages, type LatexPackageEntry } from "#lib/latex/packages";
@@ -18,13 +18,14 @@ export interface ExerciseBlock {
   exerciseIds: string[];
 }
 
-/** The LaTeX `\Aufgabe` blocks of an exam in item order (standalone exercises and MC groups). `mcCorrectionHint` prints the correction legend at every MC group and every exercise with answer boxes (issue #192). */
+/** The LaTeX `\Aufgabe` blocks of an exam in item order (standalone exercises and MC groups). `mcCorrectionHint` prints the correction legend at every MC group and every exercise with answer boxes (issue #192). `latexTitles` (the exam's switch, #470) prints every title as LaTeX; otherwise only exercises with their own switch do. */
 export function buildExerciseBlocks(
   examItems: ExamItemRef[],
   exercises: ExerciseRecord[],
   libraryExercises: ExerciseRecord[],
   mcGroups: McGroup[],
-  mcCorrectionHint = false
+  mcCorrectionHint = false,
+  latexTitles = false
 ): ExerciseBlock[] {
   let exerciseCount = 0;
   const blocks: ExerciseBlock[] = [];
@@ -35,7 +36,7 @@ export function buildExerciseBlocks(
       exerciseCount++;
       const title = ex.name || `Aufgabe ${exerciseCount}`;
       const hint = mcCorrectionHint && printedMcOptions(ex.latexBody).length > 0;
-      blocks.push({ itemId: item.id, latex: formatExerciseLatex(ex.latexBody, title, ex.id, title, hint), exerciseIds: [ex.id] });
+      blocks.push({ itemId: item.id, latex: formatExerciseLatex(ex.latexBody, title, ex.id, title, hint, latexTitles || ex.latexTitle === true), exerciseIds: [ex.id] });
     } else {
       const group = mcGroups.find((g) => g.id === item.id);
       if (!group) continue;
@@ -46,7 +47,8 @@ export function buildExerciseBlocks(
         members.map((m) => ({ id: m.id, latexBody: m.latexBody || "", sourceLabel: m.name || group.title })),
         group.title,
         group.scoringText,
-        mcCorrectionHint
+        mcCorrectionHint,
+        latexTitles
       );
       blocks.push({ itemId: item.id, latex, exerciseIds: members.map((m) => m.id) });
     }
@@ -61,15 +63,21 @@ export function buildExerciseInputs(
   libraryExercises: ExerciseRecord[],
   mcGroups: McGroup[],
   pageBreaks?: readonly string[] | null,
-  mcCorrectionHint = false
+  mcCorrectionHint = false,
+  latexTitles = false
 ): string {
   const breaks = new Set(pageBreaks ?? []);
-  return buildExerciseBlocks(examItems, exercises, libraryExercises, mcGroups, mcCorrectionHint)
+  return buildExerciseBlocks(examItems, exercises, libraryExercises, mcGroups, mcCorrectionHint, latexTitles)
     .map((b, i) => (i > 0 && breaks.has(b.itemId) ? `\\newpage\n${b.latex}` : b.latex))
     .join("\n\n");
 }
 
-/** Full exam document. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
+/** How the exam prints its header fields and writing space texts: as typed, or LaTeX when the teacher opted in (#470). */
+function printedText(exam: Pick<ExamRecord, "latexTitles">): (text: string | undefined | null) => string {
+  return exam.latexTitles === true ? latexArgument : escapeLatex;
+}
+
+/** Full exam document; header fields print as typed unless the exam's `latexTitles` switch makes them LaTeX (#470), `infoText` is always raw LaTeX and the generated version label always escaped. `options` are the Schulaufgabe.sty options (`sans,punkte[,antworten]`); `accountPackages` is the account's package list (`getAccountPackages()`), merged with the exam's and the exercises' own. The exam's own layout options (`namenszeile`, `schnittecke`) are added here. `fill: false` leaves out the extra pages that fill whole sheets (the Exam step's draft, issue #228); printed sheets, exports and the scan template keep them. */
 export function buildExamLatex(
   exam: ExamRecord,
   exerciseInputs: string,
@@ -77,23 +85,24 @@ export function buildExamLatex(
   accountPackages: readonly LatexPackageEntry[],
   { fill = true }: { fill?: boolean } = {}
 ): string {
+  const text = printedText(exam);
   const doc = String.raw`\documentclass[${classOptions(exam)}]{article}
 \usepackage[${withExamOptions(options, exam, { fill })}]{sty/Schulaufgabe}${pageCodeDefinitions(exam, options)}
 \Info{${exam.infoText || ""}}
-\Fach{${exam.fach || "Informatik"}}
-\Lehrernachname{${exam.lehrernachname || ""}}
+\Fach{${text(exam.fach || "Informatik")}}
+\Lehrernachname{${text(exam.lehrernachname)}}
 \usepackage{fontspec}
 \usetikzlibrary{shapes.geometric, arrows}
 \neverindent
 \WarningsOff
 \begin{document}
-\Testart{${exam.testart || "Kurzarbeit"}}
-\Klasse{${examCourse(exam)}}
-\Datum{${printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam)}}
-\Nr{${exam.nr || "1"}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
+\Testart{${text(exam.testart || "Kurzarbeit")}}
+\Klasse{${text(examCourse(exam))}}
+\Datum{${text(printedDatum(exam.versionDatum ? { ...exam, datum: exam.versionDatum } : exam))}}
+\Nr{${text(exam.nr || "1")}}${exam.versionLabel ? `\n\\Gruppe{${escapeLatex(exam.versionLabel)}}` : ""}
 
 ${exerciseInputs}
-${extraNotesLatex(exam.extraNotes)}
+${extraNotesLatex(exam.extraNotes, text)}
 \end{document}`;
   return withPackages(doc, documentLayers(accountPackages, exerciseInputs));
 }
@@ -104,13 +113,13 @@ function classOptions(exam: Pick<ExamRecord, "fontSize">): string {
   return fontSize === 10 ? "a4paper" : `a4paper,${fontSize}pt`;
 }
 
-/** The closing `\ExamNotes` rest-of-page area (issues #156, #228), or "" when off. */
-export function extraNotesLatex(notes: ExtraNotes | null | undefined): string {
+/** The closing `\ExamNotes` rest-of-page area (issues #156, #228), or "" when off; `text` prints heading and note (#470). */
+export function extraNotesLatex(notes: ExtraNotes | null | undefined, text: (value: string) => string = escapeLatex): string {
   if (!notes || !fillsLastPage(notes)) return "";
   const clamp = (v: number) => (Number.isFinite(v) ? Math.min(25, Math.max(1, v)) : 1);
   const min = clamp(notes.minHeightCm);
   const max = Math.max(min, clamp(notes.maxHeightCm));
-  return `\n\\ExamNotes{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}{${min}}{${max}}\n`;
+  return `\n\\ExamNotes{${text(notes.title)}}{${text(notes.description ?? "")}}{${min}}{${max}}\n`;
 }
 
 type LayoutFields = Pick<ExamRecord, "nameLine" | "pageCodes" | "printLayout" | "printMode" | "stickerSpots" | "paperStyle" | "extraPages" | "digitalGrading" | "resultsQrBox" | "cutCorner" | "foldStrip" | "dottedFields">;
@@ -137,7 +146,7 @@ function pageCodeDefinitions(exam: ExamRecord, options: string): string {
   if (print.mode === "stickers" && print.stickerSpots !== "cover") spots = print.stickerSpots === "a3" ? "a3" : "bogen";
   // Extra pages carry the writing space's heading and note, also when the rest-of-page area is off.
   const notes = exam.extraNotes ?? DEFAULT_EXTRA_NOTES;
-  const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${escapeLatex(notes.title)}}{${escapeLatex(notes.description ?? "")}}`;
+  const extra = print.extraPages > 0 && String.raw`\Zusatzseiten{${print.extraPages}}{${printedText(exam)(notes.title)}}{${printedText(exam)(notes.description ?? "")}}`;
   return [print.pageCodes && pageCodesLatex(exam.id, undefined, pageCodeLabel(boundVersion(exam))), spots && String.raw`\Aufkleberseiten{${spots}}`, extra].filter(Boolean).map((line) => `\n${line}`).join("");
 }
 
@@ -173,7 +182,7 @@ export function examLatexSources(
   accountPackages: readonly LatexPackageEntry[],
   draft = false
 ): { angabeTex: string; loesungTex: string } {
-  const inputs = buildExerciseInputs(examItems, exercises, libraryExercises, mcGroups, exam.pageBreaks, exam.mcCorrectionHint);
+  const inputs = buildExerciseInputs(examItems, exercises, libraryExercises, mcGroups, exam.pageBreaks, exam.mcCorrectionHint, exam.latexTitles === true);
   return {
     angabeTex: buildExamLatex(exam, inputs, "sans,punkte", accountPackages, { fill: !draft }),
     loesungTex: buildExamLatex(exam, inputs, "sans,punkte,antworten", accountPackages),

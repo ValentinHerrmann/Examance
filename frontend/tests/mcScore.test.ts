@@ -7,6 +7,7 @@ import {
   confirmDetection,
   setMcSelectedOptions,
   isMcQuestion,
+  wrongTickDeduction,
 } from "../src/lib/grading/mcScore";
 import type { OmrScoreMeta } from "../src/lib/db/schema";
 import { DEFAULT_OMR_PARAMS, OMR_ALGORITHM_VERSION } from "../src/lib/grading/omrSettings";
@@ -31,6 +32,8 @@ describe("mcScore", () => {
       expect(computeMcScore("mc", [0, 1], [0, 2], 1, 2)).toBe(0);
       // 0 correct, 2 wrong -> floored at 0
       expect(computeMcScore("mc", [1, 3], [0, 2], 1, 2)).toBe(0);
+      // Many wrong ticks with a large penalty still stop at 0 per question (#463).
+      expect(computeMcScore("mc", [0, 1, 3, 4], [0, 2], -2, 2)).toBe(0);
     });
 
     it("scores SC and TF with exact match requirement", () => {
@@ -38,9 +41,28 @@ describe("mcScore", () => {
       expect(computeMcScore("sc", [2], [1], 0, 3)).toBe(0);
       expect(computeMcScore("sc", [1, 2], [1], 0, 3)).toBe(0);
 
-      // With negative penalty on wrong single-choice selection
-      expect(computeMcScore("sc", [2], [1], -1, 3)).toBe(-1);
+      // A legacy negative penalty never takes a wrong single choice below 0 (#463).
+      expect(computeMcScore("sc", [2], [1], -1, 3)).toBe(0);
+      expect(computeMcScore("tf", [0], [1], -2, 1)).toBe(0);
       expect(computeMcScore("sc", [], [1], -1, 3)).toBe(0);
+    });
+
+    it("applies one penalty rule per type, the same the overlay stamps", () => {
+      // mc: the magnitude counts whatever its sign; sc/tf never deduct.
+      expect(wrongTickDeduction("mc", 0.5)).toBe(0.5);
+      expect(wrongTickDeduction("mc", -0.5)).toBe(0.5);
+      expect(wrongTickDeduction("sc", 0.5)).toBe(0);
+      expect(wrongTickDeduction("sc", -0.5)).toBe(0);
+      expect(wrongTickDeduction("tf", -1)).toBe(0);
+      expect(computeMcScore("mc", [0, 1], [0, 2], -0.5, 2)).toBe(0.5);
+      expect(computeMcScore("sc", [2], [1], 0.5, 3)).toBe(0);
+    });
+
+    it("treats a missing or non-numeric penalty as no deduction", () => {
+      expect(wrongTickDeduction("mc", Number.NaN)).toBe(0);
+      expect(computeMcScore("mc", [0, 1], [0, 2], Number.NaN, 2)).toBe(1);
+      expect(computeMcScore("mc", [0, 1], [0, 2], null as unknown as number, 2)).toBe(1);
+      expect(computeMcScore("sc", [2], [1], Number.NaN, 3)).toBe(0);
     });
   });
 

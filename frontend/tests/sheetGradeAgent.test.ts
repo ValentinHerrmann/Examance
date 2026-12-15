@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GradeEntryRecord, GradeItemRecord, GradingScheme, RubricContent } from '../src/lib/db/schema';
 import { agentEntryBlocked, confirmedAgent, countedEntries, isUnconfirmedAgentEntry, teacherTouched } from '../src/lib/gradebook/agentGrades';
 import { studentDone, entryLookup } from '../src/lib/gradebook/openSets';
-import { moveOntoStored, valueLookup } from '../src/lib/gradebook/gradebookData';
+import { isoFromDatum, moveOntoStored, valueLookup } from '../src/lib/gradebook/gradebookData';
 import { planRows } from '../src/lib/gradebook/sheetPlan';
 import { applyOp, planSuggestion } from '../bridge/tools/gradebook';
 import type { CourseBook } from '../bridge/gradebook';
@@ -100,5 +100,16 @@ describe('connector suggestions', () => {
     const plan = applyOp({ teams: [team], schedule: [] }, ['a', 'b', 'c'], { op: 'move_student', student_id: 'c', group_id: 't' });
     expect(plan.teams[0].memberIds).toEqual(['a', 'b', 'c']);
     expect(() => applyOp(plan, ['a', 'b', 'c'], { op: 'move_student', student_id: 'z', group_id: null })).toThrow(/not an active student/);
+  });
+});
+
+describe('isoFromDatum', () => {
+  it('reads the printed exam date and rejects days that do not exist (#467)', () => {
+    expect(isoFromDatum('Datum: 3.5.2026')).toBe('2026-05-03');
+    expect(isoFromDatum('29.02.2028')).toBe('2028-02-29');
+    // Regression: "31.02.2026" became the ISO string 2026-02-31, which no date parser accepts.
+    expect(isoFromDatum('31.02.2026')).toBeNull();
+    expect(isoFromDatum('12.13.2026')).toBeNull();
+    expect(isoFromDatum(undefined)).toBeNull();
   });
 });

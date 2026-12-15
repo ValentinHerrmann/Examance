@@ -57,16 +57,21 @@ export const exerciseRepository = {
       // POST /exercises is create-only and answers 409 for an id it already knows. Re-queuing that POST could never succeed — it just replayed the same conflict on every flush. An existing exercise is a PATCH.
       if (err?.status === 409) {
         const { id: _id, ...patchPayload } = payload;
-        try {
-          await api.patch(`/exercises/${ex.id}`, patchPayload, { silentError: true });
-        } catch (patchErr) {
-          enqueueOrThrow(patchErr, `/exercises/${ex.id}`, 'PATCH', patchPayload);
-        }
-      } else {
-        enqueueOrThrow(err, '/exercises', 'POST', payload);
+        return exerciseRepository.update(ex.id, patchPayload);
       }
+      enqueueOrThrow(err, '/exercises', 'POST', payload);
     }
     // An exercise may be linked into any exam, and its text feeds the print check's stamp.
+    emitAllExamsChanged();
+  },
+
+  /** The one write of an existing exercise: PATCHes the fields in `patch` as sent (nulls included), queued when offline. */
+  async update(id: string, patch: Record<string, unknown>): Promise<void> {
+    try {
+      await api.patch(`/exercises/${id}`, patch, { silentError: true });
+    } catch (err) {
+      enqueueOrThrow(err, `/exercises/${id}`, 'PATCH', patch);
+    }
     emitAllExamsChanged();
   },
 
@@ -85,12 +90,12 @@ export const exerciseRepository = {
     try {
       await api.delete(`/exercises/${id}`, { silentError: true, headers });
     } catch (err: any) {
+      // A refused delete throws here, so the exercise stays on both sides.
       enqueueOrThrow(err, `/exercises/${id}`, 'DELETE', undefined, headers);
-    } finally {
-      // The server cascades its own rows; drop the local mirror either way, or an IndexedDB fallback would bring the exercise back.
-      await db.exercises.delete(id);
-      await db.exerciseResources.where('exerciseId').equals(id).delete();
     }
+    // The server cascades its own rows; drop the local mirror after a done or queued delete, or an IndexedDB fallback would bring the exercise back.
+    await db.exercises.delete(id);
+    await db.exerciseResources.where('exerciseId').equals(id).delete();
     emitAllExamsChanged();
   },
 };

@@ -4,6 +4,8 @@ import {
   gradeColorVar,
   gradeColorForPercentage,
   cutoffThreshold,
+  calculatePassRate,
+  cutoffsValid,
   DEFAULT_CUTOFFS_LINEAR_50,
 } from '../src/lib/analytics/gradingKey';
 import type { GradingKeyConfig } from '../src/lib/db/schema';
@@ -80,5 +82,64 @@ describe('cutoffThreshold', () => {
 
   it('rounds a finer threshold up to the nearest two-decimal value', () => {
     expect(cutoffThreshold(33.333)).toBe(33.34);
+  });
+});
+
+describe('calculatePassRate', () => {
+  it('counts grades 1 to 4 as passed on the German 1-6 key', () => {
+    // 90 % -> 1, 50 % -> 4, 30 % -> 5, 10 % -> 6
+    expect(calculatePassRate([90, 50, 30, 10])).toBe(0.5);
+  });
+
+  it('counts 5 points or more as passed on a 0-15 point key', () => {
+    const points: GradingKeyConfig = {
+      preset: 'custom',
+      cutoffs: Array.from({ length: 16 }, (_, i) => ({
+        grade: String(15 - i),
+        label: String(15 - i),
+        minPercentage: i === 15 ? 0 : 95 - i * 5,
+      })),
+    };
+    // 95 % -> 15, 75 % -> 11, 45 % -> 5, 20 % -> 0
+    expect(calculatePassRate([95, 75, 45, 20], points)).toBe(0.75);
+  });
+
+  it('leaves non-numeric grades out of the denominator', () => {
+    const mixed: GradingKeyConfig = {
+      preset: 'custom',
+      cutoffs: [
+        { grade: '1', label: 'Top', minPercentage: 80 },
+        { grade: '4', label: 'Ok', minPercentage: 50 },
+        { grade: 'X', label: 'Fail', minPercentage: 0 },
+      ],
+    };
+    expect(calculatePassRate([90, 60, 10], mixed)).toBe(1);
+  });
+
+  it('returns null for a key without a known pass line', () => {
+    const letters: GradingKeyConfig = {
+      preset: 'custom',
+      cutoffs: [
+        { grade: 'A', label: 'A', minPercentage: 50 },
+        { grade: 'B', label: 'B', minPercentage: 0 },
+      ],
+    };
+    expect(calculatePassRate([90, 10], letters)).toBeNull();
+  });
+});
+
+describe('cutoffsValid (issue #469)', () => {
+  const key = (...p: number[]) => p.map((minPercentage, i) => ({ grade: String(i + 1), label: '', minPercentage }));
+
+  it('accepts the presets', () => {
+    expect(cutoffsValid(DEFAULT_CUTOFFS_LINEAR_50)).toBe(true);
+  });
+
+  it('rejects cutoffs out of order, equal, out of range or not a number', () => {
+    expect(cutoffsValid(key(80, 90, 0))).toBe(false);
+    expect(cutoffsValid(key(80, 80, 0))).toBe(false);
+    expect(cutoffsValid(key(120, 50, 0))).toBe(false);
+    expect(cutoffsValid(key(80, 50, -5))).toBe(false);
+    expect(cutoffsValid(key(80, Number.NaN, 0))).toBe(false);
   });
 });

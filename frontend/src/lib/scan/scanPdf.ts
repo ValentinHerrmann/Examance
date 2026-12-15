@@ -1,6 +1,7 @@
 /** Stored scan PDFs (issue #220, docs/dev/multi_sheet_exams.md): placeholders for pages not scanned yet, the original A3 scan kept as an attachment, A3 booklet sheets split into A4 halves and tilted pages turned straight. Nothing here ever drops a scanned page. */
 
 import type { PDFDocument, PDFPage, PDFRawStream } from 'pdf-lib';
+import { round2 } from '#lib/utils/decimals';
 
 type PdfLib = typeof import('pdf-lib');
 
@@ -45,7 +46,7 @@ export async function straightenPage(lib: PdfLib, into: PDFDocument, page: PDFPa
   out.drawPage(embedded, { ...anchor, width, height, rotate: lib.degrees(tiltDeg) });
   const angle = page.getRotation().angle;
   if (angle) out.setRotation(lib.degrees(angle));
-  out.node.set(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber.of(Math.round(tiltDeg * 100) / 100));
+  out.node.set(lib.PDFName.of(STRAIGHTENED_KEY), lib.PDFNumber.of(round2(tiltDeg)));
   return into.getPageCount() - 1;
 }
 
@@ -114,7 +115,10 @@ async function joinPdfs(lib: PdfLib, pdfs: readonly Uint8Array[]): Promise<PDFDo
 /** Attaches the original A3 pages *refs* (each once, in scan order) as `ORIGINAL_SCAN_NAME`, merged with any original the scan already carries. */
 export async function attachOriginals(lib: PdfLib, doc: PDFDocument, refs: readonly { doc: PDFDocument; index: number }[], earlier: PDFDocument | null = null): Promise<void> {
   if (!refs.length) return;
-  const priors = earlier ? readAttachments(lib, earlier).filter((f) => f.name === ORIGINAL_SCAN_NAME) : [];
+  const carried = earlier ? readAttachments(lib, earlier) : [];
+  const priors = carried.filter((f) => f.name === ORIGINAL_SCAN_NAME);
+  // The earlier scan's other files stay too, as `carryAttachments` keeps them.
+  for (const file of carried) if (file.name !== ORIGINAL_SCAN_NAME) await doc.attach(file.bytes, file.name, { mimeType: 'application/pdf' }); // NOSONAR: attachments keep their order
   // Earlier originals first, in order.
   const original = await joinPdfs(lib, priors.map((f) => f.bytes));
   const seen = new Set<string>();

@@ -121,7 +121,7 @@ class AuditLog(Base):
         String(64), nullable=True  # SHA-256 of request IP
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
 
     # AuditLog rows are append-only (never soft-deleted or edited) but hard-deleted after AUDIT_LOG_RETENTION_DAYS (services/retention.py): they hold teacher_email and ip_hash, which Art. 17(3) justifies keeping for a defined period, not forever.

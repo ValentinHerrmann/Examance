@@ -1,7 +1,6 @@
 """Result shares (issue #207, docs/dev/result_sharing.md): store, list, revoke, open and expire students' sealed result PDFs. The only code that reads or writes `result_shares` and the "shares" blob kind."""
 from __future__ import annotations
 
-import hashlib
 import hmac
 import logging
 import uuid
@@ -15,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models.course import Course
 from app.models.result_share import ResultShare, ResultShareReview
+from app.models.team_signup import TeamSignupLink
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, encode_b64_or_none
 from app.schemas.result_share import (
     ResultShareCreate,
@@ -26,6 +26,7 @@ from app.schemas.result_share import (
 from app.services import blob_store
 from app.services.blob_validation import UploadRejected, check_upload, upload_http_error
 from app.services.share_owner import ShareOwner
+from app.services.tokens import aware, sha256_hex
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +50,6 @@ def _conflict(detail: str, code: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail, headers={"code": code})
 
 
-def _aware(moment: datetime) -> datetime:
-    """SQLite hands timestamps back naive; they are UTC."""
-    return moment.replace(tzinfo=moment.tzinfo or UTC)
-
-
 def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
@@ -74,6 +70,7 @@ def to_out(share: ResultShare, review: ResultShareReview | None = None) -> Resul
         review_opened_at=review.opened_at if review else None,
         review_replied_at=review.replied_at if review else None,
         review_reply_complete=review.reply_complete if review else None,
+        language=share.language,  # type: ignore[arg-type]
     )
 
 
@@ -155,7 +152,7 @@ async def create_or_replace(
     now = datetime.now(UTC)
     if owner.exam_id is None and (body.review_until is not None or body.review is not None):
         raise _bad_request("Objections exist only for exam results.")
-    review_until = _aware(body.review_until) if body.review_until is not None else None
+    review_until = aware(body.review_until) if body.review_until is not None else None
 
     old = (
         await db.execute(
@@ -173,7 +170,7 @@ async def create_or_replace(
     if kept is not None and not hmac.compare_digest(kept.lookup_hash, body.lookup_hash):
         raise _conflict("The link of this share cannot change; revoke it for a new one.", "ERR_SHARE_LINK_MISMATCH")
     expires_at = (
-        _aware(kept.expires_at) if kept is not None and body.keep_expiry else now + timedelta(days=body.expiry_days)
+        aware(kept.expires_at) if kept is not None and body.keep_expiry else now + timedelta(days=body.expiry_days)
     )
     if review_until is not None and review_until > expires_at:
         raise _bad_request("review_until must not be later than the link's expiry.")
@@ -191,6 +188,8 @@ async def create_or_replace(
         kept.expires_at = expires_at
         kept.wrapped_key = wrapped
         kept.review_until = review_until
+        if body.language is not None:
+            kept.language = body.language
         await _update_in_place(db, kept, iv, data, body.review)
         return kept
 
@@ -208,6 +207,7 @@ async def create_or_replace(
         expires_at=expires_at,
         wrapped_key=wrapped,
         review_until=review_until,
+        language=body.language,
     )
     await _store_ciphertext(db, share, data)
     db.add(share)
@@ -231,7 +231,7 @@ async def _update_in_place(
 def _same_moment(stored: datetime | None, seen: datetime | None) -> bool:
     if stored is None or seen is None:
         return stored is seen
-    return _aware(stored) == _aware(seen)
+    return aware(stored) == aware(seen)
 
 
 async def _check_review_unchanged(db: AsyncSession, share_id: uuid.UUID, seen: ReviewReseal) -> None:
@@ -375,17 +375,25 @@ async def drop_courses(db: AsyncSession, course_ids: list[uuid.UUID]) -> None:
     await db.execute(delete(ResultShare).where(ResultShare.course_id.in_(course_ids)))
 
 
-async def _by_lookup(db: AsyncSession, share_id: uuid.UUID, lookup_b64: str) -> ResultShare:
-    """The unexpired share whose lookup secret matches; otherwise `not_found`."""
+async def by_lookup[L: (ResultShare, TeamSignupLink)](
+    db: AsyncSession, model: type[L], row_id: uuid.UUID, lookup_b64: str
+) -> L | None:
+    """The unexpired result share or sign-up link whose lookup secret matches; None for every miss, so callers answer one uniform 404."""
     try:
         lookup = decode_b64(lookup_b64, "lookup_b64", expected_len=LOOKUP_BYTES)
     except HTTPException:
-        raise not_found() from None
-    share = await db.get(ResultShare, share_id)
-    presented = hashlib.sha256(lookup).hexdigest()
-    if share is None or not hmac.compare_digest(presented, share.lookup_hash):
-        raise not_found()
-    if _aware(share.expires_at) <= datetime.now(UTC):
+        return None
+    row = await db.get(model, row_id)
+    if row is None or not hmac.compare_digest(sha256_hex(lookup), row.lookup_hash):
+        return None
+    if aware(row.expires_at) <= datetime.now(UTC):
+        return None
+    return row
+
+
+async def _by_lookup(db: AsyncSession, share_id: uuid.UUID, lookup_b64: str) -> ResultShare:
+    share = await by_lookup(db, ResultShare, share_id, lookup_b64)
+    if share is None:
         raise not_found()
     return share
 
@@ -477,7 +485,7 @@ async def _open_for_objection(
     if share.review_until is None:
         raise not_found()
     review = await db.get(ResultShareReview, share.id)
-    if _aware(share.review_until) <= datetime.now(UTC) or (review is not None and review.opened_at is not None):
+    if aware(share.review_until) <= datetime.now(UTC) or (review is not None and review.opened_at is not None):
         raise _review_closed()
     return share, review
 

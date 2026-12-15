@@ -51,7 +51,7 @@ If you know LaTeX, write as usual: the exercise and its solution live in one sou
 
 ## The editor {#editor}
 
-Each exercise is a LaTeX fragment with a live PDF preview next to the source. Name, topic, grade and subject sit in the header of the editor.
+Each exercise is a LaTeX fragment with a live PDF preview next to the source. Name, topic, grade and subject sit in the header of the editor. The name is printed as the exercise title exactly as you type it; tick **Use LaTeX in the title** to use LaTeX commands in it (then escape special characters like `_ & # %`). An exam can switch this on for all its titles ([Exams](./exams)).
 
 - **Ctrl + F** opens search, **Ctrl + H** search and replace (**⌘** on a Mac).
 - **Live Preview PDF** compiles the exercise and shows the task sheet and the solution. The first result unfolds the preview; once you fold it, recompiles while you type leave it folded until you open it or press **Live Preview PDF** again. With the local engine, a compile after an edit typesets only the part after your change again, so the preview usually updates in about a second. After the first compile, the local engine also recompiles by itself as you type, so the page follows your typing; an error keeps the last good PDF on screen.
@@ -123,7 +123,7 @@ Pages break between parts. Where that doesn't suit you, `\Seitenumbruch` (in the
 
 ## Multiple choice {#multiple-choice}
 
-An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking; an exercise never drops below zero points).
+An exercise can be **free text**, **single choice** or **multiple choice**. Tick-box exercises store their options, the correct answers and an optional **penalty** per wrongly ticked option (0 means no negative marking). The penalty applies only to multiple choice: each wrong tick costs it, but every question scores at least 0 points, never less, however many wrong ticks it has. A wrong single choice scores 0.
 
 - Up to 26 options per question. Options are LaTeX like the question: `$x^2$` prints a formula, and `\&` or `\_` prints the character (a plain `%` is printed as a percent sign).
 - **Answer option columns** sets how many columns (1–10) the options are printed in.

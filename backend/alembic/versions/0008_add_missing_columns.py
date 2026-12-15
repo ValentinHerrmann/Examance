@@ -196,4 +196,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # No-op on purpose: the upgrade only added columns that were missing, so it cannot tell which to drop.
     pass

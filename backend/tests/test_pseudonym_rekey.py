@@ -7,8 +7,8 @@ from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
@@ -88,6 +88,40 @@ async def test_rekey_renames_identities_and_submissions_and_moves_the_version(
     assert identities == new_values
     assert submissions == new_values
     assert (await client.get(f"/api/v1/exams/{exam_id}")).json()["pseudonym_version"] == 2
+
+
+@pytest.mark.asyncio
+async def test_rekey_renames_with_one_statement_per_table(
+    client: AsyncClient, db: AsyncSession, engine: AsyncEngine
+) -> None:
+    """Regression (#479): two UPDATEs per pair kept the exam row locked for up to 200,000 round trips."""
+    await sign_in(client, db, unique_email("rekey-batch"))
+    exam_id = await _exam(client)
+    for _ in range(3):
+        res = await client.post(f"/api/v1/exams/{exam_id}/students", json=_student(_hex()))
+        assert res.status_code == 201, res.text
+    values = (await client.get(f"/api/v1/exams/{exam_id}/pseudonyms")).json()["values"]
+    renames: list[str] = []
+
+    def count(conn: object, cursor: object, statement: str, *_: object) -> None:
+        if statement.lstrip().upper().startswith("UPDATE STUDENT_IDENTITIES"):
+            renames.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", count)
+    try:
+        res = await client.post(
+            f"/api/v1/exams/{exam_id}/pseudonyms/rekey",
+            json={
+                "from_version": 1,
+                "to_version": 2,
+                "pairs": [{"old": v, "new": _hex()} for v in values],
+            },
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", count)
+    assert res.status_code == 200, res.text
+    assert res.json()["renamed"] == 3
+    assert len(renames) == 1
 
 
 @pytest.mark.asyncio

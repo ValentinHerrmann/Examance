@@ -20,6 +20,8 @@
   const nameOf = (id: string) => members.find((m) => m.student.id === id)?.student.studentName ?? "?";
   let matched = $derived(matches.filter((m) => m.studentId));
   let open = $derived(auto.filter((m) => !m.studentId));
+  /** Students another row holds: never offered again, so two rows cannot write to one student (#467). */
+  const heldElsewhere = (line: number) => new Set(matches.flatMap((x) => (x.row.line !== line && x.studentId ? [x.studentId] : [])));
 </script>
 
 {#if matched.length}
@@ -41,7 +43,7 @@
           <span class="min-w-0 truncate">{m.row.number ? `${m.row.number}. ` : ""}{m.row.name}</span>
           <Select size="sm" aria-label={m.row.name} value={picks.get(m.row.line) ?? ""} onchange={(e: Event) => onPick(m.row.line, (e.currentTarget as HTMLSelectElement).value || null)}>
             <option value="">{$t("gradebook.import.skip")}</option>
-            {#each members as member (member.student.id)}<option value={member.student.id}>{member.student.studentName}</option>{/each}
+            {#each members.filter((member) => !heldElsewhere(m.row.line).has(member.student.id)) as member (member.student.id)}<option value={member.student.id}>{member.student.studentName}</option>{/each}
           </Select>
         </li>
       {/each}

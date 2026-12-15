@@ -42,6 +42,21 @@ describe('forEachGradedPdf', () => {
   });
 });
 
+/** Regression (issue #484): an Artemis token the server rejects stopped nothing; every remaining student was sealed and sent before N identical warnings. */
+describe('forEachGradedPdf stopOn', () => {
+  it('stops the loop at the first error the caller marks as run-stopping', async () => {
+    getById.mockImplementation(async (_exam: string, id: string) => ({ ...sub(id), scanCt: new Uint8Array([9]), scanIv: new Uint8Array(12) }));
+    const results = { exam: { id: 'exam-1' }, exercises: [], submissions: [sub('a'), sub('b'), sub('c')], students: [], scoreRecords: [], computed: { stats: { results: [] } }, rows: [] } as unknown as LoadedResults;
+    const auth = new ApiError(400, 'ERR_ARTEMIS_AUTH', 'rejected');
+    const onPdf = vi.fn(async () => {
+      throw auth;
+    });
+
+    await expect(forEachGradedPdf(results, {} as CryptoKey, null, onPdf, { stopOn: (err) => err === auth })).rejects.toBe(auth);
+    expect(onPdf).toHaveBeenCalledTimes(1);
+  });
+});
+
 /** Regression (issue #226): a ZIP run with the combined print file attached the review to the single files too, and the merge dropped it. */
 describe('addGradedScans', () => {
   const results = { exam: { id: 'exam-1' }, exercises: [], submissions: [sub('ok-1')], students: [], scoreRecords: [], computed: { stats: { results: [] } }, rows: [] } as unknown as LoadedResults;

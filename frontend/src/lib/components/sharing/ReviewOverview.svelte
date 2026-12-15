@@ -1,6 +1,7 @@
 <script lang="ts">
   // The objections overview of an exam (Results tab, issue #226): open and answered objections with their conversations, pseudonymous until the teacher reveals names. Read only: nothing here locks an objection.
   import { faCommentDots } from "@fortawesome/free-solid-svg-icons";
+  import { untrack } from "svelte";
   import { browser } from "$app/env";
   import { t } from "#lib/i18n";
   import { Alert, Button, EmptyState, FilterPills, Spinner, Switch } from "#lib/components/ui";
@@ -10,7 +11,7 @@
 
   let { examId }: { examId: string } = $props();
 
-  let rows = $state<ReviewOverviewRow[] | null>(null);
+  let rows = $state.raw<ReviewOverviewRow[] | null>(null);
   let error = $state("");
   let filter = $state("open");
   // Never persisted: leaving the page hides the names again.
@@ -34,8 +35,9 @@
     }
   }
 
-  $effect(() => {
-    if (browser) load(examId);
+  $effect.pre(() => {
+    const id = examId;
+    if (browser) untrack(() => load(id));
   });
 </script>
 

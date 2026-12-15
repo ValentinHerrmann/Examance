@@ -16,7 +16,7 @@ import { LINE_TOOLS, marksToStrokes, replaceAgentMarks, STAMP_TOOLS, strokesToMa
 import { loadScores } from '../results';
 import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
-import { blockedBy, blockedPart, writeAgentRows } from './scores';
+import { blockedBy, blockedPart, CHANGED_MEANWHILE, keepConfirmedParts, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
@@ -52,14 +52,15 @@ export function rowFromMarks(ex: ExerciseRecord, layer: readonly VectorStroke[],
   const auto = recalculateAutoScores([ex], own, {}, {}, {});
   const parts = auto.partInputs[ex.id];
   const stamped = auto.scoreInputs[ex.id] != null || hasPartValues(parts);
+  const next = stamped ? { score: auto.scoreInputs[ex.id] ?? undefined, partScores: hasPartValues(parts) ? parts : undefined } : { score: existing?.score, partScores: existing?.partScores };
+  // Parts the teacher confirmed alone keep their points and confirmation (issue #460).
+  const { partsReviewedAt, ...score } = keepConfirmedParts(ex, existing, next);
   return {
     id: existing?.id ?? randomUUID(),
     submissionId,
     exerciseId: ex.id,
-    ...(stamped
-      ? { score: auto.scoreInputs[ex.id] ?? undefined, partScores: hasPartValues(parts) ? parts : undefined }
-      : { score: existing?.score, partScores: existing?.partScores }),
-    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note },
+    ...score,
+    omrMeta: { source: 'agent', confidence: meta.sure ? 'high' : 'ambiguous', agentNote: meta.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
   };
 }
 
@@ -185,7 +186,8 @@ export function registerAnnotationTools(ctx: StudentContext): void {
     (args) =>
       answer(ctx, 'annotations_set', async () => {
         for (const scope of ['scans:read', 'scores:write', 'results:read', 'annotations:write']) requireStudentScope(ctx, scope);
-        const [{ exam, sub, own }, rows] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
+        const [{ exam, sub, own }, firstRows] = await Promise.all([loadTarget(ctx, args.exam_id, args.submission_id), loadScores(ctx, ctx.keys, args.exam_id, args.submission_id)]);
+        let rows = firstRows;
         const ex = checkTarget(own, rows, args.exercise_id, args.part);
         const target = { exerciseId: ex.id, partLabel: args.part };
         let layer: VectorStroke[] = [];
@@ -194,6 +196,11 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         let pdf: Uint8Array = new Uint8Array();
         // The teacher may save between our read and write: then read again and retry once.
         for (let attempt = 0; ; attempt++) {
+          // A 412 may mean the teacher confirmed or scored the exercise meanwhile (issue #459).
+          if (attempt > 0) {
+            rows = await loadScores(ctx, ctx.keys, exam.id, sub.id); // NOSONAR
+            checkTarget(own, rows, ex.id, args.part);
+          }
           const scan = await readScan(ctx, exam.id, sub.id); // NOSONAR: at most two rounds
           pages = scan.pages;
           pdf = scan.pdf;
@@ -202,9 +209,17 @@ export function registerAnnotationTools(ctx: StudentContext): void {
           if (await writeLayer(ctx, exam.id, sub.id, layer, scan.iv)) break; // NOSONAR
           if (attempt > 0) throw new Error('The scan\'s marks keep changing (the teacher is grading this submission); try again later.');
         }
+        // Read the rows once more so a confirmation or teacher score saved meanwhile wins; the row PUT then carries the IV read here (issue #459).
+        rows = await loadScores(ctx, ctx.keys, exam.id, sub.id);
+        const graded = (reason: string) => new Error(`${reason}. The teacher graded it while you marked: your marks were stored, the points were not changed.`);
+        try {
+          checkTarget(own, rows, ex.id, args.part);
+        } catch (err) {
+          throw graded(err instanceof Error ? err.message : String(err));
+        }
         const existing = rows.find((r) => r.exerciseId === ex.id);
         const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });
-        await writeAgentRows(ctx, exam.id, sub.id, [row]);
+        if ((await writeAgentRows(ctx, exam.id, sub.id, [row], rows)).length) throw graded(`${CHANGED_MEANWHILE} (exercise ${ex.id})`);
         const found = await layoutOf(ctx, exam, sub, pages, rows);
         const detailed = found && hasDetailedLayout(found.payload) ? found : undefined;
         const covering = detailed ? overlapWarnings(placed, pages, detailed.layout, detailed.zones) : [];

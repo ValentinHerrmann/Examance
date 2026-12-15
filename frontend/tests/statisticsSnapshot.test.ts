@@ -61,6 +61,16 @@ describe('statistics snapshot', () => {
     expect(purged.deletedExams).toHaveLength(1);
     expect(purged.submissions).toHaveLength(2);
   });
+
+  it('drops ungraded live papers of a record-backed exam instead of counting them twice (regression #471)', () => {
+    const snapshot = buildStatisticsSnapshot(exam, exercises, submissions, scores)!;
+    const stored = [{ id: 'r1', examId: 'exam-1', keepAfterExamDelete: false, snapshot }];
+    const fresh = [{ id: 'sub-new', examId: 'exam-1', pseudonymHmac: 's'.repeat(64), createdAt: '2026-03-01' }] as SubmissionRecord[];
+    const merged = mergeKeptStatistics({ exams: [exam], exercises, examExercises: [], submissions: fresh, scores: [] }, stored);
+    expect(merged.statsOnlyExamIds.has('exam-1')).toBe(true);
+    expect(merged.submissions).toHaveLength(2);
+    expect(merged.submissions.some((s) => s.id === 'sub-new')).toBe(false);
+  });
 });
 
 describe('rebuildAction', () => {

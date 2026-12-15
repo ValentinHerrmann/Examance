@@ -4,7 +4,6 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
 from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +12,7 @@ from app.models.logo import ExamLogo, TeacherLogo
 from app.schemas.binary import strict_b64decode
 from app.services.blob_validation import check_upload
 from app.services.exam_queries import find_own_exam
+from app.services.texrunner import ASSETS_DIR
 
 #: Hard cap for a logo file (bytes). It is printed 9 mm tall; anything larger is a scan.
 MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -33,11 +33,8 @@ LOGO_FILENAMES = frozenset(f"{LOGO_BASENAME}.{ext}" for ext in ("pdf", "png", "j
 # : Where a printed logo comes from: the bundled default, the account's own file, the exam's own : file, or nowhere.
 LogoSource = Literal["default", "account", "exam", "none"]
 
-# The default logo: what every exam printed before logos were configurable. Resolved like ``app.services.texrunner.ASSETS_DIR``.
-_ASSETS_DIR = Path(__file__).resolve().parents[2] / "latex-assets"
-if not _ASSETS_DIR.exists():
-    _ASSETS_DIR = Path("latex-assets")
-DEFAULT_LOGO_PATH = _ASSETS_DIR / "img" / "logo_mtg.pdf"
+# The default logo: what every exam printed before logos were configurable.
+DEFAULT_LOGO_PATH = ASSETS_DIR / "img" / "logo_mtg.pdf"
 
 
 class LogoError(ValueError):

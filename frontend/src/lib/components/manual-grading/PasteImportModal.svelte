@@ -7,6 +7,7 @@
   import { sessionStore } from "#lib/stores/session";
   import { createStudentWithSubmission, saveSubmissionScores } from "#lib/grading/scoreService";
   import { buildSubmissionMap } from "#lib/utils/studentLookup";
+  import { detectColumns, duplicateRows, matchPastedStudent, pastedCells } from "#lib/grading/pasteImport";
   import { scoreRepository } from "#lib/repositories/scoreRepository";
   import { submissionRepository } from "#lib/repositories/submissionRepository";
   import type {
@@ -17,7 +18,7 @@
   } from "#lib/db/schema";
   import { t } from "#lib/i18n";
   import { faArrowLeft, faArrowRight, faCheck } from "@fortawesome/free-solid-svg-icons";
-  import { Alert, Badge, Button, Checkbox, Modal, TableScroller, Textarea } from "#lib/components/ui";
+  import { Alert, Badge, Button, Checkbox, Field, Modal, Select, TableScroller, Textarea } from "#lib/components/ui";
 
   interface Props {
     examId: string;
@@ -44,9 +45,11 @@
   let step: 1 | 2 | 3 = $state(1);
   let rawTsv = $state("");
 
-  // Mapping configurations
-  let nameColIdx = 0;
-  let numberColIdx = -1;
+  // Column mapping: detected from the header row, changeable in the preview (issue #483).
+  let nameColIdx = $state(0);
+  let numberColIdx = $state(-1);
+  let hasHeader = $state(false);
+  let matrix: string[][] = $state.raw([]);
   // Off while the roster tab is hidden: unknown names are skipped, students come from the Students page (issue #212).
   let autoCreateStudents = $state(SHOW_ROSTER_TAB);
 
@@ -55,6 +58,10 @@
     rawNumber?: string;
     matchedStudent?: StudentRecord;
     isNew: boolean;
+    /** Several students share the name: never imported. */
+    ambiguous: boolean;
+    /** Another pasted row names the same student; the later row wins. */
+    duplicate: boolean;
     /** Null for an empty cell, NaN for text that is not a number (shown as invalid and never imported). */
     scores: (number | null)[];
     cells: string[];
@@ -68,97 +75,33 @@
   }
 
   let parsedRows: ParsedRow[] = $state.raw([]);
-  let headerCells: string[] = [];
+  let headerCells = $derived(matrix[0] ?? []);
+  let columnOptions = $derived(headerCells.map((cell, i) => ({ value: String(i), label: hasHeader && cell ? cell : $t("grading.manual.paste.columnN", { n: i + 1 }) })));
 
   // Plain (only read by executeImport, which mutates it and the parent's `submissions` in place).
   let submissionMap = new Map<string, SubmissionRecord>();
   // Only the newest build may write, so a slower stale build cannot overwrite a newer map.
   let submissionMapSeq = 0;
 
-  function normalizeName(name: string): string {
-    return name
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9]/g, "");
-  }
-
-  function findStudentMatch(name: string, num?: string): StudentRecord | undefined {
-    if (num) {
-      const matchByNum = students.find(
-        (st) => st.studentNumber && st.studentNumber.trim() === num.trim()
-      );
-      if (matchByNum) return matchByNum;
-    }
-
-    const trimmedName = name.trim().toLowerCase();
-    const exactNameMatch = students.find(
-      (st) => st.studentName && st.studentName.trim().toLowerCase() === trimmedName
-    );
-    if (exactNameMatch) return exactNameMatch;
-
-    const normName = normalizeName(name);
-    return students.find(
-      (st) => st.studentName && normalizeName(st.studentName) === normName
-    );
-  }
-
   function parseTsvData() {
     if (!rawTsv.trim()) return;
-
-    const lines = rawTsv
-      .split("\n")
-      .map((l) => l.trimEnd())
-      .filter((l) => l.length > 0);
-
-    if (lines.length === 0) return;
-
-    const matrix = lines.map((l) => l.split("\t"));
-    headerCells = matrix[0] || [];
-
-    // Auto-detect Name column
-    let detectedNameCol = 0;
-    let detectedNumCol = -1;
-
-    headerCells.forEach((h, idx) => {
-      const lower = h.toLowerCase().trim();
-      if (lower.includes("name") || lower.includes("student")) {
-        detectedNameCol = idx;
-      }
-      if (lower.includes("nr") || lower.includes("id") || lower.includes("matrikel")) {
-        detectedNumCol = idx;
-      }
-    });
-
-    nameColIdx = detectedNameCol;
-    numberColIdx = detectedNumCol;
-
-    updateParsedRows(matrix);
+    matrix = pastedCells(rawTsv);
+    if (matrix.length === 0) return;
+    ({ name: nameColIdx, number: numberColIdx, header: hasHeader } = detectColumns(matrix[0]));
+    updateParsedRows();
     step = 2;
   }
 
-  function updateParsedRows(matrix?: string[][]) {
-    if (!matrix) {
-      const lines = rawTsv
-        .split("\n")
-        .map((l) => l.trimEnd())
-        .filter((l) => l.length > 0);
-      matrix = lines.map((l) => l.split("\t"));
-    }
-
+  function updateParsedRows() {
     const k = exercises.length;
     const rows: ParsedRow[] = [];
 
-    for (let r = 0; r < matrix.length; r++) {
-      const cells = matrix[r];
+    for (const cells of hasHeader ? matrix.slice(1) : matrix) {
       const rawName = (cells[nameColIdx] || "").trim();
       if (!rawName) continue;
 
-      // Skip header row if Name column contains literal "Name"
-      if (r === 0 && rawName.toLowerCase() === "name") continue;
-
       const rawNumber = numberColIdx >= 0 ? (cells[numberColIdx] || "").trim() : undefined;
-      const matched = findStudentMatch(rawName, rawNumber);
+      const match = matchPastedStudent(students, rawName, rawNumber);
 
       // Trailing K exercise columns
       const exerciseScores: (number | null)[] = [];
@@ -177,14 +120,17 @@
       rows.push({
         rawName,
         rawNumber,
-        matchedStudent: matched,
-        isNew: !matched,
+        matchedStudent: match.student,
+        isNew: !match.student && !match.ambiguous,
+        ambiguous: match.ambiguous,
+        duplicate: false,
         scores: exerciseScores,
         cells: scoreCells,
       });
     }
 
-    parsedRows = rows;
+    const dup = duplicateRows(rows.map((r) => r.matchedStudent));
+    parsedRows = rows.map((r, i) => (dup.has(i) ? { ...r, duplicate: true } : r));
   }
 
   let importing = $state(false);
@@ -221,7 +167,7 @@
       let sub: SubmissionRecord | undefined;
       if (row.matchedStudent) {
         sub = submissionMap.get(row.matchedStudent.pseudonymHmac);
-      } else if (autoCreateStudents) {
+      } else if (autoCreateStudents && !row.ambiguous) {
         const created = await createStudentWithSubmission(examId, {
           studentName: row.rawName,
           studentNumber: row.rawNumber || undefined,
@@ -297,6 +243,27 @@
     </div>
   {:else if step === 2}
     <div>
+      <div class="mb-3 flex flex-wrap items-end gap-3">
+        <Field label={$t("grading.manual.paste.nameColumn")} class="min-w-[min(11rem,100%)] flex-1">
+          {#snippet children({ id })}
+            <Select {id} size="sm" value={String(nameColIdx)} onchange={(e) => { nameColIdx = Number(e.currentTarget.value); updateParsedRows(); }}>
+              {#each columnOptions as opt (opt.value)}<option value={opt.value}>{opt.label}</option>{/each}
+            </Select>
+          {/snippet}
+        </Field>
+        <Field label={$t("grading.manual.paste.idColumn")} class="min-w-[min(11rem,100%)] flex-1">
+          {#snippet children({ id })}
+            <Select {id} size="sm" value={String(numberColIdx)} onchange={(e) => { numberColIdx = Number(e.currentTarget.value); updateParsedRows(); }}>
+              <option value="-1">{$t("grading.manual.paste.noColumn")}</option>
+              {#each columnOptions as opt (opt.value)}<option value={opt.value}>{opt.label}</option>{/each}
+            </Select>
+          {/snippet}
+        </Field>
+        <Checkbox bind:checked={hasHeader} onChange={updateParsedRows} label={$t("grading.manual.paste.firstRowHeader")} />
+      </div>
+      {#if parsedRows.some((r) => r.duplicate || r.ambiguous)}
+        <Alert severity="warning" class="mb-3">{$t("grading.manual.paste.duplicatesWarning")}</Alert>
+      {/if}
       {#if SHOW_ROSTER_TAB}
         <div class="mb-3 flex items-center gap-4">
           <Checkbox bind:checked={autoCreateStudents} label={$t("grading.manual.paste.autoCreate")} />
@@ -326,7 +293,11 @@
             {#each parsedRows as row}
               <tr>
                 <td>
-                  {#if row.matchedStudent}
+                  {#if row.ambiguous}
+                    <Badge severity="danger" size="xs">{$t("grading.manual.paste.ambiguous")}</Badge>
+                  {:else if row.duplicate}
+                    <Badge severity="warning" size="xs">{$t("grading.manual.paste.duplicate")}</Badge>
+                  {:else if row.matchedStudent}
                     <Badge severity="success" size="xs">{$t("grading.manual.paste.matched")}</Badge>
                   {:else if autoCreateStudents}
                     <Badge severity="warning" size="xs">{$t("grading.manual.paste.newStudent")}</Badge>

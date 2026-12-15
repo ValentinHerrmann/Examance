@@ -106,7 +106,8 @@ export function mergeAgentStrokes<T extends VectorStroke>(local: T[], base: read
 export function lastScorePerExercise<T extends Pick<ExerciseScoreRecord, 'exerciseId' | 'omrMeta'>>(rows: readonly T[]): Map<string, T> {
   const byExercise = new Map<string, T>();
   for (const row of rows) {
-    if (byExercise.get(row.exerciseId)?.omrMeta?.source !== 'manual') byExercise.set(row.exerciseId, row);
+    // A later raw read never replaces a held manual correction; a later manual one does.
+    if (row.omrMeta?.source === 'manual' || byExercise.get(row.exerciseId)?.omrMeta?.source !== 'manual') byExercise.set(row.exerciseId, row);
   }
   return byExercise;
 }

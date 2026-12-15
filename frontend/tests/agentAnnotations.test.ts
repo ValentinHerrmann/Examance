@@ -12,6 +12,7 @@ import { markBox } from '../src/lib/grading/strokeGeometry';
 import { parseOmrUri } from '../src/lib/grading/omrUri';
 import { printedLines } from '../src/lib/grading/printedText';
 import { rowFromMarks } from '../bridge/tools/annotations';
+import { blockedPart } from '../bridge/tools/scores';
 
 const teacher: VectorStroke = { tool: 'check_full', points: [{ x: 10, y: 10 }], color: '#ef4444', exerciseId: 'e1', pageNumber: 1 };
 const ai = (id: string, extra: Partial<VectorStroke> = {}): VectorStroke => ({ ...teacher, id, source: 'agent', ...extra });
@@ -84,6 +85,19 @@ describe('connector marks', () => {
     expect(rowFromMarks(ex, stamps, undefined, 's', { note: 'n', sure: false })).toMatchObject({ score: 1.5, omrMeta: { source: 'agent', confidence: 'ambiguous' } });
     const existing = { id: 'r', submissionId: 's', exerciseId: 'e1', score: 3 };
     expect(rowFromMarks(ex, [ai('p', { tool: 'pen' })], existing, 's', { note: 'n', sure: true })).toMatchObject({ id: 'r', score: 3 });
+  });
+
+  // Issue #460: marking part b dropped the teacher's confirmation of part a and recounted its points from the stamps.
+  it('keeps a part the teacher confirmed alone when marking another part', () => {
+    const ex = { id: 'e1', maxPoints: 5, questionType: 'free_text', latexBody: String.raw`\begin{Teilaufgabe}{Eins}\BE\BE\end{Teilaufgabe}
+\begin{Teilaufgabe}{Zwei}\BE\BE\BE\end{Teilaufgabe}` } as unknown as ExerciseRecord;
+    const existing: ExerciseScoreRecord = { id: 'r', submissionId: 's', exerciseId: 'e1', score: 3, partScores: { a: 1, b: 2 }, omrMeta: { source: 'agent', confidence: 'high', partsReviewedAt: { a: 't' } } };
+    const layer = [ai('a1', { partLabel: 'a', confirmedAt: 't' }), ai('a2', { partLabel: 'a', confirmedAt: 't' }), ai('b1', { partLabel: 'b' })];
+    const row = rowFromMarks(ex, layer, existing, 's', { note: 'n', sure: true });
+    expect(row.partScores).toMatchObject({ a: 1, b: 1 });
+    expect(row.score).toBe(2);
+    expect(row.omrMeta?.partsReviewedAt).toEqual({ a: 't' });
+    expect(blockedPart(row, 'a')).toMatch(/^already_confirmed/);
   });
 
   it('turns the pinned layout into exercise areas per page', () => {

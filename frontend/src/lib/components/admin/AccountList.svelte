@@ -9,7 +9,6 @@
 
   interface Props {
     users: AdminUser[];
-    /** The account a change is running for. */
     /** Accounts with a request in flight. */
     busy: ReadonlySet<string>;
     onToggleFeature: (user: AdminUser, change: Partial<AccountFeatures>) => void;

@@ -15,6 +15,7 @@
     DEFAULT_MC_GROUP_TITLE,
     idsChanged,
     moveStaged,
+    standaloneSelection,
     toggleStaged,
     type McGroupDraft,
   } from "#lib/exam/mcGroupStaging";
@@ -208,11 +209,7 @@
   async function applyLibrarySelection() {
     stageGroup();
     const groupedIds = new Set(mcGroups.flatMap((g) => g.memberIds));
-    const standalone = selectedLibraryIds
-      .filter((id) => !groupedIds.has(id))
-      .map((id) => libraryExercises.find((ex) => ex.id === id))
-      .filter((ex): ex is ExerciseRecord => Boolean(ex))
-      .map((ex, idx) => ({ ...ex, orderIndex: idx + 1 }));
+    const standalone = standaloneSelection(selectedLibraryIds, groupedIds, libraryExercises, exercises);
     const groupMembers = exercises.filter((ex) => groupedIds.has(ex.id));
 
     exercises = [...standalone, ...groupMembers];

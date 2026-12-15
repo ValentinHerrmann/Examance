@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -74,6 +75,21 @@ async def flush_or_conflict(db: AsyncSession, detail: str, code: str) -> None:
         raise conflict(detail, code) from None
 
 
+async def insert_or_winner[R](
+    db: AsyncSession, row: R, winner: Callable[[], Awaitable[R | None]]
+) -> tuple[R, bool]:
+    """Insert *row* in a savepoint: `(row, True)`; on a unique clash (a concurrent first write) `(winner(), False)` for the caller to update, re-raising when there is none."""
+    try:
+        async with db.begin_nested():
+            db.add(row)
+    except IntegrityError:
+        found = await winner()
+        if found is None:
+            raise
+        return found, False
+    return row, True
+
+
 async def flush_or_stale(db: AsyncSession) -> None:
     """Flush; a concurrent first write of the same id answers 412, so the client re-reads and the offline queue keeps the write."""
     try:
@@ -101,7 +117,7 @@ async def own_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID)
     return student
 
 
-def stale(detail: str, code: str) -> HTTPException:
+def stale(detail: str | dict[str, Any], code: str) -> HTTPException:
     # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
     return HTTPException(
         status_code=status.HTTP_412_PRECONDITION_FAILED, detail=detail, headers={"code": code}

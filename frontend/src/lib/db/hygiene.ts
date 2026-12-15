@@ -1,6 +1,8 @@
 /** IDB hygiene: best-effort clear-on-close plus session timeout. SECURITY: a courtesy, NOT a guarantee (the unload wipe does not reliably fire on crashes, kills, mobile tab discards). If it fails the data stays safe: a new session cannot derive the key without the password and sensitive fields are encrypted before every write (the PRIMARY protection). */
 
-import { clearAllTables, db } from './db';
+import type { Table } from 'dexie';
+import { clearAllTables, db, localResultTables } from './db';
+import { localOnlyCount } from './workspace';
 import { isUnlocked, sessionStore } from '#lib/stores/session';
 import { storagePolicyStore } from '#lib/stores/storagePolicy';
 import { workspaceStatusStore } from '#lib/stores/workspaceState';
@@ -17,10 +19,10 @@ async function clearCompileCache(): Promise<void> {
 }
 
 /** Clear all IDB data and compilation cache. Returns true if successful, false on error. */
-export async function wipeDatabase({ keepAuditLog = false } = {}): Promise<boolean> {
+export async function wipeDatabase({ keepAuditLog = false, keep = [] as Table[] } = {}): Promise<boolean> {
   try {
     await clearCompileCache();
-    await clearAllTables(keepAuditLog ? [db.auditLog] : []);
+    await clearAllTables(keepAuditLog ? [db.auditLog, ...keep] : keep);
     return true;
   } catch {
     // Intentionally silenced — wipe failure is non-fatal (data is encrypted-at-rest)
@@ -28,12 +30,18 @@ export async function wipeDatabase({ keepAuditLog = false } = {}): Promise<boole
   }
 }
 
+/** Stray local results (e.g. a former hybrid browser after another browser switched the account) are the only copy until the banner moves them; a failed count keeps them too. */
+async function strayLocalTables(): Promise<Table[]> {
+  const stray = await localOnlyCount().then((n) => n > 0, () => true);
+  return stray ? [...localResultTables(), db.trash] : [];
+}
+
 export interface LockOptions {
   /** False only for the idle lock: the server session stays so `/unlock` can resume it with one factor (docs/dev/fast_reopen.md). */
   signOut?: boolean;
 }
 
-/** The one lock and sign-out: keys first, so no later failure can leave the tab unlocked, then caches, the server session (unless `signOut: false`) and (all-server) the local cache, then /unlock. The audit log stays: it is sealed and per owner. */
+/** The one lock and sign-out: keys first, so no later failure can leave the tab unlocked, then caches, the server session (unless `signOut: false`) and (all-server) the local cache, then /unlock. The audit log stays: it is sealed and per owner, and so do local results and browser trash that exist nowhere else (issue #450). */
 export async function lockSession(opts?: LockOptions): Promise<void> {
   // Anything but an explicit `false` signs out, so a button handing over its click event still revokes the session.
   const signOut = opts?.signOut !== false;
@@ -45,7 +53,7 @@ export async function lockSession(opts?: LockOptions): Promise<void> {
   workspaceStatusStore.set({ state: 'unchecked' });
   try {
     if (signOut) await api.post('/auth/logout', undefined, { silentError: true }).catch(() => {});
-    if (allServer) await wipeDatabase({ keepAuditLog: true });
+    if (allServer) await wipeDatabase({ keepAuditLog: true, keep: await strayLocalTables() });
     else await clearCompileCache();
   } finally {
     if (typeof window !== 'undefined' && window.location.pathname !== '/unlock') {

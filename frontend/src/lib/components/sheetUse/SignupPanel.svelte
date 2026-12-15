@@ -10,6 +10,7 @@
   import { renderShareSlips } from "#lib/sharing/slipsPdf";
   import { downloadBlob } from "#lib/utils/download";
   import { formatDate } from "#lib/utils/format";
+  import { today } from "#lib/courses/enrolment";
   import { createCopyState } from "#lib/utils/copyState.svelte";
 
   interface Props {
@@ -26,8 +27,9 @@
   let { open, use, linkState, loadError = "", onState, onClose }: Props = $props();
 
   const DAY = 86_400_000;
-  const dateOnly = (iso: string) => iso.slice(0, 10);
-  const inDays = (days: number) => dateOnly(new Date(Date.now() + days * DAY).toISOString());
+  /** Local calendar days throughout: the link ends at the chosen day's local end. */
+  const inDays = (days: number) => today(new Date(Date.now() + days * DAY));
+  const endOf = (day: string) => new Date(`${day}T23:59:00`);
 
   let minSize = $state("2");
   let maxSize = $state("4");
@@ -48,7 +50,7 @@
     askTopic = s.askTopic;
     question = s.question ?? "";
     codesRequired = s.codesRequired;
-    deadline = dateOnly(s.expiresAt);
+    deadline = today(new Date(s.expiresAt));
   }
 
   const toInt = (v: string) => Math.trunc(Number(v));
@@ -58,11 +60,12 @@
     if (!(lo >= 1 && hi >= 1 && lo <= SIGNUP_MAX_TEAM && hi <= SIGNUP_MAX_TEAM)) return translate("gradebook.signup.sizeRange", { max: SIGNUP_MAX_TEAM });
     return lo > hi ? translate("gradebook.signup.sizeOrder") : "";
   });
-  let deadlineError = $derived(deadline > dateOnly(new Date().toISOString()) && deadline <= inDays(90) ? "" : translate("gradebook.signup.deadlineRange"));
+  // Today is still valid (a live link ending today stays editable); the upper bound mirrors the server's 90 days from now.
+  let deadlineError = $derived(deadline >= today() && endOf(deadline).getTime() <= Date.now() + 90 * DAY ? "" : translate("gradebook.signup.deadlineRange"));
 
   /** End of the chosen day in local time. */
   function settings(): SignupSettings {
-    const end = new Date(`${deadline}T23:59:00`);
+    const end = endOf(deadline);
     return { minSize: toInt(minSize), maxSize: toInt(maxSize), askTopic, question: question.trim() || undefined, codesRequired, expiresAt: end.toISOString() };
   }
 
@@ -93,14 +96,20 @@
       const { codes, codesLeft, url } = await newSignupCodes(use(), count);
       const u = use();
       const expiresAt = new Date(linkState?.expiresAt ?? Date.now());
-      const pdf = await renderShareSlips({
-        examTitle: u.title,
-        factor: "code",
-        entries: codes.map((code, i) => ({ name: translate("gradebook.signup.slipName", { n: i + 1 }), url, code, expiresAt })),
-        texts: { pdfTitle: translate("gradebook.signup.slipPdf", { title: u.title }), scan: translate("gradebook.signup.slipScan"), hint: translate("gradebook.signup.slipHint"), codeTitle: translate("gradebook.signup.slipCode") },
-      });
-      downloadBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), `${translate("gradebook.signup.slipFile")}.pdf`);
       if (linkState) onState({ ...linkState, codesLeft });
+      try {
+        const pdf = await renderShareSlips({
+          examTitle: u.title,
+          factor: "code",
+          entries: codes.map((code, i) => ({ name: translate("gradebook.signup.slipName", { n: i + 1 }), url, code, expiresAt })),
+          texts: { pdfTitle: translate("gradebook.signup.slipPdf", { title: u.title }), scan: translate("gradebook.signup.slipScan"), hint: translate("gradebook.signup.slipHint"), codeTitle: translate("gradebook.signup.slipCode") },
+        });
+        downloadBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), `${translate("gradebook.signup.slipFile")}.pdf`);
+      } catch (err) {
+        // The codes are registered already and never shown again: hand them over rather than lose them.
+        console.warn("Code slips failed", err);
+        error = translate("gradebook.signup.slipsFailed", { codes: codes.join(", ") });
+      }
     });
 
   let filledFor = "";

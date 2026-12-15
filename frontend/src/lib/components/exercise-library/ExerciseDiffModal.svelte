@@ -136,7 +136,7 @@
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
       <label for="diffLeftSelect" class="text-sm text-muted">{$t("exercises.diffModal.baseLabel")}</label>
       <Select id="diffLeftSelect" bind:value={diffLeftId}>
-        {#each activeDiffGroupExercises as ex}
+        {#each activeDiffGroupExercises as ex (ex.id)}
           <option value={ex.id}>
             {getDiffSelectLabel(ex)}
           </option>
@@ -147,7 +147,7 @@
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
       <label for="diffRightSelect" class="text-sm text-muted">{$t("exercises.diffModal.comparedLabel")}</label>
       <Select id="diffRightSelect" bind:value={diffRightId}>
-        {#each activeDiffGroupExercises as ex}
+        {#each activeDiffGroupExercises as ex (ex.id)}
           <option value={ex.id}>
             {getDiffSelectLabel(ex)}
           </option>

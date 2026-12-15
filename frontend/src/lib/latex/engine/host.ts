@@ -30,6 +30,8 @@ export interface EngineHostOptions<B> {
   /** One engine file, uncompressed and already checked against the build's checksums (`inflateAndVerify`); `onBytes` reports downloaded bytes. */
   loadEngineFile: (name: EngineFileName, onBytes: (n: number) => void) => Promise<Uint8Array<ArrayBuffer>>;
   formatCache?: FormatCache | null;
+  /** The xetex.wasm checksum (`SHA256SUMS`), part of every format key. */
+  engineBuild: string;
   /** Per live session; defaults to the engine's `DEFAULT_MEMORY_BUDGET`. */
   memoryBudget?: number;
   /** Live sessions kept with checkpoints (least recently used dropped first). */
@@ -155,6 +157,17 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+/** Whether XeTeX refused the format file itself (written by another engine build, or corrupt). */
+function formatRejected(last: RunResult): boolean {
+  const log = dec.decode(last.outputs.get('/work/main.log') ?? new Uint8Array()) + last.stdout;
+  return log.includes('Fatal format file error') || (log.includes('format file') && log.includes('was written by'));
+}
+
+/** The format key of a `/fmt/<key>.fmt` path. */
+function formatName(path: string): string {
+  return path.slice('/fmt/'.length, -'.fmt'.length);
+}
+
 /** Makes the run's changed aux files the next inputs; the earliest trace index they invalidate, or null when all settled. */
 function feedAux(e: TexEngine, last: RunResult): number | null {
   let invalid: number | null = null;
@@ -228,7 +241,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
 
   /** The format for `preamble` (built once, then from the format cache), or null when it cannot be built; the compile then runs without it, like on the server. */
   async function formatFor(rt: Runtime, preamble: string): Promise<string | null> {
-    const key = await formatKey(rt.tree.version, assetsDigest, preamble);
+    const key = await formatKey(rt.tree.version, opts.engineBuild, assetsDigest, preamble);
     const path = `/fmt/${key}.fmt`;
     if (rt.tree.cached(path)) return path;
     if (failedFormats.has(key)) return null;
@@ -374,10 +387,10 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
   }
 
   /** The document as XeTeX reads it, with its preamble's format when it has one (the format time goes into `t`). */
-  async function documentFor(rt: Runtime, req: CompileRequest, t: Timings): Promise<{ format: string | null; tex: string; args: string[] }> {
+  async function documentFor(rt: Runtime, req: CompileRequest, t: Timings, useFormat = true): Promise<{ format: string | null; tex: string; args: string[] }> {
     const t0 = performance.now();
-    const parts = splitPreamble(req.latexSource);
-    const known = parts ? rt.tree.size(`/fmt/${await formatKey(rt.tree.version, assetsDigest, parts[0])}.fmt`) >= 0 : false;
+    const parts = useFormat ? splitPreamble(req.latexSource) : null;
+    const known = parts ? rt.tree.size(`/fmt/${await formatKey(rt.tree.version, opts.engineBuild, assetsDigest, parts[0])}.fmt`) >= 0 : false;
     const format = parts ? await formatFor(rt, parts[0]) : null;
     t.formatMs = performance.now() - t0;
     if (format) t.format = known ? 'cached' : 'dumped';
@@ -417,7 +430,7 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
     const rt = await boot();
     events.compiling?.();
     const t: Timings = { formatMs: 0, format: 'none', passes: [], pdfMs: 0 };
-    const { format, tex, args } = await documentFor(rt, req, t);
+    let { format, tex, args } = await documentFor(rt, req, t);
     let s = sessionFor(rt, req.session, format);
     let drawing = drawingFor(rt, req, events);
     s.engine.onPage = drawing?.collect;
@@ -427,6 +440,17 @@ export function createEngineHost<B>(opts: EngineHostOptions<B>): EngineHost<B> {
       if (req.session) sessions.delete(req.session);
       s = sessionFor(rt, req.session, format);
       // Pages the failed run shipped are never reported.
+      drawing = drawingFor(rt, req, events);
+      s.engine.onPage = drawing?.collect;
+      last = await typeset(s, { ...req, seedAux: [] }, tex, args, t, drawing?.afterPass);
+    }
+    // A format the engine cannot load is no document error: drop it for this runtime and compile once without it (#470).
+    if (last.exitCode !== 0 && format && formatRejected(last)) {
+      failedFormats.add(formatName(format));
+      rt.tree.remove(format);
+      if (req.session) sessions.delete(req.session);
+      ({ format, tex, args } = await documentFor(rt, req, t, false));
+      s = sessionFor(rt, req.session, format);
       drawing = drawingFor(rt, req, events);
       s.engine.onPage = drawing?.collect;
       last = await typeset(s, { ...req, seedAux: [] }, tex, args, t, drawing?.afterPass);
