@@ -6,6 +6,7 @@ import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
 import { mapRemoteMcGroups } from '#lib/exam/examContext';
 import { structureFromExam, type ExamStructureView } from '#lib/exam/examStructure';
 import { defaultRetentionUntil } from '#lib/exam/retention';
+import { retentionWindow } from '#lib/stores/capabilities';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { mapNetwork, type NetworkInfo } from '#lib/sharing/forkNetwork';
 import { api } from './client';
@@ -170,7 +171,7 @@ export async function fetchSharedExamLogo(examId: string): Promise<Uint8Array | 
 
 /** Forks a shared exam into the own exams (its exercises become own forks in the library); retention and pseudonym version as for a duplicate. */
 export async function copySharedExam(examId: string): Promise<ExamRecord> {
-  const raw = await api.post<any>(`/exams/shared/${examId}/copy`, { retention_until: defaultRetentionUntil(), ...NEW_EXAM }, QUIET);
+  const raw = await api.post<any>(`/exams/shared/${examId}/copy`, { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM }, QUIET);
   return mapApiToExamRecord(raw);
 }
 
