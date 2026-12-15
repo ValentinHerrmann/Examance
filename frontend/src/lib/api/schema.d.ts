@@ -5176,6 +5176,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             base?: components["schemas"]["ExerciseResponse"] | null;
             /**
              * Files
@@ -5945,6 +5950,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /** Step Checks */
             step_checks?: {
@@ -6200,6 +6210,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /**
              * Id
@@ -6413,6 +6428,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /**
              * Id
@@ -6814,6 +6834,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /**
              * Id
@@ -7012,6 +7037,8 @@ export interface components {
             dotted_fields?: boolean | null;
             /** Font Size */
             font_size?: (10 | 11 | 12) | null;
+            /** Latex Titles */
+            latex_titles?: boolean | null;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /** Step Checks */
             step_checks?: {
@@ -7144,6 +7171,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             /** Exercise Group Id */
             exercise_group_id?: string | null;
             /** Variant Key */
@@ -7334,6 +7366,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             /** Mc Group Id */
             mc_group_id?: string | null;
             /** Sub Index */
@@ -7449,6 +7486,8 @@ export interface components {
             } | null;
             /** Penalty */
             penalty?: number | null;
+            /** Latex Title */
+            latex_title?: boolean | null;
         };
         /** ExerciseUsageResponse */
         ExerciseUsageResponse: {
@@ -8083,6 +8122,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             /** Shared At */
             shared_at?: string | null;
             /** Shared By Email */
@@ -9162,6 +9206,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /**
              * Id
@@ -9246,6 +9295,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             /** Shared At */
             shared_at?: string | null;
             /** Shared By Email */
@@ -9383,6 +9437,11 @@ export interface components {
              * @enum {integer}
              */
             font_size: 10 | 11 | 12;
+            /**
+             * Latex Titles
+             * @default false
+             */
+            latex_titles: boolean;
             extra_notes?: components["schemas"]["ExtraNotes"] | null;
             /**
              * Id
@@ -9458,6 +9517,11 @@ export interface components {
              * @default 0
              */
             penalty: number;
+            /**
+             * Latex Title
+             * @default false
+             */
+            latex_title: boolean;
             /** Shared At */
             shared_at?: string | null;
             /** Shared By Email */

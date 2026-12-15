@@ -35,6 +35,8 @@ export const exercises = {
         subjectPlaceholder: 'z. B. Informatik',
         variantKeyLabelPlain: 'Varianten-Schlüssel',
         variantKeyPlaceholderPlain: 'z. B. Moebel',
+        latexTitleLabel: 'LaTeX im Titel verwenden',
+        latexTitleHint: 'Aus: Der Titel wird genau so gedruckt, wie er eingegeben wurde. An: LaTeX-Befehle wirken; Sonderzeichen wie _ & # % müssen maskiert werden.',
         exerciseTypeLabel: 'Aufgabentyp:',
         freeTextButton: 'Freitext',
         mcButton: '️ Multiple Choice (MC)',

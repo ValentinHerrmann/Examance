@@ -46,6 +46,7 @@ class ExerciseContribution(Base):
     question_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     correct_answers: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     penalty: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    latex_title: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
     max_points: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     message: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     base_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)

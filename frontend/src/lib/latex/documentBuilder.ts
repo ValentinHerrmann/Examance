@@ -50,21 +50,22 @@ export function buildExerciseDocument(
 
 const SLOT = "\u0001";
 
-/** Wraps `reference` (e.g. `\input{...}`) exactly as `formatExerciseLatex` would wrap `body`. */
-export function wrapExerciseReference(body: string, name: string, reference: string): string {
-  const wrapped = formatExerciseLatex(body + SLOT, name);
+/** Wraps `reference` (e.g. `\input{...}`) exactly as `formatExerciseLatex` would wrap `body`; `latexTitle` as there (#470). */
+export function wrapExerciseReference(body: string, name: string, reference: string, latexTitle = false): string {
+  const wrapped = formatExerciseLatex(body + SLOT, name, undefined, undefined, false, latexTitle);
   const slot = wrapped.indexOf(SLOT);
   return wrapped.slice(0, slot - body.length) + reference + wrapped.slice(slot + 1);
 }
 
-/** Both standalone documents of one exercise around its raw body; `accountPackages` comes from the caller. */
+/** Both standalone documents of one exercise around its raw body; `accountPackages` comes from the caller, `latexTitle` prints the title as LaTeX (#470). */
 export function exerciseSources(
   rawName: string,
   latexBody: string,
-  accountPackages: readonly LatexPackageEntry[]
+  accountPackages: readonly LatexPackageEntry[],
+  latexTitle = false
 ): { name: string; angabeTex: string; loesungTex: string; bareLoesungTex: string } {
   const name = rawName || "Aufgabe";
-  const body = formatExerciseLatex(latexBody, name, undefined, name);
+  const body = formatExerciseLatex(latexBody, name, undefined, name, false, latexTitle);
   return {
     name,
     angabeTex: buildExerciseDocument(body, { solution: false, accountPackages }),

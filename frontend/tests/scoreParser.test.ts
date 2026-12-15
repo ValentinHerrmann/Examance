@@ -75,9 +75,16 @@ describe('formatExerciseLatex', () => {
     expect(result).toContain('\\end{Aufgabe}');
   });
 
-  it('writes the title as LaTeX (#470)', () => {
-    expect(formatExerciseLatex('x', 'Die Zahl $\\pi$ \\& mehr')).toContain('\\begin{Aufgabe}{Die Zahl $\\pi$ \\& mehr}');
-    expect(formatMcGroupLatex([{ id: 'a', latexBody: 'x' }], '$\\sqrt{2}$', '')).toContain('\\begin{Aufgabe}{$\\sqrt{2}$}');
+  it('prints the title as typed by default (#470)', () => {
+    expect(formatExerciseLatex('x', 'Teil_1 & 50%')).toContain('\\begin{Aufgabe}{Teil\\_1 \\& 50\\%}');
+    expect(formatMcGroupLatex([{ id: 'a', latexBody: 'x' }], 'MC #1', '')).toContain('\\begin{Aufgabe}{MC \\#1}');
+  });
+
+  it('writes the title as LaTeX when switched on (#470)', () => {
+    expect(formatExerciseLatex('x', 'Die Zahl $\\pi$ \\& mehr', undefined, undefined, false, true)).toContain('\\begin{Aufgabe}{Die Zahl $\\pi$ \\& mehr}');
+    expect(formatMcGroupLatex([{ id: 'a', latexBody: 'x' }], '$\\sqrt{2}$', '', false, true)).toContain('\\begin{Aufgabe}{$\\sqrt{2}$}');
+    // The guard still keeps an unbalanced brace from breaking the document.
+    expect(formatExerciseLatex('x', 'Info}', undefined, undefined, false, true)).toContain('\\begin{Aufgabe}{Info\\}}');
   });
 
   it('injects \\OmrExercise when exerciseId is provided', () => {
