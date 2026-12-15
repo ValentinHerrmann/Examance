@@ -27,6 +27,7 @@ import { KeyRing } from './keys';
 import { UpdateWatch } from './updates';
 import { registerStatusTool } from './tools/status';
 import type { ToolContext } from './tools/common';
+import { DEFAULT_RETENTION_WINDOW } from '#lib/exam/retention';
 
 interface Whoami {
   email: string;
@@ -38,6 +39,9 @@ interface Whoami {
   server_version: string;
   min_bridge_version: string;
   latex_packages: { entries: unknown; all_subject_packages: boolean | null } | null;
+  /** Absent on servers before #466. */
+  retention_min_days?: number;
+  retention_max_days?: number;
 }
 
 
@@ -96,7 +100,8 @@ async function main(): Promise<void> {
         .join('\n'),
     },
   );
-  const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, notice };
+  const retentionWindow = { minDays: me.retention_min_days ?? DEFAULT_RETENTION_WINDOW.minDays, maxDays: me.retention_max_days ?? DEFAULT_RETENTION_WINDOW.maxDays };
+  const ctx: ToolContext = { server, api, config, scopes, storageMode: me.storage_mode, retentionWindow, notice };
   registerStatusTool(ctx, { updates, serverVersion: me.server_version });
   registerExerciseTools(ctx);
   registerExamTools(ctx);

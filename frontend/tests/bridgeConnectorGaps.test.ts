@@ -4,6 +4,7 @@ import { Api, ApiError } from '../bridge/api';
 import { loadTarget } from '../bridge/scanAccess';
 import { registerCompileTools } from '../bridge/tools/compile';
 import { registerExamTools } from '../bridge/tools/exams';
+import { defaultRetentionUntil } from '../src/lib/exam/retention';
 
 const EXAM = '22222222-2222-4222-8222-222222222222';
 const Q1 = '33333333-3333-4333-8333-333333333333';
@@ -13,7 +14,7 @@ const SUB = '66666666-6666-4666-8666-666666666666';
 type Handler = (args: any) => Promise<{ content: { text: string }[]; isError?: boolean }>;
 type Call = { method: string; path: string; body?: any };
 
-function harness(reply: (call: Call) => unknown, scopes: string[]) {
+function harness(reply: (call: Call) => unknown, scopes: string[], extra: Record<string, unknown> = {}) {
   const tools = new Map<string, Handler>();
   const calls: Call[] = [];
   const record = (method: string) => async (path: string, body?: unknown) => {
@@ -29,6 +30,7 @@ function harness(reply: (call: Call) => unknown, scopes: string[]) {
     scopes: new Set(scopes),
     storageMode: 'all-server',
     notice: () => '',
+    ...extra,
   } as never;
   registerExamTools(ctx);
   registerCompileTools(ctx, {} as never);
@@ -81,6 +83,19 @@ describe('removing graded exercises from an exam', () => {
     const res = await run('exam_set_exercises', { exam_id: EXAM, items: [{ exercise_id: Q1 }] });
     expect(JSON.parse(res.text).warnings).toEqual([expect.stringMatching(/was not checked/)]);
     expect(calls.some((c) => c.path.endsWith('/scores'))).toBe(false);
+  });
+});
+
+// Regression (#466): the bridge dated new exams with the built-in window, not the server's.
+describe('retention date of new exams', () => {
+  it('follows the window from whoami for creates and duplicates', async () => {
+    const window = { minDays: 0, maxDays: 30 };
+    const { run, calls } = harness(() => ({ id: EXAM, title: 'T', exercises: [] }), ['exams:read', 'exams:write', 'exercises:read'], { retentionWindow: window });
+    await run('exam_create', { title: 'T' });
+    await run('exam_duplicate', { exam_id: EXAM });
+    const posts = calls.filter((c) => c.method === 'POST');
+    expect(posts.map((c) => c.body.retention_until)).toEqual([defaultRetentionUntil(Date.now(), window), defaultRetentionUntil(Date.now(), window)]);
+    expect(posts[0].body.retention_until).not.toBe(defaultRetentionUntil(Date.now()));
   });
 });
 

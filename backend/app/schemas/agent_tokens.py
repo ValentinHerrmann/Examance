@@ -97,3 +97,6 @@ class AgentWhoami(BaseModel):
     min_bridge_version: str
     # The account's LaTeX packages, so the bridge builds documents like the app (`/user/latex-packages` is closed to tokens); only with a LaTeX-read scope.
     latex_packages: AccountLatexPackages | None = None
+    # The server's retention window, so the bridge's new exams get a date it accepts (`/user/capabilities` is closed to tokens).
+    retention_min_days: int = 0
+    retention_max_days: int = 3650

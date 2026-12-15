@@ -401,6 +401,19 @@ async def test_whoami_hands_latex_packages_only_to_latex_scopes(
     assert refused.status_code == 403
 
 
+async def test_whoami_hands_the_retention_window(
+    client_factory: ClientFactory, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression for issue #466: the bridge dated new exams with the built-in window; `/user/capabilities` is closed to tokens."""
+    monkeypatch.setattr(settings, "RETENTION_MIN_DAYS", 7)
+    monkeypatch.setattr(settings, "RETENTION_MAX_DAYS", 400)
+    cookie, bare = await client_factory(2)
+    teacher = await _teacher(cookie, db, student_data=True)
+    token, _ = await _insert_token(db, teacher, ["exams:read"])
+    who = (await bare.get(f"{V1}/agent/whoami", headers=_bearer(token))).json()
+    assert (who["retention_min_days"], who["retention_max_days"]) == (7, 400)
+
+
 async def test_write_tokens_may_update_groups_and_duplicate_exams(
     client_factory: ClientFactory, db: AsyncSession
 ) -> None:
