@@ -18,7 +18,7 @@
 <circle cx="28" cy="121.0" r="5" fill="#3B82F6"/>
 <text class="tx" x="42" y="126.0">Documentation</text>
 <text class="mu" x="390" y="126.0" text-anchor="end">110</text>
-<text class="tx" x="520" y="126.0" text-anchor="end">9 608</text>
+<text class="tx" x="520" y="126.0" text-anchor="end">9 607</text>
 <rect class="tr" x="560" y="114.0" width="240" height="10" rx="5"/>
 <rect x="560" y="114.0" width="10" height="10" rx="5" fill="#3B82F6"/>
 <line class="ln" x1="20" x2="800" y1="140" y2="140"/>
@@ -39,7 +39,7 @@
 <circle cx="28" cy="235.0" r="5" fill="#009688"/>
 <text class="tx" x="42" y="240.0">Backend</text>
 <text class="mu" x="390" y="240.0" text-anchor="end">328</text>
-<text class="tx" x="520" y="240.0" text-anchor="end">42 320</text>
+<text class="tx" x="520" y="240.0" text-anchor="end">42 321</text>
 <rect class="tr" x="560" y="228.0" width="240" height="10" rx="5"/>
 <rect x="560" y="228.0" width="45" height="10" rx="5" fill="#009688"/>
 <line class="ln" x1="20" x2="800" y1="254" y2="254"/>

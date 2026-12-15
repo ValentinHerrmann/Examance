@@ -12,7 +12,7 @@
       "label": "Documentation",
       "color": "#3B82F6",
       "files": 110,
-      "lines": 9608
+      "lines": 9607
     },
     {
       "key": "backend_tests",
@@ -33,7 +33,7 @@
       "label": "Backend",
       "color": "#009688",
       "files": 328,
-      "lines": 42320
+      "lines": 42321
     },
     {
       "key": "frontend",
