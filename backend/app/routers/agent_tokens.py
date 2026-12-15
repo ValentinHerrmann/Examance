@@ -231,6 +231,8 @@ async def whoami(agent: AgentSession) -> AgentWhoami:
             if {EXERCISES_READ, EXAMS_READ} & set(agent.scopes)
             else None
         ),
+        retention_min_days=settings.RETENTION_MIN_DAYS,
+        retention_max_days=settings.RETENTION_MAX_DAYS,
     )
 
 

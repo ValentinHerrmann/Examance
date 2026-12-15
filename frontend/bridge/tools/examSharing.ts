@@ -52,7 +52,7 @@ export function registerExamSharingTools(ctx: ToolContext): void {
     { title: 'Copy a shared exam', description: 'Copies a shared exam into the own exams as a fork (all versions, MC blocks, order, layout and logo; its exercises become own copies in the library). Results are never copied.', inputSchema: { exam_id: z.string() } },
     ({ exam_id }) =>
       answer(ctx, 'shared_exam_copy', async () => {
-        const e = await api.post<any>(`/exams/shared/${idPart(exam_id)}/copy`, { retention_until: defaultRetentionUntil(), ...NEW_EXAM });
+        const e = await api.post<any>(`/exams/shared/${idPart(exam_id)}/copy`, { retention_until: defaultRetentionUntil(Date.now(), ctx.retentionWindow), ...NEW_EXAM });
         return { id: e.id, title: e.title, copied_from_exam_id: e.copied_from_exam_id };
       }),
   );
