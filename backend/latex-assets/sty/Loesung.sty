@@ -292,10 +292,10 @@ escapeinside={(*@}{@*)}
 	\ifcsname TaskScore\endcsname\else\gdef\TaskScore{0}\fi%
 	\ifthenelse
 	{\boolean{Antworten}}
-	{\xdef\TaskScore{\fpeval{\TaskScore + 1}}%
+	{\iffirstchoice@\xdef\TaskScore{\fpeval{\TaskScore + 1}}\fi% amstext's \stepcounter guard, as in \@addBE
 	 \item[{{\OmrBox[\node at (0.5\OmrBoxSize,0.5\OmrBoxSize) {\textcolor{\LFarbe}{X}};]}}\hspace{2mm}]
 	 \stepcounter{OmrOptCount}}
-	{\xdef\TaskScore{\fpeval{\TaskScore + 1}}%
+	{\iffirstchoice@\xdef\TaskScore{\fpeval{\TaskScore + 1}}\fi% amstext's \stepcounter guard, as in \@addBE
 	 \item[{\OmrBox}\hspace{2mm}]%
 	 \stepcounter{OmrOptCount}}
  }
