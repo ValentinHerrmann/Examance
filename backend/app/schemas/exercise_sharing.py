@@ -27,6 +27,7 @@ class SharedExerciseResponse(BaseModel):
     question_type: str = "free_text"
     correct_answers: dict[str, Any] | None = None
     penalty: float = 0.0
+    latex_title: bool = False
     shared_at: datetime | None = None
     shared_by_email: str
     # Where the row's group sits among the forks of one original (issue #251); null for a row without a group.

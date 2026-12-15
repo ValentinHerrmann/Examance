@@ -104,6 +104,7 @@ const SPECS: KindSpec[] = [
       // Layout switches travel with the exam; without them a layout-only change counted as "identical" and was dropped.
       nameLine: (r) => r.nameLine === true,
       mcCorrectionHint: (r) => r.mcCorrectionHint === true,
+      latexTitles: (r) => r.latexTitles === true,
       printLayout: (r) => JSON.stringify(printSettingsOf(r)),
       extraNotes: (r) => extraNotesSummary(r.extraNotes),
       // Labels, dates and page breaks of the groups and retakes (issues #339, #348).
@@ -120,10 +121,13 @@ const SPECS: KindSpec[] = [
     payloadKey: 'exercises',
     id: (r) => r.id,
     title: (r) => r.name || r.title || r.id,
-    fields: props(
-      'name', 'title', 'version', 'variantKey', 'maxPoints', 'questionType', 'penalty',
-      'options', 'correctAnswers'
-    ),
+    fields: {
+      ...props(
+        'name', 'title', 'version', 'variantKey', 'maxPoints', 'questionType', 'penalty',
+        'options', 'correctAnswers'
+      ),
+      latexTitle: (r) => r.latexTitle === true,
+    },
     text: (r) => r.latexBody ?? '',
     allowCopy: true,
     allowTake: false,

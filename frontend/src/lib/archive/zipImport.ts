@@ -38,6 +38,7 @@ function exercise(entry: ZipExerciseEntry, files: Files, groupId: string, varian
     options: entry.options ?? [],
     correctAnswers: entry.correctAnswers ?? [],
     penalty: entry.penalty ?? 0,
+    latexTitle: entry.latexTitle === true,
     exerciseGroupId: entry.exerciseGroupId ?? groupId,
     variantKey: key && key !== '_General' ? key : undefined,
   };

@@ -18,6 +18,7 @@ export function createLibraryPreviewFlow() {
         cacheId: ex.id!,
         name: ex.name ?? '',
         latexBody: ex.latexBody ?? '',
+        latexTitle: ex.latexTitle === true,
         resourceOwnerId: ex.id!,
         staged: false,
         useLocal: get(effectiveLatexStore) === 'local',
@@ -27,7 +28,7 @@ export function createLibraryPreviewFlow() {
       }),
     reportFiles: (ex, angabeUrl, loesungUrl) =>
       exerciseReportFiles(
-        { name: ex.name ?? '', latexBody: ex.latexBody ?? '', resourceOwnerId: ex.id!, staged: false, key: get(sessionStore).sessionKey },
+        { name: ex.name ?? '', latexBody: ex.latexBody ?? '', latexTitle: ex.latexTitle === true, resourceOwnerId: ex.id!, staged: false, key: get(sessionStore).sessionKey },
         angabeUrl,
         loesungUrl
       ),
