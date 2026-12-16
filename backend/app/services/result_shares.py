@@ -44,7 +44,7 @@ def not_found() -> HTTPException:
 
 
 def _bad_request(detail: str) -> HTTPException:
-    return api_error(status.HTTP_400_BAD_REQUEST, detail, "ERR_BAD_REQUEST")
+    return api_error(status.HTTP_400_BAD_REQUEST, detail, "ERR_VALIDATION")
 
 
 def to_out(share: ResultShare, review: ResultShareReview | None = None) -> ResultShareOut:
@@ -166,7 +166,9 @@ async def create_or_replace(
         aware(kept.expires_at) if kept is not None and body.keep_expiry else now + timedelta(days=body.expiry_days)
     )
     if review_until is not None and review_until > expires_at:
-        raise _bad_request("review_until must not be later than the link's expiry.")
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST, "review_until must not be later than the link's expiry.", "ERR_REVIEW_UNTIL_AFTER_EXPIRY"
+        )
     if kept is not None:
         await _check_review_unchanged(db, kept.id, body.review or ReviewReseal())
     replaced = [s for s in old if s is not kept]
