@@ -29,6 +29,8 @@ export const errors = {
         ERR_COMPILE_UNAVAILABLE: 'Der LaTeX-Dienst des Servers ist gerade nicht verfügbar. Bitte später erneut versuchen.',
         ERR_PAYLOAD_TOO_LARGE: 'Die Anfrage ist zu groß.',
         ERR_BAD_REQUEST: 'Ungültige Anfrage.',
+        ERR_UPLOAD_EMPTY: 'Die Datei ist leer.',
+        ERR_REVIEW_UNTIL_AFTER_EXPIRY: 'Die Einspruchsfrist darf nicht nach dem Ablauf des Ergebnislinks enden.',
         ERR_ORIGIN_REJECTED: 'Herkunft nicht erlaubt.',
         ERR_UNAUTHORIZED: 'Nicht autorisiert.',
         ERR_NETWORK: 'Server nicht erreichbar.',

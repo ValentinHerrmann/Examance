@@ -37,14 +37,14 @@ def decode_b64(value: str, field: str, *, expected_len: int | None = None) -> by
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             f"Field '{field}' is not valid base64.",
-            "ERR_BAD_REQUEST",
+            "ERR_VALIDATION",
         ) from None
 
     if expected_len is not None and len(decoded) != expected_len:
         raise api_error(
             status.HTTP_400_BAD_REQUEST,
             f"Field '{field}' must decode to exactly {expected_len} bytes.",
-            "ERR_BAD_REQUEST",
+            "ERR_VALIDATION",
         )
     return decoded
 

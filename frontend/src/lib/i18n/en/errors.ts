@@ -29,6 +29,8 @@ export const errors: Translations['errors'] = {
         ERR_COMPILE_UNAVAILABLE: 'The server\'s LaTeX service is unavailable right now. Please try again later.',
         ERR_PAYLOAD_TOO_LARGE: 'Payload too large.',
         ERR_BAD_REQUEST: 'Bad request.',
+        ERR_UPLOAD_EMPTY: 'The file is empty.',
+        ERR_REVIEW_UNTIL_AFTER_EXPIRY: 'The objection deadline cannot be later than the expiry of the result link.',
         ERR_ORIGIN_REJECTED: 'Origin not allowed.',
         ERR_UNAUTHORIZED: 'Unauthorized.',
         ERR_NETWORK: 'Server unreachable.',

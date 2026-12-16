@@ -35,4 +35,4 @@ def upload_http_error(exc: UploadRejected) -> HTTPException:
     """The response for a rejected upload: 413 when too large, else 400."""
     if isinstance(exc, UploadTooLarge):
         return payload_too_large(str(exc))
-    return api_error(status.HTTP_400_BAD_REQUEST, str(exc), "ERR_BAD_REQUEST")
+    return api_error(status.HTTP_400_BAD_REQUEST, str(exc), "ERR_UPLOAD_EMPTY")
