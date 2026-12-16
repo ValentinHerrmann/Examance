@@ -7,7 +7,7 @@ import uuid
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import (
@@ -16,6 +16,7 @@ from app.dependencies import (
     PendingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.teacher import Teacher
 from app.models.webauthn_credential import WebAuthnCredential
@@ -77,21 +78,13 @@ async def register_options(
 ) -> CeremonyOptionsResponse:
     """Options for adding a passkey. Reachable from enrollment as well as a session."""
     if session.scope not in _REGISTER_SCOPES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=_NOT_AUTHENTICATED,
-            headers={"code": "ERR_UNAUTHORIZED"},
-        )
+        raise api_error(status.HTTP_403_FORBIDDEN, _NOT_AUTHENTICATED, "ERR_STEP_NOT_ALLOWED")
     try:
         handle, options_json = await webauthn_svc.registration_options(
             db, session.teacher, request.headers.get("origin")
         )
     except webauthn_svc.LegacyAddressError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-            headers={"code": "ERR_PASSKEY_OLD_ADDRESS"},
-        ) from None
+        raise api_error(status.HTTP_409_CONFLICT, str(exc), "ERR_PASSKEY_OLD_ADDRESS") from None
     return _options_response(handle, options_json)
 
 
@@ -107,11 +100,7 @@ async def register_verify(
     session: PendingTeacher,
 ) -> CredentialSummary:
     if session.scope not in _REGISTER_SCOPES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=_NOT_AUTHENTICATED,
-            headers={"code": "ERR_UNAUTHORIZED"},
-        )
+        raise api_error(status.HTTP_403_FORBIDDEN, _NOT_AUTHENTICATED, "ERR_STEP_NOT_ALLOWED")
     try:
         credential = await webauthn_svc.verify_registration(
             db,
@@ -123,10 +112,10 @@ async def register_verify(
             nickname=body.nickname,
         )
     except Exception as exc:  # noqa: BLE001 - every ceremony failure reads alike
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=_ceremony_detail(exc, "The passkey could not be registered."),
-            headers={"code": "ERR_PASSKEY_FAILED"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            _ceremony_detail(exc, "The passkey could not be registered."),
+            "ERR_PASSKEY_FAILED",
         ) from None
 
     await audit_svc.log(db, request, session.teacher, "PASSKEY_REGISTERED")
@@ -143,10 +132,10 @@ async def login_options(
     if body is not None and body.legacy:
         legacy = webauthn_svc.legacy_rp_id()
         if legacy is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="This server has no previous address.",
-                headers={"code": "ERR_PASSKEY_FAILED"},
+            raise api_error(
+                status.HTTP_400_BAD_REQUEST,
+                "This server has no previous address.",
+                "ERR_PASSKEY_FAILED",
             )
         rp_id = legacy
     handle, options_json = await webauthn_svc.authentication_options(rp_id)
@@ -205,10 +194,10 @@ async def login_verify(
     already, flow, pending_jti, pending_subject = _read_pending_cookie(access_token)
 
     if "passkey" in already:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="That factor has already been used for this sign-in.",
-            headers={"code": "ERR_FACTOR_ALREADY_PRESENTED"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "That factor has already been used for this sign-in.",
+            "ERR_FACTOR_ALREADY_PRESENTED",
         )
 
     pending_teacher = await _pending_teacher(db, pending_subject)
@@ -217,10 +206,10 @@ async def login_verify(
         await maintenance.ensure_sign_in_allowed(db, pending_teacher.role)
 
     if pending_jti is not None and not await pending_token.consume(pending_jti):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This sign-in step has expired. Start again.",
-            headers={"code": "ERR_FACTOR_REQUIRED"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "This sign-in step has expired. Start again.",
+            "ERR_STEP_EXPIRED",
         )
 
     try:
@@ -234,26 +223,23 @@ async def login_verify(
             retry_headers = await reissue_pending_headers(
                 PendingSession(teacher=pending_teacher, scope=flow, amr=already, jti=None)
             )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=_ceremony_detail(exc, "The passkey could not be verified."),
-            headers={"code": "ERR_PASSKEY_FAILED", **retry_headers},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            _ceremony_detail(exc, "The passkey could not be verified."),
+            "ERR_PASSKEY_FAILED",
+            retry_headers,
         ) from None
 
     teacher = await auth_policy.teacher_by_id(db, credential.teacher_id)
     if teacher is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unknown account.",
-            headers={"code": "ERR_PASSKEY_FAILED"},
-        )
+        raise api_error(status.HTTP_401_UNAUTHORIZED, "Unknown account.", "ERR_PASSKEY_FAILED")
 
     # The passkey must belong to the account this sign-in is for: else your password plus another account's passkey would run `advance_sign_in` with their teacher and your factors. A mismatch is an attack or stale cookie; restart.
     if pending_subject and pending_subject != str(teacher.id):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="That passkey belongs to a different account. Start the sign-in again.",
-            headers={"code": "ERR_PASSKEY_FAILED"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "That passkey belongs to a different account. Start the sign-in again.",
+            "ERR_PASSKEY_FAILED",
         )
 
     return await advance_sign_in(
@@ -267,11 +253,7 @@ async def list_credentials(
     session: PendingTeacher,
 ) -> CredentialListResponse:
     if session.scope not in _LIST_SCOPES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=_NOT_AUTHENTICATED,
-            headers={"code": "ERR_UNAUTHORIZED"},
-        )
+        raise api_error(status.HTTP_403_FORBIDDEN, _NOT_AUTHENTICATED, "ERR_STEP_NOT_ALLOWED")
     rows = await webauthn_svc.list_credentials(db, session.teacher.id)
     return CredentialListResponse(
         credentials=[_summary(row) for row in rows]
@@ -292,10 +274,10 @@ async def delete_credential(
 ) -> None:
     """Remove a passkey. Refused when it would drop the account below two sign-in factors, or below its last means of decrypting its own data."""
     if session.scope != "full":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="A full session is required.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "A full session is required.",
+            "ERR_MFA_REQUIRED",
         )
 
     teacher = session.teacher
@@ -307,16 +289,12 @@ async def delete_credential(
 
     credential_id = decode_credential_id(credential_id_b64, "credential_id")
     if not await webauthn_svc.delete_credential(db, teacher.id, credential_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Passkey not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Passkey not found.", "ERR_PASSKEY_NOT_FOUND")
     # Checked after the delete for every passkey, not just the last: this one may hold the only usable wrap. Raising rolls the delete back.
     if reason is None and could_open and not await auth_policy.key_capable_factors(db, teacher):
         reason = "That is the only factor that can still decrypt this account's data."
     if reason is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=reason,
-            headers={"code": "ERR_LAST_FACTOR_PROTECTED"},
-        )
+        raise api_error(status.HTTP_409_CONFLICT, reason, "ERR_LAST_FACTOR_PROTECTED")
 
     # A session earned with the removed passkey must not live on elsewhere (e.g. a lost phone); the caller keeps theirs.
     await restart_as_only_session(db, response, session)

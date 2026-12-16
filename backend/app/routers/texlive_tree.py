@@ -5,6 +5,7 @@ import anyio.to_thread
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.dependencies import get_current_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.services.texlive_tree import resolve_tree_file, tree_manifest
 
@@ -16,10 +17,10 @@ router = APIRouter(
 
 
 def _unavailable() -> HTTPException:
-    return HTTPException(
+    return api_error(
         status.HTTP_503_SERVICE_UNAVAILABLE,
         "This server has no TeX Live tree for the browser engine.",
-        headers={"code": "ERR_TEXLIVE_UNAVAILABLE"},
+        "ERR_TEXLIVE_UNAVAILABLE",
     )
 
 
@@ -50,7 +51,7 @@ async def texlive_file(request: Request, tree_path: str) -> Response:
         raise _unavailable()
     path = resolve_tree_file(tree_path)
     if path is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "File not found", "ERR_ASSET_NOT_FOUND")
     etag = f'"{manifest.version}"'
     headers = {"Cache-Control": "private, max-age=31536000, immutable", "ETag": etag}
     if request.headers.get("if-none-match") == etag:

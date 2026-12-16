@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from typing import NoReturn
 
-from fastapi import HTTPException, Request, status
+from fastapi import Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.teacher import Teacher
 from app.schemas.auth import FactorConfirmation
 from app.services import audit as audit_svc
@@ -32,9 +33,7 @@ async def _refuse(
         )
         await audit_svc.log(db, request, teacher, "LOGIN_FAILED")
     await db.commit()
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN, detail=detail, headers={"code": code}
-    )
+    raise api_error(status.HTTP_403_FORBIDDEN, detail, code)
 
 
 async def confirm_factor(

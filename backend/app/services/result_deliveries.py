@@ -6,10 +6,11 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.result_delivery import ResultDelivery
 from app.schemas.result_share import ResultDeliveryOut
 from app.services.exam_queries import find_own_course, find_own_exam
@@ -40,9 +41,9 @@ async def require_own(db: AsyncSession, teacher_id: uuid.UUID, owner: ShareOwner
     """404 unless the owner's exam or course is the teacher's (for endpoints that get it in the body)."""
     if owner.exam_id is not None:
         if await find_own_exam(db, teacher_id, owner.exam_id) is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Exam not found.")
+            raise api_error(status.HTTP_404_NOT_FOUND, "Exam not found.", "ERR_EXAM_NOT_FOUND")
     elif owner.course_id is None or await find_own_course(db, teacher_id, owner.course_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Course not found.", "ERR_COURSE_NOT_FOUND")
 
 
 async def record(

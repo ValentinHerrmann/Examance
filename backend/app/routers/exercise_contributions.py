@@ -4,11 +4,12 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.teacher import Teacher
@@ -119,7 +120,7 @@ async def download_contribution_resource(
     row = await contrib.load_for(teacher, contribution_id, db)
     file = await db.get(ExerciseContributionResource, resource_id)
     if file is None or file.contribution_id != row.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Resource not found", "ERR_RESOURCE_NOT_FOUND")
     return resource_response(file.content, file.mime_type, file.filename)
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from sqlalchemy import delete, func, select
 
 from app.dependencies import (
@@ -11,6 +11,7 @@ from app.dependencies import (
     PendingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exercise import Exercise
@@ -88,10 +89,10 @@ async def start_reset(
     """Open a password reset with the emailed link (the token is *one* of the two required factors). Mailbox access alone must not complete a reset. An account that has not finished enrolling has no second factor to offer, so it gets a `reset_pending` token that completes it alone."""
     token_record, teacher = await verify_reset_token(db, body.token)
     if not token_record or not teacher:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired password reset token.",
-            headers={"code": "ERR_INVALID_TOKEN"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Invalid or expired password reset token.",
+            "ERR_INVALID_TOKEN",
         )
 
     amr = ["password"]
@@ -131,27 +132,27 @@ async def reset_password(
 ) -> dict[str, str]:
     """Set the new password and store the re-wrapped data key with it, in one transaction. A password without its key copy looks like a working account until a sign-in opens nothing. No envelope: the password wrap is marked unusable and the teacher needs the recovery code."""
     if session.scope != "reset_pending":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Start the password reset again.",
-            headers={"code": "ERR_FACTOR_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Start the password reset again.",
+            "ERR_FACTOR_REQUIRED",
         )
 
     teacher = session.teacher
     if not auth_policy.satisfies(session.amr) and await auth_policy.is_enrollment_complete(
         db, teacher
     ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Another sign-in factor is required.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Another sign-in factor is required.",
+            "ERR_MFA_REQUIRED",
         )
 
     if not await pending_token.consume(session.jti):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This password reset has expired. Start again.",
-            headers={"code": "ERR_FACTOR_REQUIRED"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "This password reset has expired. Start again.",
+            "ERR_STEP_EXPIRED",
         )
 
     try:
@@ -159,11 +160,7 @@ async def reset_password(
             db, body.token, body.new_password, teacher_id=teacher.id
         )
     except ValueError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(err),
-            headers={"code": "ERR_INVALID_TOKEN"},
-        ) from err
+        raise api_error(status.HTTP_400_BAD_REQUEST, str(err), "ERR_INVALID_TOKEN") from err
 
     if body.envelope is not None:
         # The teacher unwrapped their data key in the browser and re-wrapped it under the new password. `complete_password_reset` has just invalidated the old password wrap; this replaces the whole set with the new one.

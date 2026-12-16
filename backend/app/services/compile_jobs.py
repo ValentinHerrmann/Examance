@@ -12,6 +12,8 @@ from typing import Any
 from fastapi import HTTPException, status
 from fastapi.responses import Response
 
+from app.errors import api_error
+
 MAX_PER_TEACHER = 3
 MAX_TOTAL = 20
 # A finished PDF waits at most this long for its owner to fetch it.
@@ -47,16 +49,16 @@ def _refusal(teacher_id: uuid.UUID) -> HTTPException | None:
     _sweep()
     running = [j for j in _jobs.values() if not j.task.done()]
     if sum(j.teacher_id == teacher_id for j in running) >= MAX_PER_TEACHER:
-        return HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many compilations are already running for this account.",
-            headers={"code": "ERR_COMPILE_BUSY"},
+        return api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many compilations are already running for this account.",
+            "ERR_COMPILE_BUSY",
         )
     if len(running) >= MAX_TOTAL:
-        return HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The LaTeX compilation service is busy.",
-            headers={"code": "ERR_COMPILE_UNAVAILABLE"},
+        return api_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The LaTeX compilation service is busy.",
+            "ERR_COMPILE_UNAVAILABLE",
         )
     return None
 
@@ -85,10 +87,10 @@ def poll(teacher_id: uuid.UUID, job_id: str) -> Response | None:
     _sweep()
     job = _jobs.get(job_id)
     if job is None or job.teacher_id != teacher_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Compilation job not found.",
-            headers={"code": "ERR_COMPILE_JOB_UNKNOWN"},
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Compilation job not found.",
+            "ERR_COMPILE_JOB_UNKNOWN",
         )
     if not job.task.done():
         return None

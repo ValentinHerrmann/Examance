@@ -32,6 +32,7 @@ from sqlalchemy.orm import defer
 from app.config import settings
 from app.database import Base
 from app.dependencies import get_teaching_teacher
+from app.errors import api_error
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.criterion_sheet import CriterionSheet
 from app.models.exam import Exam
@@ -588,11 +589,7 @@ Trash = Annotated[TrashScope, Depends(trash_scope)]
 
 
 def _not_found() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Trash entry not found.",
-        headers={"code": "ERR_TRASH_NOT_FOUND"},
-    )
+    return api_error(status.HTTP_404_NOT_FOUND, "Trash entry not found.", "ERR_TRASH_NOT_FOUND")
 
 
 async def list_items(db: AsyncSession, teacher: Teacher) -> list[TrashItem]:
