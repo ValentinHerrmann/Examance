@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 
 from app.dependencies import (
@@ -12,6 +12,7 @@ from app.dependencies import (
     PendingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
 from app.schemas.binary import encode_b64
@@ -34,11 +35,7 @@ _ENVELOPE_WRITE_SCOPES = {"full", "enroll"}
 
 def _require_envelope_scope(session: PendingSession, *, write: bool = False) -> Teacher:
     if session.scope not in (_ENVELOPE_WRITE_SCOPES if write else _ENVELOPE_READ_SCOPES):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authenticated.",
-            headers={"code": "ERR_UNAUTHORIZED"},
-        )
+        raise api_error(status.HTTP_403_FORBIDDEN, "Not authenticated.", "ERR_STEP_NOT_ALLOWED")
     return session.teacher
 
 

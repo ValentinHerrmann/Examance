@@ -12,6 +12,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.errors import api_error
 from app.models.account_deletion_request import AccountDeletionRequest
 from app.models.course import Course
 from app.models.exam import Exam
@@ -33,10 +34,10 @@ class DeletionResult:
 
 
 def _invalid_token() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="This deletion link is invalid or has expired.",
-        headers={"code": "ERR_INVALID_DELETION_TOKEN"},
+    return api_error(
+        status.HTTP_400_BAD_REQUEST,
+        "This deletion link is invalid or has expired.",
+        "ERR_INVALID_DELETION_TOKEN",
     )
 
 
@@ -105,10 +106,10 @@ async def ensure_not_last_admin(db: AsyncSession, teacher: Teacher) -> None:
         )
     ).all()
     if len(admins) <= 1:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The last admin account cannot be deleted.",
-            headers={"code": "ERR_LAST_ADMIN"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The last admin account cannot be deleted.",
+            "ERR_LAST_ADMIN",
         )
 
 

@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, AdminTeacher
+from app.errors import api_error
 from app.models.audit_log import AuditLog
 from app.models.key_envelope import KeyEnvelope
 from app.models.refresh_token import RefreshToken
@@ -67,17 +68,17 @@ def _user_out(user: Teacher) -> AdminUserResponse:
 
 
 def _pending_conflict() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="This account is waiting for approval. Approve or reject the registration.",
-        headers={"code": "ERR_ACCOUNT_PENDING"},
+    return api_error(
+        status.HTTP_409_CONFLICT,
+        "This account is waiting for approval. Approve or reject the registration.",
+        "ERR_ACCOUNT_PENDING",
     )
 
 
 async def _load_user(db: AsyncSession, user_id: uuid.UUID) -> Teacher:
     user = await db.get(Teacher, user_id, populate_existing=True)
     if user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "User not found.", "ERR_USER_NOT_FOUND")
     return user
 
 
@@ -120,10 +121,10 @@ async def create_user(
     if found is not None:
         if found.approved_at is None:
             raise _pending_conflict()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A user with this email already exists.",
-            headers={"code": "ERR_ACCOUNT_EXISTS"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "A user with this email already exists.",
+            "ERR_ACCOUNT_EXISTS",
         )
 
     await db.execute(
@@ -184,10 +185,10 @@ async def approve_user(
     )
     user = await _load_user(db, user_id)
     if rowcount(changed) != 1:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This account is already approved.",
-            headers={"code": "ERR_ALREADY_APPROVED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "This account is already approved.",
+            "ERR_ALREADY_APPROVED",
         )
 
     await audit_svc.log(db, request, admin, "USER_APPROVED", user.id)
@@ -211,10 +212,10 @@ async def reject_user(
         delete(Teacher).where(Teacher.id == user_id, Teacher.approved_at.is_(None))
     )
     if rowcount(removed) != 1:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Only an account waiting for approval can be rejected.",
-            headers={"code": "ERR_ALREADY_APPROVED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "Only an account waiting for approval can be rejected.",
+            "ERR_ALREADY_APPROVED",
         )
 
     await audit_svc.log(db, request, admin, "USER_REJECTED", user_id)
@@ -251,10 +252,10 @@ async def delete_user(
     """Delete an approved account and everything it owns (Admin only). With `keep_exercises` its library exercises stay ownerless (`services/account_deletion.py`). Pending registrations go through `/reject`; admins delete their own account in settings."""
     user = await _load_user(db, user_id)
     if user.id == admin.id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Delete your own account from the settings page.",
-            headers={"code": "ERR_DELETE_SELF"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "Delete your own account from the settings page.",
+            "ERR_DELETE_SELF",
         )
     if user.approved_at is None:
         raise _pending_conflict()
@@ -316,10 +317,10 @@ async def reset_user_factors(
         raise _pending_conflict()
     # Another admin's factors are reset only with the CLI: one admin must not take over another.
     if user.role == "admin":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An admin's sign-in factors can only be reset on the server (cli.py).",
-            headers={"code": "ERR_ADMIN_FACTORS_PROTECTED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "An admin's sign-in factors can only be reset on the server (cli.py).",
+            "ERR_ADMIN_FACTORS_PROTECTED",
         )
 
     await mfa_svc.disable(db, user.id)

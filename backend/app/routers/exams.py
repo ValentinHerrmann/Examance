@@ -5,7 +5,7 @@ import copy
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import Select, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from app.dependencies import (
     get_exam_for_teacher,
     get_teaching_teacher,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
@@ -77,9 +78,10 @@ async def _resolve_linkable_exercise(
     """Load an exercise *teacher* may place into their own exam: only their own. A shared exercise is copied first (issue #65): linking another account's row would let its owner's edit or deletion cascade into this exam and its scores. Anything else raises 404."""
     ex = await find_own_exercise(db, teacher.id, exercise_id)
     if ex is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Referenced exercise not found.",
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Referenced exercise not found.",
+            "ERR_EXERCISE_NOT_FOUND",
         )
     return ex
 
@@ -99,9 +101,10 @@ def _resolve_mc_group_id(
         return None
     resolved = id_map.get(client_group_id)
     if resolved is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unknown mc_group_id for this exam.",
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Unknown mc_group_id for this exam.",
+            "ERR_MC_GROUP_UNKNOWN",
         )
     return resolved
 
@@ -217,9 +220,10 @@ async def _persist_mc_groups(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An MC group with this id already exists.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "An MC group with this id already exists.",
+            "ERR_MC_GROUP_EXISTS",
         ) from None
     return id_map
 
@@ -337,9 +341,10 @@ async def create_exam(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An exam with this id already exists.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "An exam with this id already exists.",
+            "ERR_EXAM_EXISTS",
         ) from None
 
     version_rows = await create_versions(exam, body.versions, body.page_breaks, db)

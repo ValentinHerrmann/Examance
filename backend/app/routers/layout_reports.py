@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Query, Response, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from app.dependencies import (
     AdminTeacher,
     TeachingTeacher,
 )
+from app.errors import api_error
 from app.models.layout_report import LayoutReport, LayoutReportFile
 from app.models.teacher import Teacher
 from app.schemas.binary import decode_b64
@@ -52,10 +53,10 @@ async def create_layout_report(
     now = datetime.now(tz=UTC)
     limit = settings.LAYOUT_REPORTS_PER_TEACHER_PER_DAY
     if await ephemeral_store.reserve_daily_quota(_QUOTA_PREFIX, teacher.id, limit, now=now) is None:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Daily layout-report quota reached.",
-            headers={"code": "ERR_LAYOUT_REPORT_QUOTA"},
+        raise api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Daily layout-report quota reached.",
+            "ERR_LAYOUT_REPORT_QUOTA",
         )
 
     report = LayoutReport(
@@ -108,7 +109,7 @@ def _summary(report: LayoutReport, email: str) -> LayoutReportSummary:
 async def _load(db: AsyncSession, report_id: uuid.UUID) -> LayoutReport:
     report = await db.get(LayoutReport, report_id)
     if report is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Report not found.", "ERR_REPORT_NOT_FOUND")
     return report
 
 
@@ -191,7 +192,7 @@ async def download_layout_report_file(
         )
     ).first()
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "File not found.", "ERR_REPORT_FILE_NOT_FOUND")
     content, mime_type, filename = row
     return resource_response(content, mime_type, filename)
 

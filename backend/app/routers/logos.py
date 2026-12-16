@@ -13,6 +13,7 @@ from app.dependencies import (
     get_exam_for_teacher,
     get_teaching_teacher,
 )
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.logo import ExamLogo, TeacherLogo
 from app.models.teacher import Teacher
@@ -33,11 +34,7 @@ router = APIRouter(tags=["logos"], dependencies=[Depends(get_teaching_teacher)])
 
 
 def _invalid(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        detail=detail,
-        headers={"code": "ERR_LOGO_INVALID"},
-    )
+    return api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, detail, "ERR_LOGO_INVALID")
 
 
 def _apply_choice(row: TeacherLogo | ExamLogo, mode: str, content_b64: str | None) -> None:
@@ -67,7 +64,7 @@ def _drops(row: TeacherLogo | ExamLogo, mode: str, follow: str) -> bool:
 
 def _logo_response(logo: ResolvedLogo | None) -> Response:
     if logo is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No logo.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "No logo.", "ERR_LOGO_NOT_FOUND")
     return resource_response(logo.content, logo.mime_type, logo.filename, no_store=True)
 
 
