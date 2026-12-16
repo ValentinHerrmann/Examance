@@ -148,7 +148,7 @@ export const errors = {
         ERR_SIGNUP_TAKEN: 'Ein Mitglied ist bereits in einem anderen Team.',
         ERR_STATISTICS_NOT_FOUND: 'Für diese Prüfung gibt es keine Statistik.',
         ERR_STATISTICS_TOO_LARGE: 'Die Statistik ist zu groß.',
-        ERR_STEP_NOT_ALLOWED: 'Dieser Anmeldeschritt darf das nicht.',
+        ERR_STEP_NOT_ALLOWED: 'Dieser Anmeldeschritt ist beendet. Bitte melden Sie sich erneut an.',
         ERR_STORAGE_MODE_CHANGED: 'Der Speichermodus wurde anderswo geändert. Laden Sie die Seite neu.',
         ERR_STORAGE_MODE_NOT_ALLOWED: 'Dieser Speichermodus ist für Ihr Konto nicht freigeschaltet.',
         ERR_STUDENT_NOT_FOUND: 'Diese Person gibt es nicht (mehr).',

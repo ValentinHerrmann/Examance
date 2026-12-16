@@ -147,7 +147,7 @@ export const errors: Translations['errors'] = {
         ERR_SIGNUP_TAKEN: 'A member is already in another team.',
         ERR_STATISTICS_NOT_FOUND: 'There is no statistics record for this exam.',
         ERR_STATISTICS_TOO_LARGE: 'The statistics record is too large.',
-        ERR_STEP_NOT_ALLOWED: 'This sign-in step cannot do that.',
+        ERR_STEP_NOT_ALLOWED: 'This sign-in step has ended. Please sign in again.',
         ERR_STORAGE_MODE_CHANGED: 'The storage mode was changed elsewhere. Reload the page.',
         ERR_STORAGE_MODE_NOT_ALLOWED: 'This storage mode is not enabled for your account.',
         ERR_STUDENT_NOT_FOUND: 'This student does not exist (any more).',
