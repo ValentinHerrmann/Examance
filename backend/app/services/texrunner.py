@@ -312,7 +312,7 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
         return None
     finally:
         await asyncio.to_thread(shutil.rmtree, work, ignore_errors=True)
-    _prune_formats()
+    await asyncio.to_thread(_prune_formats)
     logger.info("LaTeX format built in %.1f s", time.monotonic() - started)
     return key
 
