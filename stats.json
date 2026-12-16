@@ -12,14 +12,14 @@
       "label": "Documentation",
       "color": "#3B82F6",
       "files": 130,
-      "lines": 11684
+      "lines": 11686
     },
     {
       "key": "backend_tests",
       "label": "Backend tests",
       "color": "#6DA13F",
-      "files": 84,
-      "lines": 14453
+      "files": 85,
+      "lines": 14485
     },
     {
       "key": "frontend_tests",
@@ -32,19 +32,19 @@
       "key": "backend",
       "label": "Backend",
       "color": "#009688",
-      "files": 332,
-      "lines": 42755
+      "files": 333,
+      "lines": 42751
     },
     {
       "key": "frontend",
       "label": "Frontend",
       "color": "#FF3E00",
       "files": 1155,
-      "lines": 124385
+      "lines": 124537
     }
   ],
   "total": {
-    "files": 2031,
-    "lines": 233602
+    "files": 2033,
+    "lines": 233784
   }
 }
