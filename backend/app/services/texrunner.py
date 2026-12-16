@@ -35,6 +35,7 @@ FORMAT_CACHE_ENTRIES = 64
 FORMAT_CACHE_BYTES = 2 * 1024**3
 
 _MAX_ERROR_LINES = 5
+_PDF_NAME = "main.pdf"
 _MAX_ERROR_LINE_CHARS = 200
 _MAX_LOG_CHARS = 256 * 1024
 
@@ -406,7 +407,7 @@ def _read_synctex(tmpdir: Path) -> bytes | None:
 
 def _collect_result(tmpdir: Path, synctex: bool, formatted: bool) -> TexResult:
     return TexResult(
-        pdf=(tmpdir / "main.pdf").read_bytes(), aux=_read_aux_files(tmpdir),
+        pdf=(tmpdir / _PDF_NAME).read_bytes(), aux=_read_aux_files(tmpdir),
         synctex=_read_synctex(tmpdir) if synctex else None,
         synctex_line_shift=FORMAT_LINE_SHIFT if formatted else 0,
     )
@@ -437,7 +438,7 @@ async def run_tex(
             tex_args = [*fmt_args, "-synctex=1"] if synctex else fmt_args
             passes = await _run_passes_or_unseeded(tmpdir, tex_args, bool(seed_aux), deadline)
             returncode, stderr = await _run(
-                ["xdvipdfmx", "-q", "-E", "-o", "main.pdf", "main.xdv"], tmpdir, deadline, "xdvipdfmx",
+                ["xdvipdfmx", "-q", "-E", "-o", _PDF_NAME, "main.xdv"], tmpdir, deadline, "xdvipdfmx",
             )
         # Durations and counts only: shows where the time goes; document content is never logged.
         logger.info(
@@ -445,7 +446,7 @@ async def run_tex(
             time.monotonic() - started, "used" if fmt_args else "none",
             format_ready - started, passes, bool(seed_aux),
         )
-        pdf_path = tmpdir / "main.pdf"
+        pdf_path = tmpdir / _PDF_NAME
         if returncode != 0 or not pdf_path.exists():
             raise CompilationError(
                 "LaTeX compilation failed: the PDF could not be written.",
