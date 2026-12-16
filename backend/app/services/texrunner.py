@@ -11,9 +11,10 @@ import shutil
 import tempfile
 import time
 import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -270,6 +271,16 @@ def _store_format(built: Path, key: str) -> None:
     os.replace(partial, FORMAT_DIR / f"{key}.fmt")
 
 
+async def _to_thread_settled(fn: Callable[..., None], *args: Any) -> None:
+    """`asyncio.to_thread` that, when cancelled, still waits for the thread, so cleanup never races a half-done write."""
+    task = asyncio.ensure_future(asyncio.to_thread(fn, *args))
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait({task})
+        raise
+
+
 async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
     path = FORMAT_DIR / f"{key}.fmt"
     if path.exists():
@@ -281,7 +292,7 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
     started = time.monotonic()
     work = Path(tempfile.mkdtemp(prefix="examance-format-"))
     try:
-        await asyncio.to_thread(_prepare_format_dir, work, preamble)
+        await _to_thread_settled(_prepare_format_dir, work, preamble)
         cmd = ["xelatex", "-ini", *_TEX_FLAGS, f"-jobname={key}", "&xelatex", "mylatexformat.ltx", "fmt.tex"]
         returncode, _ = await _run(cmd, work, deadline, "format")
         built = work / f"{key}.fmt"
@@ -411,7 +422,7 @@ async def run_tex(
     """Compile *main_tex* with the bundled assets plus *files* (relative path -> bytes, written after the assets) and return the PDF and the aux files (and with *synctex* the gzipped SyncTeX). TeX runs until the aux files settle, starting from *seed_aux* (names from AUX_FILE_NAMES) when given; the PDF is written once at the end. Raises CompilationError or TimeoutError."""
     tmpdir = Path(tempfile.mkdtemp(prefix="blindgrade-latex-"))
     try:
-        await asyncio.to_thread(_prepare_workdir, tmpdir, files, seed_aux or {})
+        await _to_thread_settled(_prepare_workdir, tmpdir, files, seed_aux or {})
         async with _compile_slot(time_limit):
             # The run gets the whole limit; the wait for a slot has its own.
             started = time.monotonic()
