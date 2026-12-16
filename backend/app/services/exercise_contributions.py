@@ -222,11 +222,13 @@ async def load_for(
     return row
 
 
-async def resolve_base(row: ExerciseContribution, db: AsyncSession) -> Exercise | None:
+async def resolve_base(
+    row: ExerciseContribution, db: AsyncSession, targets: dict[uuid.UUID, Exercise] | None = None
+) -> Exercise | None:
     """The owner's current row a version proposal applies to: the target if still current, else the current row of the same variant (the owner moved on); None if it is gone."""
     if row.kind != "version" or row.target_exercise_id is None:
         return None
-    target = await db.get(Exercise, row.target_exercise_id)
+    target = targets.get(row.target_exercise_id) if targets is not None else await db.get(Exercise, row.target_exercise_id)
     if target is not None and target.is_current and target.teacher_id == row.owner_id:
         return target
     if row.source_group_id is None:
@@ -254,10 +256,11 @@ async def staleness_many(rows: Sequence[ExerciseContribution], db: AsyncSession)
     """`staleness` for many proposals with one batched load of their targets and one of the resource digests."""
     version_rows = [r for r in rows if r.kind == "version"]
     target_ids = {r.target_exercise_id for r in version_rows if r.target_exercise_id is not None}
+    targets: dict[uuid.UUID, Exercise] = {}
     if target_ids:
-        # Fills the identity map, so resolve_base's `db.get` costs no query per row.
-        await db.execute(select(Exercise).where(Exercise.id.in_(target_ids)))
-    bases = {r.id: await resolve_base(r, db) for r in version_rows}
+        # The map keeps the rows alive (the identity map is weak) and spares resolve_base a `db.get` per row.
+        targets = {e.id: e for e in (await db.scalars(select(Exercise).where(Exercise.id.in_(target_ids)))).all()}
+    bases = {r.id: await resolve_base(r, db, targets) for r in version_rows}
     digests = await resource_digests([b.id for b in bases.values() if b is not None], db)
     out: dict[uuid.UUID, Staleness] = {}
     for r in rows:
