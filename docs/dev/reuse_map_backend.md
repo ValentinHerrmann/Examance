@@ -13,6 +13,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - Notice mails without extra state (registrations, layout reports, proposals): the quiet-period throttle `announced_recently` and the approved admins' `admin_addresses` → `services/notice_throttle.py`.
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
 - Uploads → `services/blob_validation.check_upload`.
+- A cached value that is expensive to build and read from threads (manifests walked on first use) → `services/locked_cache.py` `locked_cache` (`lru_cache` plus a lock, so a cold burst builds it once); blocking file work in async code whose cleanup must not race it on cancellation → `services/texrunner.py` `_to_thread_settled`.
 - Artemis calls → only `services/artemis.py` (allow-listed hosts, `_get_json` for reads: `list_students`, `list_quizzes`, `exercise_scores`); reads go on `routers/integrations.py` `read_router` (no `result_delivery` switch), sends on `router` (`docs/dev/result_sharing.md`).
 - Feature gates (per-account switches) → `services/capabilities.py`; admin-blocked app modules (#219) → `ensure_module` / `require_module` there, catalogue and teacher choices in `services/app_modules.py` (`docs/dev/app_modules.md`).
 
