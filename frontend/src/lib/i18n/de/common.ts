@@ -1,4 +1,12 @@
 export const common = {
+    dialog: {
+        confirmTitle: 'Bitte bestätigen',
+        noticeTitle: 'Hinweis',
+        errorTitle: 'Etwas ist schiefgelaufen',
+        ok: 'OK',
+        confirm: 'Bestätigen',
+        promptTitle: 'Wert eingeben',
+    },
     cancel: 'Abbrechen',
     trashHint: 'Sie können es {days} Tage lang im Papierkorb wiederherstellen.',
     save: 'Speichern',

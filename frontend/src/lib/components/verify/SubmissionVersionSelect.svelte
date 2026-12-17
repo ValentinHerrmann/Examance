@@ -2,6 +2,7 @@
   // The submission's exam version on the verify item (issues #339, #348): the scan decided it; the teacher can change it, which re-reads the MC answers with that version's layout.
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { t, translate } from "#lib/i18n";
   import { Select } from "#lib/components/ui";
   import { findVersion, hasSeveralVersions, versionIdOf, versionsOf } from "#lib/exam/versions";
@@ -25,11 +26,13 @@
   let current = $derived(exam ? versionIdOf({ versionId }, exam) : "");
 
   async function change(e: Event & { currentTarget: HTMLSelectElement }) {
-    const next = e.currentTarget.value;
+    // The event's currentTarget is gone after the first await.
+    const select = e.currentTarget;
+    const next = select.value;
     const key = get(sessionStore).sessionKey;
     if (!exam || !key || next === current) return;
-    if (!confirm(translate("versions.scan.changeConfirm", { label: findVersion(exam, next).label }))) {
-      e.currentTarget.value = current;
+    if (!(await askConfirm(translate("versions.scan.changeConfirm", { label: findVersion(exam, next).label })))) {
+      select.value = current;
       return;
     }
     busy = true;
@@ -42,7 +45,7 @@
       let message = err instanceof Error ? err.message : String(err);
       if (err instanceof VersionRereadFailed) message = translate("versions.scan.rereadFailed");
       error = translate("versions.scan.changeFailed", { message });
-      e.currentTarget.value = current;
+      select.value = current;
     } finally {
       busy = false;
     }

@@ -5,6 +5,7 @@ import { projectStore } from "#lib/stores/project";
 import { sessionStore } from "#lib/stores/session";
 import { askAboutConflicts } from "#lib/stores/conflictPrompt";
 import { showArchiveReport } from "#lib/stores/archiveReport";
+import { askConfirm, askText, tellUser } from "#lib/stores/appDialogs";
 import { collectHttpErrors, type CollectedHttpError } from "#lib/stores/httpErrorStore";
 import { bump, newReport, type ArchiveReport, type ReportKind } from "#lib/archive/report";
 import { packProject, type PackOptions } from "#lib/archive/packer";
@@ -89,12 +90,12 @@ export async function importArchiveInteractively(file: File): Promise<boolean> {
     if (isZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) {
       result = await openZipExport(file);
     } else {
-      const password = prompt(translate("workspace.archive.promptImportPassword"));
+      const password = await askText(translate("workspace.archive.promptImportPassword"), { type: "password" });
       if (!password) return false;
       result = await openBgprojArchive(file, password);
     }
   } catch (err: any) {
-    alert(translate("workspace.archive.importFailed", { message: err.message }));
+    await tellUser(translate("workspace.archive.importFailed", { message: err.message }), { severity: "error" });
     return false;
   }
   await showArchiveReport(result.report);
@@ -128,5 +129,5 @@ export async function clearWorkspace(): Promise<void> {
 export async function confirmWorkspaceClear(message = translate("workspace.archive.confirmClear")): Promise<boolean> {
   const count = await localOnlyCount();
   const warning = count > 0 ? `\n\n${translate("workspace.archive.confirmClearResults", { count })}` : "";
-  return confirm(message + warning);
+  return askConfirm(message + warning, { severity: "danger" });
 }
