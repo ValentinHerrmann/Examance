@@ -15,6 +15,7 @@ from sqlalchemy import ColumnElement, and_, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.errors import api_error
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
@@ -539,7 +540,7 @@ async def plan_group(
     """The plan of one of *viewer*'s linked groups; 404 if it is not one."""
     plans = await plan_groups(viewer, db, group_id, lock=lock)
     if not plans:
-        raise HTTPException(404, "Exercise group not found")
+        raise api_error(404, "Exercise group not found", "ERR_EXERCISE_GROUP_NOT_FOUND")
     return plans[0]
 
 

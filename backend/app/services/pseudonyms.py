@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import String, bindparam, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.scan_submission import ScanSubmission
 from app.models.student_identity import StudentIdentity
@@ -20,10 +21,10 @@ async def require_pseudonym_version(db: AsyncSession, exam_id: uuid.UUID, versio
         select(Exam.pseudonym_version).where(Exam.id == exam_id).with_for_update(read=True)
     )
     if current != version:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="This exam's pseudonyms were re-keyed; reload the page and try again.",
-            headers={"code": "ERR_PSEUDONYM_VERSION"},
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "This exam's pseudonyms were re-keyed; reload the page and try again.",
+            "ERR_PSEUDONYM_VERSION",
         )
 
 
@@ -39,11 +40,7 @@ async def exam_pseudonyms(db: AsyncSession, exam_id: uuid.UUID) -> set[str]:
 
 
 def _invalid(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        detail=detail,
-        headers={"code": "ERR_PSEUDONYM_PAIRS"},
-    )
+    return api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, detail, "ERR_PSEUDONYM_PAIRS")
 
 
 async def rekey(db: AsyncSession, exam_id: uuid.UUID, body: PseudonymRekey) -> PseudonymRekeyResult:
@@ -59,10 +56,10 @@ async def rekey(db: AsyncSession, exam_id: uuid.UUID, body: PseudonymRekey) -> P
         current = await db.scalar(select(Exam.pseudonym_version).where(Exam.id == exam_id))
         if current == body.to_version:
             return PseudonymRekeyResult(changed=False, pseudonym_version=current, renamed=0)
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The exam's pseudonym version changed meanwhile.",
-            headers={"code": "ERR_PSEUDONYM_VERSION_CHANGED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The exam's pseudonym version changed meanwhile.",
+            "ERR_PSEUDONYM_VERSION_CHANGED",
         )
 
     values = await exam_pseudonyms(db, exam_id)

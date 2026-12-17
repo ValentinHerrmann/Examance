@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from sqlalchemy import select, update
 
 from app.config import settings
@@ -14,6 +14,7 @@ from app.dependencies import (
     TeachingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.scan_submission import ScanSubmission
@@ -87,10 +88,10 @@ async def set_storage_mode(
 ) -> CapabilitiesOut:
     """Records the account's storage mode, compare-and-set on `expected`. Moving the results between server and browser is the client's job and happens before this call; this only states where they now live."""
     if body.mode not in capabilities_for(teacher).allowed_storage_modes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This storage mode is not enabled for your account.",
-            headers={"code": "ERR_STORAGE_MODE_NOT_ALLOWED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "This storage mode is not enabled for your account.",
+            "ERR_STORAGE_MODE_NOT_ALLOWED",
         )
     # One conditional UPDATE, so two browsers sending the same `expected` cannot both win.
     result = await db.execute(
@@ -100,10 +101,10 @@ async def set_storage_mode(
         .execution_options(synchronize_session=False)
     )
     if rowcount(result) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The storage mode was changed elsewhere.",
-            headers={"code": "ERR_STORAGE_MODE_CHANGED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The storage mode was changed elsewhere.",
+            "ERR_STORAGE_MODE_CHANGED",
         )
     await db.refresh(teacher)
     return _capabilities_out(teacher)

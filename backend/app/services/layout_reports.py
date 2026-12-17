@@ -5,10 +5,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.layout_report import LayoutReport
 from app.models.teacher import Teacher
 from app.services import account_mail
@@ -37,7 +38,7 @@ async def resolve(db: AsyncSession, report_id: uuid.UUID, note: str | None) -> M
     """Close an open report and return the reporter's mail; an already resolved one is left untouched and mails nobody (one conditional UPDATE, so a double click cannot mail twice)."""
     report = await db.get(LayoutReport, report_id)
     if report is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Report not found.", "ERR_REPORT_NOT_FOUND")
     note = (note or "").strip() or None
     result = await db.execute(
         update(LayoutReport)

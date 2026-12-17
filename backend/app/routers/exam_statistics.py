@@ -5,11 +5,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_statistics import ExamStatistics
 from app.models.teacher import Teacher
@@ -53,10 +54,10 @@ async def _own(db: AsyncSession, teacher: Teacher, stats_id: uuid.UUID) -> ExamS
         )
     )
     if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Statistics not found.",
-            headers={"code": "ERR_STATISTICS_NOT_FOUND"},
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Statistics not found.",
+            "ERR_STATISTICS_NOT_FOUND",
         )
     return row
 

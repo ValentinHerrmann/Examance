@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import BaseModel, EmailStr, Field
 
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.services import account_mail, artemis, bounces, result_deliveries
 from app.services import email as email_svc
@@ -208,7 +209,7 @@ async def _recorded(
 
 
 def _bad_request(detail: str) -> HTTPException:
-    return HTTPException(status.HTTP_400_BAD_REQUEST, detail, headers={"code": "ERR_BAD_REQUEST"})
+    return api_error(status.HTTP_400_BAD_REQUEST, detail, "ERR_BAD_REQUEST")
 
 
 def _safe_filename(name: str | None) -> str:
@@ -257,10 +258,10 @@ async def artemis_file(
 
 
 def _link_invalid() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        detail="The result link is not a link into this installation.",
-        headers={"code": "ERR_RESULT_LINK_INVALID"},
+    return api_error(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "The result link is not a link into this installation.",
+        "ERR_RESULT_LINK_INVALID",
     )
 
 
@@ -284,10 +285,10 @@ async def mail_results(
         ):
             raise _link_invalid()
     if not mail_configured():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="E-mail delivery is not configured on this server.",
-            headers={"code": "ERR_MAIL_UNAVAILABLE"},
+        raise api_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "E-mail delivery is not configured on this server.",
+            "ERR_MAIL_UNAVAILABLE",
         )
     await result_deliveries.require_own(db, teacher.id, owner)
     failed: list[int] = []
