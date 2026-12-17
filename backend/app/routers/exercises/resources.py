@@ -6,12 +6,14 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.dependencies import DB, get_exercise_for_teacher, get_readable_exercise
+from app.errors import api_error
 from app.models.exercise import Exercise
 from app.models.exercise_resource import ExerciseResource
 from app.schemas.binary import decode_b64
@@ -20,7 +22,7 @@ from app.schemas.resource import (
     ExerciseResourceRename,
     ExerciseResourceResponse,
 )
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.blob_validation import (
     UploadRejected,
     check_upload,
@@ -48,7 +50,7 @@ async def _get_resource(
     )
     row: ExerciseResource | None = result.scalar_one_or_none()
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Resource not found", "ERR_RESOURCE_NOT_FOUND")
     return row
 
 
@@ -62,6 +64,7 @@ async def list_exercise_resources(
         (
             await db.execute(
                 select(ExerciseResource)
+                .options(defer(ExerciseResource.content))
                 .where(ExerciseResource.exercise_id == ex.id)
                 .order_by(ExerciseResource.filename)
             )
@@ -91,7 +94,9 @@ async def create_exercise_resource(
     existing = (
         (
             await db.execute(
-                select(ExerciseResource).where(ExerciseResource.exercise_id == ex.id)
+                select(ExerciseResource)
+                .options(defer(ExerciseResource.content))
+                .where(ExerciseResource.exercise_id == ex.id)
             )
         )
         .scalars()
@@ -127,9 +132,10 @@ async def create_exercise_resource(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A resource with this name already exists for this exercise.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "A resource with this name already exists for this exercise.",
+            "ERR_RESOURCE_NAME_TAKEN",
         ) from None
     created: ExerciseResourceResponse = ExerciseResourceResponse.model_validate(row)
     return created
@@ -160,9 +166,10 @@ async def rename_exercise_resource(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A resource with this name already exists for this exercise.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "A resource with this name already exists for this exercise.",
+            "ERR_RESOURCE_NAME_TAKEN",
         ) from None
     renamed: ExerciseResourceResponse = ExerciseResourceResponse.model_validate(row)
     return renamed
@@ -186,7 +193,7 @@ async def delete_exercise_resource(
     )
     doomed: ExerciseResource | None = result.scalar_one_or_none()
     if doomed is not None:
-        snap = await trash.snapshot_resource(db, doomed.id)
-        label = {**trash.exercise_label(ex), "filename": doomed.filename}
+        snap = await trash_snapshots.snapshot_resource(db, doomed.id)
+        label = {**trash_snapshots.exercise_label(ex), "filename": doomed.filename}
         await trash_scope.capture(db, "resource", snap, label=label)
         await snap.delete(db)

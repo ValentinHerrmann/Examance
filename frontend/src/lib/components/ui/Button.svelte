@@ -110,6 +110,11 @@
   // Rest carries button attributes, or anchor ones (`download`, `target`, ...) when `href` is set.
   let buttonRest = $derived(rest as HTMLButtonAttributes);
   let anchorRest = $derived(rest as HTMLAnchorAttributes);
+  // An icon-only button has no text: its tip stands in for a missing label, and a dev build says so.
+  let accessibleName = $derived(ariaLabel ?? (iconOnly ? title : undefined));
+  $effect(() => {
+    if (import.meta.env.DEV && iconOnly && !accessibleName && !(rest as Record<string, unknown>)["aria-labelledby"]) console.warn("Button iconOnly needs ariaLabel (or title).");
+  });
   let isDisabled = $derived(disabled || loading);
   let shape = $derived(iconOnly ? `rounded-full p-0 ${iconSizes[size]}` : `rounded-md ${sizes[size]}`);
   let classes = $derived(`${base} ${variants[variant][severity]} ${shape} ${block ? "w-full" : ""} ${className}`);
@@ -122,7 +127,7 @@
     href={isDisabled ? undefined : href}
     role={isDisabled ? "link" : undefined}
     aria-disabled={isDisabled ? "true" : undefined}
-    aria-label={ariaLabel}
+    aria-label={accessibleName}
     aria-busy={loading ? "true" : undefined}
     {title}
     class={classes}
@@ -137,7 +142,7 @@
   <button
     {type}
     {title}
-    aria-label={ariaLabel}
+    aria-label={accessibleName}
     aria-busy={loading ? "true" : undefined}
     aria-pressed={pressed === undefined ? undefined : pressed ? "true" : "false"}
     disabled={isDisabled}

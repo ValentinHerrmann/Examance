@@ -14,6 +14,7 @@ from app.dependencies import (
     get_submission_for_teacher,
     get_teaching_teacher,
 )
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
@@ -25,7 +26,7 @@ from app.schemas.exercise_score import (
     ExerciseScoreIn,
     ExerciseScoreResponse,
 )
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.capabilities import require_server_results_writable
 from app.services.sealed_rows import insert_or_winner, stale
 
@@ -149,9 +150,10 @@ async def put_scores(
             # Legacy exams link via exercise.exam_id, like the exam fetch does.
             linked = set(await db.scalars(select(Exercise.id).where(Exercise.exam_id == exam.id)))
         if requested - linked:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="One or more exercises are not part of this exam.",
+            raise api_error(
+                status.HTTP_404_NOT_FOUND,
+                "One or more exercises are not part of this exam.",
+                "ERR_EXERCISE_NOT_IN_EXAM",
             )
 
     checked = [s for s in body.scores if "if_payload_iv_b64" in s.model_fields_set]
@@ -195,11 +197,11 @@ async def _delete_scores(
     permanent: bool,
 ) -> Response:
     """Idempotent: deleting what is not there is already the requested state. Unless *permanent*, the trash keeps a copy (issue #125)."""
-    snap = await trash.snapshot_scores(db, submission.id, exercise_id)
+    snap = await trash_snapshots.snapshot_scores(db, submission.id, exercise_id)
     if permanent:
         await trash.purge_submission(db, trash_scope.teacher, exam.id, submission.id, exercise_id)
     else:
-        label = await trash.result_label(db, exam, submission.pseudonym_hmac)
+        label = await trash_snapshots.result_label(db, exam, submission.pseudonym_hmac)
         label["submission_id"] = str(submission.id)
         label["exercise_id"] = str(exercise_id)
         await trash_scope.capture(db, "scores", snap, label=label, exam_id=exam.id)

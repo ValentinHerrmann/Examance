@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { faBan, faRotateLeft, faUpload } from "@fortawesome/free-solid-svg-icons";
   import { t, translate, type TranslationKey } from "#lib/i18n";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { Alert, Badge, Button, Card } from "#lib/components/ui";
   import LogoPreview from "./LogoPreview.svelte";
@@ -69,18 +70,18 @@
   }
 
   /** Only an uploaded logo goes to the trash; default and none have nothing to restore. */
-  function confirmWithHint(key: TranslationKey): boolean {
+  function confirmWithHint(key: TranslationKey): Promise<boolean> {
     const hint = mode === "custom" ? `\n\n${translate("common.trashHint", { days: TRASH_DAYS })}` : "";
-    return confirm(translate(key) + hint);
+    return askConfirm(translate(key) + hint, { severity: "danger" });
   }
 
-  function handleNone() {
-    if (!confirmWithHint("logo.account.noneConfirm")) return;
+  async function handleNone() {
+    if (!(await confirmWithHint("logo.account.noneConfirm"))) return;
     void run(async () => show(await setAccountLogo("none")));
   }
 
-  function handleReset() {
-    if (!confirmWithHint("logo.account.resetConfirm")) return;
+  async function handleReset() {
+    if (!(await confirmWithHint("logo.account.resetConfirm"))) return;
     void run(async () => show(await setAccountLogo("default")));
   }
 

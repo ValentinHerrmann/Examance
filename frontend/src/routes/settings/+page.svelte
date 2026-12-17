@@ -5,6 +5,7 @@
   import { db } from "#lib/db/db";
   import { eraseStudent } from "#lib/gdpr/erasure";
   import { sessionStore, isUnlocked, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
+  import { askConfirm, tellUser } from "#lib/stores/appDialogs";
   import { examRepository } from "#lib/repositories/examRepository";
   import { studentRepository } from "#lib/repositories/studentRepository";
   import { get } from "svelte/store";
@@ -139,7 +140,7 @@
   }
 
   async function handleEraseStudent(student: StudentRecord) {
-    if (!confirm(translate("settings.alerts.eraseStudentConfirm"))) return;
+    if (!(await askConfirm(translate("settings.alerts.eraseStudentConfirm"), { severity: "danger" }))) return;
     isErasing = true;
     try {
       const result = await eraseStudent(student);
@@ -149,7 +150,7 @@
         { id: result.pseudonymHmac.slice(0, 8) },
       );
     } catch (err) {
-      alert(translate("settings.alerts.eraseFailed", { message: (err as Error).message }));
+      void tellUser(translate("settings.alerts.eraseFailed", { message: (err as Error).message }), { severity: "error" });
     } finally {
       isErasing = false;
     }
@@ -199,7 +200,7 @@
       if (!(await confirmWorkspaceClear(translate("settings.hygiene.confirm")))) return;
       await clearWorkspace();
     } catch (err) {
-      alert(translate("workspace.archive.clearFailed", { message: err instanceof Error ? err.message : String(err) }));
+      void tellUser(translate("workspace.archive.clearFailed", { message: err instanceof Error ? err.message : String(err) }), { severity: "error" });
       return;
     }
     sessionStore.lock();

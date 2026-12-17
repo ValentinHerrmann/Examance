@@ -5,11 +5,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_exercise_for_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
@@ -135,9 +136,10 @@ async def set_exercise_sharing(
     if body.shared:
         ensure_exercise_sharing(teacher)
     if ex.exam_id is not None or ex.code_withheld:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only library exercises with code can be shared.",
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Only library exercises with code can be shared.",
+            "ERR_NOT_SHAREABLE",
         )
     group = await group_of(ex, teacher, db)
     # A fork is shared like own work (issue #251); its network links it to its parent.
@@ -235,7 +237,7 @@ async def copy_shared_exercise(
         )
     ).scalar_one_or_none()
     if source is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exercise not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Exercise not found", "ERR_EXERCISE_NOT_FOUND")
     group, rows = await sharing.copy_shared_group(source, teacher, db)
     await audit_svc.log(db, request, teacher, "EXERCISE_COPIED", group.id)
     return CopyResponse(
@@ -299,10 +301,10 @@ async def resync_group(
     """Bring a copied group up to its source: changed variants become new versions (the old row stays for the exams that link it), new source variants new rows. 409 if the source changed since the reviewed preview."""
     plan = await sharing.plan_group(teacher, db, group_id, lock=True)
     if plan.state == "source_unavailable":
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="The source of this exercise is no longer shared.",
-            headers={"code": "ERR_SHARE_SOURCE_UNAVAILABLE"},
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "The source of this exercise is no longer shared.",
+            "ERR_SHARE_SOURCE_UNAVAILABLE",
         )
     created = await sharing.apply_resync(
         plan,

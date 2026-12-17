@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mainNavLinks } from "./mainNav";
   import { moduleOn } from "#lib/modules/modules";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { page } from "$app/state";
   import { afterNavigate } from "$app/navigation";
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -12,6 +12,7 @@
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import { mobileNavOpen, examNavContext } from "#lib/stores/shell";
   import { lockScroll } from "#lib/utils/scrollLock";
+  import { trapTab } from "#lib/utils/focusTrap";
   import { Button, Icon } from "#lib/components/ui";
   import { examNavItems } from "./examNavItems";
   import ExamStepBadge from "./ExamStepBadge.svelte";
@@ -48,12 +49,20 @@
   let examItems = $derived($examNavContext ? examNavItems($examNavContext.examId, currentPath, $examNavContext.exam?.digitalGrading, $moduleOn) : []);
 
   let release: (() => void) | null = null;
+  let panel: HTMLElement | undefined = $state();
+  let returnFocus: HTMLElement | null = null;
   onDestroy(() => release?.());
 
   afterNavigate(() => mobileNavOpen.set(false));
 
   function close() {
     mobileNavOpen.set(false);
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (!$mobileNavOpen) return;
+    if (e.key === "Escape") close();
+    else if (panel) trapTab(e, panel);
   }
 
   const row =
@@ -63,23 +72,32 @@
     const isOpen = $mobileNavOpen;
     if (typeof document === "undefined") return;
     untrack(() => {
-      if (isOpen && !release) release = lockScroll();
-      else if (!isOpen && release) {
+      if (isOpen && !release) {
+        // Recorded right before focus moves into the drawer (once it renders), so Close returns to the burger.
+        returnFocus = document.activeElement as HTMLElement | null;
+        release = lockScroll();
+        void tick().then(() => panel?.focus({ preventScroll: true }));
+      } else if (!isOpen && release) {
         release();
         release = null;
+        if (returnFocus && document.contains(returnFocus)) returnFocus.focus({ preventScroll: true });
+        returnFocus = null;
       }
     });
   });
 </script>
 
-<svelte:window onkeydown={(e) => $mobileNavOpen && e.key === "Escape" && close()} />
+<svelte:window onkeydown={onKeydown} />
 
 {#if $mobileNavOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="fixed inset-0 bg-backdrop xl:hidden" style="z-index: var(--z-dropdown)" onclick={close}>
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <nav
-      class="scroll-pane flex h-full w-[min(20rem,85vw)] flex-col gap-1 overflow-y-auto bg-surface-raised p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-xl"
+    <div
+      bind:this={panel}
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      class="scroll-pane flex h-full w-[min(20rem,85vw)] outline-none flex-col gap-1 overflow-y-auto bg-surface-raised p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-xl"
       aria-label={$t("nav.menuLabel")}
       onclick={(e) => e.stopPropagation()}
     >
@@ -88,6 +106,7 @@
         <Button variant="text" severity="secondary" iconOnly icon={faXmark} ariaLabel={$t("nav.closeMenu")} onClick={close} />
       </div>
 
+      <nav class="flex flex-col gap-1" aria-label={$t("nav.menuLabel")}>
       {#if $examNavContext && examItems.length}
         <p class="m-0 truncate px-3 pt-2 pb-1 text-sm font-semibold text-content">
           {$examNavContext.exam?.title || $t("exam.nav.examFallback")}
@@ -151,6 +170,7 @@
           </li>
         </ul>
       {/if}
-    </nav>
+      </nav>
+    </div>
   </div>
 {/if}

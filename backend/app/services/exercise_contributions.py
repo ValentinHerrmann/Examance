@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution, ExerciseContributionResource
 from app.models.exercise_group import ExerciseGroup
@@ -36,21 +37,16 @@ MAX_PENDING_PER_CONTRIBUTOR = 20
 STANDALONE = ExerciseContribution.exam_contribution_id.is_(None)
 
 
-class ContributionError(HTTPException):
-    def __init__(self, status: int, detail: str, code: str | None = None) -> None:
-        super().__init__(status, detail, headers={"code": code} if code else None)
+def not_found() -> HTTPException:
+    return api_error(404, "Proposal not found", "ERR_PROPOSAL_NOT_FOUND")
 
 
-def not_found() -> ContributionError:
-    return ContributionError(404, "Proposal not found")
+def decided() -> HTTPException:
+    return api_error(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
 
 
-def decided() -> ContributionError:
-    return ContributionError(409, "This proposal was already decided.", "ERR_CONTRIBUTION_DECIDED")
-
-
-def _not_contributable() -> ContributionError:
-    return ContributionError(400, "Nothing to propose for this variant.", "ERR_NOT_CONTRIBUTABLE")
+def _not_contributable() -> HTTPException:
+    return api_error(400, "Nothing to propose for this variant.", "ERR_NOT_CONTRIBUTABLE")
 
 
 def _pick_variants(
@@ -82,7 +78,7 @@ async def submit(
     plan = await plan_group(contributor, db, group_id, lock=True)
     sources = [v.source for v in plan.variants if v.source is not None]
     if not sources or plan.group.source_group_id is None:
-        raise ContributionError(
+        raise api_error(
             404, "The original is no longer shared.", "ERR_SHARE_SOURCE_UNAVAILABLE"
         )
     owner_id = sources[0].teacher_id  # never None: shared rows have an approved owner
@@ -90,7 +86,7 @@ async def submit(
 
     picked = _pick_variants(by_own, own_exercise_ids)
     if not picked:
-        raise ContributionError(400, "Choose at least one variant.", "ERR_NOT_CONTRIBUTABLE")
+        raise api_error(400, "Choose at least one variant.", "ERR_NOT_CONTRIBUTABLE")
 
     source_group_id = plan.group.source_group_id
     # One pending proposal per variant: a newer one replaces (withdraws) the older.
@@ -119,7 +115,7 @@ async def submit(
         )
     ) or 0
     if pending + len(picked) > MAX_PENDING_PER_CONTRIBUTOR:
-        raise ContributionError(
+        raise api_error(
             429, "Too many open proposals; wait for decisions first.", "ERR_CONTRIBUTION_LIMIT"
         )
 
@@ -226,11 +222,13 @@ async def load_for(
     return row
 
 
-async def resolve_base(row: ExerciseContribution, db: AsyncSession) -> Exercise | None:
+async def resolve_base(
+    row: ExerciseContribution, db: AsyncSession, targets: dict[uuid.UUID, Exercise] | None = None
+) -> Exercise | None:
     """The owner's current row a version proposal applies to: the target if still current, else the current row of the same variant (the owner moved on); None if it is gone."""
     if row.kind != "version" or row.target_exercise_id is None:
         return None
-    target = await db.get(Exercise, row.target_exercise_id)
+    target = targets.get(row.target_exercise_id) if targets is not None else await db.get(Exercise, row.target_exercise_id)
     if target is not None and target.is_current and target.teacher_id == row.owner_id:
         return target
     if row.source_group_id is None:
@@ -254,16 +252,32 @@ class Staleness:
     target_gone: bool
 
 
+async def staleness_many(rows: Sequence[ExerciseContribution], db: AsyncSession) -> dict[uuid.UUID, Staleness]:
+    """`staleness` for many proposals with one batched load of their targets and one of the resource digests."""
+    version_rows = [r for r in rows if r.kind == "version"]
+    target_ids = {r.target_exercise_id for r in version_rows if r.target_exercise_id is not None}
+    targets: dict[uuid.UUID, Exercise] = {}
+    if target_ids:
+        # The map keeps the rows alive (the identity map is weak) and spares resolve_base a `db.get` per row.
+        targets = {e.id: e for e in (await db.scalars(select(Exercise).where(Exercise.id.in_(target_ids)))).all()}
+    bases = {r.id: await resolve_base(r, db, targets) for r in version_rows}
+    digests = await resource_digests([b.id for b in bases.values() if b is not None], db)
+    out: dict[uuid.UUID, Staleness] = {}
+    for r in rows:
+        base = bases.get(r.id)
+        if r.kind != "version":
+            out[r.id] = Staleness(False, False)
+        elif base is None:
+            out[r.id] = Staleness(True, True)
+        else:
+            current = content_fingerprint(base, digests.get(base.id, []))
+            out[r.id] = Staleness(base.id != r.target_exercise_id or current != r.base_fingerprint, False)
+    return out
+
+
 async def staleness(row: ExerciseContribution, db: AsyncSession) -> Staleness:
     """Whether the owner's variant moved on since the contributor's last sync."""
-    if row.kind != "version":
-        return Staleness(False, False)
-    base = await resolve_base(row, db)
-    if base is None:
-        return Staleness(True, True)
-    digests = await resource_digests([base.id], db)
-    current = content_fingerprint(base, digests.get(base.id, []))
-    return Staleness(base.id != row.target_exercise_id or current != row.base_fingerprint, False)
+    return (await staleness_many([row], db))[row.id]
 
 
 async def _add_variant(
@@ -289,7 +303,7 @@ async def _add_variant(
     key = (variant_key or "").strip() or row.variant_key
     if any(r.variant_key == key for r in current):
         # A second current row with one key would make later matching ambiguous.
-        raise ContributionError(
+        raise api_error(
             409, "This variant key already exists in the exercise.", "ERR_VARIANT_KEY_TAKEN"
         )
     return new_variant_row(group, current[0] if current else None, variant_key=key, **content)
@@ -330,7 +344,7 @@ async def accept(
     ]
     base = None if as_variant else await resolve_base(row, db)
     if row.kind == "version" and not as_variant and base is None:
-        raise ContributionError(
+        raise api_error(
             409,
             "The variant this proposal changes no longer exists; accept it as a new variant.",
             "ERR_CONTRIBUTION_TARGET_GONE",

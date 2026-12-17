@@ -17,6 +17,16 @@ export const misc: Translations['misc'] = {
         logCopied: 'Copied',
         logDownload: 'Download as .log',
         causesTitle: 'Likely cause',
+        failure: {
+            engineUnavailable: 'The browser LaTeX engine cannot run here.',
+            engineFailed: 'The browser LaTeX engine failed.',
+            localFailed: 'Local compilation failed.',
+            workerCrashed: 'The local compilation worker crashed.',
+            timedOut: 'Local compilation timed out. The document may be too large.',
+            noServerResponse: 'LaTeX compilation failed: no response from the server. It may be unreachable, or running a different version of the API than this app.',
+            serverFailed: 'LaTeX compilation failed: {message}',
+            unknownError: 'Unknown error',
+        },
         cause: {
             undefinedControl: String.raw`A command is unknown{detail}: a typo in the command name, or the package defining it is not loaded (a line of its own \usepackage{…} in the exercise, or the LaTeX package settings).`,
             missingDollar: String.raw`Math symbols (^, _, \alpha …) are used outside a formula: wrap them in $…$, or a $ is not closed.`,

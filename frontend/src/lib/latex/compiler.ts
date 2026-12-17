@@ -262,24 +262,24 @@ async function compileLocalWasm(
             })
           );
         } else if (e.data.unavailable) {
-          settle(() => reject(new LocalEngineUnavailableError(e.data.error || 'The browser LaTeX engine cannot run here')));
+          settle(() => reject(new LocalEngineUnavailableError(e.data.error || translate('misc.compiler.failure.engineUnavailable'))));
         } else if (e.data.engineFailed) {
-          settle(() => reject(new LocalEngineFailedError(e.data.error || 'The browser LaTeX engine failed')));
+          settle(() => reject(new LocalEngineFailedError(e.data.error || translate('misc.compiler.failure.engineFailed'))));
         } else {
-          settle(() => reject(new LatexCompileError(e.data.error || 'Local compilation failed', e.data.log ?? '', 'local')));
+          settle(() => reject(new LatexCompileError(e.data.error || translate('misc.compiler.failure.localFailed'), e.data.log ?? '', 'local')));
         }
       };
 
       const onError = (event: ErrorEvent) => {
         // The worker itself failed, so it is not reusable.
         discardWorker(`worker error during a compile: ${event.message}`);
-        settle(() => reject(new LocalEngineFailedError(event.message || 'Local compilation worker crashed')));
+        settle(() => reject(new LocalEngineFailedError(event.message || translate('misc.compiler.failure.workerCrashed'))));
       };
 
       const timer = setTimeout(() => {
         discardWorker('compile timeout');
         settle(() =>
-          reject(new LocalEngineFailedError('Local compilation timed out. The document may be too large.'))
+          reject(new LocalEngineFailedError(translate('misc.compiler.failure.timedOut')))
         );
       }, COMPILE_TIMEOUT_MS);
 
@@ -446,13 +446,10 @@ async function compileOnServer(
     const err = error as ServerCompileFailure;
     // Status 0 means the browser never got a usable response: the request was blocked, the server crashed before CORS headers were written, or the API is a different version than this build. Saying so beats "unknown error".
     if (err?.status === 0 || err?.code === 'ERR_NETWORK') {
-      throw new Error(
-        'LaTeX compilation failed: no response from the server. It may be unreachable, ' +
-          'or running a different version of the API than this app.'
-      );
+      throw new Error(translate('misc.compiler.failure.noServerResponse'));
     }
     if (err?.code === 'ERR_COMPILE_JOB_UNKNOWN') throw new Error(translate('errors.code.ERR_COMPILE_JOB_UNKNOWN'));
-    const message = `LaTeX Compilation failed: ${err.message || 'Unknown error'}`;
+    const message = translate('misc.compiler.failure.serverFailed', { message: err.message || translate('misc.compiler.failure.unknownError') });
     const log = typeof err?.body?.log === 'string' ? err.body.log : '';
     if (log) {
       console.error('Server compilation LOG error:', log);

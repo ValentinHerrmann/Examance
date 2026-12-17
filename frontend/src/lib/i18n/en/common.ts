@@ -1,6 +1,14 @@
 import type { Translations } from '../types';
 
 export const common: Translations['common'] = {
+    dialog: {
+        confirmTitle: 'Please confirm',
+        noticeTitle: 'Notice',
+        errorTitle: 'Something went wrong',
+        ok: 'OK',
+        confirm: 'Confirm',
+        promptTitle: 'Enter a value',
+    },
     cancel: 'Cancel',
     trashHint: 'You can restore it from the trash for {days} days.',
     save: 'Save',
@@ -28,14 +36,8 @@ export const common: Translations['common'] = {
     loading: 'Loading…',
     retry: 'Retry',
     download: 'Download',
-    export: 'Export',
-    open: 'Open',
     openInNewTab: 'Open in new tab',
     points: 'Points',
-    grade: 'Grade',
-    student: 'Student',
-    students: 'Students',
-    teacher: 'Teacher',
     unsavedChangesConfirm: 'You have unsaved changes. Are you sure you want to leave this page?',
     deleteModal: {
         deleteAnyway: 'Delete anyway',

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
 from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import DB, require_not_frozen
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.schemas.auth import (
     AccountDeletionPreview,
@@ -57,10 +58,10 @@ async def complete_registration(
     db: DB,
 ) -> RegisterCompleteResponse:
     """Verify the address with the mailed token and create the account with the chosen password. An address on the admin's always-allowed list is approved at once, any other account waits for an admin (notified). Neither issues a session: the registrant signs in and enrolls then."""
-    invalid = HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="This confirmation link is invalid or has expired. Register again.",
-        headers={"code": "ERR_INVALID_REGISTRATION_TOKEN"},
+    invalid = api_error(
+        status.HTTP_400_BAD_REQUEST,
+        "This confirmation link is invalid or has expired. Register again.",
+        "ERR_INVALID_REGISTRATION_TOKEN",
     )
     try:
         teacher = await registration_svc.complete_registration(

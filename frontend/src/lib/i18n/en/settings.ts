@@ -281,7 +281,6 @@ export const settings: Translations['settings'] = {
     },
     status: {
         latexSet: 'LaTeX Compilation set to {mode}.',
-        storageModeSet: 'Global Storage Mode updated to {mode}. Session cleared.',
         languageSet: 'Language set to {language}.',
         studentErased: 'Student {id} successfully erased.',
         studentErasurePending: 'Student {id} was removed here; the server copy is deleted as soon as the connection is back.',
@@ -289,8 +288,6 @@ export const settings: Translations['settings'] = {
         exportFailed: 'Export failed.',
     },
     alerts: {
-        serverStorageNeedsAuth: 'Server storage modes require an authenticated session. Please log in.',
-        storageModeConfirm: 'Changing storage mode requires clearing the current active session state. Please make sure you have exported a .examance backup first!\n\nDo you want to proceed and switch storage mode?',
         eraseStudentConfirm: 'Are you sure you want to permanently erase this student identity and all submissions?',
         eraseFailed: 'Erasure failed: {message}',
     },

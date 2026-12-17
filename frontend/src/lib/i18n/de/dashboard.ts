@@ -3,7 +3,7 @@ export const dashboard = {
     statsLoadFailed: 'Die Abgaben konnten nicht vom Server geladen werden, daher fehlen die Kennzahlen (Abgaben, Durchschnitt) zu den Prüfungen. Laden Sie die Seite neu oder versuchen Sie es später noch einmal.',
     header: {
         title: 'Prüfungsübersicht',
-        subtitle: 'Verwalten, bewerten und analysieren Sie Ihre Schulaufgaben',
+        subtitle: 'Verwalten, bewerten und analysieren Sie Ihre Prüfungen',
         importing: 'Importiert…',
         importButton: 'Importieren (Archiv oder ZIP)',
         createButton: 'Neue Prüfung erstellen',
@@ -70,7 +70,6 @@ export const dashboard = {
         extendRetention: 'Aufbewahrung verlängern (+1 Jahr)',
     },
     importDecrypting: 'Archiv wird entschlüsselt und entpackt…',
-    deleteFailed: 'Löschen fehlgeschlagen: {message}',
     duplicateFailed: 'Duplizieren fehlgeschlagen: {message}',
     deleteModal: {
         title: 'Prüfung löschen: {title}',
@@ -85,7 +84,6 @@ export const dashboard = {
         editTitle: '{count} Prüfung(en) bearbeiten',
         apply: 'Auf {count} Prüfung(en) anwenden',
         exportAction: 'Exportieren',
-        saveFailed: 'Speichern fehlgeschlagen: {message}',
         deleteTitle: '{count} Prüfung(en) löschen',
         deleteUsage: '{count} der ausgewählten Prüfungen enthalten Abgaben:',
         deleteConfirm: 'Möchten Sie die {count} ausgewählten Prüfungen wirklich löschen?',

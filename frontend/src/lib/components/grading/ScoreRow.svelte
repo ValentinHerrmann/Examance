@@ -63,12 +63,14 @@
   let kind = $derived(kindOf());
 </script>
 
+<!-- A group, not a button: the row holds an input and buttons, which a button role may not contain. Enter on the row itself still selects it. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
   class="{base} {PAD[kind]} {active ? 'bg-highlight' : `${surface} hover:bg-surface-inset`}"
   onclick={onSelect}
-  role="button"
+  role="group"
   tabindex="0"
-  aria-pressed={active}
+  aria-current={active ? "true" : undefined}
   title={active ? $t("grading.scoreEntry.stampTarget") : undefined}
   onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) onSelect(); }}
 >

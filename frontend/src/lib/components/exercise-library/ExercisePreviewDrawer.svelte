@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ExerciseRecord } from "#lib/db/schema";
   import { variantPoints } from "#lib/latex/scoreParser";
+  import { isMcQuestion } from "#lib/grading/mcScore";
   import LatexViewer from "#lib/components/LatexViewer.svelte";
   import ExerciseMetaBadges from "#lib/components/exercise/ExerciseMetaBadges.svelte";
   import { t } from "#lib/i18n";
@@ -42,7 +43,7 @@
         <Badge severity="primary">{$t("exercises.previewDrawer.pointsBadge", { score: modalScore })}</Badge>
         <Badge>{$t("exercises.previewDrawer.versionBadge", { version: previewModalEx.version })}</Badge>
         {#if previewModalEx.questionType}
-          <Badge severity="contrast">{previewModalEx.questionType}</Badge>
+          <Badge severity="contrast">{isMcQuestion(previewModalEx) ? $t("exercises.editor.mcButton") : $t("exercises.editor.freeTextButton")}</Badge>
         {/if}
         <ExerciseMetaBadges latex={previewModalEx.latexBody} />
       </div>

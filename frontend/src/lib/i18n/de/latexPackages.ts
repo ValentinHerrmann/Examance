@@ -27,7 +27,7 @@ export const latexPackages = {
         duplicate: '{name} steht schon in der Liste.',
     },
     reason: {
-        xetex: 'Examance setzt mit XeLaTeX; das Paket ist nur für pdfLaTeX nötig, fontenc würde sogar die Schrift der Klausur ersetzen',
+        xetex: 'Examance setzt mit XeLaTeX; das Paket ist nur für pdfLaTeX nötig, fontenc würde sogar die Schrift der Prüfung ersetzen',
         enumitem: 'es verträgt sich nicht mit enumitem, das die Vorlage lädt',
         layout: 'es legt das Seitenlayout fest, auf das sich die Auswertung der Antwortbögen verlässt',
         omr: 'die Auswertung der Antwortbögen braucht es genau so',
@@ -53,7 +53,7 @@ export const latexPackages = {
     },
     account: {
         heading: 'LaTeX-Pakete',
-        description: 'Pakete und Bibliotheken, die jede Klausur und jede Aufgabenvorschau dieses Kontos zusätzlich lädt. Konflikte mit der Vorlage löst Examance auf: Optionen werden an die Pakete der Vorlage weitergegeben, statt sie ein zweites Mal zu laden.',
+        description: 'Pakete und Bibliotheken, die jede Prüfung und jede Aufgabenvorschau dieses Kontos zusätzlich lädt. Konflikte mit der Vorlage löst Examance auf: Optionen werden an die Pakete der Vorlage weitergegeben, statt sie ein zweites Mal zu laden.',
         own: 'Eigene Pakete und Bibliotheken',
         empty: 'Noch keine eigenen Pakete. Fügen Sie unten eines hinzu oder ergänzen Sie die Optionen eines Vorlagenpakets.',
         loadFailed: 'Die Paketliste konnte nicht geladen werden: {message}',
@@ -67,7 +67,7 @@ export const latexPackages = {
     },
     template: {
         heading: 'Von der Vorlage geladen',
-        description: 'Diese Pakete lädt die Klausurvorlage immer. Mit „Optionen ergänzen“ geben Sie einem Paket weitere Optionen mit (etwa dvipsnames für xcolor); gesperrte Pakete braucht die Auswertung der Antwortbögen unverändert.',
+        description: 'Diese Pakete lädt die Prüfungsvorlage immer. Mit „Optionen ergänzen“ geben Sie einem Paket weitere Optionen mit (etwa dvipsnames für xcolor); gesperrte Pakete braucht die Auswertung der Antwortbögen unverändert.',
         options: 'Optionen der Vorlage',
         adjust: 'Optionen ergänzen',
         adjusted: 'ergänzt',

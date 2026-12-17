@@ -4,6 +4,7 @@
   import { faCheck } from '@fortawesome/free-solid-svg-icons';
   import { Modal, Button, Icon } from '#lib/components/ui';
   import { conflictPrompt } from '#lib/stores/conflictPrompt';
+  import { askConfirm } from '#lib/stores/appDialogs';
   import {
     applyToAll,
     type ArchiveConflict,
@@ -47,8 +48,8 @@
     activeIndex = 0;
   }
 
-  function handleCancel() {
-    if (!confirm($t('storagePolicy.conflict.cancelConfirm'))) return;
+  async function handleCancel() {
+    if (!(await askConfirm($t('storagePolicy.conflict.cancelConfirm'), { severity: 'danger' }))) return;
     close((p) => p.reject(new Error($t('workspace.archive.importCancelled'))));
   }
 </script>
