@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.dependencies import DB, get_exercise_for_teacher, get_readable_exercise
 from app.errors import api_error
@@ -63,6 +64,7 @@ async def list_exercise_resources(
         (
             await db.execute(
                 select(ExerciseResource)
+                .options(defer(ExerciseResource.content))
                 .where(ExerciseResource.exercise_id == ex.id)
                 .order_by(ExerciseResource.filename)
             )
@@ -92,7 +94,9 @@ async def create_exercise_resource(
     existing = (
         (
             await db.execute(
-                select(ExerciseResource).where(ExerciseResource.exercise_id == ex.id)
+                select(ExerciseResource)
+                .options(defer(ExerciseResource.content))
+                .where(ExerciseResource.exercise_id == ex.id)
             )
         )
         .scalars()
