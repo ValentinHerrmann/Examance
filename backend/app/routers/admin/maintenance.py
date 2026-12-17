@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, AdminTeacher
 from app.errors import api_error
-from app.routers.maintenance import status_of as maintenance_status_of
 from app.schemas.maintenance import (
     AdminMaintenanceResponse,
     MaintenanceStartNowRequest,
@@ -17,13 +16,14 @@ from app.schemas.maintenance import (
 )
 from app.services import audit as audit_svc
 from app.services import maintenance as maintenance_svc
+from app.services.maintenance_status import status_of
 
 router = APIRouter()
 
 
 async def _maintenance_out(db: AsyncSession) -> AdminMaintenanceResponse:
     state = await maintenance_svc.load(db, fresh=True)
-    body = maintenance_status_of(state)
+    body = status_of(state)
     counts = await maintenance_svc.presence_counts(body.revision)
     response = AdminMaintenanceResponse(
         status=body,

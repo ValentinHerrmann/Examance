@@ -16,7 +16,7 @@ from app.models.student_identity import StudentIdentity
 from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, encode_b64
 from app.schemas.student import StudentIdentityCreate, StudentIdentityResponse
 from app.services import audit as audit_svc
-from app.services import result_shares, scan_storage, trash
+from app.services import result_shares, scan_storage, trash, trash_snapshots
 from app.services.capabilities import require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
 from app.services.sealed_rows import insert_or_winner
@@ -116,7 +116,7 @@ async def erase_student_identity(
             "ERR_STUDENT_NOT_FOUND",
         )
 
-    snap = await trash.snapshot_student(db, exam, pseudonym_hmac)
+    snap = await trash_snapshots.snapshot_student(db, exam, pseudonym_hmac)
     # Their result link goes now, trash or not (shares are keyed on the version-2 pseudonym).
     await result_shares.revoke_student(db, ShareOwner.exam(exam.id), pseudonym_hmac)
     if permanent:
@@ -138,7 +138,7 @@ async def erase_student_identity(
             db,
             "student",
             snap,
-            label=await trash.result_label(db, exam, pseudonym_hmac),
+            label=await trash_snapshots.result_label(db, exam, pseudonym_hmac),
             exam_id=exam.id,
         )
     await snap.delete(db)

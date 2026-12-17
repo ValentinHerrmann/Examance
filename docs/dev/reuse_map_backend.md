@@ -6,7 +6,8 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 - Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
 - Every HTTP error (status, English detail, stable `ERR_*` code the frontend translates, optional extra headers) → `app/errors.py` `api_error`; never a bare `HTTPException(...)` (`tests/test_error_codes.py` checks); a new code needs `errors.code.*` texts in en and de (`frontend/src/lib/i18n/*/errors.ts`). Sealed-row 404/409/412 and per-feature `not_found()` wrappers sit on top of it.
-- Sessions (issue a session after a completed sign-in) → `routers/auth/session.py` `_issue_session`.
+- Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`. Routers never import routers (one exception left: `team_signups` imports `SheetOwner` from `sheet_shares`, #492).
+- Sessions (issue a session after a completed sign-in) → `services/auth_session.py` `issue_session`.
 - Counters, daily quotas, single-use markers → `services/ephemeral_store.py` (`incr`, `reserve_daily_quota`, `take`); never get-then-delete for a single-use marker.
 - Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`); a sealed `payload_ciphertext_b64`/`payload_iv_b64` pair with its 422/413 size rules → `decode_sealed_payload`.
 - SHA-256 hex of a token, key or content (`sha256_hex`), naive SQLite timestamps as UTC (`aware`, None stays None), affected rows of a DML result (`rowcount`) → `services/tokens.py` (issue #489); never `hashlib.sha256(...).hexdigest()` or `getattr(res, "rowcount", 0)` inline.
@@ -26,7 +27,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 ## Storage, trash, statistics
 
 - Scans → `services/scan_storage.py` (rows checked against the store by `services/blob_audit.py`, `cli.py check-blobs`); raw bytes to the client through `GET .../submissions/{sub_id}/scan` (`SEALED_MEDIA_TYPE`, which GZip skips, IV in `SCAN_IV_HEADER`).
-- Deletes and their restore → `services/trash.py` (`Snapshot`, `TrashScope`/`Trash` dependency, `snapshot_*`, `restore`, `purge`).
+- Deletes and their restore → `services/trash.py` (`TrashScope`/`Trash` dependency, `restore`, `purge`) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, `*_label`, `TABLE_ORDER`).
 - Exam statistics (issue #238) → erased only through `services/exam_statistics.forget_exams` when an exam goes for good; never on a results purge or a trash restore.
 
 ## Courses, gradebook, criterion sheets, participation

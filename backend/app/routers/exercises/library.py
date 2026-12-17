@@ -32,7 +32,7 @@ from app.schemas.exam import (
     ExerciseUsageResponse,
 )
 from app.services import exercise_sharing as sharing
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.exam_queries import find_own_exercise
 from app.services.exercise_library import (
     cascade_group_metadata,
@@ -415,8 +415,8 @@ async def delete_exercise(
         await get_own_group(ex.exercise_group_id, teacher.id, db, lock=True)
         previous = await _previous_version(ex, teacher, db)
     # The DB cascade would drop its files, exam links and every score on it: the trash keeps them (issue #125).
-    snap = await trash.snapshot_exercise(db, ex, previous)
-    await trash_scope.capture(db, "exercise", snap, label=trash.exercise_label(ex))
+    snap = await trash_snapshots.snapshot_exercise(db, ex, previous)
+    await trash_scope.capture(db, "exercise", snap, label=trash_snapshots.exercise_label(ex))
     if previous is not None:
         previous.is_current = True
     await snap.delete(db)

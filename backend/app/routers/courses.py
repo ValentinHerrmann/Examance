@@ -23,7 +23,14 @@ from app.schemas.courses import (
     SealedOut,
 )
 from app.services import audit as audit_svc
-from app.services import result_deliveries, result_shares, sealed_rows, team_signups, trash
+from app.services import (
+    result_deliveries,
+    result_shares,
+    sealed_rows,
+    team_signups,
+    trash,
+    trash_snapshots,
+)
 from app.services.capabilities import require_module, require_server_results_writable
 from app.services.overview_flags import archived_since
 
@@ -149,7 +156,7 @@ async def delete_course(
 ) -> None:
     """Delete a course with its enrolments; the students and the exams stay (exams lose the link)."""
     course = await sealed_rows.own_course(db, teacher, course_id)
-    snap = await trash.snapshot_course(db, course)
+    snap = await trash_snapshots.snapshot_course(db, course)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", course.id)
     else:
@@ -205,7 +212,7 @@ async def delete_roster_student(
 ) -> None:
     """Delete a persistent student with every enrolment; exam rows that copied them stay."""
     row = await sealed_rows.own_student(db, teacher, student_id)
-    snap = await trash.snapshot_roster_student(db, row.id)
+    snap = await trash_snapshots.snapshot_roster_student(db, row.id)
     if permanent:
         await trash.purge_roster_student(db, teacher, row.id)
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
@@ -264,7 +271,7 @@ async def delete_enrolment(
     )
     if row is None:
         raise sealed_rows.not_found("Enrolment", "ERR_ENROLMENT_NOT_FOUND")
-    snap = await trash.snapshot_enrolment(db, row.id)
+    snap = await trash_snapshots.snapshot_enrolment(db, row.id)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:

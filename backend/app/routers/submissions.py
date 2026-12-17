@@ -32,7 +32,7 @@ from app.schemas.submission import (
     SubmissionResponse,
     SubmissionScoreUpdate,
 )
-from app.services import scan_storage, trash
+from app.services import scan_storage, trash, trash_snapshots
 from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import ensure_module, require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
@@ -282,9 +282,9 @@ async def _capture_annotations(
     await trash_scope.capture(
         db,
         "annotations",
-        await trash.snapshot_grading(db, sub.id, scores=False),
+        await trash_snapshots.snapshot_grading(db, sub.id, scores=False),
         label={
-            **await trash.result_label(db, exam, sub.pseudonym_hmac),
+            **await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac),
             "submission_id": str(sub.id),
         },
         exam_id=exam.id,
@@ -497,8 +497,8 @@ async def clear_grading(
     await trash_scope.capture(
         db,
         "grading",
-        await trash.snapshot_grading(db, sub.id),
-        label={**await trash.result_label(db, exam, sub.pseudonym_hmac), "submission_id": str(sub.id)},
+        await trash_snapshots.snapshot_grading(db, sub.id),
+        label={**await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac), "submission_id": str(sub.id)},
         exam_id=exam.id,
     )
     sub.total_score = None
@@ -519,7 +519,7 @@ async def delete_submission(
     permanent: Annotated[bool, Query(description="Skip the trash (GDPR erasure).")] = False,
 ) -> Response:
     """Delete a scan submission and its scores. Unless *permanent*, the trash keeps a copy (and the scan file) for RETENTION_GRACE_DAYS (issue #125)."""
-    snap = await trash.snapshot_submission(db, exam, sub.id)
+    snap = await trash_snapshots.snapshot_submission(db, exam, sub.id)
     if permanent:
         scan_storage.forget_scans(db, [sub])
         await trash.purge_submission(db, trash_scope.teacher, exam.id, sub.id)
@@ -529,7 +529,7 @@ async def delete_submission(
             "submission",
             snap,
             label={
-                **await trash.result_label(db, exam, sub.pseudonym_hmac),
+                **await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac),
                 "submission_id": str(sub.id),
             },
             exam_id=exam.id,

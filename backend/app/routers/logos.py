@@ -18,7 +18,7 @@ from app.models.exam import Exam
 from app.models.logo import ExamLogo, TeacherLogo
 from app.models.teacher import Teacher
 from app.schemas.logo import AccountLogoInfo, AccountLogoUpdate, ExamLogoInfo, ExamLogoUpdate
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.latex_resources import resource_response
 from app.services.logo import (
     LogoError,
@@ -85,7 +85,7 @@ def _account_info(row: TeacherLogo | None) -> AccountLogoInfo:
 async def _trash_account_logo(
     trash_scope: trash.TrashScope, teacher: Teacher, db: AsyncSession
 ) -> None:
-    snap = await trash.snapshot_logo(db, TeacherLogo, TeacherLogo.teacher_id == teacher.id)
+    snap = await trash_snapshots.snapshot_logo(db, TeacherLogo, TeacherLogo.teacher_id == teacher.id)
     await trash_scope.capture(db, "teacher_logo", snap, label={})
 
 
@@ -201,9 +201,9 @@ async def set_exam_logo(
     """Choose the exam's logo: follow the account (`account`), print none (`none`), or print its own (`custom`, with `content_b64` to replace the stored file). Dropping an own file keeps a copy in the trash (issue #125)."""
     row = await get_exam_logo(exam.id, db)
     if row is not None and _drops(row, body.mode, "account"):
-        snap = await trash.snapshot_logo(db, ExamLogo, ExamLogo.exam_id == exam.id)
+        snap = await trash_snapshots.snapshot_logo(db, ExamLogo, ExamLogo.exam_id == exam.id)
         await trash_scope.capture(
-            db, "exam_logo", snap, label=trash.exam_label(exam), exam_id=exam.id
+            db, "exam_logo", snap, label=trash_snapshots.exam_label(exam), exam_id=exam.id
         )
     if body.mode == "account":
         if row is not None:
