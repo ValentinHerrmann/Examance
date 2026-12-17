@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mainNavLinks } from "./mainNav";
   import { moduleOn } from "#lib/modules/modules";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { page } from "$app/state";
   import { afterNavigate } from "$app/navigation";
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
@@ -59,11 +59,6 @@
     mobileNavOpen.set(false);
   }
 
-  // Focus moves into the drawer once it renders.
-  $effect(() => {
-    if ($mobileNavOpen) panel?.focus({ preventScroll: true });
-  });
-
   function onKeydown(e: KeyboardEvent) {
     if (!$mobileNavOpen) return;
     if (e.key === "Escape") close();
@@ -78,8 +73,10 @@
     if (typeof document === "undefined") return;
     untrack(() => {
       if (isOpen && !release) {
-        release = lockScroll();
+        // Recorded right before focus moves into the drawer (once it renders), so Close returns to the burger.
         returnFocus = document.activeElement as HTMLElement | null;
+        release = lockScroll();
+        void tick().then(() => panel?.focus({ preventScroll: true }));
       } else if (!isOpen && release) {
         release();
         release = null;
