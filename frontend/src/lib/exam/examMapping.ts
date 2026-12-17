@@ -8,7 +8,7 @@ import type { ExamApi, ExamSummaryApi, ExamVersionApi } from '#lib/api/schemas';
 
 /** Wire fields read loosely: an old copy or archive may hold them malformed, and the mappers normalise them. */
 type LooseWire = { versions?: unknown; extra_notes?: unknown; step_checks?: unknown; grading_key?: unknown; page_breaks?: unknown; latex_preamble?: string | null; exercises?: unknown; mc_groups?: unknown };
-/** `ExamRecord` has no nulls though the API sends them for unset text fields: kept as is (no runtime change); see the PR notes. */
+/** The API sends null for unset text fields that `ExamRecord` types without null; nulls pass through unchanged because stored records and their equality checks already hold them. */
 type NoNull<T> = { [K in keyof T]: Exclude<T[K], null> };
 type NullableKeys = keyof LooseWire | 'compilation_status';
 /** An exam as `mapApiToExamRecord` reads it: the API's snake_case fields, or a stored/archived record's camelCase ones (all optional). Nulls from the API reach `ExamRecord` as-is, as before. */
