@@ -14,8 +14,7 @@
     /** Dense forms: small label, tighter gap (pair with `controlCompactClass`). */
     compact?: boolean;
     class?: string;
-    /** `describedBy` (hint or error id) and `invalid` go on the control; a control that does not set them itself gets them from the field. */
-    children?: Snippet<[{ id: string; describedBy: string | undefined; invalid: boolean }]>;
+    children?: Snippet<[{ id: string }]>;
   }
 
   let {
@@ -67,7 +66,7 @@
       {#if info}<InfoTip text={info} class={compact ? "-my-1 pointer-coarse:-my-3.5" : "-my-0.5 pointer-coarse:-my-3"} />{/if}
     </div>
   {/if}
-  {@render children?.({ id, describedBy, invalid })}
+  {@render children?.({ id })}
   {#if error}
     <p id="{id}-error" class="m-0 text-sm text-danger-fg" role="alert">{error}</p>
   {:else if hint}
