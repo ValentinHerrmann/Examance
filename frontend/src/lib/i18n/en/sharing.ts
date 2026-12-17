@@ -35,7 +35,6 @@ export const sharing: Translations['sharing'] = {
         idDuplicates: 'These students share an ID, so the page codes could not tell them apart: {names}. Give each their own ID.',
         idMissing: 'Without an ID only the cover pages of these students carry their code; their other pages are matched by order: {names}.',
         noQrBox: 'The compiled student sheet has no QR code box.',
-        sourceExam: 'Students of this exam',
         examCount: '{count} students from the Students page',
         copies: 'Stickers per student',
         skip: 'Already used',

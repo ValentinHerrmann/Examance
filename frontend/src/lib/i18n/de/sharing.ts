@@ -33,7 +33,6 @@ export const sharing = {
         idDuplicates: 'Diese Schüler teilen sich eine ID, die Seitencodes könnten sie nicht unterscheiden: {names}. Geben Sie jedem eine eigene ID.',
         idMissing: 'Ohne ID tragen nur die Titelseiten dieser Schüler ihren Code, die übrigen Seiten werden über die Reihenfolge zugeordnet: {names}.',
         noQrBox: 'Im kompilierten Schülerblatt fehlt das QR-Code-Feld.',
-        sourceExam: 'Schüler dieser Prüfung',
         examCount: '{count} Schüler von der Schüler-Seite',
         copies: 'Aufkleber pro Schüler',
         skip: 'Schon benutzt',

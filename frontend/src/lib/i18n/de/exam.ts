@@ -1,7 +1,6 @@
 export const exam = {
     page: {
         loading: 'Prüfungsdetails werden geladen…',
-        untitledExam: 'Unbenannte Prüfung',
         examNotFoundOrDeleted: 'Prüfung nicht gefunden oder wurde vom Server gelöscht.',
         examLoadFailed: 'Die Prüfung konnte nicht geladen werden: {message}. Laden Sie die Seite neu.',
         localFallback: {
@@ -64,7 +63,6 @@ export const exam = {
         library: {
             discardTitle: 'Aufgabenauswahl verwerfen?',
             discardMessage: 'Es gibt ungespeicherte Änderungen in Ihrer Aufgabenauswahl. Möchten Sie den Vorgang wirklich ohne Übernehmen beenden?',
-            untitled: 'Unbenannt',
         },
         pdfPreview: {
             emptyTitle: 'Noch keine Vorschau',
@@ -79,8 +77,6 @@ export const exam = {
         delete: 'Löschen',
     },
     metadata: {
-        submissions: 'Abgaben',
-        graded: 'Korrigiert',
         gradeType: {
             linear50: 'Linear (50%)',
             linear40: 'Linear (40%)',
@@ -124,7 +120,7 @@ export const exam = {
         topic: 'Thema',
         topicPlaceholder: 'z. B. Rekursion',
         topicHint: 'Zur Organisation in der Übersicht (Filter und Suche). Wird nicht auf die Prüfung gedruckt.',
-        lehrernachname: 'Lehrernachname',
+        lehrernachname: 'Nachname der Lehrkraft',
         retentionUntil: 'Aufbewahren bis',
         retentionHint: 'Nach diesem Datum werden die Prüfung samt Schülerliste, Scans und Ergebnissen automatisch gelöscht (beim nächsten nächtlichen Lauf; nach weiteren 7 Tagen endgültig). Aufgaben in Ihrer Bibliothek bleiben erhalten.',
         retentionRequired: 'Wählen Sie, bis wann die Prüfung aufbewahrt wird.',
@@ -168,7 +164,6 @@ export const exam = {
     exerciseList: {
         addExercises: 'Aufgaben hinzufügen',
         heading: 'Aufgaben ({count})',
-        untitled: 'Unbenannt',
         points: 'Pkt',
         mcGroupLabel: 'MC-Gruppe: {title}',
         subExercisesCount: 'MC · {count} Teilaufgaben',
@@ -284,6 +279,7 @@ export const exam = {
             saveFailed: 'Die Vorlage ließ sich nicht speichern: {message}',
         },
         sketch: {
+            logoLabel: 'Logo',
             title: 'So sieht die Arbeit aus',
             pageOf: 'Seite {page} von {pages}: {role}',
             loading: 'Beispielarbeit wird erstellt …',

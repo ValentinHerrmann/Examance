@@ -155,7 +155,7 @@ export const exportNs: Translations['export'] = {
         globalAssets: 'Include bundled LaTeX files',
         globalAssetsHint: 'Packages and images (sty/, img/) so the group document compiles as it is.',
         pdfs: 'Include compiled PDFs',
-        pdfsHint: 'Angabe and Lösung per exercise. Compiling may take a while.',
+        pdfsHint: 'Task sheet and solution per exercise. Compiling may take a while.',
         exporting: 'Exporting "{name}" …',
         compiling: 'Compiling "{name}" …',
         pdfFailed: 'PDFs of "{name}" could not be created: {error}',

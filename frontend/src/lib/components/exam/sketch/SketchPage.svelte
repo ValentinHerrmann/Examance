@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "#lib/i18n";
   import type { SheetSketchModel, SketchPageModel, SketchPart } from "#lib/exam/sheetSketch";
   import type { RenderedPage } from "#lib/pdf/renderPages";
   import { SAMPLE_HANDWRITTEN, SAMPLE_INFO_END_URI, SAMPLE_INFO_START_URI, SAMPLE_LABEL, SAMPLE_MC_URI, SAMPLE_REST_URI } from "#lib/exam/layoutSample";
@@ -281,7 +282,7 @@
     {@render glow("info", infoBox.x, infoBox.y, infoBox.w, infoBox.h)}
     {#if model.logo}
       <rect x={fromOther(15, 40)} y="8" width="40" height="9" rx="1" fill="none" stroke="currentColor" stroke-dasharray="1.5 1" class={tone("logo", lit("logo"))} />
-      {#if !thumb}<text x={fromOther(15, 40) + 20} y="14" text-anchor="middle" font-size="4" fill="currentColor" class={tone("logo", lit("logo"))}>Logo</text>{/if}
+      {#if !thumb}<text x={fromOther(15, 40) + 20} y="14" text-anchor="middle" font-size="4" fill="currentColor" class={tone("logo", lit("logo"))}>{$t("exam.layout.sketch.logoLabel")}</text>{/if}
       {@render glow("logo", fromOther(15, 40), 8, 40, 9)}
     {/if}
   {/if}
