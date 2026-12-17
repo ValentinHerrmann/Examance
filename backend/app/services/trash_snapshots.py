@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import uuid
 import zlib
 from collections.abc import Iterable, Sequence
@@ -70,8 +69,6 @@ TABLE_ORDER: tuple[str, ...] = (
     "criterion_sheets",
 )
 CHUNK = 500
-
-logger = logging.getLogger(__name__)
 
 
 def table_of(name: str) -> Table:

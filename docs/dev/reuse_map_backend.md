@@ -6,7 +6,7 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 
 - Dependency aliases (`DB`, `CurrentTeacher`, `TeachingTeacher`, `AdminTeacher`, `PendingTeacher`) → `app/dependencies.py`; never a second alias set.
 - Every HTTP error (status, English detail, stable `ERR_*` code the frontend translates, optional extra headers) → `app/errors.py` `api_error`; never a bare `HTTPException(...)` (`tests/test_error_codes.py` checks); a new code needs `errors.code.*` texts in en and de (`frontend/src/lib/i18n/*/errors.ts`). Sealed-row 404/409/412 and per-feature `not_found()` wrappers sit on top of it.
-- Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`. Routers never import routers.
+- Public maintenance status body → `services/maintenance_status.py` `status_of`; account LaTeX package list body → `services/account_latex_packages.py`. Routers never import routers (one exception left: `team_signups` imports `SheetOwner` from `sheet_shares`, #492).
 - Sessions (issue a session after a completed sign-in) → `services/auth_session.py` `issue_session`.
 - Counters, daily quotas, single-use markers → `services/ephemeral_store.py` (`incr`, `reserve_daily_quota`, `take`); never get-then-delete for a single-use marker.
 - Base64 → `schemas/binary.py` (`encode_b64`, `encode_b64_or_none`, `strict_b64decode`, `decode_b64`); a sealed `payload_ciphertext_b64`/`payload_iv_b64` pair with its 422/413 size rules → `decode_sealed_payload`.

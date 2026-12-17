@@ -5,24 +5,16 @@ from datetime import UTC, datetime
 from typing import Any, Literal, TypedDict
 
 import jwt
-from fastapi import (
-    Request,
-    Response,
-    status,
-)
+from fastapi import Request, Response, status
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.dependencies import (
-    PendingSession,
-)
+from app.dependencies import PendingSession
 from app.errors import api_error
 from app.models.refresh_token import RefreshToken
 from app.models.teacher import Teacher
-from app.schemas.auth import (
-    AuthResponse,
-)
+from app.schemas.auth import AuthResponse
 from app.services import audit as audit_svc
 from app.services import auth_policy, login_throttle, maintenance, pending_token
 from app.services.jwt import (

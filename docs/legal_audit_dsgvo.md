@@ -92,7 +92,7 @@ An erasure routine that over-deletes is both a data-loss bug and an integrity fa
 
 | Asserted | Actual |
 | :--- | :--- |
-| `SameSite=Strict` cookies | `SameSite=None` (`routers/auth/session.py`) |
+| `SameSite=Strict` cookies | `SameSite=None` (`services/auth_session.py`) |
 | XeLaTeX `-no-shell-escape` (formerly `tectonic --untrusted`) | flag absent from the command (`services/texrunner.py`) |
 | Keys "never written to LocalStorage, SessionStorage, or IndexedDB" (`data_flow_and_security.md`) | written to both `sessionStorage` and `localStorage` (`stores/session.ts`) |
 
