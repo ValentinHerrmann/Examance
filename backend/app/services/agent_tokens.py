@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.dependencies import AgentContext
+from app.errors import api_error
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
@@ -40,11 +41,7 @@ _VERSION_RE = re.compile(r"^v?(\d{1,4})\.(\d{1,4})\.(\d{1,6})(?:[-+][0-9A-Za-z.+
 def _invalid(
     detail: str = "Invalid agent token.", code: str = "ERR_AGENT_TOKEN_INVALID"
 ) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"WWW-Authenticate": "Bearer", "code": code},
-    )
+    return api_error(status.HTTP_401_UNAUTHORIZED, detail, code, {"WWW-Authenticate": "Bearer"})
 
 
 def bearer_agent_token(authorization: str | None) -> str | None:
@@ -106,11 +103,11 @@ def _check_bridge(version: str | None) -> str | None:
         return None
     current = server_version()
     if current is not None and reported[0] != current[0]:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"This bridge does not fit server version {settings.APP_VERSION}. "
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            f"This bridge does not fit server version {settings.APP_VERSION}. "
             "Download the current bridge in Settings.",
-            headers={"code": "ERR_BRIDGE_INCOMPATIBLE"},
+            "ERR_BRIDGE_INCOMPATIBLE",
         )
     return version
 
@@ -124,10 +121,11 @@ async def _rate_limit(token_id: uuid.UUID) -> None:
     window = int(time.time() // 60)
     count = await ephemeral_store.incr(f"agent:rate:{token_id.hex}:{window}", 120)
     if count > REQUESTS_PER_MINUTE:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many requests from this agent token. Slow down.",
-            headers={"code": "ERR_AGENT_RATE_LIMITED", "Retry-After": "60"},
+        raise api_error(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many requests from this agent token. Slow down.",
+            "ERR_AGENT_RATE_LIMITED",
+            {"Retry-After": "60"},
         )
 
 
@@ -159,10 +157,10 @@ async def authenticate(request: Request, db: AsyncSession, raw: str) -> AgentCon
     if teacher is None or teacher.approved_at is None:
         raise _invalid()
     if agent_scope_allowed(teacher, "exercises:read") == "agent_access":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Agent access is not enabled for this account.",
-            headers={"code": "ERR_FEATURE_NOT_ALLOWED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Agent access is not enabled for this account.",
+            "ERR_FEATURE_NOT_ALLOWED",
         )
     bridge_version = _check_bridge(request.headers.get(BRIDGE_HEADER))
     await _rate_limit(token.id)

@@ -1,6 +1,6 @@
 # Trash: capture, restore, purge (issues #125 and #196)
 
-Every teacher delete first copies exactly the rows it removes into `trash_items`, then hard-deletes them. For `RETENTION_GRACE_DAYS` (7) the teacher can bring the group back on the Trash page (`/trash`, account menu) or erase it at once. Code: `backend/app/services/trash.py`, model `models/trash_item.py`, router `routers/trash.py`, migration `0049_trash_items`. Rules that must hold are in `backend/CLAUDE.md`.
+Every teacher delete first copies exactly the rows it removes into `trash_items`, then hard-deletes them. For `RETENTION_GRACE_DAYS` (7) the teacher can bring the group back on the Trash page (`/trash`, account menu) or erase it at once. Code: `backend/app/services/trash.py` (capture scope, restore, purge) and `services/trash_snapshots.py` (`Snapshot`, `snapshot_*`, labels, `TABLE_ORDER`), model `models/trash_item.py`, router `routers/trash.py`, migration `0049_trash_items`. Rules that must hold are in `backend/CLAUDE.md`.
 
 ## What it replaces
 
@@ -39,7 +39,7 @@ Columns: `id`, `teacher_id` (FK, cascade), `group_id`, `kind`, `exam_id` (no FK,
 | `roster_student` | `DELETE /roster/students/{id}` | the persistent student with every enrolment, grade and participation note |
 | `enrolment` | `DELETE /roster/enrolments/{id}` | the enrolment |
 
-Snapshot builders are `snapshot_*` in the service. They only read; the router then deletes through `snap.delete(db)`, which removes exactly the copied rows (children first, chunked), so the capture and the delete can never differ. An empty snapshot stores nothing.
+Snapshot builders are `snapshot_*` in `services/trash_snapshots.py`. They only read; the router then deletes through `snap.delete(db)`, which removes exactly the copied rows (children first, chunked), so the capture and the delete can never differ. An empty snapshot stores nothing.
 
 ## Restore
 

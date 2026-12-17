@@ -281,9 +281,6 @@ export const exam: Translations['exam'] = {
             saveFailed: 'The template could not be saved: {message}',
         },
         sketch: {
-            nameLabel: 'Name:',
-            qrCode: 'QR code',
-            initialsHint: '↑ Your initials ↑',
             logoLabel: 'Logo',
             title: 'How the exam looks',
             pageOf: 'Page {page} of {pages}: {role}',

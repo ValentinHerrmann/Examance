@@ -15,8 +15,6 @@ export const MAX_COMPILE_RESOURCE_COUNT = 30;
 
 const MAX_FILENAME_CHARS = 100;
 
-/** SVG is refused on purpose (`editor.resources.error.svg`): LaTeX cannot include it directly, and the usual workarounds (dvisvgm/inkscape shell-escape) do not exist in either of our sandboxed engines. */
-
 export interface LatexResourceFile {
   /** Flat, sanitized name — how the LaTeX source refers to the file. */
   filename: string;
@@ -80,6 +78,7 @@ export function sanitizeResourceName(rawName: string): string {
 export async function validateResourceName(rawName: string): Promise<string> {
   const name = sanitizeResourceName(rawName);
 
+  // SVG is refused on purpose: LaTeX cannot include it directly, and the usual workarounds (dvisvgm/inkscape shell-escape) exist in neither sandboxed engine.
   if (name.toLowerCase().endsWith('.svg')) throw new ResourceError(translate('editor.resources.error.svg'));
 
   const reserved = await getReservedNames();

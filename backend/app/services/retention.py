@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.config import settings
 from app.database import AsyncSessionLocal
@@ -214,7 +215,11 @@ async def run(*, dry_run: bool = False) -> int:
         expired_agent_count = await agent_tokens.purge_expired(db, now, dry_run=True)
 
         # 13. Trash entries past their grace period (issue #125); their scan files go with them.
-        expired_trash = list(await db.scalars(select(TrashItem).where(TrashItem.purge_after < now)))
+        expired_trash = list(
+            await db.scalars(
+                select(TrashItem).where(TrashItem.purge_after < now).options(defer(TrashItem.payload))
+            )
+        )
         # 14. Students' result links past their expiry (issue #207); their ciphertext goes with them.
         expired_share_count = await _count(db, ResultShare, ResultShare.expires_at <= now)
         # 14b. Team sign-up links past their deadline (issue #434), with their claims, codes and submissions.

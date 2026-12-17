@@ -5,6 +5,8 @@ import base64
 
 from fastapi import HTTPException, status
 
+from app.errors import api_error
+
 # AES-256-GCM parameters used by the frontend (see lib/crypto/aesGcm.ts).
 GCM_IV_BYTES = 12
 ARGON2_SALT_BYTES = 16
@@ -32,15 +34,17 @@ def decode_b64(value: str, field: str, *, expected_len: int | None = None) -> by
     try:
         decoded = strict_b64decode(value)
     except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Field '{field}' is not valid base64.",
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            f"Field '{field}' is not valid base64.",
+            "ERR_VALIDATION",
         ) from None
 
     if expected_len is not None and len(decoded) != expected_len:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Field '{field}' must decode to exactly {expected_len} bytes.",
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            f"Field '{field}' must decode to exactly {expected_len} bytes.",
+            "ERR_VALIDATION",
         )
     return decoded
 
@@ -53,19 +57,14 @@ def decode_sealed_payload(
         ciphertext = decode_b64(ciphertext_b64, "payload_ciphertext_b64")
         iv = decode_b64(iv_b64, "payload_iv_b64", expected_len=GCM_IV_BYTES)
     except HTTPException as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.detail
-        ) from None
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.detail, "ERR_VALIDATION") from None
     if len(ciphertext) > max_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=too_large,
-            headers={"code": too_large_code},
-        )
+        raise api_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, too_large, too_large_code)
     if len(ciphertext) < MIN_SEALED_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Field 'payload_ciphertext_b64' is too short.",
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Field 'payload_ciphertext_b64' is too short.",
+            "ERR_VALIDATION",
         )
     return ciphertext, iv
 

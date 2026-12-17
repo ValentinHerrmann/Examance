@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.errors import api_error
 from app.models.teacher import Teacher
 from app.services import ephemeral_store
 from app.services.tokens import aware, sha256_hex
@@ -37,10 +38,11 @@ def _cooloff_seconds(failures: int) -> int:
 
 
 def _locked_exc(retry_after: int) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail="Too many failed attempts. Try again later.",
-        headers={"code": "ERR_ACCOUNT_LOCKED", "Retry-After": str(max(retry_after, 1))},
+    return api_error(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Too many failed attempts. Try again later.",
+        "ERR_ACCOUNT_LOCKED",
+        headers={"Retry-After": str(max(retry_after, 1))},
     )
 
 

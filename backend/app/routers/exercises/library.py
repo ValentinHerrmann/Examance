@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from app.dependencies import (
     get_exercise_for_teacher,
     get_readable_exercise,
 )
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_exercise import ExamExercise
 from app.models.exercise import Exercise
@@ -31,7 +32,7 @@ from app.schemas.exam import (
     ExerciseUsageResponse,
 )
 from app.services import exercise_sharing as sharing
-from app.services import trash
+from app.services import trash, trash_snapshots
 from app.services.exam_queries import find_own_exercise
 from app.services.exercise_library import (
     cascade_group_metadata,
@@ -71,10 +72,10 @@ async def _lock_current(ex: Exercise, teacher: Teacher, db: AsyncSession) -> Exe
     else:
         group = await group_of(ex, teacher, db)
     if not ex.is_current:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Only the current version of an exercise can be extended.",
-            headers={"code": "ERR_EXERCISE_NOT_CURRENT"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "Only the current version of an exercise can be extended.",
+            "ERR_EXERCISE_NOT_CURRENT",
         )
     return group
 
@@ -201,9 +202,10 @@ async def create_exercise(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An exercise with this id already exists.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "An exercise with this id already exists.",
+            "ERR_EXERCISE_EXISTS",
         ) from None
 
     return ExerciseResponse.from_exercise(ex)
@@ -413,8 +415,8 @@ async def delete_exercise(
         await get_own_group(ex.exercise_group_id, teacher.id, db, lock=True)
         previous = await _previous_version(ex, teacher, db)
     # The DB cascade would drop its files, exam links and every score on it: the trash keeps them (issue #125).
-    snap = await trash.snapshot_exercise(db, ex, previous)
-    await trash_scope.capture(db, "exercise", snap, label=trash.exercise_label(ex))
+    snap = await trash_snapshots.snapshot_exercise(db, ex, previous)
+    await trash_scope.capture(db, "exercise", snap, label=trash_snapshots.exercise_label(ex))
     if previous is not None:
         previous.is_current = True
     await snap.delete(db)

@@ -229,12 +229,12 @@
                   type="button"
                   class={variantPillClass(vKey === activeVKey, hasSelected)}
                   onclick={() => onSetGroupVariant(group.groupId, vKey)}
-                  title={$t("exercises.libraryPicker.switchVariantTitle", { key: variantKeyLabel(vKey) })}
+                  title={$t("exercises.libraryPicker.switchVariantTitle", { key: variantKeyLabel(vKey, $t) })}
                 >
                   {#if hasSelected}
                     <Icon icon={faCheck} class="text-success-fg" />
                   {/if}
-                  <span>{variantKeyLabel(vKey)}</span>
+                  <span>{variantKeyLabel(vKey, $t)}</span>
                   {#if members[0]}
                     <span class="font-normal opacity-80">· {$t("exercises.libraryPicker.pointsSingle", { score: variantPoints(members[0].ex) })}</span>
                   {/if}

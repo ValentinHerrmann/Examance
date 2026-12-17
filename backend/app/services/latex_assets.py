@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import re
-from functools import lru_cache
 from pathlib import Path
 
 from app.services.latex_packages import FORBIDDEN_PACKAGES, LAZY_PACKAGES, LOCKED_PACKAGES
+from app.services.locked_cache import locked_cache
 from app.services.texrunner import ASSETS_DIR
 
 
-@lru_cache(maxsize=1)
+@locked_cache
 def asset_manifest() -> dict[str, str]:
     """Relative POSIX path -> SHA-256 of every served asset (`main.*` leftovers are skipped)."""
     manifest: dict[str, str] = {}
@@ -71,7 +71,7 @@ def _read_template_file(
             libraries.setdefault(name, {"name": name, "source": path.stem})
 
 
-@lru_cache(maxsize=1)
+@locked_cache
 def template_packages() -> dict[str, list[dict[str, str | bool | None]]]:
     """Packages and TikZ libraries the bundled .sty files load, for the settings overview (#108). Read from the files themselves so the list cannot drift; pdfLaTeX-only loads are left out."""
     packages: dict[str, dict[str, str | bool | None]] = {}

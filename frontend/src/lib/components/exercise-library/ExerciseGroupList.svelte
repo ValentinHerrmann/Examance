@@ -364,7 +364,7 @@
             {@const vMembers = group.variants.get(vKey) || []}
             {@const latestVer = vMembers[0]?.version || 1}
             <span class={variantPillBase}>
-              {variantKeyLabel(vKey)} <strong>v{latestVer}</strong>
+              {variantKeyLabel(vKey, $t)} <strong>v{latestVer}</strong>
               {#if vMembers[0]}· {$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}{/if}
             </span>
           {/each}
@@ -375,7 +375,7 @@
             <div class="{vIdx === group.variants.size - 1 ? '' : 'mb-2 border-b border-line pb-2'}">
               <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span class={variantLabelBase}>
-                  {variantKeyLabel(vKey)}
+                  {variantKeyLabel(vKey, $t)}
                 </span>
                 {#if vMembers[0]}
                   <Badge severity="primary">{$t("exercises.groupList.pointsSingle", { max: variantPoints(vMembers[0].ex) })}</Badge>
