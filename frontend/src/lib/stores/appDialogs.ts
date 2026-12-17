@@ -1,6 +1,6 @@
 /** Promise-based stand-ins for the browser's confirm, prompt and alert: callers await the answer, `AppDialogHost` (root layout) shows the app's own dialog; requests queue, so none is lost. */
 
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 export type DialogRequest =
   | { kind: 'confirm'; message: string; title?: string; confirmText?: string; severity: 'primary' | 'danger'; settle: (ok: boolean) => void }
@@ -17,6 +17,21 @@ function enqueue(request: DialogRequest): void {
 /** Removes the shown request once the host has settled it. */
 export function dequeueDialog(request: DialogRequest): void {
   dialogQueue.update((queue) => queue.filter((r) => r !== request));
+}
+
+/** Settles a request as "no" / cancel / acknowledged and removes it. */
+export function dismissDialog(request: DialogRequest): void {
+  if (request.kind === 'confirm') request.settle(false);
+  else if (request.kind === 'prompt') request.settle(null);
+  else request.settle();
+  dequeueDialog(request);
+}
+
+/** Cancels the shown and every queued request: a question asked on one page or session must not be answered on another. */
+export function dismissAllDialogs(): void {
+  const pending = get(dialogQueue);
+  dialogQueue.set([]);
+  for (const request of pending) dismissDialog(request);
 }
 
 /** Replaces `confirm()`; destructive actions pass `severity: 'danger'` and the action's own verb as `confirmText`. */

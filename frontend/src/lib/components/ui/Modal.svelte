@@ -46,6 +46,8 @@
     closing?: boolean;
     children?: Snippet;
     footer?: Snippet;
+    /** Above every other dialog (`--z-app-dialog`): only the app's confirm/prompt/notice host. */
+    topmost?: boolean;
   }
 
   let {
@@ -69,6 +71,7 @@
     closing = false,
     children,
     footer,
+    topmost = false,
   }: Props = $props();
 
   const widths: Record<Size, string> = {
@@ -146,6 +149,10 @@
   // One height class only: with both, Tailwind lets sm:h-auto beat sm:h-[90dvh] and the panel's h-full children collapse (blank PDF viewers, issue #93). `full` fills the overlay up to its 1rem padding, so the backdrop stays visible as a thin frame.
   let sheetHeight = $derived(size === "full" ? "sm:h-full sm:max-h-full" : `${tall ? "sm:h-[90dvh]" : "sm:h-auto"} sm:max-h-[90dvh]`);
   let cover = $derived(size === "cover");
+  let zIndex = $derived.by(() => {
+    if (cover) return "calc(var(--z-dropdown) - 1)";
+    return topmost ? "var(--z-app-dialog)" : "var(--z-modal)";
+  });
   let panelShape = $derived.by(() => {
     if (cover) return "h-dvh";
     if (isSheet) return `h-dvh ${sheetHeight} sm:rounded-xl sm:border sm:border-line sm:shadow-xl`;
@@ -174,7 +181,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="fixed inset-0 flex justify-center overscroll-contain {cover ? '' : 'bg-backdrop'} {overlayShape}"
-    style="z-index: {cover ? 'calc(var(--z-dropdown) - 1)' : 'var(--z-modal)'}"
+    style="z-index: {zIndex}"
     onclick={onBackdropClick}
   >
     <div

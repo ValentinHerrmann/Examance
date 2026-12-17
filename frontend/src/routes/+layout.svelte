@@ -487,8 +487,6 @@
 
   <ShareQuestionHost />
 
-  <AppDialogHost />
-
   <StorageChoiceModal isOpen={mustChooseMode} />
 
   <ModuleQuestionModal active={workspaceReady && !interruptedSwitch && $requestedModeSwitch === null} />
@@ -522,3 +520,6 @@
 {#if workspaceExportOpen}
   <ExportOptionsModal title={$t("workspace.menu.export")} backup={{}} onClose={() => (workspaceExportOpen = false)} />
 {/if}
+
+<!-- Last, so askConfirm/askText/tellUser asked from any dialog above shows on top of it. -->
+<AppDialogHost />

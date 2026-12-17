@@ -1,25 +1,24 @@
 <script lang="ts">
+  import { onNavigate } from "$app/navigation";
   import { t } from "#lib/i18n";
-  import { dequeueDialog, dialogQueue } from "#lib/stores/appDialogs";
+  import { dequeueDialog, dialogQueue, dismissAllDialogs, dismissDialog } from "#lib/stores/appDialogs";
+  import { isUnlocked } from "#lib/stores/session";
   import { Button, ConfirmDialog, Modal, TextInput } from "#lib/components/ui";
 
-  /** Shows the first queued `askConfirm`/`askText`/`tellUser` request; mounted once in the root layout. */
+  /** Shows the first queued `askConfirm`/`askText`/`tellUser` request; mounted once, last, in the root layout so it stacks above every other dialog. */
   let current = $derived($dialogQueue[0]);
   let value = $state("");
+  // Only navigations that go ahead (not ones a guard cancelled, not closing the tab): a "delete?" asked on the old page must not act after Back.
+  onNavigate(dismissAll);
 
-  // A new prompt starts empty.
-  $effect(() => {
-    if (current?.kind === "prompt") value = "";
-  });
+  function dismissAll() {
+    value = "";
+    dismissAllDialogs();
+  }
 
   function close() {
-    if (!current) return;
-    const request = current;
-    // Dismissing counts as "no" / cancel / acknowledged.
-    if (request.kind === "confirm") request.settle(false);
-    else if (request.kind === "prompt") request.settle(null);
-    else request.settle();
-    dequeueDialog(request);
+    value = "";
+    if (current) dismissDialog(current);
   }
 
   function confirm() {
@@ -28,13 +27,24 @@
     if (request.kind === "confirm") request.settle(true);
     else if (request.kind === "prompt") request.settle(value);
     else request.settle();
+    // A password must not stay in the component once handed over.
+    value = "";
     dequeueDialog(request);
   }
+
+  // Locking or signing out cancels every open question, so nothing asked before acts after it.
+  let wasUnlocked = false;
+  $effect.pre(() => {
+    const unlocked = $isUnlocked;
+    if (wasUnlocked && !unlocked) dismissAll();
+    wasUnlocked = unlocked;
+  });
 </script>
 
 {#if current?.kind === "confirm"}
   <ConfirmDialog
     open
+    topmost
     title={current.title ?? $t("common.dialog.confirmTitle")}
     message={current.message}
     confirmText={current.confirmText ?? $t("common.dialog.confirm")}
@@ -46,6 +56,7 @@
 {:else if current?.kind === "prompt"}
   <ConfirmDialog
     open
+    topmost
     title={current.title ?? $t("common.dialog.promptTitle")}
     message={current.message}
     confirmText={current.confirmText ?? $t("common.dialog.ok")}
@@ -54,17 +65,25 @@
     onConfirm={confirm}
     onCancel={close}
   >
-    <TextInput type={current.type} bind:value autofocus onkeydown={(e) => { if (e.key === "Enter" && value.trim()) confirm(); }} />
+    <TextInput
+      type={current.type}
+      bind:value
+      autofocus
+      aria-label={current.message}
+      autocomplete={current.type === "password" ? "new-password" : "off"}
+      onkeydown={(e) => { if (e.key === "Enter" && value.trim()) confirm(); }}
+    />
   </ConfirmDialog>
 {:else if current?.kind === "notice"}
   <Modal
     open
+    topmost
     size="small"
     role="alertdialog"
     title={current.title ?? (current.severity === "error" ? $t("common.dialog.errorTitle") : $t("common.dialog.noticeTitle"))}
     onClose={close}
   >
-    <p class="m-0 leading-normal text-muted">{current.message}</p>
+    <p class="m-0 whitespace-pre-line leading-normal text-muted">{current.message}</p>
     {#snippet footer()}
       <Button variant="solid" onClick={close}>{$t("common.dialog.ok")}</Button>
     {/snippet}

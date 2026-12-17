@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { askConfirm, askText, dequeueDialog, dialogQueue, tellUser } from '../src/lib/stores/appDialogs';
+import { askConfirm, askText, dequeueDialog, dialogQueue, dismissAllDialogs, tellUser } from '../src/lib/stores/appDialogs';
 
 describe('appDialogs', () => {
   beforeEach(() => dialogQueue.set([]));
@@ -29,5 +29,17 @@ describe('appDialogs', () => {
     expect(request).toMatchObject({ kind: 'notice', severity: 'error' });
     if (request?.kind === 'notice') request.settle();
     await expect(done).resolves.toBeUndefined();
+  });
+
+  it('dismissAllDialogs cancels the shown and every queued request', async () => {
+    const remove = askConfirm('Delete scan?', { severity: 'danger' });
+    const name = askText('Name?');
+    const notice = tellUser('Saved');
+    dismissAllDialogs();
+
+    expect(get(dialogQueue)).toEqual([]);
+    await expect(remove).resolves.toBe(false);
+    await expect(name).resolves.toBeNull();
+    await expect(notice).resolves.toBeUndefined();
   });
 });
