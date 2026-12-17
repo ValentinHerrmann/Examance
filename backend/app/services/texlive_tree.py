@@ -5,9 +5,9 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
+from app.services.locked_cache import locked_cache
 from app.services.texrunner import CONFIG_DIR
 
 # Where backend/latex-texlive/install.sh puts TeX Live in the image; overridable for tests and local installs.
@@ -42,7 +42,7 @@ def _served(root: Path, path: Path) -> str | None:
     return None if rel.startswith(_SKIPPED_PREFIXES) else rel
 
 
-@lru_cache(maxsize=1)
+@locked_cache
 def tree_manifest() -> TreeManifest | None:
     """The served files of the installed tree, or None when this host has no TeX Live (dev without the image)."""
     root = TEXLIVE_ROOT
