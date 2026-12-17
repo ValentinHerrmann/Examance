@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
 
   /** Short text tip (Artemis spec), shown on hover and keyboard focus, never hover-only. `position: fixed` so clipped/scrolling ancestors cannot cut it off. Not an accessible name: the control keeps its own `aria-label`. */
   interface Props {
@@ -26,6 +26,7 @@
   let style = $state("");
   const tipId = `tip-${Math.random().toString(36).slice(2, 9)}`;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(hideTimer));
 
   // The trigger (the wrapper's first element) is described by the tip while it shows, unless it names its own description.
   $effect(() => {

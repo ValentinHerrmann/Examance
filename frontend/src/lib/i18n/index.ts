@@ -130,7 +130,7 @@ export const tOptional = derived(
             lookupOptional($locale, key, vars)
 );
 
-/** Imperative translator for plain modules, `alert()` and event handlers. */
+/** Imperative translator for plain modules, event handlers and `askConfirm`/`askText`/`tellUser` messages. */
 export function translate(key: TranslationKey, vars?: TranslationVars): string {
     return lookup(get(locale), key, vars);
 }
