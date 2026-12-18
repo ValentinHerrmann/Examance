@@ -52,6 +52,7 @@ def _notes_texts(notes: Any) -> list[str | None]:
     return [notes.get("title"), notes.get("description")]
 
 
+# Archive imports apply the same rule to exams without the flag (frontend lib/archive/latexTitles.ts).
 def _picked_exams(bind: sa.engine.Connection) -> set[Any]:
     exams = sa.table(
         "exams", sa.column("id"), sa.column("copied_from_exam_id"), sa.column("extra_notes", sa.JSON),

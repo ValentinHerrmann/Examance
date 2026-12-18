@@ -11,6 +11,7 @@ import { bump, newReport, type ArchiveReport, type ReportKind } from "#lib/archi
 import { packProject, type PackOptions } from "#lib/archive/packer";
 import { applyArchive, decryptArchive, type ImportResult } from "#lib/archive/unpacker";
 import { isZip, readZipExport } from "#lib/archive/zipImport";
+import { inferLatexTitles } from "#lib/archive/latexTitles";
 import {
   applyResolutions,
   detectConflicts,
@@ -64,6 +65,8 @@ async function importPayload(payload: Record<string, any>, filename: string, res
   if (!key) throw new Error(translate("workspace.archive.lockedCannotImport"));
 
   const report = newReport("import", filename);
+  // Before the conflict check, so an old archive of an unchanged exam still compares as identical.
+  inferLatexTitles(payload);
   const { result, errors } = await collectHttpErrors(async () => {
     const scan = await detectConflicts(payload, key);
     const decisions = scan.conflicts.length > 0 ? await resolve(scan.conflicts, scan.identicalCount) : new Map();
