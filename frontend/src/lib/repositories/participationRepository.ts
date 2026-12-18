@@ -1,5 +1,6 @@
 /** Participation notes (issue #389, docs/dev/participation.md): follow the results mode like the gradebook, the server in `all-server`, this browser (`db.participationNotes`) in `hybrid`. The only reader and writer of those rows; a note is never trashed (tombstones are writes, the only delete is a permanent erase). */
 import { api } from '#lib/api/client';
+import { errorStatus } from '#lib/utils/errorText';
 import { db } from '#lib/db/db';
 import { decryptParticipationNote, encryptParticipationNote } from '#lib/db/dbEncryption';
 import type { ParticipationNoteRecord } from '#lib/db/schema';
@@ -46,7 +47,7 @@ function storedParticipationNotes(courseId?: string): Promise<ParticipationNoteR
   return courseId ? db.participationNotes.where('courseId').equals(courseId).toArray() : db.participationNotes.toArray();
 }
 
-const isStale = (err: unknown) => (err as { status?: unknown } | null)?.status === 412;
+const isStale = (err: unknown) => errorStatus(err) === 412;
 const isNotFresh = (err: unknown) => (err as { code?: unknown } | null)?.code === 'ERR_NOTE_NOT_FRESH';
 
 /** The note cannot be erased now (the server finds it older than the fresh window, or it is out of reach): delete it as a tombstone instead. */

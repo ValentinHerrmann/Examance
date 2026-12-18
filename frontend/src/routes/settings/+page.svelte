@@ -151,7 +151,7 @@
         { id: result.pseudonymHmac.slice(0, 8) },
       );
     } catch (err) {
-      void tellUser(translate("settings.alerts.eraseFailed", { message: (err as Error).message }), { severity: "error" });
+      void tellUser(translate("settings.alerts.eraseFailed", { message: errorText(err) }), { severity: "error" });
     } finally {
       isErasing = false;
     }

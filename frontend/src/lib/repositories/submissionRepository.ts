@@ -1,4 +1,5 @@
 import { api } from '#lib/api/client';
+import { errorStatus } from '#lib/utils/errorText';
 import { db } from '#lib/db/db';
 import { deleteSubmissionRows, getSubmissionRow, getSubmissionRows, putSubmissionRows, type BlobParts } from '#lib/db/submissionRows';
 import { resultsAreLocal } from '#lib/stores/storagePolicy';
@@ -158,7 +159,7 @@ async function saveOnServer(submission: SubmissionRecord, opts: SaveOpts): Promi
   try {
     await api.post(url, payload, { silentError: true, headers });
   } catch (err) {
-    if ((err as { status?: unknown })?.status === 412) throw new AnnotationsChangedError();
+    if (errorStatus(err) === 412) throw new AnnotationsChangedError();
     if (opts.noQueue) throw err;
     enqueueOrThrow(err, url, 'POST', payload, headers);
   }
