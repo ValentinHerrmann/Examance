@@ -100,7 +100,8 @@
         fach: values.fach,
         topic: values.topic,
         lehrernachname: values.lehrernachname,
-        retention_until: values.retentionUntil,
+        // Only a changed date: an already expired stored date sent back would be refused (422).
+        ...(values.retentionUntil === saved.retentionUntil ? {} : { retention_until: values.retentionUntil }),
       },
       { silentError: true },
     );
