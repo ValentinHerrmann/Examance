@@ -136,7 +136,6 @@ export const lms = {
         empty: 'In der Liste wurden keine Schüler gefunden.',
     },
     artemis: {
-        fromCourse: 'Aus einem Artemis-Kurs laden',
         host: 'Artemis-Adresse',
         courseId: 'Kurs-ID',
         courseIdHint: 'Die Zahl in der Kurs-Adresse, z. B. …/courses/123',

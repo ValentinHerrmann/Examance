@@ -28,3 +28,34 @@ def test_the_texmf_cnf_locks_documents_in() -> None:
     cnf = (texrunner.CONFIG_DIR / "texmf.cnf").read_text(encoding="utf-8")
     for setting in ("shell_escape = f", "openin_any = p", "openout_any = p"):
         assert setting in cnf
+
+
+@pytest.mark.asyncio
+async def test_cancelled_compile_waits_for_workdir_preparation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (#500): cleanup raced the still-running prepare thread and could leave a half-filled work dir."""
+    import asyncio
+    import time
+    from pathlib import Path
+
+    from app.services import texrunner
+
+    made: list[Path] = []
+    finished: list[bool] = []
+    started = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def slow_prepare(tmpdir: Path, files: dict[str, bytes], seed: dict[str, bytes]) -> None:
+        made.append(tmpdir)
+        loop.call_soon_threadsafe(started.set)
+        time.sleep(0.3)
+        (tmpdir / "late.txt").write_text("x")
+        finished.append(True)
+
+    monkeypatch.setattr(texrunner, "_prepare_workdir", slow_prepare)
+    task = asyncio.create_task(texrunner.run_tex("x", {}, 5))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert finished == [True]
+    assert not made[0].exists()

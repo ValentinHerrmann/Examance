@@ -2,7 +2,9 @@ import type { Translations } from '../types';
 
 export const exercises: Translations['exercises'] = {
     untitled: 'Untitled',
+    variantGeneral: 'General',
     page: {
+        diffSelectVariantSuffix: ', variant: {key}',
         title: 'Exercise Library',
         subtitle: 'Reusable LaTeX exercise collection, live-linked to your exams.',
         importButton: 'Import',
@@ -19,7 +21,6 @@ export const exercises: Translations['exercises'] = {
         diffSaveRightFailed: 'Failed to save right exercise: {message}',
         variantKeyRequired: 'Variant key (e.g. furniture, vehicle, animal) is required.',
         variantCreateFailed: 'Failed to create variant: {message}',
-        diffSelectVariantSuffix: ', variant: {key}',
     },
     editor: {
         titleNewVersion: 'New version: {name}',
@@ -40,8 +41,9 @@ export const exercises: Translations['exercises'] = {
         latexTitleLabel: 'Use LaTeX in the title',
         latexTitleHint: 'Off: printed exactly as typed. On: LaTeX commands work; special characters like _ & # % must be escaped.',
         exerciseTypeLabel: 'Exercise type:',
+        topicPlaceholder: 'e.g. Inheritance',
         freeTextButton: 'Free text',
-        mcButton: '️ Multiple Choice (MC)',
+        mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Click to collapse the LaTeX code panel',
         latexSourceCodeLabel: 'LaTeX source code',
         previewButtonTitle: 'Compile & preview the exercise PDF',
@@ -324,7 +326,7 @@ export const exercises: Translations['exercises'] = {
             variants: 'All current variants of this group are shared, with their files; future versions and variants too.',
             email: 'Your email address ({email}) is shown with the exercise.',
             copies: 'Whoever copies the exercise gets their own copy and can take over your later changes. If you stop sharing, existing copies remain.',
-            confirm: 'The exercise and its files contain no personal data of pupils, and I am allowed to share them.',
+            confirm: 'The exercise and its files contain no personal data of students, and I am allowed to share them.',
             submit: 'Share',
             failed: 'Sharing failed.',
             stopTitle: 'Stop sharing?',
@@ -357,6 +359,7 @@ export const exercises: Translations['exercises'] = {
         },
     },
     libraryPicker: {
+        mcBadge: 'MC',
         searchPlaceholder: 'Search exercise library by name, topic, grade, subject, variant or LaTeX content...',
         groupsSummary: '{groups} exercise groups ({variants} variants)',
         gradeLabel: 'Grade:',

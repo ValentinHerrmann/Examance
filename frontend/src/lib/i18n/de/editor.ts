@@ -126,6 +126,17 @@ export const editor = {
         loadFailed: 'Die Dateien konnten nicht geladen werden.',
         uploadFailed: 'Hochladen fehlgeschlagen.',
         renameFailed: 'Umbenennen fehlgeschlagen.',
+        error: {
+            emptyName: 'Der Dateiname ist nach der Bereinigung leer.',
+            svg: 'SVG wird nicht unterstützt, weil es in LaTeX unzuverlässig dargestellt wird. Wandeln Sie die Datei zuerst in PDF um, dann bleibt sie eine Vektorgrafik (Inkscape: Datei → Speichern unter → PDF, oder `rsvg-convert -f pdf in.svg > out.pdf`).',
+            reserved: '„{name}“ ist durch eine mitgelieferte LaTeX-Datei belegt. Benennen Sie die Datei bitte um.',
+            empty: '„{name}“ ist leer.',
+            tooBig: '„{name}“ ist {size} groß; erlaubt sind {limit} pro Datei.',
+            exerciseTooBig: 'Die Dateien dieser Aufgabe würden das Limit von {limit} überschreiten.',
+            conflict: 'Zwei Aufgaben verwenden verschiedene Dateien namens „{name}“ ({owners}). Benennen Sie eine davon um.',
+            totalTooBig: 'Die Ressourcendateien sind zusammen {size} groß; erlaubt sind {limit} pro Kompilierung.',
+            tooMany: 'Höchstens {count} Ressourcendateien pro Kompilierung.',
+        },
     },
     /** Find/replace panel of the LaTeX editor (Ctrl+F / Ctrl+H); mirrors the phrases CodeMirror's search extension asks for. */
     search: {

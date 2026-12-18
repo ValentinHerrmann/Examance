@@ -11,7 +11,6 @@ export const examSharing = {
     bulkUnshare: 'Nicht mehr teilen…',
     shareAll: 'Alle meine Prüfungen teilen…',
     unshareAll: 'Keine Prüfung mehr teilen…',
-    statusFailed: 'Der Abgleich mit geteilten Originalen ist fehlgeschlagen.',
     list: {
         loadFailed: 'Geteilte Prüfungen konnten nicht geladen werden.',
         empty: 'Noch keine geteilten Prüfungen.',

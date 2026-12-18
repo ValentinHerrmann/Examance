@@ -4,23 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.dependencies import DB, CurrentTeacher, get_teaching_teacher
-from app.models.teacher import Teacher
-from app.schemas.latex_packages import AccountLatexPackages, LatexPackageEntry, TemplatePackages
+from app.schemas.latex_packages import AccountLatexPackages, TemplatePackages
+from app.services.account_latex_packages import account_latex_packages
 from app.services.latex_assets import template_packages
-from app.services.latex_packages import stored_entries
 
 router = APIRouter(tags=["latex-packages"], dependencies=[Depends(get_teaching_teacher)])
-
-
-def account_latex_packages(teacher: Teacher) -> AccountLatexPackages:
-    """The packages the account adds to every document; also handed to the agent bridge by `/agent/whoami` (issue #361)."""
-    return AccountLatexPackages(
-        entries=[
-            LatexPackageEntry(kind=e.kind, name=e.name, options=e.options)
-            for e in stored_entries(teacher.latex_packages)
-        ],
-        all_subject_packages=teacher.latex_all_subject_packages,
-    )
 
 
 @router.get("/user/latex-packages")

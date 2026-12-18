@@ -18,7 +18,7 @@ from app.schemas.gradebook import (
     GradeItemResponse,
 )
 from app.services import audit as audit_svc
-from app.services import sealed_rows, trash
+from app.services import sealed_rows, trash, trash_snapshots
 from app.services.capabilities import require_module, require_server_results_writable
 
 # Grade rows serve the gradebook, criterion sheets and participation periods (sealed type): writable while any is allowed.
@@ -115,7 +115,7 @@ async def delete_grade_item(
     row = await _own_item(db, teacher, item_id)
     if getattr(request.state, "agent_token", None) is not None:
         await _refuse_agent_delete(db, row.id, permanent)
-    snap = await trash.snapshot_grade_item(db, row.id)
+    snap = await trash_snapshots.snapshot_grade_item(db, row.id)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:
@@ -180,7 +180,7 @@ async def delete_grade_entry(
     )
     if row is None:
         raise sealed_rows.not_found(*_ENTRY_MISSING)
-    snap = await trash.snapshot_grade_entry(db, row.id)
+    snap = await trash_snapshots.snapshot_grade_entry(db, row.id)
     if permanent:
         await audit_svc.log(db, request, teacher, "DELETE", row.id)
     else:

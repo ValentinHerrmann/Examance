@@ -11,9 +11,10 @@ import shutil
 import tempfile
 import time
 import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ FORMAT_CACHE_ENTRIES = 64
 FORMAT_CACHE_BYTES = 2 * 1024**3
 
 _MAX_ERROR_LINES = 5
+_PDF_NAME = "main.pdf"
 _MAX_ERROR_LINE_CHARS = 200
 _MAX_LOG_CHARS = 256 * 1024
 
@@ -244,7 +246,8 @@ _MAX_FAILED_FORMATS = FORMAT_CACHE_ENTRIES * 4
 
 async def _ensure_format(preamble: str, deadline: float) -> str | None:
     """The format name for *preamble*, built on first use; None when it cannot be built (the caller then compiles without one)."""
-    key = format_key(preamble)
+    # The first call hashes the bundled assets: off the event loop.
+    key = await asyncio.to_thread(format_key, preamble)
     if key in _failed_formats:
         return None
     lock = _format_locks.setdefault(key, asyncio.Lock())
@@ -255,6 +258,28 @@ async def _ensure_format(preamble: str, deadline: float) -> str | None:
         # Drop the lock once nobody holds or waits on it, so the dict stays as small as the set of builds in flight.
         if not lock.locked() and not getattr(lock, "_waiters", None):
             _format_locks.pop(key, None)
+
+
+def _prepare_format_dir(work: Path, preamble: str) -> None:
+    _copy_assets(work)
+    (work / "fmt.tex").write_text(_BEFORE_DUMP + preamble + _AFTER_DUMP, encoding="utf-8")
+
+
+def _store_format(built: Path, key: str) -> None:
+    FORMAT_DIR.mkdir(parents=True, exist_ok=True)
+    partial = FORMAT_DIR / f"{key}.fmt.part"
+    shutil.copyfile(built, partial)
+    os.replace(partial, FORMAT_DIR / f"{key}.fmt")
+
+
+async def _to_thread_settled(fn: Callable[..., None], *args: Any) -> None:
+    """`asyncio.to_thread` that, when cancelled, still waits for the thread, so cleanup never races a half-done write."""
+    task = asyncio.ensure_future(asyncio.to_thread(fn, *args))
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait({task})
+        raise
 
 
 async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
@@ -268,8 +293,7 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
     started = time.monotonic()
     work = Path(tempfile.mkdtemp(prefix="examance-format-"))
     try:
-        _copy_assets(work)
-        (work / "fmt.tex").write_text(_BEFORE_DUMP + preamble + _AFTER_DUMP, encoding="utf-8")
+        await _to_thread_settled(_prepare_format_dir, work, preamble)
         cmd = ["xelatex", "-ini", *_TEX_FLAGS, f"-jobname={key}", "&xelatex", "mylatexformat.ltx", "fmt.tex"]
         returncode, _ = await _run(cmd, work, deadline, "format")
         built = work / f"{key}.fmt"
@@ -280,10 +304,7 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
             _failed_formats.add(key)
             logger.info("LaTeX format build failed after %.1f s; compiling without", time.monotonic() - started)
             return None
-        FORMAT_DIR.mkdir(parents=True, exist_ok=True)
-        partial = FORMAT_DIR / f"{key}.fmt.part"
-        shutil.copyfile(built, partial)
-        os.replace(partial, path)
+        await asyncio.to_thread(_store_format, built, key)
     except TimeoutError:
         # TimeoutError is an OSError: it must reach the caller, not count as a storage failure.
         raise
@@ -291,8 +312,8 @@ async def _build_format(key: str, preamble: str, deadline: float) -> str | None:
         logger.warning("LaTeX format could not be stored: %s", exc)
         return None
     finally:
-        shutil.rmtree(work, ignore_errors=True)
-    _prune_formats()
+        await asyncio.to_thread(shutil.rmtree, work, ignore_errors=True)
+    await asyncio.to_thread(_prune_formats)
     logger.info("LaTeX format built in %.1f s", time.monotonic() - started)
     return key
 
@@ -384,6 +405,14 @@ def _read_synctex(tmpdir: Path) -> bytes | None:
     return gzip.compress(text.encode("utf-8"), mtime=0)
 
 
+def _collect_result(tmpdir: Path, synctex: bool, formatted: bool) -> TexResult:
+    return TexResult(
+        pdf=(tmpdir / _PDF_NAME).read_bytes(), aux=_read_aux_files(tmpdir),
+        synctex=_read_synctex(tmpdir) if synctex else None,
+        synctex_line_shift=FORMAT_LINE_SHIFT if formatted else 0,
+    )
+
+
 async def run_tex(
     main_tex: str,
     files: dict[str, bytes],
@@ -394,7 +423,7 @@ async def run_tex(
     """Compile *main_tex* with the bundled assets plus *files* (relative path -> bytes, written after the assets) and return the PDF and the aux files (and with *synctex* the gzipped SyncTeX). TeX runs until the aux files settle, starting from *seed_aux* (names from AUX_FILE_NAMES) when given; the PDF is written once at the end. Raises CompilationError or TimeoutError."""
     tmpdir = Path(tempfile.mkdtemp(prefix="blindgrade-latex-"))
     try:
-        _prepare_workdir(tmpdir, files, seed_aux or {})
+        await _to_thread_settled(_prepare_workdir, tmpdir, files, seed_aux or {})
         async with _compile_slot(time_limit):
             # The run gets the whole limit; the wait for a slot has its own.
             started = time.monotonic()
@@ -409,7 +438,7 @@ async def run_tex(
             tex_args = [*fmt_args, "-synctex=1"] if synctex else fmt_args
             passes = await _run_passes_or_unseeded(tmpdir, tex_args, bool(seed_aux), deadline)
             returncode, stderr = await _run(
-                ["xdvipdfmx", "-q", "-E", "-o", "main.pdf", "main.xdv"], tmpdir, deadline, "xdvipdfmx",
+                ["xdvipdfmx", "-q", "-E", "-o", _PDF_NAME, "main.xdv"], tmpdir, deadline, "xdvipdfmx",
             )
         # Durations and counts only: shows where the time goes; document content is never logged.
         logger.info(
@@ -417,16 +446,12 @@ async def run_tex(
             time.monotonic() - started, "used" if fmt_args else "none",
             format_ready - started, passes, bool(seed_aux),
         )
-        pdf_path = tmpdir / "main.pdf"
+        pdf_path = tmpdir / _PDF_NAME
         if returncode != 0 or not pdf_path.exists():
             raise CompilationError(
                 "LaTeX compilation failed: the PDF could not be written.",
-                log=_read_tex_log(tmpdir, stderr),
+                log=await asyncio.to_thread(_read_tex_log, tmpdir, stderr),
             )
-        return TexResult(
-            pdf=pdf_path.read_bytes(), aux=_read_aux_files(tmpdir),
-            synctex=_read_synctex(tmpdir) if synctex else None,
-            synctex_line_shift=FORMAT_LINE_SHIFT if fmt_args else 0,
-        )
+        return await asyncio.to_thread(_collect_result, tmpdir, synctex, bool(fmt_args))
     finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+        await asyncio.to_thread(shutil.rmtree, tmpdir, ignore_errors=True)

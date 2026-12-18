@@ -9,7 +9,7 @@ export const admin = {
         emailLabel: 'E-Mail',
         emailPlaceholder: 'lehrer@schule.beispiel',
         roleLabel: 'Rolle',
-        roleTeacher: 'Lehrer',
+        roleTeacher: 'Lehrkraft',
         roleAdmin: 'Admin',
         adminHint: 'Admin-Konten verwalten nur Benutzer und Server und können keine Prüfungen oder Aufgaben anlegen. Erstellen Sie sie nur, wenn es betrieblich notwendig ist.',
         emailRequired: 'E-Mail ist erforderlich.',

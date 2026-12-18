@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, TeachingTeacher, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exercise_group import ExerciseGroup
@@ -292,7 +293,7 @@ async def download_shared_exam_logo(exam_id: uuid.UUID, db: DB, teacher: Sharing
     exam = await sharing.shared_exam(db, teacher, exam_id)
     _, logo = await resolve_logo(exam.teacher_id, exam.id, db)
     if logo is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No logo.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "No logo.", "ERR_LOGO_NOT_FOUND")
     return resource_response(logo.content, logo.mime_type, logo.filename, no_store=True)
 
 

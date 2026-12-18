@@ -338,3 +338,34 @@ async def test_a_variant_key_taken_meanwhile_must_be_renamed(linked) -> None:
     assert taken.headers.get("code") == "ERR_VARIANT_KEY_TAKEN"
     renamed = await a.post(f"{CONTRIB}/{cid}/accept", json={"variant_key": "Zoo 2"})
     assert renamed.status_code == 200, renamed.text
+
+
+@pytest.mark.asyncio
+async def test_staleness_many_loads_targets_once(linked, db: AsyncSession, engine) -> None:
+    """Regression (#500): the prefetched targets were garbage-collected, so every proposal queried its target again."""
+    import gc
+
+    from sqlalchemy import event
+
+    from app.services.exercise_contributions import staleness_many
+
+    rows = [
+        ExerciseContribution(
+            id=uuid.uuid4(), kind="version", owner_id=linked["owner"].id,
+            target_exercise_id=uuid.UUID(linked["ex_id"]), source_group_id=uuid.UUID(linked["group_id"]),
+        )
+        for _ in range(5)
+    ]
+    selects: list[str] = []
+
+    def count(conn: object, cursor: object, statement: str, *_: object) -> None:
+        if "FROM exercises" in statement and statement.lstrip().upper().startswith("SELECT"):
+            selects.append(statement)
+
+    gc.collect()
+    event.listen(engine.sync_engine, "before_cursor_execute", count)
+    try:
+        await staleness_many(rows, db)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", count)
+    assert len(selects) == 1

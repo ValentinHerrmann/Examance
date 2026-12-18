@@ -28,7 +28,7 @@ export const stats = {
         info: {
             gradeAverage: 'Durchschnitt der Noten (nicht der Prozente). Je kleiner, desto besser.',
             passRate: 'Anteil der Abgaben mit Note 4 oder besser (auf der Punkteskala 0–15: ab 5 Punkten).',
-            avgPoints: 'Durchschnittlich erreichte Punkte, hinter dem Schrägstrich die Höchstpunktzahl der Klausur. Bei teilweise korrigierten Abgaben zählen nur die bisher korrigierten Aufgaben.',
+            avgPoints: 'Durchschnittlich erreichte Punkte, hinter dem Schrägstrich die Höchstpunktzahl der Prüfung. Bei teilweise korrigierten Abgaben zählen nur die bisher korrigierten Aufgaben.',
             avgPercent: 'Durchschnitt der erreichten Prozentwerte (Mittelwert). Einzelne sehr gute oder sehr schwache Arbeiten ziehen ihn spürbar nach oben oder unten.',
             median: 'Der mittlere Wert: Die eine Hälfte der Klasse liegt darüber, die andere darunter. Anders als der Durchschnitt verschieben ihn einzelne Ausreißer kaum. Liegt er deutlich über dem Durchschnitt, ziehen wenige schwache Arbeiten den Durchschnitt nach unten.',
             stdDev: 'Standardabweichung (in Prozentpunkten): wie weit die Ergebnisse typischerweise vom Durchschnitt abweichen. Faustregel: Etwa zwei Drittel der Klasse liegen im Bereich Durchschnitt ± Standardabweichung, fast alle (rund 95 %) im Bereich ± doppelte Standardabweichung. Einordnung: unter 10 = sehr einheitliche Klasse; 10–20 = üblich; über 20 = sehr unterschiedliche Leistungen, oft zwei Gruppen (z. B. vorbereitet / unvorbereitet) — ein Blick in die Prozentverteilung lohnt. Die Faustregel gilt nur ungefähr, am besten bei einer glockenförmigen Verteilung.',

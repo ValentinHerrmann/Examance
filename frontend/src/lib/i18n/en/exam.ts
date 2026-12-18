@@ -3,7 +3,6 @@ import type { Translations } from '../types';
 export const exam: Translations['exam'] = {
     page: {
         loading: 'Loading exam details…',
-        untitledExam: 'Untitled Exam',
         examNotFoundOrDeleted: 'Exam not found or has been deleted from server.',
         examLoadFailed: 'The exam could not be loaded: {message}. Reload the page.',
         localFallback: {
@@ -18,7 +17,7 @@ export const exam: Translations['exam'] = {
             noExercisesError: 'Scan template failed: this exam has no exercises.',
             invalidExercisesError: String.raw`OMR preparation failed: MC exercise(s) {names} do not contain \multi or \Lmulti option bubbles in their LaTeX body. Please check and edit the exercise options.`,
             compilingBlank: 'Compiling blank exam…',
-            loginRequired: 'Please log in to compile LaTeX on the server.',
+            loginRequired: 'Please sign in to compile LaTeX on the server.',
             loadingCompiler: 'Loading local LaTeX compiler… (One-time download of about 500 MB, progress shown at the bottom left)',
             extractingBubbles: 'Extracting bubble positions…',
             noBubblesError: 'OMR preparation failed: the compiled exam has no MC bubble markers at all. The LaTeX MC/OMR macros likely failed to render — check that the exam actually contains MC exercises and that sty/Loesung.sty is up to date.',
@@ -66,7 +65,6 @@ export const exam: Translations['exam'] = {
         library: {
             discardTitle: 'Discard Exercise Selections?',
             discardMessage: 'You have unsaved changes in your selected exercises. Are you sure you want to exit without applying?',
-            untitled: 'Untitled',
         },
         pdfPreview: {
             emptyTitle: 'No preview yet',
@@ -81,8 +79,6 @@ export const exam: Translations['exam'] = {
         delete: 'Delete',
     },
     metadata: {
-        submissions: 'Submissions',
-        graded: 'Graded',
         gradeType: {
             linear50: 'Linear (50%)',
             linear40: 'Linear (40%)',
@@ -170,7 +166,6 @@ export const exam: Translations['exam'] = {
     exerciseList: {
         addExercises: 'Add exercises',
         heading: 'Exercises ({count})',
-        untitled: 'Untitled',
         points: 'pts',
         mcGroupLabel: 'MC Group: {title}',
         subExercisesCount: 'MC · {count} sub-exercises',
@@ -286,6 +281,7 @@ export const exam: Translations['exam'] = {
             saveFailed: 'The template could not be saved: {message}',
         },
         sketch: {
+            logoLabel: 'Logo',
             title: 'How the exam looks',
             pageOf: 'Page {page} of {pages}: {role}',
             loading: 'Preparing the sample exam …',

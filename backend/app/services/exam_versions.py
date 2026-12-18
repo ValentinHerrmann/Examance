@@ -4,11 +4,12 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_version import ExamVersion
 from app.models.scan_submission import ScanSubmission
@@ -48,9 +49,10 @@ def resolve_version_id(
     if requested is None:
         return default
     if requested not in known:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unknown version_id for this exam.",
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Unknown version_id for this exam.",
+            "ERR_VERSION_UNKNOWN",
         )
     return requested
 
@@ -108,10 +110,10 @@ async def replace_versions(
     dropped = [vid for vid in current if vid not in wanted_ids]
     if dropped:
         if set(dropped) & await versions_with_results(exam.id, ordered, db):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A version that holds results cannot be removed.",
-                headers={"code": "ERR_VERSION_HAS_RESULTS"},
+            raise api_error(
+                status.HTTP_409_CONFLICT,
+                "A version that holds results cannot be removed.",
+                "ERR_VERSION_HAS_RESULTS",
             )
         # Its links and MC groups go with it (ON DELETE CASCADE).
         await db.execute(delete(ExamVersion).where(ExamVersion.id.in_(dropped)))
@@ -137,9 +139,10 @@ async def replace_versions(
     except IntegrityError:
         # A version id another exam already uses: refuse it like a known MC group id.
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A version with this id already exists.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "A version with this id already exists.",
+            "ERR_VERSION_EXISTS",
         ) from None
     versions = await fetch_exam_versions(exam.id, db)
     apply_page_code_rule(exam, versions)

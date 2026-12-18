@@ -1,6 +1,8 @@
 export const exercises = {
     untitled: 'Unbenannt',
+    variantGeneral: 'Allgemein',
     page: {
+        diffSelectVariantSuffix: ', Variante: {key}',
         title: 'Aufgabenbibliothek',
         subtitle: 'Wiederverwendbare LaTeX-Aufgabensammlung, live verknüpft mit Ihren Prüfungen.',
         importButton: 'Importieren',
@@ -17,7 +19,6 @@ export const exercises = {
         diffSaveRightFailed: 'Rechte Aufgabe konnte nicht gespeichert werden: {message}',
         variantKeyRequired: 'Varianten-Schlüssel (z. B. Moebel, Fahrzeug, Wildtier) ist erforderlich.',
         variantCreateFailed: 'Variante konnte nicht erstellt werden: {message}',
-        diffSelectVariantSuffix: ', Variante: {key}',
     },
     editor: {
         titleNewVersion: 'Neue Version: {name}',
@@ -38,8 +39,9 @@ export const exercises = {
         latexTitleLabel: 'LaTeX im Titel verwenden',
         latexTitleHint: 'Aus: Der Titel wird genau so gedruckt, wie er eingegeben wurde. An: LaTeX-Befehle wirken; Sonderzeichen wie _ & # % müssen maskiert werden.',
         exerciseTypeLabel: 'Aufgabentyp:',
+        topicPlaceholder: 'z. B. Vererbung',
         freeTextButton: 'Freitext',
-        mcButton: '️ Multiple Choice (MC)',
+        mcButton: 'Multiple Choice (MC)',
         collapseLatexTitle: 'Klicken, um das LaTeX-Code-Panel einzuklappen',
         latexSourceCodeLabel: 'LaTeX-Quellcode',
         previewButtonTitle: 'PDF der Aufgabe kompilieren & anzeigen',
@@ -355,6 +357,7 @@ export const exercises = {
         },
     },
     libraryPicker: {
+        mcBadge: 'MC',
         searchPlaceholder: 'Aufgabenbibliothek nach Name, Thema, Klasse, Fach, Variante oder LaTeX-Inhalt durchsuchen...',
         groupsSummary: '{groups} Aufgabengruppen ({variants} Varianten)',
         gradeLabel: 'Klasse:',

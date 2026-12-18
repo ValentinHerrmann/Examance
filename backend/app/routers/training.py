@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 
 from app.config import settings
 from app.dependencies import DB, TeachingTeacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.omr_training_sample import OmrTrainingSample
 from app.schemas.binary import decode_b64
@@ -27,10 +28,10 @@ _QUOTA_PREFIX = "train:q:"
 
 
 def _quota_exceeded() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail="Daily training-sample quota reached.",
-        headers={"code": "ERR_TRAINING_QUOTA"},
+    return api_error(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Daily training-sample quota reached.",
+        "ERR_TRAINING_QUOTA",
     )
 
 
@@ -52,7 +53,7 @@ async def donate_omr_samples(
 ) -> Response:
     """Store a batch of teacher-verified checkbox crops, unlinked from the account."""
     if not settings.TRAINING_DONATION_ENABLED:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Not found.", "ERR_NOT_FOUND")
     ensure_module(teacher, "omr")
 
     n = len(body.samples)

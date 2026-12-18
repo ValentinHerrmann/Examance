@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.teacher import Teacher
 from app.models.team_signup import (
     TeamSignupClaim,
@@ -45,28 +46,20 @@ _CHILDREN = (TeamSignupClaim, TeamSignupCode, TeamSignupSubmission)
 
 def not_found() -> HTTPException:
     """Unknown, expired, closed, switched-off and wrong-link requests answer alike."""
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Sign-up link not found.",
-        headers={"code": "ERR_SIGNUP_NOT_FOUND"},
-    )
-
-
-def _error(code: int, detail: str, err: str) -> HTTPException:
-    return HTTPException(status_code=code, detail=detail, headers={"code": err})
+    return api_error(status.HTTP_404_NOT_FOUND, "Sign-up link not found.", "ERR_SIGNUP_NOT_FOUND")
 
 
 def _sealed(sealed: SignupSealed, max_bytes: int) -> tuple[bytes, bytes]:
     iv = decode_b64(sealed.iv_b64, "iv_b64", expected_len=GCM_IV_BYTES)
     data = decode_b64(sealed.ciphertext_b64, "ciphertext_b64")
     if not data or len(data) > max_bytes:
-        raise _error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Sealed data too large.", "ERR_PAYLOAD_TOO_LARGE")
+        raise api_error(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Sealed data too large.", "ERR_PAYLOAD_TOO_LARGE")
     return iv, data
 
 
 def _handles(values: list[str]) -> set[str]:
     if any(not _HEX64.match(v) for v in values):
-        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid handle.", "ERR_VALIDATION")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid handle.", "ERR_VALIDATION")
     return set(values)
 
 
@@ -105,14 +98,14 @@ async def put_link(
 ) -> TeamSignupLink:
     """Create the use's link, or update the settings of the live one; a new id closes the old link first."""
     if body.min_size > body.max_size:
-        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Minimum above maximum.", "ERR_SIGNUP_SIZE")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Minimum above maximum.", "ERR_SIGNUP_SIZE")
     expires = aware(body.expires_at)
     now = datetime.now(UTC)
     if expires <= now or expires > now + timedelta(days=MAX_EXPIRY_DAYS):
-        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid deadline.", "ERR_VALIDATION")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid deadline.", "ERR_VALIDATION")
     wrapped = decode_b64(body.wrapped_key_b64, "wrapped_key_b64")
     if not wrapped or len(wrapped) > WRAPPED_KEY_MAX_BYTES:
-        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid wrapped key.", "ERR_VALIDATION")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid wrapped key.", "ERR_VALIDATION")
     iv, header = _sealed(body.header, HEADER_MAX_BYTES)
     link = await _link_of(db, owner)
     if link is not None and link.id != body.id:
@@ -120,7 +113,7 @@ async def put_link(
         link = None
     if link is None:
         if await db.get(TeamSignupLink, body.id) is not None:
-            raise _error(status.HTTP_409_CONFLICT, "Link id in use.", "ERR_SIGNUP_EXISTS")
+            raise api_error(status.HTTP_409_CONFLICT, "Link id in use.", "ERR_SIGNUP_EXISTS")
         link = TeamSignupLink(
             id=body.id,
             teacher_id=teacher_id,
@@ -130,7 +123,7 @@ async def put_link(
         )
         db.add(link)
     elif not hmac.compare_digest(link.lookup_hash, body.lookup_hash):
-        raise _error(status.HTTP_409_CONFLICT, "Link id in use.", "ERR_SIGNUP_EXISTS")
+        raise api_error(status.HTTP_409_CONFLICT, "Link id in use.", "ERR_SIGNUP_EXISTS")
     link.wrapped_key = wrapped
     link.header_iv = iv
     link.header_ct = header
@@ -265,7 +258,7 @@ async def _by_lookup(db: AsyncSession, link_id: uuid.UUID, lookup_b64: str) -> T
 
 
 def _code_error() -> HTTPException:
-    return _error(status.HTTP_403_FORBIDDEN, "Code not valid.", "ERR_SIGNUP_CODE")
+    return api_error(status.HTTP_403_FORBIDDEN, "Code not valid.", "ERR_SIGNUP_CODE")
 
 
 async def _require_code(db: AsyncSession, link: TeamSignupLink, code: str | None) -> None:
@@ -314,9 +307,9 @@ async def submit(db: AsyncSession, link_id: uuid.UUID, body: SignupSubmit) -> No
     await _require_code(db, link, body.code)
     members = _handles(body.members)
     if len(members) != len(body.members) or not link.min_size <= len(members) <= link.max_size:
-        raise _error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Team size not allowed.", "ERR_SIGNUP_SIZE")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "Team size not allowed.", "ERR_SIGNUP_SIZE")
     iv, data = _sealed(SignupSealed(iv_b64=body.iv_b64, ciphertext_b64=body.ciphertext_b64), SUBMISSION_MAX_BYTES)
-    taken_error = _error(status.HTTP_409_CONFLICT, "A member is already in a team.", "ERR_SIGNUP_TAKEN")
+    taken_error = api_error(status.HTTP_409_CONFLICT, "A member is already in a team.", "ERR_SIGNUP_TAKEN")
     taken = await db.scalar(
         select(func.count())
         .select_from(TeamSignupClaim)
@@ -330,7 +323,7 @@ async def submit(db: AsyncSession, link_id: uuid.UUID, body: SignupSubmit) -> No
         .where(TeamSignupSubmission.link_id == link.id)
     )
     if (pending or 0) >= MAX_PENDING_SUBMISSIONS or await db.get(TeamSignupSubmission, body.id) is not None:
-        raise _error(status.HTTP_409_CONFLICT, "Submission refused.", "ERR_SIGNUP_FULL")
+        raise api_error(status.HTTP_409_CONFLICT, "Submission refused.", "ERR_SIGNUP_FULL")
     if link.codes_required:
         await _spend_code(db, link, body.code)
     db.add_all(TeamSignupClaim(link_id=link.id, handle=h) for h in sorted(members))

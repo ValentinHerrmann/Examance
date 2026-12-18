@@ -55,7 +55,7 @@ describe('mergeResources', () => {
         { filename: 'fig.png', content: bytes('a'), owner: 'Ex1' },
         { filename: 'fig.png', content: bytes('b'), owner: 'Ex2' },
       ])
-    ).toThrow(/Ex1 and Ex2/);
+    ).toThrow(/Ex1 \/ Ex2/);
   });
 
   it('enforces the per-compilation total', () => {

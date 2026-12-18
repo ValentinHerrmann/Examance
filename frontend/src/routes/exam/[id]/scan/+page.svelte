@@ -14,6 +14,7 @@
   import { joinKey } from "#lib/crypto/pseudonymKey";
   import { sessionStore, awaitSessionReady } from "#lib/stores/session";
   import { storagePolicyStore } from "#lib/stores/storagePolicy";
+  import { askConfirm, askText, tellUser } from "#lib/stores/appDialogs";
   import { loadExamMcExercises } from "#lib/grading/mcExamLoad";
   import { versionCandidatesLoader } from "#lib/grading/omrTemplatePins";
   import { omrAnswerKeysOf } from "#lib/grading/mcRerun";
@@ -275,13 +276,13 @@
 
 
   async function handleDeleteScan(item: ScannedSubmissionItem) {
-    if (!confirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) return;
+    if (!(await askConfirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`, { severity: "danger", confirmText: translate("common.delete") }))) return;
     try {
       await deleteScans(examId, [item], { group: newTrashGroup(), key: get(sessionStore).sessionKey });
       await refreshUnmatched();
       await loadScannedSubmissions();
     } catch (err: any) {
-      alert(translate("scanning.errorDeleteScan", { message: err?.message || err }));
+      void tellUser(translate("scanning.errorDeleteScan", { message: err?.message || err }), { severity: "error" });
     }
   }
 
@@ -290,13 +291,13 @@
   }
 
   async function handleDeleteGrading(item: ScannedSubmissionItem) {
-    if (!confirm(`${translate("scanning.confirmDeleteGrading")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`)) return;
+    if (!(await askConfirm(`${translate("scanning.confirmDeleteGrading")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`, { severity: "danger", confirmText: translate("common.delete") }))) return;
     try {
       const key = get(sessionStore).sessionKey;
       await submissionRepository.clearGrading(examId, item.id, key);
       await loadScannedSubmissions();
     } catch (err: any) {
-      alert(translate("scanning.errorDeleteGrading", { message: err?.message || err }));
+      void tellUser(translate("scanning.errorDeleteGrading", { message: err?.message || err }), { severity: "error" });
     }
   }
 
@@ -334,7 +335,7 @@
       const bytes = await renderGradedPdf(sub, scores, key, { fallbackKey: fallbackSessionKey, studentName: item.studentName, review });
       downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), examFileName(fileExam, [item.fallbackCode || item.id, FILE_KIND.graded], "pdf"));
     } catch (err: any) {
-      alert(translate("scanning.errorExportPdf", { message: err?.message || err }));
+      void tellUser(translate("scanning.errorExportPdf", { message: err?.message || err }), { severity: "error" });
     } finally {
       exportingId = null;
     }
@@ -342,20 +343,18 @@
 
   async function handleDeleteAllScans() {
     if (scannedSubmissions.length === 0) return;
-    if (
-      !confirm(
-        `${translate("scanning.confirmDeleteAllScans", { count: scannedSubmissions.length })}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await askConfirm(
+      `${translate("scanning.confirmDeleteAllScans", { count: scannedSubmissions.length })}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`,
+      { severity: "danger", confirmText: translate("common.delete") },
+    );
+    if (!confirmed) return;
     try {
       // One trash entry for the whole action (issue #125).
       await deleteScans(examId, scannedSubmissions, { group: newTrashGroup(), key: get(sessionStore).sessionKey });
       await refreshUnmatched();
       await loadScannedSubmissions();
     } catch (err: any) {
-      alert(translate("scanning.errorDeleteAllScans", { message: err?.message || err }));
+      void tellUser(translate("scanning.errorDeleteAllScans", { message: err?.message || err }), { severity: "error" });
     }
   }
 
@@ -462,15 +461,15 @@
 
   async function afterRearrange(message: string) {
     await loadScannedSubmissions();
-    alert(message);
+    void tellUser(message);
   }
 
   async function handleSplitSubmission(item: ScannedSubmissionItem) {
-    const input = prompt(translate("scanning.splitPrompt"));
+    const input = await askText(translate("scanning.splitPrompt"));
     if (!input) return;
     const splitPage = parseInt(input, 10);
     if (isNaN(splitPage) || splitPage <= 1) {
-      alert(translate("scanning.splitInvalidPage"));
+      void tellUser(translate("scanning.splitInvalidPage"), { severity: "error" });
       return;
     }
     const session = get(sessionStore);
@@ -478,14 +477,14 @@
       const result = await splitScan(examId, item, splitPage, { key: session.sessionKey, fallbackKey: session.fallbackSessionKey });
       await refreshUnmatched();
       await loadScannedSubmissions();
-      alert(translate("scanning.splitSuccess", result));
+      void tellUser(translate("scanning.splitSuccess", result));
     } catch (err: any) {
       if (err instanceof SplitRefused) {
-        alert(translate(err.key, err.params));
+        void tellUser(translate(err.key, err.params), { severity: "error" });
         return;
       }
       console.error("Split submission failed:", err);
-      alert(translate("scanning.splitError", { message: err?.message || err }));
+      void tellUser(translate("scanning.splitError", { message: err?.message || err }), { severity: "error" });
     }
   }
 </script>

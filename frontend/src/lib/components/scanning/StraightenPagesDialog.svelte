@@ -6,6 +6,7 @@
   import { fmt } from "#lib/utils/format";
   import { Alert, Button, Checkbox, Modal, Spinner } from "#lib/components/ui";
   import { sessionStore } from "#lib/stores/session";
+  import { askConfirm, tellUser } from "#lib/stores/appDialogs";
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanTilts, markTiltReviewed, restoreScanPages, SplitRefused, straightenScanPages, type TiltedPage } from "#lib/scan/scanActions";
   import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
@@ -112,16 +113,16 @@
 
   /** Puts a scan's straightened pages back as scanned (the undo of a straighten), after a confirm; no dialog opens. */
   export async function restore(target: Target): Promise<void> {
-    if (!confirm(translate("scanning.straighten.restoreConfirm", { label: target.label }))) return;
+    if (!(await askConfirm(translate("scanning.straighten.restoreConfirm", { label: target.label })))) return;
     try {
       const result = await restoreScanPages(examId, target.id, keys());
       if (!result.restored) {
-        alert(translate("scanning.straighten.restoreNone"));
+        void tellUser(translate("scanning.straighten.restoreNone"));
         return;
       }
       onDone(translate(result.reread ? "scanning.straighten.restored" : "scanning.straighten.restoredNoReread", { count: result.restored }), [target.id]);
     } catch (err) {
-      alert(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }));
+      void tellUser(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }), { severity: "error" });
     }
   }
 

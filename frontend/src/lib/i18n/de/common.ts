@@ -1,4 +1,12 @@
 export const common = {
+    dialog: {
+        confirmTitle: 'Bitte bestätigen',
+        noticeTitle: 'Hinweis',
+        errorTitle: 'Etwas ist schiefgelaufen',
+        ok: 'OK',
+        confirm: 'Bestätigen',
+        promptTitle: 'Wert eingeben',
+    },
     cancel: 'Abbrechen',
     trashHint: 'Sie können es {days} Tage lang im Papierkorb wiederherstellen.',
     save: 'Speichern',
@@ -26,14 +34,8 @@ export const common = {
     loading: 'Lädt…',
     retry: 'Erneut versuchen',
     download: 'Herunterladen',
-    export: 'Exportieren',
-    open: 'Öffnen',
     openInNewTab: 'In neuem Tab öffnen',
     points: 'Punkte',
-    grade: 'Note',
-    student: 'Schüler',
-    students: 'Schüler',
-    teacher: 'Lehrer',
     unsavedChangesConfirm: 'Es gibt ungespeicherte Änderungen. Möchten Sie diese Seite wirklich verlassen?',
     deleteModal: {
         deleteAnyway: 'Trotzdem löschen',
