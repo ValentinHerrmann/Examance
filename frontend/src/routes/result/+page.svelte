@@ -57,7 +57,7 @@
   let review = $state.raw<SealedReview | null>(null);
   let link = $state.raw<ShareLink | null>(null);
   let sealed: SealedShare | null = null;
-  
+
   async function decryptWith(input: string | null): Promise<Opened> {
     if (!link || !sealed) return "broken";
     try {

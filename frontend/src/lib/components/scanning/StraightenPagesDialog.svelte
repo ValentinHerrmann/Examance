@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
   /** Shows the tilted pages of one scan or many, each as scanned beside the straightened preview; only the pages the teacher keeps ticked are turned, every shown scan counts as reviewed (docs/dev/omr.md "Tilted pages"). Opened through `open`; `restore` undoes a straighten. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
@@ -10,6 +9,7 @@
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanTilts, markTiltReviewed, restoreScanPages, SplitRefused, straightenScanPages, type TiltedPage } from "#lib/scan/scanActions";
   import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
+  import { errorText } from "#lib/utils/errorText";
 
   interface Target {
     id: string;

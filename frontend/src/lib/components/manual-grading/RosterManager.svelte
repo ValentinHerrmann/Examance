@@ -53,7 +53,6 @@
   // One add at a time: a double click or a second Enter must not create the student twice (issue #483).
   let adding = $state(false);
   let addError = $state("");
-  const messageOf = (err: unknown) => (errorText(err));
 
   async function handleAddSingle() {
     if (adding || !newName.trim()) return;
@@ -70,7 +69,7 @@
       newFallbackCode = "";
       onRosterChanged();
     } catch (err) {
-      addError = $t("grading.manual.roster.addFailed", { message: messageOf(err) });
+      addError = $t("grading.manual.roster.addFailed", { message: errorText(err) });
     } finally {
       adding = false;
     }
@@ -95,7 +94,7 @@
     } catch (err) {
       // Keep only the lines not yet added, so a retry never duplicates a student.
       bulkText = lines.slice(done).join("\n");
-      addError = $t("grading.manual.roster.bulkFailed", { count: done, message: messageOf(err) });
+      addError = $t("grading.manual.roster.bulkFailed", { count: done, message: errorText(err) });
     } finally {
       adding = false;
       if (done) onRosterChanged();

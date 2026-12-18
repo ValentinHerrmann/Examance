@@ -10,6 +10,7 @@ import { ApiError } from '../api';
 import { RUBRIC_TYPES, loadCourseBook, putItem, schemeOf, useItems, type CourseBook } from '../gradebook';
 import { answer, idPart, READ_TOOL } from './common';
 import { requireStudentScope, type StudentContext } from './student';
+import { errorText } from '#lib/utils/errorText';
 
 const GRADED = 'Students already have grades on this sheet use, and the agent never changes or deletes grades: the teacher does this in Examance on the sheet use page (Sheet or Settings tab).';
 const STALE = 'The sheet use changed since it was read (edited in Examance meanwhile); nothing was saved. Read it again and retry.';
@@ -73,7 +74,7 @@ export async function saveColumns(ctx: StudentContext, before: readonly GradeIte
     }
   } catch (err: unknown) {
     if (!done.length) throw err;
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorText(err);
     throw new Error(`Stopped part way (${reason}); already done: ${done.join(', ')}. Read the use again with sheet_use_get and finish or undo it.`);
   }
 }

@@ -52,7 +52,6 @@
   let resets = $state.raw<string[]>([]);
   let confirmWeights = $state(false);
 
-  const message = (err: unknown) => (errorText(err));
 
   async function edit() {
     if (!snapshot) return;
@@ -60,7 +59,7 @@
     try {
       editing = await getCriterionSheet(snapshot.sheetId);
     } catch (err) {
-      error = $t("gradebook.sheetUse.sheetGone", { error: message(err) });
+      error = $t("gradebook.sheetUse.sheetGone", { error: errorText(err) });
     }
   }
 
@@ -86,7 +85,7 @@
       await onApply(sheet);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }
@@ -99,7 +98,7 @@
       sheets = await listCriterionSheets();
       chosen = snapshot?.sheetId ?? "";
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     }
   }
 
@@ -110,7 +109,7 @@
       editing = await createCriterionSheet($t("rubrics.defaults.name"), content);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       creating = false;
     }
@@ -147,7 +146,7 @@
       await onWeights(preview);
       stopWeighing();
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
       confirmWeights = false;

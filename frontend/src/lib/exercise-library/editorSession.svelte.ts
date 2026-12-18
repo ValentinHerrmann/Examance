@@ -55,7 +55,7 @@ export class EditorSession {
     this.autosave = createAutosave({
       run: () => this.run(),
       delayMs: EDITOR_AUTOSAVE_MS,
-      message: (err) => (errorText(err)),
+      message: errorText,
     });
   }
 

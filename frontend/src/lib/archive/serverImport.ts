@@ -54,7 +54,8 @@ interface CreatedRecord {
 function describeError(error: unknown): string {
   const status = errorStatus(error);
   const label = status ? 'HTTP ' + status : 'error';
-  const detail = (error != null && errorText(error)) || 'Unknown server error';
+  let detail = 'Unknown server error';
+  if (error != null) detail = errorText(error) || detail;
   return `${label} — ${detail}`;
 }
 

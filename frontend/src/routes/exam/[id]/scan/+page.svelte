@@ -86,7 +86,6 @@
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
 
-
   // Raw: records go back to repositories.
   let scannedSubmissions: ScannedSubmissionItem[] = $state.raw([]);
   // Starts true: the overview must not flash "no submissions yet" while the first fetch is still in flight (see loadScannedSubmissions()).
@@ -273,7 +272,6 @@
       if (!isStale()) isLoadingSubmissions = false;
     }
   }
-
 
   async function handleDeleteScan(item: ScannedSubmissionItem) {
     if (!(await askConfirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`, { severity: "danger", confirmText: translate("common.delete") }))) return;

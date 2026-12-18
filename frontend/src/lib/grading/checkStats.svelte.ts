@@ -1,11 +1,11 @@
 /** The data both tabs of "Check automatic results" read (issue #368): loaded once by the step's layout and refreshed after every item change, so counts and queues follow the teacher's last save. */
 
-import { errorText } from "#lib/utils/errorText";
 import { getContext, setContext } from "svelte";
 import { get } from "svelte/store";
 import { sessionStore } from "#lib/stores/session";
 import { translate } from "#lib/i18n";
 import { computeMcVerificationStats, type McVerificationStats } from "./mcVerification";
+import { errorText } from "#lib/utils/errorText";
 
 export class CheckStats {
   // Raw: computed by lib/grading, replaced wholesale on every refresh.
