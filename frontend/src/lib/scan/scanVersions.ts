@@ -1,7 +1,7 @@
 /** Which exam version a scanned booklet is (issues #339, #348, docs/dev/exam_versions.md): its first page code decides; pure, so ingest and tests share it. */
 import type { ExamRecord } from "#lib/db/schema";
 import { BASE_LABEL, findVersion, hasSeveralVersions, versionsOf } from "#lib/exam/versions";
-import type { IngestWarning } from "./ingest";
+import type { IngestWarning } from "./ingestTypes";
 
 export type VersionedExam = Pick<ExamRecord, "id" | "versions">;
 

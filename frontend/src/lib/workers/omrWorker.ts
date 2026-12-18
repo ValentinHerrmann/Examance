@@ -11,22 +11,18 @@ import {
 } from '#lib/grading/omrSettings';
 import {
   blackReference,
-  cellFills,
-  classifyV2,
   classifyV4,
   effectiveRedoRect,
-  inkContrast,
   measureBox,
   median,
-  ringFill,
   templateFit,
   templateFitBoxes,
-  sampleFillRatio,
   type OmrBubbleClassification,
   type OmrBubbleState,
   type OmrShapeFeatures,
   type OmrShapeReason,
 } from '#lib/grading/omrShape';
+import { cellFills, classifyV2, inkContrast, ringFill, sampleFillRatio } from '#lib/grading/omrLegacyV2';
 
 export interface OmrExerciseAnswerKey {
   exerciseId: string;

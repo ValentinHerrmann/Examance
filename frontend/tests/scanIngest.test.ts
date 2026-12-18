@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { ingestScans, IngestStopped, OmrAccumulator, studentToWrite, isPdfFile, type IngestDeps, type IngestProgress, type QrResult } from "../src/lib/scan/ingest";
+import { ingestScans, isPdfFile } from "../src/lib/scan/ingest";
+import { IngestStopped, type IngestDeps, type IngestProgress } from "../src/lib/scan/ingestTypes";
+import { OmrAccumulator } from "../src/lib/scan/omrAccumulator";
+import { studentToWrite } from "../src/lib/scan/saveBooklet";
+import type { QrResult } from "../src/lib/scan/qrText";
 import { BookletCollector, bookletLayout, classifyCodes, inferBackPage, onlyExtraPaper, stickerIds, type PdfPageRef } from "../src/lib/scan/pageGrouping";
 import { examTag } from "../src/lib/exam/pageCodes";
 import { tiltCountAfter } from "../src/lib/scan/bookletAssembly";

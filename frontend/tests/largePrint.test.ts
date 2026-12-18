@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { scaleToA3 } from '../src/lib/qr/booklet';
 import { enlargedPageFactor } from '../src/lib/scan/scanViewport';
-import { mergeScannedStudent } from '../src/lib/scan/ingest';
+import { mergeScannedStudent } from '../src/lib/scan/saveBooklet';
 import { contentStamp, largePrintOf, printJobs, printStamps, printStatus, studentsStamp } from '../src/lib/exam/examChecks';
 import type { ExamRecord, StudentRecord } from '../src/lib/db/schema';
 

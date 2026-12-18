@@ -4,6 +4,9 @@ import type { PDFFont, PDFPage, RGB } from 'pdf-lib';
 import { embedLabelFonts, type PdfLib } from '#lib/pdf/labelKit';
 import { MAX_BOOKLET_OFFSET } from '#lib/exam/printLayout';
 import { MM } from './cutCorner';
+import { translate } from '#lib/i18n';
+import { slug } from '#lib/export/zip';
+import { downloadBlob } from '#lib/utils/download';
 
 /** One side of an A3 sheet: the 1-based A4 pages on its left and right half (0 = blank). */
 export interface BookletSide {
@@ -88,6 +91,17 @@ export async function bookletTestSheet(texts: BookletTestTexts): Promise<Uint8Ar
     for (const at of [h * 0.55, h * 0.35, h * 0.15]) drawRuler(page, { cx, at, font: fonts.regular, ink });
   }
   return out.save();
+}
+
+/** Downloads `bookletTestSheet` with the Print step's texts. */
+export async function downloadBookletTestSheet(): Promise<void> {
+  const pdf = await bookletTestSheet({
+    title: translate('exam.print.booklet.testTitle'),
+    steps: [translate('exam.print.booklet.testStep1'), translate('exam.print.booklet.testStep2'), translate('exam.print.booklet.testStep3')],
+    front: translate('exam.print.booklet.testFront'),
+    back: translate('exam.print.booklet.testBack'),
+  });
+  downloadBlob(new Blob([pdf as BlobPart], { type: 'application/pdf' }), `${slug(translate('exam.print.booklet.testTitle'))}.pdf`);
 }
 
 /** A ruler of ±MAX_BOOKLET_OFFSET mm around *cx* at height *at*: a tick per mm, a long labelled one every 5 mm. */

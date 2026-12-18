@@ -104,7 +104,7 @@ All settings are plain `exams` columns (migrations 0058, 0059 and 0060). `printS
   - `imposeBooklet` lays each copy two-up on A3 in saddle-stitch order, draws the fold mark (a thin line on the fold, heavier ticks at top and bottom) and shifts each sheet by the exam's `booklet_offset_mm` (±10 mm, Print step; `printFileKey` includes it, so a new shift re-makes the imposed files). `bookletTestSheet` is the two-sided A3 calibration sheet: folded edge to edge, the crease crosses a ruler around the printed centre;
   - `splitCopies` makes one A4 PDF per student for the printer's booklet function (ZIP).
 
-## Scanning (`lib/scan/ingest.ts`, `pageGrouping.ts`, `bookletAssembly.ts`, `scanPdf.ts`)
+## Scanning (`lib/scan/ingest.ts`, `saveBooklet.ts`, `ingestTypes.ts`, `pageGrouping.ts`, `bookletAssembly.ts`, `scanPdf.ts`)
 
 - **Decoding**: the QR worker returns every code on a page (`QR_CODES`, empty for a page without one); `ERROR` means the reader failed, and `scan/pageRead.ts` `decodeQr` throws `QrDecodeFailed` for it, so a failure never reads as "no code" (issue #462).
 - **A page that fails** (render, decode, a page only pdf.js sees) never stops the upload or joins the previous student: `ScanPass.keepUnread` puts each of its refs not yet in a booklet into an unmatched booklet of its own (`BookletCollector.addPage(…, { alone })`), notes `pageUnread` (`kept: false` when pdf-lib lacks the page) and the report says `unread`. A file pdf-lib cannot load is skipped with `pdfUnreadable`. The QR reader failing on `QR_FAILURES_TO_STOP` pages in a row, or no session key at save time (`saveBooklet`), throws `IngestStopped` before the step saves anything; scans are never stored unsealed. `UploadNotes` lists these failures in a red note.
