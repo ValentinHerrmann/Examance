@@ -148,7 +148,7 @@ export const participationNoteRepository = {
   },
 };
 
-/** Server-side writers for sealed rows as stored (nothing re-encrypted): the repository itself, `services/resultsMover.ts`, the archive import and erasure flows. */
+/** Server-side writers for sealed rows as stored (nothing re-encrypted): used by `services/resultsMover.ts` only. */
 export const participationServerWriters = {
   async note(row: ParticipationNoteRecord): Promise<void> {
     await api.put(notePath(row.id), noteBody(row), { silentError: true });

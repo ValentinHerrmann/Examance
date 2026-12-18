@@ -17,7 +17,6 @@ export const exam: Translations['exam'] = {
             noExercisesError: 'Scan template failed: this exam has no exercises.',
             invalidExercisesError: String.raw`OMR preparation failed: MC exercise(s) {names} do not contain \multi or \Lmulti option bubbles in their LaTeX body. Please check and edit the exercise options.`,
             compilingBlank: 'Compiling blank exam…',
-            loginRequired: 'Please sign in to compile LaTeX on the server.',
             loadingCompiler: 'Loading local LaTeX compiler… (One-time download of about 500 MB, progress shown at the bottom left)',
             extractingBubbles: 'Extracting bubble positions…',
             noBubblesError: 'OMR preparation failed: the compiled exam has no MC bubble markers at all. The LaTeX MC/OMR macros likely failed to render — check that the exam actually contains MC exercises and that sty/Loesung.sty is up to date.',

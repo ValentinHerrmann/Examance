@@ -6,7 +6,7 @@
   import type { ExamItemRef } from "#lib/exam/examContext";
   import { t } from "#lib/i18n";
   import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
-    import {
+  import {
     buildMcGroupMembership,
     commitStagedGroup,
     DEFAULT_MC_GROUP_SCORING_TEXT,

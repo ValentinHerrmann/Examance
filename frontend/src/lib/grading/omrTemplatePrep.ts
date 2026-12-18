@@ -268,7 +268,6 @@ async function extractTemplatePage(pdfDoc: PDFDocumentProxy, pageNum: number): P
     if (redoRect) b.redoRect = effectiveRedoRect(b.rect, redoRect);
   }
 
-
   return {
     pageIndex: pageNum - 1,
     pageWidthPt: viewport.width,
@@ -293,7 +292,6 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
 
   const examItems = suppliedExamItems ?? buildExamItems(exercises, mcGroups);
   const fullTex = await buildOmrBlankTex({ exam, exercises, libraryExercises, mcGroups, examItems });
-
 
   const useLocal = effectiveLatexCompilation() === "local";
 
@@ -327,7 +325,6 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
     pages.push(await extractTemplatePage(pdfDoc, pageNum)); // NOSONAR: pdf.js pages are parsed one at a time, in page order
   }
-
 
   const blockIds = buildExerciseBlocks(examItems, exercises, libraryExercises, mcGroups).map((b) => b.exerciseIds);
   const positions = mapScorePositions(blockIds, pages);
