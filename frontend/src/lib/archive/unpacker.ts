@@ -28,9 +28,9 @@ import {
 } from '#lib/db/dbEncryption';
 import { reviewRepository } from '#lib/repositories/reviewRepository';
 import { scoreRepository } from '#lib/repositories/scoreRepository';
-import type { AuditEntry, ExerciseScoreRecord, PseudonymVersion, SubmissionRecord } from '#lib/db/schema';
+import type { AuditEntry, ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord, ExerciseScoreRecord, GradingReviewRecord, PseudonymVersion, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { writeVersion } from '#lib/services/pseudonymRekey';
-import { archiveKeyId, archivedPseudonym, importedPseudonym } from './pseudonyms';
+import { archiveKeyId, archivedPseudonym, importedPseudonym, type ArchivedRow } from './pseudonyms';
 import { decodeBinary } from './binary';
 import { importPayloadToServer } from './serverImport';
 import { remapPageBreaks } from '#lib/exam/pageBreaks';
@@ -42,19 +42,20 @@ import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import { loadAccountLogoBytes, restoreExamLogo, type ArchivedExamLogo } from '#lib/latex/logo';
 import { serverResultWriters } from '#lib/services/resultsMover';
 
-function describe(err: any): string {
-  return err?.message ?? String(err);
+function describe(err: unknown): string {
+  return (err as { message?: string } | null | undefined)?.message ?? String(err);
 }
 
 /** Re-seals an archived submission's scan and annotation under the live key. Current archives carry them decrypted (`scanBytes`); older ones carried the exporter's ciphertext, which opens only when the exporter was this very account; otherwise the scan is dropped and reported. */
 async function resealScans(
-  sub: any,
+  sub: ResultRow,
   key: CryptoKey,
   report: ArchiveReport,
   examLabel: string
 ): Promise<SubmissionRecord> {
   const { scanBytes, annotationBytes, ...rest } = sub;
-  const record: SubmissionRecord = { ...rest };
+  // The archive row carries the scan bytes decrypted; everything else is the stored record.
+  const record = { ...rest } as unknown as SubmissionRecord;
   // Sealed under the submission's id after the remap: the ciphertext is bound to it (AAD, issue #178).
   if (scanBytes instanceof Uint8Array) {
     const s = await sealScan(record.id, scanBytes, key);
@@ -184,9 +185,12 @@ export async function decryptArchive(
   }
 }
 
+/** A student or submission of the archive: always keyed to an exam, the rest as archived. */
+type ResultRow = ArchivedRow & { id: string; examId: string };
+
 type Pseudonym = { pseudonymHmac: string; pseudonymVersion: PseudonymVersion };
 
-const asList = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const asList = <T = ResultRow>(v: unknown): T[] => (Array.isArray(v) ? v : []);
 
 /** What the write phases of `applyArchive` share; built after the server import because `remap` reads its id map. */
 interface ApplyContext {
@@ -216,28 +220,28 @@ function skipForMissingExam(ctx: ApplyContext, archivedExamId: string, what: str
 }
 
 /** Old archives carry exam-level package lists (dropped in issue #272); read and ignored. */
-function dropRetiredPackages(exams: any[]): void {
+function dropRetiredPackages(exams: Array<ExamRecord & { accountLatexPackages?: unknown; latexPackages?: unknown }>): void {
   for (const exam of exams) {
     delete exam.accountLatexPackages;
     delete exam.latexPackages;
   }
 }
 
-async function mirrorExam(ctx: ApplyContext, exam: any): Promise<void> {
+async function mirrorExam(ctx: ApplyContext, exam: ExamRecord): Promise<void> {
   const { idMap, mcGroupIdMap, versionIdMap } = ctx.result;
   // Versions carry their own breaks; only a copy from before versions still has them on the exam.
   const breaks = exam.versions?.length ? { pageBreaks: undefined, versions: remapVersions(exam.versions, versionIdMap, idMap, mcGroupIdMap) } : { pageBreaks: remapPageBreaks(exam.pageBreaks, idMap, mcGroupIdMap) };
-  await db.exams.put(await encryptExam({ ...exam, id: ctx.remap(exam.id), ...breaks }, ctx.activeKey));
+  await db.exams.put(await encryptExam({ ...exam, id: ctx.remap(exam.id) as string, ...breaks }, ctx.activeKey));
 }
 
-async function mirrorExercise(ctx: ApplyContext, ex: any): Promise<void> {
+async function mirrorExercise(ctx: ApplyContext, ex: ExerciseRecord): Promise<void> {
   await db.exercises.put(
-    await encryptExercise({ ...ex, id: ctx.remap(ex.id), examId: ctx.remap(ex.examId) }, ctx.activeKey)
+    await encryptExercise({ ...ex, id: ctx.remap(ex.id) as string, examId: ctx.remap(ex.examId) }, ctx.activeKey)
   );
 }
 
 /** Mirrors the created exams and exercises into IndexedDB so the local cache is warm before the first refresh. */
-async function mirrorToLocalCache(ctx: ApplyContext, exams: any[], exercises: any[]): Promise<void> {
+async function mirrorToLocalCache(ctx: ApplyContext, exams: ExamRecord[], exercises: ExerciseRecord[]): Promise<void> {
   for (const exam of exams) {
     if (!ctx.result.createdExamIds.has(exam.id)) continue;
     await mirrorExam(ctx, exam); // NOSONAR: IndexedDB writes run in order
@@ -276,7 +280,7 @@ async function restoreLogos(ctx: ApplyContext): Promise<void> {
 }
 
 /** Keyed pseudonyms belong to one exam of one account: re-key into the target exam, the same way for students and their submissions, so the two stay linked (issue #177). All computed up front, in parallel. */
-async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<any, Pseudonym>> {
+async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<ResultRow, Pseudonym>> {
   const sameAccount = ctx.payload.keyId === archiveKeyId();
   const versions = new Map<string, Promise<PseudonymVersion>>();
   const versionOf = (examId: string) => {
@@ -284,7 +288,7 @@ async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<any, Pseudonym>> 
     return versions.get(examId)!;
   };
   const rekeyed = new Map<string, Promise<Pseudonym>>();
-  const pseudonymOf = (item: any): Promise<Pseudonym> => {
+  const pseudonymOf = (item: ResultRow): Promise<Pseudonym> => {
     const archived = `${item.examId}:${archivedPseudonym(item).value}`;
     if (!rekeyed.has(archived)) {
       const examId = ctx.remap(item.examId) as string;
@@ -294,27 +298,29 @@ async function rekeyPseudonyms(ctx: ApplyContext): Promise<Map<any, Pseudonym>> 
     }
     return rekeyed.get(archived)!;
   };
-  const resultRows = [...asList(ctx.payload.students), ...asList(ctx.payload.submissions)].filter((item: any) =>
+  const resultRows = [...asList(ctx.payload.students), ...asList(ctx.payload.submissions)].filter((item) =>
     examAvailable(ctx, item.examId)
   );
-  return new Map<any, Pseudonym>(
-    await Promise.all(resultRows.map(async (item: any) => [item, await pseudonymOf(item)] as const))
+  return new Map<ResultRow, Pseudonym>(
+    await Promise.all(resultRows.map(async (item) => [item, await pseudonymOf(item)] as const))
   );
 }
 
 /** The planned or scanned version of a result row under the id this import created it with (an exam kept as it was keeps its ids); nothing for rows without one. */
-function versionField(ctx: ApplyContext, item: any): { versionId?: string } {
+function versionField(ctx: ApplyContext, item: ResultRow): { versionId?: string } {
   return item.versionId ? { versionId: ctx.result.versionIdMap.get(item.versionId) ?? item.versionId } : {};
 }
 
-async function importStudent(ctx: ApplyContext, item: any, pseudonyms: Map<any, Pseudonym>): Promise<void> {
+async function importStudent(ctx: ApplyContext, item: ResultRow, pseudonyms: Map<ResultRow, Pseudonym>): Promise<void> {
   const { report, errors, decided, local, activeKey } = ctx;
   if (skipForMissingExam(ctx, item.examId, 'students')) return;
   const { pseudonymId: _legacy, ...archivedStudent } = item;
-  const student = { ...archivedStudent, ...pseudonyms.get(item), examId: ctx.remap(item.examId), ...versionField(ctx, item) };
+  const student = { ...archivedStudent, ...pseudonyms.get(item), examId: ctx.remap(item.examId) as string, ...versionField(ctx, item) };
   try {
-    if (local) await saveStudentEncrypted(student, activeKey);
-    else await serverResultWriters.student(student.examId, student, activeKey);
+    // The archive holds the student decrypted; the writers seal it.
+    const record = student as unknown as StudentRecord;
+    if (local) await saveStudentEncrypted(record, activeKey);
+    else await serverResultWriters.student(student.examId, record, activeKey);
     bump(report, 'students', decided.get(`${item.examId}:${archivedPseudonym(item).value}`) ?? 'created');
   } catch (err) {
     errors.push(`Student of exam ${ctx.labelOf(item.examId)}: ${describe(err)}`);
@@ -324,15 +330,15 @@ async function importStudent(ctx: ApplyContext, item: any, pseudonyms: Map<any, 
 
 async function importSubmission(
   ctx: ApplyContext,
-  item: any,
-  pseudonyms: Map<any, Pseudonym>,
+  item: ResultRow,
+  pseudonyms: Map<ResultRow, Pseudonym>,
   remapSubmission: (id: string) => string
 ): Promise<void> {
   const { report, errors, decided, local, activeKey } = ctx;
   if (skipForMissingExam(ctx, item.examId, 'submissions')) return;
   const { pseudonymHash: _legacy, ...archivedSub } = item;
   const sub = await resealScans(
-    { ...archivedSub, ...pseudonyms.get(item), id: remapSubmission(item.id), examId: ctx.remap(item.examId), ...versionField(ctx, item) },
+    { ...archivedSub, ...pseudonyms.get(item), id: remapSubmission(item.id), examId: ctx.remap(item.examId) as string, ...versionField(ctx, item) },
     activeKey,
     report,
     ctx.labelOf(item.examId)
@@ -355,7 +361,7 @@ function groupScores(
   remapSubmission: (id: string) => string,
   archivedExamBySubmission: Map<string, string>
 ): Map<string, ExerciseScoreRecord[]> {
-  const exerciseLabel = new Map<string, string>(asList(ctx.payload.exercises).map((e) => [e.id, e.name || e.title || e.id]));
+  const exerciseLabel = new Map<string, string>(asList<ExerciseRecord>(ctx.payload.exercises).map((e) => [e.id, e.name || e.title || e.id]));
   const bySubmission = new Map<string, ExerciseScoreRecord[]>();
   for (const score of ctx.payload.exerciseScores) {
     const submissionId = remapSubmission(score.submissionId);
@@ -414,7 +420,7 @@ async function importScoreGroup(
 /** Review threads follow their submission (issue #226); one per submission, so a re-import upserts. */
 async function importReviews(ctx: ApplyContext, remapSubmission: (id: string) => string, examOf: Map<string, string>): Promise<void> {
   const { report, errors, local, activeKey } = ctx;
-  for (const review of asList(ctx.payload.gradingReviews)) {
+  for (const review of asList<GradingReviewRecord>(ctx.payload.gradingReviews)) {
     const submissionId = remapSubmission(review.submissionId);
     const archivedExamId = examOf.get(submissionId);
     if (!archivedExamId) {
@@ -474,8 +480,8 @@ async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
   // An archive from before versions names none: "" is the default version, as in the exam mirror (`loadExam.ts`); undefined is no valid part of the link key.
   const versionOf = (id: string | undefined) => (id ? (versionIdMap.get(id) ?? id) : '');
   if (Array.isArray(payload.examMcGroups) && payload.examMcGroups.length > 0) {
-    const groupRecords = payload.examMcGroups.map((g: any) => {
-      const remappedExamId = remap(g.examId);
+    const groupRecords = payload.examMcGroups.map((g: ExamMcGroupRecord) => {
+      const remappedExamId = remap(g.examId) as string;
       // In server-backed modes the id is whatever the server minted; locally, a fresh one only when the exam itself was remapped.
       const groupId =
         mcGroupIdMap.get(g.id) ?? (remappedExamId === g.examId ? g.id : crypto.randomUUID());
@@ -487,10 +493,10 @@ async function mirrorExamStructure(ctx: ApplyContext): Promise<void> {
 
   if (Array.isArray(payload.exerciseExams) && payload.exerciseExams.length > 0) {
     await db.examExercises.bulkPut(
-      payload.exerciseExams.map((j: any) => ({
+      payload.exerciseExams.map((j: ExamExerciseRecord) => ({
         ...j,
-        examId: remap(j.examId),
-        exerciseId: remap(j.exerciseId),
+        examId: remap(j.examId) as string,
+        exerciseId: remap(j.exerciseId) as string,
         versionId: versionOf(j.versionId),
         mcGroupId: j.mcGroupId ? (mcGroupIdMap.get(j.mcGroupId) ?? j.mcGroupId) : undefined,
       }))
@@ -527,8 +533,8 @@ export async function applyArchive(
   // Exams and exercises are *created* under the importing account: saveExamEncrypted/ saveExerciseEncrypted go through repository.save(), which PATCHes ids the account doesn't own. importPayloadToServer() creates them instead and reports id substitutions.
   const errors: string[] = [];
 
-  const exams: any[] = Array.isArray(payload.exams) ? payload.exams : [];
-  const exercises: any[] = Array.isArray(payload.exercises) ? payload.exercises : [];
+  const exams: ExamRecord[] = Array.isArray(payload.exams) ? payload.exams : [];
+  const exercises: ExerciseRecord[] = Array.isArray(payload.exercises) ? payload.exercises : [];
   report.codeWithheld = payload.codeWithheld === true;
   const examLabel = new Map<string, string>(exams.map((e) => [e.id, e.title || e.id]));
 
@@ -576,13 +582,13 @@ export async function applyArchive(
 /** Decrypt and write in one call, without conflict resolution. For callers that can't present conflicts (tests, imports into an empty workspace); user-facing imports use `archiveService.openBgprojArchive()`. */
 /** Statistics of the imported exams (issue #238): rebuilt from imported results once, else the archived anonymous record stands in. */
 async function importStatistics(
-  payload: any,
+  payload: Record<string, unknown>,
   examAvailable: (archivedExamId: string) => boolean,
   remap: (id: string | undefined) => string | undefined,
   key: CryptoKey | null,
   errors: string[],
 ): Promise<void> {
-  const withResults = new Set<string>((Array.isArray(payload.submissions) ? payload.submissions : []).map((s: any) => s.examId));
+  const withResults = new Set<string>((Array.isArray(payload.submissions) ? payload.submissions : []).map((s: ResultRow) => s.examId));
   const archived = new Map<string, StatisticsSnapshot>((Array.isArray(payload.examStatistics) ? payload.examStatistics : []).map((r: StatisticsSnapshot) => [r.exam?.id, r]));
   const examIds = new Set<string>([...withResults, ...archived.keys()]);
   for (const archivedExamId of examIds) {

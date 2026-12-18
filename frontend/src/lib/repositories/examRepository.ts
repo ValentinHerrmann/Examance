@@ -1,6 +1,7 @@
 import type { CourseExamFields } from '#lib/courses/courseExamFields';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
+import type { ExamApi, ExamSummaryApi } from '#lib/api/schemas';
 import { db } from '#lib/db/db';
 import { deleteSubmissionRows } from '#lib/db/submissionRows';
 import { resultsAreLocal, storagePolicyStore } from '#lib/stores/storagePolicy';
@@ -22,11 +23,14 @@ export interface ExamStructure {
   mcGroups: ExamMcGroupRecord[];
 }
 
+/** The HTTP status of a thrown API error (undefined for anything else, e.g. a network failure). */
+const statusOf = (err: unknown): number | undefined => (err as { status?: number } | null)?.status;
+
 /** One create-only POST of an exam, queued on a transient failure. */
 async function postExam(created: Record<string, unknown>): Promise<void> {
   try {
     await api.post('/exams', created, { silentError: true });
-  } catch (err: any) {
+  } catch (err) {
     enqueueOrThrow(err, '/exams', 'POST', created);
   }
 }
@@ -40,17 +44,17 @@ function recreated(exam: ExamRecord, payload: Record<string, unknown>): Record<s
 export const examRepository = {
   /** An exam's exercise links and MC groups from the server; a failed read throws, since archive and export must never pack a stale or empty local mirror. */
   async getStructure(examId: string): Promise<ExamStructure> {
-    const remote = (await api.get<any>(`/exams/${examId}`, { silentError: true })) as any;
+    const remote = await api.get<ExamApi>(`/exams/${examId}`, { silentError: true });
     return {
-      links: (remote.exercises ?? []).map((e: any, idx: number) => ({
+      links: (remote.exercises ?? []).map((e, idx) => ({
         examId,
-        versionId: e.version_id,
+        versionId: e.version_id as string,
         exerciseId: e.id,
         orderIndex: e.order_index ?? idx + 1,
         mcGroupId: e.mc_group_id ?? undefined,
         subIndex: e.sub_index ?? undefined,
       })),
-      mcGroups: (remote.mc_groups ?? []).map((g: any, idx: number) => ({
+      mcGroups: (remote.mc_groups ?? []).map((g, idx) => ({
         id: g.id,
         examId,
         versionId: g.version_id,
@@ -66,9 +70,9 @@ export const examRepository = {
     if (!db.exams) return [];
     try {
       // silentError: hybrid falls back to the local copy; otherwise the caller reports the thrown error.
-      const rawList = await api.get<any[]>('/exams', { silentError: true });
+      const rawList = await api.get<ExamApi[]>('/exams', { silentError: true });
       return rawList.map(mapApiToExamRecord);
-    } catch (err: any) {
+    } catch (err) {
       if (policy.storageMode === 'hybrid') {
         const raw = await db.exams.toArray();
         return Promise.all(raw.map((e) => decryptExam(e, key)));
@@ -80,18 +84,18 @@ export const examRepository = {
 
   /** Every exam for overviews, without LaTeX, exercises and MC groups but with its counts (issue #414); a failed read throws, the caller falls back or reports it. */
   async getSummaries(): Promise<ExamSummary[]> {
-    const rawList = await api.get<any[]>('/exams/summaries', { silentError: true });
+    const rawList = await api.get<ExamSummaryApi[]>('/exams/summaries', { silentError: true });
     return rawList.map(mapApiToExamSummary);
   },
 
   async getById(id: string, key: CryptoKey | null): Promise<ExamRecord | undefined> {
     if (!db.exams) return undefined;
     try {
-      const raw = await api.get<any>(`/exams/${id}`, { silentError: true });
+      const raw = await api.get<ExamApi>(`/exams/${id}`, { silentError: true });
       return mapApiToExamRecord(raw);
-    } catch (err: any) {
+    } catch (err) {
       // Only "does not exist" is undefined; another failed read falls back to the local copy or throws.
-      if (err?.status === 404) return undefined;
+      if (statusOf(err) === 404) return undefined;
       const local = await this.getLocalById(id, key);
       if (local) return local;
       throw err;
@@ -99,12 +103,12 @@ export const examRepository = {
   },
 
   /** The exam and its exercises from one `GET /exams/{id}`, which embeds them (issue #414); exam undefined when it does not exist; `raw` is the response as sent, for the exam mirror. A failed read throws: the caller falls back to `getById` + `exerciseRepository.getByExamId`. */
-  async getWithExercises(id: string): Promise<{ exam: ExamRecord | undefined; exercises: ExerciseRecord[]; raw?: any }> {
+  async getWithExercises(id: string): Promise<{ exam: ExamRecord | undefined; exercises: ExerciseRecord[]; raw?: ExamApi }> {
     try {
-      const raw = await api.get<any>(`/exams/${id}`, { silentError: true });
+      const raw = await api.get<ExamApi>(`/exams/${id}`, { silentError: true });
       return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []), raw };
-    } catch (err: any) {
-      if (err?.status === 404) return { exam: undefined, exercises: [] };
+    } catch (err) {
+      if (statusOf(err) === 404) return { exam: undefined, exercises: [] };
       throw err;
     }
   },
@@ -120,7 +124,7 @@ export const examRepository = {
     const payload = { step_checks: checks };
     try {
       await api.patch(`/exams/${examId}`, payload, { silentError: true });
-    } catch (err: any) {
+    } catch (err) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
     emitExamChanged(examId);
@@ -131,7 +135,7 @@ export const examRepository = {
     const payload = { course_id: courseId, course: fields.course, klasse: fields.klasse, ...(fields.fach ? { fach: fields.fach } : {}), ...(fields.grade ? { grade: fields.grade } : {}) };
     try {
       await api.patch(`/exams/${examId}`, payload, { silentError: true });
-    } catch (err: any) {
+    } catch (err) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
     emitExamChanged(examId);
@@ -142,7 +146,7 @@ export const examRepository = {
     const payload = { is_favorite: flags.isFavorite, archived: flags.archived };
     try {
       await api.patch(`/exams/${examId}`, payload, { silentError: true });
-    } catch (err: any) {
+    } catch (err) {
       enqueueOrThrow(err, `/exams/${examId}`, 'PATCH', payload);
     }
     emitExamChanged(examId);
@@ -163,8 +167,8 @@ export const examRepository = {
       const patch = (await this.keepsExpiredDate(exam, key)) ? { ...payload, retention_until: undefined } : payload;
       try {
         await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
-      } catch (err: any) {
-        if (err?.status !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
+      } catch (err) {
+        if (statusOf(err) !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
         else await postExam(recreated(exam, payload));
       }
     } else {
@@ -178,7 +182,7 @@ export const examRepository = {
     const payload = { ...mapExamRecordToApi(exam), ...structure, ...NEW_EXAM };
     try {
       await api.post('/exams', payload, { silentError: true });
-    } catch (err: any) {
+    } catch (err) {
       enqueueOrThrow(err, '/exams', 'POST', payload);
     }
     emitExamChanged(exam.id);
@@ -186,7 +190,7 @@ export const examRepository = {
 
   /** Copies an exam's header, settings and exercise links (never its results) into a new exam. Online-only like the create flow's server round trip; returns the new exam. */
   async duplicate(id: string): Promise<ExamRecord> {
-    const raw = await api.post<any>(
+    const raw = await api.post<ExamApi>(
       `/exams/${id}/duplicate`,
       { retention_until: defaultRetentionUntil(Date.now(), retentionWindow()), ...NEW_EXAM },
       { silentError: true }
@@ -247,7 +251,7 @@ export const examRepository = {
     // Server first (F10): a refused delete throws before the local cascade, so nothing is gone on one side only.
     try {
       await api.delete(`/exams/${id}`, { silentError: true, headers });
-    } catch (err: any) {
+    } catch (err) {
       enqueueOrThrow(err, `/exams/${id}`, 'DELETE', undefined, headers);
     }
     await this.deleteLocalCascade(id, { group });

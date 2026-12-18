@@ -5,7 +5,22 @@ import { keyFromRaw, pseudonymBase } from '#lib/crypto/pseudonymKey';
 import { currentKeyId } from '#lib/services/keyEnvelopeService';
 import type { PseudonymVersion } from '#lib/db/schema';
 
-type Row = Record<string, any>;
+/** An archived student or submission row: the pseudonym fields every payload version may carry, the rest passes through untouched. */
+export interface ArchivedRow {
+  [field: string]: unknown;
+  id?: string;
+  examId?: string;
+  versionId?: string;
+  /** The exam the keyed value was derived for, when it differs from `examId`. */
+  keyedExamId?: string;
+  pseudonymHmac?: string;
+  pseudonymId?: string;
+  pseudonymHash?: string;
+  pseudonymVersion?: number;
+  pseudonymBase?: string;
+  pseudonymRaw?: string;
+}
+type Row = ArchivedRow;
 
 /** Names the data-key generation that keyed an archive's pseudonyms. */
 export function archiveKeyId(): string {
@@ -14,7 +29,7 @@ export function archiveKeyId(): string {
 
 /** A student's or submission's archived value and version, whatever payload version wrote it. */
 export function archivedPseudonym(row: Row): { value: string; version: PseudonymVersion } {
-  const value: string = row.pseudonymHmac ?? row.pseudonymId ?? row.pseudonymHash ?? '';
+  const value = row.pseudonymHmac ?? row.pseudonymId ?? row.pseudonymHash ?? '';
   return { value, version: row.pseudonymVersion === 2 ? 2 : 1 };
 }
 

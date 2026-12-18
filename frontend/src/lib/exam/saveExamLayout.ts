@@ -1,5 +1,6 @@
 /** Saves layout and print fields of an exam (Layout step, the Print step's booklet offset; issues #220, #272): PATCH on the server, then the sealed local copy. The one save path for these fields. */
 
+import type { ExamApi } from '#lib/api/schemas';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { saveExamEncrypted } from '#lib/db/dbEncryption';
@@ -45,7 +46,7 @@ export async function saveExamLayout(exam: ExamRecord, patch: ExamLayoutPatch): 
   for (const [field, value] of Object.entries(patch)) body[API_FIELDS[field as keyof typeof API_FIELDS]] = value;
   if (patch.extraNotes !== undefined) body.extra_notes = extraNotesToApi(patch.extraNotes);
   // silentError: the autosave status line and the Print step report the failure themselves.
-  const raw = await api.patch<unknown>(`/exams/${exam.id}`, body, { silentError: true });
+  const raw = await api.patch<ExamApi>(`/exams/${exam.id}`, body, { silentError: true });
   // The server's whole record, so fields another page saved meanwhile are not overwritten with this page's stale copy.
   const updated: ExamRecord = { ...exam, ...mapApiToExamRecord(raw) };
   await saveExamEncrypted(updated, get(sessionStore).sessionKey);

@@ -14,6 +14,7 @@
     "csp:headers": "node scripts/generate-csp-headers.mjs build",
     "csp:verify": "node scripts/verify-csp-headers.mjs build",
     "preview": "vite preview",
+    "api:types": "npx --yes openapi-typescript@7.13.0 ../docs/openapi.json -o src/lib/api/schema.d.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "eslint .",
