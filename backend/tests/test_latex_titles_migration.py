@@ -52,7 +52,8 @@ def test_prints_same_as_latex(values: list[str | None], expected: bool) -> None:
 def _schema(conn: sa.Connection) -> None:
     meta = sa.MetaData()
     sa.Table(
-        "exams", meta, sa.Column("id", sa.String, primary_key=True), sa.Column("extra_notes", sa.JSON),
+        "exams", meta, sa.Column("id", sa.String, primary_key=True), sa.Column("copied_from_exam_id", sa.String),
+        sa.Column("extra_notes", sa.JSON),
         *(sa.Column(f, sa.String) for f in _MIGRATION._HEADER_FIELDS),
     )
     sa.Table("exercises", meta, sa.Column("id", sa.String, primary_key=True), sa.Column("name", sa.String))
@@ -93,3 +94,15 @@ def test_upgrade_switches_on_only_exams_whose_titles_print_the_same(monkeypatch:
         )
         flags = _upgrade(conn, monkeypatch)
     assert flags == {"plain": False, "safe": True, "exercise": False, "group": False, "notes": False, "dated": True}
+
+
+def test_upgrade_leaves_fork_networks_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: the exam fingerprint covers the switch, so switching on a fork or its source showed updates and local changes nobody made."""
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        _schema(conn)
+        insert = sa.text("INSERT INTO exams (id, copied_from_exam_id, fach) VALUES (:id, :parent, :fach)")
+        for exam_id, parent in (("source", None), ("fork", "source"), ("alone", None)):
+            conn.execute(insert, {"id": exam_id, "parent": parent, "fach": r"\textbf{Informatik}"})
+        flags = _upgrade(conn, monkeypatch)
+    assert flags == {"source": False, "fork": False, "alone": True}

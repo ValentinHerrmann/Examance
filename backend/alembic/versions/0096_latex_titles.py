@@ -53,22 +53,29 @@ def _notes_texts(notes: Any) -> list[str | None]:
 
 
 def _picked_exams(bind: sa.engine.Connection) -> set[Any]:
-    exams = sa.table("exams", sa.column("id"), sa.column("extra_notes", sa.JSON), *(sa.column(f) for f in _HEADER_FIELDS))
+    exams = sa.table(
+        "exams", sa.column("id"), sa.column("copied_from_exam_id"), sa.column("extra_notes", sa.JSON),
+        *(sa.column(f) for f in _HEADER_FIELDS),
+    )
     versions = sa.table("exam_versions", sa.column("exam_id"), sa.column("datum"))
     links = sa.table("exam_exercises", sa.column("exam_id"), sa.column("exercise_id"))
     exercises = sa.table("exercises", sa.column("id"), sa.column("name"))
     groups = sa.table("exam_mc_groups", sa.column("exam_id"), sa.column("title"))
-    rows = bind.execute(sa.select(exams.c.id, exams.c.extra_notes, *(exams.c[f] for f in _HEADER_FIELDS))).all()
-    picked = {row[0] for row in rows if uses_latex(row[2:])}
+    rows = bind.execute(
+        sa.select(exams.c.id, exams.c.copied_from_exam_id, exams.c.extra_notes, *(exams.c[f] for f in _HEADER_FIELDS))
+    ).all()
+    picked = {row[0] for row in rows if uses_latex(row[3:])}
     for exam_id, datum in bind.execute(sa.select(versions.c.exam_id, versions.c.datum).where(versions.c.datum.is_not(None))).all():
         if uses_latex([datum]):
             picked.add(exam_id)
     # The switch also turns exercise titles, MC group titles and the writing space's texts into LaTeX: only when that changes nothing.
-    unsafe = {row[0] for row in rows if not prints_same_as_latex(_notes_texts(row[1]))}
+    kept_off = {row[0] for row in rows if not prints_same_as_latex(_notes_texts(row[2]))}
+    # The exam fingerprint covers the switch: forks and their sources stay off, so no stored synced_fingerprint goes stale.
+    kept_off |= {row[0] for row in rows if row[1] is not None} | {row[1] for row in rows if row[1] is not None}
     titles = sa.select(links.c.exam_id, exercises.c.name).join(exercises, exercises.c.id == links.c.exercise_id)
-    unsafe |= {exam_id for exam_id, name in bind.execute(titles).all() if not prints_same_as_latex([name])}
-    unsafe |= {exam_id for exam_id, title in bind.execute(sa.select(groups.c.exam_id, groups.c.title)).all() if not prints_same_as_latex([title])}
-    return picked - unsafe
+    kept_off |= {exam_id for exam_id, name in bind.execute(titles).all() if not prints_same_as_latex([name])}
+    kept_off |= {exam_id for exam_id, title in bind.execute(sa.select(groups.c.exam_id, groups.c.title)).all() if not prints_same_as_latex([title])}
+    return picked - kept_off
 
 
 def upgrade() -> None:
