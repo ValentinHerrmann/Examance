@@ -300,8 +300,8 @@ def _waits_for_parent(report: RestoreReport, seen: int) -> bool:
     return any(s["reason"] in _WAITS_FOR_PARENT for s in report.skipped[seen:])
 
 
-def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> None:
-    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again."""
+def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) -> set[str]:
+    """Shrink a kept entry to its waiting rows, so a later erase or restore never touches what is live again; returns the scan refs it lets go."""
     rows: dict[str, list[dict[str, Any]]] = left["rows"]
     fills: list[dict[str, Any]] = left["fills"]
     item.payload = zlib.compress(
@@ -311,7 +311,9 @@ def _keep_waiting(item: TrashItem, doc: dict[str, Any], left: dict[str, Any]) ->
     for fill in fills:
         counts[fill["table"]] = counts.get(fill["table"], 0) + 1
     item.label = {**(item.label or {}), "counts": counts}
+    before = set(item.blob_refs or [])
     item.blob_refs = sorted({r["scan_path"] for r in rows.get("scan_submissions", []) if r.get("scan_path")})
+    return before - set(item.blob_refs)
 
 
 def _restores_course_details(docs: list[dict[str, Any]]) -> bool:
@@ -358,9 +360,14 @@ async def restore(
                 waiting.setdefault(index, {"rows": {}, "fills": []})["fills"].append(fill)
     await db.flush()
     # An entry with rows still waiting for their parent stays until purge_after, holding only those rows (issue #475).
+    released: set[str] = set()
     for index, left in waiting.items():
-        _keep_waiting(items[index], docs[index], left)
-    await purge(db, [item for index, item in enumerate(items) if index not in waiting], restored=True)
+        released |= _keep_waiting(items[index], docs[index], left)
+    erased = [item for index, item in enumerate(items) if index not in waiting]
+    # Scans of rows that never come back (e.g. pseudonym_changed) go like an erased entry's, unless restored or kept elsewhere.
+    released -= {ref for item in erased for ref in (item.blob_refs or [])}
+    await _release_blobs(db, released, {item.id for item in erased})
+    await purge(db, erased, restored=True)
     await audit_svc.log(db, request, teacher, "TRASH_RESTORED", group_id)
     return report
 
@@ -381,16 +388,21 @@ async def _still_referenced(db: AsyncSession, refs: set[str], leaving: set[uuid.
     return {r for r in refs if r in live or r in kept}
 
 
+async def _release_blobs(db: AsyncSession, refs: set[str], leaving: set[uuid.UUID]) -> None:
+    """Delete *refs* after the commit unless a live row or an entry outside *leaving* still points at them."""
+    if not refs:
+        return
+    await db.flush()
+    for ref in refs - await _still_referenced(db, refs, leaving):
+        blob_store.delete_after_commit(db, ref)
+
+
 async def purge(db: AsyncSession, items: Sequence[TrashItem], *, restored: bool = False) -> None:
     """Erase entries now; their scan files go after the commit unless a live row or another entry still points at them. Exams erased for good (not *restored*) take their unkept statistics along."""
     if not items:
         return
     ids = {item.id for item in items}
-    refs = {ref for item in items for ref in (item.blob_refs or [])}
-    if refs:
-        await db.flush()
-        for ref in refs - await _still_referenced(db, refs, ids):
-            blob_store.delete_after_commit(db, ref)
+    await _release_blobs(db, {ref for item in items for ref in (item.blob_refs or [])}, ids)
     if not restored:
         gone = {i.exam_id for i in items if i.kind == "exam" and i.exam_id is not None}
         # An exam that is live again (a kept entry after a partial restore) keeps its statistics.

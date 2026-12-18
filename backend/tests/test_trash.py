@@ -353,6 +353,34 @@ async def test_trash_keeps_scan_files_until_the_entry_is_erased(
     assert ref not in {r for r, _ in blob_store.iter_refs("scans")}
 
 
+async def test_partial_restore_lets_go_of_scans_that_never_come_back(
+    client: AsyncClient, db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a kept entry dropped the scan refs of rows skipped for good without deleting the files."""
+    monkeypatch.setattr(settings, "BLOB_STORAGE_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "BLOB_STORAGE_BACKEND", "fs")
+    blob_store.init()
+    exam_id, exercise_id, sub_id = await _exam_with_submission(client, db, unique_email("trash-kept-blob"))
+    await _score(client, exam_id, sub_id, exercise_id)
+    ref = await db.scalar(select(ScanSubmission.scan_path).where(ScanSubmission.id == uuid.UUID(sub_id)))
+    assert ref is not None
+    assert (await client.delete(f"/api/v1/exams/{exam_id}/students/{'a' * 64}")).status_code == 204
+    exam = await db.scalar(select(Exam).where(Exam.id == uuid.UUID(exam_id)))
+    assert exam is not None
+    exam.pseudonym_version += 1
+    await db.commit()
+
+    (group,) = await _groups(client)
+    body = (await client.post(f"/api/v1/trash/{group['group_id']}/restore")).json()
+    assert "pseudonym_changed" in {s["reason"] for s in body["skipped"]}
+    assert "parent_missing" in {s["reason"] for s in body["skipped"]}
+    (kept,) = await _groups(client)
+    assert kept["group_id"] == group["group_id"]
+    db.expire_all()
+    assert ref not in await trash.all_blob_refs(db)
+    assert ref not in {r for r, _ in blob_store.iter_refs("scans")}
+
+
 async def test_gdpr_erasure_also_erases_the_students_trash_entries(
     client: AsyncClient, db: AsyncSession
 ) -> None:
