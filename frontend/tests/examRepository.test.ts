@@ -229,7 +229,6 @@ describe('examRepository mapping & saving', () => {
   it('leaves the stored expired retention date out of the PATCH, and keeps a valid one', async () => {
     (api.patch as any).mockResolvedValue({ status: 'ok' });
     const exam: ExamRecord = { id: 'exam-old', teacherId: 't-1', title: 'Old', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
-    (db.exams.get as any).mockResolvedValueOnce(exam);
 
     await examRepository.save(exam, null);
     const sent = (api.patch as any).mock.calls[0][1];
@@ -241,14 +240,16 @@ describe('examRepository mapping & saving', () => {
     expect((api.patch as any).mock.calls[1][1].retention_until).toBe(valid);
   });
 
-  // Regression (#466): a newly typed out-of-window date was dropped silently instead of letting the server refuse it.
-  it('sends an out-of-window date the exam did not have before', async () => {
+  // Regression: the expired date was left out only when this browser's copy held the same date, so a save without that copy answered 422.
+  it('leaves an expired date out whatever this browser holds', async () => {
     (api.patch as any).mockResolvedValue({ status: 'ok' });
-    const exam: ExamRecord = { id: 'exam-new-date', teacherId: 't-1', title: 'Typed', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
-    (db.exams.get as any).mockResolvedValueOnce({ ...exam, retentionUntil: '2099-01-01' });
-
+    const exam: ExamRecord = { id: 'exam-no-copy', teacherId: 't-1', title: 'Elsewhere', retentionUntil: '2020-01-01', compilationStatus: 'pending', createdAt: '2019-01-01T00:00:00.000Z' };
+    (db.exams.get as any).mockResolvedValueOnce(undefined);
     await examRepository.save(exam, null);
-    expect((api.patch as any).mock.calls[0][1].retention_until).toBe('2020-01-01');
+    (db.exams.get as any).mockResolvedValueOnce({ ...exam, retentionUntil: '2019-06-01' });
+    await examRepository.save(exam, null);
+
+    expect((api.patch as any).mock.calls.map((call: any[]) => call[1].retention_until)).toEqual([undefined, undefined]);
   });
 
   // Regression (#466): the create fallback after a 404 sent the expired date and was refused.
