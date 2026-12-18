@@ -2,6 +2,7 @@
 import { enlargedPageFactor } from '#lib/scan/scanViewport';
 import { isUnconfirmedAgentStroke } from '#lib/grading/agentSuggestions';
 import type { ToolType, VectorStroke } from '#lib/grading/gradingStore';
+import { round1 } from '#lib/utils/decimals';
 
 /** Stroke pixels per A4 point: the grading viewer and the graded PDF render scans at pdf.js scale 2. */
 const RENDER_SCALE = 2;
@@ -31,7 +32,6 @@ export type Mark =
   | { tool: 'text'; page: number; x: number; y: number; text: string; size?: number }
   | { tool: (typeof LINE_TOOLS)[number]; page: number; points: { x: number; y: number }[] };
 
-const round1 = (v: number) => Math.round(v * 10) / 10;
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export interface MarkTarget {

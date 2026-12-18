@@ -10,6 +10,7 @@ import { resultsAreLocal } from '#lib/stores/storagePolicy';
 import { sessionStore } from '#lib/stores/session';
 import { flushOfflineQueue, offlineQueue, rewriteQueued, withQueueHeld } from '#lib/services/offlineQueue';
 import { safeLocalStorage } from '#lib/utils/storage';
+import { bytesEqual } from '#lib/utils/bytes';
 
 /** Taken by the re-key and by the results mover, so they never interleave. */
 export const REKEY_LOCK = 'examance-pseudonym-rekey';
@@ -117,11 +118,6 @@ export async function rekeyServerExam(examId: string): Promise<boolean> {
 
 const identityScore = (s: StudentRecord) => [s.studentName, s.studentNumber, s.fallbackCode].filter(Boolean).length;
 
-function sameBytes(a?: Uint8Array, b?: Uint8Array): boolean {
-  if (!a || !b) return a === b;
-  return a.byteLength === b.byteLength && a.every((v, i) => v === b[i]);
-}
-
 class Changed extends Error {}
 
 /** One student out of the rows that collapse onto key `k` (a raw row and a hash row of the same pupil): the one with the most identity, keyed and sealed with its raw and base value. Null when all rows are keyed already. */
@@ -175,7 +171,7 @@ async function rekeyLocalExam(examId: string, key: CryptoKey): Promise<boolean> 
     await db.transaction('rw', [db.examStudents, db.submissions], async () => {
       // Compare-and-swap: every row must still be exactly as read.
       const now = await db.examStudents.bulkGet(studentRows.map((r) => [r.examId, r.pseudonymHmac]));
-      if (now.some((row, i) => !row || !sameBytes(row.payloadCt, studentRows[i].payloadCt))) throw new Changed();
+      if (now.some((row, i) => !row || !bytesEqual(row.payloadCt, studentRows[i].payloadCt))) throw new Changed();
       await db.examStudents.bulkDelete(merged.flatMap((m) => m.replaced));
       await db.examStudents.bulkPut(merged.map((m) => m.sealed));
       // Submissions are bound to their id, not to the pseudonym: renaming the plain column needs no re-seal.

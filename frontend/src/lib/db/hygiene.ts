@@ -138,13 +138,6 @@ export function registerHygieneListeners(): void {
   ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
   isUnlocked.subscribe((unlocked) => (unlocked ? arm() : disarm()));
 
-  // Inactivity timeout — lock session on timeout (data remains safe encrypted at rest)
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      // Intentionally do not wipe DB on tab switch; encryption-at-rest secures data
-    }
-  });
-
   window.addEventListener('beforeunload', (event) => {
     const session = get(sessionStore);
     if (session.isDirty) {

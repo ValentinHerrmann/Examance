@@ -1,6 +1,7 @@
 /** Weighted averages of the gradebook (issue #375): items within a category by their weight, categories by theirs, per term or the whole year. Two decimals for display, never rounded to a final grade. Pure. */
 import type { GradeItemRecord, GradingScheme } from '#lib/db/schema';
 import { itemCategory, itemTerm } from './schemes';
+import { meanOf } from '#lib/utils/mean';
 
 /** A student's value on an item in the course's scale, or null when there is none that counts. */
 export type ValueOf = (itemId: string, studentId: string) => number | null;
@@ -44,6 +45,5 @@ export function studentAverages(scheme: GradingScheme, items: readonly GradeItem
 
 /** The class average of one item over the students given. */
 export function itemAverage(itemId: string, studentIds: readonly string[], valueOf: ValueOf): number | null {
-  const values = studentIds.map((id) => valueOf(itemId, id)).filter((v): v is number => v !== null);
-  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  return meanOf(studentIds.map((id) => valueOf(itemId, id)));
 }

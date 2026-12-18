@@ -6,6 +6,7 @@
  * {id, type:'page', page, drawable, bitmap, width, height} per typeset page and {id, type:'pages-done', count} (drawn pages, issue #352); and asks
  * {type:'tree-request', reqId, kind, path?} for TeX Live files, which the main thread fetches through the authenticated API client.
  */
+import { errorText } from "#lib/utils/errorText";
 import { DEFAULT_MEMORY_BUDGET, EngineUnavailableError } from './engine/engine';
 import { idb, type TreeManifest, type TreeSource } from './engine/tree';
 import { createEngineHost, inflateAndVerify, parseEngineSums, type CompileRequest, type FormatCache } from './engine/host';
@@ -186,7 +187,7 @@ self.onmessage = (e: MessageEvent) => {
     } catch (err) {
       // The engine is in an unknown state: drop the session, so the next compile starts clean (the old resetRunner rule).
       if (req.session) host().dropSession(req.session);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorText(err);
       // A throw is the engine failing (boot, download, crash), never the document: the main thread may compile it on the server instead.
       self.postMessage({ id: req.id, success: false, error: message, engineFailed: true, unavailable: err instanceof EngineUnavailableError });
     }

@@ -322,8 +322,8 @@
     try {
       const copy = await examRepository.duplicate(exam.id);
       await goto(`/exam/${copy.id}`);
-    } catch (err: any) {
-      duplicateError = translate('dashboard.duplicateFailed', { message: err?.message ?? '' });
+    } catch (err) {
+      duplicateError = translate('dashboard.duplicateFailed', { message: (err as Error | undefined)?.message ?? '' });
     } finally {
       duplicatingExamId = null;
     }

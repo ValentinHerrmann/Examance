@@ -34,7 +34,7 @@ describe('renderPdfPages', () => {
       if (tag === 'canvas') created.push(el as HTMLCanvasElement);
       return el;
     });
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as unknown as CanvasRenderingContext2D);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,');
     const page = {
       getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }),
@@ -56,5 +56,22 @@ describe('renderPdfPages', () => {
     expect(created).toHaveLength(3);
     for (const canvas of created) expect([canvas.width, canvas.height]).toEqual([0, 0]);
     expect(maxRendering).toBe(1);
+  });
+});
+
+// Regression: a page without a 2D context is skipped by the MC re-read (null), and the pdf.js page is cleaned up on every path.
+describe('renderScanPage', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('returns null without a 2D context and still cleans up the page', async () => {
+    const { renderScanPage } = await import('../src/lib/grading/mcRerun');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const cleanup = vi.fn();
+    const render = vi.fn();
+    const page = { getViewport: ({ scale }: { scale: number }) => ({ width: 595 * scale, height: 842 * scale }), render, cleanup };
+    const doc = { getPage: async () => page } as unknown as Parameters<typeof renderScanPage>[0];
+    await expect(renderScanPage(doc, 1, 1)).resolves.toBeNull();
+    expect(render).not.toHaveBeenCalled();
+    expect(cleanup).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Criterion sheets (issue #387, docs/dev/criterion_sheets.md): the account's library for presentations and projects, and the sheets other accounts share (copy and resync). */
   import { onMount, untrack } from "svelte";
   import { faClipboardList, faCodeBranch } from "@fortawesome/free-solid-svg-icons";
@@ -51,7 +52,6 @@
   let sharingOn = $derived(!!$capabilitiesStore?.features.exercise_sharing);
   let sorted = $derived(own ? [...own].sort((a, b) => compareText(a.name, b.name)) : []);
 
-  const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   async function refresh() {
     loadError = "";
@@ -60,7 +60,7 @@
       sharedRead = sharingOn;
       shared = sharingOn ? await listSharedCriterionSheets() : [];
     } catch (err) {
-      loadError = message(err);
+      loadError = errorText(err);
     }
   }
 
@@ -86,7 +86,7 @@
     try {
       await work();
     } catch (err) {
-      actionError = message(err);
+      actionError = errorText(err);
     } finally {
       busy = false;
     }

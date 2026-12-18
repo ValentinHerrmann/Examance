@@ -4,6 +4,7 @@ import type { ExerciseRecord, ExerciseScoreRecord } from '#lib/db/schema';
 import { buildSubLabelMap } from '#lib/grading/mcGroupLabels';
 import { exerciseParts, partOverrideKey } from '#lib/grading/partScores';
 import type { ReviewItem } from './shareCrypto';
+import { isoDay } from '#lib/utils/isoDay';
 
 export const DAY_MS = 86_400_000;
 /** Objections close this long before the link expires, so the server's own expiry (set a moment later) never undercuts them. */
@@ -44,7 +45,7 @@ export function reviewDeadline(date: string, expiryDays: number, now = new Date(
 /** `YYYY-MM-DD` of the local day *days* from *now*, for the date input. */
 export function dateInputValue(days: number, now = new Date()): string {
   const d = new Date(now.getTime() + days * DAY_MS);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return isoDay(d);
 }
 
 /** Whether *date* (`YYYY-MM-DD`) is today or later and not after the link's expiry day. */

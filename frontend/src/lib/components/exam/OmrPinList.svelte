@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The answer-sheet layouts pinned when the exam was printed (issue #239): scans of the printed sheets are read with them.
   import { faThumbtack } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -31,7 +32,7 @@
       await onRemove(removing.hash);
       removing = null;
     } catch (err) {
-      removeError = err instanceof Error ? err.message : String(err);
+      removeError = errorText(err);
     } finally {
       busy = false;
     }

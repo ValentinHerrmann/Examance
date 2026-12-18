@@ -35,7 +35,6 @@ exam_router = APIRouter(
 )
 
 
-
 def _to_response(row: GradingReview) -> GradingReviewResponse:
     return GradingReviewResponse(
         id=row.id,

@@ -1,6 +1,6 @@
 /** PDF pages as images plus their link rects (issue #272: the Layout step's sample): small thumbnails of every page, one page at the width it is shown at, and pages cut down to their content (issue #237). */
 
-import { releaseCanvas } from '#lib/utils/canvas';
+import { releaseCanvas, renderPageToCanvas } from '#lib/utils/canvas';
 import { loadPdfjs } from '#lib/pdf/pdfjs';
 
 const MM_PER_PT = 25.4 / 72;
@@ -28,12 +28,7 @@ async function withDocument<T>(bytes: Uint8Array, work: (doc: any) => Promise<T>
 }
 
 async function pageToCanvas(page: any, scale: number): Promise<HTMLCanvasElement> {
-  const viewport = page.getViewport({ scale });
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  await page.render({ canvasContext: canvas.getContext('2d')!, canvas, viewport } as any).promise;
-  return canvas;
+  return renderPageToCanvas(page, page.getViewport({ scale }), true);
 }
 
 async function pageToUrl(page: any, scale: number): Promise<string> {

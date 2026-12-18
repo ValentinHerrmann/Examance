@@ -1,5 +1,5 @@
 /** Re-reading the MC answers of stored scans (issue #32): the verify page's re-run and a submission's version change, each submission with its own version's templates (issues #239, #339, #348). */
-import { releaseCanvas } from "#lib/utils/canvas";
+import { NoCanvasContextError, renderPageToImageData } from "#lib/utils/canvas";
 import { buildOmrScoreRecord, mergeRedetectionIntoVerified } from "#lib/grading/omrResult";
 import { isAgentSuggestion, isScoreReviewed } from "#lib/grading/agentSuggestions";
 import { readWithTemplates, withTemplate, type OmrTemplateCandidate } from "#lib/grading/omrTemplateChoice";
@@ -97,20 +97,17 @@ const hasBoxes = (templates: readonly OmrTemplateCandidate[], pageNum: number) =
     return p && (p.bubbles.length > 0 || p.fiducials.length > 0);
   });
 
-/** One stored scan page rendered at *scanScale* (as the upload read it); null without a 2D context. */
+/** One stored scan page rendered at *scanScale* (as the upload read it); null without a 2D context, and the caller skips the page. */
 export async function renderScanPage(pdfDoc: PDFDocumentProxy, pageNum: number, scanScale: number): Promise<ImageData | null> {
   const pdfPage = await pdfDoc.getPage(pageNum);
-  const viewport = scanViewport(pdfPage, scanScale);
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  await pdfPage.render({ canvas, canvasContext: ctx, viewport }).promise;
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  releaseCanvas(canvas);
-  pdfPage.cleanup();
-  return imageData;
+  try {
+    return await renderPageToImageData(pdfPage, scanViewport(pdfPage, scanScale));
+  } catch (error) {
+    if (error instanceof NoCanvasContextError) return null;
+    throw error;
+  } finally {
+    pdfPage.cleanup();
+  }
 }
 
 /** The rows one re-read page changes: hand-typed scores stay, verified rows only take the fresh detection. */

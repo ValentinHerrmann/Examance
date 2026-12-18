@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import { onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
@@ -48,7 +49,7 @@
     onSaved(updated);
   }
 
-  const autosave = createAutosave({ run: save, message: (err: any) => translate("exam.page.metadata.saveFailed", { message: err?.message ?? String(err) }) });
+  const autosave = createAutosave({ run: save, message: (err: unknown) => translate("exam.page.metadata.saveFailed", { message: errorText(err) }) });
 
   // Leaving the page still saves the last edit.
   onDestroy(() => autosave.dispose());

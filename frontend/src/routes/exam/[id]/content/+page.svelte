@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The Exam step (issue #212): arrange exercises and MC groups and check them in the preview, on one page; the look of the sheet is the Layout step (issue #272).
   import { page } from "$app/state";
   import { untrack } from "svelte";
@@ -22,7 +23,7 @@
   import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
   import { loadExamData, loadLibraryExercises, type ExamLoadTarget } from "#lib/exam/loadExam";
   import { api } from "#lib/api/client";
-  import { sessionStore, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, awaitSessionReady } from "#lib/stores/session";
   import { minWidth } from "#lib/stores/viewport";
   import { takeUrlParam } from "#lib/utils/urlToken";
   import ExerciseList from "#lib/components/exam/ExerciseList.svelte";
@@ -90,7 +91,7 @@
     const isStale = () => seq !== loadSeq;
     const key = get(sessionStore).sessionKey;
     try {
-      if (!(await loadExamData(id, { key, authenticated: $isAuthenticated, isStale }, loadTarget))) return;
+      if (!(await loadExamData(id, { key, isStale }, loadTarget))) return;
       if (exam) adoptVersions(exam, loadedLinks.exercises, loadedLinks.mcGroups, page.url.searchParams.get("v"));
       const library = await loadLibraryExercises(key);
       if (library) libraryExercises = library;
@@ -98,7 +99,7 @@
     } catch (err) {
       console.error("Failed to load exam from DB:", err);
       // Without a message the preview would spin forever.
-      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: err instanceof Error ? err.message : String(err) });
+      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: errorText(err) });
     }
   }
 
@@ -199,7 +200,7 @@
         return;
       }
     } catch (err) {
-      versionError = err instanceof Error ? err.message : String(err);
+      versionError = errorText(err);
       return;
     }
     const rest = versionsOf(exam).filter((v) => v.id !== version.id);

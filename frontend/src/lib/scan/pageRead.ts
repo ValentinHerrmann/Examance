@@ -1,12 +1,13 @@
 /** Rendering and QR decoding of one uploaded scan page for `ingest.ts`; a page the QR reader failed on is told apart from a page without a code. */
+import { errorText } from "#lib/utils/errorText";
 import { releaseCanvas } from "#lib/utils/canvas";
-import type { PageViewport, PDFPageProxy } from "pdfjs-dist";
+import type { PDFPageProxy } from "pdfjs-dist";
 import type { QrWorkerRequest, QrWorkerResponse } from "#lib/workers/qrWorker";
 
 /** The QR reader itself failed (worker crash, WASM not loaded): the page's student is unknown, never "no code on this page". */
 export class QrDecodeFailed extends Error {
   constructor(cause: unknown) {
-    super(`QR decoding failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    super(`QR decoding failed: ${errorText(cause)}`, { cause });
     this.name = "QrDecodeFailed";
   }
 }
@@ -15,19 +16,6 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("No 2D canvas context");
   return ctx;
-}
-
-export async function renderPage(page: PDFPageProxy, viewport: PageViewport): Promise<ImageData> {
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  try {
-    const ctx = context2d(canvas);
-    await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-    return ctx.getImageData(0, 0, canvas.width, canvas.height);
-  } finally {
-    releaseCanvas(canvas);
-  }
 }
 
 /** Where a page code can sit, as fractions of an A4 page with a margin for skewed scans: 75.5-89.5 mm from the cut side (77-91 mm on sheets printed before issue #227), 6-20 mm from the top (Schulaufgabe.sty section 11, lib/qr/cutCorner.ts PAGE_CODE). */

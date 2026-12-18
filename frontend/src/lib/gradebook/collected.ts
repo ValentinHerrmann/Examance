@@ -5,6 +5,7 @@ import { getPresetCutoffs } from '#lib/analytics/gradingKey';
 import { keyFor, percentToScale } from './scales';
 import { newGradeItem } from './sheetUse';
 import { today as todayIso } from '#lib/courses/enrolment';
+import { round1 } from '#lib/utils/decimals';
 
 export type CollectedPreset = 'count' | 'drop' | 'dropBonus' | 'halfBonus' | 'ifBetter';
 
@@ -164,7 +165,7 @@ export function lateJoiners(enrolments: readonly Pick<EnrolmentRecord, 'studentI
 export function collectedValues(item: GradeItemRecord, scheme: Pick<GradingScheme, 'scale'>, data: StudentData & { override?: boolean; value?: number }, today: string = todayIso(), joinedOn?: string): { percent?: number; value?: number } {
   if (!item.collected) return {};
   const { percent } = collectedResult(item.collected, data, today, joinedOn);
-  const rounded = percent === null ? undefined : Math.round(percent * 10) / 10;
+  const rounded = percent === null ? undefined : round1(percent);
   return { percent: rounded, value: data?.override ? data.value : collectedGrade(percent, item, scheme) };
 }
 

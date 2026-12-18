@@ -18,6 +18,7 @@ import { loadTarget, pinnedLayout, readScan, writeLayer } from '../scanAccess';
 import { answer, READ_TOOL } from './common';
 import { blockedBy, blockedPart, CHANGED_MEANWHILE, keepConfirmedParts, writeAgentRows } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
+import { errorText } from '#lib/utils/errorText';
 
 /** Stamp meanings for the agent, with the points the app counts for them (`autoScore.ts`). */
 const STAMP_HELP = 'Stamps: check_full +1, check_half +0.5, check_quarter +0.25 points; minus_full -1, minus_half -0.5, minus_quarter -0.25; wrong ("f", an error), missing (something is missing), wf (Wiederholungsfehler: the same error again), ff (Folgefehler: a follow-up error from an earlier mistake), question ("?": unclear or questionable, for the teacher to look at) count nothing.';
@@ -112,7 +113,7 @@ async function inkCheck(ctx: StudentContext, pdf: Uint8Array, pages: PagePixels[
     for (const [page, raster] of rasters) maps.set(page, inkMap(raster, clearRects(found.layout, page, pages[page - 1])));
     return { warnings: inkWarnings(placed, pages, maps, found.layout), maps, ink_check: 'done' };
   } catch (err) {
-    return { warnings: [], maps, ink_check: `failed (${err instanceof Error ? err.message : String(err)}); check the writing on scan_preview` };
+    return { warnings: [], maps, ink_check: `failed (${errorText(err)}); check the writing on scan_preview` };
   }
 }
 
@@ -215,7 +216,7 @@ export function registerAnnotationTools(ctx: StudentContext): void {
         try {
           checkTarget(own, rows, ex.id, args.part);
         } catch (err) {
-          throw graded(err instanceof Error ? err.message : String(err));
+          throw graded(errorText(err));
         }
         const existing = rows.find((r) => r.exerciseId === ex.id);
         const row = rowFromMarks(ex, layer, existing, sub.id, { note: args.note, sure: args.confidence === 'sure' });

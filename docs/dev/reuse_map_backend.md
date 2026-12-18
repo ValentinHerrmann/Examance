@@ -13,6 +13,13 @@ Before writing a service, endpoint or helper, grep this file; add every new shar
 - SHA-256 hex of a token, key or content (`sha256_hex`), naive SQLite timestamps as UTC (`aware`, None stays None), affected rows of a DML result (`rowcount`) → `services/tokens.py` (issue #489); never `hashlib.sha256(...).hexdigest()` or `getattr(res, "rowcount", 0)` inline.
 - Notice mails without extra state (registrations, layout reports, proposals): the quiet-period throttle `announced_recently` and the approved admins' `admin_addresses` → `services/notice_throttle.py`.
 - Audit entries and the client IP → `services/audit.py` (`log`, `client_ip`).
+- Password hashing and verification → `services/crypto.py`; in a request always the `_async` variants (`hash_password_async`, `verify_password_async`, Argon2 runs off the event loop), `hash_ip` for audit addresses.
+- Token encode/decode with algorithm pinning (access, refresh, pending) → `services/jwt.py` (`create_access_token`, `create_refresh_token`, `decode_token`); never `jwt.encode` inline.
+- Second factors → TOTP and backup codes only through `services/mfa.py` (the one caller of the secret boundary); which factors an account has, and the two-factor rule → `services/auth_policy.py`; confirming a factor again for a sensitive action → `services/step_up.py` `confirm_factor` (failures count toward the throttle).
+- Per-account sign-in lockout → `services/login_throttle.py` (`assert_not_locked`, `register_failure`, `register_success`); single-use sign-in tokens → `services/pending_token.py`.
+- Agent tokens (issue #361) → `services/agent_tokens.py` (`mint`, `authenticate`, `effective_scopes`); never log a token or part of it.
+- Per-exam pseudonym version guard and the SHA-256 to HMAC rename → `services/pseudonyms.py` (`require_pseudonym_version`, `rekey`).
+- Large blobs on disk or an rclone mount → `services/blob_store.py` (`put`, `get`, `delete_sync`; the DB keeps the relative ref; `docs/dev/storage_partitions.md`); scans go through `scan_storage.py` on top of it.
 - Uploads → `services/blob_validation.check_upload`.
 - A cached value that is expensive to build and read from threads (manifests walked on first use) → `services/locked_cache.py` `locked_cache` (`lru_cache` plus a lock, so a cold burst builds it once); blocking file work in async code whose cleanup must not race it on cancellation → `services/texrunner.py` `_to_thread_settled`.
 - Artemis calls → only `services/artemis.py` (allow-listed hosts, `_get_json` for reads: `list_students`, `list_quizzes`, `exercise_scores`); reads go on `routers/integrations.py` `read_router` (no `result_delivery` switch), sends on `router` (`docs/dev/result_sharing.md`).

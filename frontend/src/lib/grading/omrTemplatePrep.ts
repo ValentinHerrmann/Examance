@@ -1,4 +1,3 @@
-import { get } from "svelte/store";
 import { effectiveRedoRect } from "./omrShape";
 import { loadPdfjs } from "#lib/pdf/pdfjs";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -15,7 +14,6 @@ import type {
 } from "#lib/db/schema";
 import { 
   type McGroup, 
-  loadExamEncrypted, 
   loadExamExercisesEncrypted, 
   loadLocalMcGroups, 
   loadExercisesEncrypted, 
@@ -38,8 +36,8 @@ import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
 import { mapApiToExamRecord } from "#lib/exam/examMapping";
 import { bindContext, buildExamItems, mapRemoteMcGroups, type ExamCompileContext, type ExamItemRef } from "#lib/exam/examContext";
 import { api } from "#lib/api/client";
+import type { ExamApi } from "#lib/api/schemas";
 import { examRepository } from "#lib/repositories/examRepository";
-import { isAuthenticated } from "#lib/stores/session";
 import { effectiveLatexCompilation } from "#lib/stores/capabilities";
 import { translate } from "#lib/i18n";
 import { sha256Hex } from "#lib/crypto/hex";
@@ -52,28 +50,22 @@ export async function loadExamCompileContext(examId: string, key: CryptoKey | nu
   let mcGroups: McGroup[] = [];
   let libraryExercises: ExerciseRecord[] = [];
 
-  if (get(isAuthenticated)) {
-    try {
-      // Silent: the local copy below is the fallback, and score boxes load this in the background (issue #187).
-      const remoteExam = (await api.get(`/exams/${examId}`, { silentError: true })) as any;
-      exam = mapApiToExamRecord(remoteExam);
-      exercises = remoteExam.exercises.map(mapApiToExerciseRecord);
-      if (remoteExam.mc_groups && Array.isArray(remoteExam.mc_groups)) {
-        mcGroups = mapRemoteMcGroups(remoteExam.mc_groups);
-      } else {
-        mcGroups = await loadLocalMcGroups(examId);
-      }
-    } catch {
-      exam = (await examRepository.getLocalById(examId, key)) || null;
-      if (exam) {
-        exercises = await loadExamExercisesEncrypted(examId, key);
-        mcGroups = await loadLocalMcGroups(examId);
-      }
+  try {
+    // Silent: the local copy below is the fallback, and score boxes load this in the background (issue #187).
+    const remoteExam = await api.get<ExamApi>(`/exams/${examId}`, { silentError: true });
+    exam = mapApiToExamRecord(remoteExam);
+    exercises = remoteExam.exercises.map(mapApiToExerciseRecord);
+    if (remoteExam.mc_groups && Array.isArray(remoteExam.mc_groups)) {
+      mcGroups = mapRemoteMcGroups(remoteExam.mc_groups);
+    } else {
+      mcGroups = await loadLocalMcGroups(examId);
     }
-  } else {
-    exam = (await loadExamEncrypted(examId, key)) || null;
-    exercises = await loadExamExercisesEncrypted(examId, key);
-    mcGroups = await loadLocalMcGroups(examId);
+  } catch {
+    exam = (await examRepository.getLocalById(examId, key)) || null;
+    if (exam) {
+      exercises = await loadExamExercisesEncrypted(examId, key);
+      mcGroups = await loadLocalMcGroups(examId);
+    }
   }
 
   if (!exam) return null;
@@ -238,7 +230,7 @@ interface PageLinks {
 }
 
 /** Sorts one link annotation into the page's fiducials, bubbles, redo zones or score boxes; other annotations are ignored. */
-function collectOmrLink(links: PageLinks, ann: any): void {
+function collectOmrLink(links: PageLinks, ann: { subtype?: string; unsafeUrl?: string; url?: string; rect?: unknown }): void {
   if (ann.subtype !== "Link") return;
   const parsed = parseOmrUri(ann.unsafeUrl ?? ann.url ?? "");
   if (!parsed) return;
@@ -276,8 +268,6 @@ async function extractTemplatePage(pdfDoc: PDFDocumentProxy, pageNum: number): P
     if (redoRect) b.redoRect = effectiveRedoRect(b.rect, redoRect);
   }
 
-  console.log(`[PrepareOMR] Page ${pageNum}: totalAnnotations=${annotations.length}, fiducials=${fiducials.length}, bubbles=${bubbles.length}, scoreBoxes=${boxes.size}`);
-
   return {
     pageIndex: pageNum - 1,
     pageWidthPt: viewport.width,
@@ -296,7 +286,6 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
   onProgress?.(translate("exam.page.omr.checkingExercises"));
 
   const mcExercises = resolveMcExercises(exercises, libraryExercises, mcGroups);
-  console.log("[PrepareOMR] MC exercises count:", mcExercises.length, mcExercises.map((e) => ({ id: e.id, name: e.name })));
   assertOmrPreparable(exercises, mcExercises);
 
   onProgress?.(translate("exam.page.omr.compilingBlank"));
@@ -304,15 +293,7 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
   const examItems = suppliedExamItems ?? buildExamItems(exercises, mcGroups);
   const fullTex = await buildOmrBlankTex({ exam, exercises, libraryExercises, mcGroups, examItems });
 
-  const omrExCount = (fullTex.match(/\\OmrExercise/g) || []).length;
-  const multiCount = (fullTex.match(/\\multi/g) || []).length;
-  const lmultiCount = (fullTex.match(/\\Lmulti/g) || []).length;
-  console.log(String.raw`[PrepareOMR] LaTeX macro counts in fullTex: \OmrExercise=${omrExCount}, \multi=${multiCount}, \Lmulti=${lmultiCount}, fullTex length=${fullTex.length}`);
-
   const useLocal = effectiveLatexCompilation() === "local";
-  if (!useLocal && !get(isAuthenticated)) {
-    throw new Error(translate("exam.page.omr.loginRequired"));
-  }
 
   const collected = await collectExamResources(examItems, exercises, libraryExercises, mcGroups, key);
   // Same header as the printed exam, so the template matches the sheets that get scanned.
@@ -333,21 +314,17 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
     },
     resourceOptions
   );
-  console.log(`[PrepareOMR] LaTeX compile finished: pdfBytes=${result.pdfBytes?.length ?? 0}, engineUsed=${result.engineUsed ?? (useLocal ? "local" : "server")}, usedFallback=${result.usedFallback ?? false}`);
 
   onProgress?.(translate("exam.page.omr.extractingBubbles"));
 
   const pdfjsLib = await loadPdfjs();
   // A copy: pdf.js detaches the buffer it is given, which would empty the shared compile-cache entry.
   const pdfDoc = await pdfjsLib.getDocument({ data: result.pdfBytes.slice() }).promise;
-  console.log(`[PrepareOMR] pdfDoc loaded: numPages=${pdfDoc.numPages}`);
 
   const pages: OmrPageTemplate[] = [];
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
     pages.push(await extractTemplatePage(pdfDoc, pageNum)); // NOSONAR: pdf.js pages are parsed one at a time, in page order
   }
-
-  console.log("[PrepareOMR] Pages extraction summary:", pages.map((p) => ({ page: p.pageIndex + 1, fiducials: p.fiducials.length, bubbles: p.bubbles.length })));
 
   const blockIds = buildExerciseBlocks(examItems, exercises, libraryExercises, mcGroups).map((b) => b.exerciseIds);
   const positions = mapScorePositions(blockIds, pages);
@@ -360,7 +337,6 @@ export async function prepareOmrTemplate(args: PrepareOmrTemplateArgs): Promise<
 
   const problem = omrTemplateProblem(pages, mcExercises.length);
   if (problem) {
-    console.warn(String.raw`[PrepareOMR] FAILED, template not saved: ${problem} Macro counts in fullTex were: \OmrExercise=${omrExCount}, \multi=${multiCount}, \Lmulti=${lmultiCount}`);
     return { status: 'stale', message: problem, ...base };
   }
   await saveOmrTemplateEncrypted(examId, exercisesHash, payload, key, omrTemplateKey(examId, boundVersion(exam)));

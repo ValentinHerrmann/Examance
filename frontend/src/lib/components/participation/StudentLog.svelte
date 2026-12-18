@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A student's participation log (issue #389, docs/dev/participation.md): every note of every period, newest first, with its lesson date, mark, comment, when it was typed, earlier versions behind a disclosure and deleted notes struck through; edit, delete (erased while fresh, else kept struck through) and the CSV of the student or the whole course. Opened through `open(studentId)`. */
   import { get } from "svelte/store";
   import { faClockRotateLeft, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
@@ -63,7 +64,7 @@
       const chosen = all ? writer.notes : notes;
       await exportNotesCsv(course.id, course.title, chosen, nameOf, scheme, get(sessionStore).sessionKey, all ? undefined : name);
     } catch (err) {
-      exportError = err instanceof Error ? err.message : String(err);
+      exportError = errorText(err);
     }
   }
 </script>

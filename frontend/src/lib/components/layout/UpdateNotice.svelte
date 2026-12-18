@@ -10,7 +10,7 @@
   // Last version this browser/installed app has shown; an installed (PWA) app can stay open for days.
   const SEEN_KEY = "examance.lastSeenVersion";
   const isRelease = !frontendVersion.includes("-");
-  // TEMPORARY (issue #94): previews always show the deployed PR's title (deploy-preview.yml writes it as the notes) so the visuals can be reviewed; remove before merging.
+  // Previews always show the deployed PR's title (deploy-preview.yml writes it as the notes), so the notes UI can be reviewed there.
   const isPreview = /PR#\d+/.test(frontendVersion);
 
   const blocks = parseReleaseNotes(__RELEASE_NOTES__, new URL(repoUrl).origin);

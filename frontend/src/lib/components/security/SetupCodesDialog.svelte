@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createCopyState } from "#lib/utils/copyState.svelte";
   /** The one "write this down" screen for backup codes and/or the recovery code; after sign-in (`afterSignIn`) each half is labelled for its purpose. Shown once, never dismissable by backdrop/Escape, acknowledged explicitly. */
   import { Alert, Button, Checkbox, Modal } from "#lib/components/ui";
   import { downloadBlob } from "#lib/utils/download";
@@ -17,18 +18,10 @@
     afterSignIn ? "security.setupCodes" : backupCodes?.length ? "security.backupCodes" : "security.recovery"
   ) as "security.setupCodes" | "security.backupCodes" | "security.recovery";
   let acknowledged = $state(false);
-  let copied = $state(false);
+  const clipboard = createCopyState();
 
-  async function copyRecovery() {
-    if (!recoveryCode) return;
-    try {
-      await navigator.clipboard.writeText(recoveryCode);
-      copied = true;
-      setTimeout(() => (copied = false), 2000);
-    } catch {
-      // Clipboard access can be refused (permissions, insecure context); the code is on screen either way.
-    }
-  }
+  // Clipboard access can be refused (permissions, insecure context); the code is on screen either way.
+  const copyRecovery = () => (recoveryCode ? clipboard.copy(recoveryCode) : undefined);
 
   function download() {
     // After sign-in each half keeps its heading in the file too.
@@ -79,7 +72,7 @@
     <div class="flex flex-wrap gap-2">
       {#if recoveryCode}
         <Button severity="secondary" onClick={copyRecovery}>
-          {copied ? $t("security.recovery.copied") : $t("security.recovery.copy")}
+          {clipboard.copied ? $t("security.recovery.copied") : $t("security.recovery.copy")}
         </Button>
       {/if}
       <Button severity="secondary" onClick={download}>{$t(`${prefix}.download`)}</Button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Taking over library changes into a sheet use one by one (issue #437): every change has a checkbox, and grading that would stop counting is listed loudly and needs a confirmation. */
   import { t } from "#lib/i18n";
   import { Alert, Button, Checkbox } from "#lib/components/ui";
@@ -75,7 +76,7 @@
       await onApply({ ...library, content: merged }, impact.dormant);
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

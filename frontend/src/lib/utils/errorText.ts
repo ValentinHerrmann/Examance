@@ -1,0 +1,10 @@
+/** An error's message, or the stringified value when something other than an Error was thrown. */
+export function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** The HTTP status an API error carries (`ApiError.status`), or undefined for anything else. */
+export function errorStatus(err: unknown): number | undefined {
+  const status = (err as { status?: unknown } | null | undefined)?.status;
+  return typeof status === 'number' ? status : undefined;
+}

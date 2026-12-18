@@ -13,8 +13,7 @@ import { exerciseResourceRepository } from '#lib/repositories/exerciseResourceRe
 
 /** `extra-sheet` is the exam-independent extra sheet (issue #228), keyed by its paper style. */
 export type CompileKind = 'exam' | 'exercise' | 'extra-sheet' | 'layout-sample';
-/** `draft` is the Exam step's task sheet without the extra pages that fill whole sheets (issue #228). */
-/** `solution`: an exercise's Lösung without scan aids (the grading view's sample solution, issue #237). */
+/** `draft` is the Exam step's task sheet without the extra pages that fill whole sheets (issue #228); `solution` an exercise's Lösung without scan aids (issue #237). */
 export type CompileVariant = 'angabe' | 'loesung' | 'draft' | 'solution';
 
 export interface CompileCacheKey {
@@ -50,16 +49,12 @@ export const MAX_CACHE_ENTRIES = 40;
 const cache = new Map<string, CachedCompileEntry>();
 let currentTotalBytes = 0;
 
-/**
- * Builds an isolated slot key string from structured parts.
- */
+/** Builds an isolated slot key string from structured parts. */
 export function makeSlotKey(key: CompileCacheKey): string {
   return `${key.kind}:${key.id}:${key.variant}`;
 }
 
-/**
- * Computes a SHA-256 digest of all inputs affecting compilation output.
- */
+/** Computes a SHA-256 digest of all inputs affecting compilation output. */
 export async function computeCompileContentHash(
   latexSource: string,
   resources: LatexResourceFile[] = [],
@@ -121,9 +116,7 @@ export function getLatestForSlot(key: CompileCacheKey): CachedCompileEntry | und
   return entry;
 }
 
-/**
- * Stores a compilation result in the cache, evicting LRU entries if the budget is exceeded.
- */
+/** Stores a compilation result in the cache, evicting LRU entries if the budget is exceeded. */
 export function setCached(key: CompileCacheKey, hash: string, result: CompileResult): void {
   const slotKey = makeSlotKey(key);
   const existing = cache.get(slotKey);
@@ -168,23 +161,7 @@ export function setCached(key: CompileCacheKey, hash: string, result: CompileRes
   currentTotalBytes += sizeBytes;
 }
 
-/**
- * Drops a specific slot from the cache.
- */
-export function invalidateSlot(key: CompileCacheKey): void {
-  const slotKey = makeSlotKey(key);
-  markInvalidated(slotKey);
-  void dropStoredCompiles(slotKey);
-  const entry = cache.get(slotKey);
-  if (entry) {
-    currentTotalBytes -= entry.sizeBytes;
-    cache.delete(slotKey);
-  }
-}
-
-/**
- * Drops all variants belonging to a specific owner (e.g. on exam or exercise deletion).
- */
+/** Drops all variants belonging to a specific owner (e.g. on exam or exercise deletion). */
 export function invalidateOwner(kind: CompileKind, id: string): void {
   const prefix = `${kind}:${id}:`;
   markInvalidated(prefix);
@@ -197,9 +174,7 @@ export function invalidateOwner(kind: CompileKind, id: string): void {
   }
 }
 
-/**
- * Clears all cached compilations and resets byte counters (e.g. on session lock / logout).
- */
+/** Clears all cached compilations and resets byte counters (e.g. on session lock / logout). */
 export function clearCompileCache(): void {
   cache.clear();
   markInvalidated('');
@@ -210,14 +185,9 @@ export function clearCompileCache(): void {
   currentTotalBytes = 0;
 }
 
-/**
- * Diagnostic helper returning entry count and total cached bytes.
- */
+/** Entry count and total cached bytes; tests assert the budget with it. */
 export function getCompileCacheStats(): { entryCount: number; totalBytes: number } {
-  return {
-    entryCount: cache.size,
-    totalBytes: currentTotalBytes,
-  };
+  return { entryCount: cache.size, totalBytes: currentTotalBytes };
 }
 
 /** `drawn` only rides along to the engine (drawn pages, issue #352): it is not part of the cached result or its hash. */

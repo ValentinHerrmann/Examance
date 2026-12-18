@@ -4,6 +4,21 @@ import { serverVersion } from '#lib/crypto/pseudonymCore';
 import { DEFAULT_EXTRA_NOTES, type ExamRecord, type ExamVersion, type ExtraNotes } from '#lib/db/schema';
 import { stepChecksField } from '#lib/exam/examChecks';
 import { splitLegacyDatum } from '#lib/utils/examLabel';
+import type { ExamApi, ExamSummaryApi, ExamVersionApi } from '#lib/api/schemas';
+
+/** Wire fields read loosely: an old copy or archive may hold them malformed, and the mappers normalise them. */
+type LooseWire = { versions?: unknown; extra_notes?: unknown; step_checks?: unknown; grading_key?: unknown; page_breaks?: unknown; latex_preamble?: string | null; exercises?: unknown; mc_groups?: unknown };
+/** The API sends null for unset text fields that `ExamRecord` types without null; nulls pass through unchanged because stored records and their equality checks already hold them. */
+type NoNull<T> = { [K in keyof T]: Exclude<T[K], null> };
+type NullableKeys = keyof LooseWire | 'compilation_status';
+/** An exam as `mapApiToExamRecord` reads it: the API's snake_case fields, or a stored/archived record's camelCase ones (all optional). Nulls from the API reach `ExamRecord` as-is, as before. */
+export type ExamWire = Partial<Omit<ExamApi, NullableKeys>> & LooseWire & { compilation_status?: string } & Partial<Omit<ExamRecord, keyof ExamApi>>;
+/** What the mappers read: the wire shape with the API's nulls typed away, as `ExamRecord` does. */
+type ExamRead = NoNull<ExamWire>;
+type ExamSummaryWire = ExamWire & Partial<ExamSummaryApi>;
+/** A version row as the API (snake_case) or a stored record (camelCase) carries it. */
+type VersionWire = Partial<ExamVersionApi> & { orderIndex?: number; pageBreaks?: unknown };
+type ExtraNotesWire = { title?: string; description?: string; min_height_cm?: number; max_height_cm?: number; minHeightCm?: number; maxHeightCm?: number; fill?: boolean };
 
 function pageBreaksField(value: unknown): string[] | null {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : null;
@@ -12,7 +27,7 @@ function pageBreaksField(value: unknown): string[] | null {
 /** The versions from the API (snake_case) or a stored record (camelCase); undefined when the source has none (an old copy). */
 function versionsField(value: unknown): ExamVersion[] | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
-  return value.map((v: any, idx: number) => ({
+  return (value as VersionWire[]).map((v, idx) => ({
     id: String(v.id),
     kind: v.kind === 'retake' ? 'retake' : 'group',
     label: String(v.label ?? ''),
@@ -35,16 +50,17 @@ export function versionsToApi(versions: ExamVersion[]): unknown[] {
 }
 
 /** Accepts the API (snake_case) and the local (camelCase) shape; undefined stays undefined. */
-function extraNotesField(value: any): ExtraNotes | null | undefined {
+function extraNotesField(value: unknown): ExtraNotes | null | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== 'object') return null;
+  const n = value as ExtraNotesWire;
   return {
-    title: String(value.title ?? ''),
-    description: String(value.description ?? ''),
-    minHeightCm: Number(value.min_height_cm ?? value.minHeightCm ?? DEFAULT_EXTRA_NOTES.minHeightCm),
-    maxHeightCm: Number(value.max_height_cm ?? value.maxHeightCm ?? DEFAULT_EXTRA_NOTES.maxHeightCm),
+    title: String(n.title ?? ''),
+    description: String(n.description ?? ''),
+    minHeightCm: Number(n.min_height_cm ?? n.minHeightCm ?? DEFAULT_EXTRA_NOTES.minHeightCm),
+    maxHeightCm: Number(n.max_height_cm ?? n.maxHeightCm ?? DEFAULT_EXTRA_NOTES.maxHeightCm),
     // Only off is stored: absent means on, so blocks saved before issue #228 read the same.
-    ...(value.fill === false ? { fill: false } : {}),
+    ...(n.fill === false ? { fill: false } : {}),
   };
 }
 
@@ -57,7 +73,7 @@ export function extraNotesToApi(
 }
 
 /** The multi-sheet print fields (issue #220), from the API's snake_case or a stored camelCase record; normalised by `printSettingsOf`. */
-function printFieldsOf(raw: any): Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'fontSize'> {
+function printFieldsOf(raw: ExamRead): Pick<ExamRecord, 'pageCodes' | 'printLayout' | 'stickerSpots' | 'printMode' | 'paperStyle' | 'extraPages' | 'bookletOffsetMm' | 'digitalGrading' | 'resultsQrBox' | 'cutCorner' | 'foldStrip' | 'dottedFields' | 'fontSize'> {
   const s = printSettingsOf({
     pageCodes: raw.page_codes ?? raw.pageCodes,
     printLayout: raw.print_layout ?? raw.printLayout,
@@ -80,17 +96,18 @@ function printFieldsOf(raw: any): Pick<ExamRecord, 'pageCodes' | 'printLayout' |
   };
 }
 
-function datumFields(raw: any): Pick<ExamRecord, 'datum' | 'durationMinutes'> {
+function datumFields(raw: { datum?: string | null; duration_minutes?: number | null; durationMinutes?: number | null }): Pick<ExamRecord, 'datum' | 'durationMinutes'> {
   const durationMinutes = raw.duration_minutes ?? raw.durationMinutes ?? null;
-  if (durationMinutes !== null || !raw.datum) return { datum: raw.datum, durationMinutes };
+  if (durationMinutes !== null || !raw.datum) return { datum: raw.datum as string | undefined, durationMinutes };
   return splitLegacyDatum(raw.datum);
 }
 
-export function mapApiToExamRecord(raw: any): ExamRecord {
+export function mapApiToExamRecord(wire: ExamWire): ExamRecord {
+  const raw = wire as ExamRead;
   return {
-    id: raw.id,
+    id: raw.id as string,
     teacherId: raw.teacher_id || raw.teacherId || '',
-    title: raw.title,
+    title: raw.title as string,
     testart: raw.testart,
     grade: raw.grade,
     klasse: raw.klasse,
@@ -105,7 +122,7 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     lehrernachname: raw.lehrernachname,
     // `??`, not `||`: "" (cleared) must survive a round trip, undefined leaves the server's value alone.
     infoText: raw.info_text ?? raw.infoText ?? undefined,
-    gradingKey: raw.grading_key || raw.gradingKey,
+    gradingKey: (raw.grading_key as ExamRecord['gradingKey']) || raw.gradingKey,
     versions: versionsField(raw.versions),
     // Only a copy sealed before versions carries breaks of its own; `versionsOf` reads them as version A's.
     ...(raw.versions ? {} : { pageBreaks: pageBreaksField(raw.page_breaks ?? raw.pageBreaks) }),
@@ -120,7 +137,7 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
     latexTemplate: raw.latex_template ?? raw.latexTemplate ?? undefined,
     // Never invented: a made-up retention date would overwrite the server's on the next save; create sites fill `defaultRetentionUntil()`.
     retentionUntil: raw.retention_until || raw.retentionUntil || undefined,
-    compilationStatus: raw.compilation_status || raw.compilationStatus || undefined,
+    compilationStatus: (raw.compilation_status as ExamRecord['compilationStatus']) || raw.compilationStatus || undefined,
     createdAt: raw.created_at || raw.createdAt || undefined,
     ...((raw.results_purged_at ?? raw.resultsPurgedAt) ? { resultsPurgedAt: raw.results_purged_at ?? raw.resultsPurgedAt } : {}),
     isFavorite: (raw.is_favorite ?? raw.isFavorite) === true,
@@ -130,7 +147,7 @@ export function mapApiToExamRecord(raw: any): ExamRecord {
 }
 
 /** Sharing state and fork provenance (issue #251); read-only here, the server owns them. */
-function sharingFields(raw: any): Pick<ExamRecord, 'isShared' | 'sharedAt' | 'shareAskedAt' | 'copiedFromExamId'> {
+function sharingFields(raw: ExamRead): Pick<ExamRecord, 'isShared' | 'sharedAt' | 'shareAskedAt' | 'copiedFromExamId'> {
   const sharedAt = raw.shared_at ?? raw.sharedAt;
   const askedAt = raw.share_asked_at ?? raw.shareAskedAt;
   const parent = raw.copied_from_exam_id ?? raw.copiedFromExamId;
@@ -159,7 +176,7 @@ export interface ExamSummary extends ExamRecord {
   unflaggedReplyCount?: number;
 }
 
-export function mapApiToExamSummary(raw: any): ExamSummary {
+export function mapApiToExamSummary(raw: ExamSummaryWire): ExamSummary {
   return {
     ...mapApiToExamRecord(raw),
     exerciseCount: raw.exercise_count ?? 0,
@@ -176,7 +193,7 @@ export function mapApiToExamSummary(raw: any): ExamSummary {
 /** A new exam keys its pseudonyms from the start (issue #177); older clients omit this and get version 1. */
 export const NEW_EXAM = { pseudonym_version: 2 } as const;
 
-export function mapExamRecordToApi(exam: ExamRecord): any {
+export function mapExamRecordToApi(exam: ExamRecord) {
   // Only a record without the field (a pre-#265 archive) is split; a cleared duration (null) stays cleared.
   const datum = exam.durationMinutes === undefined ? datumFields(exam) : { datum: exam.datum, durationMinutes: exam.durationMinutes };
   return {

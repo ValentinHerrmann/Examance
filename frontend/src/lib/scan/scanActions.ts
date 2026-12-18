@@ -1,4 +1,5 @@
 /** Delete, split, merge, assignment, page arrangement and straightening of stored scans (scan page, issue #292); every write goes through the repositories, so both storage modes behave alike. */
+import { errorText } from '#lib/utils/errorText';
 import { openAnnotation, openScan, sealScan } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, PseudonymVersion, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { joinKey } from '#lib/crypto/pseudonymKey';
@@ -31,6 +32,22 @@ export interface ScanRef {
   createdAt: string;
   /** The student came from the Students page: deleting the scan keeps them. */
   fromList?: boolean;
+}
+
+/** A row of the scan list: what the table, preview, merge and straighten dialogs need of one submission. */
+export interface ScannedSubmissionItem extends ScanRef {
+  fallbackCode: string;
+  studentName?: string;
+  studentNumber?: string;
+  scanCt?: Uint8Array;
+  scanIv?: Uint8Array;
+  totalScore?: number;
+  annotationCt?: Uint8Array;
+  annotationIv?: Uint8Array;
+  /** Server mode lists only this flag, never the marks layer itself. */
+  hasAnnotations?: boolean;
+  /** Pages tilted by 1° or more; null when not measured yet (docs/dev/omr.md "Tilted pages"). */
+  tiltedPages?: number | null;
 }
 
 /** A split the page must explain instead of attempting: `key` is an i18n key, `params` its values. */
@@ -103,7 +120,7 @@ async function loadScan(examId: string, id: string, key: CryptoKey) {
     stored = await submissionRepository.getById(examId, id, key);
     scores = await scoreRepository.getBySubmissionId(examId, id, key);
   } catch (err) {
-    throw new SplitRefused('scanning.errorLoadScan', { message: err instanceof Error ? err.message : String(err) });
+    throw new SplitRefused('scanning.errorLoadScan', { message: errorText(err) });
   }
   if (!stored?.scanCt || !stored.scanIv) throw new SplitRefused('scanning.splitNoScan');
   return { stored, scores, ct: stored.scanCt, iv: stored.scanIv };

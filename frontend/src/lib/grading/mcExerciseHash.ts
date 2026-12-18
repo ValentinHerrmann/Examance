@@ -26,7 +26,7 @@ export function normalizeMcExercise(ex: ExerciseRecord): ExerciseRecord {
   let options: string[] = Array.isArray(ex.options) ? [...ex.options] : [];
   let correctAnswers: number[] = [];
 
-  const rawAnswers = ex.correctAnswers as any;
+  const rawAnswers = ex.correctAnswers as number[] | { options?: string[]; correct?: number[] } | undefined;
   if (rawAnswers && typeof rawAnswers === 'object' && !Array.isArray(rawAnswers)) {
     if (Array.isArray(rawAnswers.options) && options.length === 0) {
       options = rawAnswers.options;

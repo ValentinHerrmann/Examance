@@ -14,15 +14,18 @@ export interface ListSection<T> {
   defaultOpen: boolean;
 }
 
+/** The school year starts in August (1-based month); the one place that rule lives. */
+export const SCHOOL_YEAR_START_MONTH = 8;
+
 /** First calendar year of the school year (August to July) that `date` falls in. */
 export function schoolYearOf(date: Date): number {
-  return date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
+  return date.getMonth() + 1 >= SCHOOL_YEAR_START_MONTH ? date.getFullYear() : date.getFullYear() - 1;
 }
 
 /** `schoolYearOf` for an ISO date (YYYY-MM-DD), read as written so no time zone shifts it. */
 export function schoolYearOfIso(date: string): number {
   const [y, m] = date.split('-').map(Number);
-  return m >= 8 ? y : y - 1;
+  return m >= SCHOOL_YEAR_START_MONTH ? y : y - 1;
 }
 
 /** "2026/27" for the school year starting in 2026. */

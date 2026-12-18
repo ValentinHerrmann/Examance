@@ -1,5 +1,6 @@
 /** Exam statistics records (issue #238): always on the server, in every storage mode, sealed client-side; the server never reads a value. */
 import { api } from '#lib/api/client';
+import { errorStatus } from '#lib/utils/errorText';
 import { base64ToUint8Array, uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { openExamStatistics, sealExamStatistics } from '#lib/db/dbEncryption';
 import { enqueueOrThrow } from '#lib/services/offlineQueue';
@@ -56,7 +57,7 @@ export const statisticsRepository = {
       await api.put(path, body, { silentError: true });
     } catch (err) {
       // The exam was deleted meanwhile: nothing to keep statistics for.
-      if ((err as { status?: number })?.status === 404) return;
+      if (errorStatus(err) === 404) return;
       enqueueOrThrow(err, path, 'PUT', body);
     }
   },

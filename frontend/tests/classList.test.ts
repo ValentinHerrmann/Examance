@@ -18,7 +18,7 @@ vi.mock('#lib/api/integrations', async (importOriginal) => ({
 }));
 
 const { planImport, listedStudent, mergeStudents, duplicateCandidates, editWarnings, numberStudents, nextClassPosition, positionLabel, renumberStudents, moveStudent } = await import('#lib/students/classList');
-const { mergeScannedStudent } = await import('#lib/scan/ingest');
+const { mergeScannedStudent } = await import('#lib/scan/saveBooklet');
 const { shareCode } = await import('#lib/sharing/sendRun');
 const { createDelivery } = await import('#lib/sharing/delivery');
 const { loadLocale, setLocale } = await import('#lib/i18n');

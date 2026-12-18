@@ -1,5 +1,6 @@
 /** Teacher side of grading reviews (issue #226, docs/dev/grading_review.md): read objections, mark them opened, answer them. Objections are opened with the content key unwrapped from the share, so only this account can read them; the grade page stays pseudonymous. */
 
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { examOwner, listExamReviews, listResultShares, openShareReview, replyToShareReview, type ExamReviewInfo, type ResultShareInfo } from '#lib/api/resultShares';
 import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
@@ -79,7 +80,6 @@ export async function openThread(share: ResultShareInfo, row: ExamReviewInfo, it
   return thread;
 }
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The exam's shares, server threads (still sealed), students and gradable items: what the grade page and the objections overview read. */
 export async function loadReviewSources(examId: string, key: CryptoKey) {

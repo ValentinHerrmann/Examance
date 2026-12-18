@@ -4,6 +4,7 @@ import { uint8ArrayToBase64 } from '#lib/crypto/aesGcm';
 import { sha256Hex } from '#lib/crypto/hex';
 import type { TranslationKey } from '#lib/i18n';
 import type { LatexResourceFile } from './resources';
+import { bytesEqual } from '#lib/utils/bytes';
 
 /** Hard cap for a logo file. It is printed 9 mm tall; anything larger is a scan. */
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -207,10 +208,6 @@ export async function exportExamLogo(examId: string): Promise<ArchivedExamLogo> 
   return { examId, mode: info.mode, mimeType: info.mime_type, bytes: await fetchExamLogo(examId) };
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
-}
-
 /** Gives an imported exam (already created on the server) the header it was exported with: it keeps following the importer's account logo (`accountLogo`, null: none) only if that prints the same thing, else it gets the archived file (or no logo) as its own. Returns whether anything was written. */
 export async function restoreExamLogo(
   examId: string,
@@ -223,7 +220,7 @@ export async function restoreExamLogo(
     return true;
   }
   if (!bytes) return false; // Printed no logo, and the importer's account has none either.
-  if (archived.mode === 'account' && accountLogo && sameBytes(bytes, accountLogo)) return false;
+  if (archived.mode === 'account' && accountLogo && bytesEqual(bytes, accountLogo)) return false;
   await setExamLogo(examId, 'custom', bytes);
   return true;
 }

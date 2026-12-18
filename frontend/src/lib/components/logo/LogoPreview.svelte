@@ -4,6 +4,7 @@
   import { Icon } from "#lib/components/ui";
   import type { LogoMime } from "#lib/latex/logo";
   import { loadPdfjs } from "#lib/pdf/pdfjs";
+  import { renderPageToCanvas } from "#lib/utils/canvas";
 
   interface Props {
     /** Logo bytes; null shows the "no logo" placeholder. */
@@ -32,10 +33,7 @@
       const base = page.getViewport({ scale: 1 });
       const scale = (PDF_PREVIEW_HEIGHT * (window.devicePixelRatio || 1)) / base.height;
       const viewport = page.getViewport({ scale });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      await page.render({ canvasContext: canvas.getContext("2d")!, canvas, viewport } as any).promise;
+      const canvas = await renderPageToCanvas(page, viewport, true);
       return canvas.toDataURL("image/png");
     } finally {
       void task.destroy();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import type { ExamRecord } from '#lib/db/schema';
   import type { RetentionCheckResult } from '#lib/gdpr/retention';
@@ -31,7 +32,7 @@
       await saveExamEncrypted({ ...expiredExam.exam, retentionUntil }, get(sessionStore).sessionKey);
       onExtended();
     } catch (err) {
-      error = translate("dashboard.retentionModal.extendFailed", { message: (err as Error)?.message ?? String(err) });
+      error = translate("dashboard.retentionModal.extendFailed", { message: errorText(err) });
     } finally {
       busy = false;
     }

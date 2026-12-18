@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
   import { newTrashGroup } from "#lib/trash/group";
@@ -43,8 +44,9 @@
   } from "#lib/workers/omrWorker";
   import { parseStudentQr } from "#lib/utils/studentQr";
   import { idOfFallbackCode } from "#lib/scan/pageGrouping";
-  import { ingestScans, IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingest";
-  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused } from "#lib/scan/scanActions";
+  import { ingestScans } from "#lib/scan/ingest";
+  import { IngestStopped, type IngestProgress, type IngestWarning, type OmrContext, type OmrSummary } from "#lib/scan/ingestTypes";
+  import { deleteScans, hasInk, removeOrphanedUnmatched, splitScan, SplitRefused, type ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { examNavContext } from "#lib/stores/shell";
   import HardwareProfileCard from "#lib/components/scanning/HardwareProfileCard.svelte";
   import UploadButton from "#lib/components/scanning/UploadButton.svelte";
@@ -84,25 +86,6 @@
   let ingesting = false;
   let progress = $state(0);
   let statusText = $state(translate("scanning.status.ready"));
-
-  interface ScannedSubmissionItem {
-    id: string;
-    pseudonymHmac: string;
-    pseudonymVersion?: PseudonymVersion;
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-    createdAt: string;
-    scanCt?: Uint8Array;
-    scanIv?: Uint8Array;
-    totalScore?: number;
-    annotationCt?: Uint8Array;
-    annotationIv?: Uint8Array;
-    hasAnnotations?: boolean;
-    tiltedPages?: number | null;
-    /** The student came from the Students page: deleting the scan keeps them. */
-    fromList?: boolean;
-  }
 
   // Raw: records go back to repositories.
   let scannedSubmissions: ScannedSubmissionItem[] = $state.raw([]);
@@ -291,8 +274,6 @@
     }
   }
 
-  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
   async function handleDeleteScan(item: ScannedSubmissionItem) {
     if (!(await askConfirm(`${translate("scanning.confirmDeleteScan")}\n\n${translate("common.trashHint", { days: TRASH_DAYS })}`, { severity: "danger", confirmText: translate("common.delete") }))) return;
     try {
@@ -453,7 +434,7 @@
       uploadReport = result.report;
     } catch (err) {
       console.error("[scan] ingest failed:", err);
-      let message = err instanceof Error ? err.message : String(err);
+      let message = errorText(err);
       if (err instanceof IngestStopped) message = translate(`scanning.status.stopped.${err.reason}`);
       statusText = translate("scanning.status.failed", { message });
     } finally {

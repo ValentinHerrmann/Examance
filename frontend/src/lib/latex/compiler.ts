@@ -1,5 +1,6 @@
 /** Client-side LaTeX compiler: the browser engine (compiler.worker.ts, issue #346) or a server compile job (POST /api/v1/compile/latex/jobs). */
 
+import { errorText } from '#lib/utils/errorText';
 import { api } from '#lib/api/client';
 import { translate } from '#lib/i18n';
 import { featureEnabled } from '#lib/stores/capabilities';
@@ -11,6 +12,7 @@ import { LatexCompileError, withSourceLocations } from './compileError';
 import { extractSourceMap, type SourceLocation, type SourceRange } from './sourceMap';
 import { engineFallbackStore, latexDownloadProgress, type LatexDownloadProgress } from './downloadProgress';
 import { lowMemoryDevice } from '#lib/hardware/detect';
+import { sleep } from '#lib/utils/sleep';
 
 /** "Exercise “X”, line n" or "generated document, line n". */
 function describeLocation(loc: SourceLocation): string {
@@ -86,7 +88,15 @@ export class LocalEngineUnavailableError extends LocalEngineFailedError {
 /** One compiler worker, created on first use and kept for the session. Compiles are serialised via `compileQueue`; the worker keeps a few engine sessions with their checkpoints, so a second worker would only double them. */
 let worker: Worker | null = null;
 let msgIdCounter = 0;
-let compileQueue: Promise<any> = Promise.resolve();
+let compileQueue: Promise<unknown> = Promise.resolve();
+
+/** What a failed server compile throws: an `ApiError` (status, code, body with the TeX log) or a plain Error. */
+interface ServerCompileFailure {
+  status?: number;
+  code?: string;
+  message?: string;
+  body?: { log?: unknown } | null;
+}
 
 /** How long a single compile may run before we stop waiting for the worker. */
 const COMPILE_TIMEOUT_MS = 5 * 60 * 1000;
@@ -143,7 +153,7 @@ async function answerTreeRequest(w: Worker, m: { reqId: number; kind: 'manifest'
     const bytes = new Uint8Array(await api.getBinary(`/texlive/${path}?v=${encodeURIComponent(m.version ?? '')}`, { silentError: true }));
     w.postMessage({ type: 'tree-reply', reqId: m.reqId, value: bytes }, [bytes.buffer]);
   } catch (err) {
-    w.postMessage({ type: 'tree-reply', reqId: m.reqId, error: err instanceof Error ? err.message : String(err) });
+    w.postMessage({ type: 'tree-reply', reqId: m.reqId, error: errorText(err) });
   }
 }
 
@@ -369,7 +379,7 @@ async function pollCompileJob(jobId: string): Promise<ArrayBuffer> {
   const deadline = started + POLL_DEADLINE_MS;
   while (Date.now() < deadline) {
     const interval = Date.now() - started < FAST_POLL_WINDOW_MS ? FAST_POLL_MS : POLL_INTERVAL_MS;
-    await new Promise((resolve) => setTimeout(resolve, interval));
+    await sleep(interval);
     const pdf = await api.pollBinary(`/compile/latex/jobs/${encodeURIComponent(jobId)}`, { silentError: true });
     if (pdf) return pdf;
   }
@@ -434,7 +444,8 @@ async function compileOnServer(
     const { pdfBytes, aux, synctexGz, synctexLineShift } = parseServerCompile(new Uint8Array(await pollCompileJob(jobId)));
     const synctexBytes = synctexGz ? await gunzip(synctexGz) : undefined;
     return { pdfBytes, aux, synctex: synctexBytes, synctexLineShift, usedFallback: false, engineUsed: 'server' };
-  } catch (err: any) {
+  } catch (error) {
+    const err = error as ServerCompileFailure;
     // Status 0 means the browser never got a usable response: the request was blocked, the server crashed before CORS headers were written, or the API is a different version than this build. Saying so beats "unknown error".
     if (err?.status === 0 || err?.code === 'ERR_NETWORK') {
       throw new Error(translate('misc.compiler.failure.noServerResponse'));

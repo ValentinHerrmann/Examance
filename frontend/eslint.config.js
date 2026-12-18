@@ -11,6 +11,7 @@ export default [
       '.svelte-kit/',
       'node_modules/',
       'static/',
+      'src/lib/api/schema.d.ts',
       'coverage/',
       'playwright-report/',
       'test-results/',
@@ -30,8 +31,8 @@ export default [
 
   {
     rules: {
-      // Deliberate at untyped third-party boundaries (the LaTeX engine's WASM exports, pdf.js); svelte-check covers types.
-      '@typescript-eslint/no-explicit-any': 'off',
+      // A warning so new `any` shows up in review: type API shapes from `#lib/api/schemas` (generated OpenAPI types); `any` stays only at untyped third-party boundaries (the LaTeX engine's WASM exports, pdf.js).
+      '@typescript-eslint/no-explicit-any': 'warn',
 
       '@typescript-eslint/no-unused-vars': [
         'warn',

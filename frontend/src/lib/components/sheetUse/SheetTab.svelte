@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The criterion sheet of a presentation or project (issues #387, #437): the sheet as printed, a quick link to edit it in the library, another sheet while nothing is graded, library changes taken over one by one, and weights set for this use only. */
   import { faPen, faRightLeft, faScaleBalanced } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -51,7 +52,6 @@
   let resets = $state.raw<string[]>([]);
   let confirmWeights = $state(false);
 
-  const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
   async function edit() {
     if (!snapshot) return;
@@ -59,7 +59,7 @@
     try {
       editing = await getCriterionSheet(snapshot.sheetId);
     } catch (err) {
-      error = $t("gradebook.sheetUse.sheetGone", { error: message(err) });
+      error = $t("gradebook.sheetUse.sheetGone", { error: errorText(err) });
     }
   }
 
@@ -85,7 +85,7 @@
       await onApply(sheet);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }
@@ -98,7 +98,7 @@
       sheets = await listCriterionSheets();
       chosen = snapshot?.sheetId ?? "";
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     }
   }
 
@@ -109,7 +109,7 @@
       editing = await createCriterionSheet($t("rubrics.defaults.name"), content);
       picking = false;
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       creating = false;
     }
@@ -146,7 +146,7 @@
       await onWeights(preview);
       stopWeighing();
     } catch (err) {
-      error = message(err);
+      error = errorText(err);
     } finally {
       busy = false;
       confirmWeights = false;

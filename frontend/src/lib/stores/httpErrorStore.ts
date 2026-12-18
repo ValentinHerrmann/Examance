@@ -74,3 +74,11 @@ export async function collectHttpErrors<T>(fn: () => Promise<T>): Promise<{ resu
     collectors.splice(collectors.indexOf(errors), 1);
   }
 }
+
+/** HTTP errors a batch run collected instead of showing, as report details. */
+export function describeHttpErrors(errors: CollectedHttpError[]): string[] {
+  return errors.map((e) => {
+    const code = e.code ? ` ${e.code}` : '';
+    return `HTTP ${e.status}${code}: ${e.message}`;
+  });
+}

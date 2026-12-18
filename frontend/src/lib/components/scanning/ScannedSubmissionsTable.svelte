@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ScannedSubmissionItem } from "#lib/scan/scanActions";
   import { faArrowDownUpAcrossLine, faClockRotateLeft, faCodeMerge, faEraser, faEye, faPenToSquare, faRotateLeft, faScissors } from "@fortawesome/free-solid-svg-icons";
   import { hasInk } from "#lib/scan/scanActions";
   import { t } from "#lib/i18n";
@@ -7,23 +8,6 @@
   import { Button, Badge, CrossLink, Icon, Menu, MenuItem, Spinner, TableScroller, actionIcons, faCropRotate } from "#lib/components/ui";
   import { compareText } from "#lib/utils/listSort";
   import SortHeaderCell from "#lib/components/scanning/SortHeaderCell.svelte";
-  interface ScannedSubmissionItem {
-    id: string;
-    pseudonymHmac: string;
-    fallbackCode: string;
-    studentName?: string;
-    studentNumber?: string;
-    createdAt: string;
-    scanCt?: Uint8Array;
-    scanIv?: Uint8Array;
-    totalScore?: number;
-    annotationCt?: Uint8Array;
-    annotationIv?: Uint8Array;
-    /** Server mode lists only this flag, never the marks layer itself. */
-    hasAnnotations?: boolean;
-    /** Pages tilted by 1° or more; null when not measured yet (docs/dev/omr.md "Tilted pages"). */
-    tiltedPages?: number | null;
-  }
 
   interface Props {
     examId: string;

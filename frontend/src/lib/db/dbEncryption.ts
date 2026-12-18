@@ -27,6 +27,10 @@ import {
   type SealedPayload,
 } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
+import { examRepository } from '#lib/repositories/examRepository';
+import { exerciseRepository } from '#lib/repositories/exerciseRepository';
+import { studentRepository } from '#lib/repositories/studentRepository';
+import { submissionRepository, type SubmissionListOpts } from '#lib/repositories/submissionRepository';
 import { sessionFallbackKeys } from '#lib/stores/session';
 import { vaultIntegrityStore } from '#lib/stores/vaultIntegrity';
 import type {
@@ -254,10 +258,6 @@ export function openCompiledPdf(slotKey: string, ct: Uint8Array, iv: Uint8Array,
 // High-Level Encrypted CRUD Operations (Delegated to Repositories)
 // ---------------------------------------------------------------------------
 
-import { examRepository } from '#lib/repositories/examRepository';
-import { exerciseRepository } from '#lib/repositories/exerciseRepository';
-import { studentRepository } from '#lib/repositories/studentRepository';
-import { submissionRepository, type SubmissionListOpts } from '#lib/repositories/submissionRepository';
 
 export async function loadExamsEncrypted(key: CryptoKey | null): Promise<ExamRecord[]> {
   return examRepository.getAll(key);

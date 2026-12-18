@@ -9,6 +9,7 @@
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanTilts, markTiltReviewed, restoreScanPages, SplitRefused, straightenScanPages, type TiltedPage } from "#lib/scan/scanActions";
   import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
+  import { errorText } from "#lib/utils/errorText";
 
   interface Target {
     id: string;
@@ -51,7 +52,7 @@
     return $t(progress.key, { current: progress.current, total: progress.total });
   });
   const pick = (id: string, index: number) => `${id}:${index}`;
-  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.error", { message: err instanceof Error ? err.message : String(err) }));
+  const messageOf = (err: unknown) => (err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.error", { message: errorText(err) }));
   const keys = () => {
     const session = get(sessionStore);
     return { key: session.sessionKey, fallbackKey: session.fallbackSessionKey };
@@ -121,7 +122,7 @@
       }
       onDone(translate(result.reread ? "scanning.straighten.restored" : "scanning.straighten.restoredNoReread", { count: result.restored }), [target.id]);
     } catch (err) {
-      void tellUser(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: err instanceof Error ? err.message : String(err) }), { severity: "error" });
+      void tellUser(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }), { severity: "error" });
     }
   }
 

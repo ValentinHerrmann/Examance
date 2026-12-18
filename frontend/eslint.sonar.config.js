@@ -13,6 +13,8 @@ export default [
     rules: {
       // typescript-eslint already reports these and honours the `_` prefix for deliberately unused names.
       'sonarjs/no-unused-vars': 'off',
+      // SonarCloud has no such rule; the base config's warning is for review, not for this gate.
+      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
 ];

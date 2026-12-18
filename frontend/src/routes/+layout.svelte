@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import "../app.css";
   import "./+layout.css";
   import { onMount, untrack, type Snippet } from "svelte";
@@ -256,8 +257,8 @@
       await clearWorkspace();
       await tellUser(translate("workspace.archive.cleared"));
       window.location.href = "/";
-    } catch (err: any) {
-      await tellUser(translate("workspace.archive.clearFailed", { message: err.message }), { severity: "error" });
+    } catch (err) {
+      await tellUser(translate("workspace.archive.clearFailed", { message: errorText(err) }), { severity: "error" });
     }
   }
 
