@@ -10,7 +10,6 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
-    HTTPException,
     Query,
     Request,
     Response,
@@ -20,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_exam_for_teacher, get_teaching_teacher
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.exam import Exam
 from app.models.exam_contribution import ExamContribution
@@ -39,7 +39,7 @@ from app.schemas.exam_contributions import (
     ExamRemovedExercise,
 )
 from app.schemas.exam_sharing import ExamMergePreview
-from app.services import account_mail, trash
+from app.services import account_mail, trash, trash_snapshots
 from app.services import audit as audit_svc
 from app.services import contribution_views as views
 from app.services import exam_contributions as contrib
@@ -253,7 +253,7 @@ async def download_exam_contribution_logo(contribution_id: uuid.UUID, db: DB, te
     row = await contrib.load_for(teacher, contribution_id, db)
     content = await contrib.logo_content(row, db) if row.logo_mode == "custom" else None
     if content is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Logo not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Logo not found", "ERR_LOGO_NOT_FOUND")
     return Response(content=content, media_type=row.logo_mime_type or "application/octet-stream")
 
 
@@ -266,7 +266,7 @@ async def download_exam_contribution_resource(
     part = await db.get(ExerciseContribution, part_id)
     file = await db.get(ExerciseContributionResource, resource_id)
     if part is None or part.exam_contribution_id != row.id or file is None or file.contribution_id != part.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Resource not found", "ERR_RESOURCE_NOT_FOUND")
     return resource_response(file.content, file.mime_type, file.filename)
 
 
@@ -298,7 +298,7 @@ async def accept_exam_contribution(
 
 
 async def _trash_contribution(
-    trash_scope: trash.TrashScope, snap: trash.Snapshot, contribution_id: uuid.UUID, db: AsyncSession
+    trash_scope: trash.TrashScope, snap: trash_snapshots.Snapshot, contribution_id: uuid.UUID, db: AsyncSession
 ) -> None:
     """Stored only after the decision went through, i.e. for the owner or contributor who made it."""
     row = await db.get(ExamContribution, contribution_id)
@@ -318,7 +318,7 @@ async def reject_exam_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Decline a proposal (author); its content leaves for the trash. Never gated."""
-    snap = await trash.snapshot_exam_contribution(db, contribution_id, "rejected")
+    snap = await trash_snapshots.snapshot_exam_contribution(db, contribution_id, "rejected")
     await contrib.decide_without_merge(teacher, contribution_id, db, status="rejected", note=body.note)
     await _trash_contribution(trash_scope, snap, contribution_id, db)
     await audit_svc.log(db, request, teacher, "EXAM_CONTRIBUTION_REJECTED", contribution_id)
@@ -333,7 +333,7 @@ async def withdraw_exam_contribution(
     teacher: CurrentTeacher,
 ) -> None:
     """Take back an own pending proposal; its content leaves for the trash. Never gated."""
-    snap = await trash.snapshot_exam_contribution(db, contribution_id, "withdrawn")
+    snap = await trash_snapshots.snapshot_exam_contribution(db, contribution_id, "withdrawn")
     await contrib.decide_without_merge(teacher, contribution_id, db, status="withdrawn")
     await _trash_contribution(trash_scope, snap, contribution_id, db)
     await audit_svc.log(db, request, teacher, "EXAM_CONTRIBUTION_WITHDRAWN", contribution_id)

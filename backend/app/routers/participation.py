@@ -5,10 +5,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 
 from app.dependencies import DB, TeachingTeacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.participation import ParticipationNote
 from app.schemas.gradebook import ParticipationNoteIn, ParticipationNoteResponse
 from app.services import audit as audit_svc
@@ -92,10 +93,10 @@ async def delete_participation_note(
 ) -> None:
     """Erase a fresh note for good; without `permanent=true` 422 `ERR_PERMANENT_REQUIRED` (deletes are tombstone writes), and a note received longer ago than `FRESH_WINDOW` 422 `ERR_NOTE_NOT_FRESH`, so the legal log never depends on the client's clock."""
     if not permanent:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Participation notes are erased permanently only.",
-            headers={"code": "ERR_PERMANENT_REQUIRED"},
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Participation notes are erased permanently only.",
+            "ERR_PERMANENT_REQUIRED",
         )
     row = await db.scalar(
         select(ParticipationNote).where(
@@ -106,10 +107,10 @@ async def delete_participation_note(
         raise sealed_rows.not_found(*_NOTE_MISSING)
     created = aware(row.created_at)
     if datetime.now(UTC) - created > FRESH_WINDOW:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Only a note recorded in the last 100 minutes can be erased; delete it as a struck-through entry instead.",
-            headers={"code": "ERR_NOTE_NOT_FRESH"},
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Only a note recorded in the last 100 minutes can be erased; delete it as a struck-through entry instead.",
+            "ERR_NOTE_NOT_FRESH",
         )
     await audit_svc.log(db, request, teacher, "DELETE", row.id)
     await db.delete(row)

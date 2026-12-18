@@ -156,6 +156,8 @@
 :root {
   --z-dropdown: 1000;
   --z-modal: 2000;
+  /* askConfirm/askText/tellUser: a question asked from inside a dialog must sit on top of it. */
+  --z-app-dialog: 2500;
   --z-toast: 3000;
 
   color-scheme: light;

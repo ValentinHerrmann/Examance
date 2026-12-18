@@ -2,7 +2,6 @@ import type { Translations } from '../types';
 
 export const storagePolicy: Translations['storagePolicy'] = {
     allServer: 'All Server',
-    hybrid: 'Hybrid (exams on server, results in browser)',
     hybridShort: 'Hybrid Mode',
     notChosen: 'No storage location chosen',
     notChosenTitle: 'No storage location has been chosen for this account yet',

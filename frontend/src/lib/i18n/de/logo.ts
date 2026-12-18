@@ -6,11 +6,11 @@ export const logo = {
     previewAlt: 'Vorschau des Logos',
     formats: 'PNG, JPEG oder PDF, höchstens 2 MB. Es wird oben links auf der ersten Seite 9 mm hoch gedruckt; ein PDF bleibt gestochen scharf.',
     account: {
-        heading: 'Logo für Klausuren',
-        description: 'Dieses Logo steht oben links auf jeder Klausur. Voreingestellt ist das MTG-Logo; Sie können ein eigenes hochladen (z. B. das Logo Ihrer Schule) oder kein Logo drucken. Einzelne Klausuren können in ihren Klausurdaten ein eigenes oder gar kein Logo verwenden.',
+        heading: 'Logo für Prüfungen',
+        description: 'Dieses Logo steht oben links auf jeder Prüfung. Voreingestellt ist das MTG-Logo; Sie können ein eigenes hochladen (z. B. das Logo Ihrer Schule) oder kein Logo drucken. Einzelne Prüfungen können in ihren Prüfungsdaten ein eigenes oder gar kein Logo verwenden.',
         useNone: 'Kein Logo',
         reset: 'Auf Standard (MTG) zurücksetzen',
-        noneConfirm: 'Kein Logo verwenden? Klausuren, die das Logo aus den Einstellungen verwenden, werden dann ohne Logo gesetzt.',
+        noneConfirm: 'Kein Logo verwenden? Prüfungen, die das Logo aus den Einstellungen verwenden, werden dann ohne Logo gesetzt.',
         resetConfirm: 'Auf das Standardlogo (MTG) zurücksetzen? Ein eigenes Logo wird dabei gelöscht.',
     },
     mode: {
@@ -21,7 +21,7 @@ export const logo = {
     source: {
         default: 'Standardlogo (MTG)',
         account: 'Logo aus den Einstellungen',
-        exam: 'Eigenes Logo dieser Klausur',
+        exam: 'Eigenes Logo dieser Prüfung',
         none: 'Kein Logo',
     },
     overviewLabel: 'Logo',

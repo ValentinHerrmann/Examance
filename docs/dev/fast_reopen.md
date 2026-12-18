@@ -20,7 +20,7 @@ Goal: open with one biometric tap, or with only the password while a session is 
 
 ## Part A: backend, session lifetime and revocation (touches auth: read `docs/data_flow_and_security.md` and `docs/breach_response_checklist.md` first)
 1. **`auth_time` claim** in the refresh JWT (`services/jwt.py` `create_refresh_token`):
-   - `_issue_session` (`routers/auth/session.py`) takes `auth_time`. A fresh sign-in (`advance_sign_in`) passes now; `/auth/refresh` and `/auth/change-password` copy it forward, as `amr` is copied today.
+   - `issue_session` (`services/auth_session.py`) takes `auth_time`. A fresh sign-in (`advance_sign_in`) passes now; `/auth/refresh` and `/auth/change-password` copy it forward, as `amr` is copied today.
    - A token without `auth_time` (legacy) gets now at its next rotation (the grandfathering).
 2. **Cap:** new setting `SESSION_MAX_DAYS: int = 7` in `config.py`.
    - `/auth/refresh` revokes the row and answers 401 when `now - auth_time > cap`.

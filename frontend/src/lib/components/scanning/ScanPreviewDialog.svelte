@@ -10,7 +10,6 @@
   import type { ExamFileFields } from "#lib/export/fileName";
   import { translate } from "#lib/i18n";
 
-
   interface Props {
     examId: string;
     /** The exam's fields for the download name (issue #337). */
@@ -28,7 +27,6 @@
   let error = $state("");
   /** Bumped on every open/close: a slower earlier decrypt must not show (or leak) its scan. */
   let seq = 0;
-
 
   onMount(() => () => {
     if (objectUrl) URL.revokeObjectURL(objectUrl);

@@ -16,6 +16,7 @@ import { loadExam, loadScores, loadSubmissions } from '../results';
 import { readStrokes } from '../scanAccess';
 import { answer, idPart, studentScopeBlocked } from './common';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
+import { errorText } from '#lib/utils/errorText';
 
 const suggestion = z.object({
   exercise_id: z.string(),
@@ -110,7 +111,7 @@ function planSuggestions(submissionId: string, own: Map<string, ExerciseRecord>,
         omrMeta: { source: 'agent', confidence: s.confidence === 'sure' ? 'high' : 'ambiguous', agentNote: s.note, ...(partsReviewedAt ? { partsReviewedAt } : {}) },
       });
     } catch (err: unknown) {
-      skipped.push({ exercise_id: s.exercise_id, reason: err instanceof Error ? err.message : String(err) });
+      skipped.push({ exercise_id: s.exercise_id, reason: errorText(err) });
     }
   }
   return { records, skipped };

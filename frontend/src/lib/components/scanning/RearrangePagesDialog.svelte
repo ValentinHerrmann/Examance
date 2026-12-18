@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
   /** Puts a stored scan's pages into their slots by hand (issue #381): tap a scanned page, then its slot; "Apply" rewrites the scan once and reads its MC answers again. Opened through `open`. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
@@ -10,6 +9,7 @@
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanForRearrange, rearrangeScan, SplitRefused } from "#lib/scan/scanActions";
   import { arrangementOf, movePage, sameArrangement, slotCountOf, type Arrangement } from "#lib/scan/pageArrangement";
+  import { errorText } from "#lib/utils/errorText";
 
   interface Props {
     examId: string;

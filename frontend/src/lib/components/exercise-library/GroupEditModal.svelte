@@ -57,7 +57,7 @@
       label={$t("exercises.groupEditModal.topicLabel")}
       storageKey="exercise.topic"
       bind:value={groupEditorTopicTag}
-      placeholder="_Vererbung"
+      placeholder={$t("exercises.editor.topicPlaceholder")}
       required
       class="mb-4"
     />

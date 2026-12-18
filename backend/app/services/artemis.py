@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.config import settings
+from app.errors import api_error
 
 logger = logging.getLogger(__name__)
 
@@ -27,16 +28,12 @@ _USER_AGENT = "Examance (result delivery)"
 _ERROR_KEY_MAX = 80
 
 
-def _error(status_code: int, detail: str, code: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail=detail, headers={"code": code})
-
-
 def check_host(host: str) -> str:
     """The bare, lowercase hostname if it is on `ARTEMIS_ALLOWED_HOSTS`, else 400 (never a request proxy)."""
     clean = host.strip().lower()
     allowed = {h.strip().lower() for h in settings.ARTEMIS_ALLOWED_HOSTS}
     if not clean or clean not in allowed:
-        raise _error(
+        raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "This Artemis server is not allowed.",
             "ERR_ARTEMIS_HOST_NOT_ALLOWED",
@@ -49,7 +46,7 @@ def base_url(host: str) -> str:
 
 
 def _upstream_error(detail: str = "Artemis returned an error.") -> HTTPException:
-    return _error(_UPSTREAM_STATUS, detail, "ERR_ARTEMIS_UPSTREAM")
+    return api_error(_UPSTREAM_STATUS, detail, "ERR_ARTEMIS_UPSTREAM")
 
 
 async def _within_deadline[T](host: str, run: Callable[[], Awaitable[T]]) -> T:
@@ -59,7 +56,7 @@ async def _within_deadline[T](host: str, run: Callable[[], Awaitable[T]]) -> T:
             return await run()
     except TimeoutError:
         logger.warning("Artemis relay: no answer from %s within %ss", host, DEADLINE_SECONDS)
-        raise _error(_UPSTREAM_STATUS, "Artemis did not answer in time.", "ERR_ARTEMIS_TIMEOUT") from None
+        raise api_error(_UPSTREAM_STATUS, "Artemis did not answer in time.", "ERR_ARTEMIS_TIMEOUT") from None
 
 
 def _client() -> httpx.AsyncClient:
@@ -109,7 +106,7 @@ async def _call(
         raise _upstream_error("Artemis is unreachable.") from None
     if response.status_code in (401, 403) or response.is_redirect:
         logger.info("Artemis relay %s on %s: token refused (%s)", step, host, response.status_code)
-        raise _error(
+        raise api_error(
             status.HTTP_400_BAD_REQUEST,
             "Artemis rejected the token.",
             "ERR_ARTEMIS_AUTH",

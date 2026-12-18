@@ -1,6 +1,7 @@
 /** GDPR Art. 17 Right to Erasure: deletes a student identity and all their submissions wherever they live, and appends an AUDITLOG entry. */
 
 import { db } from '#lib/db/db';
+import { errorStatus } from '#lib/utils/errorText';
 import { deleteSubmissionRows, submissionTables } from '#lib/db/submissionRows';
 import { sessionStore } from '#lib/stores/session';
 import { sealAuditEntry } from './audit';
@@ -32,7 +33,7 @@ async function deleteServerCopy(student: ErasedStudent, target: string): Promise
     try {
       await api.delete(`/exams/${student.examId}/students/${serverValue}?permanent=true`, { silentError: true }); // NOSONAR: at most two values; the first refusal must stop the erasure
     } catch (err) {
-      if ((err as { status?: unknown })?.status !== 404) throw err;
+      if (errorStatus(err) !== 404) throw err;
     }
   }
 }

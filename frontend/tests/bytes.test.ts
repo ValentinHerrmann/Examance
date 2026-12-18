@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytesEqual } from './bytes';
+import { bytesEqual } from '#lib/utils/bytes';
 
 describe('bytesEqual', () => {
   it('compares content and length', () => {

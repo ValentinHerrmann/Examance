@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.course import Course, CourseEnrolment, RosterStudent
 from app.models.gradebook import GradeEntry, GradeItem
 from app.models.participation import ParticipationNote
@@ -55,15 +56,11 @@ def sealed_fields(row: SealedRow) -> dict[str, Any]:
 
 
 def not_found(what: str, code: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND, detail=f"{what} not found.", headers={"code": code}
-    )
+    return api_error(status.HTTP_404_NOT_FOUND, f"{what} not found.", code)
 
 
 def conflict(detail: str, code: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT, detail=detail, headers={"code": code}
-    )
+    return api_error(status.HTTP_409_CONFLICT, detail, code)
 
 
 async def flush_or_conflict(db: AsyncSession, detail: str, code: str) -> None:
@@ -119,9 +116,7 @@ async def own_student(db: AsyncSession, teacher: Teacher, student_id: uuid.UUID)
 
 def stale(detail: str | dict[str, Any], code: str) -> HTTPException:
     # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
-    return HTTPException(
-        status_code=status.HTTP_412_PRECONDITION_FAILED, detail=detail, headers={"code": code}
-    )
+    return api_error(status.HTTP_412_PRECONDITION_FAILED, detail, code)
 
 
 def _utc(value: datetime) -> datetime:

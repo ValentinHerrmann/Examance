@@ -10,6 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.criterion_sheet import CriterionSheet
 from app.models.teacher import Teacher
 from app.services.exercise_sharing import owner_may_share
@@ -19,16 +20,14 @@ _MISSING = ("Criterion sheet not found.", "ERR_CRITERION_SHEET_NOT_FOUND")
 
 
 def not_found() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND, detail=_MISSING[0], headers={"code": _MISSING[1]}
-    )
+    return api_error(status.HTTP_404_NOT_FOUND, _MISSING[0], _MISSING[1])
 
 
 def conflict() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="A criterion sheet with this id already exists.",
-        headers={"code": "ERR_CRITERION_SHEET_EXISTS"},
+    return api_error(
+        status.HTTP_409_CONFLICT,
+        "A criterion sheet with this id already exists.",
+        "ERR_CRITERION_SHEET_EXISTS",
     )
 
 
@@ -111,10 +110,10 @@ def copy_of(source: CriterionSheet, teacher: Teacher, network_root: uuid.UUID | 
 def resync(copy: CriterionSheet, source: CriterionSheet, *, force: bool) -> None:
     """Take the source's content; a copy changed since its last sync needs *force*, else 409 so the teacher decides."""
     if not force and fingerprint(copy.content) != copy.synced_fingerprint:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The copy was changed since its last sync.",
-            headers={"code": "ERR_CRITERION_SHEET_CHANGED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The copy was changed since its last sync.",
+            "ERR_CRITERION_SHEET_CHANGED",
         )
     copy.content = json.loads(json.dumps(source.content))
     copy.synced_fingerprint = fingerprint(source.content)

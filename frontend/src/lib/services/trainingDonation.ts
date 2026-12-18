@@ -1,5 +1,6 @@
 /** Opt-in donation of teacher-verified checkbox crops (see docs/data_flow_and_security.md). Privacy rules, keep them: send only when opted in (default off) AND signed in, only `isScoreReviewed` questions, with a random per-box token (the account counts for the daily quota only, never stored with a sample); drop unsent data on withdrawal/sign-out, never retry failures. */
 import { get } from 'svelte/store';
+import { errorText } from '#lib/utils/errorText';
 import { api } from '#lib/api/client';
 import { apiUrl } from '#lib/api/origin';
 import type { ExerciseScoreRecord } from '#lib/db/schema';
@@ -126,7 +127,7 @@ export async function flushQuestion(submissionId: string, exerciseId: string): P
     if (samples.length === 0 || !active()) return;
     outbox.push({ samples, examId: entry.examId, submissionId, exerciseId, label, tokens });
   } catch (err) {
-    console.warn('[donation] could not build training samples:', (err as Error)?.message);
+    console.warn('[donation] could not build training samples:', errorText(err));
     return;
   }
   if (outbox.reduce((n, p) => n + p.samples.length, 0) >= BATCH_SIZE) void upload();
@@ -212,6 +213,6 @@ async function markDonated(p: Pending): Promise<void> {
       key
     );
   } catch (err) {
-    console.warn('[donation] could not record donation:', (err as Error)?.message);
+    console.warn('[donation] could not record donation:', errorText(err));
   }
 }

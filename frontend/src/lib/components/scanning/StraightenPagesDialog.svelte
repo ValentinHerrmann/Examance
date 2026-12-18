@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
   /** Shows the tilted pages of one scan or many, each as scanned beside the straightened preview; only the pages the teacher keeps ticked are turned, every shown scan counts as reviewed (docs/dev/omr.md "Tilted pages"). Opened through `open`; `restore` undoes a straighten. */
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
   import { Alert, Button, Checkbox, Modal, Spinner } from "#lib/components/ui";
   import { sessionStore } from "#lib/stores/session";
+  import { askConfirm, tellUser } from "#lib/stores/appDialogs";
   import { renderPdfPages } from "#lib/pdf/renderPages";
   import { loadScanTilts, markTiltReviewed, restoreScanPages, SplitRefused, straightenScanPages, type TiltedPage } from "#lib/scan/scanActions";
   import { TILT_NOTICE_DEG } from "#lib/scan/straighten";
+  import { errorText } from "#lib/utils/errorText";
 
   interface Target {
     id: string;
@@ -112,16 +113,16 @@
 
   /** Puts a scan's straightened pages back as scanned (the undo of a straighten), after a confirm; no dialog opens. */
   export async function restore(target: Target): Promise<void> {
-    if (!confirm(translate("scanning.straighten.restoreConfirm", { label: target.label }))) return;
+    if (!(await askConfirm(translate("scanning.straighten.restoreConfirm", { label: target.label })))) return;
     try {
       const result = await restoreScanPages(examId, target.id, keys());
       if (!result.restored) {
-        alert(translate("scanning.straighten.restoreNone"));
+        void tellUser(translate("scanning.straighten.restoreNone"));
         return;
       }
       onDone(translate(result.reread ? "scanning.straighten.restored" : "scanning.straighten.restoredNoReread", { count: result.restored }), [target.id]);
     } catch (err) {
-      alert(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }));
+      void tellUser(err instanceof SplitRefused ? translate(err.key, err.params) : translate("scanning.straighten.restoreError", { message: errorText(err) }), { severity: "error" });
     }
   }
 

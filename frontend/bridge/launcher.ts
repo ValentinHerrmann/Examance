@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ConfigError, cacheRoot, origin } from './config';
 import { LAUNCHER_PROTOCOL, LauncherError, checkManifest, newestFirst, parseManifest, sha256Hex, type ConnectorManifest } from './launcherCore';
 import { log } from './log';
+import { errorText } from '#lib/utils/errorText';
 
 const TIMEOUT_MS = 10_000;
 const KEEP = 2;
@@ -27,7 +28,7 @@ async function fetchBytes(url: string): Promise<Uint8Array> {
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'Cache-Control': 'no-cache' } });
   } catch (err) {
-    throw new Unavailable(`${url} could not be reached (${err instanceof Error ? err.message : String(err)})`);
+    throw new Unavailable(`${url} could not be reached (${errorText(err)})`);
   }
   if (!res.ok) throw new Unavailable(`${url} answered ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
@@ -141,7 +142,7 @@ try {
   globalThis.__EXAMANCE_LAUNCHER__ = { protocol: LAUNCHER_PROTOCOL, version: manifest.version, source };
   await import(pathToFileURL(file).href);
 } catch (err: unknown) {
-  let message = `failed to start: ${err instanceof Error ? err.message : String(err)}`;
+  let message = `failed to start: ${errorText(err)}`;
   if (err instanceof ConfigError || err instanceof LauncherError) message = err.message;
   log(message);
   process.exit(1);

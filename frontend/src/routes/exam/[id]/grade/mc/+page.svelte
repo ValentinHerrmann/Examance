@@ -6,6 +6,7 @@
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { t, translate } from "#lib/i18n";
   import { Alert, Button, EmptyState, PageShell, Spinner, actionIcons } from "#lib/components/ui";
   import { mcQueue, summarizeMcCheck, type McDetectionItem } from "#lib/grading/mcVerification";
@@ -146,7 +147,7 @@
 
   async function handleResetAllReviews() {
     if (!examId || isRerunningMc || isResettingReviews) return;
-    if (!confirm(translate("scanning.verify.confirmResetAllReviews"))) return;
+    if (!(await askConfirm(translate("scanning.verify.confirmResetAllReviews"), { severity: "danger" }))) return;
 
     isResettingReviews = true;
     resetReviewsMessage = "";

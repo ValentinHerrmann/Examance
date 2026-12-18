@@ -217,7 +217,6 @@ export const grading: Translations['grading'] = {
         note: 'The agent\'s reason: {note}',
         confirm: 'Confirm',
         confirmed: 'Confirmed by you',
-        open: '{count} AI suggestions open',
         releaseBlocked: '{count} point suggestions of an AI agent are not confirmed yet. Results can be shared, sent or exported only once all of them are confirmed.',
     },
     scoreEntry: {
@@ -324,7 +323,6 @@ export const grading: Translations['grading'] = {
             unnamed: '(Unnamed)',
             scanned: 'QR-scanned',
             manual: 'Manual',
-            deleteConfirm: 'Delete student "{name}"? This also removes all scores for this student.',
         },
         paste: {
             nameColumn: 'Name column',

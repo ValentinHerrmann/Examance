@@ -4,10 +4,11 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.exercise import Exercise
 from app.models.exercise_group import ExerciseGroup
 from app.models.teacher import Teacher
@@ -69,8 +70,10 @@ async def get_own_group(
     )
     group = (await db.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
     if group is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Exercise group not found"
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Exercise group not found",
+            "ERR_EXERCISE_GROUP_NOT_FOUND",
         )
     return group
 

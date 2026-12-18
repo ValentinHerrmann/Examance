@@ -4,6 +4,7 @@ import type { Api } from '../api';
 import type { BridgeConfig } from '../config';
 import { log } from '../log';
 import type { RetentionWindow } from '#lib/exam/retention';
+import { errorText } from '#lib/utils/errorText';
 
 export interface ToolContext {
   server: McpServer;
@@ -47,7 +48,7 @@ export async function answer(ctx: ToolContext, tool: string, run: () => Promise<
     return { content: [{ type: 'text', text }] };
   } catch (err: unknown) {
     timing(', failed');
-    return { content: [{ type: 'text', text: prefix + (err instanceof Error ? err.message : String(err)) }], isError: true };
+    return { content: [{ type: 'text', text: prefix + (errorText(err)) }], isError: true };
   }
 }
 

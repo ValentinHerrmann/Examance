@@ -52,6 +52,7 @@
   import GradingWorkspace from "#lib/components/grading/GradingWorkspace.svelte";
   import { loadScoreBoxContext, type ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { t, translate } from "#lib/i18n";
+  import { askConfirm } from "#lib/stores/appDialogs";
   import { Alert, Button, EmptyState } from "#lib/components/ui";
   import { palmGuard } from "#lib/components/grading/palmGuard";
   import { penSeenStore } from "#lib/stores/penInput";
@@ -269,8 +270,8 @@
     const target = nav.to?.url;
     if (!target) return;
     nav.cancel();
-    void autosave.flush().then(() => {
-      if (get(autosave).state === "error" && !confirm(translate("common.unsavedChangesConfirm"))) return;
+    void autosave.flush().then(async () => {
+      if (get(autosave).state === "error" && !(await askConfirm(translate("common.unsavedChangesConfirm"), { severity: "danger" }))) return;
       leaving = true;
       void goto(target);
     });
@@ -477,7 +478,7 @@
   async function settleBeforeSwitch(confirmKey: "grading.page.unsavedNext" | "grading.page.unsavedPrev"): Promise<boolean> {
     if (!hasUnsaved()) return true;
     await autosave.flush();
-    return get(autosave).state !== "error" || confirm(translate(confirmKey));
+    return get(autosave).state !== "error" || askConfirm(translate(confirmKey), { severity: "danger" });
   }
 
   async function nextStudent() {
