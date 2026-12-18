@@ -47,7 +47,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Layout templates → `exam/layoutPresets.ts` (`LAYOUT_PRESETS`, `effectiveTemplates`, `matchPreset`, `replacedTexts`; per-account overrides at `/user/layout-templates`, #279) and `exam/LayoutTemplateRow`.
 - Layout page's setting list → `LAYOUT_FIELDS` (`exam/saveExamLayout.ts`; templates keep every field in it).
 - Layout step preview → `exam/layoutSample.ts` (one sample exam compiled once per tab, cache kind `layout-sample`).
-- Booklet imposition (fold mark, per-exam offset, calibration `bookletTestSheet`), per-copy files and large-print A3 copies (`scaleToA3`) → `qr/booklet.ts`.
+- Booklet imposition (fold mark, per-exam offset, calibration `bookletTestSheet`, its download `downloadBookletTestSheet`), per-copy files and large-print A3 copies (`scaleToA3`) → `qr/booklet.ts`.
 - Every render of a scanned page → `scan/scanViewport.ts` `scanViewport` (an A3 copy is drawn at A4 geometry).
 - Stored-scan rebuilds (placeholders, attached A3 original via `carryAttachments`, A3 split, a tilted page turned straight through `straightenPage`) → `scan/scanPdf.ts`.
 - A page's tilt → `scan/straighten.ts` (`estimateSkew`, `shouldStraighten`, `TILT_NOTICE_DEG`); never turned unasked: the teacher confirms each page in `scanning/StraightenPagesDialog` `open(targets)`, one scan or all of them; the scan list's marker reads the submission's `tiltedPages` count.
