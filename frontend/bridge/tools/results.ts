@@ -1,6 +1,7 @@
 /** `results:read`: totals, grades and per-exercise points, keyed by submission; names only with `students:read` (owner decision: as anonymous as grading and talking to the teacher allow). */
 import { z } from 'zod';
 import { computeExamResults, exercisesOfRecord, gradingState } from '#lib/analytics/examResults';
+import { round2 } from '#lib/utils/decimals';
 import { calculateGradeFromPercentage } from '#lib/analytics/gradingKey';
 import { countUnconfirmedAgentScores, isAgentPartConfirmed, isAgentSuggestion, isScoreReviewed } from '#lib/grading/agentSuggestions';
 import { exerciseParts, restMax } from '#lib/grading/partScores';
@@ -14,7 +15,6 @@ import { answer, idPart, READ_TOOL } from './common';
 import { blockedBy } from './scores';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
 
-const round = (v: number) => Math.round(v * 100) / 100;
 
 /** Where a score came from, in the words the agent reads. */
 function provenance(row: ExerciseScoreRecord | undefined): string | undefined {
@@ -86,9 +86,9 @@ export function registerResultTools(ctx: StudentContext): void {
               submission_id: sub.id,
               student: studentName(who.get(sub.id)) ?? submissionLabel(sub.id),
               version: several ? findVersion(exam, versionIdOf(sub, exam)).label : undefined,
-              points: result ? round(result.gradedPoints) : undefined,
-              max_points: result ? round(result.gradedMaxPoints) : undefined,
-              percentage: result ? round(result.percentage) : undefined,
+              points: result ? round2(result.gradedPoints) : undefined,
+              max_points: result ? round2(result.gradedMaxPoints) : undefined,
+              percentage: result ? round2(result.percentage) : undefined,
               grade: result ? calculateGradeFromPercentage(result.percentage, exam.gradingKey)?.grade : undefined,
               state: gradingState(result),
               open_ai_suggestions: countUnconfirmedAgentScores(own) || undefined,

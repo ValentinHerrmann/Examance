@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The teacher's courses (issue #374): active and archived ones, a new course, and the reminder to delete students who left long ago. */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -36,7 +37,7 @@
     try {
       data = await loadRoster(key);
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
       return;
     }
     void loadOpenSets(data, key);
@@ -81,7 +82,7 @@
       reviewFormer = false;
       await refresh();
     } catch (err) {
-      actionError = err instanceof Error ? err.message : String(err);
+      actionError = errorText(err);
     } finally {
       busy = false;
     }

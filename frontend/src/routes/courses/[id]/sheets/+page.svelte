@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A course's criterion-sheet uses (issue #219, docs/dev/criterion_sheets.md): presentations and projects graded with a sheet, without the gradebook; New starts one from the library, `?use=<sheet>` preselects a sheet and `?sheet=<scope>` (bounce forward) opens a use's Send tab. */
   import { untrack } from "svelte";
   import { get } from "svelte/store";
@@ -61,7 +62,7 @@
       if (loaded) data = loaded;
       else missing = true;
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 
@@ -87,7 +88,7 @@
       for (const item of items) await gradeItemRepository.save(item, key()); // NOSONAR: one item at a time
       await goto(sheetUseHref(courseId, items[0].rubricGroup ?? items[0].id, { tab: "plan" }));
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
     }
   }
 

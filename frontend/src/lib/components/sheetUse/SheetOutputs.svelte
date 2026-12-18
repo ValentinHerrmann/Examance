@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Everything a presentation or project prints or exports, in one menu (issue #387): the sheet of the one graded now, all sheets, a blank sheet, the plan, and the Artemis team file. */
   import { faCalendarDays, faFile, faFileExport, faFileLines, faPrint, faUsers } from "@fortawesome/free-solid-svg-icons";
   import { moduleOn } from "#lib/modules/modules";
@@ -43,7 +44,7 @@
     try {
       await work();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     }
   }
 

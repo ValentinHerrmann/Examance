@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The one group editor of the gradebook (issues #375, #387, #430): groups as cards beside the students (seating plan or list); students are dragged (mouse, touch, pen, keyboard) or picked by tap and placed onto a group, onto "New group" for a group of their own, or back to the students. With `schedule` it is the plan of a presentation or project: every group has its order, date and topic, and students in no group present alone. Groups also come from and go to Artemis team files. */
   import type { Snippet } from "svelte";
   import { get } from "svelte/store";
@@ -159,7 +160,7 @@
     change(withTeams(plan, ids, teams));
     if (logins.size === 0) return;
     learned = new Map([...learned, ...logins]);
-    saveArtemisLogins(members, logins, get(sessionStore).sessionKey).catch((err: unknown) => (fileError = err instanceof Error ? err.message : String(err)));
+    saveArtemisLogins(members, logins, get(sessionStore).sessionKey).catch((err: unknown) => (fileError = errorText(err)));
   }
 
   /** The cards by day; the undated day comes first and, while editing, always, since "New group" and new groups sit there. */

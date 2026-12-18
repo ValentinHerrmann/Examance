@@ -1,5 +1,6 @@
 /** Sending filled criterion sheets to students like graded exams (issue #427, docs/dev/result_sharing.md): each student's sheet is drawn in the browser and goes through the same send run as exam results, under pseudonyms of the sheet use and the roster student. No objections, solution or class statistics. */
 
+import { errorText } from '#lib/utils/errorText';
 import { listResultDeliveries, listResultShares, revokeAllResultShares, type ShareOwner } from '#lib/api/resultShares';
 import type { GradingState } from '#lib/analytics/examResults';
 import type { CourseMember } from '#lib/courses/courseRoster';
@@ -98,7 +99,7 @@ export async function shareSheets(source: SheetUseSource, options: SendOptions, 
       await run.serve(recipient, await renderFilledSheetPdf(sheet)); // NOSONAR: one student after another, like the exam loop
     } catch (err) {
       if (stopsRun(err)) throw err;
-      run.warnings.push(`${recipient.name}: ${err instanceof Error ? err.message : String(err)}`);
+      run.warnings.push(`${recipient.name}: ${errorText(err)}`);
     }
     progress(run.loopPhase, ++done, todo.length);
   }

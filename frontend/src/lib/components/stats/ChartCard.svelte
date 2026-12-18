@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from '#lib/utils/errorText';
   // Stats chart in a card with SVG/PDF/PNG download; exports render an off-screen copy (renderChart.ts) at a fixed size.
   import type { Snippet } from 'svelte';
   import { t, translate } from '#lib/i18n';
@@ -75,7 +76,7 @@
             : await svgToPng(markup);
       downloadBlob(blob, exam ? examFileName(exam, [fileName], format) : `${slug(examTitle, 'exam')}_${fileName}.${format}`);
     } catch (err) {
-      exportError = translate('stats.download.failed', { message: err instanceof Error ? err.message : String(err) });
+      exportError = translate('stats.download.failed', { message: errorText(err) });
     } finally {
       exporting = null;
     }

@@ -11,6 +11,8 @@ import type { Api } from './api';
 import type { BridgeConfig } from './config';
 import type { EngineFile, LocalEngine } from './engine';
 import { writeLocalFile } from './files';
+import { sleep } from '#lib/utils/sleep';
+import { errorText } from '#lib/utils/errorText';
 
 const LOG_TAIL = 4000;
 const LOGO_NAMES: Record<string, string> = { 'image/png': 'examance-logo.png', 'image/jpeg': 'examance-logo.jpg' };
@@ -65,7 +67,7 @@ async function onServer(api: Api, latex: string, resources: EngineFile[], examId
   });
   const deadline = Date.now() + 11 * 60_000;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
     const res = await api.bytes(`/compile/latex/jobs/${encodeURIComponent(jobId)}`); // NOSONAR: polled in turn
     if (res.status !== 202) return res.bytes;
   }
@@ -87,12 +89,12 @@ async function run(deps: CompileDeps, latex: string, resources: EngineFile[], op
     pdf = answer.pdfBytes;
     if (answer.missingGraphics.length) note = `Missing graphics: ${answer.missingGraphics.join(', ')}`;
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorText(err);
     if (!deps.serverAllowed) return { success: false, engine, error: `The local LaTeX engine failed: ${reason}` };
     try {
       pdf = await onServer(deps.api, latex, resources, opts.examId);
     } catch (serverErr) {
-      return { success: false, engine: 'server', error: serverErr instanceof Error ? serverErr.message : String(serverErr) };
+      return { success: false, engine: 'server', error: errorText(serverErr) };
     }
     engine = 'server';
     note = `Compiled on the server because the local engine failed: ${reason}`;

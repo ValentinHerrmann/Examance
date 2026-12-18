@@ -28,6 +28,7 @@ import { UpdateWatch } from './updates';
 import { registerStatusTool } from './tools/status';
 import type { ToolContext } from './tools/common';
 import { DEFAULT_RETENTION_WINDOW } from '#lib/exam/retention';
+import { errorText } from '#lib/utils/errorText';
 
 interface Whoami {
   email: string;
@@ -144,6 +145,6 @@ try {
   await main();
 } catch (err: unknown) {
   if (err instanceof ConfigError || err instanceof ApiError) log(err.message);
-  else log(`failed to start: ${err instanceof Error ? err.message : String(err)}`);
+  else log(`failed to start: ${errorText(err)}`);
   process.exit(1);
 }

@@ -7,6 +7,7 @@ import { PageRenderer, type CanvasHost, type PreparedXdv } from './xdvRender/ren
 import { compileLogForUser, describeCompileFailure, extractMissingGraphics, type CompileStep } from '../compileLog';
 import templateFiles from './templateFiles.json';
 import { sha256Hex } from '#lib/crypto/hex';
+import { bytesEqual } from '#lib/utils/bytes';
 
 const AUX_FILES = ['main.aux', 'main.toc', 'main.out'];
 /** Same limit as the server (texrunner MAX_TEX_PASSES). */
@@ -151,11 +152,6 @@ interface Drawing {
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
 
 /** Whether XeTeX refused the format file itself (written by another engine build, or corrupt). */
 function formatRejected(last: RunResult): boolean {
@@ -174,7 +170,7 @@ function feedAux(e: TexEngine, last: RunResult): number | null {
   for (const name of AUX_FILES) {
     const out = last.outputs.get(`/work/${name}`);
     const prev = e.inputs.get(name);
-    if (!out || (prev && sameBytes(prev, out))) continue;
+    if (!out || (prev && bytesEqual(prev, out))) continue;
     const i = e.setInput(name, out);
     // A file the run never looked for still needs a pass when it is new (first compile).
     const at = i < 0 && !prev ? 0 : i;

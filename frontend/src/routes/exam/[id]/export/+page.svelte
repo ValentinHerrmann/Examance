@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The Archive tab of Results (issue #212): the overview results sheet and all graded papers as one print PDF, each with a preview, and the rest of an exam's raw export as checkboxes.
   import { page } from "$app/state";
   import ExamPageHeader from "#lib/components/exam/ExamPageHeader.svelte";
@@ -99,7 +100,7 @@
       hasReviews = await examHasReviews(id);
       ready = true;
     } catch (err) {
-      loadError = err instanceof Error ? err.message : String(err);
+      loadError = errorText(err);
       return;
     }
     await renderSheet(id);
@@ -114,7 +115,7 @@
       revoke();
       sheetUrl = pdfBytesToUrl(bytes);
     } catch (err) {
-      sheetError = err instanceof Error ? err.message : String(err);
+      sheetError = errorText(err);
     } finally {
       sheetBusy = false;
     }
@@ -137,7 +138,7 @@
       gradedNone = !res.pdf;
       gradedWarnings = res.warnings;
     } catch (err) {
-      gradedError = err instanceof Error ? err.message : String(err);
+      gradedError = errorText(err);
     } finally {
       gradedBusy = false;
     }
@@ -164,7 +165,7 @@
       }
       done = true;
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       running = false;
     }

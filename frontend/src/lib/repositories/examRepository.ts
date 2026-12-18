@@ -1,4 +1,5 @@
 import type { CourseExamFields } from '#lib/courses/courseExamFields';
+import { errorStatus } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import { api } from '#lib/api/client';
 import type { ExamApi, ExamSummaryApi } from '#lib/api/schemas';
@@ -24,7 +25,6 @@ export interface ExamStructure {
 }
 
 /** The HTTP status of a thrown API error (undefined for anything else, e.g. a network failure). */
-const statusOf = (err: unknown): number | undefined => (err as { status?: number } | null)?.status;
 
 /** One create-only POST of an exam, queued on a transient failure. */
 async function postExam(created: Record<string, unknown>): Promise<void> {
@@ -95,7 +95,7 @@ export const examRepository = {
       return mapApiToExamRecord(raw);
     } catch (err) {
       // Only "does not exist" is undefined; another failed read falls back to the local copy or throws.
-      if (statusOf(err) === 404) return undefined;
+      if (errorStatus(err) === 404) return undefined;
       const local = await this.getLocalById(id, key);
       if (local) return local;
       throw err;
@@ -108,7 +108,7 @@ export const examRepository = {
       const raw = await api.get<ExamApi>(`/exams/${id}`, { silentError: true });
       return { exam: mapApiToExamRecord(raw), exercises: mapExamExercises(raw.exercises ?? []), raw };
     } catch (err) {
-      if (statusOf(err) === 404) return { exam: undefined, exercises: [] };
+      if (errorStatus(err) === 404) return { exam: undefined, exercises: [] };
       throw err;
     }
   },
@@ -168,7 +168,7 @@ export const examRepository = {
       try {
         await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err) {
-        if (statusOf(err) !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
+        if (errorStatus(err) !== 404) enqueueOrThrow(err, `/exams/${exam.id}`, 'PATCH', patch);
         else await postExam(recreated(exam, payload));
       }
     } else {

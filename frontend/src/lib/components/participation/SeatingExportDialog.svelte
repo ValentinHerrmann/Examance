@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Seating plan export (docs/dev/participation.md "Export"): PNG at 4K for projectors, SVG, or PDF on A4 with the orientation the plan's shape suggests (the teacher may switch it). Every format carries the title; PNG and SVG hug the drawing, the PDF centres it inside the page margin. Opened through `open`. */
   import { faFileImage, faFilePdf, faImage } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -53,7 +54,7 @@
           measure = m;
           orientation = recommended;
         },
-        (err: unknown) => (error = err instanceof Error ? err.message : String(err)),
+        (err: unknown) => (error = errorText(err)),
       );
   }
 
@@ -70,7 +71,7 @@
       downloadBlob(blob, `${slug(courseTitle + "-" + plan.name, "seating-plan")}.${format}`);
       plan = null;
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

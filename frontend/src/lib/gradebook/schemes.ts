@@ -1,6 +1,6 @@
 /** Grading schemes (issue #375): the built-in templates, terms and the defaults an item takes. Pure: names come in through *label*, so no store or i18n import. */
 import { convert } from './scales';
-import { parseSchoolYear, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
+import { parseSchoolYear, SCHOOL_YEAR_START_MONTH, schoolYearOf, schoolYearOfIso } from '#lib/utils/listSections';
 import type { CourseRecord, CourseScale, GradeCategory, GradeItemRecord, GradeItemType, GradeSymbol, GradeTerm, GradingScheme } from '#lib/db/schema';
 import { round2 } from '#lib/utils/decimals';
 
@@ -120,7 +120,7 @@ export function symbolRenames(origins: readonly (string | null)[], symbols: read
 /** Days since 1 August of a MM-DD, so terms order within a school year. */
 function schoolDay(monthDay: string): number {
   const [m, d] = monthDay.split('-').map(Number);
-  const month = ((m || 8) + 4) % 12; // August = 0 … July = 11
+  const month = ((m || SCHOOL_YEAR_START_MONTH) - SCHOOL_YEAR_START_MONTH + 12) % 12; // school-year start month = 0 … the month before = 11
   return month * 31 + (d || 1);
 }
 
@@ -166,8 +166,8 @@ export function termOf(date: string | undefined, terms: readonly GradeTerm[], st
 /** The date (ISO) of a MM-DD in the school year starting on 1 August of *startYear*. */
 function schoolDate(monthDay: string, startYear: number): string {
   const [m, d] = monthDay.split('-').map(Number);
-  const month = m || 8;
-  return isoDay(month >= 8 ? startYear : startYear + 1, month, d || 1);
+  const month = m || SCHOOL_YEAR_START_MONTH;
+  return isoDay(month >= SCHOOL_YEAR_START_MONTH ? startYear : startYear + 1, month, d || 1);
 }
 
 /** An ISO date from parts; overflowing days roll over (02-29 in a common year is 1 March). */

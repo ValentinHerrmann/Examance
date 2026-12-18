@@ -17,7 +17,8 @@ import { submissionRepository } from "#lib/repositories/submissionRepository";
 import { versionIdOf } from "#lib/exam/versions";
 import { bookletVersionId, codeVersionLabel, versionMismatch, versionsDiffer, type VersionedExam } from "#lib/scan/scanVersions";
 import { scanViewport } from "#lib/scan/scanViewport";
-import { decodeQr, QrDecodeFailed, renderCodeSpot, renderPage } from "#lib/scan/pageRead";
+import { decodeQr, QrDecodeFailed, renderCodeSpot } from "#lib/scan/pageRead";
+import { renderPageToImageData } from "#lib/utils/canvas";
 import { halfImage, isA3Landscape, isLandscape, splitA3 } from "#lib/scan/scanPdf";
 import {
   BookletCollector,
@@ -310,7 +311,7 @@ class ScanPass {
         const pdfPage = page;
         // ~200 DPI; must equal the scanScale the OMR worker is told, or bubble geometry breaks.
         const viewport = scanViewport(page, this.omrRun.params.scanScale);
-        const imageData = await renderPage(page, viewport); // NOSONAR: one page at a time keeps only one page's pixels alive
+        const imageData = await renderPageToImageData(page, viewport); // NOSONAR: one page at a time keeps only one page's pixels alive
         const libPage = pdfLibDoc.getPage(pIdx - 1);
 
         // Right half first: a sheet's front right page (2s+1) carries its sticker spot, so its left half follows the right student.

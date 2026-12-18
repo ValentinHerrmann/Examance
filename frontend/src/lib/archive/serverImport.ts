@@ -1,6 +1,7 @@
 /** Creates an imported .bgproj archive's contents on the server by POSTing everything, never `examRepository.save()`: it PATCHes when a record has an id and the backend answers 401 (not 404) for another account's exam, so its create-fallback never fires. A taken archived id (409) is retried once under a fresh UUID kept in `idMap`; foreign exercises are copied (#65). */
 
 import { rememberServerVersion } from '#lib/services/pseudonymRekey';
+import { errorStatus, errorText } from '#lib/utils/errorText';
 import { defaultRetentionUntil } from '#lib/exam/retention';
 import { retentionWindow } from '#lib/stores/capabilities';
 import { today } from '#lib/courses/enrolment';
@@ -49,11 +50,13 @@ interface CreatedRecord {
   exercise_group_id?: string | null;
 }
 
+/** "HTTP <status> — <detail>" for a report line. */
 function describeError(error: unknown): string {
-  const err = error as { status?: number; message?: string } | null | undefined;
-  const status = err?.status ? `HTTP ${err.status}` : 'error';
-  const detail = err?.message ? String(err.message) : 'Unknown server error';
-  return `${status} — ${detail}`;
+  const status = errorStatus(error);
+  const label = status ? 'HTTP ' + status : 'error';
+  let detail = 'Unknown server error';
+  if (error != null) detail = errorText(error) || detail;
+  return `${label} — ${detail}`;
 }
 
 /** POST `body` to `path`, retrying once under a fresh UUID if the id is taken. Returns the created record or null. */
@@ -65,7 +68,7 @@ async function createWithIdFallback(
     const res = await api.post<CreatedRecord>(path, body, { silentError: true });
     return { created: res ?? { ...body } };
   } catch (err) {
-    if ((err as { status?: number } | null)?.status !== 409) {
+    if (errorStatus(err) !== 409) {
       return { created: null, error: describeError(err) };
     }
   }

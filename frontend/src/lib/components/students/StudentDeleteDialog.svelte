@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** Deleting students says what goes with them (issue #209): a student with a scanned exam takes the scan, every grading and the share links along, so that needs an explicit tick. Everything goes to the trash as one entry. */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -63,7 +64,7 @@
       }
       onDone();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

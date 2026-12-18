@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { onMount } from "svelte";
   import { faBan, faGear, faImage, faUpload } from "@fortawesome/free-solid-svg-icons";
   import { t, translate } from "#lib/i18n";
@@ -70,7 +71,7 @@
       mode = "custom";
       updateChange();
     } catch (err) {
-      error = err instanceof LogoError ? translate(err.key) : (err as Error).message;
+      error = err instanceof LogoError ? translate(err.key) : errorText(err);
     }
   }
 

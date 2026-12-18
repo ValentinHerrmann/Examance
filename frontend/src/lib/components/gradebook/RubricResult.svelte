@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** A student's result on one grade of a criterion sheet (issue #387): the computed total and grade, or the grade typed over it; an AI agent's suggestion with its reason and Confirm. */
   import { t } from "#lib/i18n";
   import { Button, Field, TextInput } from "#lib/components/ui";
@@ -44,7 +45,7 @@
     try {
       onSaved(await writer.confirmAgent(item, studentId));
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     }
   }
 

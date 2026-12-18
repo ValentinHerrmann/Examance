@@ -28,13 +28,18 @@ async function writeOwnerOnly(full: string, bytes: Uint8Array, overwrite: boolea
   }
 }
 
+/** Whether *full* (absolute) lies inside *root*; the root itself does not count. */
+function within(full: string, root: string): boolean {
+  return full.startsWith(path.resolve(root) + path.sep);
+}
+
 /** Writes *bytes* to *target* (creating its folder, owner-only permissions) and returns the absolute path. */
 export async function writeLocalFile(config: BridgeConfig, target: string, exts: readonly string[], label: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<string> {
   const full = path.resolve(target);
   if (!exts.includes(path.extname(full).toLowerCase())) throw refused(config, exts, label);
   const roots = [process.cwd(), ...(opts.cache === false ? [] : [config.cacheDir]), ...(opts.extraRoot ? [opts.extraRoot] : [])];
   for (const root of roots) {
-    if (full.startsWith(path.resolve(root) + path.sep)) {
+    if (within(full, root)) {
       await writeOwnerOnly(full, bytes, opts.overwrite !== false, label);
       return full;
     }
@@ -75,7 +80,7 @@ export async function readLocalFile(config: BridgeConfig, target: string, exts: 
   const full = path.resolve(target);
   if (!exts.includes(path.extname(full).toLowerCase())) throw refused(config, exts, label);
   for (const root of [process.cwd(), config.cacheDir]) {
-    if (full.startsWith(path.resolve(root) + path.sep)) {
+    if (within(full, root)) {
       if ((await fs.stat(full)).size > maxBytes) throw new Error(`${label} is larger than ${Math.round(maxBytes / 1048576)} MB.`);
       return { path: full, content: await fs.readFile(full) };
     }

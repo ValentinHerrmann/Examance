@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { faCheckDouble, faForward, faListCheck, faRotateLeft, faShuffle } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
@@ -43,7 +44,7 @@
     try {
       await work();
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       busy = false;
     }

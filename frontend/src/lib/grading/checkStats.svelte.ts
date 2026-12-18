@@ -5,6 +5,7 @@ import { get } from "svelte/store";
 import { sessionStore } from "#lib/stores/session";
 import { translate } from "#lib/i18n";
 import { computeMcVerificationStats, type McVerificationStats } from "./mcVerification";
+import { errorText } from "#lib/utils/errorText";
 
 export class CheckStats {
   // Raw: computed by lib/grading, replaced wholesale on every refresh.
@@ -33,7 +34,7 @@ export class CheckStats {
     } catch (err) {
       if (seq !== this.#seq) return;
       console.error("Failed to load the check data:", err);
-      this.errorMsg = translate("scanning.verify.loadError", { message: err instanceof Error ? err.message : String(err) });
+      this.errorMsg = translate("scanning.verify.loadError", { message: errorText(err) });
     } finally {
       if (seq === this.#seq) this.loading = false;
     }

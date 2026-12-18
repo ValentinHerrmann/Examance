@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import LazyExerciseEditorModal from "#lib/components/exercises/LazyExerciseEditorModal.svelte";
   import { onMount, untrack } from "svelte";
   import type { ExerciseRecord, ExerciseScoreRecord, OmrScoreMeta } from "#lib/db/schema";
@@ -212,7 +213,7 @@
       // Only on the same item; a later queued edit already shows newer values, so only the latest one rolls back.
       if (startedOn !== itemKey) return false;
       if (generation === editGeneration) ({ selectedOptions, omrMeta, score } = prev);
-      saveError = translate("scanning.itemCard.saveFailed", { message: err instanceof Error ? err.message : String(err) });
+      saveError = translate("scanning.itemCard.saveFailed", { message: errorText(err) });
       return false;
     }
   }

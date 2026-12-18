@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The Exam step (issue #212): arrange exercises and MC groups and check them in the preview, on one page; the look of the sheet is the Layout step (issue #272).
   import { page } from "$app/state";
   import { untrack } from "svelte";
@@ -98,7 +99,7 @@
     } catch (err) {
       console.error("Failed to load exam from DB:", err);
       // Without a message the preview would spin forever.
-      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: err instanceof Error ? err.message : String(err) });
+      if (!isStale()) errorMsg = translate("exam.page.examLoadFailed", { message: errorText(err) });
     }
   }
 
@@ -199,7 +200,7 @@
         return;
       }
     } catch (err) {
-      versionError = err instanceof Error ? err.message : String(err);
+      versionError = errorText(err);
       return;
     }
     const rest = versionsOf(exam).filter((v) => v.id !== version.id);

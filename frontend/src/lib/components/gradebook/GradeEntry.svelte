@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { faChevronLeft, faChevronRight, faGear, faList, faTableCellsLarge } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
+  import { fmt } from "#lib/utils/format";
   import { Button, Field, FloatingNotice, Modal, SaveStatus, Select, Switch, Textarea, actionIcons } from "#lib/components/ui";
   import { isActive, type CourseMember } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
@@ -134,7 +135,7 @@
       <Field label={$t("gradebook.entry.item")} class="min-w-0 flex-1">
         {#snippet children({ id })}
           <Select {id} bind:value={currentId}>
-            {#each items as it (it.id)}<option value={it.id}>{it.title}{it.date ? ` · ${new Date(it.date).toLocaleDateString()}` : ""}</option>{/each}
+            {#each items as it (it.id)}<option value={it.id}>{it.title}{it.date ? ` · ${$fmt.date(it.date)}` : ""}</option>{/each}
           </Select>
         {/snippet}
       </Field>

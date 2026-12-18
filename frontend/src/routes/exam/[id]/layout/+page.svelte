@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The Layout step (issue #272): every choice that changes how the exam looks, with presets and a live sketch; the Print step only prints.
   import { page } from "$app/state";
   import { untrack } from "svelte";
@@ -39,7 +40,7 @@
       ctx = loaded;
       if (!loaded) loadError = translate("exam.page.examNotFoundOrDeleted");
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 

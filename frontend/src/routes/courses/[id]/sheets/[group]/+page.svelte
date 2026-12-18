@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** One presentation or project (issue #387, docs/dev/criterion_sheets.md): the items of one use of a criterion sheet on their own page, with tabs for the sheet, the plan (groups, order, dates, topics), grading, results and settings. Planned before the first grade, graded on the day. Lives in the course's Criterion sheets tab (issue #219), not in the gradebook. */
   import { moduleOn } from "#lib/modules/modules";
   import { untrack } from "svelte";
@@ -87,7 +88,7 @@
       data = loaded;
       writer.reset(loaded.entries, loaded.stored);
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
   }
 

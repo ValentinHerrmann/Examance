@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   /** The course group of an exam's Students page (issue #374): the linked course with the sync, or, without one, the course to pick or create, since an exam takes its students from a course. Changes made on the page stay with this exam. */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -47,7 +48,7 @@
       await onLink(course);
       title = course.title;
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       busy = false;
     }

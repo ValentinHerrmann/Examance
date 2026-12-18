@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { moduleOn } from "#lib/modules/modules";
   // The exam's Overview (issue #212): its details, the key figures the step badges don't show, the linked workflow, the exam-wide actions and "Continue" into the next unfinished step. Navigation lives in the sidebar only.
   import { createLoadGuard } from "#lib/utils/loadGuard";
@@ -85,7 +86,7 @@
       if (!record) loadError = translate("exam.page.examNotFoundOrDeleted");
       void loadSync(record, isStale);
     } catch (err) {
-      if (!isStale()) loadError = err instanceof Error ? err.message : String(err);
+      if (!isStale()) loadError = errorText(err);
     }
     const loaded = await subsRead;
     if (!loaded) return;

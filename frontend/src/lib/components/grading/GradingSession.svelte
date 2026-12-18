@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { errorText } from "#lib/utils/errorText";
   import type { PassUnit } from "#lib/grading/exercisePass";
 
   /** An exercise pass (issue #236): these students in this order, the stepper only at the unit's targets, and nothing of the other exercises shown; absent = every student, MC skipped. */
@@ -179,7 +180,7 @@
       if (disposed) return;
       // An empty list would read as "no submissions for this exam".
       submissionsLoadError = translate("grading.page.submissionsLoadFailed", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
       });
       return;
     }
@@ -318,7 +319,7 @@
       if (seq !== loadSeq) return;
       // Saving now would read every stored score as ungraded and delete it: block until a reload works.
       loadedScores = new Map();
-      scoresLoadError = err instanceof Error ? err.message : String(err);
+      scoresLoadError = errorText(err);
       return;
     }
     if (seq !== loadSeq) return;

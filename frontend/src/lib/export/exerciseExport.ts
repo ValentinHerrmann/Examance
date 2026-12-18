@@ -1,4 +1,5 @@
 /** Raw exercise-library export (issue #82): one folder per exercise plus a compilable document per group. */
+import { errorText } from '#lib/utils/errorText';
 import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
 import { translate } from '#lib/i18n';
@@ -79,7 +80,7 @@ async function compileExercisePdfs(ctx: ExportContext, ex: ExerciseRecord, name:
       warnings.push(translate('export.exercises.missingGraphics', { name, files: [...new Set(result.missingGraphics)].join(', ') }));
     return [zip.add(`${dir}/angabe.pdf`, result.angabe.pdfBytes), zip.add(`${dir}/loesung.pdf`, result.loesung.pdfBytes)];
   } catch (err) {
-    warnings.push(translate('export.exercises.pdfFailed', { name, error: err instanceof Error ? err.message : String(err) }));
+    warnings.push(translate('export.exercises.pdfFailed', { name, error: errorText(err) }));
     return [];
   }
 }

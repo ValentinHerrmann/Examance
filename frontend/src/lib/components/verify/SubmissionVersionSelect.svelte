@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   // The submission's exam version on the verify item (issues #339, #348): the scan decided it; the teacher can change it, which re-reads the MC answers with that version's layout.
   import { get } from "svelte/store";
   import { sessionStore } from "#lib/stores/session";
@@ -42,7 +43,7 @@
       onChanged();
     } catch (err) {
       console.error("Changing the submission's version failed:", err);
-      let message = err instanceof Error ? err.message : String(err);
+      let message = errorText(err);
       if (err instanceof VersionRereadFailed) message = translate("versions.scan.rereadFailed");
       error = translate("versions.scan.changeFailed", { message });
       select.value = current;

@@ -1,4 +1,5 @@
 /** One-after-another writes with one save status (`ui/SaveStatus`): each write starts once the previous one ended, so it builds on what that one left. A failed write shows its error and resolves to null; the queue goes on. Used by `MarkWriter` and `NoteWriter`. */
+import { errorText } from '#lib/utils/errorText';
 import type { AutosaveStatus } from '#lib/utils/autosave';
 
 export class WriteQueue {
@@ -14,7 +15,7 @@ export class WriteQueue {
         this.status = { state: 'saved', error: '' };
         return result;
       } catch (err) {
-        this.status = { state: 'error', error: err instanceof Error ? err.message : String(err) };
+        this.status = { state: 'error', error: errorText(err) };
         return null;
       }
     });

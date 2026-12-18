@@ -1,4 +1,5 @@
 /** Data loading of the exam page: the exam with its exercises and MC groups (server first, Dexie as fallback), the library and the submissions. Results follow the account's mode via the repositories. */
+import { errorText } from "#lib/utils/errorText";
 import { browser } from "$app/env";
 import { api } from "#lib/api/client";
 import { db } from "#lib/db/db";
@@ -179,7 +180,7 @@ export async function loadExamSubmissions(
     return {
       submissions: [],
       error: translate("exam.page.submissions.loadFailed", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
       }),
     };
   }
