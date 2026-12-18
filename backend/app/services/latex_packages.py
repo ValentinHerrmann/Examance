@@ -1,11 +1,4 @@
-"""LaTeX packages chosen in Examance: account and exercise levels (issue #108).
-
-Every level is a list of entries; ``resolve_packages`` merges them into one set without option
-clashes and ``with_packages`` writes it before ``\\documentclass`` (packages.sty loads it before
-hyperref).
-Rules: docs/dev/latex_packages.md. Mirrors frontend/src/lib/latex/packages.ts; keep the two in sync.
-The rule tables come from latex_package_rules.json, which the frontend imports too.
-"""
+"""LaTeX packages by account and exercise level (issue #108); rules in docs/dev/latex_packages.md, mirrors frontend/src/lib/latex/packages.ts (same rule tables in latex_package_rules.json)."""
 from __future__ import annotations
 
 import json

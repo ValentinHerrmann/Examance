@@ -10,12 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.key_envelope import KeyEnvelope
 from app.models.mfa_credential import MfaCredential
 from app.models.teacher import Teacher
+from app.models.webauthn_credential import WebAuthnCredential
 
 FactorKind = Literal["password", "passkey", "totp"]
 
 ALL_FACTORS: tuple[FactorKind, ...] = ("password", "passkey", "totp")
 
-# Never below two. The setting exists so the policy can be *tightened*, and the config validator refuses a smaller value — a hardened login that an environment variable can switch off is not one.
+# A constant, never a setting: a hardened login that an environment variable can switch off is not one.
 REQUIRED_FACTOR_COUNT = 2
 
 # Factors that can also yield a key-encryption key for the data-key envelope. A passkey only qualifies if its authenticator supports PRF, so membership here is necessary but not sufficient (see `key_capable_factors`).
@@ -41,19 +42,11 @@ async def enrolled_factors(db: AsyncSession, teacher: Teacher) -> set[FactorKind
     if totp.scalar_one_or_none() is not None:
         factors.add("totp")
 
-    # Passkeys arrive with the WebAuthn work. Until that table exists an account simply has no passkey factor, which is the correct answer rather than an error.
-    try:
-        from app.models.webauthn_credential import WebAuthnCredential
-
-        passkey = await db.execute(
-            select(WebAuthnCredential.credential_id).where(
-                WebAuthnCredential.teacher_id == teacher.id
-            )
-        )
-        if passkey.first() is not None:
-            factors.add("passkey")
-    except ImportError:
-        pass
+    passkey = await db.execute(
+        select(WebAuthnCredential.credential_id).where(WebAuthnCredential.teacher_id == teacher.id)
+    )
+    if passkey.first() is not None:
+        factors.add("passkey")
 
     return factors
 

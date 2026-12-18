@@ -23,7 +23,7 @@
   import VersionStructureNotice from "#lib/components/exam/VersionStructureNotice.svelte";
   import { loadExamData, loadLibraryExercises, type ExamLoadTarget } from "#lib/exam/loadExam";
   import { api } from "#lib/api/client";
-  import { sessionStore, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, awaitSessionReady } from "#lib/stores/session";
   import { minWidth } from "#lib/stores/viewport";
   import { takeUrlParam } from "#lib/utils/urlToken";
   import ExerciseList from "#lib/components/exam/ExerciseList.svelte";
@@ -91,7 +91,7 @@
     const isStale = () => seq !== loadSeq;
     const key = get(sessionStore).sessionKey;
     try {
-      if (!(await loadExamData(id, { key, authenticated: $isAuthenticated, isStale }, loadTarget))) return;
+      if (!(await loadExamData(id, { key, isStale }, loadTarget))) return;
       if (exam) adoptVersions(exam, loadedLinks.exercises, loadedLinks.mcGroups, page.url.searchParams.get("v"));
       const library = await loadLibraryExercises(key);
       if (library) libraryExercises = library;

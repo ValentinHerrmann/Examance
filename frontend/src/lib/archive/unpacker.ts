@@ -125,7 +125,7 @@ export async function decryptArchive(
     throw new Error('Invalid archive: File too small to contain valid .bgproj header.');
   }
 
-  // 2. Verify Magic bytes "BGPROJ\0"
+  // 2. Verify magic "BGPROJ" and the version byte
   for (let i = 0; i < 7; i++) {
     if (fileBytes[i] !== BGPROJ_MAGIC[i]) {
       throw new Error('Invalid archive: File magic header does not match .bgproj format.');

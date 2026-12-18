@@ -354,11 +354,11 @@ export async function packProject(
     message: 'Writing archive binary header...',
   });
 
-  // 6. Build binary layout: Magic (7) + Version (1) + Salt (16) + Nonce (12) + Payload
+  // 6. Build binary layout: Magic (6) + Version (1) + Salt (16) + Nonce (12) + Length (4) + Reserved (2) + Payload
   const totalLength = HEADER_SIZE + encryptedPayload.ciphertext.byteLength;
   const fileBuffer = new Uint8Array(totalLength);
 
-  // Write magic bytes "BGPROJ\0"
+  // Magic "BGPROJ" plus the version byte (byte 6)
   fileBuffer.set(BGPROJ_MAGIC, 0);
   fileBuffer[6] = BGPROJ_VERSION;
   fileBuffer.set(salt, SALT_OFFSET);

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { moduleOn } from "#lib/modules/modules";
-  /** The home page's newest exams (issue #375): each with the step it continues at, as in the exam list. */
   import { faPlus } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
   import { Button, Card, Spinner, actionIcons } from "#lib/components/ui";
@@ -11,6 +10,7 @@
   import { examHref } from "#lib/utils/links";
   import HomeSection from "./HomeSection.svelte";
 
+  /** The home page's newest exams (issue #375): each with the step it continues at, as in the exam list. */
   interface Props {
     exams: readonly ExamRecord[];
     total: number;

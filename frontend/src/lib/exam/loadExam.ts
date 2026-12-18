@@ -6,7 +6,6 @@ import { db } from "#lib/db/db";
 import type { ExamExerciseRecord, ExamRecord, ExerciseRecord, SubmissionRecord } from "#lib/db/schema";
 import {
   encryptExercise,
-  loadExamEncrypted,
   loadExamExercisesEncrypted,
   loadExercisesEncrypted,
   loadLocalMcGroups,
@@ -32,34 +31,19 @@ export interface ExamLoadTarget {
 
 export interface ExamLoadContext {
   key: CryptoKey | null;
-  /** Server-account session: the server copy is read first and mirrored into Dexie. */
-  authenticated: boolean;
   /** True once a newer load has started; a stale run must stop writing. */
   isStale: () => boolean;
 }
 
-/** Loads the exam, its exercises and MC groups into `target`. Returns false when the run went stale. */
+/** Loads the exam from the server (mirrored into Dexie), falling back to the local copy, into `target`. Returns false when the run went stale. */
 export async function loadExamData(id: string, ctx: ExamLoadContext, target: ExamLoadTarget): Promise<boolean> {
-  const { key, authenticated, isStale } = ctx;
-  if (authenticated) {
-    let current: boolean;
-    try {
-      current = await loadFromServer(id, ctx, target);
-    } catch (serverErr) {
-      current = await loadLocalFallback(id, ctx, target, serverErr);
-    }
-    if (!current) return false;
-  } else {
-    target.isLocalFallback = false;
-    const localExam = (await loadExamEncrypted(id, key)) || null;
-    const localExercises = await loadExamExercisesEncrypted(id, key);
-    const localGroups = await loadLocalMcGroups(id);
-    if (isStale()) return false;
-    target.exam = localExam;
-    target.allExercises = localExercises;
-    target.allMcGroups = localGroups;
+  let current: boolean;
+  try {
+    current = await loadFromServer(id, ctx, target);
+  } catch (serverErr) {
+    current = await loadLocalFallback(id, ctx, target, serverErr);
   }
-  return true;
+  return current;
 }
 
 /** The server copy, mirrored into Dexie. False when the run went stale; throws when the server cannot answer. */

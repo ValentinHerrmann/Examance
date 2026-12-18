@@ -30,7 +30,7 @@ _MIME_EXTENSIONS = {
 #: Every name a logo can have in the working directory. Reserved for resource uploads.
 LOGO_FILENAMES = frozenset(f"{LOGO_BASENAME}.{ext}" for ext in ("pdf", "png", "jpg", "jpeg"))
 
-# : Where a printed logo comes from: the bundled default, the account's own file, the exam's own : file, or nowhere.
+# Where a printed logo comes from: the bundled default, the account's own file, the exam's own file, or nowhere.
 LogoSource = Literal["default", "account", "exam", "none"]
 
 # The default logo: what every exam printed before logos were configurable.
