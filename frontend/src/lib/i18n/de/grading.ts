@@ -215,7 +215,6 @@ export const grading = {
         note: 'Begründung des Agenten: {note}',
         confirm: 'Bestätigen',
         confirmed: 'Von Ihnen bestätigt',
-        open: '{count} KI-Vorschläge offen',
         releaseBlocked: 'Noch {count} Punktvorschläge eines KI-Agenten sind nicht bestätigt. Ergebnisse lassen sich erst teilen, verschicken oder exportieren, wenn alle bestätigt sind.',
     },
     scoreEntry: {
@@ -322,7 +321,6 @@ export const grading = {
             unnamed: '(Unbenannt)',
             scanned: 'QR-gescannt',
             manual: 'Manuell',
-            deleteConfirm: 'Schüler „{name}“ löschen? Dies entfernt auch alle Punkte dieses Schülers.',
         },
         paste: {
             nameColumn: 'Spalte mit dem Namen',

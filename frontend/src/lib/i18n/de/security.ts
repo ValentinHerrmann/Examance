@@ -38,7 +38,7 @@ export const security = {
     recovery: {
         title: 'Wiederherstellungscode',
         intro: 'Dieser Code ist die einzige Möglichkeit, wieder an Ihre verschlüsselten Daten zu kommen, wenn Sie Ihr Passwort vergessen. Er wird genau einmal angezeigt und ist danach nicht mehr abrufbar.',
-        warning: 'Ohne diesen Code und ohne Ihr Passwort sind Ihre Klausuren, Schülerdaten und Korrekturen dauerhaft nicht mehr lesbar. Auch die Administration kann sie dann nicht wiederherstellen.',
+        warning: 'Ohne diesen Code und ohne Ihr Passwort sind Ihre Prüfungen, Schülerdaten und Korrekturen dauerhaft nicht mehr lesbar. Auch die Administration kann sie dann nicht wiederherstellen.',
         copy: 'Code kopieren',
         copied: 'Kopiert',
         download: 'Als Datei speichern',
@@ -51,7 +51,7 @@ export const security = {
     },
     unlock: {
         title: 'Zugriff auf verschlüsselte Daten wiederherstellen',
-        intro: 'Ihr Passwort wurde zurückgesetzt. Damit Ihre bestehenden Klausuren und Schülerdaten wieder lesbar werden, brauchen wir einmalig Ihren Wiederherstellungscode.',
+        intro: 'Ihr Passwort wurde zurückgesetzt. Damit Ihre bestehenden Prüfungen und Schülerdaten wieder lesbar werden, brauchen wir einmalig Ihren Wiederherstellungscode.',
         label: 'Wiederherstellungscode',
         placeholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
         submit: 'Zugriff wiederherstellen',
@@ -63,7 +63,7 @@ export const security = {
         passkeyHasNoCopy: 'Für diesen Passkey ist keine Schlüsselkopie hinterlegt. Er meldet Sie an, kann Ihre Daten aber nicht öffnen — sichtbar unter „Anmeldung & Sicherheit“.',
         passkeyFailed: 'Der Passkey konnte nicht verwendet werden. Möglicherweise wurde die Abfrage abgebrochen.',
         startFreshFailed: 'Der Neustart mit einem neuen Datenschlüssel ist fehlgeschlagen.',
-        startFreshWarning: 'Damit wird ein neuer Datenschlüssel erzeugt. Ihre bisherigen Klausuren, Schülerdaten und Korrekturen bleiben dauerhaft unlesbar — auch wenn Sie den alten Code später wiederfinden. Bereits eingerichtete Passkeys öffnen Ihre Daten danach ebenfalls nicht mehr und müssen unter „Anmeldung & Sicherheit“ neu hinterlegt werden.',
+        startFreshWarning: 'Damit wird ein neuer Datenschlüssel erzeugt. Ihre bisherigen Prüfungen, Schülerdaten und Korrekturen bleiben dauerhaft unlesbar — auch wenn Sie den alten Code später wiederfinden. Bereits eingerichtete Passkeys öffnen Ihre Daten danach ebenfalls nicht mehr und müssen unter „Anmeldung & Sicherheit“ neu hinterlegt werden.',
         startFreshConfirm: 'Neu beginnen und alte Daten aufgeben',
     },
     factors: {
@@ -180,7 +180,7 @@ export const security = {
         keyTitle: 'Verschlüsselte Daten wiederherstellen',
         keyIntro: 'Mit dem neuen Passwort lässt sich Ihr bisheriger Datenschlüssel nicht öffnen. Geben Sie Ihren Wiederherstellungscode ein — der Schlüssel wird dann im Browser unter dem neuen Passwort neu hinterlegt. Es wird nichts neu verschlüsselt.',
         keySkip: 'Ich habe keinen Wiederherstellungscode',
-        keySkipWarning: 'Ohne den Code bleiben Ihre bisherigen Klausuren, Schülerdaten und Korrekturen dauerhaft unlesbar. Das Konto und alle danach angelegten Daten sind davon nicht betroffen.',
+        keySkipWarning: 'Ohne den Code bleiben Ihre bisherigen Prüfungen, Schülerdaten und Korrekturen dauerhaft unlesbar. Das Konto und alle danach angelegten Daten sind davon nicht betroffen.',
         keySkipConfirm: 'Trotzdem zurücksetzen',
         working: 'Wird zurückgesetzt …',
         passkeyRecovered: 'Ihr Passkey hat den Datenschlüssel geöffnet — ein Wiederherstellungscode ist nicht nötig.',

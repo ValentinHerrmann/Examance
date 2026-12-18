@@ -23,6 +23,8 @@
     onDismiss?: () => void;
     /** Extra controls under the message, e.g. an option for the confirmed action. */
     children?: Snippet;
+    /** Passed to `Modal`: above every other dialog. */
+    topmost?: boolean;
   }
 
   let {
@@ -40,11 +42,12 @@
     onCancel = undefined,
     onDismiss = undefined,
     children,
+    topmost = false,
   }: Props = $props();
 </script>
 
-<Modal {open} size="small" {title} {role} {error} closeOnEscape={!busy} onClose={busy ? undefined : () => (onDismiss ?? onCancel)?.()}>
-  {#if message}<p class="m-0 leading-normal text-muted">{message}</p>{/if}
+<Modal {open} {topmost} size="small" {title} {role} {error} closeOnEscape={!busy} onClose={busy ? undefined : () => (onDismiss ?? onCancel)?.()}>
+  {#if message}<p class="m-0 whitespace-pre-line leading-normal text-muted">{message}</p>{/if}
   {#if children}<div class={message ? "mt-4" : ""}>{@render children()}</div>{/if}
 
   {#snippet footer()}

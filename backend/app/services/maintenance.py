@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.errors import api_error
 from app.models.maintenance_window import MaintenanceWindow
 from app.services import ephemeral_store
 from app.services.tokens import aware
@@ -242,14 +243,11 @@ async def end(db: AsyncSession, revision: int | None = None) -> bool:
 async def ensure_teaching_allowed(db: AsyncSession, code: str = "ERR_MAINTENANCE") -> None:
     state, phase = await current_phase(db)
     if state is not None and phase == "down":
-        raise HTTPException(
-            # 503 on purpose: the frontend queues and replays writes on 5xx (offlineQueue.ts).
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Maintenance in progress.",
-            headers={
-                "code": code,
-                "Retry-After": str(_RETRY_SECONDS.get(state.downtime_class, 300)),
-            },
+        raise api_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Maintenance in progress.",
+            code,
+            headers={"Retry-After": str(_RETRY_SECONDS.get(state.downtime_class, 300))},
         )
 
 
@@ -259,13 +257,11 @@ async def ensure_sign_in_allowed(db: AsyncSession, role: str) -> None:
         return
     state, phase = await current_phase(db)
     if state is not None and phase in ("final", "down"):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Sign-in is paused for maintenance.",
-            headers={
-                "code": "ERR_MAINTENANCE_LOGIN_BLOCKED",
-                "Retry-After": str(retry_after_seconds(state, now_utc())),
-            },
+        raise api_error(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Sign-in is paused for maintenance.",
+            "ERR_MAINTENANCE_LOGIN_BLOCKED",
+            headers={"Retry-After": str(retry_after_seconds(state, now_utc()))},
         )
 
 

@@ -1,5 +1,6 @@
 /** The account's criterion sheets (issue #387) and rooms (issue #389) in a whole-workspace archive: both are plaintext server libraries without student data, read for an export and written before the roster on import. */
 import { ApiError } from '#lib/api/client';
+import { errorText } from '#lib/utils/errorText';
 import { createCriterionSheet, listCriterionSheets } from '#lib/api/criterionSheets';
 import type { GradeItemRecord, RubricContent } from '#lib/db/schema';
 import { MAX_ROOMS, type Room } from '#lib/participation/rooms';
@@ -38,7 +39,7 @@ async function importSheets(payload: Record<string, any>, report: ArchiveReport,
     try {
       map.set(sheet.id, (await writeSheet(sheet, report)).id); // NOSONAR: one at a time, in archive order
     } catch (err) {
-      errors.push(`Criterion sheet ${sheet.name}: ${(err as Error).message}`);
+      errors.push(`Criterion sheet ${sheet.name}: ${errorText(err)}`);
       bump(report, 'criterionSheets', 'failed');
     }
   }
@@ -79,7 +80,7 @@ async function importRooms(payload: Record<string, any>, report: ArchiveReport, 
       own.add(room.id);
       bump(report, 'rooms', 'created');
     } catch (err) {
-      errors.push(`Room ${room.name}: ${(err as Error).message}`);
+      errors.push(`Room ${room.name}: ${errorText(err)}`);
       bump(report, 'rooms', 'failed');
     }
   }

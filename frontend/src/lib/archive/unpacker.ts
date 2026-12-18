@@ -1,6 +1,7 @@
 /** Import a .bgproj archive. `decryptArchive()` only opens the envelope (touches no tables, session or stores), so a wrong password costs nothing; `applyArchive()` writes only after decryption succeeded and every conflict has a decision. Never call `sessionStore.unlock()` with the archive key; records are re-encrypted under the live session key. */
 
 import { importExamGradeItems, importRoster } from './rosterImport';
+import { errorText } from '#lib/utils/errorText';
 import { importLibrary } from './libraryImport';
 import { get } from 'svelte/store';
 import { db } from '#lib/db/db';
@@ -41,10 +42,6 @@ import { remapSnapshot, type StatisticsSnapshot } from '#lib/analytics/statistic
 import { statisticsRepository } from '#lib/repositories/statisticsRepository';
 import { loadAccountLogoBytes, restoreExamLogo, type ArchivedExamLogo } from '#lib/latex/logo';
 import { serverResultWriters } from '#lib/services/resultsMover';
-
-function describe(err: unknown): string {
-  return (err as { message?: string } | null | undefined)?.message ?? String(err);
-}
 
 /** Re-seals an archived submission's scan and annotation under the live key. Current archives carry them decrypted (`scanBytes`); older ones carried the exporter's ciphertext, which opens only when the exporter was this very account; otherwise the scan is dropped and reported. */
 async function resealScans(
@@ -257,7 +254,7 @@ async function restoreOneLogo(ctx: ApplyContext, logo: ArchivedExamLogo, account
   try {
     if (await restoreExamLogo(examId, logo, accountLogo)) bump(ctx.report, 'logos', 'created');
   } catch (err) {
-    ctx.errors.push(`Logo of exam "${ctx.labelOf(logo.examId)}": ${describe(err)}`);
+    ctx.errors.push(`Logo of exam "${ctx.labelOf(logo.examId)}": ${errorText(err)}`);
     addMissing(ctx.report, { reason: 'logoUnavailable', exam: ctx.labelOf(logo.examId) });
     bump(ctx.report, 'logos', 'failed');
   }
@@ -323,7 +320,7 @@ async function importStudent(ctx: ApplyContext, item: ResultRow, pseudonyms: Map
     else await serverResultWriters.student(student.examId, record, activeKey);
     bump(report, 'students', decided.get(`${item.examId}:${archivedPseudonym(item).value}`) ?? 'created');
   } catch (err) {
-    errors.push(`Student of exam ${ctx.labelOf(item.examId)}: ${describe(err)}`);
+    errors.push(`Student of exam ${ctx.labelOf(item.examId)}: ${errorText(err)}`);
     bump(report, 'students', 'failed');
   }
 }
@@ -350,7 +347,7 @@ async function importSubmission(
     if (sub.scanCt) bump(report, 'scans', 'created');
     if (sub.annotationCt) bump(report, 'annotations', 'created');
   } catch (err) {
-    errors.push(`Submission ${sub.id}: ${describe(err)}`);
+    errors.push(`Submission ${sub.id}: ${errorText(err)}`);
     bump(report, 'submissions', 'failed');
   }
 }
@@ -412,7 +409,7 @@ async function importScoreGroup(
     else await serverResultWriters.scores(examId, submissionId, scores, activeKey);
     bump(report, 'scores', 'created', scores.length);
   } catch (err) {
-    errors.push(`Scores of submission ${submissionId}: ${describe(err)}`);
+    errors.push(`Scores of submission ${submissionId}: ${errorText(err)}`);
     bump(report, 'scores', 'failed', scores.length);
   }
 }
@@ -435,7 +432,7 @@ async function importReviews(ctx: ApplyContext, remapSubmission: (id: string) =>
       else await serverResultWriters.review(examId, record, activeKey); // NOSONAR: one submission at a time
       bump(report, 'reviews', 'created');
     } catch (err) {
-      errors.push(`Grading review of submission ${submissionId}: ${describe(err)}`);
+      errors.push(`Grading review of submission ${submissionId}: ${errorText(err)}`);
       bump(report, 'reviews', 'failed');
     }
   }
@@ -601,7 +598,7 @@ async function importStatistics(
         if (!resultsAreLocal()) await refreshStatistics(examId); // NOSONAR: one exam at a time
       } else if (snapshot) await statisticsRepository.put(remapSnapshot(snapshot, examId, (id) => remap(id) ?? id), key); // NOSONAR: as above
     } catch (err) {
-      errors.push(`Statistics of exam ${archivedExamId}: ${describe(err)}`);
+      errors.push(`Statistics of exam ${archivedExamId}: ${errorText(err)}`);
     }
   }
 }

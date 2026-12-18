@@ -24,7 +24,7 @@
 </script>
 
 <span class="inline-flex min-w-0 items-center {status.state === 'error' ? '' : 'shrink-0'} {className}">
-  {#if look}<InfoTip {text} icon={look.icon} iconClass={look.iconClass} spin={look.icon === faSpinner} label={text} />{/if}
+  {#if look}<InfoTip {text} icon={look.icon} iconClass={look.iconClass} spin={look.icon === faSpinner} />{/if}
   {#if status.state === "error"}<span class="ms-1 min-w-0 text-sm text-danger-fg" aria-hidden="true">{text}</span>{/if}
   <span class="sr-only" role="status">{text}</span>
 </span>

@@ -27,7 +27,7 @@
 </script>
 
 <div class="flex flex-col gap-1 text-sm {bare ? '' : 'rounded-md border border-line p-2'}">
-  <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={hint || selectAllLabel}>
+  <div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={hint || selectAllLabel || countText || undefined}>
     {#if onSelectAll}
       <Checkbox
         checked={total > 0 && count === total}

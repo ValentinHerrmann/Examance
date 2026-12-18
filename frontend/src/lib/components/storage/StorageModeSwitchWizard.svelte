@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from '#lib/utils/errorText';
   // The fluent storage-mode change: explain → (optional backup) → move the results → keep or delete the old copy → reload. Nothing is wiped up front; the account's mode changes only after every result arrived (services/resultsMover.ts). Also used for the account's first choice.
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
@@ -93,7 +94,7 @@
       } else if (err instanceof ApiError && err.status === 403) {
         errorMsg = translate('storagePolicy.notEnabled');
       } else {
-        errorMsg = (err as Error | undefined)?.message ?? String(err);
+        errorMsg = errorText(err);
       }
       if (step === 'moving') step = 'explain';
     } finally {

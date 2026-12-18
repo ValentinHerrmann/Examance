@@ -36,8 +36,6 @@ export interface AutosaveOptions {
 
 export const AUTOSAVE_DELAY_MS = 800;
 
-const defaultMessage = (err: unknown) => (errorText(err));
-
 /** Autosaves with an edit waiting or a save running: a tab close or reload asks first (onDestroy's flush never runs then). */
 const unsaved = new Set<Autosave>();
 let unloadGuard = false;
@@ -57,7 +55,7 @@ function guardUnload(save: Autosave) {
   });
 }
 
-export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = defaultMessage }: AutosaveOptions): Autosave {
+export function createAutosave({ run, delayMs = AUTOSAVE_DELAY_MS, message = errorText }: AutosaveOptions): Autosave {
   const status = writable<AutosaveStatus>(IDLE_SAVE);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, AdminTeacher
+from app.errors import api_error
 from app.models.allowed_email_domain import AllowedEmailDomain
 from app.routers.admin.features import apply_features, features_of, patch_features
 from app.schemas.admin import (
@@ -31,7 +32,7 @@ def _domain_out(row: AllowedEmailDomain) -> AllowedDomainResponse:
 async def _load_domain(db: AsyncSession, domain_id: uuid.UUID) -> AllowedEmailDomain:
     row = await db.get(AllowedEmailDomain, domain_id)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Domain not found.")
+        raise api_error(status.HTTP_404_NOT_FOUND, "Domain not found.", "ERR_DOMAIN_NOT_FOUND")
     return row
 
 
@@ -59,10 +60,10 @@ async def add_allowed_domain(
     try:
         domain = registration.normalize_domain(body.domain)
     except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Enter a domain such as school.example.",
-            headers={"code": "ERR_INVALID_DOMAIN"},
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "Enter a domain such as school.example.",
+            "ERR_INVALID_DOMAIN",
         ) from None
     row = AllowedEmailDomain(domain=domain)
     apply_features(row, body.features)
@@ -71,10 +72,10 @@ async def add_allowed_domain(
         await db.flush()
     except IntegrityError:
         await db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This domain is already on the list.",
-            headers={"code": "ERR_DOMAIN_EXISTS"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "This domain is already on the list.",
+            "ERR_DOMAIN_EXISTS",
         ) from None
     await db.refresh(row)
     await audit_svc.log(db, request, admin, "ALLOWED_DOMAIN_ADDED", domain)

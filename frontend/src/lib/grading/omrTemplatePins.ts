@@ -93,8 +93,6 @@ export interface OmrCandidatesResult {
   currentError?: string;
 }
 
-const messageOf = (err: unknown) => (errorText(err));
-
 /** Every template a scan of this exam may have been printed with; a failed pin read or capture is reported, the rest still serves. */
 export async function loadOmrTemplateCandidates(examId: string, key: CryptoKey | null, ctx: LayoutContext | null, onProgress?: (msg: string) => void): Promise<OmrCandidatesResult> {
   const out: OmrCandidatesResult = { candidates: [] };
@@ -103,14 +101,14 @@ export async function loadOmrTemplateCandidates(examId: string, key: CryptoKey |
     // Only the scanned version's layouts: a B page never reads with A's boxes.
     out.candidates = ctx ? pinsOfVersion(pins, boundVersion(ctx.exam)) : pins;
   } catch (err) {
-    out.pinsError = messageOf(err);
+    out.pinsError = errorText(err);
   }
   if (!ctx) return out;
   try {
     const current = await loadCurrentOmrTemplate(examId, key, ctx, onProgress);
     if (!out.candidates.some((c) => c.hash === current.hash)) out.candidates.push(current);
   } catch (err) {
-    out.currentError = messageOf(err);
+    out.currentError = errorText(err);
   }
   return out;
 }

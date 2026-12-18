@@ -23,10 +23,10 @@ export const help = {
         docsTopic: 'Dokumentation zu diesem Thema',
     },
     tips: {
-        storageServer: 'Klausuren, Aufgaben und Ergebnisse liegen auf dem Server, aber verschlüsselt: Der Schlüssel bleibt im Browser, der Server kann die Inhalte nicht lesen. Unverschlüsselt sind nur der LaTeX-Quelltext von Aufgaben und Klausuren sowie die Gesamtpunktzahl.',
-        storageHybrid: 'Aufgaben und Klausuren liegen auf dem Server (gut für ein Fachschafts-Repertoire). Schülerdaten, Scans und Punkte bleiben nur in diesem Browser, verschlüsselt, und sind auf anderen Geräten nicht sichtbar.',
-        latexLocal: 'Die Klausur wird direkt im Browser gesetzt (WebAssembly-XeLaTeX). Der LaTeX-Quelltext verlässt das Gerät nicht. Die Engine wird nach der Anmeldung bzw. beim Umstellen im Hintergrund geladen (einmaliger Download); bis dahin dauert der erste Lauf länger.',
-        latexServer: 'Der Server setzt die Klausur. Langsamer und ohne Live-Vorschau, dafür auch auf Geräten, auf denen die Kompilierung im Browser nicht läuft; der LaTeX-Quelltext wird übertragen.',
+        storageServer: 'Prüfungen, Aufgaben und Ergebnisse liegen auf dem Server, aber verschlüsselt: Der Schlüssel bleibt im Browser, der Server kann die Inhalte nicht lesen. Unverschlüsselt sind nur der LaTeX-Quelltext von Aufgaben und Prüfungen sowie die Gesamtpunktzahl.',
+        storageHybrid: 'Aufgaben und Prüfungen liegen auf dem Server (gut für ein Fachschafts-Repertoire). Schülerdaten, Scans und Punkte bleiben nur in diesem Browser, verschlüsselt, und sind auf anderen Geräten nicht sichtbar.',
+        latexLocal: 'Die Prüfung wird direkt im Browser gesetzt (WebAssembly-XeLaTeX). Der LaTeX-Quelltext verlässt das Gerät nicht. Die Engine wird nach der Anmeldung bzw. beim Umstellen im Hintergrund geladen (einmaliger Download); bis dahin dauert der erste Lauf länger.',
+        latexServer: 'Der Server setzt die Prüfung. Langsamer und ohne Live-Vorschau, dafür auch auf Geräten, auf denen die Kompilierung im Browser nicht läuft; der LaTeX-Quelltext wird übertragen.',
         variantKey: 'Varianten sind unterschiedliche Fassungen derselben Aufgabe (Gruppe A/B/C). Sie teilen sich Auswertung und Statistik, verhindern aber das Abschreiben.',
         mcPenalty: 'Punktabzug für falsch angekreuzte Optionen. 0 bedeutet: keine Minuspunkte. Die Gesamtpunktzahl einer Aufgabe wird nie negativ.',
         exerciseScore: String.raw`Gezählt werden \BE (1 Punkt), \hBE (0,5) und \qBE (0,25) im Quelltext, bei MC jede richtige Option. Eine feste Punktzahl ersetzt die gezählte; Feld leeren, um wieder zu zählen.`,
@@ -46,14 +46,14 @@ export const help = {
             },
             s1: {
                 h: 'Was Examance macht',
-                p1: 'Examance begleitet eine Klausur über den gesamten Ablauf: Aufgaben sammeln, Klausur setzen, gescannte Bögen einlesen, anonym korrigieren und auswerten.',
+                p1: 'Examance begleitet eine Prüfung über den gesamten Ablauf: Aufgaben sammeln, Prüfung setzen, gescannte Bögen einlesen, anonym korrigieren und auswerten.',
                 p2: 'Alle sensiblen Daten werden im Browser verschlüsselt, bevor sie gespeichert werden. Der Schlüssel wird aus dem Passwort abgeleitet und verlässt das Gerät nicht.',
                 p3: 'Zum Ausprobieren legt „Beispieldaten hinzufügen“ in der noch leeren Prüfungsübersicht Beispielaufgaben, zwei Beispielprüfungen und korrigierte Bögen erfundener Schülerinnen und Schüler an. Einen schnellen Überblick geben die Poster unter „Poster: Funktionen & Datenschutz“ auf der Anmeldeseite.',
             },
             s2: {
                 h: 'Der typische Ablauf',
                 l1: 'Aufgaben in der Bibliothek anlegen oder vorhandene wiederverwenden.',
-                l2: 'Eine Klausur zusammenstellen, den Notenschlüssel festlegen und als PDF setzen.',
+                l2: 'Eine Prüfung zusammenstellen, den Notenschlüssel festlegen und als PDF setzen.',
                 l3: 'Die gedruckten Bögen mit QR-Aufkleber schreiben lassen und den Stapel als ein PDF scannen.',
                 l4: 'Den Scan einlesen — Examance trennt und ordnet die Bögen anhand der QR-Codes zu.',
                 l5: 'Anonym korrigieren, dann auswerten oder exportieren.',
@@ -69,7 +69,7 @@ export const help = {
             },
             s4: {
                 h: 'Arbeitsbereich sichern und Ergebnisse teilen',
-                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Klausuren, Aufgaben und Ergebnissen; „Exportieren“ an einer Klausur sichert nur diese. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
+                p1: '„Arbeitsbereich sichern oder teilen“ im Arbeitsbereich-Menü erstellt ein passwortgeschütztes .examance-Archiv mit allen Prüfungen, Aufgaben und Ergebnissen; „Exportieren“ an einer Prüfung sichert nur diese. Im Hybrid-Modus ist das die wichtigste Sicherung. Mit „Ohne Aufgabentexte (zum Teilen der Ergebnisse)“ geben Sie Ergebnisse weiter, ohne Ihre Aufgaben mitzugeben.',
             },
             s5: {
                 h: 'Mehrere Prüfungen auf einmal',
@@ -89,17 +89,17 @@ export const help = {
             summary: 'Wo Ihre Daten liegen — komplett auf dem Server oder mit den Ergebnissen nur im Browser.',
             s1: {
                 h: 'Die zwei Speicherorte',
-                l1: 'Alles auf dem Server: Klausuren, Aufgaben und Ergebnisse liegen auf dem Server und sind in jedem Browser Ihres Kontos verfügbar, clientseitig verschlüsselt.',
-                l2: 'Hybrid: Aufgaben und Klausuren liegen auf dem Server, Schülerdaten, Scans und Punkte nur in dem Browser, in dem sie erfasst wurden. Sichern Sie sie mit einem .examance-Archiv.',
+                l1: 'Alles auf dem Server: Prüfungen, Aufgaben und Ergebnisse liegen auf dem Server und sind in jedem Browser Ihres Kontos verfügbar, clientseitig verschlüsselt.',
+                l2: 'Hybrid: Aufgaben und Prüfungen liegen auf dem Server, Schülerdaten, Scans und Punkte nur in dem Browser, in dem sie erfasst wurden. Sichern Sie sie mit einem .examance-Archiv.',
                 l3: 'Der Speicherort gehört zu Ihrem Konto und gilt in allen Browsern. Sie wählen ihn bei der ersten Anmeldung; es gibt keine Voreinstellung.',
             },
             s2: {
                 h: 'Was verschlüsselt wird',
-                p1: 'Schülerdaten, Namen, Scans, Anmerkungen und Punkte werden im Browser verschlüsselt; der Server sieht nur Chiffretext. Unverschlüsselt bleiben technische Felder, der LaTeX-Quelltext von Aufgaben und Klausuren sowie die Gesamtpunktzahl. Ohne Passwort und Wiederherstellungscode kann niemand die Daten wiederherstellen.',
+                p1: 'Schülerdaten, Namen, Scans, Anmerkungen und Punkte werden im Browser verschlüsselt; der Server sieht nur Chiffretext. Unverschlüsselt bleiben technische Felder, der LaTeX-Quelltext von Aufgaben und Prüfungen sowie die Gesamtpunktzahl. Ohne Passwort und Wiederherstellungscode kann niemand die Daten wiederherstellen.',
             },
             s3: {
                 h: 'Speicherort wechseln',
-                p1: 'In den Einstellungen (Beschriftung „Daten“ in der Navigationsleiste) wechseln Sie den Speicherort. Examance verschiebt die Ergebnisse Klausur für Klausur, prüft, dass alles angekommen ist, und fragt danach, ob die alte Kopie bleiben oder gelöscht werden soll. Noch nicht gesendete Änderungen müssen vorher gesendet werden („Jetzt senden“).',
+                p1: 'In den Einstellungen (Beschriftung „Daten“ in der Navigationsleiste) wechseln Sie den Speicherort. Examance verschiebt die Ergebnisse Prüfung für Prüfung, prüft, dass alles angekommen ist, und fragt danach, ob die alte Kopie bleiben oder gelöscht werden soll. Noch nicht gesendete Änderungen müssen vorher gesendet werden („Jetzt senden“).',
             },
             s4: {
                 h: 'Hinweise zu lokalen Daten',
@@ -119,7 +119,7 @@ export const help = {
             },
             s1: {
                 h: 'Sammeln statt kopieren',
-                p1: 'Aufgaben liegen in Ihrer Bibliothek, verschlagwortet nach Jahrgangsstufe, Fach und Thema. Die Filter oben grenzen die Bibliothek ein, „Sortieren nach“ ordnet sie. Ein aufgeklapptes Element zeigt, welche Klausuren die Aufgabe verwenden; „Vorschau“ zeigt das zuletzt kompilierte PDF.',
+                p1: 'Aufgaben liegen in Ihrer Bibliothek, verschlagwortet nach Jahrgangsstufe, Fach und Thema. Die Filter oben grenzen die Bibliothek ein, „Sortieren nach“ ordnet sie. Ein aufgeklapptes Element zeigt, welche Prüfungen die Aufgabe verwenden; „Vorschau“ zeigt das zuletzt kompilierte PDF.',
             },
             noLatex: {
                 h: 'Ohne LaTeX-Kenntnisse',
@@ -133,8 +133,7 @@ export const help = {
             s2: {
                 h: 'Der Editor',
                 p1: 'Jede Aufgabe ist ein LaTeX-Fragment mit Live-Vorschau: Mit LaTeX im Browser kompiliert sie nach dem ersten Kompilieren von selbst neu, während Sie tippen. „LaTeX-Bausteine einfügen“ über dem Quelltext bietet Bausteine für Lösungen, Punkte und Formatierung, dazu fachspezifische wie Baumdiagramme, Schaltungen oder Strukturformeln. Strg + F sucht, Strg + H ersetzt. Eine vorhandene Aufgabe speichert sich selbst; „Schließen“ speichert, was noch offen ist.',
-                p2: 'Mit LaTeX im Browser ist die Vorschau ein zweiter Editor: Ihr Cursor blinkt auf den Seiten, ein Klick setzt ihn (er leuchtet dann im Quelltext kurz auf), Doppel- und Dreifachklick markieren Wort und Zeile, Ziehen markiert (Leertaste oder mittlere Maustaste halten verschiebt die Seiten), und was Sie tippen, landet im LaTeX und erscheint nach etwa einer Sekunde auf der Seite. Text der Vorlage (Kopf, Punktekästchen, Aufgabentitel) zeigt nur einen Hinweis. In der Klausurvorschau öffnet ein Klick die Aufgabe im Editor an dieser Stelle.',
-                p3: 'Über der Vorschau wechseln Sie zwischen „Gezeichnete Seiten“ (schnell, direkt aus dem Satz gezeichnet) und „Exaktes PDF“; die Wahl gilt für Ihr Konto und steht auch in den Einstellungen. Seiten, die nicht gezeichnet werden können, zeigen die Seite des exakten PDFs. Download und Druck nutzen immer das exakte PDF.',
+                p2: 'Mit LaTeX im Browser ist die Vorschau ein zweiter Editor: Ihr Cursor blinkt auf den Seiten, ein Klick setzt ihn (er leuchtet dann im Quelltext kurz auf), Doppel- und Dreifachklick markieren Wort und Zeile, Ziehen markiert (Leertaste oder mittlere Maustaste halten verschiebt die Seiten), und was Sie tippen, landet im LaTeX und erscheint nach etwa einer Sekunde auf der Seite. Text der Vorlage (Kopf, Punktekästchen, Aufgabentitel) zeigt nur einen Hinweis. In der Prüfungsvorschau öffnet ein Klick die Aufgabe im Editor an dieser Stelle.',
             },
             s3: {
                 h: 'Punkte, Teilaufgaben und Anforderungsbereiche',
@@ -143,15 +142,15 @@ export const help = {
             },
             s4: {
                 h: 'Varianten und Versionen',
-                p1: 'Varianten sind gleichwertige Fassungen derselben Aufgabe, etwa für Gruppe A und B; sie werden gemeinsam ausgewertet. Versionen halten die Überarbeitungen fest, ohne die Auswertung früherer Klausuren zu verändern. „Duplizieren“ legt eine eigenständige Kopie der Gruppe an.',
+                p1: 'Varianten sind gleichwertige Fassungen derselben Aufgabe, etwa für Gruppe A und B; sie werden gemeinsam ausgewertet. Versionen halten die Überarbeitungen fest, ohne die Auswertung früherer Prüfungen zu verändern. „Duplizieren“ legt eine eigenständige Kopie der Gruppe an.',
             },
             s5: {
                 h: 'Multiple Choice',
-                p1: 'Ankreuzaufgaben speichern Optionen, richtige Antworten und einen optionalen Punktabzug. Die Kreuze werden beim Einlesen der Scans automatisch erkannt. Mehrere Ankreuzaufgaben lassen sich in der Klausur zu einer MC-Gruppe zusammenfassen; das betrifft nur das Layout.',
+                p1: 'Ankreuzaufgaben speichern Optionen, richtige Antworten und einen optionalen Punktabzug. Die Kreuze werden beim Einlesen der Scans automatisch erkannt. Mehrere Ankreuzaufgaben lassen sich in der Prüfung zu einer MC-Gruppe zusammenfassen; das betrifft nur das Layout.',
             },
             s6: {
                 h: 'Bilder, Dateien und Pakete',
-                p1: 'Hängen Sie Dateien an, die der Quelltext einbindet (kein SVG, vorher in PDF umwandeln). Eigene Pakete fügen Sie unter Einstellungen → „LaTeX-Pakete“ für alle Klausuren hinzu oder im Editor unter „Pakete dieser Aufgabe“ nur für diese Aufgabe.',
+                p1: 'Hängen Sie Dateien an, die der Quelltext einbindet (kein SVG, vorher in PDF umwandeln). Eigene Pakete fügen Sie unter Einstellungen → „LaTeX-Pakete“ für alle Prüfungen hinzu oder im Editor unter „Pakete dieser Aufgabe“ nur für diese Aufgabe.',
             },
             s7: {
                 h: 'Wenn das Kompilieren scheitert',
@@ -171,7 +170,7 @@ export const help = {
             },
         },
         examCreation: {
-            title: 'Klausur erstellen',
+            title: 'Prüfung erstellen',
             summary: 'Kopfdaten, Aufgabenauswahl, Notenschlüssel und der Satz als PDF.',
             s1: {
                 h: 'Kopfdaten',
@@ -179,8 +178,8 @@ export const help = {
             },
             s2: {
                 h: 'Aufgaben zusammenstellen',
-                p1: '„Neue Prüfung“ fragt die Kopfdaten ab und öffnet die Klausur. Dort wählen Sie Aufgaben aus der Bibliothek oder schreiben mit „Neue Aufgabe“ eine eigene; die Pfeile ändern die Reihenfolge. „Seitenumbruch einfügen“ beginnt eine Aufgabe auf einer neuen Seite.',
-                p2: '„Duplizieren“ legt eine neue Klausur mit denselben Aufgaben und Einstellungen an, etwa für eine Parallelklasse. Schüler und Ergebnisse werden nie kopiert.',
+                p1: '„Neue Prüfung“ fragt die Kopfdaten ab und öffnet die Prüfung. Dort wählen Sie Aufgaben aus der Bibliothek oder schreiben mit „Neue Aufgabe“ eine eigene; die Pfeile ändern die Reihenfolge. „Seitenumbruch einfügen“ beginnt eine Aufgabe auf einer neuen Seite.',
+                p2: '„Duplizieren“ legt eine neue Prüfung mit denselben Aufgaben und Einstellungen an, etwa für eine Parallelklasse. Schüler und Ergebnisse werden nie kopiert.',
             },
             s3: {
                 h: 'Notenschlüssel',
@@ -188,7 +187,7 @@ export const help = {
             },
             s4: {
                 h: 'Layout-Optionen',
-                p1: '„Namenszeile neben dem QR-Code-Feld drucken“ ergänzt eine Namenszeile auf dem Deckblatt. „Platz für weitere Lösungen am Ende“ füllt die letzte Seite mit einem Karobereich. „Bei jeder Multiple-Choice-Aufgabe zeigen, wie man ein Kreuz korrigiert“ druckt unter jede Ankreuzaufgabe eine kurze Anleitung zum Zurücknehmen und erneuten Wählen. Logo und LaTeX-Pakete einer einzelnen Klausur stellen Sie unter „Prüfung bearbeiten“ ein. Die Vorlagen oben im Schritt Layout setzen alle Optionen außer dem Logo; über ⋮ an einer Vorlage speichern Sie Ihre aktuellen Einstellungen hinein, benennen sie um oder setzen sie zurück.',
+                p1: '„Namenszeile neben dem QR-Code-Feld drucken“ ergänzt eine Namenszeile auf dem Deckblatt. „Platz für weitere Lösungen am Ende“ füllt die letzte Seite mit einem Karobereich. „Bei jeder Multiple-Choice-Aufgabe zeigen, wie man ein Kreuz korrigiert“ druckt unter jede Ankreuzaufgabe eine kurze Anleitung zum Zurücknehmen und erneuten Wählen. Logo und LaTeX-Pakete einer einzelnen Prüfung stellen Sie unter „Prüfung bearbeiten“ ein. Die Vorlagen oben im Schritt Layout setzen alle Optionen außer dem Logo; über ⋮ an einer Vorlage speichern Sie Ihre aktuellen Einstellungen hinein, benennen sie um oder setzen sie zurück.',
             },
             s5: {
                 h: 'Setzen und drucken',
@@ -232,7 +231,7 @@ export const help = {
             },
             s6: {
                 h: 'QR-Codes',
-                p1: 'Ohne QR-Code ordnet Examance die Seiten nicht von selbst zu. „QR-Codes drucken“ auf der Klausurseite druckt einen Etikettenbogen aus einer Namensliste, auf Wunsch mit einem persönlichen Schlüssel, den der Schüler behält. Oder es druckt die Codes direkt auf die Prüfungsexemplare: Die obere rechte Ecke von Seite 1 trägt dann Name und Schlüssel; Sie schneiden sie vor dem Austeilen ab.',
+                p1: 'Ohne QR-Code ordnet Examance die Seiten nicht von selbst zu. „QR-Codes drucken“ auf der Prüfungsseite druckt einen Etikettenbogen aus einer Namensliste, auf Wunsch mit einem persönlichen Schlüssel, den der Schüler behält. Oder es druckt die Codes direkt auf die Prüfungsexemplare: Die obere rechte Ecke von Seite 1 trägt dann Name und Schlüssel; Sie schneiden sie vor dem Austeilen ab.',
             },
         },
         grading: {
@@ -277,8 +276,8 @@ export const help = {
             },
         },
         stats: {
-            title: 'Klausur-Auswertung',
-            summary: 'Notenverteilung, Grenzfälle und Export für eine einzelne Klausur.',
+            title: 'Prüfungsauswertung',
+            summary: 'Notenverteilung, Grenzfälle und Export für eine einzelne Prüfung.',
             s1: {
                 h: 'Notenverteilung',
                 p1: 'Drei Diagramme zeigen Noten- und Prozentverteilung, immer vom besten Ergebnis links zum schlechtesten rechts und nach Note eingefärbt. Die Kacheln darüber nennen Durchschnitt, Bestehensquote, Median und Standardabweichung; das ⓘ erklärt jede Kennzahl. SVG, PDF und PNG laden ein Diagramm herunter.',
@@ -297,7 +296,7 @@ export const help = {
             },
             s5: {
                 h: 'Mit Schülern teilen',
-                p1: '„Mit Schülern teilen“ auf der Klausurseite gibt jedem Schüler einen persönlichen Link zu seiner korrigierten Arbeit, ausgedruckt auf Zetteln zum Austeilen. Auf Wunsch kommt die Musterlösung dazu. Die Schüler sehen beides nur im Browser, ohne Download; verschlüsselt wird im Browser, der Server kann nichts lesen, und die Links laufen ab.',
+                p1: '„Mit Schülern teilen“ auf der Prüfungsseite gibt jedem Schüler einen persönlichen Link zu seiner korrigierten Arbeit, ausgedruckt auf Zetteln zum Austeilen. Auf Wunsch kommt die Musterlösung dazu. Die Schüler sehen beides nur im Browser, ohne Download; verschlüsselt wird im Browser, der Server kann nichts lesen, und die Links laufen ab.',
             },
             s6: {
                 h: 'Einwände gegen die Korrektur',
@@ -306,14 +305,14 @@ export const help = {
         },
         analytics: {
             title: 'Übergreifende Analysen',
-            summary: 'Themen-Heatmaps, Aufgabenqualität und Variantenfairness über mehrere Klausuren.',
+            summary: 'Themen-Heatmaps, Aufgabenqualität und Variantenfairness über mehrere Prüfungen.',
             s1: {
-                h: 'Über Klausuren hinweg',
-                p1: 'Die Analysen fassen mehrere Klausuren zusammen und zeigen die Entwicklung über die Zeit, über Jahrgangsstufen und Fächer. Das Histogramm ordnet alle vollständig korrigierten Abgaben nach ihrem Prozentsatz; Farben und Bänder folgen einem gemeinsamen Referenzschlüssel.',
+                h: 'Über Prüfungen hinweg',
+                p1: 'Die Analysen fassen mehrere Prüfungen zusammen und zeigen die Entwicklung über die Zeit, über Jahrgangsstufen und Fächer. Das Histogramm ordnet alle vollständig korrigierten Abgaben nach ihrem Prozentsatz; Farben und Bänder folgen einem gemeinsamen Referenzschlüssel.',
             },
             s2: {
                 h: 'Themen und Wissenslücken',
-                p1: 'Die Themen-Heatmap zeigt, wo wiederholt Punkte verloren gehen — unabhängig von einer einzelnen Klausur.',
+                p1: 'Die Themen-Heatmap zeigt, wo wiederholt Punkte verloren gehen — unabhängig von einer einzelnen Prüfung.',
             },
             s3: {
                 h: 'Variantenfairness',
@@ -429,12 +428,12 @@ export const help = {
             summary: 'Versehentlich Gelöschtes 7 Tage lang zurückholen.',
             s1: {
                 h: 'Was im Papierkorb landet',
-                p1: 'Fast alles, was Sie löschen, liegt zuerst 7 Tage im Papierkorb: Klausuren mit ihren Ergebnissen, Aufgaben der Bibliothek (auch einzelne Versionen) und ihre Ressourcendateien, Logos, die Sie entfernen oder zurücksetzen, einzelne Schüler, Scans und Abgaben, Punkte, zurückgesetzte Bewertungen und Anmerkungen, aus einer Klausur entfernte Aufgaben sowie abgelehnte oder zurückgezogene Vorschläge zu geteilten Aufgaben. Was Sie in einem Zug löschen, erscheint als ein Eintrag.',
+                p1: 'Fast alles, was Sie löschen, liegt zuerst 7 Tage im Papierkorb: Prüfungen mit ihren Ergebnissen, Aufgaben der Bibliothek (auch einzelne Versionen) und ihre Ressourcendateien, Logos, die Sie entfernen oder zurücksetzen, einzelne Schüler, Scans und Abgaben, Punkte, zurückgesetzte Bewertungen und Anmerkungen, aus einer Prüfung entfernte Aufgaben sowie abgelehnte oder zurückgezogene Vorschläge zu geteilten Aufgaben. Was Sie in einem Zug löschen, erscheint als ein Eintrag.',
                 p2: 'Den Papierkorb öffnen Sie im Kontomenü neben den Einstellungen, auf kleinen Bildschirmen im Navigationsmenü.',
             },
             s2: {
                 h: 'Wiederherstellen oder endgültig löschen',
-                p1: '„Wiederherstellen“ bringt zurück, was fehlt. Vorhandenes wird nie überschrieben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Konnte etwas nicht zurückkommen, etwa ein Scan, dessen Klausur nicht mehr existiert, nennt die Seite, was und warum. „Endgültig löschen“ entfernt einen Eintrag sofort samt Scans; ohne das verschwindet er nach 7 Tagen von selbst.',
+                p1: '„Wiederherstellen“ bringt zurück, was fehlt. Vorhandenes wird nie überschrieben: Haben Sie dasselbe inzwischen neu angelegt, bleibt die aktuelle Fassung. Konnte etwas nicht zurückkommen, etwa ein Scan, dessen Prüfung nicht mehr existiert, nennt die Seite, was und warum. „Endgültig löschen“ entfernt einen Eintrag sofort samt Scans; ohne das verschwindet er nach 7 Tagen von selbst.',
             },
             s3: {
                 h: 'Hybrid-Modus',
@@ -448,7 +447,7 @@ export const help = {
         },
         settings: {
             title: 'Einstellungen',
-            summary: 'Speicherstrategie, LaTeX-Kompilierung, Klausur-Logo, Sprache, MC-Erkennung und Datenlöschung.',
+            summary: 'Speicherstrategie, LaTeX-Kompilierung, Prüfungslogo, Sprache, MC-Erkennung und Datenlöschung.',
             shareDefault: {
                 h: 'Neue Aufgaben teilen',
                 p1: 'Legt fest, ob Examance nach dem Speichern einer eigenen, noch nicht geteilten Aufgabe fragt, ob sie geteilt werden soll, sie immer teilt oder nie fragt. „Immer teilen“ verlangt einmal die Bestätigung, dass Ihre Aufgaben keine personenbezogenen Daten enthalten.',
@@ -463,11 +462,11 @@ export const help = {
             },
             s3: {
                 h: 'Sprache und Farbschema',
-                p1: 'Oberfläche auf Deutsch oder Englisch, hell, dunkel oder wie das System; beides auch in der Navigationsleiste umschaltbar. Die gedruckte Klausur bleibt immer deutsch.',
+                p1: 'Oberfläche auf Deutsch oder Englisch, hell, dunkel oder wie das System; beides auch in der Navigationsleiste umschaltbar. Die gedruckte Prüfung bleibt immer deutsch.',
             },
             s4: {
-                h: 'Logo auf der Klausur',
-                p1: 'Unter „Logo für Klausuren“ laden Sie ein eigenes Logo hoch (PNG, JPEG oder PDF, höchstens 2 MB), wählen „Kein Logo“ oder setzen auf das Standardlogo zurück. Eine einzelne Klausur kann das Logo überschreiben.',
+                h: 'Logo auf der Prüfung',
+                p1: 'Unter „Logo für Prüfungen“ laden Sie ein eigenes Logo hoch (PNG, JPEG oder PDF, höchstens 2 MB), wählen „Kein Logo“ oder setzen auf das Standardlogo zurück. Eine einzelne Prüfung kann das Logo überschreiben.',
             },
             s5: {
                 h: 'MC-Erkennung feinjustieren',
@@ -539,7 +538,7 @@ export const help = {
             },
             s8: {
                 h: 'Rollen',
-                p1: 'Lehrkräfte arbeiten mit Klausuren, Aufgaben und Ergebnissen. Administratoren verwalten nur Konten und Server und sehen keine Klausurinhalte. Wer beides tut, nutzt zwei Konten.',
+                p1: 'Lehrkräfte arbeiten mit Prüfungen, Aufgaben und Ergebnissen. Administratoren verwalten nur Konten und Server und sehen keine Prüfungsinhalte. Wer beides tut, nutzt zwei Konten.',
             },
             s9: {
                 h: 'Für Administratoren: Konten verwalten',
@@ -571,7 +570,7 @@ export const help = {
             },
             s3: {
                 h: 'Aufbewahrung',
-                p1: 'Klausuren tragen eine Aufbewahrungsfrist, nach der sie entfernt werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Klausur zu verlieren. Gelöschtes liegt zunächst 7 Tage im Papierkorb; die DSGVO-Löschung in den Einstellungen wirkt dagegen sofort.',
+                p1: 'Prüfungen tragen eine Aufbewahrungsfrist, nach der sie entfernt werden können. Schülerbezogene Daten lassen sich einzeln löschen, ohne die Statistik der Prüfung zu verlieren. Gelöschtes liegt zunächst 7 Tage im Papierkorb; die DSGVO-Löschung in den Einstellungen wirkt dagegen sofort.',
             },
             s4: {
                 h: 'Kein Passwort, keine Daten',

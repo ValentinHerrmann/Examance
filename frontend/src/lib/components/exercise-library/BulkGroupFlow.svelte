@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import { sessionStore } from "#lib/stores/session";
@@ -90,7 +91,7 @@
       try {
         if ((await work(g)) !== false) done++; // NOSONAR: one group at a time, so a failure is reported per group
       } catch (err) {
-        failed.push(`${nameOf(g)} (${(err as Error)?.message ?? err})`);
+        failed.push(`${nameOf(g)} (${errorText(err)})`);
       }
     }
     busy = false;

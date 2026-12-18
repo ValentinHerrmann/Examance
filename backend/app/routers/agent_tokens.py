@@ -10,11 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.dependencies import DB, AgentSession, CurrentTeacher, require_not_frozen
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.agent_token import AgentToken
 from app.models.key_envelope import KeyEnvelope
 from app.models.teacher import Teacher
-from app.routers.latex_packages import account_latex_packages
 from app.schemas.agent_tokens import (
     AgentEnvelopeIn,
     AgentEnvelopeOut,
@@ -29,6 +29,7 @@ from app.schemas.binary import ARGON2_SALT_BYTES, GCM_IV_BYTES, decode_b64, enco
 from app.schemas.key_envelope import KEY_ID_BYTES
 from app.services import agent_tokens
 from app.services import audit as audit_svc
+from app.services.account_latex_packages import account_latex_packages
 from app.services.agent_scopes import (
     ALL_SCOPES,
     EXAMS_READ,
@@ -45,9 +46,7 @@ agent_router = APIRouter(prefix="/agent", tags=["agents"])
 
 
 def _bad_request(detail: str, code: str = "ERR_BAD_REQUEST") -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST, detail=detail, headers={"code": code}
-    )
+    return api_error(status.HTTP_400_BAD_REQUEST, detail, code)
 
 
 def _to_out(token: AgentToken, teacher: Teacher) -> AgentTokenOut:
@@ -73,10 +72,11 @@ def _checked_scopes(teacher: Teacher, requested: list[str]) -> list[str]:
     for scope in requested:
         reason = agent_scope_allowed(teacher, scope)
         if reason is not None:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"The scope {scope} is not available for this account.",
-                headers={"code": "ERR_AGENT_SCOPE", "X-Agent-Scope-Reason": reason},
+            raise api_error(
+                status.HTTP_403_FORBIDDEN,
+                f"The scope {scope} is not available for this account.",
+                "ERR_AGENT_SCOPE",
+                headers={"X-Agent-Scope-Reason": reason},
             )
     for scope, needed in SCOPE_REQUIRES.items():
         missing = [n for n in needed if n not in requested]
@@ -98,10 +98,10 @@ async def _envelope_row(
     if not bundle or len(bundle) > MAX_WRAPPED_BUNDLE_BYTES:
         raise _bad_request("Field 'wrapped_bundle_b64' has an implausible length.")
     if key_id != await current_key_id(db, teacher.id):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The agent key copy does not wrap this account's current data key.",
-            headers={"code": "ERR_AGENT_ENVELOPE_STALE"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "The agent key copy does not wrap this account's current data key.",
+            "ERR_AGENT_ENVELOPE_STALE",
         )
     return KeyEnvelope(
         teacher_id=teacher.id,
@@ -166,10 +166,10 @@ async def create_agent_token(
         select(func.count()).select_from(AgentToken).where(AgentToken.teacher_id == teacher.id)
     )
     if (held or 0) >= agent_tokens.MAX_TOKENS_PER_ACCOUNT:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This account holds the maximum number of agent tokens. Revoke one first.",
-            headers={"code": "ERR_AGENT_TOKEN_LIMIT"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "This account holds the maximum number of agent tokens. Revoke one first.",
+            "ERR_AGENT_TOKEN_LIMIT",
         )
     token_id, raw, secret_hash = agent_tokens.mint()
     envelope = (
@@ -203,10 +203,10 @@ async def revoke_agent_token(
 ) -> None:
     """Revoke a token at once: the row and its key copy are deleted."""
     if await agent_tokens.revoke(db, teacher.id, [token_id]) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Agent token not found.",
-            headers={"code": "ERR_AGENT_TOKEN_NOT_FOUND"},
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "Agent token not found.",
+            "ERR_AGENT_TOKEN_NOT_FOUND",
         )
     await audit_svc.log(db, request, teacher, "AGENT_TOKEN_REVOKED", token_id)
 
@@ -240,17 +240,17 @@ async def whoami(agent: AgentSession) -> AgentWhoami:
 async def agent_envelope(db: DB, agent: AgentSession) -> AgentEnvelopeOut:
     """The token's own `agent` key copy; only while a student scope holds (switch on, "all-server")."""
     if not any(s in STUDENT_SCOPES for s in agent.scopes):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This agent token has no student-data permission in effect.",
-            headers={"code": "ERR_AGENT_SCOPE"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "This agent token has no student-data permission in effect.",
+            "ERR_AGENT_SCOPE",
         )
     row = await agent_tokens.envelope_of(db, agent.token)
     if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="This agent token holds no key copy.",
-            headers={"code": "ERR_AGENT_ENVELOPE_NOT_FOUND"},
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "This agent token holds no key copy.",
+            "ERR_AGENT_ENVELOPE_NOT_FOUND",
         )
     return AgentEnvelopeOut(
         teacher_id=agent.teacher.id,

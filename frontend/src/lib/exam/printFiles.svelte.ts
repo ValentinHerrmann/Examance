@@ -1,8 +1,4 @@
 import { pdfBytesToUrl } from "#lib/latex/pdfPreview";
-import { downloadBlob } from "#lib/utils/download";
-import { translate } from "#lib/i18n";
-import { slug } from "#lib/export/zip";
-import { bookletTestSheet } from "#lib/qr/booklet";
 import type { PrintJobId } from "#lib/exam/examChecks";
 
 /** A file the Print step made and keeps for its download. */
@@ -37,15 +33,4 @@ export function createPrintFiles() {
       if (extra) URL.revokeObjectURL(extra.url);
     },
   };
-}
-
-/** The two-sided A3 sheet that shows how far off-centre the printer prints (`bookletTestSheet`). */
-export async function downloadBookletTestSheet(): Promise<void> {
-  const pdf = await bookletTestSheet({
-    title: translate("exam.print.booklet.testTitle"),
-    steps: [translate("exam.print.booklet.testStep1"), translate("exam.print.booklet.testStep2"), translate("exam.print.booklet.testStep3")],
-    front: translate("exam.print.booklet.testFront"),
-    back: translate("exam.print.booklet.testBack"),
-  });
-  downloadBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), `${slug(translate("exam.print.booklet.testTitle"))}.pdf`);
 }

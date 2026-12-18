@@ -52,7 +52,6 @@
   let sharingOn = $derived(!!$capabilitiesStore?.features.exercise_sharing);
   let sorted = $derived(own ? [...own].sort((a, b) => compareText(a.name, b.name)) : []);
 
-  const message = (err: unknown) => (errorText(err));
 
   async function refresh() {
     loadError = "";
@@ -61,7 +60,7 @@
       sharedRead = sharingOn;
       shared = sharingOn ? await listSharedCriterionSheets() : [];
     } catch (err) {
-      loadError = message(err);
+      loadError = errorText(err);
     }
   }
 
@@ -87,7 +86,7 @@
     try {
       await work();
     } catch (err) {
-      actionError = message(err);
+      actionError = errorText(err);
     } finally {
       busy = false;
     }

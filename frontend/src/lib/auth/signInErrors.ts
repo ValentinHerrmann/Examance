@@ -1,7 +1,7 @@
 import { ApiError } from "#lib/api/client";
 import { httpErrorStore } from "#lib/stores/httpErrorStore";
 import { Argon2UnavailableError } from "#lib/crypto/keyDerivation";
-import { EnvelopeChangedError } from "#lib/services/keyEnvelopeService";
+import { EnvelopeChangedError, EnvelopeFactorMissingError } from "#lib/services/keyEnvelopeService";
 import { translate } from "#lib/i18n";
 import type { AuthStep } from "#lib/api/mfa";
 
@@ -45,4 +45,15 @@ export function passwordFactorFailureText(code: string): string {
   if (code === "ERR_ACCOUNT_LOCKED") return translate("errors.code.ERR_ACCOUNT_LOCKED");
   if (code === "ERR_STEP_EXPIRED") return translate("security.factors.expired");
   return translate("security.factors.wrongPassword");
+}
+
+/** Why the password sign-in (first factor through opening the vault) failed. */
+export function unlockFailureText(err: unknown): string {
+  if (err instanceof ApiError && err.code === "ERR_ACCOUNT_LOCKED") return translate("errors.code.ERR_ACCOUNT_LOCKED");
+  if (err instanceof EnvelopeChangedError) return translate("security.envelope.changedBody");
+  if (err instanceof EnvelopeFactorMissingError) return translate("security.envelope.missingPassword");
+  // "Failed to fetch" is the browser's opaque network error: the server could not be reached.
+  const raw = (err as { message?: string } | null)?.message || "";
+  if (raw === "Failed to fetch") return translate("auth.unlock.errors.couldNotReachServer");
+  return raw || translate("auth.unlock.errors.unlockFailed");
 }

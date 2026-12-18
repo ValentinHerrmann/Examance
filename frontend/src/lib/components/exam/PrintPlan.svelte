@@ -18,7 +18,7 @@
   import type { OmrPinSource } from "#lib/grading/omrTemplateChoice";
   import { faArrowsRotate, faCircleCheck, faCircleInfo, faKey, faLayerGroup, faPrint, faTriangleExclamation, faUser, faWandMagicSparkles } from "@fortawesome/free-solid-svg-icons";
   import { downloadBlob } from "#lib/utils/download";
-  import { createPrintFiles, downloadBookletTestSheet, type SavedFile } from "#lib/exam/printFiles.svelte";
+  import { createPrintFiles, type SavedFile } from "#lib/exam/printFiles.svelte";
   import { printReadiness } from "#lib/exam/printReadiness";
   import InfoTip from "#lib/components/help/InfoTip.svelte";
   import SectionHeading from "#lib/components/help/SectionHeading.svelte";
@@ -45,7 +45,7 @@
     type PrintPlan,
   } from "#lib/exam/examChecks";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
-  import { bookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
+  import { downloadBookletTestSheet, imposeBooklet } from "#lib/qr/booklet";
   import { slug } from "#lib/export/zip";
   import { pdfCollector } from "#lib/export/pdfCollector";
   import { examFileName, FILE_KIND, type ExamFileFields } from "#lib/export/fileName";

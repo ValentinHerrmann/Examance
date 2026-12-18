@@ -1,7 +1,7 @@
 """MFA enrollment — /api/v1/mfa/*. Reachable from a half-finished sign-in as well as a full session: an account with fewer than two factors holds an ``enroll``-scoped token that reaches nothing else, so enrollment has to work from there."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select
 
 from app.dependencies import (
@@ -10,9 +10,9 @@ from app.dependencies import (
     PendingTeacher,
     require_not_frozen,
 )
+from app.errors import api_error
 from app.middleware.rate_limit import limiter
 from app.models.key_envelope import KeyEnvelope
-from app.routers.auth import restart_as_only_session
 from app.schemas.mfa import (
     MfaBackupCodesResponse,
     MfaEnrollResponse,
@@ -22,6 +22,7 @@ from app.schemas.mfa import (
 from app.services import audit as audit_svc
 from app.services import auth_policy
 from app.services import mfa as mfa_svc
+from app.services.auth_session import restart_as_only_session
 
 router = APIRouter(prefix="/mfa", tags=["mfa"])
 
@@ -34,10 +35,10 @@ def _require_enrollment_scope(
     session: PendingSession, scopes: set[str] = _ENROLL_SCOPES
 ) -> None:
     if session.scope not in scopes:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authenticated for enrollment.",
-            headers={"code": "ERR_UNAUTHORIZED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "Not authenticated for enrollment.",
+            "ERR_STEP_NOT_ALLOWED",
         )
 
 
@@ -92,11 +93,7 @@ async def enroll_totp(
     try:
         uri = await mfa_svc.start_enrollment(db, session.teacher)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-            headers={"code": "ERR_BAD_REQUEST"},
-        ) from None
+        raise api_error(status.HTTP_409_CONFLICT, str(exc), "ERR_MFA_ALREADY_ENROLLED") from None
     return MfaEnrollResponse(otpauth_uri=uri)
 
 
@@ -116,10 +113,10 @@ async def confirm_totp(
     teacher = session.teacher
 
     if not await mfa_svc.confirm_enrollment(db, teacher, body.code):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication code.",
-            headers={"code": "ERR_MFA_INVALID_CODE"},
+        raise api_error(
+            status.HTTP_401_UNAUTHORIZED,
+            "Invalid authentication code.",
+            "ERR_MFA_INVALID_CODE",
         )
 
     codes = await mfa_svc.issue_backup_codes(db, teacher)
@@ -139,10 +136,10 @@ async def regenerate_backup_codes(
 ) -> MfaBackupCodesResponse:
     """Replace the backup codes. The previous set stops working immediately."""
     if session.scope != "full":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="A full session is required.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "A full session is required.",
+            "ERR_MFA_REQUIRED",
         )
     codes = await mfa_svc.issue_backup_codes(db, session.teacher)
     return MfaBackupCodesResponse(backup_codes=codes)
@@ -161,19 +158,19 @@ async def disable_totp(
 ) -> None:
     """Remove the authenticator, refused if it would drop the account below two sign-in factors or below its last means of decrypting its own data. That guard makes "any two of three" safe."""
     if session.scope != "full":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="A full session is required.",
-            headers={"code": "ERR_MFA_REQUIRED"},
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "A full session is required.",
+            "ERR_MFA_REQUIRED",
         )
 
     teacher = session.teacher
     allowed, reason = await auth_policy.may_remove_factor(db, teacher, "totp")
     if not allowed:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=reason or "That factor cannot be removed.",
-            headers={"code": "ERR_LAST_FACTOR_PROTECTED"},
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            reason or "That factor cannot be removed.",
+            "ERR_LAST_FACTOR_PROTECTED",
         )
 
     await mfa_svc.disable(db, teacher.id)

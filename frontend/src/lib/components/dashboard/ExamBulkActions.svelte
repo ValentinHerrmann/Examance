@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText } from "#lib/utils/errorText";
   import { get } from "svelte/store";
   import { t, translate } from "#lib/i18n";
   import type { ExamRecord } from "#lib/db/schema";
@@ -88,7 +89,7 @@
       try {
         await examRepository.save(next, key); // NOSONAR: one PATCH at a time, so a failure is reported per exam
       } catch (err) {
-        failed.push(`${titleOf(exam)} (${(err as Error)?.message ?? err})`);
+        failed.push(`${titleOf(exam)} (${errorText(err)})`);
       }
     }
     for (const [field, storageKey] of Object.entries(STORAGE)) if (patch[field]) recordValue(storageKey, patch[field]);
@@ -110,10 +111,10 @@
       const group = newTrashGroup();
       const outcome = await deleteKeepingStatistics(targets.map((exam) => exam.id), statisticsRecords, keepStatistics, (id) => examRepository.delete(id, { group }));
       const byId = new Map(targets.map((exam) => [exam.id, exam]));
-      for (const { examId, error: err } of outcome.deleteFailed) failed.push(`${titleOf(byId.get(examId)!)} (${(err as Error)?.message ?? err})`);
+      for (const { examId, error: err } of outcome.deleteFailed) failed.push(`${titleOf(byId.get(examId)!)} (${errorText(err)})`);
       keepFailed = outcome.keepFailed.map((id) => titleOf(byId.get(id)!));
     } catch (err) {
-      failed.push((err as Error)?.message ?? String(err));
+      failed.push(errorText(err));
     } finally {
       busy = false;
     }

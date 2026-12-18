@@ -78,6 +78,8 @@
   const instanceId = Math.random().toString(36).substring(2, 9);
   let dropdownId = $derived(id ? `${id}-listbox` : `suggest-listbox-${instanceId}`);
 
+  const optionId = (i: number) => `${dropdownId}-opt-${i}`;
+
   onMount(() => {
     if (storageKey) {
       recentList = getRecentValues(storageKey);
@@ -187,6 +189,11 @@
     }
   }
 
+  // Keep the arrow-key choice in view, as the screen reader announces it.
+  $effect(() => {
+    if (isOpen && highlightedIndex >= 0) document.getElementById(optionId(highlightedIndex))?.scrollIntoView?.({ block: "nearest" });
+  });
+
   $effect.pre(() => {
     if (isOpen) {
       untrack(() => updateDropdownPosition());
@@ -219,6 +226,7 @@
     role="combobox"
     aria-expanded={isOpen}
     aria-controls={isOpen ? dropdownId : undefined}
+    aria-activedescendant={isOpen && highlightedIndex >= 0 ? optionId(highlightedIndex) : undefined}
     aria-autocomplete="list"
   />
 
@@ -236,6 +244,7 @@
       {:else}
         {#each filteredSuggestions as suggestion, i}
           <li
+            id={optionId(i)}
             role="option"
             aria-selected={i === highlightedIndex}
             class="group flex cursor-pointer items-center justify-between rounded-md px-3 py-1.5 text-sm text-content transition-colors {i === highlightedIndex ? 'bg-primary text-primary-contrast' : 'hover:bg-primary/80 hover:text-primary-contrast'}"

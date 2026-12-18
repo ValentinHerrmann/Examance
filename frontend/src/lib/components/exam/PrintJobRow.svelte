@@ -7,8 +7,7 @@
   import type { PrintJobId } from "#lib/exam/examChecks";
   import type { StickerEntry } from "#lib/qr/stickerSheet";
   import type { ExamFileFields } from "#lib/export/fileName";
-  import type { ExamVersion } from "#lib/db/schema";
-  import type { ExamRecord } from "#lib/db/schema";
+  import type { ExamRecord, ExamVersion } from "#lib/db/schema";
 
   /** One print job of the Print step (issue #212): its title and hint, make and download actions, options and the "printed" tick; `PrintPlan` owns the state and passes what this row shows. */
   interface Props {

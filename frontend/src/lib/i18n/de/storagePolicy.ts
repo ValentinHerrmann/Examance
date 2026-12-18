@@ -1,6 +1,5 @@
 export const storagePolicy = {
     allServer: 'Alles auf dem Server',
-    hybrid: 'Hybrid (Prüfungen auf dem Server, Ergebnisse im Browser)',
     hybridShort: 'Hybrid-Modus',
     notChosen: 'Kein Speicherort gewählt',
     notChosenTitle: 'Für dieses Konto wurde noch kein Speicherort gewählt',

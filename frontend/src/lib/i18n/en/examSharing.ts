@@ -12,7 +12,6 @@ export const examSharing: Translations['examSharing'] = {
     bulkUnshare: 'Stop sharing…',
     shareAll: 'Share all my exams…',
     unshareAll: 'Stop sharing all exams…',
-    statusFailed: 'Checking shared originals for changes failed.',
     list: {
         loadFailed: 'Shared exams could not be loaded.',
         empty: 'No shared exams yet.',

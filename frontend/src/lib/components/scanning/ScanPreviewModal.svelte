@@ -7,7 +7,6 @@
   import { faDownload } from "@fortawesome/free-solid-svg-icons";
   import { Button, Modal } from "#lib/components/ui";
 
-
   interface Props {
     open?: boolean;
     item?: ScannedSubmissionItem | null;

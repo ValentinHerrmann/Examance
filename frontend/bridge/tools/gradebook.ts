@@ -11,6 +11,7 @@ import { RUBRIC_TYPES, activeIds, entryOf, isMember, loadCourseBook, loadCourses
 import { answer, idPart, READ_TOOL } from './common';
 import { registerSheetUseTools, saveColumns } from './sheetUses';
 import { LOCAL_ONLY, requireStudentScope, type StudentContext } from './student';
+import { errorText } from '#lib/utils/errorText';
 
 const nameOf = (book: CourseBook, sid: string) => book.members.find((m) => m.student.id === sid)?.student.studentName ?? `Student ${sid.slice(0, 8)}`;
 
@@ -319,7 +320,7 @@ function registerWriteTools(ctx: StudentContext): void {
           try {
             plan = applyOp(plan, active, op);
           } catch (err: unknown) {
-            throw new Error(`change ${i + 1} (${op.op}): ${err instanceof Error ? err.message : String(err)}; nothing was saved`);
+            throw new Error(`change ${i + 1} (${op.op}): ${errorText(err)}; nothing was saved`);
           }
         });
         const next = items.map((item) => withPlan(item, plan));
@@ -332,7 +333,6 @@ function registerWriteTools(ctx: StudentContext): void {
 }
 
 type Skip = { suggestion: number; student?: string; reason: string };
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Stores one suggestion's grades; a refused write (a stale row: 412) is skipped with its reason, the rest still go in. */
 async function writeSuggestion(ctx: StudentContext, book: CourseBook, plan: ReturnType<typeof planSuggestion>, n: number, written: string[], skipped: Skip[]): Promise<void> {
@@ -342,7 +342,7 @@ async function writeSuggestion(ctx: StudentContext, book: CourseBook, plan: Retu
       book.entries = [...book.entries.filter((e) => e.id !== saved.id), saved];
       written.push(nameOf(book, w.entry.studentId));
     } catch (err: unknown) {
-      skipped.push({ suggestion: n, student: nameOf(book, w.entry.studentId), reason: messageOf(err) });
+      skipped.push({ suggestion: n, student: nameOf(book, w.entry.studentId), reason: errorText(err) });
     }
   }
   skipped.push(...plan.skipped.map((x) => ({ suggestion: n, ...x })));
@@ -372,7 +372,7 @@ function registerSuggestTool(ctx: StudentContext): void {
           try {
             await writeSuggestion(ctx, book, planSuggestion(book, items, rows, scheme, s, now), i + 1, written, skipped); // NOSONAR: in order, each builds on the last
           } catch (err: unknown) {
-            skipped.push({ suggestion: i + 1, reason: messageOf(err) });
+            skipped.push({ suggestion: i + 1, reason: errorText(err) });
           }
         }
         return {

@@ -19,6 +19,7 @@ from app.dependencies import (
     get_submission_for_teacher,
     get_teaching_teacher,
 )
+from app.errors import api_error
 from app.models.exam import Exam
 from app.models.exam_version import ExamVersion
 from app.models.exercise_score import ExerciseScore
@@ -31,7 +32,7 @@ from app.schemas.submission import (
     SubmissionResponse,
     SubmissionScoreUpdate,
 )
-from app.services import scan_storage, trash
+from app.services import scan_storage, trash, trash_snapshots
 from app.services.agent_scopes import SCANS_READ
 from app.services.capabilities import ensure_module, require_server_results_writable
 from app.services.pseudonyms import require_pseudonym_version
@@ -46,19 +47,19 @@ from app.services.tokens import rowcount
 
 
 def _upload_conflict() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="A submission with this id already exists, or a parallel upload won the race.",
-        headers={"code": "ERR_SUBMISSION_CONFLICT"},
+    return api_error(
+        status.HTTP_409_CONFLICT,
+        "A submission with this id already exists, or a parallel upload won the race.",
+        "ERR_SUBMISSION_CONFLICT",
     )
 
 
 def _annotations_changed() -> HTTPException:
     # 412, never 409: the offline queue counts a 409 as applied and would drop the write.
-    return HTTPException(
-        status_code=status.HTTP_412_PRECONDITION_FAILED,
-        detail="The annotation layer changed since it was read.",
-        headers={"code": "ERR_ANNOTATIONS_CHANGED"},
+    return api_error(
+        status.HTTP_412_PRECONDITION_FAILED,
+        "The annotation layer changed since it was read.",
+        "ERR_ANNOTATIONS_CHANGED",
     )
 
 
@@ -267,9 +268,10 @@ async def _require_exam_version(body: SubmissionCreate, exam: Exam, db: AsyncSes
         select(ExamVersion.id).where(ExamVersion.id == body.version_id, ExamVersion.exam_id == exam.id)
     )
     if found is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Unknown version_id for this exam.",
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Unknown version_id for this exam.",
+            "ERR_VERSION_UNKNOWN",
         )
 
 
@@ -280,9 +282,9 @@ async def _capture_annotations(
     await trash_scope.capture(
         db,
         "annotations",
-        await trash.snapshot_grading(db, sub.id, scores=False),
+        await trash_snapshots.snapshot_grading(db, sub.id, scores=False),
         label={
-            **await trash.result_label(db, exam, sub.pseudonym_hmac),
+            **await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac),
             "submission_id": str(sub.id),
         },
         exam_id=exam.id,
@@ -327,9 +329,10 @@ async def _upsert_existing(
     if existing_sub is None:
         return None
     if existing_sub.exam_id != exam.id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Submission belongs to another exam.",
+        raise api_error(
+            status.HTTP_409_CONFLICT,
+            "Submission belongs to another exam.",
+            "ERR_SUBMISSION_EXAM_MISMATCH",
         )
     had_scan = has_scan(existing_sub)
     existing_sub.pseudonym_hmac = body.pseudonym_hmac
@@ -448,7 +451,11 @@ async def get_submission_scan(db: DB, sub: LiveSubmission) -> Response:
     """The sealed scan as raw bytes (issue #414): a third smaller than base64 in JSON and never parsed."""
     data = await load_scan(db, sub)
     if data is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This submission has no scan.")
+        raise api_error(
+            status.HTTP_404_NOT_FOUND,
+            "This submission has no scan.",
+            "ERR_SUBMISSION_NO_SCAN",
+        )
     # Personal data: never in a shared or disk cache.
     headers = {SCAN_IV_HEADER: encode_b64(sub.scan_iv), "Cache-Control": "no-store"}
     return Response(content=data, media_type=SEALED_MEDIA_TYPE, headers=headers)
@@ -490,8 +497,8 @@ async def clear_grading(
     await trash_scope.capture(
         db,
         "grading",
-        await trash.snapshot_grading(db, sub.id),
-        label={**await trash.result_label(db, exam, sub.pseudonym_hmac), "submission_id": str(sub.id)},
+        await trash_snapshots.snapshot_grading(db, sub.id),
+        label={**await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac), "submission_id": str(sub.id)},
         exam_id=exam.id,
     )
     sub.total_score = None
@@ -512,7 +519,7 @@ async def delete_submission(
     permanent: Annotated[bool, Query(description="Skip the trash (GDPR erasure).")] = False,
 ) -> Response:
     """Delete a scan submission and its scores. Unless *permanent*, the trash keeps a copy (and the scan file) for RETENTION_GRACE_DAYS (issue #125)."""
-    snap = await trash.snapshot_submission(db, exam, sub.id)
+    snap = await trash_snapshots.snapshot_submission(db, exam, sub.id)
     if permanent:
         scan_storage.forget_scans(db, [sub])
         await trash.purge_submission(db, trash_scope.teacher, exam.id, sub.id)
@@ -522,7 +529,7 @@ async def delete_submission(
             "submission",
             snap,
             label={
-                **await trash.result_label(db, exam, sub.pseudonym_hmac),
+                **await trash_snapshots.result_label(db, exam, sub.pseudonym_hmac),
                 "submission_id": str(sub.id),
             },
             exam_id=exam.id,

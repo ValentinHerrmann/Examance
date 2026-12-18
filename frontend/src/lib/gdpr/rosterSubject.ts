@@ -1,6 +1,7 @@
 /** GDPR for persistent students (issues #374, #375, #389): Art. 15 export and Art. 17 erasure of a student's course data (name, ids, e-mail, disadvantage compensation, course memberships, gradebook grades, participation notes, seats; collected grades with part points and absence dates). Their per-exam rows are separate records, exported and erased per exam (`subjectAccess.ts`, `erasure.ts`). */
 
 import { api } from '#lib/api/client';
+import { errorStatus } from '#lib/utils/errorText';
 import { db } from '#lib/db/db';
 import { decryptCourse, encryptCourse } from '#lib/db/dbEncryption';
 import type { CourseRecord, ParticipationNoteRecord, ParticipationNoteVersion } from '#lib/db/schema';
@@ -210,7 +211,7 @@ export async function eraseRosterStudent(studentId: string): Promise<void> {
     try {
       await api.delete(`/roster/students/${studentId}?permanent=true`, { silentError: true });
     } catch (err) {
-      if ((err as { status?: unknown })?.status !== 404) throw err;
+      if (errorStatus(err) !== 404) throw err;
     }
   }
   // The server drops the student's notes with the student; this browser's (also an old copy) go here.

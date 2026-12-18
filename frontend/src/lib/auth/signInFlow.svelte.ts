@@ -19,7 +19,7 @@ import { openWorkspace } from "#lib/db/workspace";
 import { runPseudonymRekey } from "#lib/services/pseudonymRekey";
 import { workspaceStatusStore } from "#lib/stores/workspaceState";
 import { ADMIN_HOME } from "#lib/stores/navigationStore";
-import { passkeyFailureText, passwordFactorFailureText, showInvalidCredentialsPopup, vaultFailureMessage } from "#lib/auth/signInErrors";
+import { passkeyFailureText, unlockFailureText, passwordFactorFailureText, showInvalidCredentialsPopup, vaultFailureMessage } from "#lib/auth/signInErrors";
 
 /** Past this the form shows: a slow or stuck check must never leave the page on a spinner. */
 const RESUME_CHECK_MS = 8_000;
@@ -61,9 +61,9 @@ export class SignInFlow {
   finishingEmail = $state("");
   readonly canUsePasskeys = passkeysSupported();
   /** PRF secret from a passkey assertion, held until the vault opens (lets passkey + TOTP skip the password). */
-  passkeyUnwrap: PasskeyUnwrap | null = null;
+  #passkeyUnwrap: PasskeyUnwrap | null = null;
   // True only once the server accepted `password` in this sign-in. Unsubmitted text would otherwise be used to open the vault and, on an account without an envelope, seal a wrong data key over every record.
-  passwordVerified = false;
+  #passwordVerified = false;
   /** The step whose passkey prompt already auto-started: one attempt per step, a cancel must not re-prompt. */
   passkeyAutoTriedFor: AuthStep | null = $state.raw(null);
   passkeyPending = $state(false);
@@ -76,7 +76,7 @@ export class SignInFlow {
   /** A live full-scope session whose data is locked: one factor opens it (docs/dev/fast_reopen.md). */
   resumeAccount = $state.raw<AuthStep | null>(null);
   /** Set on teardown, so a sign-in that settles after navigation starts no new passkey request. */
-  left = false;
+  #left = false;
 
   // A live session resumes; otherwise a device that opened with a passkey before asks for it at once (options fetched alongside the check), and the e-mail field offers passkeys.
   checkSession = async () => {
@@ -100,7 +100,7 @@ export class SignInFlow {
   /** Passkeys in the e-mail field's autofill, while the form is the thing on screen. */
   offerPasskeyAutofill = () => {
     const formShown = !this.authStep && !this.isFinishing && !this.vaultLocked && !this.resumeAccount && !this.checkingSession && !this.pendingRecovery && !this.showSetupCodes;
-    if (this.canUsePasskeys && !this.left && formShown && get(workspaceStatusStore).state !== "blocked") {
+    if (this.canUsePasskeys && !this.#left && formShown && get(workspaceStatusStore).state !== "blocked") {
       void startPasskeyAutofill((result) => void this.handlePasskey({ assertion: result }));
     }
   };
@@ -128,7 +128,6 @@ export class SignInFlow {
     this.offerPasskeyAutofill();
   };
 
-
   handleUnlock = async () => {
     this.errorMsg = "";
     this.infoMsg = "";
@@ -144,8 +143,8 @@ export class SignInFlow {
     }
 
     this.isLoading = true;
-    this.passwordVerified = false;
-    this.passkeyUnwrap = null;
+    this.#passwordVerified = false;
+    this.#passkeyUnwrap = null;
     this.passkeyToHeal = null;
     rememberOldPasskeySignIn(false);
     stopPasskeyAutofill();
@@ -155,25 +154,12 @@ export class SignInFlow {
 
       // First factor. A correct password no longer produces a session: the server answers with what is still outstanding.
       const step = await submitPassword(normalizedEmail, this.password);
-      this.passwordVerified = true;
+      this.#passwordVerified = true;
 
       await this.handleAuthStep(step);
-    } catch (err: any) {
+    } catch (err: unknown) {
       showInvalidCredentialsPopup(err);
-      if (err instanceof ApiError && err.code === 'ERR_ACCOUNT_LOCKED') {
-        this.errorMsg = translate("errors.code.ERR_ACCOUNT_LOCKED");
-      } else if (err instanceof EnvelopeChangedError) {
-        this.errorMsg = translate("security.envelope.changedBody");
-      } else if (err instanceof EnvelopeFactorMissingError) {
-        this.errorMsg = translate("security.envelope.missingPassword");
-      } else {
-        // "Failed to fetch" is the browser's opaque network error: the server could not be reached.
-        const raw: string = err.message || '';
-        this.errorMsg =
-          raw === 'Failed to fetch'
-            ? translate("auth.unlock.errors.couldNotReachServer")
-            : raw || translate("auth.unlock.errors.unlockFailed");
-      }
+      this.errorMsg = unlockFailureText(err);
     } finally {
       this.isLoading = false;
       this.offerPasskeyAutofill();
@@ -188,7 +174,7 @@ export class SignInFlow {
       // The password was right, but no admin has approved this self-registered account yet. The server issued no token; there is nothing to continue.
       this.authStep = null;
       this.password = "";
-      this.passwordVerified = false;
+      this.#passwordVerified = false;
       this.infoMsg = translate("auth.unlock.approvalPending");
       return;
     }
@@ -218,10 +204,10 @@ export class SignInFlow {
     const normalizedEmail = step.email.trim().toLowerCase();
     let vault;
 
-    if (this.passkeyUnwrap) {
+    if (this.#passkeyUnwrap) {
       // Signed in without the password. The passkey's PRF secret opens the vault instead, which is the whole reason that secret is asked for during the ceremony.
-      const unwrap = this.passkeyUnwrap;
-      this.passkeyUnwrap = null;
+      const unwrap = this.#passkeyUnwrap;
+      this.#passkeyUnwrap = null;
       try {
         vault = await openAcceptingChange(
           () => openWithPasskey(step.id, unwrap.credentialIdB64, unwrap.prfOutput),
@@ -243,7 +229,7 @@ export class SignInFlow {
       }
     }
 
-    if (!this.password || !this.passwordVerified) {
+    if (!this.password || !this.#passwordVerified) {
       // Nothing here can open the vault (no PRF secret, no password), so ask; unwrapping with an empty string used to surface as a bogus "code not valid".
       this.vaultLocked = step;
       this.authStep = null;
@@ -346,8 +332,8 @@ export class SignInFlow {
     try {
       if (!inProgress) {
         // A passkey-first sign-in never submitted the password field, so its contents are unverified and must not open (or migrate) the vault.
-        this.passwordVerified = false;
-        this.passkeyUnwrap = null;
+        this.#passwordVerified = false;
+        this.#passkeyUnwrap = null;
         this.passkeyToHeal = null;
         // As in handleUnlock, the new sign-in demotes the cookie, so lock client state, but not while a sign-in is already running (that would discard the step in progress).
         sessionStore.lock();
@@ -360,7 +346,7 @@ export class SignInFlow {
       if (!unwrap) forgetPasskeyUnlock();
       // A passkey of the old address signs in once; the layout then insists on a new one (issue #198).
       rememberOldPasskeySignIn(opts.legacy === true);
-      if (unwrap) this.passkeyUnwrap = unwrap;
+      if (unwrap) this.#passkeyUnwrap = unwrap;
       await this.handleAuthStep(step);
     } catch (err: unknown) {
       if (opts.auto && isCeremonyCancelled(err)) {
@@ -380,15 +366,13 @@ export class SignInFlow {
     }
   };
 
-
-
   /** The password as the second factor, kept in `password` because `openVault` needs it to unwrap. */
   handlePasswordFactor = async (entered: string) => {
     this.factorErrorMsg = "";
     try {
       const step = await submitPasswordFactor(entered);
       this.password = entered;
-      this.passwordVerified = true;
+      this.#passwordVerified = true;
       await this.handleAuthStep(step);
     } catch (err: any) {
       showInvalidCredentialsPopup(err);
@@ -454,8 +438,8 @@ export class SignInFlow {
     this.isLoading = true;
     try {
       const step = await submitPassword(this.email.trim().toLowerCase(), this.password);
-      this.passwordVerified = true;
-      // With the authenticator confirmed the account has two factors, so the password alone now asks for the second one. The confirmation code is spent; the next code from the app finishes the sign-in. A new passkey is asked for by itself (the effect below); its PRF secret then wraps the data key.
+      this.#passwordVerified = true;
+      // With the authenticator confirmed the account has two factors, so the password alone now asks for the second one. The confirmation code is spent; the next code from the app finishes the sign-in. A new passkey is asked for by itself (the page's `$effect.pre`); its PRF secret then wraps the data key.
       if (step.status === "factor_required") {
         this.factorNotice = translate(
           backupCodes === null ? "auth.unlock.enrolledPasskeySignIn" : "auth.unlock.enrolledEnterNextCode",
@@ -494,7 +478,7 @@ export class SignInFlow {
     const releaseArgon2 = prewarmArgon2();
     void this.checkSession();
     return () => {
-      this.left = true;
+      this.#left = true;
       stopPasskeyAutofill();
       releaseArgon2();
     };

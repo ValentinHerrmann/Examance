@@ -1,12 +1,13 @@
 """Room layouts of the seating plans — /api/v1/rooms. Plaintext per account; seats stay in the sealed course record."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import DB, CurrentTeacher, get_teaching_teacher
+from app.errors import api_error
 from app.models.teacher import Teacher
 from app.schemas.rooms import MAX_ROOMS, Room, Rooms
 
@@ -37,20 +38,20 @@ async def list_rooms(teacher: CurrentTeacher) -> Rooms:
 async def save_room(room_id: str, body: Room, teacher: CurrentTeacher, db: DB) -> Room:
     """Create or replace one room."""
     if body.id != room_id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The room id does not match the path.",
-            headers={"code": "ERR_ROOM_ID_MISMATCH"},
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "The room id does not match the path.",
+            "ERR_ROOM_ID_MISMATCH",
         )
     row = await _locked(db, teacher)
     rooms = _stored(row)
     index = next((i for i, r in enumerate(rooms) if r.id == room_id), None)
     if index is None:
         if len(rooms) >= MAX_ROOMS:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This account holds the maximum number of rooms. Delete one first.",
-                headers={"code": "ERR_ROOM_LIMIT"},
+            raise api_error(
+                status.HTTP_409_CONFLICT,
+                "This account holds the maximum number of rooms. Delete one first.",
+                "ERR_ROOM_LIMIT",
             )
         rooms.append(body)
     else:
