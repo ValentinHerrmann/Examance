@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clampToViewport } from "#lib/utils/floating";
   import { onMount, untrack } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { getRecentValues, recordValue, removeValue } from "#lib/utils/recentValues";
@@ -68,14 +69,14 @@
 
     // Never let the list hang off the right edge on a narrow screen.
     const width = Math.min(rect.width, window.innerWidth - 16);
-    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const left = clampToViewport(rect.left, width, window.innerWidth, 8);
 
     dropdownStyle = openUp
       ? `position: fixed; left: ${left}px; width: ${width}px; bottom: ${window.innerHeight - rect.top + gap}px; max-height: ${available}px; z-index: var(--z-dropdown);`
       : `position: fixed; left: ${left}px; width: ${width}px; top: ${rect.bottom + gap}px; max-height: ${available}px; z-index: var(--z-dropdown);`;
   }
 
-  const instanceId = Math.random().toString(36).substring(2, 9);
+  const instanceId = $props.id();
   let dropdownId = $derived(id ? `${id}-listbox` : `suggest-listbox-${instanceId}`);
 
   const optionId = (i: number) => `${dropdownId}-opt-${i}`;

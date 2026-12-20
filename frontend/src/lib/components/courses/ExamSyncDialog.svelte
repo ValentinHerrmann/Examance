@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorText, failureText } from "#lib/utils/errorText";
   /** Takes the linked course's students into the exam, or brings the exam's list up to date (issue #374): a preview of new, changed, exam-only and left students first, nothing written before the teacher confirms. Scanned students are never removed. */
   import { onMount } from "svelte";
   import { get } from "svelte/store";
@@ -61,7 +61,7 @@
       await applyExamSync(examId, plan, { add: addChosen.ids, reset: resetKept.ids, removeLeft: removeLeft.ids }, get(sessionStore).sessionKey);
       onDone();
     } catch (err) {
-      error = `${$t("courses.sync.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("courses.sync.failed"), err);
     } finally {
       busy = false;
     }

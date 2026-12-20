@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorText, failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { Alert, Badge, Button, EmptyState, Field, Panel, SelectionToolbar, Textarea, TextInput } from "#lib/components/ui";
   import { Selection } from "#lib/utils/selection.svelte";
@@ -125,7 +125,7 @@
       await savePositions(moveStudent(students, st.pseudonymHmac, direction), get(sessionStore).sessionKey, students);
       onRosterChanged();
     } catch (err) {
-      moveError = `${$t("lms.students.order.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      moveError = failureText($t("lms.students.order.failed"), err);
     } finally {
       moving = false;
     }

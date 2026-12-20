@@ -1,7 +1,7 @@
 <script lang="ts">
   import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { examStepHref, stepDisabledReason, stepNumber, stepsBranch, visibleExamSteps, type ExamStep } from "#lib/components/layout/examNavItems";
+  import { examStepHref, stepDisabledReason, stepNumber, stepsBranch, visibleExamSteps, type ExamStep } from "#lib/exam/steps";
   import { moduleOn } from "#lib/modules/modules";
   import ExamStepBadge from "#lib/components/layout/ExamStepBadge.svelte";
   import { continueStep, type ExamProgress } from "#lib/exam/examProgress";

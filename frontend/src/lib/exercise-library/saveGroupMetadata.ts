@@ -3,7 +3,8 @@ import type { ExerciseRecord } from '#lib/db/schema';
 import type { ExerciseGroup } from '#lib/exercise-library/groupExercises';
 import { loadExercisesEncrypted, saveExerciseEncrypted } from '#lib/db/dbEncryption';
 import { api } from '#lib/api/client';
-import { isServerBacked } from '#lib/utils/serverBacked';
+import { get } from 'svelte/store';
+import { isAuthenticated } from '#lib/stores/session';
 
 export interface GroupMetadata {
   name: string;
@@ -50,7 +51,7 @@ export async function saveGroupMetadata(
       updated.push(next);
     }
   }
-  if (!isServerBacked()) return;
+  if (!get(isAuthenticated)) return;
   const body = groupMetadataPayload(patch);
   if (group.groupId && !group.groupId.startsWith('name:')) {
     try {

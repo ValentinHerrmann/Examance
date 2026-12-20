@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { failureText } from "#lib/utils/errorText";
   import { faCheck, faFileCsv, faPaste } from "@fortawesome/free-solid-svg-icons";
   /** Imports a class list into the exam's students (issue #209): a Mebis CSV, a pasted or typed list, or an Artemis course. Shows what changes before anything is written. */
   import { t } from "#lib/i18n";
@@ -49,7 +50,7 @@
       pending = null;
       onImported();
     } catch (err) {
-      error = `${$t("lms.students.import.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.import.failed"), err);
     } finally {
       saving = false;
     }

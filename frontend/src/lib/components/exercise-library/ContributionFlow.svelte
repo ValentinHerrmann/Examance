@@ -30,7 +30,7 @@
   import type { ExamStructureView } from "#lib/exam/examStructure";
   import { loadExamLogoPreview } from "#lib/latex/logo";
   import type { ExamRecord } from "#lib/db/schema";
-  import { loadExamContributeView } from "#lib/exam/examProposals";
+  import { loadExamContributeView, type ExamContributeView } from "#lib/exam/examProposals";
   import { loadResultsInUse } from "#lib/exam/resultsInUse";
   import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { translate, type TranslationKey } from "#lib/i18n";
@@ -39,7 +39,7 @@
   import { emitExamChanged } from "#lib/stores/examChanges";
   import { sessionStore } from "#lib/stores/session";
   import ReviewExamProposalModal from "#lib/components/exam/ReviewExamProposalModal.svelte";
-  import ContributeModal, { type ExamContributeView } from "./ContributeModal.svelte";
+  import ContributeModal from "./ContributeModal.svelte";
   import ReviewContributionModal from "./ReviewContributionModal.svelte";
 
   interface Props {

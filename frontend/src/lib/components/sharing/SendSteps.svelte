@@ -2,7 +2,7 @@
   /** The four numbered steps of a send page (issues #212, #427): students, channel, options, send; with the run's outcome, progress, bounce wait, the undelivered banner, the active links and the confirmations. The exam page and a criterion sheet's Send tab both render it; step 3 is the caller's, so exam-only options stay on the exam page. */
   import type { Snippet } from "svelte";
   import { t } from "#lib/i18n";
-  import { Alert, Button, Card, ConfirmDialog, actionIcons } from "#lib/components/ui";
+  import { Alert, Button, Card, ConfirmDialog, ProgressBar, actionIcons } from "#lib/components/ui";
   import type { ResultShareInfo } from "#lib/api/resultShares";
   import { featuresStore } from "#lib/stores/capabilities";
   import { saveDownload, type SendForm } from "#lib/sharing/sendForm.svelte";
@@ -38,9 +38,6 @@
   }
 
   let { form, listing, studentsHref, blocked = false, examId, keptNames = [], revokeNote = "", partialHint, updatingId = null, onSelectGraded, onSend, onRevoke, onRevokeAll, onUpdate, options }: Props = $props();
-
-  const progressClass =
-    "block h-3 w-full appearance-none overflow-hidden rounded-md bg-surface-inset [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-surface-inset [&::-webkit-progress-value]:bg-primary";
 
   let previewing = $state(false);
   // The send confirmation for slips when students with an open objection get a new link (issue #226); e-mail and Artemis name them in their preview.
@@ -107,7 +104,7 @@
 
 {#if form.waiting}
   <div aria-live="polite" class="flex flex-col gap-2">
-    <progress class={progressClass} aria-label={$t("sharing.delivery.waiting")}></progress>
+    <ProgressBar label={$t("sharing.delivery.waiting")} />
     <p class="m-0 flex flex-wrap justify-between gap-2 text-sm">
       <span>{$t("sharing.delivery.waiting")}</span>
       {#if form.waiting.secondsLeft}<span class="tabular-nums text-muted">{$t("sharing.delivery.secondsLeft", { count: form.waiting.secondsLeft })}</span>{/if}
@@ -184,11 +181,7 @@
         {@const label = progress ? form.progressLabel(progress) : ""}
         {@const known = progress && progress.phase !== "solution" && progress.total > 0}
         <div aria-live="polite" class="mt-3">
-          {#if known && progress}
-            <progress class={progressClass} value={progress.done} max={progress.total} aria-label={label}></progress>
-          {:else}
-            <progress class={progressClass} aria-label={label}></progress>
-          {/if}
+          <ProgressBar {label} value={known && progress ? progress.done : null} max={known && progress ? progress.total : 100} />
           <p class="mt-2 flex flex-wrap justify-between gap-2 text-sm">
             <span>{label}</span>
             {#if known && progress}<span class="tabular-nums text-muted">{Math.round((progress.done / progress.total) * 100)} %</span>{/if}

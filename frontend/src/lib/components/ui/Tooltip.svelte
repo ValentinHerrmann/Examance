@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clampToViewport } from "#lib/utils/floating";
   import type { Snippet } from "svelte";
   import { onDestroy, tick } from "svelte";
 
@@ -24,7 +25,8 @@
   let tip: HTMLElement | undefined = $state();
   let visible = $state(false);
   let style = $state("");
-  const tipId = `tip-${Math.random().toString(36).slice(2, 9)}`;
+  const uid = $props.id();
+  const tipId = `tip-${uid}`;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(hideTimer));
 
@@ -75,9 +77,8 @@
       top = a.top - t.height - gap;
       left = a.left + a.width / 2 - t.width / 2;
     }
-    // Clamp into the viewport.
-    left = Math.max(gap, Math.min(left, window.innerWidth - t.width - gap));
-    top = Math.max(gap, Math.min(top, window.innerHeight - t.height - gap));
+    left = clampToViewport(left, t.width, window.innerWidth, gap);
+    top = clampToViewport(top, t.height, window.innerHeight, gap);
     style = `top:${top}px;left:${left}px;z-index:var(--z-toast)`;
   }
 </script>

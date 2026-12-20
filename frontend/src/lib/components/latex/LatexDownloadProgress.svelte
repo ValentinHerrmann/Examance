@@ -2,6 +2,7 @@
   import { t } from "#lib/i18n";
   import { latexDownloadProgress } from "#lib/latex/downloadProgress";
   import { formatBytes } from "#lib/utils/format";
+  import { ProgressBar } from "#lib/components/ui";
 
   const p = $derived($latexDownloadProgress);
 </script>
@@ -26,11 +27,7 @@
       </span>
     </div>
     <!-- No value = indeterminate: unpacking has no byte count. -->
-    <progress
-      class="mt-2 block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-surface-inset [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
-      max={p.phase === "download" ? p.total || 1 : undefined}
-      value={p.phase === "download" ? p.loaded : undefined}
-    ></progress>
+    <ProgressBar thin class="mt-2" max={p.phase === "download" ? p.total || 1 : 100} value={p.phase === "download" ? p.loaded : null} />
     <p class="mt-2 text-xs text-subtle">{$t("misc.compiler.downloadHint")}</p>
   </div>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { failureText } from "#lib/utils/errorText";
   import { moduleEnabled } from "#lib/modules/modules";
   // Share results with students (issues #207, #212, docs/dev/result_sharing.md): a guided page in four numbered steps (`SendSteps`, shared with criterion sheets), then the delivery status and the active links. Options that do not fit the chosen students are muted with the reason.
   import { page } from "$app/state";
@@ -59,7 +60,7 @@
       hasReviews = await examHasReviews(examId);
       if (!form.selected.size) form.selected = gradedKeys(overview);
     } catch (err) {
-      error = `${$t("sharing.errors.load")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.load"), err);
     } finally {
       loading = false;
     }
@@ -88,7 +89,7 @@
       await reload();
       if (outcome.channel === "email" && overview) void form.waitForBounces(overview.deliveries, (deliveries) => overview && (overview = withDeliveries(overview, deliveries)));
     } catch (err) {
-      error = `${$t("sharing.errors.share")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.share"), err);
     }
   }
 
@@ -101,7 +102,7 @@
       revokeWarnings = await revokeShares(examId, [share]);
       await reload();
     } catch (err) {
-      error = `${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.revoke"), err);
     }
   }
 
@@ -113,7 +114,7 @@
       await republishShare(examId, share);
       await reload();
     } catch (err) {
-      error = `${$t("review.students.updateFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("review.students.updateFailed"), err);
     } finally {
       updatingId = null;
     }
@@ -127,7 +128,7 @@
       revokeWarnings = await revokeShares(examId, all, true);
       await reload();
     } catch (err) {
-      error = `${$t("sharing.errors.revoke")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("sharing.errors.revoke"), err);
     }
   }
 

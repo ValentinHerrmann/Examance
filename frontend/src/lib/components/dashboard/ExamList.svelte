@@ -26,7 +26,7 @@
   import type { LazyEntry } from "#lib/utils/lazyMap";
   import { t } from "#lib/i18n";
   import { fmt } from "#lib/utils/format";
-  import { EXAM_STEPS, examStepHref, type ExamStep } from "#lib/components/layout/examNavItems";
+  import { EXAM_STEPS, examStepHref, type ExamStep } from "#lib/exam/steps";
   import ExamStepLinks from "#lib/components/exam/ExamStepLinks.svelte";
   import { continueStep, examProgress, type ExamProgress } from "#lib/exam/examProgress";
   import type { ExamStats } from "#lib/utils/examStats";

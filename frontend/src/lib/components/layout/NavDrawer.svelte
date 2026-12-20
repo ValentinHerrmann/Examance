@@ -1,20 +1,19 @@
 <script lang="ts">
-  import { mainNavLinks } from "./mainNav";
+  import { DATA_PLACE_KEYS, LATEX_PLACE_KEYS, isNavActive, mainNavLinks } from "./mainNav";
   import { moduleOn } from "#lib/modules/modules";
   import { onDestroy, tick, untrack } from "svelte";
   import { page } from "$app/state";
   import { afterNavigate } from "$app/navigation";
   import { faXmark } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import type { TranslationKey } from "#lib/i18n/types";
-  import { storagePolicyStore, type StorageMode } from "#lib/stores/storagePolicy";
+  import { storagePolicyStore } from "#lib/stores/storagePolicy";
   import { effectiveLatexStore } from "#lib/stores/capabilities";
   import { dataPlaceIcons, latexPlaceIcons } from "#lib/components/storage/placeIcons";
   import { mobileNavOpen, examNavContext } from "#lib/stores/shell";
   import { lockScroll } from "#lib/utils/scrollLock";
   import { trapTab } from "#lib/utils/focusTrap";
   import { Button, Icon } from "#lib/components/ui";
-  import { examNavItems } from "./examNavItems";
+  import { examNavItems } from "#lib/exam/steps";
   import ExamStepBadge from "./ExamStepBadge.svelte";
 
   /** Navigation drawer below `xl`, opened by the navbar burger. Lists the current exam's steps first (phones have no exam sidebar), then the main links; workspace and account actions stay in the navbar menus. */
@@ -33,19 +32,10 @@
   ]);
 
   // Phones: the navbar has no room for the data and LaTeX indicators (issue #67), so they are listed here.
-  const dataKeys: Record<StorageMode, TranslationKey> = { "all-server": "nav.dataServer", hybrid: "nav.dataHybrid" };
-  const latexKeys: Record<"local" | "server", TranslationKey> = {
-    local: "nav.latexLocalShort",
-    server: "nav.latexServerShort",
-  };
   let storageMode = $derived($storagePolicyStore.storageMode);
 
   let currentPath = $derived(page.url.pathname);
-  function isActive(href: string) {
-    if (href === "/") return currentPath === "/";
-    // An exam's own pages belong to the exam list.
-    return href === "/exams" ? currentPath.startsWith("/exam") : currentPath.startsWith(href);
-  }
+  const isActive = (href: string) => isNavActive(href, currentPath);
   let examItems = $derived($examNavContext ? examNavItems($examNavContext.examId, currentPath, $examNavContext.exam?.digitalGrading, $moduleOn) : []);
 
   let release: (() => void) | null = null;
@@ -158,14 +148,14 @@
             <a href="/settings#storage-policy" class="{row} text-content hover:bg-surface-inset">
               <Icon icon={dataPlaceIcons[storageMode]} class="w-5 text-muted" />
               <span class="min-w-0 flex-1 truncate">{$t("nav.dataLabel")}</span>
-              <span class="text-sm font-normal text-muted">{$t(dataKeys[storageMode])}</span>
+              <span class="text-sm font-normal text-muted">{$t(DATA_PLACE_KEYS[storageMode].label)}</span>
             </a>
           </li>
           <li>
             <a href="/settings#latex" class="{row} text-content hover:bg-surface-inset">
               <Icon icon={latexPlaceIcons[$effectiveLatexStore]} class="w-5 text-muted" />
               <span class="min-w-0 flex-1 truncate">{$t("nav.latexLabel")}</span>
-              <span class="text-sm font-normal text-muted">{$t(latexKeys[$effectiveLatexStore])}</span>
+              <span class="text-sm font-normal text-muted">{$t(LATEX_PLACE_KEYS[$effectiveLatexStore].label)}</span>
             </a>
           </li>
         </ul>

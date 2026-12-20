@@ -1,9 +1,8 @@
 import { derived, get, writable } from 'svelte/store';
 import { api } from '#lib/api/client';
 import { httpErrorStore } from '#lib/stores/httpErrorStore';
-import { isUnlocked } from '#lib/stores/session';
+import { isUnlocked, isAuthenticated } from '#lib/stores/session';
 import { workspaceIdStore, workspaceStatusStore } from '#lib/stores/workspaceState';
-import { isServerBacked } from '#lib/utils/serverBacked';
 import { db } from '#lib/db/db';
 import type { QueuedRequest } from '#lib/db/schema';
 import { safeLocalStorage } from '#lib/utils/storage';
@@ -170,7 +169,7 @@ function replayableEntries(): QueuedRequest[] {
   // Never replay against a session that isn't fully signed in: `online` fires readily on a tablet, and a sign-in in progress has demoted the access cookie, so replaying would burst 403s for replayable writes.
   if (!get(isUnlocked)) return [];
   // Only into the workspace the writes were made in, and only once the session has proven it owns it.
-  if (!isServerBacked() || !isFlushable(get(workspaceStatusStore).state)) return [];
+  if (!get(isAuthenticated) || !isFlushable(get(workspaceStatusStore).state)) return [];
   const workspaceId = get(workspaceIdStore);
   if (!workspaceId) return [];
   // Entries of another workspace stay untouched (never replayed here, dropped when it is replaced).
