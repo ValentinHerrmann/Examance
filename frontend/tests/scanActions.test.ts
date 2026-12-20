@@ -192,6 +192,19 @@ describe('scan split and delete (issue #292)', () => {
       expect(saveMany.mock.calls.at(-1)?.[4]).toMatchObject({ noQueue: true });
     });
 
+    // Regression (#462): a grading tab that scored the paper during the rebuild was overwritten by the rearranged scan.
+    it('refuses to write when the scan got hand grading while it was rebuilt', async () => {
+      await storeGap();
+      const scan = await loadScanForRearrange(EXAM, 'sub-1', { key });
+      const before = (await submissionRepository.getById(EXAM, 'sub-1', key))!.scanIv;
+      const read = scoreRepository.getBySubmissionId.bind(scoreRepository);
+      vi.spyOn(scoreRepository, 'getBySubmissionId')
+        .mockImplementationOnce(read)
+        .mockResolvedValueOnce([{ id: 'r', submissionId: 'sub-1', exerciseId: 'ex-1', score: 2 }]);
+      await expect(rearrangeScan(EXAM, 'sub-1', movePage(arrangementOf(scan.placeholders, 3), 3, 1), { key })).rejects.toMatchObject({ key: 'scanning.rearrange.graded' });
+      expect((await submissionRepository.getById(EXAM, 'sub-1', key))!.scanIv).toEqual(before);
+    });
+
     it('refuses an arrangement that would lose a scanned page', async () => {
       await storeGap();
       const lost = { slots: arrangementOf([null, 2, null, null], 3).slots, tail: [] };

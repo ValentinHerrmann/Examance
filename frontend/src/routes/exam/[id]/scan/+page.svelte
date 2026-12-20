@@ -5,6 +5,7 @@
   import { newTrashGroup } from "#lib/trash/group";
   import { TRASH_DAYS } from "#lib/trash/localTrash";
   import { page } from "$app/state";
+  import { beforeNavigate, goto } from "$app/navigation";
   import { browser } from "$app/env";
   import {
     detectHardware,
@@ -193,6 +194,20 @@
       qrPool?.terminate();
       omrPool?.terminate();
     };
+  });
+
+  // Leaving ends the worker pools, which stops a running upload half-saved: ask first (#462). Closing the tab gets the browser's own prompt.
+  let leavingUpload = false;
+  beforeNavigate((nav) => {
+    if (!isProcessing || leavingUpload) return;
+    nav.cancel();
+    const target = nav.to?.url;
+    if (nav.type === "leave" || !target) return;
+    void askConfirm(translate("scanning.status.leaveWhileUploading"), { severity: "danger" }).then((leave) => {
+      if (!leave) return;
+      leavingUpload = true;
+      void goto(target);
+    });
   });
 
   // Many actions reload the list at once: only the newest read may write it.
