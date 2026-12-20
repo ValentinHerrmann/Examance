@@ -39,3 +39,24 @@ describe('computeSideBySideDiff alignment', () => {
     expect(rightLines.map((l) => l.type)).toEqual(['added', 'empty']);
   });
 });
+
+// Regression (#470): every line pair ran a full edit distance, so a 400-line exercise froze the dialog.
+describe('computeSideBySideDiff on long exercises', () => {
+  it('diffs a 400-line exercise with one edited line quickly', () => {
+    const lines = Array.from({ length: 400 }, (_, i) => `\\item Zeile ${i}: ${'x'.repeat(150)} ${i * 7919}`);
+    const edited = [...lines];
+    edited[200] = edited[200].replace('Zeile', 'Reihe');
+    const started = performance.now();
+    const { left } = types(lines.join('\n'), edited.join('\n'));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(left.filter((t) => t === 'modified')).toHaveLength(1);
+    expect(left.filter((t) => t === 'unchanged')).toHaveLength(399);
+  });
+
+  it('keeps pairing edited lines between unchanged ones', () => {
+    expect(types('a\nold line one\nz', 'a\nold line 1\nnew\nz')).toEqual({
+      left: ['unchanged', 'modified', 'empty', 'unchanged'],
+      right: ['unchanged', 'modified', 'added', 'unchanged'],
+    });
+  });
+});

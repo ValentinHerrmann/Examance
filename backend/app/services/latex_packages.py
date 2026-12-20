@@ -185,7 +185,6 @@ _VERBATIM_BEGIN = re.compile(r"\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|mint
 _INLINE_VERBATIM = re.compile(
     r"\\(?:verb\*?|lstinline(?:\[[^\]]*\])?)(?:\{[^}]*\}|([^\sa-zA-Z{]).*?\1)"
 )
-_COMMENT = re.compile(r"(?<!\\)%")
 _COMMAND_KIND: dict[str, PackageKind] = {
     "usepackage": "package",
     "usetikzlibrary": "tikzlibrary",
@@ -208,14 +207,24 @@ def _collect(entries: list[PackageEntry], code: str) -> None:
                 entries.append(entry)
 
 
+def _comment_start(line: str) -> int:
+    """Where one line's comment starts, or -1: a `%` after an even backslash run, so `\\\\%` starts one and `\\%` does not (#470)."""
+    backslashes = 0
+    for i, ch in enumerate(line):
+        if ch == "%" and backslashes % 2 == 0:
+            return i
+        backslashes = backslashes + 1 if ch == "\\" else 0
+    return -1
+
+
 def _scan_line(entries: list[PackageEntry], code: str) -> str | None:
     """Collect one line's commands outside comments and verbatim; returns an open verbatim end."""
     # Whichever comes first, a comment or a verbatim environment, ends the scannable part.
     while True:
-        comment = _COMMENT.search(code)
+        comment = _comment_start(code)
         begin = _VERBATIM_BEGIN.search(code)
-        if not begin or (comment and comment.start() < begin.start()):
-            _collect(entries, code[: comment.start()] if comment else code)
+        if not begin or (comment >= 0 and comment < begin.start()):
+            _collect(entries, code[:comment] if comment >= 0 else code)
             return None
         _collect(entries, code[: begin.start()])
         end = f"\\end{{{begin.group(1)}}}"

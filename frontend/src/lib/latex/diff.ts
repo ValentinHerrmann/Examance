@@ -80,6 +80,18 @@ type DiffOp = { op: "MATCH" | "MODIFY" | "DELETE" | "INSERT"; i: number; j: numb
 type DiffStep = "DIAG" | "UP" | "LEFT";
 
 const GAP_PENALTY = -0.4;
+/** Below this similarity two lines never pair up: every lower value aligns alike. */
+const MATCH_THRESHOLD = 0.35;
+
+/** `stringSimilarity` as the alignment needs it: lines whose lengths alone keep them below MATCH_THRESHOLD skip the edit distance (#470). */
+function alignSimilarity(x: string, y: string): number {
+  if (x === y) return 1.0;
+  const lx = x.trim().length;
+  const ly = y.trim().length;
+  const longest = Math.max(lx, ly);
+  if (longest > 0 && 1 - Math.abs(lx - ly) / longest < MATCH_THRESHOLD) return 0;
+  return stringSimilarity(x, y);
+}
 
 function splitDiffText(text: string): string[] {
   const lines = (text || "").replaceAll("\r\n", "\n").replace(/\n$/, "").split("\n");
@@ -89,7 +101,7 @@ function splitDiffText(text: string): string[] {
 
 const matchScoreOf = (sim: number): number => {
   if (sim === 1.0) return 2.0;
-  return sim >= 0.35 ? 2.0 * sim : -0.8;
+  return sim >= MATCH_THRESHOLD ? 2.0 * sim : -0.8;
 };
 
 /** Where each cell's best score came from, recorded in the forward pass so the backtrace never re-derives it by comparing floats. */
@@ -116,7 +128,7 @@ function alignmentSteps(simMatrix: number[][], N: number, M: number): DiffStep[]
 
       dp[i][j] = Math.max(scoreDiag, scoreUp, scoreLeft);
       // Ties prefer the diagonal, then up, then left; a winning diagonal below the similarity threshold is a deletion.
-      if (scoreDiag >= scoreUp && scoreDiag >= scoreLeft && sim >= 0.35) {
+      if (scoreDiag >= scoreUp && scoreDiag >= scoreLeft && sim >= MATCH_THRESHOLD) {
         steps[i][j] = "DIAG";
       } else if (scoreUp >= scoreDiag && scoreUp >= scoreLeft) {
         steps[i][j] = "UP";
@@ -245,17 +257,26 @@ export function computeSideBySideDiff(
     return { leftLines, rightLines };
   }
 
-  const simMatrix: number[][] = Array.from({ length: N }, () =>
-    new Array(M).fill(0),
-  );
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < M; j++) {
-      simMatrix[i][j] = stringSimilarity(a[i], b[j]);
+  // Identical leading and trailing lines pair up as they are: only the lines between them need the quadratic alignment (#470).
+  let head = 0;
+  while (head < N && head < M && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < N - head && tail < M - head && a[N - 1 - tail] === b[M - 1 - tail]) tail++;
+  const n = N - head - tail;
+  const m = M - head - tail;
+
+  const simMatrix: number[][] = Array.from({ length: n }, () => new Array(m).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      simMatrix[i][j] = alignSimilarity(a[head + i], b[head + j]);
     }
   }
 
-  const steps = alignmentSteps(simMatrix, N, M);
-  return opsToLines(backtraceOps(steps, simMatrix, N, M), a, b);
+  const steps = alignmentSteps(simMatrix, n, m);
+  const middle = backtraceOps(steps, simMatrix, n, m).map((op) => ({ ...op, i: op.i < 0 ? op.i : op.i + head, j: op.j < 0 ? op.j : op.j + head }));
+  const prefix: DiffOp[] = Array.from({ length: head }, (_, k) => ({ op: "MATCH", i: k, j: k }));
+  const suffix: DiffOp[] = Array.from({ length: tail }, (_, k) => ({ op: "MATCH", i: N - tail + k, j: M - tail + k }));
+  return opsToLines([...prefix, ...middle, ...suffix], a, b);
 }
 
 const DEFAULT_LINE_HEIGHT_PX = 24;

@@ -237,3 +237,9 @@ async def test_template_overview_marks_subject_packages_as_lazy(
     lazy = {p["name"] for p in packages if p["lazy"]}
     assert {"chemfig", "mhchem", "listings", "tikz-uml"} <= lazy
     assert not any(p["lazy"] for p in packages if p["name"] == "tikz")
+
+
+def test_exercise_entries_skip_a_comment_after_a_line_break() -> None:
+    """Regression (#470): `\\\\%` is a line break and a comment, `\\%` a printed percent."""
+    assert exercise_entries("a\\\\% \\usepackage{hidden}") == []
+    assert exercise_entries("5\\% \\usepackage{shown}") == [PackageEntry("package", "shown", "")]
