@@ -3,11 +3,14 @@ import type { Table } from 'dexie';
 import { api } from '#lib/api/client';
 import { db } from '#lib/db/db';
 import { ALL_BLOB_PARTS, getSubmissionRow, getSubmissionRows, putSubmissionRows } from '#lib/db/submissionRows';
-import { decryptCourse, decryptGradeItem, decryptSubmission, encryptCourse, encryptGradeItem } from '#lib/db/dbEncryption';
+import { decryptCourse, decryptGradeItem, decryptSubmission, encryptCourse, encryptGradeItem, encryptSubmission } from '#lib/db/dbEncryption';
 import { withoutTeamMember } from '#lib/gradebook/teams';
 import type { CourseRecord, ExerciseScoreRecord, GradeItemRecord, GradingReviewRecord, LocalTrashRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { seatingWithout } from '#lib/participation/seating';
 import type { RestoreResult } from './api';
+
+/** Why a browser-trash row did not come back. */
+type SkipReason = 'already_exists' | 'parent_missing' | 'gone' | 'changed_since';
 import { joinKeys } from '#lib/crypto/pseudonymKey';
 import { newTrashGroup, type DeleteOptions } from './group';
 
@@ -150,10 +153,11 @@ async function liveCourseIds(): Promise<Set<string> | null> {
 
 /** Puts back missing course details, persistent students, enrolments, gradebook rows and participation notes (issues #374, #375, #389), never over a live row; an enrolment needs its student. */
 async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): Promise<void> {
-  const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<boolean> = async () => true) => {
+  // `ready` answers true, or why the row cannot come back now.
+  const put = async <T extends { id: string }>(table: Table<T, string>, name: string, rows: T[], ready: (row: T) => Promise<true | SkipReason> = async () => true) => {
     for (const row of new Map(rows.map((r) => [r.id, r])).values()) {
-      if (await table.get(row.id)) result.skipped.push({ table: name, id: row.id, reason: 'already_exists' }); // NOSONAR: each row is checked against the live table, one at a time
-      else if (!(await ready(row))) result.skipped.push({ table: name, id: row.id, reason: 'parent_missing' }); // NOSONAR: as above
+      const verdict = (await table.get(row.id)) ? 'already_exists' : await ready(row); // NOSONAR: each row is checked against the live table, one at a time
+      if (verdict !== true) result.skipped.push({ table: name, id: row.id, reason: verdict });
       else {
         await table.add(row); // NOSONAR: as above
         tally(result, name);
@@ -162,36 +166,38 @@ async function restoreRoster(items: LocalTrashRecord[], result: RestoreResult): 
   };
   await put(db.courseDetails, 'courses', items.flatMap((i) => i.rows.courseDetails ?? []));
   await put(db.rosterStudents, 'roster_students', items.flatMap((i) => i.rows.rosterStudents ?? []));
-  await put(db.courseEnrolments, 'course_enrolments', items.flatMap((i) => i.rows.courseEnrolments ?? []), async (row) => !!(await db.rosterStudents.get(row.studentId)));
+  await put(db.courseEnrolments, 'course_enrolments', items.flatMap((i) => i.rows.courseEnrolments ?? []), async (row) => (await db.rosterStudents.get(row.studentId)) ? true : 'parent_missing');
   // Gradebook (issue #375): an item needs its course, a grade its item and its student, and stays one per pair.
   const itemRows = items.flatMap((i) => i.rows.gradeItems ?? []);
   const notes = items.flatMap((i) => i.rows.participationNotes ?? []);
   const courses = itemRows.length || notes.length ? await liveCourseIds() : null;
-  await put(db.gradeItems, 'grade_items', itemRows, (row) => Promise.resolve(!courses || courses.has(row.courseId)));
+  await put(db.gradeItems, 'grade_items', itemRows, (row) => Promise.resolve(!courses || courses.has(row.courseId) ? true : 'parent_missing'));
   const entries = items.flatMap((i) => i.rows.gradeEntries ?? []);
   await put(db.gradeEntries, 'grade_entries', entries, async (row) => {
-    if (!(await db.gradeItems.get(row.itemId)) || !(await db.rosterStudents.get(row.studentId))) return false;
-    return (await db.gradeEntries.where('itemId').equals(row.itemId).and((e) => e.studentId === row.studentId).count()) === 0;
+    if (!(await db.gradeItems.get(row.itemId)) || !(await db.rosterStudents.get(row.studentId))) return 'parent_missing';
+    return (await db.gradeEntries.where('itemId').equals(row.itemId).and((e) => e.studentId === row.studentId).count()) === 0 ? true : 'already_exists';
   });
   // Participation notes (issue #389): a note needs its live course and its student.
-  await put(db.participationNotes, 'participation_notes', notes, async (row) => (!courses || courses.has(row.courseId)) && !!(await db.rosterStudents.get(row.studentId)));
+  await put(db.participationNotes, 'participation_notes', notes, async (row) =>
+    (!courses || courses.has(row.courseId)) && (await db.rosterStudents.get(row.studentId)) ? true : 'parent_missing'
+  );
 }
 
-/** Puts a cleared submission back only while it is still cleared: grading added since is never overwritten. */
+/** Puts a cleared grading (total and annotations) back only while it is still cleared: grading added since is never overwritten, and a scan replaced since stays. */
 async function refill(row: SubmissionRecord, key: CryptoKey | null, result: RestoreResult): Promise<void> {
-  const live = await db.submissions.get(row.id);
+  const live = await getSubmissionRow(row.id);
   if (!live) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'gone' });
     return;
   }
-  const current = await decryptSubmission(live, key);
-  // The live row is read without blobs: its flag says whether marks were added since.
-  if (current.decryptFailed || current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
+  const [current, before] = await Promise.all([decryptSubmission(live, key), decryptSubmission(row, key)]);
+  if (current.decryptFailed || before.decryptFailed || current.totalScore !== undefined || live.hasAnnotations || live.annotationCt) {
     result.skipped.push({ table: 'scan_submissions', id: row.id, reason: 'changed_since' });
     return;
   }
-  // Same id, so the row-bound AAD of the stored ciphertext still holds.
-  await putSubmissionRows([row]);
+  // Only what the clear removed comes back; the annotation bytes keep their submission-bound AAD (same id).
+  const annotations = { annotationCt: row.annotationCt, annotationIv: row.annotationIv, hasAnnotations: Boolean(row.annotationCt) };
+  await putSubmissionRows([await encryptSubmission({ ...current, totalScore: before.totalScore, ...annotations }, key)]);
   tally(result, 'scan_submissions');
 }
 
@@ -238,8 +244,32 @@ async function restoreGroupInto(
   const cleared = usable.flatMap((item) => item.cleared ?? []);
   await restoreAll(cleared, (row) => row.id, (row) => refill(row, key, result));
   await restoreRoster(usable, result);
-  // Only restored entries leave; skipped ones wait for their grace period (issue #281).
-  await db.trash.bulkDelete(usable.map((item) => item.id));
+  await settleEntries(usable, result.skipped);
+}
+
+/** Skip reasons that may clear later: the parent can still come back from another trash entry. */
+const WAITS_FOR_PARENT = new Set<SkipReason>(['parent_missing', 'gone']);
+
+/** Removes the restored entries; an entry with rows still waiting for their parent stays until its grace period ends, holding only those rows (issues #281, #475). */
+async function settleEntries(items: LocalTrashRecord[], skipped: RestoreResult['skipped']): Promise<void> {
+  const waiting = new Set(skipped.filter((s) => WAITS_FOR_PARENT.has(s.reason as SkipReason)).map((s) => `${s.table}|${s.id}`));
+  const keep = <T extends { id: string }>(table: string, list: T[] | undefined) => (list ?? []).filter((row) => waiting.has(`${table}|${row.id}`));
+  const done: string[] = [];
+  for (const item of items) {
+    const rows: LocalTrashRecord['rows'] = {
+      exerciseScores: keep('exercise_scores', item.rows.exerciseScores),
+      gradingReviews: keep('grading_reviews', item.rows.gradingReviews),
+      courseEnrolments: keep('course_enrolments', item.rows.courseEnrolments),
+      gradeItems: keep('grade_items', item.rows.gradeItems),
+      gradeEntries: keep('grade_entries', item.rows.gradeEntries),
+      participationNotes: keep('participation_notes', item.rows.participationNotes),
+    };
+    const left = Object.fromEntries(Object.entries(rows).filter(([, list]) => list.length > 0)) as LocalTrashRecord['rows'];
+    const cleared = keep('scan_submissions', item.cleared);
+    if (Object.keys(left).length === 0 && cleared.length === 0) done.push(item.id);
+    else await db.trash.put({ ...item, rows: left, cleared }); // NOSONAR: one kept entry at a time
+  }
+  await db.trash.bulkDelete(done);
 }
 
 /** Restores one group's local entries: missing rows only, parents first; a throwing `examExists` aborts before anything leaves the trash. */

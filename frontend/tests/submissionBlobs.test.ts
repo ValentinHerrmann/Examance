@@ -105,6 +105,16 @@ describe('hybrid submissions keep scans and annotations in submissionBlobs (issu
     expect(blobFields(await submissionRepository.getById(EXAM, 'sub-1', key))).toEqual(blobFields(graded()));
   });
 
+  it('restoring a cleared grading keeps a scan replaced since (issue #475)', async () => {
+    await submissionRepository.clearGrading(EXAM, 'sub-1', key, { group: 'g-rescan' });
+    const cleared = await submissionRepository.getById(EXAM, 'sub-1', key);
+    await submissionRepository.save({ ...cleared!, scanCt: bytes(9, 4096) }, key);
+    expect(await restoreLocalGroup('g-rescan', key, async () => true)).toEqual({ restored: { scan_submissions: 1 }, skipped: [] });
+    const full = await submissionRepository.getById(EXAM, 'sub-1', key);
+    expect(full).toMatchObject({ totalScore: 12, hasAnnotations: true });
+    expect(blobFields(full)).toEqual({ ...blobFields(graded()), scanCt: bytes(9, 4096) });
+  });
+
   it('a delete removes both rows, and a restore brings both back', async () => {
     await submissionRepository.delete(EXAM, 'sub-1', { group: 'g-del' });
     expect(await db.submissions.count()).toBe(0);
