@@ -18,7 +18,7 @@ import {
 } from '#lib/db/dbEncryption';
 import type { ExerciseScoreRecord, GradingReviewRecord, StudentRecord, SubmissionRecord } from '#lib/db/schema';
 import { applyMode, localResultCount, rememberMode } from '#lib/db/workspace';
-import { joinKey } from '#lib/crypto/pseudonymKey';
+import { joinKey, joinKeys } from '#lib/crypto/pseudonymKey';
 import { studentServerPayload } from '#lib/repositories/studentRepository';
 import { fetchServerSubmissions, submissionServerPayload } from '#lib/repositories/submissionRepository';
 import { rosterServerReads, rosterServerWriters } from '#lib/repositories/rosterRepository';
@@ -32,7 +32,7 @@ import { sessionStore } from '#lib/stores/session';
 import type { StorageMode } from '#lib/stores/storagePolicy';
 import { flushOfflineQueue } from '#lib/services/offlineQueue';
 import { announceModeChange, beginModeSwitch, finishModeSwitch } from '#lib/services/storageModeSwitch';
-import { rekeyServerExam, rekeyWhereResultsLive, withPseudonymLock } from '#lib/services/pseudonymRekey';
+import { mergeStudentFields, rekeyServerExam, rekeyWhereResultsLive, withPseudonymLock } from '#lib/services/pseudonymRekey';
 
 export type MoveDirection = 'to-browser' | 'to-server';
 
@@ -150,14 +150,32 @@ function assertReadable(results: ExamResults): void {
 // Writing each side
 // ---------------------------------------------------------------------------------------------------
 
+/** The moved students, each merged with this browser's row of the same student under the other pseudonym version (its empty fields filled from it), and the keys of those rows, which must go: one row per student (F08 #15). A row that does not open is never merged nor dropped. */
+async function withLocalTwins(students: StudentRecord[], k: CryptoKey): Promise<{ students: StudentRecord[]; stale: [string, string][] }> {
+  const examIds = [...new Set(students.map((s) => s.examId))];
+  const moving = new Set(students.map((s) => `${s.examId}|${s.pseudonymHmac}`));
+  const local = (await Promise.all(examIds.map((id) => db.examStudents.where('examId').equals(id).toArray()))).flat();
+  const others = (await Promise.all(local.filter((r) => !moving.has(`${r.examId}|${r.pseudonymHmac}`)).map((r) => decryptStudent(r, k)))).filter((r) => !r.decryptFailed);
+  if (others.length === 0) return { students, stale: [] };
+  const twins = new Map<string, StudentRecord[]>();
+  (await joinKeys(others)).forEach((jk, i) => twins.set(jk, [...(twins.get(jk) ?? []), others[i]]));
+  const found = await Promise.all(students.map(async (s) => twins.get(await joinKey(s)) ?? []));
+  return {
+    students: students.map((s, i) => (found[i].length ? mergeStudentFields(s, found[i]) : s)),
+    stale: found.flat().map((t): [string, string] => [t.examId, t.pseudonymHmac]),
+  };
+}
+
 async function writeLocal(results: ExamResults): Promise<void> {
   const k = key();
-  const students = await Promise.all(results.students.map((s) => encryptStudent(s, k)));
+  const { students: merged, stale } = await withLocalTwins(results.students, k);
+  const students = await Promise.all(merged.map((s) => encryptStudent(s, k)));
   const submissions = await Promise.all(results.submissions.map((s) => encryptSubmission(s, k)));
   const scores = await Promise.all(results.scores.map((s) => encryptScore(s, k)));
   const reviews = await Promise.all(results.reviews.map((r) => encryptReview(r, k)));
   // Rows keep the server's pseudonym version; the re-key after the move keys any version-1 ones (issue #177).
   await db.transaction('rw', [db.examStudents, ...submissionTables(), db.exerciseScores, db.gradingReviews], async () => {
+    await db.examStudents.bulkDelete(stale);
     await db.examStudents.bulkPut(students);
     await putSubmissionRows(submissions);
     // Rows are identified by (submission, exercise) in both stores: keep a local row's id when one exists.
