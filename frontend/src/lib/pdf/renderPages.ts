@@ -65,25 +65,45 @@ async function thumbnailOf(doc: any, n: number, scale: number): Promise<Rendered
   return { widthMm: base.width * MM_PER_PT, heightMm: base.height * MM_PER_PT, url, links };
 }
 
-/** Page *n* (1-based) rendered *widthPx* device pixels wide, so it stays sharp where it is shown. */
-export function renderPdfPage(bytes: Uint8Array, n: number, widthPx: number): Promise<string> {
-  return withDocument(bytes, async (doc) => {
-    const page = await doc.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    return pageToUrl(page, Math.min(widthPx, MAX_WIDTH_PX) / base.width);
-  });
+/** Page *n* (1-based) of an open document rendered *widthPx* device pixels wide, so it stays sharp where it is shown. */
+async function pageUrlAt(doc: any, n: number, widthPx: number): Promise<string> {
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  return pageToUrl(page, Math.min(widthPx, MAX_WIDTH_PX) / base.width);
 }
 
-/** Every page's size in points, without rendering (drawn pages fill in the pages they could not draw, issue #352). */
-export function pdfPageSizes(bytes: Uint8Array): Promise<{ width: number; height: number }[]> {
-  return withDocument(bytes, (doc) =>
-    Promise.all(
+/** Page *n* (1-based) rendered *widthPx* device pixels wide. */
+export function renderPdfPage(bytes: Uint8Array, n: number, widthPx: number): Promise<string> {
+  return withDocument(bytes, (doc) => pageUrlAt(doc, n, widthPx));
+}
+
+/** A document parsed once for many page renders (drawn pages, issues #352, #469). */
+export interface OpenPdf {
+  /** Every page's size in points. */
+  sizes: { width: number; height: number }[];
+  /** Page *n* (1-based) as `renderPdfPage` renders it. */
+  renderPage(n: number, widthPx: number): Promise<string>;
+  /** Frees pdf.js's copy; a render still running then fails. */
+  close(): void;
+}
+
+/** Opens *bytes* once; the caller closes it. pdf.js gets a copy, so the bytes stay usable. */
+export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({ data: bytes.slice() });
+  try {
+    const doc = await task.promise;
+    const sizes = await Promise.all(
       Array.from({ length: doc.numPages }, async (_, i) => {
         const v = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
         return { width: v.width as number, height: v.height as number };
       }),
-    ),
-  );
+    );
+    return { sizes, renderPage: (n, widthPx) => pageUrlAt(doc, n, widthPx), close: () => void task.destroy() };
+  } catch (err) {
+    void task.destroy();
+    throw err;
+  }
 }
 
 export interface InkBox {
