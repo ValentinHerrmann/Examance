@@ -145,7 +145,6 @@ def content_of(src: Exercise | ExerciseContribution) -> dict[str, object]:
 ResourceDigest = tuple[str, str, str]  # (filename, mime_type, content sha256)
 
 
-
 async def resource_digests(
     exercise_ids: Iterable[uuid.UUID], db: AsyncSession
 ) -> dict[uuid.UUID, list[ResourceDigest]]:

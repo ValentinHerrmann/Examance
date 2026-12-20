@@ -36,12 +36,12 @@ export function onNewAddress(): boolean {
   return domainMove !== null && currentHost() === new URL(domainMove.to).hostname;
 }
 
-/** Host of the new address, for messages. */
 /** The sign-in offers the old address's passkey: only on the new address during a move. */
 export function showsOldAddressPasskey(): boolean {
   return domainMove !== null && onNewAddress();
 }
 
+/** Host of the new address, for messages. */
 export function newHost(): string {
   return domainMove ? new URL(domainMove.to).host : "";
 }

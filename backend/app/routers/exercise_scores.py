@@ -43,7 +43,6 @@ exam_router = APIRouter(
 )
 
 
-
 def _to_response(row: ExerciseScore) -> ExerciseScoreResponse:
     return ExerciseScoreResponse(
         id=row.id,

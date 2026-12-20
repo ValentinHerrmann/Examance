@@ -576,7 +576,6 @@ export async function applyArchive(
   return { examCount, studentCount, errors, report };
 }
 
-/** Decrypt and write in one call, without conflict resolution. For callers that can't present conflicts (tests, imports into an empty workspace); user-facing imports use `archiveService.openBgprojArchive()`. */
 /** Statistics of the imported exams (issue #238): rebuilt from imported results once, else the archived anonymous record stands in. */
 async function importStatistics(
   payload: Record<string, unknown>,

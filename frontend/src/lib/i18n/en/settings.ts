@@ -251,7 +251,6 @@ export const settings: Translations['settings'] = {
         whenSent: 'Only questions you confirmed or corrected in the MC verification view, only while you are signed in and this option is enabled. Switching it off stops everything, including crops already prepared.',
         recipient: 'Recipient: {host}',
         unavailable: 'This server does not accept donations at the moment — nothing is sent.',
-        signInRequired: 'Donating requires being signed in to a server account.',
         optIn: 'I want to send anonymised crops of verified checkboxes to the operator of this Examance server.',
         privacyNote: 'Details in the privacy policy:',
         privacyLink: 'Privacy',
@@ -275,7 +274,7 @@ export const settings: Translations['settings'] = {
     },
     hygiene: {
         heading: 'Session Data Hygiene',
-        description: 'Permanently clear all cached exam, student, and scan data from local browser storage.',
+        description: 'Permanently clear all exam, student, scan and result data stored in this browser. In hybrid mode this browser holds the only copy of your results: back them up first (.examance).',
         button: 'Clear All Session Data',
         confirm: 'Wipe all local session data from IndexedDB?',
     },

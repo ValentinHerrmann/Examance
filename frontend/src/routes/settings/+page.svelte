@@ -5,7 +5,7 @@
   import { goto } from "$app/navigation";
   import { db } from "#lib/db/db";
   import { eraseStudent } from "#lib/gdpr/erasure";
-  import { sessionStore, isUnlocked, isAuthenticated, awaitSessionReady } from "#lib/stores/session";
+  import { sessionStore, isUnlocked, awaitSessionReady } from "#lib/stores/session";
   import { askConfirm, tellUser } from "#lib/stores/appDialogs";
   import { examRepository } from "#lib/repositories/examRepository";
   import { studentRepository } from "#lib/repositories/studentRepository";
@@ -181,7 +181,7 @@
     { id: "pen-input", label: $t("settings.penInput.heading") },
     ...(isAdmin || !$moduleOn("onscreen_grading") ? [] : [{ id: "grading-layout", label: $t("settings.gradingLayout.heading") }]),
     { id: "group-account", label: $t("settings.groups.account"), group: true },
-    ...accountSections(isAdmin, $isAuthenticated).map((id) => ({ id, label: accountSectionLabel(id) })),
+    ...accountSections(isAdmin).map((id) => ({ id, label: accountSectionLabel(id) })),
   ]);
 
   function accountSectionLabel(id: AccountSectionId): string {
@@ -280,7 +280,6 @@
         <OmrDonationCard
           enabled={$trainingDonationStore.enabled}
           available={donationAvailable && $featuresStore.training_donation === true}
-          signedIn={$isAuthenticated}
           host={apiHost()}
           onChange={(enabled) => trainingDonationStore.setEnabled(enabled)}
         />
@@ -309,11 +308,9 @@
 
         <SettingsGroupHeading id="group-account" title={$t("settings.groups.account")} />
 
-        {#if $isAuthenticated}
-          <SecuritySection />
-        {/if}
+        <SecuritySection />
 
-        {#if $isAuthenticated && !isAdmin}
+        {#if !isAdmin}
           <AgentAccessCard />
         {/if}
 
@@ -337,14 +334,12 @@
         </div>
         {/if}
 
-        {#if $isAuthenticated}
-          <div id="account-data" class="scroll-mt-16 lg:scroll-mt-4">
-            <AccountDataCard admin={isAdmin} />
-          </div>
-          <div id="delete-account" class="scroll-mt-16 lg:scroll-mt-4">
-            <DeleteAccountCard email={$sessionStore.email ?? ""} />
-          </div>
-        {/if}
+        <div id="account-data" class="scroll-mt-16 lg:scroll-mt-4">
+          <AccountDataCard admin={isAdmin} />
+        </div>
+        <div id="delete-account" class="scroll-mt-16 lg:scroll-mt-4">
+          <DeleteAccountCard email={$sessionStore.email ?? ""} />
+        </div>
       </div>
     </div>
   </PageShell>

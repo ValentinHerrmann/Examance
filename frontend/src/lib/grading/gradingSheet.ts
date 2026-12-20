@@ -27,9 +27,6 @@ export function buildGradingSheet(
   strokes: VectorStroke[]
 ): GradingSheet {
   const own = rows.filter((row) => row.submissionId === submissionId);
-  if (own.length !== rows.length) {
-    console.warn(`[grading] ignored ${rows.length - own.length} score row(s) of another submission`);
-  }
   const loadedScores = new Map(own.map((row) => [row.exerciseId, row]));
   const scoreInputs: GradingSheet['scoreInputs'] = {};
   const mcState: GradingSheet['mcState'] = {};
