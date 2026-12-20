@@ -1,7 +1,7 @@
 // Gradebook visualisation: orientation, trends, distributions, missing marks, risk, quartiles and sorting.
 import { describe, expect, it } from 'vitest';
 import type { GradeItemRecord } from '../src/lib/db/schema';
-import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, fillSegments, trendOf, type FillPiece, type FillSegment } from '../src/lib/gradebook/insights';
+import { atRisk, better, chartDepth, classSeries, distribution, mostlyFilled, quartileOf, reportSuggestion, riskThresholdOf, sortRows, studentSeries, termStarts, timeline, fillSegments, trendOf, type FillPiece, type FillSegment } from '../src/lib/gradebook/insights';
 import { schemeFromTemplate, withScale } from '../src/lib/gradebook/schemes';
 
 const label = (k: string) => k;
@@ -95,7 +95,7 @@ describe('series', () => {
   const values: Record<string, Record<string, number>> = { early: { s: 3, t: 1 }, late: { s: 2 }, gone: { s: 6 }, spring: { t: 4 } };
   const valueOf = (itemId: string, sid: string) => values[itemId]?.[sid] ?? null;
   it('lists a student\'s counting values in time order', () => {
-    expect(studentSeries(sek1, items, 's', valueOf, 'year').map((p) => [p.item.id, p.value])).toEqual([['early', 3], ['late', 2]]);
+    expect(studentSeries(timeline(sek1, items, 'year'), 's', valueOf).map((p) => [p.item.id, p.value])).toEqual([['early', 3], ['late', 2]]);
   });
   it('gives the class mean, best and worst per item', () => {
     expect(classSeries(sek1, items, ['s', 't'], valueOf, 'year').map((p) => [p.item.id, p.mean, p.min, p.max])).toEqual([['early', 2, 1, 3], ['late', 2, 2, 2], ['spring', 4, 4, 4]]);

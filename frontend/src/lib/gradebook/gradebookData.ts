@@ -9,6 +9,7 @@ import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gra
 import { participationNoteRepository } from '#lib/repositories/participationRepository';
 import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
+import { mapInBatches } from '#lib/utils/batches';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
 import { convert, convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
@@ -85,22 +86,23 @@ async function readGradebook(courseId: string, key: CryptoKey | null, resume: bo
   return { course, roster, members: membersOf(courseId, roster), items: [...examItems, ...rest], stored: new Set(byId.keys()), entries, exams };
 }
 
+const EXAM_GRADE_BATCH = 3;
+
 /** The live grades of each exam in the course's scale; an exam that fails to load is reported by id, the rest still show. */
 export async function loadExamGrades(exams: readonly ExamRecord[], scheme: GradingScheme, key: CryptoKey | null): Promise<{ grades: Map<string, ExamGrades>; failed: string[] }> {
   const grades = new Map<string, ExamGrades>();
   const failed: string[] = [];
-  await Promise.all(
-    exams.map(async (exam) => {
-      try {
-        const ctx = await loadExamCompileContext(exam.id, key);
-        if (!ctx) throw new Error('exam not found');
-        const results = await loadResults({ ...ctx, key });
-        grades.set(exam.id, examGradeValues(results.rows, results.students, ctx.exam.gradingKey, scheme.scale));
-      } catch {
-        failed.push(exam.id);
-      }
-    })
-  );
+  // A few exams at a time: each load decrypts a whole class's results.
+  await mapInBatches(exams, EXAM_GRADE_BATCH, async (exam) => {
+    try {
+      const ctx = await loadExamCompileContext(exam.id, key);
+      if (!ctx) throw new Error('exam not found');
+      const results = await loadResults({ ...ctx, key });
+      grades.set(exam.id, examGradeValues(results.rows, results.students, ctx.exam.gradingKey, scheme.scale));
+    } catch {
+      failed.push(exam.id);
+    }
+  });
   return { grades, failed };
 }
 

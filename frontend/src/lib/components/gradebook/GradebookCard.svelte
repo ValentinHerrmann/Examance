@@ -5,7 +5,7 @@
   import { Icon } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
-  import { atRisk, fillSegments, studentSeries, type SeriesPoint } from "#lib/gradebook/insights";
+  import { atRisk, fillSegments, studentSeries, timeline, type SeriesPoint } from "#lib/gradebook/insights";
   import { changedReport, classHeadlineFor, describeCell, edgeStyle, shownCategories, valueFormatter, yearReportTerm, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
   import { formatAverage } from "#lib/gradebook/scales";
   import GradeCellFill from "./GradeCellFill.svelte";
@@ -30,7 +30,8 @@
 
   let formatValue = $derived(valueFormatter(scheme));
   let risky = $derived(!row.left && atRisk(row.headline, scheme));
-  let series: SeriesPoint[] = $derived(studentSeries(scheme, items, row.sid, valueOf, "year"));
+  let yearLine = $derived(timeline(scheme, items, "year"));
+  let series: SeriesPoint[] = $derived(studentSeries(yearLine, row.sid, valueOf));
   let categories = $derived(shownCategories(scheme));
   let yearTerm = $derived(yearReportTerm(scheme));
   /** The report-grade item behind the headline (the year's, or without a year average the headline term's), reached by tapping the headline at the top. */

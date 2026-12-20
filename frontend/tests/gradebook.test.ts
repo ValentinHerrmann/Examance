@@ -305,6 +305,12 @@ describe('exam grades', () => {
     expect(keyScale(key)).toBe('points15');
     expect(examGradeValues([row({ grade: '11', state: 'partial' })], students, key, 'grades').byStudent.get('s1')).toEqual({ value: 2, label: '11', provisional: true });
   });
+
+  it('reads decimal-comma grade labels of a custom key (#467)', () => {
+    const key = { preset: 'custom' as const, cutoffs: [{ grade: '1,5', label: '1,5', minPercentage: 90 }, { grade: '6', label: '6', minPercentage: 0 }] };
+    expect(keyScale(key)).toBe('grades');
+    expect(examGradeValues([row({ grade: '1,5' })], students, key, 'grades').byStudent.get('s1')?.value).toBe(1.5);
+  });
 });
 
 describe('scheme edits (release review)', () => {
