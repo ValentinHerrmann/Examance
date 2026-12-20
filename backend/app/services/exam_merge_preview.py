@@ -12,10 +12,11 @@ from app.models.exercise import Exercise
 from app.models.exercise_contribution import ExerciseContribution
 from app.schemas.exam import ExamMcGroupResponse, ExamVersionResponse
 from app.schemas.exam_sharing import ExamMergePreview, MergePreviewExercise
+from app.services import exam_resync as resync
 from app.services import exam_sharing as sharing
 from app.services.exam_copy import ExamStructure
 from app.services.exam_merge import LOGO_FIELD, merge_fields
-from app.services.exam_sharing import ExamPlan
+from app.services.exam_resync import ExamPlan
 
 # "account": no exam logo of its own, so the viewer's account logo prints.
 LogoSource = Literal["own_exam", "shared_exam", "contribution", "account"]
@@ -126,11 +127,11 @@ async def resync_preview(
     take_structure: bool,
     drop: set[uuid.UUID],
 ) -> ExamMergePreview:
-    """The own fork as `exam_sharing.apply_resync` would leave it with these choices (graded links as the server knows them)."""
+    """The own fork as `exam_resync.apply_resync` would leave it with these choices (graded links as the server knows them)."""
     picked = list(fields)
-    fork, source = plan.fork.exam, sharing.require_source(plan).exam
+    fork, source = plan.fork.exam, resync.require_source(plan).exam
     graded = {i.own.id for i in plan.items if i.graded and i.own is not None}
-    structure = await sharing.resync_structure(plan, db, take_structure=take_structure, take=take, drop=drop - graded)
+    structure = await resync.resync_structure(plan, db, take_structure=take_structure, take=take, drop=drop - graded)
     rows: dict[str, PreviewRow] = {}
     for item in plan.items:
         if item.source is not None and item.source.id in take and (item.own is None or item.own.id not in graded):

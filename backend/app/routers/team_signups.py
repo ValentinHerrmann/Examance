@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, Request, status
 from app.dependencies import DB
 from app.middleware.rate_limit import limiter
 from app.models.teacher import Teacher
-from app.routers.sheet_shares import SheetOwner
 from app.schemas.team_signup import (
     SignupClaimsChange,
     SignupCodesAdd,
@@ -22,6 +21,7 @@ from app.schemas.team_signup import (
 from app.services import audit as audit_svc
 from app.services import team_signups
 from app.services.capabilities import ensure_module, require_student_signup
+from app.services.sheet_owner import SheetOwner
 
 router = APIRouter(
     prefix="/courses/{course_id}/sheet-shares/{scope_key}/signup",
