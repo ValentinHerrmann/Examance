@@ -3,7 +3,6 @@ import type { StudentRecord } from '#lib/db/schema';
 
 vi.mock('#lib/crypto/stickerKey', () => ({
   personalKey: vi.fn(async (raw: string) => `KEY${raw.length}`),
-  stickerId: vi.fn(async () => 'NAMEID'),
 }));
 vi.mock('#lib/services/pseudonymRekey', () => ({
   pseudonymFor: vi.fn(async (_examId: string, raw: string) => ({ pseudonymHmac: `keyed:${raw}`, pseudonymVersion: 2, pseudonymRaw: raw })),
@@ -61,7 +60,13 @@ describe('class list import', () => {
     const withId = await listedStudent('e1', { name: 'Muster, Anna', id: '6028356', email: 'a@x.de', source: 'mebis' });
     expect(withId).toMatchObject({ pseudonymRaw: 'Muster, Anna_6028356', email: 'a@x.de', fromList: true, studentName: 'Muster, Anna', mebisId: '6028356' });
     const withoutId = await listedStudent('e1', { name: 'Neu, Nora', id: null, email: null, source: 'list' });
-    expect(withoutId.pseudonymRaw).toBe('Neu, Nora_NAMEID');
+    expect(withoutId.pseudonymRaw).toMatch(/^Neu, Nora_[A-Z2-9]{6}$/);
+  });
+
+  it('gives two same-name students without an id their own pseudonym (#468)', async () => {
+    const first = await listedStudent('e1', { name: 'Neu, Nora', id: null, email: null, source: 'list' });
+    const second = await listedStudent('e1', { name: 'Neu, Nora', id: null, email: null, source: 'list' });
+    expect(first.pseudonymHmac).not.toBe(second.pseudonymHmac);
   });
 });
 

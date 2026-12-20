@@ -382,7 +382,7 @@
 {/if}
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={courseSaved} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
-  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
+  <SeatingExportDialog bind:this={exporter} courseId={course.id} courseTitle={course.title} {names} />
 {/if}
 {#if !(course && scheme && view === "seating" && activeMembers.length)}
   <FloatingNotice bind:this={notice} placement="bottom" />

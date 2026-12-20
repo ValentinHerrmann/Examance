@@ -121,14 +121,21 @@ export function studentIdFor(source: ContactSource, student: StudentRecord): str
   return stickerLmsId(student);
 }
 
-/** Pairs students with contacts: by the id of the contact's source first, then by unambiguous name. */
+/** Pairs students with contacts: by the id of the contact's source first, then by unambiguous name; a repeated id counts once. */
 export function matchContacts(
   students: readonly StudentRecord[],
   contacts: readonly Contact[]
 ): { matches: ContactMatch[]; unmatchedStudents: StudentRecord[]; unmatchedContacts: Contact[] } {
   const left = new Set(contacts);
   const idKey = (source: ContactSource, id: string) => `${source}:${normalizeLmsId(id) ?? id}`;
-  const byId = new Map(contacts.flatMap((c) => (c.id ? [[idKey(c.source, c.id), c] as const] : [])));
+  const byId = new Map<string, Contact>();
+  for (const c of contacts) {
+    if (!c.id) continue;
+    const k = idKey(c.source, c.id);
+    // A repeated id is the same person listed twice: the first row counts, a later one would add a duplicate student.
+    if (byId.has(k)) left.delete(c);
+    else byId.set(k, c);
+  }
   const matches: ContactMatch[] = [];
   const pending: StudentRecord[] = [];
   for (const student of students) {

@@ -39,12 +39,6 @@ export async function personalKey(raw: string): Promise<string> {
   return codeFromBytes(await mac(`key:${raw.trim()}`), 8);
 }
 
-/** A stable 6-character id for a name without one, so a reprint yields the same sticker. */
-export async function stickerId(name: string): Promise<string> {
-  const normalized = name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-  return codeFromBytes(await mac(`id:${normalized}`), 6);
-}
-
 /** The pseudonym a criterion-sheet use's result links are stored under (issue #427): the server cannot tell which grade items it covers. */
 export async function sheetScopeKey(group: string): Promise<string> {
   return bytesToHex(await mac(`sheet:${group}`));

@@ -107,5 +107,5 @@
 
 {#if course}
   <SeatingEditor bind:this={editor} {course} members={activeMembers} key={key()} onSaved={(next) => (course = next)} onRooms={(next) => (rooms = next)} onExport={exportPlan} />
-  <SeatingExportDialog bind:this={exporter} courseTitle={course.title} {names} />
+  <SeatingExportDialog bind:this={exporter} courseId={course.id} courseTitle={course.title} {names} />
 {/if}

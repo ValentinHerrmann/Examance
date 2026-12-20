@@ -1,7 +1,6 @@
 /** The exam's class list (issue #209, docs/dev/result_sharing.md): students entered on the Students page before any scan, as ordinary student records keyed by their sticker payload, so a scan of the sticker lands on the same row. Stickers, sharing and Mebis/Artemis read only these records; a later cross-exam student management feeds the same import. Merging and bulk edits go only through this module. */
 
 import { markAllOverrides } from '#lib/courses/examOverrides';
-import { stickerId } from '#lib/crypto/stickerKey';
 import type { StudentRecord } from '#lib/db/schema';
 import type { TranslationKey } from '#lib/i18n/types';
 import { matchContacts, nameKey, type Contact, type ContactSource } from '#lib/lms/contacts';
@@ -9,6 +8,7 @@ import { studentRepository } from '#lib/repositories/studentRepository';
 import { pseudonymFor } from '#lib/services/pseudonymRekey';
 import { newTrashGroup } from '#lib/trash/group';
 import { compareText } from '#lib/utils/listSort';
+import { randomCode } from '#lib/utils/randomCode';
 import { formatStudentName, formatStudentQr, normalizeLmsId } from '#lib/utils/studentQr';
 
 /** The fields a teacher edits; everything else (pseudonym, raw sticker value) is never touched here. */
@@ -49,10 +49,10 @@ export function planImport(students: readonly StudentRecord[], contacts: readonl
   return { add: unmatchedContacts.filter((c) => formatStudentName(c.name)), update, unchanged, logins };
 }
 
-/** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a stable one from the name); the id is also stored as the Mebis or Artemis id of its source. */
+/** A new listed student: the sticker payload is the pseudonym's raw value (*raw*, a course student's minted one, issue #374; else built from the LMS id or a random one, never from the name, so homonyms never share a pseudonym); the id is also stored as the Mebis or Artemis id of its source. */
 export async function listedStudent(examId: string, contact: Contact, minted?: string): Promise<StudentRecord> {
   const name = formatStudentName(contact.name);
-  const raw = minted ?? formatStudentQr(name, contact.id || (await stickerId(name)));
+  const raw = minted ?? formatStudentQr(name, contact.id || randomCode(6));
   const field = idField(contact);
   const id = normalizeLmsId(contact.id);
   return {
@@ -67,7 +67,7 @@ export async function listedStudent(examId: string, contact: Contact, minted?: s
   };
 }
 
-/** A student added by hand on the Students page (issue #212): a listed student like an imported one, so it gets a sticker payload and personal key; the sticker id is the Mebis id, else the Artemis id, else a stable one from the name. */
+/** A student added by hand on the Students page (issue #212): a listed student like an imported one, so it gets a sticker payload and personal key; the sticker id is the Mebis id, else the Artemis id, else a random one. */
 export async function newListedStudent(examId: string, fields: Partial<Record<EditableField, string>>): Promise<StudentRecord> {
   const mebisId = normalizeLmsId(fields.mebisId);
   const artemisId = normalizeLmsId(fields.artemisId);
