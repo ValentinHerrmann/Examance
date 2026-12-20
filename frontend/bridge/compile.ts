@@ -109,7 +109,7 @@ export async function compileExercise(deps: CompileDeps, input: { exerciseId?: s
   if (input.exerciseId) exercise = mapApiToExerciseRecord(await deps.api.get(`/exercises/${encodeURIComponent(input.exerciseId)}`));
   const body = input.latexBody ?? exercise?.latexBody ?? '';
   if (!body.trim()) return { success: false, engine: 'local', error: 'Nothing to compile: give exercise_id or latex_body.' };
-  const sources = exerciseSources(input.name ?? exercise?.name ?? '', body, deps.packages());
+  const sources = exerciseSources(input.name ?? exercise?.name ?? '', body, deps.packages(), exercise?.latexTitle === true);
   const resources = exercise ? await resourcesOf(deps.api, [exercise.id]) : [];
   return run(deps, input.solution ? sources.loesungTex : sources.angabeTex, resources, {
     session: `exercise:${exercise?.id ?? 'draft'}:${input.solution ? 'loesung' : 'angabe'}`,

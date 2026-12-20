@@ -152,19 +152,13 @@ export const examRepository = {
     emitExamChanged(examId);
   },
 
-  /** Whether *exam* still carries its stored, now expired retention date (this browser's mirror of the server row), which an update leaves out (#466). */
-  async keepsExpiredDate(exam: ExamRecord, key: CryptoKey | null): Promise<boolean> {
-    if (!exam.retentionUntil || !retentionError(exam.retentionUntil, retentionWindow())) return false;
-    const stored = await this.getLocalById(exam.id, key).catch(() => undefined);
-    return stored?.retentionUntil === exam.retentionUntil;
-  },
-
-  async save(exam: ExamRecord, key: CryptoKey | null): Promise<void> {
+  /** Writes the exam; an update leaves out a retention date outside the server's window, which only the stored, expired date can be here (the editors refuse a typed one and show why, #466), so the server keeps it instead of answering 422. */
+  async save(exam: ExamRecord, _key: CryptoKey | null): Promise<void> {
     if (!db.exams) return;
     const payload = mapExamRecordToApi(exam);
     if (exam.id) {
-      // Only the stored expired date is left out (the server keeps it and would answer 422); a newly typed date goes, so its error shows (#466).
-      const patch = (await this.keepsExpiredDate(exam, key)) ? { ...payload, retention_until: undefined } : payload;
+      const outside = !!exam.retentionUntil && retentionError(exam.retentionUntil, retentionWindow()) !== null;
+      const patch = outside ? { ...payload, retention_until: undefined } : payload;
       try {
         await api.patch(`/exams/${exam.id}`, patch, { silentError: true });
       } catch (err) {
