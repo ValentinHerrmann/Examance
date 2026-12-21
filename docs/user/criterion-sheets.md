@@ -12,7 +12,7 @@ A criterion sheet grades a presentation, a project or any other kind of work cri
 
 - **Points per criterion**: every criterion has levels such as 0–3 points, each with an optional description. A **factor** multiplies the level; a negative factor deducts (for example −5 for lateness). The total goes through the column's grading key to the grade; the maximum counts only positive factors.
   - **Full marks** of a criterion are its highest level with a description, so a criterion described only up to 2 points is worth at most 2. In the row menu (⋮) you can set them yourself; higher levels are then **bonus**: they can be given and count, but do not raise the maximum.
-- **Grade per criterion**: every criterion gets a grade, with a **weight**; the overall grade is the weighted average.
+- **Grade per criterion**: every criterion gets a grade, with a **weight**; the overall grade is the weighted average, entered as a whole grade (an exact half goes to the better grade: 2.5 is a 2, 10.5 points are 11).
 - **Sections** group criteria under headings. **Comment rows** hold free text per student and, if you switch it on, a score that counts like a criterion.
 - Every text of a sheet takes simple formatting: `**bold**`, `*italic*`, line breaks, blank lines between paragraphs and lists starting with `- ` or `1. `, headings starting with `# ` or `## `.
 - **Mark group and individual criteria on the printed sheet** (on by default) adds a small tag such as "individual" to criteria not graded the default way ([groups](#teams)).

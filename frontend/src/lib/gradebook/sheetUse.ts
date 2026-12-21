@@ -1,6 +1,6 @@
 /** One use of a criterion sheet in a course (issue #387, docs/dev/criterion_sheets.md): building its columns, putting the plan on them and a rubric grade's result. Pure: the agent connector builds and edits sheet uses with it too. */
-import type { GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
-import { getPresetCutoffs } from '#lib/analytics/gradingKey';
+import type { CourseScale, GradeItemRecord, GradeItemType, GradingScheme, RubricCell, RubricContent } from '#lib/db/schema';
+import { getPresetCutoffs, wholeGrade } from '#lib/analytics/gradingKey';
 import { defaultCategory, termOf } from './schemes';
 import { rubricMax, rubricValue } from './rubrics';
 import { columnDate, type SheetPlan } from './sheetPlan';
@@ -55,11 +55,13 @@ export function resheetItems(items: readonly GradeItemRecord[], sheet: { id: str
   return { items: next, removed: items.filter((it) => !used.has(it.id)) };
 }
 
-/** The result a rubric entry stores in `value`: the typed override, or what its rows give. */
-export function rubricEntryValue(item: GradeItemRecord, criteria: Readonly<Record<string, RubricCell>> | undefined, override: number | undefined): number | undefined {
+/** The result a rubric entry stores in `value`: the typed override, or what its rows give, a grades sheet's as a whole grade on the course *scale* (kept as is while the scale is unknown). */
+export function rubricEntryValue(item: GradeItemRecord, criteria: Readonly<Record<string, RubricCell>> | undefined, override: number | undefined, scale: CourseScale | undefined): number | undefined {
   if (override !== undefined) return override;
   if (!item.rubric) return undefined;
-  return rubricValue(item.rubric.content, item.rubric.gradeId, criteria) ?? undefined;
+  const value = rubricValue(item.rubric.content, item.rubric.gradeId, criteria);
+  if (value === null) return undefined;
+  return item.rubric.content.mode === 'grades' && scale ? wholeGrade(value, scale) : value;
 }
 
 /** The item with the use's plan on it (every column holds the same groups and slots, dated by the first presentation day), or null when nothing changes. */

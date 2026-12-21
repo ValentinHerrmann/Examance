@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RubricContent } from '#lib/db/schema';
+import { rubricEntryValue } from '#lib/gradebook/sheetUse';
+import type { GradeItemRecord } from '#lib/db/schema';
 import { effectiveTeamMode, rowMaxLevel, usableLevels, rubricMax, rubricProgress, rubricValue, teamCells, validateRubric } from '#lib/gradebook/rubrics';
 
 const points: RubricContent = {
@@ -50,6 +52,14 @@ describe('criterion sheets', () => {
   it('takes the weighted mean on a grades sheet', () => {
     const grades: RubricContent = { mode: 'grades', grades: [{ id: 'g', title: 'N', sections: [{ id: 's', title: '', rows: [{ id: 'x', kind: 'criterion', title: 'X', weight: 2 }, { id: 'y', kind: 'criterion', title: 'Y' }] }] }] };
     expect(rubricValue(grades, 'g', { x: { value: 1 }, y: { value: 4 } })).toBe(2);
+  });
+
+  it('stores a grades sheet result as a whole grade, a half to the better one (#467)', () => {
+    const content: RubricContent = { mode: 'grades', grades: [{ id: 'g', title: 'N', sections: [{ id: 's', title: '', rows: [{ id: 'x', kind: 'criterion', title: 'X' }, { id: 'y', kind: 'criterion', title: 'Y' }] }] }] };
+    const item = { id: 'i', courseId: 'c', type: 'oral', rubric: { sheetId: 'l', sheetName: 'L', content, gradeId: 'g' } } as GradeItemRecord;
+    expect(rubricEntryValue(item, { x: { value: 2 }, y: { value: 3 } }, undefined, 'grades')).toBe(2);
+    expect(rubricEntryValue(item, { x: { value: 10 }, y: { value: 11 } }, undefined, 'points15')).toBe(11);
+    expect(rubricEntryValue(item, { x: { value: 2 }, y: { value: 3 } }, undefined, undefined)).toBe(2.5);
   });
 
   it('refuses duplicate ids and levels that do not ascend', () => {
