@@ -3,7 +3,7 @@
 import type { CourseRecord } from '#lib/db/schema';
 import { courseStartYear, courseYears } from '#lib/gradebook/schemes';
 import { emptySeats } from '#lib/participation/seating';
-import { courseRepository } from '#lib/repositories/rosterRepository';
+import { courseRepository, enrolmentRepository } from '#lib/repositories/rosterRepository';
 import { parseSchoolYear, schoolYearLabel, schoolYearOf } from '#lib/utils/listSections';
 import { classOrder, enrol, isActive, type CourseMember } from './courseRoster';
 
@@ -39,9 +39,14 @@ export function nextSchoolYear(year: string | undefined): string {
   return `${start}/${long ? start + 1 : String((start + 1) % 100).padStart(2, '0')}`;
 }
 
-/** The title with its first number one higher ("10a" → "11a", "Q11 Mathe" → "Q12 Mathe"); a title without a number stays. */
+/** The title with its last number one higher, the school year at the end of most titles (#468): "Mathe 10a 2026" → "Mathe 10a 2027", "Mathe 2025/26" → "Mathe 2026/27", "10a" → "11a"; a title without a number stays. */
 export function nextTitle(title: string): string {
-  return title.replace(/\d+/, (n) => String(Number(n) + 1));
+  const last = [...title.matchAll(/\d{4}\s*[/-]\s*(?:\d{4}|\d{2})(?!\d)|\d+/g)].at(-1);
+  if (!last) return title;
+  const text = last[0];
+  const separator = /\s*[/-]\s*/.exec(text)?.[0];
+  const bumped = separator ? nextSchoolYear(text).replace('/', separator) : String(Number(text) + 1);
+  return title.slice(0, last.index) + bumped + title.slice(last.index + text.length);
 }
 
 export interface RolloverChoice {
@@ -52,9 +57,25 @@ export interface RolloverChoice {
   archiveOld: boolean;
 }
 
-/** Creates the follow-up course and enrols the chosen students in the old class order (never repository order, which would reshuffle the numbers); returns the new course. */
-export async function applyRollover(course: CourseRecord, members: readonly CourseMember[], choice: RolloverChoice, key: CryptoKey | null): Promise<CourseRecord> {
-  const next: CourseRecord = {
+/** What a rollover has written so far; handed back in on a retry, so the retry finishes the same course instead of creating a second one (#468). */
+export interface RolloverProgress {
+  course: CourseRecord | null;
+  /** Students already enrolled in `course`. */
+  enrolled: Set<string>;
+}
+
+export const newRolloverProgress = (): RolloverProgress => ({ course: null, enrolled: new Set() });
+
+/** Creates the follow-up course and enrols the chosen students in the old class order (never repository order, which would reshuffle the numbers); returns the new course. With the *progress* of a failed run it resumes: same course id, only the missing students. */
+export async function applyRollover(
+  course: CourseRecord,
+  members: readonly CourseMember[],
+  choice: RolloverChoice,
+  key: CryptoKey | null,
+  progress: RolloverProgress = newRolloverProgress()
+): Promise<CourseRecord> {
+  const resumed = progress.course;
+  const next: CourseRecord = resumed ?? {
     id: crypto.randomUUID(),
     title: choice.title.trim(),
     schoolYear: choice.schoolYear.trim() || undefined,
@@ -66,12 +87,19 @@ export async function applyRollover(course: CourseRecord, members: readonly Cour
     seatingPlans: course.seatingPlans ? emptySeats(course.seatingPlans) : undefined,
     activeSeatingPlanId: course.activeSeatingPlanId,
   };
-  await courseRepository.save(next, key, { isNew: true });
+  progress.course = next;
+  if (resumed) {
+    // The failed run may have reached the server before its error: create only a missing course, and count the enrolments it already stored.
+    const stored = await courseRepository.getById(next.id, key);
+    await courseRepository.save(next, key, stored ? {} : { isNew: true });
+    for (const e of await enrolmentRepository.getAll(key)) if (e.courseId === next.id) progress.enrolled.add(e.studentId);
+  } else await courseRepository.save(next, key, { isNew: true });
   const chosen = new Set(choice.studentIds);
-  let position = 0;
-  for (const member of classOrder(members)) {
-    if (!chosen.has(member.student.id)) continue;
-    await enrol(next.id, member.student, [], key, ++position); // NOSONAR: one row at a time keeps the order
+  // Positions follow the chosen students' class order, so a resumed run numbers exactly as an uninterrupted one.
+  for (const [i, member] of classOrder(members).filter((m) => chosen.has(m.student.id)).entries()) {
+    if (progress.enrolled.has(member.student.id)) continue;
+    await enrol(next.id, member.student, [], key, i + 1); // NOSONAR: one row at a time keeps the order
+    progress.enrolled.add(member.student.id);
   }
   if (choice.archiveOld) await courseRepository.update(course, (stored) => ({ ...stored, archivedAt: new Date().toISOString() }), key);
   return next;

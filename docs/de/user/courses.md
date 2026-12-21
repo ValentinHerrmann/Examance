@@ -42,7 +42,7 @@ Verlässt jemand den Kurs während des Schuljahres (Schulwechsel, Abbruch), kreu
 
 ## Neues Schuljahr {#years}
 
-**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (*10a* → *11a*, *2025/26* → *2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit.
+**Ins nächste Schuljahr** legt einen neuen Kurs an: Examance schlägt Namen und Schuljahr vor (die letzte Zahl im Namen zählt hoch: *10a* → *11a*, *Mathe 2025/26* → *Mathe 2026/27*), Sie wählen die Schüler:innen, die mitgehen (ausgetretene sind nicht angekreuzt). Der bisherige Kurs bleibt bestehen; kreuzen Sie **Bisherigen Kurs archivieren** an, wenn Sie ihn nicht mehr brauchen. Zeitzuschläge, Großdruck und die Reihenfolge gehen mit. Bricht die Verbindung mittendrin ab, bleibt der Dialog offen: **Fortsetzen** vervollständigt denselben neuen Kurs und trägt nur die noch fehlenden Schüler:innen ein.
 
 Ein Kurs über zwei Schuljahre (die Vorlage Oberstufe im [Notenbuch](gradebook.md#scheme)) hat kein **Ins nächste Schuljahr**: Er umfasst beide Jahre schon und endet mit ihnen. Er zeigt beide Schuljahre (etwa *2025/26–2026/27*); sein Feld Schuljahr ist das erste.
 

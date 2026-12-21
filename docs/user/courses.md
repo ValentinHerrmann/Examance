@@ -42,7 +42,7 @@ When a student leaves the course during the school year (change of school, dropp
 
 ## A new school year {#years}
 
-**Next school year** creates a new course: Examance suggests the name and school year (*10a* → *11a*, *2025/26* → *2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along.
+**Next school year** creates a new course: Examance suggests the name and school year (the last number in the name goes up: *10a* → *11a*, *Maths 2025/26* → *Maths 2026/27*), you choose the students who move on (those who left are not ticked). The current course stays as it is; tick **Archive the current course** if you no longer need it. Time extensions, large print and the order move along. If the connection drops halfway, the dialog stays open: **Continue** finishes the same new course and adds only the students still missing.
 
 A course over two school years (the upper secondary template in the [gradebook](gradebook.md#scheme)) has no **Next school year**: it already holds both years and ends with them. It shows both school years (for example *2025/26–2026/27*); its school year field is the first one.
 

@@ -91,6 +91,8 @@ export const courses = {
         archiveOld: 'Bisherigen Kurs archivieren',
         confirm: 'Neuen Kurs anlegen',
         failed: 'Der neue Kurs konnte nicht angelegt werden.',
+        resume: 'Fortsetzen',
+        resumeHint: 'Der neue Kurs ist schon angelegt. „Fortsetzen“ trägt die noch fehlenden Schüler:innen ein, ohne einen zweiten Kurs anzulegen.',
     },
     history: {
         title: 'Verlauf: {name}',
