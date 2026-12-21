@@ -128,19 +128,30 @@
       const range = collecting ? { from: d.from, to: d.to, minEntries: minEntries ?? undefined } : undefined;
       // The latest item, not the one the form opened with: a plan saved meanwhile (inline form) must survive.
       const base: GradeItemRecord = item ? $state.snapshot(item) : start;
+      // Date and term only when edited here: the plan tab may have moved them since the form opened (#465).
+      const dated = !item || !!range || d.date !== (start.date ?? "") || d.termId !== (itemTerm(start, initialScheme, initialStartYear) ?? "");
+      // An exam's date comes from the exam.
+      let date = dated ? (range?.from ?? d.date) || undefined : base.date;
+      if (isExam) date = undefined;
+      // A sheet use's scale, maximum and key follow its sheet and row weights, never this form.
+      const scoring = fromSheet
+        ? { scale: base.scale, maxPoints: base.maxPoints, gradingKey: base.gradingKey }
+        : {
+            scale: isExam ? undefined : d.scale,
+            maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
+            gradingKey: (d.scale === "raw" || isCollected) && scheme.scale === "grades" ? d.gradingKey : undefined,
+          };
       const next: GradeItemRecord = {
         ...base,
         title: isExam ? base.title : d.title.trim(),
         type: d.type,
         customType: d.type === "other" ? d.customType.trim() || undefined : undefined,
         categoryId: d.categoryId || undefined,
-        // An exam's date comes from the exam; its term only once chosen here, so moving the exam moves it.
-        date: isExam ? undefined : (range?.from ?? d.date) || undefined,
-        termId: termToSave(d.termId, range?.from),
+        // An exam's term only once chosen here, so moving the exam moves it.
+        date,
+        termId: isExam || dated ? termToSave(d.termId, range?.from) : base.termId,
         participation: range,
-        scale: isExam ? undefined : d.scale,
-        maxPoints: d.scale === "raw" ? (maxPoints ?? undefined) : undefined,
-        gradingKey: (d.scale === "raw" || isCollected) && scheme.scale === "grades" ? d.gradingKey : undefined,
+        ...scoring,
         weight: weight ?? 1,
         excluded: d.excluded || undefined,
         // A sheet use's groups belong to its plan, written by `saveSheetPlan`.

@@ -200,10 +200,14 @@ export async function finalItem(courseId: string, termId: string, name: string, 
   return items.find((i) => i.id === id) ?? { id, courseId, type: 'final', termId, title: name };
 }
 
-/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written. Returns the items as they are now. */
+/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written, onto the items as stored now (another tab may have changed them, #465). Returns the items as they are now. */
 export async function saveSheetPlan(items: readonly GradeItemRecord[], plan: SheetPlan, key: CryptoKey | null): Promise<GradeItemRecord[]> {
+  const ids = new Set(items.map((i) => i.id));
+  const stored = new Map(items.length ? (await gradeItemRepository.getByCourse(items[0].courseId, key)).filter((i) => ids.has(i.id)).map((i) => [i.id, i]) : []);
   const out: GradeItemRecord[] = [];
-  for (const item of items) {
+  for (const shown of items) {
+    // A generated column is not stored yet: the shown copy is all there is.
+    const item = stored.get(shown.id) ?? shown;
     const next = withPlan(item, plan);
     if (!next) {
       out.push(item);

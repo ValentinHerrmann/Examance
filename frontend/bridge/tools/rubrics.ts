@@ -90,9 +90,17 @@ export function registerRubricTools(ctx: ToolContext): void {
     );
     server.registerTool(
       'rubric_update',
-      { title: 'Update a criterion sheet', description: 'Changes name and/or the whole content of a sheet. Grades already given are not changed.', inputSchema: { sheet_id: z.string(), name: z.string().min(1).max(200).optional(), content: contentSchema.optional() } },
-      ({ sheet_id, name, content }) =>
-        answer(ctx, 'rubric_update', async () => brief(await api.patch(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content: checked(content) } : {}) }))),
+      {
+        title: 'Update a criterion sheet',
+        description: 'Changes name and/or the whole content of a sheet. Grades already given are not changed. A new content needs updated_at from rubric_get: a sheet changed since is refused instead of overwritten (read it again and retry).',
+        inputSchema: { sheet_id: z.string(), name: z.string().min(1).max(200).optional(), content: contentSchema.optional(), updated_at: z.string().optional().describe('updated_at of the sheet as read with rubric_get; required with content.') },
+      },
+      ({ sheet_id, name, content, updated_at }) =>
+        answer(ctx, 'rubric_update', async () => {
+          // A whole content replaces the stored one: only on top of the version the agent read (#465).
+          if (content && !updated_at) throw new Error('updated_at from rubric_get is required to replace the content');
+          return brief(await api.patch(`/criterion-sheets/${idPart(sheet_id)}`, { ...(name ? { name } : {}), ...(content ? { content: checked(content) } : {}), ...(updated_at ? { expected_updated_at: updated_at } : {}) }));
+        }),
     );
     server.registerTool(
       'rubric_edit',

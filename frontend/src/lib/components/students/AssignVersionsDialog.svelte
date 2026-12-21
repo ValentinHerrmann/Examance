@@ -84,8 +84,9 @@
     error = "";
     try {
       const key = get(sessionStore).sessionKey;
-      // A student save replaces the whole sealed record: each keeps everything else; unchanged students are not written.
-      for (const st of targets) {
+      // A student save replaces the whole sealed record: fresh rows, as the list passed at open may be outdated (#465); unchanged or gone students are not written.
+      const fresh = await studentRepository.getByExamId(exam.id, key);
+      for (const st of fresh) {
         const versionId = plan.get(st.pseudonymHmac);
         if (versionId && versionId !== st.versionId) await studentRepository.save({ ...st, versionId }, key); // NOSONAR: one row at a time
       }

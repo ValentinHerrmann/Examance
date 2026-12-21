@@ -7,7 +7,6 @@ const stagedSignature = vi.fn(async () => 'files-v2');
 vi.mock('../src/lib/exercise-library/exerciseEditorSave', async (orig) => ({
   ...(await orig<typeof import('../src/lib/exercise-library/exerciseEditorSave')>()),
   writeExercise: (base: ExerciseRecord) => writeExercise(base),
-  cascadeGroupMetadata: vi.fn(async () => {}),
 }));
 vi.mock('../src/lib/repositories/exerciseResourceRepository', () => ({
   exerciseResourceRepository: {

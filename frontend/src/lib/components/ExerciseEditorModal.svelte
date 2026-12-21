@@ -249,13 +249,11 @@
     });
   });
 
-  /** Close of an autosaving editor: save what is pending (twice: edits typed during the group copy), then close; an edit that cannot be saved asks first. */
+  /** Close of an autosaving editor: save what is pending, then close; an edit that cannot be saved asks first. */
   async function closeEditing() {
     if (closing) return;
     closing = true;
     try {
-      await autosave.flush();
-      await session.runPendingCascade();
       await autosave.flush();
       if (editKey !== session.savedKey) dirtyClose.request();
       else dirtyClose.force();
