@@ -71,6 +71,7 @@ Before writing a helper, component, dialog or flow, grep this file; add every ne
 - Confirms → `ui/ConfirmDialog` (`busy`, `error`, `confirmDisabled`).
 - Confirm, prompt or notice from plain code or an event handler (never the browser's `confirm`/`prompt`/`alert`) → `stores/appDialogs.ts` `askConfirm`/`askText`/`tellUser`, shown by `common/AppDialogHost` (last in the root layout, `Modal` `topmost`), which cancels every open request on navigation and lock (`dismissAllDialogs`); a confirm that runs a failing action and must show its error inline stays a `ConfirmDialog` with `busy`/`error`. `navigationStore`'s `beforeNavigate` guard is the one native `confirm` left (it must answer synchronously). A page's own leave guard lets the lock and sign-out through with `navigationStore.mayGuardLeave` and continues a confirmed move with `resumeNavigation` (back/forward, other origins).
 - Focus kept inside a dialog or drawer (Tab, Shift+Tab) → `utils/focusTrap.ts` `trapTab` (`ui/Modal`, `layout/NavDrawer`).
+- Tab strip → `ui/Tabs`; give it `panelId` and wrap the content in `ui/TabPanel` (same id, the strip's `value`) so screen readers pair tab and panel (`students/StudentImport`, `collected/ScoreImportDialog`).
 - Field hint, error and required state reach the control through `ui/Field` (`aria-describedby`, `aria-invalid`, `aria-required`, set on the element with the field's id).
 - Icon-badge dialogs → `ui/HeroDialog`.
 - Backup/recovery codes → `security/SetupCodesDialog`.
