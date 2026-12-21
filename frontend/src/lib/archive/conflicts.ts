@@ -299,7 +299,7 @@ function remapStrokeExercises(bytes: unknown, idMap: Map<string, string>): unkno
   }
 }
 
-/** Rewrites the payload per the decisions: kept records dropped, copies get one fresh id that every reference follows. Loosely typed on purpose: the archive may carry unknown fields that must round-trip. */
+/** Rewrites the payload per the decisions: kept records dropped, copies get one fresh id that every reference follows. Unknown fields pass through untouched: they must round-trip. */
 export function applyResolutions(
   payload: ArchivePayload,
   decisions: DecisionMap,
