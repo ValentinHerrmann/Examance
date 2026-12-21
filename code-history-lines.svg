@@ -4,7 +4,7 @@
 <text class="ti" x="20" y="30">Code per area over time</text>
 <text class="mu" x="390" y="30" text-anchor="end" style="font-size:12px">since 2026-07-25</text>
 <circle cx="25" cy="54" r="5" fill="#8B949E"/>
-<text class="mu" x="35" y="58" style="font-size:12px">Comments <tspan class="tx" style="font-size:12px">13.1k</tspan></text>
+<text class="mu" x="35" y="58" style="font-size:12px">Comments <tspan class="tx" style="font-size:12px">13.2k</tspan></text>
 <circle cx="215" cy="54" r="5" fill="#3B82F6"/>
 <text class="mu" x="225" y="58" style="font-size:12px">Documentation <tspan class="tx" style="font-size:12px">11.7k</tspan></text>
 <circle cx="25" cy="74" r="5" fill="#6DA13F"/>
