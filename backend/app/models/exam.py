@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
@@ -25,6 +25,10 @@ from app.database import Base
 
 if TYPE_CHECKING:
     from app.models.exercise import Exercise
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 class Exam(Base):
@@ -52,6 +56,10 @@ class Exam(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # Moved by every PATCH /exams/{id} (links and versions included), so a whole-record write can be compare-and-set (#465).
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now, server_default=func.now(), nullable=False
     )
     retention_until: Mapped[date] = mapped_column(Date, nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

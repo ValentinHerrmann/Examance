@@ -35,6 +35,7 @@ export const rubrics: Translations['rubrics'] = {
     editor: {
         title: 'Edit criterion sheet',
         closeInvalid: 'The sheet has an error and cannot be saved like this. Close and discard the changes since the last valid state?',
+        closeUnsaved: 'The last changes could not be saved (see the message above). Close and discard them?',
         name: 'Name',
         mode: 'Marking',
         modePointsText: 'Levels such as 0–3 points, times a factor; negative factors deduct. The total gives the grade through the grading key.',

@@ -85,6 +85,12 @@ describe('removing graded exercises from an exam', () => {
     expect(JSON.parse(res.text).warnings).toEqual([expect.stringMatching(/was not checked/)]);
     expect(calls.some((c) => c.path.endsWith('/scores'))).toBe(false);
   });
+
+  it('saves only onto the exam as read, so a teacher\'s edit since is refused instead of lost (#465)', async () => {
+    const { run, calls } = harness((call) => (call.method === 'GET' ? { ...remote, updated_at: 't1' } : remote), write);
+    expect((await run('exam_set_exercises', { exam_id: EXAM, items: [{ exercise_id: Q1 }] })).isError).toBe(false);
+    expect(calls.find((c) => c.method === 'PATCH')?.body.expected_updated_at).toBe('t1');
+  });
 });
 
 // Regression (#466): the bridge dated new exams with the built-in window, not the server's.

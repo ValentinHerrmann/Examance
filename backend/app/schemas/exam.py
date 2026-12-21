@@ -398,6 +398,8 @@ class ExamUpdate(BaseModel):
     mc_groups: list[ExamMcGroupCreate] | None = None
     # Absent keeps the versions; a list replaces them (a dropped version with results is refused).
     versions: list[ExamVersionIn] | None = None
+    # The `updated_at` the writer read: an exam changed since answers 412 `ERR_SEALED_ROW_STALE` (#465); absent writes as before.
+    expected_updated_at: datetime | None = None
 
     _check_retention = field_validator("retention_until")(validate_retention_until)
     _normalize_topic = field_validator("topic", mode="before")(normalize_topic)
@@ -449,6 +451,8 @@ class ExamFields(ExamContentFields):
     teacher_id: uuid.UUID
     compilation_status: str
     created_at: datetime
+    # Send it back as `expected_updated_at` to update only the exam as read (#465).
+    updated_at: datetime | None = None
     retention_until: date
     course_id: uuid.UUID | None = None
     step_checks: dict[str, Any] | None = None

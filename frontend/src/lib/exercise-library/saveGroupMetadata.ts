@@ -1,10 +1,8 @@
-/** The one save path of a group's metadata (single group dialog and bulk edit, issue #261): every member locally, then the group on the server. */
+/** The one save path of a group's metadata (single group dialog and bulk edit, issue #261): the group on the server, which copies it onto every member. */
 import type { ExerciseRecord } from '#lib/db/schema';
 import type { ExerciseGroup } from '#lib/exercise-library/groupExercises';
-import { loadExercisesEncrypted, saveExerciseEncrypted } from '#lib/db/dbEncryption';
 import { api } from '#lib/api/client';
-import { get } from 'svelte/store';
-import { isAuthenticated } from '#lib/stores/session';
+import { exerciseRepository } from '#lib/repositories/exerciseRepository';
 
 export interface GroupMetadata {
   name: string;
@@ -25,33 +23,8 @@ export function groupMetadataPayload(patch: Partial<GroupMetadata>): Record<stri
   return body;
 }
 
-function applied(ex: ExerciseRecord, patch: Partial<GroupMetadata>): ExerciseRecord {
-  const next: ExerciseRecord = { ...ex, updatedAt: new Date().toISOString() };
-  if (patch.name !== undefined) next.name = patch.name.trim();
-  if (patch.topicTag !== undefined) next.topicTag = patch.topicTag.trim() || DEFAULT_TOPIC;
-  if (patch.grade !== undefined) next.grade = patch.grade.trim() || undefined;
-  if (patch.subject !== undefined) next.subject = patch.subject.trim() || undefined;
-  return next;
-}
-
-/** Writes `patch` onto every member of `group`; `all` saves reloading the library once per group in a bulk edit. */
-export async function saveGroupMetadata(
-  group: ExerciseGroup,
-  patch: Partial<GroupMetadata>,
-  key: CryptoKey | null,
-  all?: ExerciseRecord[],
-): Promise<void> {
-  const memberIds = new Set(group.allMembers.map((m) => m.ex.id));
-  const library = all ?? (await loadExercisesEncrypted(key));
-  const updated: ExerciseRecord[] = [];
-  for (const ex of library) {
-    if ((ex.exerciseGroupId && ex.exerciseGroupId === group.groupId) || memberIds.has(ex.id)) {
-      const next = applied(ex, patch);
-      await saveExerciseEncrypted(next, key); // NOSONAR: one record at a time, like every vault write
-      updated.push(next);
-    }
-  }
-  if (!get(isAuthenticated)) return;
+/** Writes `patch` onto every member of `group` with one group PATCH, which the server copies onto each member; a group without a server row (`name:` ids) or a refused group PATCH falls back to each member. Only these fields are sent, so a member edited elsewhere keeps its LaTeX (#465). */
+export async function saveGroupMetadata(group: ExerciseGroup, patch: Partial<GroupMetadata>): Promise<void> {
   const body = groupMetadataPayload(patch);
   if (group.groupId && !group.groupId.startsWith('name:')) {
     try {
@@ -61,7 +34,7 @@ export async function saveGroupMetadata(
       console.warn('Failed to patch group on API, updating individual exercises:', err);
     }
   }
-  for (const record of updated) await api.patch(`/exercises/${record.id}`, body); // NOSONAR: per-record fallback
+  for (const member of group.allMembers) await exerciseRepository.update(member.ex.id, body); // NOSONAR: per-record fallback
 }
 
 export interface GroupFlags {

@@ -1,7 +1,7 @@
 /** The exercise editor's writes: `writeExercise` for a new exercise (explicit Save) and an edited one (autosave, issue #232), `writeNewVersion` for "Save as new version". */
 import { get } from 'svelte/store';
 import type { ExerciseRecord } from '#lib/db/schema';
-import { saveExerciseEncrypted, loadExercisesEncrypted } from '#lib/db/dbEncryption';
+import { saveExerciseEncrypted } from '#lib/db/dbEncryption';
 import { api } from '#lib/api/client';
 import { sessionStore } from '#lib/stores/session';
 import { exerciseRepository } from '#lib/repositories/exerciseRepository';
@@ -51,7 +51,7 @@ export async function writeExercise(
     await saveExerciseEncrypted(record, key);
     return record;
   }
-  // An existing exercise is one PATCH (never POST then PATCH), also through the offline queue.
+  // An existing exercise is one PATCH (never POST then PATCH), also through the offline queue; the server copies name, topic, grade and subject onto the group's sisters.
   await exerciseRepository.update(record.id, {
     name: record.name,
     topic_tag: patchedText(draft.topicTag, base.topicTag),
@@ -66,20 +66,6 @@ export async function writeExercise(
     latex_title: record.latexTitle,
   });
   return record;
-}
-
-/** Copies name, topic, grade and subject of *record* onto its group's sister exercises. */
-export async function cascadeGroupMetadata(record: ExerciseRecord, key: CryptoKey | null): Promise<void> {
-  if (!record.exerciseGroupId) return;
-  const allLocal = await loadExercisesEncrypted(key);
-  const sisters = allLocal.filter((s) => s.exerciseGroupId === record.exerciseGroupId && s.id !== record.id);
-  const updatedAt = new Date().toISOString();
-  // Independent records: saved side by side.
-  await Promise.all(
-    sisters.map((sister) =>
-      saveExerciseEncrypted({ ...sister, name: record.name, topicTag: record.topicTag, grade: record.grade, subject: record.subject, updatedAt }, key)
-    )
-  );
 }
 
 /** Stores *draft* as the next version of *base*: a new exercise row in base's group, with base marked not current; the server's answer is the only write. */

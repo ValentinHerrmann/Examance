@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { get } from "svelte/store";
-  import { sessionStore } from "#lib/stores/session";
   import type { ExerciseGroup } from "#lib/exercise-library/groupExercises";
   import { saveGroupMetadata } from "#lib/exercise-library/saveGroupMetadata";
   import { translate } from "#lib/i18n";
@@ -43,7 +41,7 @@
 
     isSaving = true;
     try {
-      await saveGroupMetadata(editingGroup, { name, topicTag, grade, subject }, get(sessionStore).sessionKey);
+      await saveGroupMetadata(editingGroup, { name, topicTag, grade, subject });
       isOpen = false;
       editingGroup = null;
       await onSaved();
