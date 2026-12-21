@@ -66,6 +66,12 @@
     cells: string[];
   }
 
+  /** A preview cell's style: invalid text in red, a value that is not imported struck through. */
+  function cellClass(invalid: boolean, skipped: boolean): string {
+    if (invalid) return "font-bold text-danger-fg";
+    return skipped ? "text-muted line-through" : "";
+  }
+
   /** A preview cell: "-" when empty, the pasted text when it is not a number, else the number. */
   function shownScore(score: number | null, cell: string): string {
     if (score === null) return "-";
@@ -287,7 +293,7 @@
                   {@const maxP = exercises[idx]?.maxPoints || 0}
                   {@const isInvalid = score !== null && (Number.isNaN(score) || score < 0 || score > maxP)}
                   {@const locked = mcLocked(row, idx)}
-                  <td class={isInvalid ? "font-bold text-danger-fg" : locked || row.duplicate === "superseded" ? "text-muted line-through" : ""} title={locked ? $t("grading.manual.paste.mcCellSkipped") : undefined}>
+                  <td class={cellClass(isInvalid, locked || row.duplicate === "superseded")} title={locked ? $t("grading.manual.paste.mcCellSkipped") : undefined}>
                     {shownScore(score, row.cells[idx])}
                   </td>
                 {/each}
