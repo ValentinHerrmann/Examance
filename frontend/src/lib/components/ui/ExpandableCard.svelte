@@ -1,7 +1,3 @@
-<script module lang="ts">
-  let nextId = 0;
-</script>
-
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
@@ -38,7 +34,8 @@
     onSelect,
   }: Props = $props();
 
-  const bodyId = `expandable-card-${nextId++}`;
+  const uid = $props.id();
+  const bodyId = `expandable-card-${uid}`;
   let showPreview = $derived(!expanded && !!preview);
 
   let rowEl = $state<HTMLElement>();

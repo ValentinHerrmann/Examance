@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Creates a course or edits its title and details (issue #374): the title is stored plainly on the server and printed on exams; subject, school year, grade and notes are sealed and stored where the results live. */
+  import { failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import { t } from "#lib/i18n";
@@ -48,7 +49,7 @@
         onSaved(next);
       }
     } catch (err) {
-      error = `${$t("courses.form.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("courses.form.failed"), err);
     } finally {
       busy = false;
     }

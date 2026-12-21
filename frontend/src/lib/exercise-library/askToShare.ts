@@ -6,7 +6,7 @@ import { markExamShareAsked, setExamSharing, setShareNewExamsDefault } from '#li
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
 import { capabilitiesStore, featureEnabled, markShareDefault, type Capabilities } from '#lib/stores/capabilities';
 import { emitExamChanged } from '#lib/stores/examChanges';
-import { isServerBacked } from '#lib/utils/serverBacked';
+import { isAuthenticated } from '#lib/stores/session';
 
 export type ShareQuestion =
   | { kind: 'exercise'; exerciseId: string; groupId: string; name: string }
@@ -43,7 +43,7 @@ shareQuestion.subscribe((open) => {
 /** The account may share right now (admin switch on, sharing not paused, server-backed session). */
 function sharingCaps(): Capabilities | null {
   const caps = get(capabilitiesStore);
-  if (!caps || caps.sharingPaused || !featureEnabled('exercise_sharing') || !isServerBacked()) return null;
+  if (!caps || caps.sharingPaused || !featureEnabled('exercise_sharing') || !get(isAuthenticated)) return null;
   return caps;
 }
 

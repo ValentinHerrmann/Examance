@@ -1,5 +1,6 @@
 <script lang="ts">
   import { compareText } from "#lib/utils/listSort";
+  import { errorText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
   import type { ExerciseRecord } from "#lib/db/schema";
   import { mapApiToExerciseRecord } from "#lib/exercise-library/exerciseMapping";
@@ -112,11 +113,8 @@
 
       await exerciseRepository.update(ex.id, { latex_body: latex, max_points: updatedMaxPoints, ...(answers ? { correct_answers: answers } : {}) });
       await onSaved();
-    } catch (err: any) {
-      error = translate(
-        side === "left" ? "exercises.page.diffSaveLeftFailed" : "exercises.page.diffSaveRightFailed",
-        { message: err.message }
-      );
+    } catch (err) {
+      error = translate(side === "left" ? "exercises.page.diffSaveLeftFailed" : "exercises.page.diffSaveRightFailed", { message: errorText(err) });
     } finally {
       if (side === "left") isSavingLeft = false;
       else isSavingRight = false;

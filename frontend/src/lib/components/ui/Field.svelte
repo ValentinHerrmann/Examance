@@ -29,7 +29,8 @@
     children,
   }: Props = $props();
 
-  const generated = `field-${Math.random().toString(36).slice(2, 10)}`;
+  const uid = $props.id();
+  const generated = `field-${uid}`;
   let id = $derived(forId ?? generated);
   let root: HTMLElement | undefined = $state();
   let describedBy = $derived.by(() => {

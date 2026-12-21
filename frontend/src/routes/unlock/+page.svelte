@@ -83,7 +83,7 @@
         onPassword={flow.handlePasswordFactor}
         onPasskey={() => flow.handlePasskey()}
         onLegacyPasskey={() => flow.handlePasskey({ legacy: true })}
-        errorMsg={flow.factorErrorMsg}
+        bind:errorMsg={flow.factorErrorMsg}
       />
     </Card>
   {:else if flow.vaultLocked}

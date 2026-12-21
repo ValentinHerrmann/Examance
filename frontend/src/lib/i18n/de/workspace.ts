@@ -6,9 +6,7 @@ export const workspace = {
     },
     session: {
         cloudMode: 'Angemeldet mit Konto',
-        localMode: 'Lokale Sitzung (ohne Konto)',
         lockSession: 'Sitzung sperren',
-        lock: 'Sperren',
     },
     archive: {
         promptImportPassword: 'Passwort für dieses Archiv eingeben:',

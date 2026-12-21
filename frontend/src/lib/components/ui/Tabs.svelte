@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  /** DOM id of the tab *id* in a strip whose panel is *panelId*; `TabPanel` names its tab with it. */
+  export function tabDomId(panelId: string, id: string): string {
+    return `${panelId}-tab-${id}`;
+  }
+</script>
+
 <script lang="ts">
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
   import Icon from "./Icon.svelte";
@@ -10,6 +17,8 @@
     value?: string | undefined;
     label?: string | undefined;
     onChange?: ((id: string) => void) | undefined;
+    /** Id of the `TabPanel` showing the selected tab's content: links tab and panel for screen readers. */
+    panelId?: string;
     /** Below `sm`, show only icons (and counts); labels stay for screen readers. Every item needs an icon. */
     compact?: boolean;
     class?: string;
@@ -20,6 +29,7 @@
     value = items[0]?.id,
     label = undefined,
     onChange = undefined,
+    panelId = undefined,
     compact = false,
     class: className = "",
   }: Props = $props();
@@ -68,7 +78,9 @@
       <a
         href={item.href}
         role="tab"
+        id={panelId ? tabDomId(panelId, item.id) : undefined}
         aria-selected={selected ? "true" : "false"}
+        aria-controls={panelId && selected ? panelId : undefined}
         tabindex={selected ? 0 : -1}
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"
         onclick={() => select(item.id)}
@@ -81,7 +93,9 @@
       <button
         type="button"
         role="tab"
+        id={panelId ? tabDomId(panelId, item.id) : undefined}
         aria-selected={selected ? "true" : "false"}
+        aria-controls={panelId && selected ? panelId : undefined}
         tabindex={selected ? 0 : -1}
         class="{base} {state} {compact ? 'flex-1 justify-center sm:flex-none' : ''}"
         onclick={() => select(item.id)}

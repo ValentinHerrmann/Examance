@@ -7,7 +7,7 @@ import { pdfRectToNormalized, type Homography } from '#lib/grading/omrRegistrati
 import { formatPoints } from '#lib/utils/decimals';
 import { translate } from '#lib/i18n';
 import { drawScissorLine, fitText, wrapText, type PdfLib } from '#lib/pdf/labelKit';
-import { makeSafeText } from '#lib/components/stats/chartExport';
+import { makeSafeText } from '#lib/pdf/safeText';
 
 /** Which strip is added around the scan; side and bottom exclude each other. */
 export type ReviewStrip = 'none' | 'side' | 'bottom';

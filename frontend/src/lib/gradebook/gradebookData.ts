@@ -9,6 +9,7 @@ import { gradeEntryRepository, gradeItemRepository } from '#lib/repositories/gra
 import { participationNoteRepository } from '#lib/repositories/participationRepository';
 import { courseRepository, rosterStudentRepository } from '#lib/repositories/rosterRepository';
 import { newTrashGroup } from '#lib/trash/group';
+import { mapInBatches } from '#lib/utils/batches';
 import { examGradeValues, type ExamGrades } from './examGrades';
 import { examItemId, finalItemId } from './itemIds';
 import { convert, convertMark, entryValue, followsCourseScale, isCourseScale, itemScale, targetScale } from './scales';
@@ -85,22 +86,23 @@ async function readGradebook(courseId: string, key: CryptoKey | null, resume: bo
   return { course, roster, members: membersOf(courseId, roster), items: [...examItems, ...rest], stored: new Set(byId.keys()), entries, exams };
 }
 
+const EXAM_GRADE_BATCH = 3;
+
 /** The live grades of each exam in the course's scale; an exam that fails to load is reported by id, the rest still show. */
 export async function loadExamGrades(exams: readonly ExamRecord[], scheme: GradingScheme, key: CryptoKey | null): Promise<{ grades: Map<string, ExamGrades>; failed: string[] }> {
   const grades = new Map<string, ExamGrades>();
   const failed: string[] = [];
-  await Promise.all(
-    exams.map(async (exam) => {
-      try {
-        const ctx = await loadExamCompileContext(exam.id, key);
-        if (!ctx) throw new Error('exam not found');
-        const results = await loadResults({ ...ctx, key });
-        grades.set(exam.id, examGradeValues(results.rows, results.students, ctx.exam.gradingKey, scheme.scale));
-      } catch {
-        failed.push(exam.id);
-      }
-    })
-  );
+  // A few exams at a time: each load decrypts a whole class's results.
+  await mapInBatches(exams, EXAM_GRADE_BATCH, async (exam) => {
+    try {
+      const ctx = await loadExamCompileContext(exam.id, key);
+      if (!ctx) throw new Error('exam not found');
+      const results = await loadResults({ ...ctx, key });
+      grades.set(exam.id, examGradeValues(results.rows, results.students, ctx.exam.gradingKey, scheme.scale));
+    } catch {
+      failed.push(exam.id);
+    }
+  });
   return { grades, failed };
 }
 
@@ -170,7 +172,7 @@ export function convertEntry(entry: GradeEntryRecord, item: GradeItemRecord, fro
     Object.entries(entry.criteria).map(([rowId, cell]) => [rowId, typeof cell.value === 'number' ? { ...cell, value: round2(convert(cell.value, from, to)) } : cell])
   );
   if (entry.override) return { ...convertMark(entry, from, to, tendencies), criteria };
-  return { value: rubricEntryValue(item, criteria, undefined), tendency: undefined, criteria };
+  return { value: rubricEntryValue(item, criteria, undefined, to), tendency: undefined, criteria };
 }
 
 /** Whether an item may move from one scale to another: freely without grades, with grades only between grades and 0–15 points, which are converted. */
@@ -200,10 +202,14 @@ export async function finalItem(courseId: string, termId: string, name: string, 
   return items.find((i) => i.id === id) ?? { id, courseId, type: 'final', termId, title: name };
 }
 
-/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written. Returns the items as they are now. */
+/** The plan belongs to one use of a sheet: every column gets the same groups and slots, and the first presentation day as its date; only changed items are written, onto the items as stored now (another tab may have changed them, #465). Returns the items as they are now. */
 export async function saveSheetPlan(items: readonly GradeItemRecord[], plan: SheetPlan, key: CryptoKey | null): Promise<GradeItemRecord[]> {
+  const ids = new Set(items.map((i) => i.id));
+  const stored = new Map(items.length ? (await gradeItemRepository.getByCourse(items[0].courseId, key)).filter((i) => ids.has(i.id)).map((i) => [i.id, i]) : []);
   const out: GradeItemRecord[] = [];
-  for (const item of items) {
+  for (const shown of items) {
+    // A generated column is not stored yet: the shown copy is all there is.
+    const item = stored.get(shown.id) ?? shown;
     const next = withPlan(item, plan);
     if (!next) {
       out.push(item);

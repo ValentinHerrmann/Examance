@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clampToViewport } from "#lib/utils/floating";
   import type { Snippet } from "svelte";
   import { setContext, tick } from "svelte";
   import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
@@ -51,7 +52,7 @@
     const left = align === "end" ? t.right - width : t.left;
     place = {
       top: Math.max(MARGIN, top),
-      left: Math.min(Math.max(MARGIN, left), window.innerWidth - width - MARGIN),
+      left: clampToViewport(left, width, window.innerWidth, MARGIN),
     };
   }
 

@@ -187,6 +187,7 @@ export const security: Translations['security'] = {
         keySkipConfirm: 'Reset anyway',
         working: 'Resetting…',
         passkeyRecovered: 'Your passkey opened the data key — no recovery code needed.',
+        passkeyNoKey: 'This passkey holds no copy of your data key. Enter your recovery code instead.',
     },
     passkey: {
         title: 'Passkeys',

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorText, failureText } from "#lib/utils/errorText";
   import { moduleEnabled, moduleOn } from "#lib/modules/modules";
   /** The exam's students (issue #209): the one place for names, Mebis/Artemis IDs and e-mail addresses; QR printing and sharing only read them. A course-linked exam takes its list from the course and keeps changes made here for itself (issue #374). */
   import { goto } from "$app/navigation";
@@ -69,7 +69,7 @@
       submissions = nextSubmissions;
       error = "";
     } catch (err) {
-      error = `${$t("lms.students.loadFailed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("lms.students.loadFailed"), err);
     } finally {
       loading = false;
     }
@@ -95,7 +95,7 @@
       await studentRepository.save(resetOverrides(row, member, fields), key);
       await load();
     } catch (err) {
-      resetError = `${$t("courses.roster.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      resetError = failureText($t("courses.roster.failed"), err);
     }
   }
 

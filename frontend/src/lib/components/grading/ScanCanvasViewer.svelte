@@ -1,5 +1,6 @@
 <script lang="ts">
   // Scrollable stack of scan + overlay canvases (one pair per page), drawing/erasing, pinch-zoom and finger scroll, lazy PDF page rendering and auto-crop; exposes imperative methods via `bind:this`. Highest-risk area (submission switching, redraw timing): guard every await with `loadSeq`. Pointer routing (pen vs. finger, issue #233) lives in `pointerInput.ts`.
+  import { parseStrokeLayer } from "#lib/grading/strokeGeometry";
   import { cssVar } from "#lib/utils/cssVar";
   import { tick, onMount, onDestroy, untrack } from "svelte";
   import { get } from "svelte/store";
@@ -13,7 +14,8 @@
   import { loadLocalMcGroups, openAnnotation, openScan } from "#lib/db/dbEncryption";
   import { buildSubLabelMap } from "#lib/grading/mcGroupLabels";
   import { drawOmrOverlayForPage } from "#lib/grading/omrOverlay";
-  import { drawPenSegment, drawStrokes } from "#lib/grading/strokeRenderer";
+  import { drawStrokes } from "#lib/grading/strokeRenderer";
+  import { OverlayPainter } from "./overlayPainter";
   import { TEXT_MARK_SIZES } from "#lib/grading/strokeGeometry";
   import type { ScoreBoxContext } from "#lib/grading/scoreBoxes";
   import { ScoreBoxLayer } from "#lib/grading/scoreBoxLayer";
@@ -41,7 +43,8 @@
     examId: string;
     submission: SubmissionRecord | undefined;
     exercises: ExerciseRecord[];
-    onSubmissionHydrated: (fullSub: SubmissionRecord) => void;
+    /** The student's row with its annotation layer; the session owns the read (#461). */
+    readLayer: (sub: SubmissionRecord) => Promise<SubmissionRecord | null>;
     /** The student after this one: their sealed scan is fetched ahead once this one shows (issue #414). */
     nextSubmission?: SubmissionRecord;
     /** Printed score-box layout to fill in (issue #187); null when the exam has none. */
@@ -58,7 +61,7 @@
     layoutReady?: boolean;
   }
 
-  let { examId, submission, nextSubmission, exercises, onSubmissionHydrated, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
+  let { examId, submission, nextSubmission, exercises, readLayer, scoreBoxes = null, inset = 0, side = "left", onAskTarget, unit = null, layoutReady = false }: Props = $props();
 
   // ExerciseRecord.mcGroupId/subIndex are not populated for exam-linked exercises (the exam-specific placement lives only in ExamExerciseRecord) — load the real group/letter mapping once per exam for the "a) 1/2" sub-exercise sum stamp in drawOmrDetections().
   let mcGroups: { memberIds: string[] }[] = $state.raw([]);
@@ -86,9 +89,21 @@
   let focusCanvases: HTMLCanvasElement[] = $state([]); // the focus dimming (issue #235), between scan and annotations
   let ghostCanvases: HTMLCanvasElement[] = $state([]); // the small hover shadow per page (issue #394)
 
-  // Points of the live stroke `liveDrawnFor` already on its canvas (drawn segment by segment).
-  let liveDrawn = 0;
-  let liveDrawnFor: VectorStroke | null = null;
+  const painter = new OverlayPainter({
+    canvas: (page) => overlayCanvases[page - 1],
+    pageCount: () => pageSizes.length,
+    // Lazy: `pages` is built below.
+    shown: (page) => pages.shown(page),
+    drawBase: (ctx, canvas, page) => {
+      const moving = input.moving;
+      drawStrokes(ctx, moving ? strokes.map((st) => (st === moving.origin ? moving.stroke : st)) : strokes, page);
+      undoer.drawGlow(ctx, page);
+      // A pass shows nothing of the other exercises: no MC stamps, only its own boxes (issue #236).
+      if (!unit) drawOmrDetections(ctx, canvas, page);
+      scoreLayer.draw(ctx, page, canvas.width, canvas.height, exercises, get(gradingStore), unit?.exerciseId);
+    },
+    live: () => input.live,
+  });
 
   // Writable $derived (not proxied): strokes stay the store's own array; persistStrokes() replaces it.
   let strokes: VectorStroke[] = $derived($gradingStore.currentStrokes);
@@ -126,17 +141,18 @@
     viewport: () => canvasViewport,
     onRendered: (page) => {
       scoreLayer.markRendered(page);
-      redrawOverlay(page);
+      painter.redraw(page);
       focus.paint(page);
       updateCrop();
     },
   });
-  const scoreLayer = new ScoreBoxLayer((page) => scanCanvases[page - 1], (page) => (redrawOverlay(page), focus.paint(page), updateCrop()));
+  const scoreLayer = new ScoreBoxLayer((page) => scanCanvases[page - 1], (page) => (painter.redraw(page), focus.paint(page), updateCrop()));
   const focus = new ExerciseFocus({
     exercises: () => exercises,
     focusCanvas: (page) => focusCanvases[page - 1],
     overlayCanvas: (page) => overlayCanvases[page - 1],
     pageCount: () => pageSizes.length,
+    pageShown: (page) => pages.shown(page),
     scoreLayer,
     viewport: () => canvasViewport,
     notice: () => notice,
@@ -165,7 +181,7 @@
     exercises: () => exercises,
     pageFromEvent,
     mapper: canvasMapper,
-    redraw: scheduleRedraw,
+    redraw: painter.schedule,
     zoom,
     scrollBy: (dx, dy) => canvasViewport?.scrollBy({ left: dx, top: dy }),
     onPenDetected: () => undoer.penDetected(),
@@ -195,12 +211,12 @@
     apply: (next) => {
       persistStrokes(next);
       recalcScores();
-      redrawAllOverlays();
+      painter.redrawAll();
       gradingStore.markDirty();
     },
     discard: () => input.discard(),
     notice: () => notice,
-    redraw: scheduleRedraw,
+    redraw: painter.schedule,
   });
   onDestroy(() => undoer.endGlow());
   /** Annotation undo/redo of the loaded submission; auto scores follow the stamps, typed scores stay. */
@@ -225,7 +241,7 @@
     undoer.reset();
     persistStrokes(next);
     recalcScores();
-    redrawAllOverlays();
+    painter.redrawAll();
   }
 
   /** Clears every annotation without asking: one Undo brings it back. */
@@ -234,7 +250,7 @@
     const before = strokes;
     persistStrokes([]);
     recalcScores();
-    redrawAllOverlays();
+    painter.redrawAll();
     gradingStore.markDirty();
     if (before.length === 0) return;
     undoer.checkpoint(before);
@@ -247,7 +263,7 @@
     input.discard();
     undoer.checkpoint(strokes);
     persistStrokes(next);
-    redrawAllOverlays();
+    painter.redrawAll();
     gradingStore.markDirty();
   }
 
@@ -299,14 +315,14 @@
     gradingStore.setStrokesSubmissionId(subId);
     undoer.reset();
     if (annBytes) {
-      persistStrokes(JSON.parse(new TextDecoder().decode(annBytes)));
-      redrawAllOverlays();
+      persistStrokes(parseStrokeLayer(annBytes));
+      painter.redrawAll();
       if (strokes.some((s) => s.tool !== "pen" && s.tool !== "line" && s.tool !== "eraser" && s.tool !== "text")) {
         recalcScores();
       }
     } else {
       persistStrokes([]);
-      redrawAllOverlays();
+      painter.redrawAll();
     }
   }
 
@@ -341,14 +357,11 @@
         // The annotation layer (without the scan) and the scan's raw bytes, side by side (issue #414). The scan stays out of the list row, so rows never pile up scans.
         const needsLayer = !sub.annotationCt && sub.hasAnnotations !== false;
         const [layer, fetched] = await Promise.all([
-          needsLayer ? submissionRepository.getById(examId, sub.id, key, { scan: false }) : null,
+          needsLayer ? readLayer(sub) : null,
           scan ?? ahead ?? submissionRepository.getScan(examId, sub.id),
         ]);
         if (seq !== loadSeq) return;
-        if (layer) {
-          sub = layer;
-          onSubmissionHydrated(layer);
-        }
+        if (layer) sub = layer;
         scan = fetched;
       } catch (err) {
         console.error("Failed to load scan for grading:", err);
@@ -453,7 +466,7 @@
 
   onMount(() => {
     // Text marks drawn before their handwriting font arrived are drawn again with it.
-    void loadMarkFont().then(() => redrawAllOverlays());
+    void loadMarkFont().then(() => painter.redrawAll());
     const stopResize = zoom.observeResize();
     const onHidden = () => {
       if (document.visibilityState === "hidden") input.reset();
@@ -463,65 +476,13 @@
     return () => {
       window.removeEventListener("blur", input.reset);
       document.removeEventListener("visibilitychange", onHidden);
-      if (redrawFrame) cancelAnimationFrame(redrawFrame);
+      painter.destroy();
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
       stopResize();
       pages.destroy();
       releaseAllCanvases();
     };
   });
-
-  function redrawAllOverlays() {
-    for (let page = 1; page <= pageSizes.length; page++) redrawOverlay(page);
-  }
-
-  function redrawOverlay(page: number) {
-    const overlayCanvas = overlayCanvases[page - 1];
-    if (!overlayCanvas) return;
-    const ctx = overlayCanvas.getContext("2d")!;
-    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-    const moving = input.moving;
-    drawStrokes(ctx, moving ? strokes.map((st) => (st === moving.origin ? moving.stroke : st)) : strokes, page);
-    undoer.drawGlow(ctx, page);
-    // A pass shows nothing of the other exercises: no MC stamps, only its own boxes (issue #236).
-    if (!unit) drawOmrDetections(ctx, overlayCanvas, page);
-    scoreLayer.draw(ctx, page, overlayCanvas.width, overlayCanvas.height, exercises, get(gradingStore), unit?.exerciseId);
-    const live = input.live;
-    if (live && (live.pageNumber ?? 1) === page) {
-      drawStrokes(ctx, [live], page);
-      liveDrawnFor = live;
-      liveDrawn = live.points.length;
-    }
-  }
-
-  // At most one redraw per frame: pointer events (above all a pen's) arrive faster than the screen refreshes.
-  let redrawFrame = 0;
-  const pagesToRedraw = new Set<number>();
-
-  /** Redraws `page` in the next frame; null only draws the live pen stroke's new points. */
-  function scheduleRedraw(page: number | null) {
-    if (page !== null) pagesToRedraw.add(page);
-    if (!redrawFrame) redrawFrame = requestAnimationFrame(flushRedraws);
-  }
-
-  function flushRedraws() {
-    redrawFrame = 0;
-    const pages = [...pagesToRedraw];
-    pagesToRedraw.clear();
-    for (const page of pages) redrawOverlay(page);
-    const live = input.live;
-    if (live?.tool !== "pen") return;
-    if (liveDrawnFor !== live) {
-      liveDrawnFor = live;
-      liveDrawn = 0;
-    }
-    if (liveDrawn >= live.points.length) return;
-    const ctx = overlayCanvases[(live.pageNumber ?? 1) - 1]?.getContext("2d");
-    if (!ctx) return;
-    drawPenSegment(ctx, live.points, liveDrawn);
-    liveDrawn = live.points.length;
-  }
 
   // Non-persisted OMR draw pass: never pushed into `strokes` (not erasable, no recalcScores()). Shared with the graded-PDF export (routes/exam/[id]/scan) via omrOverlay.ts.
   function drawOmrDetections(ctx: CanvasRenderingContext2D, overlayCanvas: HTMLCanvasElement, page: number) {
@@ -544,7 +505,7 @@
     const letters = subExerciseLetters;
     const scores = scoreInputsNow;
     if (count > 0 && (mcState || letters || scores)) {
-      untrack(() => redrawAllOverlays());
+      untrack(() => painter.redrawAll());
     }
   });
 
@@ -554,7 +515,7 @@
     untrack(() => {
       scoreLayer.setContext(ctx);
       focus.setContext(ctx);
-      redrawAllOverlays();
+      painter.redrawAll();
       focus.paintAll();
       updateCrop();
       focus.follow();

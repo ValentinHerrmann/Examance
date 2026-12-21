@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { errorText } from "#lib/utils/errorText";
+  import { errorText, failureText } from "#lib/utils/errorText";
   import { untrack } from "svelte";
-  import { Alert, Badge, Button, EmptyState, Field, Panel, SelectionToolbar, Textarea, TextInput } from "#lib/components/ui";
+  import { Alert, Badge, Button, EmptyState, Field, Card, SelectionToolbar, Textarea, TextInput } from "#lib/components/ui";
   import { Selection } from "#lib/utils/selection.svelte";
   import { createStudentWithSubmission } from "#lib/grading/scoreService";
   import { parseRosterLines } from "#lib/utils/rosterLines";
@@ -125,7 +125,7 @@
       await savePositions(moveStudent(students, st.pseudonymHmac, direction), get(sessionStore).sessionKey, students);
       onRosterChanged();
     } catch (err) {
-      moveError = `${$t("lms.students.order.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      moveError = failureText($t("lms.students.order.failed"), err);
     } finally {
       moving = false;
     }
@@ -153,7 +153,7 @@
 
 <div class="flex min-w-0 flex-col gap-6">
   {#if !listMode}
-  <Panel title={$t("grading.manual.roster.addTitle")}>
+  <Card variant="bordered" title={$t("grading.manual.roster.addTitle")}>
     <form onsubmit={(e) => { e.preventDefault(); handleAddSingle(); }} class="flex flex-wrap items-end gap-4">
       <Field label={$t("grading.manual.roster.nameLabel")} class="min-w-[min(11rem,100%)] flex-1">
         {#snippet children({ id })}
@@ -204,11 +204,11 @@
         </div>
       </div>
     {/if}
-  </Panel>
+  </Card>
   {/if}
 
   {#if duplicates.length}
-    <Panel title={$t("lms.students.duplicates.title", { count: duplicates.length })}>
+    <Card variant="bordered" title={$t("lms.students.duplicates.title", { count: duplicates.length })}>
       <p class="m-0 mb-3 text-sm text-muted">{$t("lms.students.duplicates.intro")}</p>
       <ul class="m-0 flex list-none flex-col gap-2 p-0">
         {#each duplicates as pair (pair[0].pseudonymHmac + pair[1].pseudonymHmac)}
@@ -221,11 +221,11 @@
           </li>
         {/each}
       </ul>
-    </Panel>
+    </Card>
   {/if}
 
   <!-- One card for the list: selection, order and add in its head row, then the table. -->
-  <Panel title={listMode ? $t("lms.students.listTitle", { count: students.length }) : undefined}>
+  <Card variant="bordered" title={listMode ? $t("lms.students.listTitle", { count: students.length }) : undefined}>
     <div class="flex min-w-0 flex-col gap-3">
         <SelectionToolbar
           bare={listMode}
@@ -292,7 +292,7 @@
             </StudentListTable>
       {/if}
     </div>
-  </Panel>
+  </Card>
 </div>
 
 {#if deleting}

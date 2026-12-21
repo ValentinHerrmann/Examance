@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { ProgressBar } from "#lib/components/ui";
 
   interface Props {
     isProcessing?: boolean;
@@ -16,15 +17,7 @@
 
 {#if isProcessing}
   <div class="mt-3">
-    <div
-      class="h-3 overflow-hidden rounded-md bg-surface-inset"
-      role="progressbar"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      aria-valuenow={Math.round(progress)}
-    >
-      <div class="h-full bg-primary transition-[width] duration-200" style="width: {progress}%"></div>
-    </div>
+    <ProgressBar label={statusText || undefined} value={progress} />
     <p class="mt-2 text-sm text-muted">{statusText}</p>
   </div>
 {:else if statusText}

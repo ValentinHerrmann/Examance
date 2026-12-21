@@ -80,7 +80,6 @@ def review_out(review: ResultShareReview) -> ReviewOut:
     )
 
 
-
 async def _forget(db: AsyncSession, shares: Iterable[ResultShare]) -> None:
     """Drop the shares' files and reviews (the DB cascade does not run everywhere, e.g. SQLite)."""
     ids = []

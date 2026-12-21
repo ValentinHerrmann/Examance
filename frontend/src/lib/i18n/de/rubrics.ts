@@ -33,6 +33,7 @@ export const rubrics = {
     editor: {
         title: 'Bewertungsbogen bearbeiten',
         closeInvalid: 'Der Bogen hat einen Fehler und kann so nicht gespeichert werden. Schließen und die Änderungen seit dem letzten gültigen Stand verwerfen?',
+        closeUnsaved: 'Die letzten Änderungen konnten nicht gespeichert werden (siehe Meldung oben). Schließen und verwerfen?',
         name: 'Name',
         mode: 'Bewertung',
         modePointsText: 'Stufen wie 0–3 BE, mal Faktor; negative Faktoren ziehen ab. Die Summe ergibt über den Notenschlüssel die Note.',

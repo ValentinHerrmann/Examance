@@ -1,8 +1,9 @@
 <script lang="ts">
   /** Points for a collected grade from an Artemis or Mebis export, a pasted list or the Artemis API (issue #443): each column fills a new or existing part, shown in a preview before anything is written, undone as a whole. */
+  import { failureText } from "#lib/utils/errorText";
   import { faCheck, faFileArrowUp, faPaste } from "@fortawesome/free-solid-svg-icons";
   import { t } from "#lib/i18n";
-  import { Button, Field, Modal, Select, Switch, Tabs, TextInput, actionIcons } from "#lib/components/ui";
+  import { Button, Field, Modal, Select, Switch, TabPanel, Tabs, TextInput, actionIcons } from "#lib/components/ui";
   import ClassListFile from "#lib/components/lms/ClassListFile.svelte";
   import ImportRowMatches from "#lib/components/gradebook/ImportRowMatches.svelte";
   import type { ArtemisCourse, ArtemisQuiz, ArtemisScore } from "#lib/api/integrations";
@@ -24,6 +25,7 @@
   }
 
   let { item, members, writer, onConfig, onSaved }: Props = $props();
+  const panelId = $props.id();
 
   type Source = "file" | "paste" | "artemis";
   const NEW = "";
@@ -117,7 +119,7 @@
       isOpen = false;
       onSaved(undo, $t("collected.importScores.saved", { count: total }));
     } catch (err) {
-      error = `${$t("gradebook.import.failed")} ${err instanceof Error ? err.message : ""}`.trim();
+      error = failureText($t("gradebook.import.failed"), err);
     } finally {
       saving = false;
     }
@@ -128,18 +130,20 @@
   <Modal open title={$t("collected.importScores.title")} size="large" onClose={() => !saving && (isOpen = false)} {error}>
     {#if !table}
       <div class="flex flex-col gap-4">
-        <Tabs compact value={sourceTab} label={$t("collected.importScores.title")} onChange={(id) => (sourceTab = id as Source)} items={[
+        <Tabs compact value={sourceTab} label={$t("collected.importScores.title")} {panelId} onChange={(id) => (sourceTab = id as Source)} items={[
           { id: "file", label: $t("collected.importScores.sources.file"), icon: faFileArrowUp },
           { id: "paste", label: $t("collected.importScores.sources.paste"), icon: faPaste },
           { id: "artemis", label: $t("collected.importScores.sources.artemis"), icon: actionIcons.download },
         ]} />
-        {#if sourceTab === "file"}
-          <ClassListFile onText={received} texts={{ fileHint: $t("collected.importScores.fileHint") }} />
-        {:else if sourceTab === "paste"}
-          <ClassListFile mode="paste" onText={received} texts={{ pasteLabel: $t("collected.importScores.pasteLabel"), pasteHint: $t("collected.importScores.pasteHint") }} />
-        {:else}
-          <ArtemisQuizPicker onLoaded={fromArtemis} />
-        {/if}
+        <TabPanel id={panelId} value={sourceTab}>
+          {#if sourceTab === "file"}
+            <ClassListFile onText={received} texts={{ fileHint: $t("collected.importScores.fileHint") }} />
+          {:else if sourceTab === "paste"}
+            <ClassListFile mode="paste" onText={received} texts={{ pasteLabel: $t("collected.importScores.pasteLabel"), pasteHint: $t("collected.importScores.pasteHint") }} />
+          {:else}
+            <ArtemisQuizPicker onLoaded={fromArtemis} />
+          {/if}
+        </TabPanel>
         {#if readError}<p class="m-0 text-sm text-danger-fg" role="alert">{readError}</p>{/if}
       </div>
     {:else}

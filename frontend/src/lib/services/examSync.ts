@@ -4,15 +4,15 @@ import { noteKnownExams } from '#lib/analytics/statisticsSync';
 import { api } from '#lib/api/client';
 import { EXAM_CODEC, EXERCISE_CODEC, type RecordCodec } from '#lib/crypto/recordCodec';
 import { db } from '#lib/db/db';
-import type { ExamRecord, ExerciseRecord } from '#lib/db/schema';
+import type { ExamExerciseRecord, ExamMcGroupRecord, ExamRecord, ExerciseRecord } from '#lib/db/schema';
 import { decryptExam, decryptExercise, encryptExam, encryptExercise, trackExamMirrorRefresh } from '#lib/db/dbEncryption';
 import { mapApiToExamRecord, type ExamSummary } from '#lib/exam/examMapping';
 import { mapApiToExerciseRecord } from '#lib/exercise-library/exerciseMapping';
-import { examRepository } from '#lib/repositories/examRepository';
+import { examRepository, mapExamStructure } from '#lib/repositories/examRepository';
 import { offlineQueue } from '#lib/services/offlineQueue';
 import { examChanges } from '#lib/stores/examChanges';
 import { whenIdle } from '#lib/utils/idle';
-import { isServerBacked } from '#lib/utils/serverBacked';
+import { isAuthenticated } from '#lib/stores/session';
 
 /** Another browser's edits reach the mirror at most this late; this tab's own writes mark it stale at once. */
 const MIRROR_MAX_AGE_MS = 10 * 60 * 1000;
@@ -44,7 +44,7 @@ export interface ExamOverview {
 
 /** The exam list for overviews (home, `/exams`): the server's summaries plus exams created offline and still queued. A failed read answers this browser's copy with `failed`, else a rejected request would read as "all my data is gone"; it never throws. */
 export async function loadExamOverview(key: CryptoKey | null): Promise<ExamOverview> {
-  if (!isServerBacked()) return { exams: (await decryptedLocalExams(key)).map(asSummary), failed: false };
+  if (!get(isAuthenticated)) return { exams: (await decryptedLocalExams(key)).map(asSummary), failed: false };
   const pending = [...pendingExamIdsInQueue()];
   // Only queued creations are read locally; in the common case nothing is decrypted at all.
   const localPending = pending.length ? decryptedLocalExams(key, pending).catch(() => []) : Promise.resolve([]);
@@ -82,38 +82,20 @@ async function changedRecords<T extends { id: string; decryptFailed?: unknown }>
 /** Exercises, junction records and MC groups embedded in the server's exam list, as local rows. */
 function flattenRemoteStructure(remoteExamsRaw: any[]) {
   const remoteExercises: ExerciseRecord[] = [];
-  const junctionRecords: any[] = [];
-  const mcGroupRecords: any[] = [];
+  const junctionRecords: ExamExerciseRecord[] = [];
+  const mcGroupRecords: ExamMcGroupRecord[] = [];
   for (const e of remoteExamsRaw) {
-    for (const g of Array.isArray(e.mc_groups) ? e.mc_groups : []) {
-      mcGroupRecords.push({
-        id: g.id,
-        examId: e.id,
-        versionId: g.version_id,
-        title: g.title,
-        scoringText: g.scoring_text,
-        orderIndex: g.order_index,
-      });
-    }
     const exercises: any[] = Array.isArray(e.exercises) ? e.exercises : [];
-    exercises.forEach((ex, idx) => {
-      remoteExercises.push(mapApiToExerciseRecord(ex));
-      junctionRecords.push({
-        examId: e.id,
-        versionId: ex.version_id,
-        exerciseId: ex.id,
-        orderIndex: ex.order_index ?? (idx + 1),
-        // MC membership MUST be carried over: junctions are written with bulkPut on the [examId+exerciseId] key, so one rebuilt without mcGroupId/subIndex overwrites the stored one, erasing MC group membership (empty group, members shown as standalone exercises).
-        mcGroupId: ex.mc_group_id ?? ex.mcGroupId ?? undefined,
-        subIndex: ex.sub_index ?? ex.subIndex ?? undefined,
-      });
-    });
+    remoteExercises.push(...exercises.map(mapApiToExerciseRecord));
+    const { links, mcGroups } = mapExamStructure({ id: e.id, exercises, mc_groups: Array.isArray(e.mc_groups) ? e.mc_groups : [] });
+    junctionRecords.push(...links);
+    mcGroupRecords.push(...mcGroups);
   }
   return { remoteExercises, junctionRecords, mcGroupRecords };
 }
 
 /** Prune before writing: the server is authoritative for these tables in server-backed modes, so a link or group it no longer knows about must not survive locally and resurface as a phantom exercise/group. */
-async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: any[], mcGroupRecords: any[]): Promise<void> {
+async function pruneStaleStructure(syncedExamIds: string[], junctionRecords: ExamExerciseRecord[], mcGroupRecords: ExamMcGroupRecord[]): Promise<void> {
   const keyOf = (link: { examId: string; versionId: string; exerciseId: string }) => `${link.examId}\u0000${link.versionId}\u0000${link.exerciseId}`;
   const keptLinks = new Set(junctionRecords.map(keyOf));
   const staleLinks = (await db.examExercises.where('examId').anyOf(syncedExamIds).toArray()).filter((link) => !keptLinks.has(keyOf(link)));
@@ -176,7 +158,7 @@ examChanges.subscribe((change) => {
 
 /** Refreshes the mirror once the page is idle, unless it is fresh (no exam write in this tab since, younger than `MIRROR_MAX_AGE_MS`) or a refresh runs; failures only warn. */
 export function scheduleExamMirror(key: CryptoKey | null): () => void {
-  if (!isServerBacked()) return () => {};
+  if (!get(isAuthenticated)) return () => {};
   return whenIdle(() => {
     if (mirrorRun || Date.now() - mirroredAt < MIRROR_MAX_AGE_MS) return;
     const started = Date.now();

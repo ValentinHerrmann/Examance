@@ -188,7 +188,7 @@
       if (stagingId && (autosaving || !session.resourcesCommitted)) {
         void exerciseResourceRepository.deleteForExercise(stagingId);
       }
-      if (autosaving) void session.finish();
+      if (autosaving) session.finish();
       onClose?.();
     },
   });
@@ -244,18 +244,16 @@
     if (!autosaving || !isOpen || session.finished) return;
     const stagingId = session.stagingId;
     void autosave.flush().then(async () => {
-      await session.finish();
+      session.finish();
       await exerciseResourceRepository.deleteForExercise(stagingId);
     });
   });
 
-  /** Close of an autosaving editor: save what is pending (twice: edits typed during the group copy), then close; an edit that cannot be saved asks first. */
+  /** Close of an autosaving editor: save what is pending, then close; an edit that cannot be saved asks first. */
   async function closeEditing() {
     if (closing) return;
     closing = true;
     try {
-      await autosave.flush();
-      await session.runPendingCascade();
       await autosave.flush();
       if (editKey !== session.savedKey) dirtyClose.request();
       else dirtyClose.force();

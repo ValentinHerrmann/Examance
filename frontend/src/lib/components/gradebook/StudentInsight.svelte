@@ -7,11 +7,10 @@
   import { isActive } from "#lib/courses/courseRoster";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import { studentAverages, type StudentAverages, type ValueOf } from "#lib/gradebook/averages";
-  import { headlineAverage } from "#lib/gradebook/gradebookView";
+  import { headlineAverage, valueFormatter } from "#lib/gradebook/gradebookView";
   import { atRisk, quartileOf, riskThresholdOf, termStarts, timeline } from "#lib/gradebook/insights";
-  import { formatAverage, formatGrade } from "#lib/gradebook/scales";
+  import { formatAverage } from "#lib/gradebook/scales";
   import GradeLineChart from "./GradeLineChart.svelte";
-  import { round2 } from "#lib/utils/decimals";
 
   interface Props {
     scheme: GradingScheme;
@@ -31,7 +30,7 @@
     studentId = id;
   }
 
-  const formatValue = (v: number) => (scheme.scale === "grades" ? formatGrade(v) : String(round2(v)));
+  let formatValue = $derived(valueFormatter(scheme));
 
   let student = $derived(members.find((m) => m.student.id === studentId));
   let ids = $derived(members.filter((m) => isActive(m.enrolment)).map((m) => m.student.id));

@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../src/lib/db/db';
 import type { GradeEntryRecord, GradeItemRecord } from '../src/lib/db/schema';
 import { MarkWriter } from '../src/lib/gradebook/markWriter.svelte';
-import { gradeEntryRepository, newestPerStudent } from '../src/lib/repositories/gradebookRepository';
+import { gradeEntryRepository, gradeItemRepository, newestPerStudent } from '../src/lib/repositories/gradebookRepository';
+import { saveSheetPlan } from '../src/lib/gradebook/gradebookData';
 import { storagePolicyStore } from '../src/lib/stores/storagePolicy';
 
 vi.mock('../src/lib/api/client', async (importOriginal) => ({
@@ -81,6 +82,17 @@ describe('gradebook writes in hybrid mode', () => {
       ['a', 2, 't'],
       ['gone', 2, 't'],
     ]);
+  });
+
+  it('writes a plan onto the item as stored now, not the copy the page read (#465)', async () => {
+    await writer();
+    const column: GradeItemRecord = { ...item, teams: undefined, rubric: { sheetId: 's', sheetName: 'S', content: { mode: 'grades', sections: [] } as never, gradeId: 'g' } };
+    await gradeItemRepository.save(column, key);
+    // Another tab renamed the column after this page read it.
+    await gradeItemRepository.save({ ...column, title: 'Renamed' }, key);
+    await saveSheetPlan([column], { teams: [{ id: 't', name: 'A', memberIds: ['a'] }], schedule: [] }, key);
+    const [saved] = await gradeItemRepository.getByCourse('c1', key);
+    expect(saved).toMatchObject({ title: 'Renamed', teams: [{ id: 't', name: 'A', memberIds: ['a'] }] });
   });
 });
 

@@ -3,6 +3,7 @@
 import type { PDFDocument as PdfDoc, PDFFont } from 'pdf-lib';
 import { lowMemoryDevice } from '#lib/hardware/detect';
 import { releaseCanvas } from '#lib/utils/canvas';
+import { makeSafeText } from '#lib/pdf/safeText';
 
 /** Token name (without `--color-`) → literal colour. */
 export type ChartPalette = Record<string, string>;
@@ -95,34 +96,6 @@ export async function svgToPng(markup: string, fit: { width: number; height: num
     releaseCanvas(canvas);
   }
 }
-
-/** Standard PDF fonts are WinAnsi and pdf-lib throws otherwise: map the narrow no-break space before "%" and the borderline minus sign. */
-export function toWinAnsi(text: string): string {
-  return text.replaceAll('\u202f', '\u00a0').replaceAll('\u2212', '-');
-}
-
-/** Letters outside WinAnsi (Helvetica's encoding) would make pdf-lib throw, so they become "?". */
-export function makeSafeText(font: PDFFont): (text: string) => string {
-  const ok = new Map<string, boolean>();
-  const encodable = (ch: string) => {
-    let known = ok.get(ch);
-    if (known === undefined) {
-      try {
-        font.encodeText(ch);
-        known = true;
-      } catch {
-        known = false;
-      }
-      ok.set(ch, known);
-    }
-    return known;
-  };
-  return (text) =>
-    Array.from(toWinAnsi(text.normalize('NFC')))
-      .map((ch) => (encodable(ch) ? ch : '?'))
-      .join('');
-}
-
 
 function hexToRgb01(hex: string): [number, number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());

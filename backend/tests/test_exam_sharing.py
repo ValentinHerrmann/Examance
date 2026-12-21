@@ -276,7 +276,7 @@ async def test_share_default_is_returned_with_the_capabilities(setup) -> None:
 
 # Every `Exam` column is either carried by a fork (content) or private to its owner's row.
 _NOT_CONTENT = {
-    "id", "teacher_id", "compilation_status", "created_at", "retention_until", "deleted_at",
+    "id", "teacher_id", "compilation_status", "created_at", "updated_at", "retention_until", "deleted_at",
     "results_purged_at", "pseudonym_version", "course_id", "step_checks", "is_favorite",
     "archived_at", "is_public", "shared_at", "share_asked_at", "copied_from_exam_id",
     "synced_fingerprint", "network_root_id",

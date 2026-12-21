@@ -1,4 +1,4 @@
-/** Saves layout and print fields of an exam (Layout step, the Print step's booklet offset; issues #220, #272): PATCH on the server, then the sealed local copy. The one save path for these fields. */
+/** Saves layout and print fields of an exam (Layout step, the Print step's booklet offset; issues #220, #272) and its grading key (#465): PATCH on the server, then the sealed local copy. The one save path for these fields. */
 
 import type { ExamApi } from '#lib/api/schemas';
 import { get } from 'svelte/store';
@@ -27,6 +27,7 @@ const API_FIELDS = {
   fontSize: 'font_size',
   latexTitles: 'latex_titles',
   extraNotes: 'extra_notes',
+  gradingKey: 'grading_key',
 } as const satisfies Partial<Record<keyof ExamRecord, string>>;
 
 export type ExamLayoutPatch = Partial<Pick<ExamRecord, keyof typeof API_FIELDS>>;

@@ -1,7 +1,3 @@
-<script module lang="ts">
-  let nextId = 0;
-</script>
-
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { faChevronDown, faChevronRight } from "@fortawesome/free-solid-svg-icons";
@@ -19,7 +15,8 @@
 
   let { title, count, open, onToggle, children }: Props = $props();
 
-  const bodyId = `collapsible-section-${nextId++}`;
+  const uid = $props.id();
+  const bodyId = `collapsible-section-${uid}`;
 </script>
 
 <section class="flex flex-col gap-3">

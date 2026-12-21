@@ -47,7 +47,7 @@ export const BYTES_AAD = {
 
 /** Seals raw bytes under `key` with a fresh IV. */
 export async function sealBytes(key: CryptoKey, bytes: Uint8Array, aad?: Uint8Array): Promise<SealedBytes> {
-  const res = await encrypt(key, bytes, undefined, aad);
+  const res = await encrypt(key, bytes, aad);
   return { ct: res.ciphertext, iv: res.iv };
 }
 

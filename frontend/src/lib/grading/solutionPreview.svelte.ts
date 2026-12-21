@@ -10,6 +10,8 @@ export type SolutionStatus = 'idle' | 'loading' | 'ready' | 'none' | 'failed';
 
 /** Rendered width in device pixels: sharp in the panel and when opened larger. */
 const RENDER_WIDTH_PX = 1600;
+/** Solutions kept rendered: a pass steps through one or two exercises, and each holds whole-page images (#462). */
+const KEEP = 4;
 
 export class SolutionPreview {
   status = $state<SolutionStatus>('idle');
@@ -26,7 +28,12 @@ export class SolutionPreview {
     if (exercise.codeWithheld || !body) return this.set('none', []);
     const memo = `${exercise.id}\u0000${exercise.updatedAt ?? ''}\u0000${body}`;
     const cached = this.done.get(memo);
-    if (cached) return this.set(cached.length ? 'ready' : 'none', cached);
+    if (cached) {
+      // Most recently used last, so the oldest goes first.
+      this.done.delete(memo);
+      this.done.set(memo, cached);
+      return this.set(cached.length ? 'ready' : 'none', cached);
+    }
     this.set('loading', []);
     try {
       const { loesung } = await compileExercisePreview({
@@ -42,6 +49,10 @@ export class SolutionPreview {
       });
       const images = await renderPdfContent(loesung.pdfBytes, RENDER_WIDTH_PX);
       this.done.set(memo, images);
+      for (const old of this.done.keys()) {
+        if (this.done.size <= KEEP) break;
+        this.done.delete(old);
+      }
       if (generation === this.generation) this.set(images.length ? 'ready' : 'none', images);
     } catch (err) {
       console.warn('[SolutionPreview] compile failed:', err);

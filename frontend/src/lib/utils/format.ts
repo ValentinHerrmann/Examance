@@ -22,10 +22,10 @@ function toDate(value: DateInput): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Date only, e.g. `19.08.2026` / `19/08/2026`. Empty string for unparsable input. */
-export function formatDate(value: DateInput, activeLocale: Locale = get(locale)): string {
+/** Date only, e.g. `19.08.2026` / `19/08/2026` (*options* picks the parts, e.g. day and month only). Empty string for unparsable input. */
+export function formatDate(value: DateInput, activeLocale: Locale = get(locale), options?: Intl.DateTimeFormatOptions): string {
     const date = toDate(value);
-    return date ? date.toLocaleDateString(intlLocale(activeLocale)) : '';
+    return date ? date.toLocaleDateString(intlLocale(activeLocale), options) : '';
 }
 
 /** Date and time, e.g. `19.08.2026, 14:03`. */
@@ -60,7 +60,7 @@ export function formatPercent(
 
 /** Reactive formatters for markup: `{$fmt.date(exam.createdAt)}` re-renders when the language is switched. */
 export const fmt = derived(locale, ($locale) => ({
-    date: (value: DateInput) => formatDate(value, $locale),
+    date: (value: DateInput, options?: Intl.DateTimeFormatOptions) => formatDate(value, $locale, options),
     dateTime: (value: DateInput) => formatDateTime(value, $locale),
     number: (value: number, options?: Intl.NumberFormatOptions) => formatNumber(value, options, $locale),
     percent: (value: number, fractionDigits?: number) => formatPercent(value, fractionDigits, $locale),

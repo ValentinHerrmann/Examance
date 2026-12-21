@@ -9,7 +9,7 @@ import { api } from '../src/lib/api/client';
 import type { ExamRecord } from '../src/lib/db/schema';
 
 vi.mock('../src/lib/api/client', () => ({ api: { get: vi.fn() } }));
-vi.mock('../src/lib/utils/serverBacked', () => ({ isServerBacked: () => true }));
+vi.mock('../src/lib/stores/session', async (importOriginal) => ({ ...(await importOriginal<object>()), isAuthenticated: (await import('svelte/store')).readable(true) }));
 
 const exam = (id: string): ExamRecord => ({
   id,
