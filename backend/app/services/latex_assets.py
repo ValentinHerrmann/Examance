@@ -5,6 +5,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from app.services.latex_comments import mask_comments
 from app.services.latex_packages import FORBIDDEN_PACKAGES, LAZY_PACKAGES, LOCKED_PACKAGES
 from app.services.locked_cache import locked_cache
 from app.services.texrunner import ASSETS_DIR
@@ -32,7 +33,6 @@ def resolve_asset(relative_path: str) -> Path | None:
 
 _REQUIRE_PACKAGE = re.compile(r"\\RequirePackage\s*(?:\[([^\]]*)\]\s*)?\{([^}]*)\}")
 _USE_TIKZ_LIBRARY = re.compile(r"\\usetikzlibrary\s*\{([^}]*)\}")
-_TEX_COMMENT = re.compile(r"(?<!\\)%.*$", re.MULTILINE)
 # Main template files first; the rest are bundled packages the template loads.
 _TEMPLATE_ORDER = ("packages", "Schulaufgabe", "Loesung")
 # Loaded by every document builder next to Schulaufgabe.sty.
@@ -52,7 +52,7 @@ def _read_template_file(
     packages: dict[str, dict[str, str | bool | None]],
     libraries: dict[str, dict[str, str | bool | None]],
 ) -> None:
-    text = _TEX_COMMENT.sub("", path.read_text(encoding="utf-8", errors="replace"))
+    text = mask_comments(path.read_text(encoding="utf-8", errors="replace"))
     for options, argument in _REQUIRE_PACKAGE.findall(text):
         for name in _names(argument):
             if name.startswith("sty/") or name in FORBIDDEN_PACKAGES:

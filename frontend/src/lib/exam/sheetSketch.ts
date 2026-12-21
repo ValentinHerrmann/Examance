@@ -1,6 +1,7 @@
 /** The Layout step's preview model (issue #272): which pages a copy has and what each option puts on them, mirrored from withExamOptions and Schulaufgabe.sty; the sample exam (`layoutSample.ts`) supplies the content pages. */
 
 import { pagesPerSheet, printSettingsOf, printsNameLine, stickerPagesOf, type PaperStyle, type PrintLayout, type PrintSettings } from '#lib/exam/printLayout';
+import { mapComments } from '#lib/latex/mcOptions';
 import { DEFAULT_EXTRA_NOTES, fillsLastPage, type ExamRecord } from '#lib/db/schema';
 
 /** One element the preview can highlight while its option is hovered or focused; `cornerTab` is the personalised copy's name and key on page 1's cut-off corner, `cutCorner` the tinted corner with its cut line. */
@@ -171,8 +172,7 @@ export function sheetsOf(model: SheetSketchModel): SketchPageModel[][] {
 
 /** The info text as the preview prints it: one line per paragraph or `\item` (a bullet), commands and braces dropped; an approximation, the PDF shows the real one. */
 export function infoTextLines(tex: string): string[] {
-  const text = tex
-    .replace(/(?<!\\)%.*$/gm, '')
+  const text = mapComments(tex, () => '')
     .replace(/\\item\b/g, '\n• ')
     .replace(/\\(?:begin|end)\{[^}]*\}/g, '\n')
     .replaceAll('\\\\', '\n')
