@@ -6,7 +6,7 @@
   import { Icon, TableScroller } from "#lib/components/ui";
   import type { GradeItemRecord, GradingScheme } from "#lib/db/schema";
   import type { ValueOf } from "#lib/gradebook/averages";
-  import { atRisk, classSeries, fillSegments, studentSeries } from "#lib/gradebook/insights";
+  import { atRisk, classSeries, fillSegments, studentSeries, timeline } from "#lib/gradebook/insights";
   import { GRADE_COLUMN_MIN, classHeadlineFor, columnWidths, defaultOpen, describeCell, openStorageKey, parseOpen, valueFormatter, type GradebookRow, type GradebookView } from "#lib/gradebook/gradebookView";
   import { safeLocalStorage } from "#lib/utils/storage";
   import GradebookHead from "./GradebookHead.svelte";
@@ -37,6 +37,8 @@
   }
 
   let { scheme, items, view, rows, valueOf, finals, readonly, courseId, directionOf, onSort, onCell, onEditItem, onStudent = undefined, legend = undefined }: Props = $props();
+  /** The year's counting items in time order, sorted once for every row's trend line. */
+  let yearLine = $derived(timeline(scheme, items, "year"));
 
   let formatValue = $derived(valueFormatter(scheme));
   let classMeans = $derived(new Map(classSeries(scheme, items, view.ids, valueOf, "year").map((p) => [p.item.id, p.mean])));
@@ -107,7 +109,7 @@
             {row}
             classHeadline={classHeadlineFor(view, row)}
             {risky}
-            series={studentSeries(scheme, items, sid, valueOf, "year")}
+            series={studentSeries(yearLine, sid, valueOf)}
             {classMeans}
             {finals}
             entryMap={view.ctx.entryMap}

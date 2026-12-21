@@ -54,6 +54,11 @@ export class ScanPageRenderer {
     this.rendered = new Set();
   }
 
+  /** True once `page` renders (or the stack is no PDF): pages never scrolled near stay undrawn, so their full-size overlay and focus canvases never get a backing store (#483). */
+  shown(page: number): boolean {
+    return !this.current || this.rendered.has(page);
+  }
+
   /** Renders pages near the viewport (one screen ahead and behind) on first approach. */
   observe() {
     this.observer?.disconnect();

@@ -172,8 +172,9 @@ describe("criterion sheets on a scale change (A1)", () => {
   it("converts the rows and computes the result from them", () => {
     // Regression: only the result was converted, so the next row edit mixed grades and points.
     const graded = entry("a", 1.5, { criteria: { r1: { value: 1 }, r2: { value: 2, text: "ok" } } });
+    // 12.5 points is a whole 13: a half goes to the better grade (#467).
     expect(convertEntry(graded, sheetItem, "grades", "points15", false)).toEqual({
-      value: 12.5,
+      value: 13,
       tendency: undefined,
       criteria: { r1: { value: 14 }, r2: { value: 11, text: "ok" } },
     });

@@ -85,6 +85,29 @@ def test_split_preamble_ends_at_the_template_load() -> None:
     assert split_preamble("\\documentclass{article}\\begin{document}x\\end{document}") is None
 
 
+def test_error_lines_of_a_formatted_compile_name_the_document_line() -> None:
+    """Regression (#470): with a format TeX reads the wrapped main.tex, so `l.<n>` pointed FORMAT_LINE_SHIFT lines past the document's line."""
+    doc = "\\documentclass{article}\n\\usepackage[sans]{sty/Schulaufgabe}\n\\begin{document}\nok\n\\oops\n\\end{document}"
+    head, rest = texrunner.split_preamble(doc)  # type: ignore[misc]
+    wrapped = texrunner._BEFORE_DUMP + head + texrunner._AFTER_DUMP + rest
+    read_at = wrapped.split("\n").index("\\oops") + 1
+    sent_at = doc.split("\n").index("\\oops") + 1
+    log = f"! Undefined control sequence.\nl.{read_at} \\oops\nl.2 in a package"
+    fixed = texrunner.document_log(log, texrunner.FORMAT_LINE_SHIFT, wrapped)
+    assert f"l.{sent_at} \\oops" in fixed
+    assert fixed.endswith("l.2 in a package")
+    assert texrunner.document_log(log, 0, wrapped) == log
+
+
+def test_error_lines_of_an_input_file_keep_their_number() -> None:
+    """Regression (#470): an error on line 20 of an \\input-ed resource was shifted to l.16 as if it were in main.tex."""
+    doc = "\\documentclass{article}\n\\usepackage[sans]{sty/Schulaufgabe}\n\\begin{document}\n" + "x\n" * 30 + "\\end{document}"
+    head, rest = texrunner.split_preamble(doc)  # type: ignore[misc]
+    wrapped = texrunner._BEFORE_DUMP + head + texrunner._AFTER_DUMP + rest
+    log = "(./aufgabe.tex\n! Undefined control sequence.\nl.20 \\undefinedmacro"
+    assert texrunner.document_log(log, texrunner.FORMAT_LINE_SHIFT, wrapped) == log
+
+
 def test_split_preamble_is_linear_on_hostile_input() -> None:
     """CodeQL: the former regex backtracked on many unclosed "\\usepackage[" (issue #341)."""
     import time
