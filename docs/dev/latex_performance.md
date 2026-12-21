@@ -181,7 +181,7 @@ The measures above recover most of the difference for the edit-compile loop, at 
   - **SyncTeX enabled** (upstream builds without it).
   - **Fixed recipe steps:** kpathsea is put into texk's subdirectory list, and the native `tangle`/`ctangle`/`tie` are required for cross-compiling.
 - **Engine files.** `engine.wasm` is 4.7 MB (1.6 MB gzipped), ICU data 22 MB (9.2 MB gzipped). Both are committed gzipped under `frontend/static/core/latex-engine/`, with checksums in `SHA256SUMS`.
-- **Host.** `frontend/src/lib/latex/engine/engine.ts` is a JS port of `wasm_host.c`:
+- **Host.** `frontend/src/lib/latex/engine/engine.ts` is a JS port of `wasm_host.c` (file records in `files.ts`, the page hash and XOR deltas of checkpoints in `pageDelta.ts`):
   - **VFS:** editable inputs, outputs that checkpoints can restore, and busytex's own TeX tree.
   - **Determinism:** fixed clock, `SOURCE_DATE_EPOCH` and fixed file dates.
   - **Checkpoints:** taken at reads of input files, at most every 150 ms of engine time and at least every 30 lines of `main.tex`.
