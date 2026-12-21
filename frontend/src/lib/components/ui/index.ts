@@ -23,7 +23,6 @@ export { default as Modal } from "./Modal.svelte";
 export { default as OptionTile } from "./OptionTile.svelte";
 export { default as PageHeader } from "./PageHeader.svelte";
 export { default as PageShell } from "./PageShell.svelte";
-export { default as Panel } from "./Panel.svelte";
 export { default as Popover } from "./Popover.svelte";
 export { default as ProgressBar } from "./ProgressBar.svelte";
 export { default as Radio } from "./Radio.svelte";
