@@ -1,11 +1,13 @@
 /** Exam proposals from a fork back to its parent's author (issue #251, docs/dev/exam_sharing.md): what can be proposed, submit, list, review, decide. Online-only (never the offline queue); every call is `silentError`, the callers report inline. */
 
 import type { ExamRecord } from '#lib/db/schema';
-import { mapApiToExamRecord, NEW_EXAM } from '#lib/exam/examMapping';
+import { mapApiToExamRecord, NEW_EXAM, type ExamWire } from '#lib/exam/examMapping';
 import { structureFromJson, type ExamStructureView } from '#lib/exam/examStructure';
+import { errorStatus } from '#lib/utils/errorText';
 import { api } from './client';
 import { mapMergePreview, type ExamMergePreviewData } from './examSharing';
 import { mapContributionDetail, type ContributionDetail, type ContributionStatus } from './exerciseContributions';
+import type { ApiSchemas } from './schemas';
 
 const QUIET = { silentError: true };
 
@@ -94,7 +96,7 @@ export interface ExamAcceptChoice {
 /** The server's system note on a proposal closed because its exam was erased for good (`services/exam_contributions.py` `EXAM_ERASED_NOTE`); shown as translated text. */
 export const EXAM_ERASED_NOTE = 'Closed automatically: the original exam was deleted for good.';
 
-function toSummary(raw: any): ExamContributionSummary {
+function toSummary(raw: ApiSchemas['ExamContributionSummary']): ExamContributionSummary {
   return {
     id: raw.id,
     direction: raw.direction,
@@ -113,15 +115,15 @@ function toSummary(raw: any): ExamContributionSummary {
   };
 }
 
-const mapRemoved = (raw: any): ExamRemovedExercise[] => (raw ?? []).map((r: any) => ({ sourceExerciseId: String(r.source_exercise_id), name: r.name ?? null }));
+const mapRemoved = (raw: ApiSchemas['ExamRemovedExercise'][] | undefined): ExamRemovedExercise[] => (raw ?? []).map((r) => ({ sourceExerciseId: String(r.source_exercise_id), name: r.name ?? null }));
 
 export async function loadExamProposable(examId: string): Promise<ExamProposable> {
-  const raw = await api.get<any>(`/exams/${examId}/proposable`, QUIET);
+  const raw = await api.get<ApiSchemas['ExamProposable']>(`/exams/${examId}/proposable`, QUIET);
   return {
     sourceAvailable: !!raw.source_available,
     fields: (raw.fields ?? []).map(String),
     structure: !!raw.structure,
-    exercises: (raw.exercises ?? []).map((e: any) => ({
+    exercises: (raw.exercises ?? []).map((e) => ({
       ownExerciseId: String(e.own_exercise_id),
       kind: e.kind,
       sourceExerciseId: e.source_exercise_id ?? null,
@@ -142,11 +144,11 @@ export async function submitExamContribution(examId: string, pick: ExamPick, mes
 
 /** The original as its author would get it taking every picked part; writes nothing. */
 export async function contributeMergePreview(examId: string, pick: ExamPick): Promise<ExamMergePreviewData> {
-  return mapMergePreview(await api.post<any>(`/exams/${examId}/contributions/merge-preview`, pickBody(pick), QUIET));
+  return mapMergePreview(await api.post<ApiSchemas['ExamMergePreview']>(`/exams/${examId}/contributions/merge-preview`, pickBody(pick), QUIET));
 }
 
 export async function listExamContributions(direction: 'incoming' | 'outgoing'): Promise<ExamContributionSummary[]> {
-  const rows = await api.get<any[]>(`/exam-contributions?direction=${direction}`, QUIET);
+  const rows = await api.get<ApiSchemas['ExamContributionSummary'][]>(`/exam-contributions?direction=${direction}`, QUIET);
   return rows.map(toSummary);
 }
 
@@ -157,11 +159,11 @@ export async function loadExamContributionSummary(): Promise<{ incomingPending: 
 }
 
 export async function loadExamContribution(id: string): Promise<ExamContributionDetail> {
-  const raw = await api.get<any>(`/exam-contributions/${id}`, QUIET);
+  const raw = await api.get<ApiSchemas['ExamContributionDetail']>(`/exam-contributions/${id}`, QUIET);
   return {
     ...toSummary(raw),
     fields: (raw.fields ?? []).map(String),
-    header: raw.header ? mapApiToExamRecord({ ...raw.header, id: '' }) : null,
+    header: raw.header ? mapApiToExamRecord({ ...raw.header, id: '' } as ExamWire) : null,
     logoMode: raw.logo_mode ?? null,
     proposesStructure: !!raw.proposes_structure,
     structure: raw.structure ? structureFromJson(raw.structure) : null,
@@ -174,8 +176,8 @@ export async function loadExamContribution(id: string): Promise<ExamContribution
 export async function fetchExamContributionLogo(id: string): Promise<Uint8Array | null> {
   try {
     return new Uint8Array(await api.getBinary(`/exam-contributions/${id}/logo`, QUIET));
-  } catch (err: any) {
-    if (err?.status === 404) return null;
+  } catch (err: unknown) {
+    if (errorStatus(err) === 404) return null;
     throw err;
   }
 }
@@ -195,7 +197,7 @@ function choiceBody(choice: ExamAcceptChoice) {
 
 /** The original (or new exam) as accepting `choice` would leave it; writes nothing. */
 export async function acceptMergePreview(id: string, choice: ExamAcceptChoice): Promise<ExamMergePreviewData> {
-  return mapMergePreview(await api.post<any>(`/exam-contributions/${id}/merge-preview?mode=${choice.mode}`, choiceBody(choice), QUIET));
+  return mapMergePreview(await api.post<ApiSchemas['ExamMergePreview']>(`/exam-contributions/${id}/merge-preview?mode=${choice.mode}`, choiceBody(choice), QUIET));
 }
 
 /**
@@ -203,7 +205,7 @@ export async function acceptMergePreview(id: string, choice: ExamAcceptChoice): 
  * @throws ApiError 409 `ERR_CONTRIBUTION_DECIDED` or `ERR_CONTRIBUTION_TARGET_GONE`.
  */
 export async function acceptExamContribution(id: string, choice: ExamAcceptChoice): Promise<ExamContributionSummary> {
-  const raw = await api.post<any>(
+  const raw = await api.post<ApiSchemas['ExamContributionSummary']>(
     `/exam-contributions/${id}/accept`,
     {
       ...choiceBody(choice),
